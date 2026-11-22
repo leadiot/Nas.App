@@ -1,0 +1,978 @@
+use crate::db::{self, folder_map, res_file};
+use crate::error::{AppError, AppResult};
+use crate::sync::filter::{self, Filter};
+use crate::sync::logger;
+use crate::sync::model::{
+    allows_upload, boolean, direction, file_type, kind, opt, scan, DEFAULT_VER, NORMAL_ID,
+};
+use crate::sync::paths;
+use sea_orm::DatabaseConnection;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+/// 单次局部扫描最多处理的目录数量，超过后回退整树扫描。
+const MAX_DIR_SCANS: usize = 32;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SnapEntry {
+    pub size: i64,
+    pub modify_time: i64,
+    pub is_dir: bool,
+}
+
+/// 目录快照，键为虚拟路径；使用有序表便于按目录前缀取子树。
+pub type Snapshot = BTreeMap<String, SnapEntry>;
+
+/// 递归生成目录快照，键为虚拟路径。
+pub fn build_snapshot(root: &Path, filter: &Filter, log_scope: Option<&str>) -> Snapshot {
+    let mut snapshot = Snapshot::new();
+    snapshot.insert(
+        paths::VIRTUAL_TAG.to_string(),
+        SnapEntry {
+            size: 0,
+            modify_time: 0,
+            is_dir: true,
+        },
+    );
+    snapshot.extend(scan_tree(root, "", filter, log_scope));
+
+    snapshot
+}
+
+/// 递归扫描指定目录，返回其下条目的快照（不含起始目录自身）。
+fn scan_tree(
+    start: &Path,
+    start_relative: &str,
+    filter: &Filter,
+    log_scope: Option<&str>,
+) -> Snapshot {
+    let mut snapshot = Snapshot::new();
+    let mut stack: Vec<(PathBuf, String)> =
+        vec![(start.to_path_buf(), start_relative.to_string())];
+    let mut visited: HashSet<PathBuf> = HashSet::new();
+    while let Some((dir, relative_dir)) = stack.pop() {
+        // 通过规范路径去重，避免目录联接（junction）导致循环扫描。
+        let key = std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
+        if !visited.insert(key) {
+            if let Some(scope) = log_scope {
+                logger::warn(
+                    scope,
+                    format!("跳过重复目录：{}（可能存在链接循环）", dir.display()),
+                );
+            }
+            continue;
+        }
+
+        if let Some(scope) = log_scope {
+            logger::info(
+                scope,
+                format!(
+                    "本地扫描目录：{}（{}）",
+                    paths::to_virtual(&relative_dir),
+                    dir.display()
+                ),
+            );
+        }
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error) => {
+                if let Some(scope) = log_scope {
+                    logger::warn(
+                        scope,
+                        format!("本地目录读取失败：{}（{error}）", dir.display()),
+                    );
+                }
+                continue;
+            }
+        };
+        let mut items: Vec<_> = entries.flatten().collect();
+        items.sort_by_key(|entry| entry.file_name());
+
+        for entry in items {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let path = entry.path();
+            if name == ".nas" {
+                continue;
+            }
+
+            let Ok(metadata) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
+            // 跳过符号链接和目录联接（junction），避免扫描到工作目录之外或形成循环。
+            if metadata.file_type().is_symlink()
+                || (metadata.is_dir() && std::fs::read_link(&path).is_ok())
+            {
+                if let Some(scope) = log_scope {
+                    logger::warn(scope, format!("跳过链接目录：{}", path.display()));
+                }
+                continue;
+            }
+            if filter::is_system_file(&path, &name) {
+                continue;
+            }
+
+            let relative = if relative_dir.is_empty() {
+                name.clone()
+            } else {
+                format!("{relative_dir}/{name}")
+            };
+            let virtual_path = paths::to_virtual(&relative);
+
+            if metadata.is_dir() {
+                if !filter.accepts_dir(&relative) {
+                    continue;
+                }
+                snapshot.insert(
+                    virtual_path,
+                    SnapEntry {
+                        size: 0,
+                        modify_time: 0,
+                        is_dir: true,
+                    },
+                );
+                stack.push((path, relative));
+            } else {
+                let size = metadata.len() as i64;
+                if !filter.is_accept(&relative_dir, &name, size) {
+                    continue;
+                }
+                snapshot.insert(
+                    virtual_path,
+                    SnapEntry {
+                        size,
+                        modify_time: modified(&metadata),
+                        is_dir: false,
+                    },
+                );
+            }
+        }
+    }
+
+    snapshot
+}
+
+fn modified(metadata: &std::fs::Metadata) -> i64 {
+    metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// 本地全量扫描：以 nas_res_file 为基线，标记新增/修改/删除，并生成上传日志。
+pub async fn full_scan(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+    root_res: &res_file::Model,
+    filter: &Filter,
+) -> AppResult<Snapshot> {
+    let root = paths::native_root(&folder.local_path);
+    paths::ensure_nas_dirs(&root).ok();
+    db::reset_res_scan(conn, folder.id, scan::TODO).await?;
+
+    let mut known: HashMap<String, i64> = HashMap::new();
+    known.insert(paths::VIRTUAL_TAG.to_string(), root_res.id);
+
+    let mut dir_count = 0usize;
+    let mut visited: HashSet<PathBuf> = HashSet::new();
+    let mut stack: Vec<(PathBuf, String, i64)> = vec![(root.clone(), String::new(), root_res.id)];
+    while let Some((dir, relative_dir, parent_id)) = stack.pop() {
+        // 通过规范路径去重，避免目录联接（junction）导致循环扫描。
+        let key = std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
+        if !visited.insert(key) {
+            logger::warn(
+                "扫描",
+                format!("跳过重复目录：{}（可能存在链接循环）", dir.display()),
+            );
+            continue;
+        }
+
+        dir_count += 1;
+        let virtual_dir = paths::to_virtual(&relative_dir);
+        logger::info(
+            "扫描",
+            format!("本地扫描目录：{virtual_dir}（{}）", dir.display()),
+        );
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error) => {
+                logger::warn(
+                    "扫描",
+                    format!("本地目录读取失败：{}（{error}）", dir.display()),
+                );
+                continue;
+            }
+        };
+        let mut items: Vec<_> = entries.flatten().collect();
+        items.sort_by_key(|entry| entry.file_name());
+
+        for entry in items {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let path = entry.path();
+            if name == ".nas" {
+                continue;
+            }
+
+            let Ok(metadata) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
+            // 跳过符号链接和目录联接（junction），避免扫描到工作目录之外或形成循环。
+            if metadata.file_type().is_symlink()
+                || (metadata.is_dir() && std::fs::read_link(&path).is_ok())
+            {
+                logger::warn("扫描", format!("跳过链接目录：{}", path.display()));
+                continue;
+            }
+            if filter::is_system_file(&path, &name) {
+                continue;
+            }
+
+            let relative = if relative_dir.is_empty() {
+                name.clone()
+            } else {
+                format!("{relative_dir}/{name}")
+            };
+            let virtual_path = paths::to_virtual(&relative);
+
+            if metadata.is_dir() {
+                if !filter.accepts_dir(&relative) {
+                    continue;
+                }
+                let existing =
+                    db::find_res_child(conn, folder.id, parent_id, file_type::DIR, &name).await?;
+                let id = match existing {
+                    Some(model) => {
+                        db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+                        model.id
+                    }
+                    None => {
+                        let model = db::insert_res_file(
+                            conn,
+                            db::NewResFile {
+                                folder_id: folder.id,
+                                dir_id: parent_id,
+                                file_type: file_type::DIR,
+                                kind: kind::NONE,
+                                name,
+                                path: virtual_path.clone(),
+                                hash: None,
+                                size: 0,
+                                modify_time: db::now(),
+                                scan: scan::CREATE,
+                                nas_id: 0,
+                                ver: DEFAULT_VER,
+                            },
+                        )
+                        .await?;
+                        model.id
+                    }
+                };
+                known.insert(virtual_path, id);
+                stack.push((path, relative, id));
+            } else {
+                let size = metadata.len() as i64;
+                if !filter.is_accept(&relative_dir, &name, size) {
+                    continue;
+                }
+                let time = modified(&metadata);
+                let existing =
+                    db::find_res_child(conn, folder.id, parent_id, file_type::DOC, &name).await?;
+                match existing {
+                    None => {
+                        let model = db::insert_res_file(
+                            conn,
+                            db::NewResFile {
+                                folder_id: folder.id,
+                                dir_id: parent_id,
+                                file_type: file_type::DOC,
+                                kind: filter::kind_of(&name),
+                                name,
+                                path: virtual_path.clone(),
+                                hash: None,
+                                size,
+                                modify_time: time,
+                                scan: scan::CREATE,
+                                nas_id: 0,
+                                ver: DEFAULT_VER,
+                            },
+                        )
+                        .await?;
+                        known.insert(virtual_path, model.id);
+                    }
+                    Some(model) => {
+                        if model.size == size && model.modify_time == time {
+                            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+                        } else if time > model.modify_time {
+                            db::set_res_meta(conn, model.id, size, time, scan::CHANGE).await?;
+                            known.insert(virtual_path, model.id);
+                        } else {
+                            db::set_res_meta(conn, model.id, model.size, model.modify_time, scan::DOWNLOAD)
+                                .await?;
+                            known.insert(virtual_path, model.id);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 每扫描完一个目录让出执行权，避免大量目录阻塞其他异步任务。
+        tokio::task::yield_now().await;
+    }
+
+    db::todo_to_delete(conn, folder.id).await?;
+    enqueue_scanned(conn, folder, &root, scan::CREATE, opt::CREATE).await?;
+    enqueue_scanned(conn, folder, &root, scan::CHANGE, opt::CHANGE).await?;
+
+    if allows_upload(folder.sync) && folder.inc != boolean::YES {
+        enqueue_scanned(conn, folder, &root, scan::DELETE, opt::DELETE).await?;
+    } else {
+        for model in db::list_res_by_scan(conn, folder.id, scan::DELETE).await? {
+            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+        }
+    }
+
+    let snapshot = {
+        let root = root.clone();
+        let filter = filter.clone();
+        tokio::task::spawn_blocking(move || build_snapshot(&root, &filter, None))
+            .await
+            .map_err(|e| AppError::Api(e.to_string()))?
+    };
+    logger::info(
+        "扫描",
+        format!("本地全量扫描完成：{}，共 {dir_count} 个目录", folder.name),
+    );
+
+    Ok(snapshot)
+}
+
+async fn enqueue_scanned(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+    root: &Path,
+    state: i32,
+    operation: i32,
+) -> AppResult<()> {
+    for model in db::list_res_by_scan(conn, folder.id, state).await? {
+        if !allows_upload(folder.sync) {
+            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+            continue;
+        }
+        if db::has_pending_log(conn, folder.id, direction::UPLOAD, model.id, operation).await? {
+            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+            continue;
+        }
+
+        let src = if operation == opt::DELETE {
+            None
+        } else {
+            Some(paths::to_native(root, &model.path).to_string_lossy().to_string())
+        };
+        db::insert_log_file(
+            conn,
+            db::NewLogFile {
+                folder_id: folder.id,
+                dir_id: model.dir_id,
+                res_id: model.id,
+                name: model.name.clone(),
+                path: model.path.clone(),
+                hash: model.hash.clone(),
+                size: model.size,
+                modify_time: model.modify_time,
+                file_type: model.file_type,
+                kind: model.kind,
+                opt: operation,
+                dir: direction::UPLOAD,
+                src,
+                ver: model.ver,
+            },
+        )
+        .await?;
+        db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+    }
+
+    Ok(())
+}
+
+/// 整树增量扫描：重新生成完整快照后比对差异。
+pub async fn incremental(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+    root_res: &res_file::Model,
+    filter: &Filter,
+    snapshot: &mut Snapshot,
+    hints: &[(String, String)],
+) -> AppResult<()> {
+    let root = paths::native_root(&folder.local_path);
+    let next = {
+        let root = root.clone();
+        let filter = filter.clone();
+        tokio::task::spawn_blocking(move || build_snapshot(&root, &filter, Some("扫描")))
+            .await
+            .map_err(|e| AppError::Api(e.to_string()))?
+    };
+
+    apply_diff(conn, folder, &root, root_res, snapshot, &next, hints, "本地增量扫描").await?;
+    *snapshot = next;
+    logger::info("扫描", format!("本地增量扫描完成：{}", folder.name));
+
+    Ok(())
+}
+
+/// 局部增量扫描：只重建事件涉及的目录子树，降低大目录持续写入时的扫描开销。
+pub async fn incremental_dirs(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+    root_res: &res_file::Model,
+    filter: &Filter,
+    snapshot: &mut Snapshot,
+    dirs: &HashSet<String>,
+    hints: &[(String, String)],
+) -> AppResult<()> {
+    let root = paths::native_root(&folder.local_path);
+    // 根目录变化或路径无法解析时，局部扫描没有意义，直接整树增量。
+    if dirs.is_empty() || dirs.contains(paths::VIRTUAL_TAG) {
+        return incremental(conn, folder, root_res, filter, snapshot, hints).await;
+    }
+
+    let dirs = collapse_dirs(dirs);
+    let covered: usize = dirs.iter().map(|dir| subtree(snapshot, dir).len()).sum();
+    // 变化目录过多或覆盖快照比例过高时，整树扫描更划算。
+    if dirs.len() > MAX_DIR_SCANS || covered * 5 > snapshot.len() {
+        logger::info(
+            "扫描",
+            format!(
+                "变化目录 {} 个、覆盖 {covered} 项，回退整树增量扫描",
+                dirs.len()
+            ),
+        );
+        return incremental(conn, folder, root_res, filter, snapshot, hints).await;
+    }
+
+    // 只扫描变化目录的子树，其他目录沿用快照。
+    let mut next = Snapshot::new();
+    for dir in &dirs {
+        let native = paths::to_native(&root, dir);
+        if !native.is_dir() {
+            continue;
+        }
+        next.insert(
+            dir.clone(),
+            SnapEntry {
+                size: 0,
+                modify_time: 0,
+                is_dir: true,
+            },
+        );
+        let start = native;
+        let relative = virtual_relative(dir).to_string();
+        let filter = filter.clone();
+        let scanned = tokio::task::spawn_blocking(move || {
+            scan_tree(&start, &relative, &filter, Some("扫描"))
+        })
+        .await
+        .map_err(|e| AppError::Api(e.to_string()))?;
+        next.extend(scanned);
+    }
+
+    // 只针对变化目录的旧子树判断删除，避免读取失败被误判为全局删除。
+    let mut old = Snapshot::new();
+    for dir in &dirs {
+        for (path, entry) in subtree(snapshot, dir) {
+            old.insert(path.clone(), *entry);
+        }
+    }
+
+    apply_diff(
+        conn,
+        folder,
+        &root,
+        root_res,
+        &old,
+        &next,
+        hints,
+        "本地局部增量扫描",
+    )
+    .await?;
+
+    for dir in &dirs {
+        let prefix = child_prefix(dir);
+        snapshot.retain(|path, _| path != dir && !path.starts_with(&prefix));
+    }
+    snapshot.extend(next);
+
+    logger::info(
+        "扫描",
+        format!(
+            "本地局部增量扫描完成：{}（{} 个目录）",
+            folder.name,
+            dirs.len()
+        ),
+    );
+
+    Ok(())
+}
+
+/// 虚拟路径去掉根前缀后的相对路径。
+fn virtual_relative(virtual_path: &str) -> &str {
+    virtual_path
+        .strip_prefix(paths::VIRTUAL_TAG)
+        .unwrap_or(virtual_path)
+        .trim_matches('/')
+}
+
+/// 子路径前缀：`nas:/a` 转 `nas:/a/`。
+fn child_prefix(dir: &str) -> String {
+    if dir.ends_with('/') {
+        dir.to_string()
+    } else {
+        format!("{dir}/")
+    }
+}
+
+/// 折叠嵌套目录，只保留最上层的变化目录。
+fn collapse_dirs(dirs: &HashSet<String>) -> Vec<String> {
+    let mut sorted: Vec<&String> = dirs.iter().collect();
+    sorted.sort_by_key(|dir| dir.matches('/').count());
+
+    let mut result: Vec<String> = Vec::new();
+    for dir in sorted {
+        if result.iter().any(|kept| covers(kept, dir)) {
+            continue;
+        }
+        result.push(dir.clone());
+    }
+
+    result
+}
+
+/// 判断 `child` 是否等于 `parent` 或位于其下。
+fn covers(parent: &str, child: &str) -> bool {
+    child == parent || child.starts_with(&child_prefix(parent))
+}
+
+/// 取快照中某个目录及其子孙条目。
+fn subtree<'a>(snapshot: &'a Snapshot, dir: &str) -> Vec<(&'a String, &'a SnapEntry)> {
+    let prefix = child_prefix(dir);
+    snapshot
+        .range(dir.to_string()..)
+        .take_while(|(path, _)| {
+            let path = path.as_str();
+            path == dir || path.starts_with(&prefix)
+        })
+        .map(|(path, entry)| (path, entry))
+        .collect()
+}
+
+/// 比对旧快照与重新扫描结果，处理新增、修改、删除与重命名。
+/// `hints` 为文件事件提供的重命名对，优先于元数据启发式配对。
+#[allow(clippy::too_many_arguments)]
+async fn apply_diff(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+    root: &Path,
+    root_res: &res_file::Model,
+    old: &Snapshot,
+    next: &Snapshot,
+    hints: &[(String, String)],
+    label: &str,
+) -> AppResult<()> {
+    let mut created: Vec<(String, SnapEntry)> = Vec::new();
+    let mut changed: Vec<(String, SnapEntry)> = Vec::new();
+    let mut deleted: Vec<(String, SnapEntry)> = Vec::new();
+
+    for (path, entry) in next {
+        match old.get(path) {
+            None => created.push((path.clone(), *entry)),
+            Some(previous)
+                if previous.size != entry.size || previous.modify_time != entry.modify_time =>
+            {
+                if !entry.is_dir {
+                    changed.push((path.clone(), *entry));
+                }
+            }
+            _ => {}
+        }
+    }
+    for (path, entry) in old.iter() {
+        if !next.contains_key(path) {
+            deleted.push((path.clone(), *entry));
+        }
+    }
+
+    let mut used: HashSet<usize> = HashSet::new();
+    let mut renames: Vec<(String, String, SnapEntry)> = Vec::new();
+    let mut fresh: Vec<(String, SnapEntry)> = Vec::new();
+    let mut hinted: HashSet<String> = HashSet::new();
+
+    // 优先采用文件事件给出的明确重命名对，尤其是目录改名。
+    for (old_hint, new_hint) in hints {
+        if hinted.contains(new_hint) {
+            continue;
+        }
+        let Some((_, entry)) = created.iter().find(|(path, _)| path == new_hint) else {
+            continue;
+        };
+        let index = deleted.iter().enumerate().find_map(|(index, (path, old_entry))| {
+            if used.contains(&index) || path != old_hint || old_entry.is_dir != entry.is_dir {
+                return None;
+            }
+            Some(index)
+        });
+        let Some(index) = index else {
+            continue;
+        };
+        let old_entry = deleted[index].1;
+        // 文件内容或时间也变化时不按纯重命名处理，交给快照逻辑生成修改或新增。
+        if !entry.is_dir
+            && (old_entry.size != entry.size || old_entry.modify_time != entry.modify_time)
+        {
+            continue;
+        }
+        used.insert(index);
+        hinted.insert(new_hint.clone());
+        renames.push((old_hint.clone(), new_hint.clone(), *entry));
+    }
+
+    for (new_path, entry) in created {
+        if hinted.contains(&new_path) {
+            continue;
+        }
+        let mut paired = false;
+        for (index, (old_path, old_entry)) in deleted.iter().enumerate() {
+            if used.contains(&index) {
+                continue;
+            }
+            if old_entry.is_dir == entry.is_dir
+                && old_entry.size == entry.size
+                && old_entry.modify_time == entry.modify_time
+            {
+                used.insert(index);
+                renames.push((old_path.clone(), new_path.clone(), entry));
+                paired = true;
+                break;
+            }
+        }
+        if !paired {
+            fresh.push((new_path, entry));
+        }
+    }
+
+    let mut path_map = snapshot_ids(conn, folder).await?;
+    logger::info(
+        "扫描",
+        format!(
+            "{label}：新增 {}，修改 {}，删除 {}，重命名 {}",
+            fresh.len(),
+            changed.len(),
+            deleted.len(),
+            renames.len()
+        ),
+    );
+
+    for (index, (path, _)) in deleted.iter().enumerate() {
+        if used.contains(&index) {
+            continue;
+        }
+        apply_deleted(conn, folder, root, &path_map, path).await?;
+        path_map.remove(path);
+    }
+
+    for (old_path, new_path, entry) in renames {
+        apply_rename(conn, folder, &mut path_map, &old_path, &new_path, entry).await?;
+    }
+
+    fresh.sort_by_key(|(path, entry)| (entry.is_dir as u8 == 0, path.matches('/').count()));
+    for (path, entry) in fresh {
+        apply_created(conn, folder, root, &mut path_map, root_res, &path, entry).await?;
+    }
+
+    for (path, entry) in changed {
+        if let Some(model) = db::find_res_by_path(conn, folder.id, &path).await? {
+            let native = paths::to_native(root, &path);
+            db::set_res_meta(conn, model.id, entry.size, entry.modify_time, scan::CHANGE).await?;
+            if allows_upload(folder.sync) {
+                enqueue_one(
+                    conn,
+                    folder,
+                    &model,
+                    opt::CHANGE,
+                    Some(native.to_string_lossy().to_string()),
+                )
+                .await?;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+async fn snapshot_ids(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+) -> AppResult<HashMap<String, i64>> {
+    let mut map = HashMap::new();
+    for model in db::list_res_all(conn, folder.id).await? {
+        map.insert(model.path, model.id);
+    }
+
+    Ok(map)
+}
+
+async fn apply_deleted(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+    root: &Path,
+    path_map: &HashMap<String, i64>,
+    path: &str,
+) -> AppResult<()> {
+    if !allows_upload(folder.sync) {
+        return Ok(());
+    }
+    let Some(model) = db::find_res_by_path(conn, folder.id, path).await? else {
+        return Ok(());
+    };
+    let _ = path_map;
+
+    // 删除先统一入日志队列，是否真正上传由上传阶段按同步策略判断。
+    enqueue_one(conn, folder, &model, opt::DELETE, None).await?;
+    logger::info("扫描", format!("发现本地删除：{path}（已加入上传队列）"));
+    let _ = root;
+
+    Ok(())
+}
+
+async fn apply_created(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+    root: &Path,
+    path_map: &mut HashMap<String, i64>,
+    root_res: &res_file::Model,
+    path: &str,
+    entry: SnapEntry,
+) -> AppResult<()> {
+    let parent_path = paths::parent_virtual(path).unwrap_or_else(|| paths::VIRTUAL_TAG.to_string());
+    let parent_id = path_map.get(&parent_path).copied().unwrap_or(root_res.id);
+    let name = paths::virtual_name(path);
+
+    if let Some(model) = db::find_res_by_path(conn, folder.id, path).await? {
+        if !entry.is_dir {
+            db::set_res_meta(conn, model.id, entry.size, entry.modify_time, scan::CHANGE).await?;
+        }
+        path_map.insert(path.to_string(), model.id);
+        if allows_upload(folder.sync) {
+            let native = paths::to_native(root, path);
+            enqueue_one(
+                conn,
+                folder,
+                &model,
+                opt::CHANGE,
+                Some(native.to_string_lossy().to_string()),
+            )
+            .await?;
+        }
+        return Ok(());
+    }
+
+    let model = db::insert_res_file(
+        conn,
+        db::NewResFile {
+            folder_id: folder.id,
+            dir_id: parent_id,
+            file_type: if entry.is_dir {
+                file_type::DIR
+            } else {
+                file_type::DOC
+            },
+            kind: if entry.is_dir {
+                kind::NONE
+            } else {
+                filter::kind_of(&name)
+            },
+            name,
+            path: path.to_string(),
+            hash: None,
+            size: entry.size,
+            modify_time: entry.modify_time,
+            scan: scan::CREATE,
+            nas_id: 0,
+            ver: DEFAULT_VER,
+        },
+    )
+    .await?;
+    path_map.insert(path.to_string(), model.id);
+
+    if allows_upload(folder.sync) {
+        let native = paths::to_native(root, path);
+        enqueue_one(
+            conn,
+            folder,
+            &model,
+            opt::CREATE,
+            Some(native.to_string_lossy().to_string()),
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+async fn apply_rename(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+    path_map: &mut HashMap<String, i64>,
+    old_path: &str,
+    new_path: &str,
+    entry: SnapEntry,
+) -> AppResult<()> {
+    let Some(model) = db::find_res_by_path(conn, folder.id, old_path).await? else {
+        return Ok(());
+    };
+    let parent_path =
+        paths::parent_virtual(new_path).unwrap_or_else(|| paths::VIRTUAL_TAG.to_string());
+    let parent_id = path_map.get(&parent_path).copied().unwrap_or(NORMAL_ID);
+    let name = paths::virtual_name(new_path);
+
+    db::set_res_parent(conn, model.id, parent_id, &name, new_path).await?;
+    path_map.remove(old_path);
+    path_map.insert(new_path.to_string(), model.id);
+
+    if entry.is_dir {
+        let prefix = format!("{old_path}/");
+        let descendants: Vec<(String, i64)> = path_map
+            .iter()
+            .filter(|(path, _)| path.starts_with(&prefix))
+            .map(|(path, id)| (path.clone(), *id))
+            .collect();
+        for (path, id) in descendants {
+            let suffix = &path[prefix.len()..];
+            let updated = format!("{new_path}/{suffix}");
+            let child_name = paths::virtual_name(&updated);
+            db::set_res_parent(conn, id, model.id, &child_name, &updated).await?;
+            path_map.remove(&path);
+            path_map.insert(updated, id);
+        }
+    }
+
+    if allows_upload(folder.sync) {
+        // 父目录相同为更名，否则为移动；src 保存旧虚拟路径，上传时转换为远端路径。
+        let operation = if paths::parent_virtual(old_path) == paths::parent_virtual(new_path) {
+            opt::RENAME
+        } else {
+            opt::MOVE
+        };
+        let mut updated = model;
+        updated.dir_id = parent_id;
+        updated.name = name;
+        updated.path = new_path.to_string();
+        enqueue_one(
+            conn,
+            folder,
+            &updated,
+            operation,
+            Some(old_path.to_string()),
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+async fn enqueue_one(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+    model: &res_file::Model,
+    operation: i32,
+    src: Option<String>,
+) -> AppResult<()> {
+    if db::has_pending_log(conn, folder.id, direction::UPLOAD, model.id, operation).await? {
+        return Ok(());
+    }
+
+    db::insert_log_file(
+        conn,
+        db::NewLogFile {
+            folder_id: folder.id,
+            dir_id: model.dir_id,
+            res_id: model.id,
+            name: model.name.clone(),
+            path: model.path.clone(),
+            hash: model.hash.clone(),
+            size: model.size,
+            modify_time: model.modify_time,
+            file_type: model.file_type,
+            kind: model.kind,
+            opt: operation,
+            dir: direction::UPLOAD,
+            src,
+            ver: model.ver,
+        },
+    )
+    .await?;
+
+    Ok(())
+}
+
+pub fn require_native(root: &Path, virtual_path: &str) -> AppResult<PathBuf> {
+    let path = paths::to_native(root, virtual_path);
+    if path.as_os_str().is_empty() {
+        return Err(AppError::Api("无效的同步路径".to_string()));
+    }
+
+    Ok(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(size: i64) -> SnapEntry {
+        SnapEntry {
+            size,
+            modify_time: 0,
+            is_dir: false,
+        }
+    }
+
+    #[test]
+    fn folds_nested_change_dirs() {
+        let dirs: HashSet<String> = ["nas:/a", "nas:/a/b", "nas:/c"]
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+
+        let mut folded = collapse_dirs(&dirs);
+        folded.sort();
+        assert_eq!(folded, vec!["nas:/a".to_string(), "nas:/c".to_string()]);
+    }
+
+    #[test]
+    fn covers_only_descendants() {
+        assert!(covers("nas:/a", "nas:/a/b"));
+        assert!(!covers("nas:/a", "nas:/ab"));
+        assert!(!covers("nas:/a", "nas:/"));
+    }
+
+    #[test]
+    fn takes_directory_subtree_from_snapshot() {
+        let mut snapshot = Snapshot::new();
+        snapshot.insert(
+            "nas:/a".to_string(),
+            SnapEntry {
+                size: 0,
+                modify_time: 0,
+                is_dir: true,
+            },
+        );
+        snapshot.insert("nas:/a/b.txt".to_string(), entry(1));
+        snapshot.insert("nas:/ab".to_string(), entry(2));
+
+        let paths: Vec<&str> = subtree(&snapshot, "nas:/a")
+            .iter()
+            .map(|(path, _)| path.as_str())
+            .collect();
+        assert_eq!(paths, vec!["nas:/a", "nas:/a/b.txt"]);
+    }
+}
+

@@ -1,0 +1,230 @@
+use serde::Serialize;
+
+/// 与旧版 NasEnv 一致的同步常量。
+pub const VIRTUAL_TAG: &str = "nas:/";
+pub const NORMAL_ID: i64 = 1;
+pub const NONE_ID: i64 = 0;
+pub const DEFAULT_VER: i64 = 1;
+pub const DEFAULT_VER_I32: i32 = 1;
+pub const DEFAULT_BATCH: usize = 20;
+pub const DEFAULT_CHUNK: u64 = 5 * 1024 * 1024;
+pub const MAX_RETRY: i32 = 3;
+
+/// 部分服务端历史数据使用毫秒时间戳，统一转换为秒。
+pub fn normalize_time(value: i64) -> i64 {
+    if value > 10_000_000_000 {
+        value / 1000
+    } else {
+        value
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_time;
+
+    #[test]
+    fn normalizes_millisecond_timestamps() {
+        assert_eq!(normalize_time(1_782_483_305_710), 1_782_483_305);
+        assert_eq!(normalize_time(1_795_353_254), 1_795_353_254);
+        assert_eq!(normalize_time(0), 0);
+        assert_eq!(normalize_time(28_800_000), 28_800_000);
+    }
+}
+
+/// 扫描状态，见 NasScanEnum。
+pub mod scan {
+    pub const TODO: i32 = 1;
+    pub const NORMAL: i32 = 2;
+    pub const DELETE: i32 = 3;
+    pub const CREATE: i32 = 4;
+    pub const CHANGE: i32 = 5;
+    pub const DOWNLOAD: i32 = 7;
+}
+
+/// 同步操作，见 NasOptEnums。
+pub mod opt {
+    pub const NONE: i32 = 0;
+    pub const DELETE: i32 = 1;
+    pub const RESTORE: i32 = 2;
+    pub const CREATE: i32 = 11;
+    pub const CHANGE: i32 = 12;
+    pub const RENAME: i32 = 13;
+    pub const MOVE: i32 = 14;
+    pub const COPY: i32 = 15;
+    pub const COMPRESS: i32 = 21;
+    pub const EXTRACT: i32 = 22;
+    pub const SHARE: i32 = 23;
+    pub const UNSHARE: i32 = 24;
+    pub const PRIVATE: i32 = 25;
+    pub const UNPRIVATE: i32 = 26;
+}
+
+/// 同步方向，见 NasDirEnums。
+pub mod direction {
+    pub const UPLOAD: i32 = 1;
+    pub const DOWNLOAD: i32 = 2;
+}
+
+/// 处理状态，见 ScmHandleEnum。
+pub mod handle {
+    pub const PENDING: i32 = 1;
+    pub const PAUSED: i32 = 2;
+    pub const RUNNING: i32 = 3;
+    pub const DONE: i32 = 4;
+}
+
+/// 旧版处理状态，仅用于历史数据迁移。
+pub mod legacy_handle {
+    pub const TODO: i32 = 10;
+    pub const DOING: i32 = 20;
+    pub const DONE: i32 = 30;
+}
+
+/// 数据状态，见 ScmRowStatusEnum。
+pub mod row_status {
+    pub const DELETED: i32 = -1;
+    pub const ENABLED: i32 = 1;
+    pub const DISABLED: i32 = 2;
+}
+
+/// 布尔枚举，见 ScmBoolEnum：1 否、2 是。
+pub mod boolean {
+    pub const NO: i32 = 1;
+    pub const YES: i32 = 2;
+}
+
+/// 同步结果，见 ScmResultEnum。
+pub mod result {
+    pub const NONE: i32 = 0;
+    pub const FAILURE: i32 = 1;
+    pub const SUCCESS: i32 = 2;
+}
+
+/// 同步方向配置，见 NasSyncEnums。
+pub mod sync_mode {
+    pub const UPLOAD: i32 = 1;
+    pub const DOWNLOAD: i32 = 2;
+    pub const BOTH: i32 = 3;
+}
+
+/// 冲突策略，见 NasCssEnum。
+pub mod css {
+    pub const TIME_FIRST: i32 = 1;
+    pub const LOCAL_FIRST: i32 = 2;
+    pub const REMOTE_FIRST: i32 = 3;
+    pub const KEEP_BOTH: i32 = 4;
+}
+
+/// 删除策略，见 NasDssEnum。
+pub mod dss {
+    pub const SKIP: i32 = 1;
+    pub const LOGICAL: i32 = 2;
+    pub const PHYSICAL: i32 = 3;
+}
+
+/// 监控状态，见 NasWatchEnums。
+pub mod watch {
+    pub const IDLE: i32 = 0;
+    pub const RUNNING: i32 = 1;
+    pub const PAUSED: i32 = 2;
+    pub const STOPPED: i32 = 3;
+}
+
+/// 周期类型，见 ScmFeqTypeEnum。
+pub mod feq {
+    pub const REALTIME: i32 = 1;
+    pub const INTERVAL: i32 = 2;
+    pub const AT: i32 = 3;
+    pub const MANUAL: i32 = 5;
+}
+
+/// 周期单位，见 ScmFeqUomEnum。
+pub mod feq_uom {
+    pub const SECOND: i32 = 1;
+    pub const MINUTE: i32 = 2;
+    pub const HOUR: i32 = 3;
+    pub const DAY: i32 = 4;
+    pub const WEEK: i32 = 5;
+    pub const MONTH: i32 = 6;
+    pub const QUARTER: i32 = 7;
+    pub const YEAR: i32 = 8;
+
+    /// 返回单位对应的秒数。
+    pub fn seconds(unit: i32) -> i64 {
+        match unit {
+            SECOND => 1,
+            MINUTE => 60,
+            HOUR => 3_600,
+            DAY => 86_400,
+            WEEK => 604_800,
+            MONTH => 2_592_000,
+            QUARTER => 7_776_000,
+            YEAR => 31_536_000,
+            _ => 60,
+        }
+    }
+}
+
+/// 远端节点，见 NasNodeEnums。
+pub mod remote_node {
+    pub const DEVICE: i32 = 4;
+    pub const SECRET: i32 = 6;
+    pub const PUBLIC: i32 = 7;
+}
+
+/// 待办任务状态，见 GtdStatusEnum。
+pub mod gtd_status {
+    pub const TODO: i32 = 0;
+    pub const DOING: i32 = 1;
+    pub const DONE: i32 = 2;
+    pub const CANCELED: i32 = 3;
+}
+
+/// 待办任务优先级，见 GtdPriorityEnum。
+pub mod gtd_priority {
+    pub const LOW: i32 = 0;
+    pub const MEDIUM: i32 = 1;
+    pub const HIGH: i32 = 2;
+    pub const URGENT: i32 = 3;
+}
+
+/// 文件分类，见 ScmFileKindEnum。
+pub mod kind {
+    pub const NONE: i32 = 0;
+    pub const IMAGE: i32 = 41;
+    pub const AUDIO: i32 = 42;
+    pub const VIDEO: i32 = 43;
+    pub const OFFICE: i32 = 50;
+    pub const ARCHIVE: i32 = 60;
+}
+
+/// 文件类型，见 ScmFileTypeEnum。
+pub mod file_type {
+    pub const DIR: i32 = 10;
+    pub const DOC: i32 = 20;
+}
+
+pub fn allows_upload(sync: i32) -> bool {
+    sync == sync_mode::UPLOAD || sync == sync_mode::BOTH
+}
+
+pub fn allows_download(sync: i32) -> bool {
+    sync == sync_mode::DOWNLOAD || sync == sync_mode::BOTH
+}
+
+/// 前端展示的目录同步状态。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderStatus {
+    pub folder_id: String,
+    pub name: String,
+    pub local_path: String,
+    pub sync: i32,
+    pub watch: i32,
+    pub running: bool,
+    pub pending_upload: u64,
+    pub pending_download: u64,
+    pub error: String,
+    pub last_time: i64,
+}

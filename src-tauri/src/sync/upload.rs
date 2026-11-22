@@ -1,0 +1,291 @@
+use crate::api;
+use crate::db::{self, folder_map, log_file, res_file};
+use crate::error::{AppError, AppResult};
+use crate::session::TerminalInfo;
+use crate::sync::logger;
+use crate::sync::model::{boolean, direction, file_type, handle, kind, opt, scan, NORMAL_ID};
+use crate::sync::paths;
+use crate::sync::transfer::{self, Transfer};
+use sea_orm::{DatabaseConnection, EntityTrait};
+use std::path::Path;
+
+const TAG: &str = "上传";
+
+/// 日志来源路径转远端路径：虚拟路径直接转换，兼容早期记录的本地绝对路径。
+fn remote_src(folder: &folder_map::Model, src: Option<&str>) -> String {
+    let Some(src) = src.map(str::trim).filter(|text| !text.is_empty()) else {
+        return String::new();
+    };
+    if src.starts_with(paths::VIRTUAL_TAG) {
+        return paths::to_remote(&folder.remote_path, src);
+    }
+
+    let root = paths::native_root(&folder.local_path);
+    match Path::new(src).strip_prefix(&root) {
+        Ok(relative) => paths::to_remote(
+            &folder.remote_path,
+            &paths::to_virtual(&relative.to_string_lossy()),
+        ),
+        Err(_) => src.to_string(),
+    }
+}
+
+/// 处理一批上传日志。
+pub async fn process(
+    conn: &DatabaseConnection,
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    folder: &folder_map::Model,
+    root_res: &res_file::Model,
+    transfer: &Transfer,
+    limit: u64,
+) -> AppResult<()> {
+    let logs = db::pending_logs(conn, folder.id, direction::UPLOAD, limit).await?;
+    if !logs.is_empty() {
+        logger::info(TAG, format!("待处理 {} 个上传任务", logs.len()));
+    }
+    for log in logs {
+        if log.handle == handle::DONE {
+            continue;
+        }
+        // 增量策略下所有操作都记录日志，但删除不向远端同步。
+        if folder.inc == boolean::YES && log.opt == opt::DELETE {
+            db::complete_log_file(conn, log.id, "增量策略下不做同步").await?;
+            logger::info(TAG, format!("跳过删除：{}（增量策略下不做同步）", log.name));
+            continue;
+        }
+        logger::info(TAG, format!("开始上传：{} -> {}", log.name, log.path));
+        db::mark_log_doing(conn, log.id).await?;
+        match apply(conn, http, info, folder, root_res, transfer, &log).await {
+            Ok(()) => {
+                db::success_log_file(conn, log.id).await?;
+                logger::info(TAG, format!("上传完成：{}", log.name));
+            }
+            Err(error) => {
+                logger::error(TAG, format!("上传失败：{}，原因：{error}", log.name));
+                db::failure_log_file(conn, log.id, TAG, &error.to_string()).await?;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+async fn apply(
+    conn: &DatabaseConnection,
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    folder: &folder_map::Model,
+    root_res: &res_file::Model,
+    transfer: &Transfer,
+    log: &log_file::Model,
+) -> AppResult<()> {
+    let record = get_record(conn, log).await?;
+    let nas_id = record.as_ref().map(|model| model.nas_id).unwrap_or(0);
+    let parent_nas = parent_nas(conn, folder, root_res, log.dir_id).await?;
+    // 服务端的 path 是远端完整路径，不是本地虚拟路径。
+    let remote_path = paths::to_remote(&folder.remote_path, &log.path);
+
+    if log.file_type == file_type::DIR {
+        let operation = if log.opt == opt::NONE {
+            opt::CREATE
+        } else {
+            log.opt
+        };
+        let src = if operation == opt::RENAME || operation == opt::MOVE {
+            remote_src(folder, log.src.as_deref())
+        } else {
+            String::new()
+        };
+        let body = serde_json::json!({
+            "id": nas_id,
+            "folder_id": folder.id,
+            "dir_id": parent_nas,
+            "name": log.name,
+            "path": remote_path,
+            "hash": log.hash.clone().unwrap_or_default(),
+            "size": log.size,
+            "modify_time": log.modify_time,
+            "type": file_type::DIR,
+            "kind": kind::NONE,
+            "opt": operation,
+            "src": src,
+            "ver": log.ver,
+        });
+        let remote_id = api::sync_by_file(http, info, &body).await?;
+        if let Some(model) = record {
+            if remote_id > 0 {
+                db::set_res_nas_id(conn, model.id, remote_id).await?;
+            }
+            if operation == opt::DELETE {
+                db::delete_res(conn, model.id).await?;
+            } else {
+                db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+            }
+        }
+        return Ok(());
+    }
+
+    let operation = if log.opt == opt::NONE {
+        opt::CREATE
+    } else {
+        log.opt
+    };
+
+    if operation == opt::DELETE {
+        if nas_id > 0 {
+            let body = serde_json::json!({
+                "id": nas_id,
+                "folder_id": folder.id,
+                "name": log.name,
+                "path": remote_path,
+                "type": file_type::DOC,
+                "opt": opt::DELETE,
+                "ver": log.ver,
+                "src": "",
+            });
+            api::sync_by_file(http, info, &body).await?;
+        }
+        if let Some(model) = record {
+            db::delete_res(conn, model.id).await?;
+        }
+        return Ok(());
+    }
+
+    if operation == opt::RENAME || operation == opt::MOVE {
+        // 更名和移动不上传文件内容，只提交新路径和来源路径，由服务端调整。
+        let body = serde_json::json!({
+            "id": nas_id,
+            "folder_id": folder.id,
+            "dir_id": parent_nas,
+            "name": log.name,
+            "path": remote_path,
+            "hash": log.hash.clone().unwrap_or_default(),
+            "size": log.size,
+            "modify_time": log.modify_time,
+            "type": file_type::DOC,
+            "kind": log.kind,
+            "opt": operation,
+            "src": remote_src(folder, log.src.as_deref()),
+            "ver": log.ver,
+        });
+        let remote_id = api::sync_by_file(http, info, &body).await?;
+        if let Some(model) = &record {
+            if remote_id > 0 {
+                db::set_res_nas_id(conn, model.id, remote_id).await?;
+            }
+            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+        }
+        return Ok(());
+    }
+
+    let root = paths::native_root(&folder.local_path);
+    let local = if let Some(src) = log.src.as_deref().filter(|text| !text.trim().is_empty()) {
+        std::path::PathBuf::from(src)
+    } else {
+        paths::to_native(&root, &log.path)
+    };
+    if !local.is_file() {
+        return Err(AppError::Api(format!("文件不存在: {}", local.display())));
+    }
+
+    let hash = transfer::sha256_file(&local).await?;
+    if let Some(model) = &record {
+        db::set_res_hash(conn, model.id, &hash).await?;
+    }
+    let operation = if nas_id > 0 && operation == opt::CREATE {
+        opt::CHANGE
+    } else {
+        operation
+    };
+
+    // 本地新增或修改时上传文件；其他场景由服务端复制原文件。
+    let size = tokio::fs::metadata(&local)
+        .await
+        .map(|meta| meta.len() as i64)
+        .unwrap_or(log.size);
+    let mut src_name = String::new();
+    let mut remote_id = 0i64;
+    if operation == opt::CREATE || operation == opt::CHANGE {
+        let hash_body = serde_json::json!({
+            "id": nas_id,
+            "folder_id": folder.id,
+            "dir_id": parent_nas,
+            "name": log.name,
+            "path": remote_path,
+            "hash": hash,
+            "size": size,
+            "modify_time": log.modify_time,
+            "type": file_type::DOC,
+            "kind": log.kind,
+            "opt": operation,
+            "ver": log.ver,
+        });
+        // 服务端已有相同摘要时直接复用，不再调用文件登记接口（与旧客户端一致）。
+        remote_id = api::sync_by_hash(http, info, &hash_body).await?;
+        if remote_id == 0 {
+            src_name = format!("{hash}.nas");
+            transfer::upload(http, info, &src_name, &local, &hash, transfer).await?;
+        }
+    }
+
+    if remote_id == 0 {
+        let body = serde_json::json!({
+            "id": nas_id,
+            "folder_id": folder.id,
+            "dir_id": parent_nas,
+            "name": log.name,
+            "path": remote_path,
+            "hash": hash,
+            "size": size,
+            "modify_time": log.modify_time,
+            "type": file_type::DOC,
+            "kind": log.kind,
+            "opt": operation,
+            "src": src_name,
+            "ver": log.ver,
+        });
+        remote_id = api::sync_by_file(http, info, &body).await?;
+    }
+
+    if let Some(model) = record {
+        db::set_res_hash(conn, model.id, &hash).await?;
+        if remote_id > 0 {
+            db::set_res_nas_id(conn, model.id, remote_id).await?;
+        }
+        db::set_res_meta(conn, model.id, size, log.modify_time, scan::NORMAL).await?;
+    }
+
+    Ok(())
+}
+
+async fn get_record(
+    conn: &DatabaseConnection,
+    log: &log_file::Model,
+) -> AppResult<Option<res_file::Model>> {
+    if log.res_id > 0 {
+        if let Some(model) = res_file::Entity::find_by_id(log.res_id).one(conn).await? {
+            return Ok(Some(model));
+        }
+    }
+
+    Ok(db::find_res_by_path(conn, log.folder_id, &log.path).await?)
+}
+
+async fn parent_nas(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+    root_res: &res_file::Model,
+    dir_id: i64,
+) -> AppResult<i64> {
+    if dir_id > NORMAL_ID {
+        if let Some(parent) = res_file::Entity::find_by_id(dir_id).one(conn).await? {
+            if parent.nas_id > 0 {
+                return Ok(parent.nas_id);
+            }
+        }
+    }
+    let _ = folder;
+
+    Ok(root_res.nas_id)
+}

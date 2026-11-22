@@ -1,0 +1,215 @@
+import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { t } from "@/i18n";
+
+function invoke(command, args) {
+  // 浏览器预览没有 Tauri 运行时，避免抛出难以理解的 TypeError
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
+    return Promise.reject(new Error(t("api.previewOnly")));
+  }
+
+  return tauriInvoke(command, args);
+}
+
+export function ping() {
+  return invoke("ping");
+}
+
+export function getAppInfo() {
+  return invoke("app_info");
+}
+
+export function openAppDir(kind) {
+  return invoke("open_app_dir", { kind });
+}
+
+export function getConfig() {
+  return invoke("config_get");
+}
+
+export function saveConfig(config) {
+  return invoke("config_set", { config });
+}
+
+export function getUpdateConfig() {
+  return invoke("update_config");
+}
+
+export function getSetting(key) {
+  return invoke("setting_get", { key });
+}
+
+export function setSetting(key, value) {
+  return invoke("setting_set", { key, value });
+}
+
+export function terminalStatus() {
+  return invoke("terminal_status");
+}
+
+export function terminalBind(host, codes, pass) {
+  return invoke("terminal_bind", { host, codes, pass });
+}
+
+export function terminalRefresh() {
+  return invoke("terminal_refresh");
+}
+
+export function terminalLogout() {
+  return invoke("terminal_logout");
+}
+
+export function folderConfigList() {
+  return invoke("folder_config_list");
+}
+
+export function folderConfigSync() {
+  return invoke("folder_config_sync");
+}
+
+export function remoteList(space, dirId, page = 1, limit = 50, secret = "") {
+  return invoke("remote_list", { space, dirId, page, limit, secret });
+}
+
+export function remoteCreateFolder(space, dirId, name) {
+  return invoke("remote_create_folder", { space, dirId, name });
+}
+
+export function remoteRename(space, id, name) {
+  return invoke("remote_rename", { space, id, name });
+}
+
+export function remoteDelete(space, ids) {
+  return invoke("remote_delete", { space, ids });
+}
+
+export function remoteDownload(id, name, size) {
+  return invoke("remote_download", { id, name, size });
+}
+
+export function secretStatus() {
+  return invoke("secret_status");
+}
+
+export function secretUnlock(passcode, setup = false) {
+  return invoke("secret_unlock", { passcode, setup });
+}
+
+export function trashRestore(ids) {
+  return invoke("trash_restore", { ids });
+}
+
+export function trashClear(ids) {
+  return invoke("trash_clear", { ids });
+}
+
+export function syncFolderList() {
+  return invoke("sync_folder_list");
+}
+
+export function syncFolderSave(input) {
+  return invoke("sync_folder_save", { input });
+}
+
+export function syncFolderSetEnabled(id, enabled) {
+  return invoke("sync_folder_set_enabled", { id, enabled });
+}
+
+export function syncFolderDelete(id) {
+  return invoke("sync_folder_delete", { id });
+}
+
+export function syncLogList(params) {
+  return invoke("sync_log_list", params);
+}
+
+export function syncLogDelete(ids) {
+  return invoke("sync_log_delete", { ids });
+}
+
+export function syncLogClear(keepDays) {
+  return invoke("sync_log_clear", { keepDays });
+}
+
+export function syncLogRetry(ids) {
+  return invoke("sync_log_retry", { ids });
+}
+
+export function localRoots() {
+  return invoke("local_roots");
+}
+
+export function localHome() {
+  return invoke("local_home");
+}
+
+export function localList(path = "") {
+  return invoke("local_list", { path });
+}
+
+export function syncStatus() {
+  return invoke("sync_status");
+}
+
+export function syncStart(folderId) {
+  return invoke("sync_start", { folderId });
+}
+
+export function syncStop(folderId) {
+  return invoke("sync_stop", { folderId });
+}
+
+export function syncScan(folderId) {
+  return invoke("sync_scan", { folderId });
+}
+
+export function noteList(keyword = "") {
+  return invoke("note_list", { keyword: keyword || undefined });
+}
+
+export function noteGet(id) {
+  return invoke("note_get", { id });
+}
+
+export function noteSave(input) {
+  return invoke("note_save", { input });
+}
+
+export function noteDelete(ids) {
+  return invoke("note_delete", { ids });
+}
+
+export function textRead(path) {
+  return invoke("text_read", { path });
+}
+
+export function textWrite(path, content) {
+  return invoke("text_write", { path, content });
+}
+
+export function gtdTaskList(status = null) {
+  return invoke("gtd_task_list", { status });
+}
+
+export function gtdTaskSave(input) {
+  return invoke("gtd_task_save", { input });
+}
+
+export function gtdTaskDelete(ids) {
+  return invoke("gtd_task_delete", { ids });
+}
+
+export function gtdTaskToggle(id) {
+  return invoke("gtd_task_toggle", { id });
+}
+
+export function autostartGet() {
+  return invoke("autostart_get");
+}
+
+export function autostartSet(enabled) {
+  return invoke("autostart_set", { enabled });
+}
+
+export function browserOpen(url) {
+  return invoke("browser_open", { url });
+}

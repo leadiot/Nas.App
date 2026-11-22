@@ -1,0 +1,536 @@
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import PageShell from "@/components/PageShell.vue";
+import { noteDelete, noteGet, noteList, noteSave } from "@/api";
+import { t } from "@/i18n";
+
+const SAVE_STATE = {
+  saved: "tools.notes.saved",
+  unsaved: "tools.notes.unsaved",
+  saving: "tools.notes.saving",
+};
+
+const notes = ref([]);
+const keyword = ref("");
+const loading = ref(false);
+const error = ref("");
+const current = ref(null);
+const title = ref("");
+const content = ref("");
+const saveState = ref("");
+const pendingDelete = ref(null);
+
+let saveTimer = null;
+let saving = false;
+
+const charCount = computed(() => content.value.length);
+const lineCount = computed(() => (content.value ? content.value.split("\n").length : 1));
+const dirty = computed(
+  () => saveState.value === SAVE_STATE.unsaved || saveState.value === SAVE_STATE.saving,
+);
+
+function errorText(e) {
+  return e instanceof Error ? e.message : String(e);
+}
+
+function formatTime(value) {
+  if (!value) {
+    return "";
+  }
+
+  const date = new Date(Number(value));
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  return date.toLocaleDateString([], { month: "2-digit", day: "2-digit" });
+}
+
+function displayTitle(note) {
+  return note.title || t("tools.notes.untitled");
+}
+
+async function load(keepId = "") {
+  loading.value = true;
+  error.value = "";
+
+  try {
+    notes.value = await noteList(keyword.value.trim());
+  } catch (e) {
+    error.value = errorText(e);
+    notes.value = [];
+  } finally {
+    loading.value = false;
+  }
+
+  if (keepId) {
+    const matched = notes.value.find((item) => item.id === keepId);
+    if (matched) {
+      current.value = matched;
+    }
+  }
+}
+
+async function selectNote(note) {
+  if (current.value?.id === note.id) {
+    return;
+  }
+
+  await flushSave();
+
+  try {
+    const detail = await noteGet(note.id);
+    if (!detail) {
+      error.value = t("tools.notes.notFound");
+      await load();
+      return;
+    }
+
+    current.value = detail;
+    title.value = detail.title;
+    content.value = detail.content;
+    saveState.value = "";
+    error.value = "";
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+async function createNote() {
+  await flushSave();
+
+  try {
+    const saved = await noteSave({ title: t("tools.notes.untitled"), content: "" });
+    await load(saved.id);
+    current.value = saved;
+    title.value = saved.title;
+    content.value = saved.content;
+    saveState.value = SAVE_STATE.saved;
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+function markDirty() {
+  if (!current.value) {
+    return;
+  }
+
+  saveState.value = SAVE_STATE.unsaved;
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+  }
+  saveTimer = setTimeout(saveNow, 800);
+}
+
+async function saveNow() {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  if (!current.value || saving) {
+    return;
+  }
+
+  saving = true;
+  saveState.value = SAVE_STATE.saving;
+
+  try {
+    const saved = await noteSave({
+      id: current.value.id,
+      title: title.value,
+      content: content.value,
+      catId: current.value.catId ?? 0,
+      fav: current.value.fav ?? 0,
+    });
+
+    current.value = { ...current.value, ...saved, title: title.value, content: content.value };
+    saveState.value = SAVE_STATE.saved;
+    error.value = "";
+    await load(saved.id);
+  } catch (e) {
+    saveState.value = SAVE_STATE.unsaved;
+    error.value = errorText(e);
+  } finally {
+    saving = false;
+  }
+}
+
+async function flushSave() {
+  if (dirty.value) {
+    await saveNow();
+  }
+}
+
+function requestDelete(note) {
+  pendingDelete.value = note;
+}
+
+async function confirmDelete() {
+  const note = pendingDelete.value;
+  if (!note) {
+    return;
+  }
+
+  try {
+    await noteDelete([note.id]);
+    pendingDelete.value = null;
+    if (current.value?.id === note.id) {
+      current.value = null;
+      title.value = "";
+      content.value = "";
+      saveState.value = "";
+    }
+    await load();
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+function search() {
+  load(current.value?.id ?? "");
+}
+
+onMounted(async () => {
+  await load();
+  if (notes.value.length > 0) {
+    await selectNote(notes.value[0]);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  if (dirty.value) {
+    saveNow();
+  }
+});
+</script>
+
+<template>
+  <PageShell :title="$t('tools.notes.title')" :description="$t('tools.notes.description')">
+    <template #actions>
+      <button type="button" class="btn primary" @click="createNote">{{ $t("tools.notes.create") }}</button>
+      <button type="button" class="btn" :disabled="loading" @click="search">{{ $t("common.refresh") }}</button>
+    </template>
+
+    <div v-if="error" class="notice">{{ error }}</div>
+
+    <div class="note-layout" tabindex="-1" @keydown.ctrl.s.prevent="saveNow" @keydown.ctrl.n.prevent="createNote">
+      <aside class="note-list">
+        <div class="note-search">
+          <input
+            v-model="keyword"
+            class="input"
+            :placeholder="$t('tools.notes.searchPlaceholder')"
+            @keyup.enter="search"
+          />
+          <button type="button" class="btn" :disabled="loading" @click="search">{{ $t("tools.notes.query") }}</button>
+        </div>
+
+        <div class="note-items">
+          <p v-if="loading" class="note-empty">{{ $t("common.loading") }}</p>
+          <p v-else-if="notes.length === 0" class="note-empty">{{ $t("tools.notes.empty") }}</p>
+          <template v-else>
+            <button
+              v-for="note in notes"
+              :key="note.id"
+              type="button"
+              class="note-item"
+              :class="{ active: current?.id === note.id }"
+              @click="selectNote(note)"
+            >
+              <span class="note-item-head">
+                <span class="note-item-title">{{ displayTitle(note) }}</span>
+                <span class="note-item-time">{{ formatTime(note.updateTime) }}</span>
+              </span>
+              <span class="note-item-summary">{{ note.summary || $t("tools.notes.emptySummary") }}</span>
+              <span class="note-item-delete" :title="$t('common.delete')" @click.stop="requestDelete(note)">×</span>
+            </button>
+          </template>
+        </div>
+        <p class="note-count">{{ $t("tools.notes.count", { count: notes.length }) }}</p>
+      </aside>
+
+      <section v-if="current" class="note-editor">
+        <input v-model="title" class="note-title" :placeholder="$t('tools.notes.titlePlaceholder')" @input="markDirty" />
+        <textarea
+          v-model="content"
+          class="note-content"
+          :placeholder="$t('tools.notes.contentPlaceholder')"
+          spellcheck="false"
+          @input="markDirty"
+        />
+        <div class="note-status">
+          <span>{{ $t("tools.notes.stats", { chars: charCount, lines: lineCount }) }}</span>
+          <span class="note-status-right">
+            <span v-if="saveState" :class="{ dirty }">{{ $t(saveState) }}</span>
+            <span class="note-hint">{{ $t("tools.notes.shortcuts") }}</span>
+          </span>
+        </div>
+      </section>
+
+      <section v-else class="note-placeholder">
+        <p>{{ $t("tools.notes.placeholder") }}</p>
+      </section>
+    </div>
+
+    <div v-if="pendingDelete" class="dialog-mask" @click.self="pendingDelete = null">
+      <div class="dialog">
+        <h3 class="dialog-title">{{ $t("tools.notes.deleteTitle") }}</h3>
+        <p class="dialog-text">{{ $t("tools.notes.deleteConfirm", { name: displayTitle(pendingDelete) }) }}</p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" @click="pendingDelete = null">{{ $t("common.cancel") }}</button>
+          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+        </div>
+      </div>
+    </div>
+  </PageShell>
+</template>
+
+<style scoped>
+.note-layout {
+  display: flex;
+  gap: 16px;
+  height: calc(100vh - 230px);
+  min-height: 420px;
+  outline: none;
+}
+
+.note-list {
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.note-search {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.note-search .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-items {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.note-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.note-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 30px 10px 12px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.note-item:hover {
+  background: #eef1f6;
+}
+
+.note-item.active {
+  background: var(--accent-soft);
+}
+
+.note-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.note-item-title {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-item-time {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.note-item-summary {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-item-delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0;
+}
+
+.note-item:hover .note-item-delete {
+  opacity: 1;
+}
+
+.note-item-delete:hover {
+  background: #f3d4d1;
+  color: var(--danger);
+}
+
+.note-count {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.note-editor {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.note-title {
+  height: 48px;
+  padding: 0 16px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  outline: none;
+}
+
+.note-content {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  outline: none;
+  resize: none;
+}
+
+.note-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.note-status-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.note-status .dirty {
+  color: #8a6a20;
+}
+
+.note-hint {
+  color: var(--muted);
+}
+
+.note-placeholder {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dialog-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.dialog {
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  padding: 20px;
+  border-radius: 10px;
+  background: var(--panel, #fff);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.dialog-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.dialog-text {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.btn-danger {
+  color: #fff;
+  background: #d92d20;
+  border-color: #d92d20;
+}
+</style>

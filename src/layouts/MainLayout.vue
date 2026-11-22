@@ -1,0 +1,385 @@
+<script setup>
+import { onMounted, ref } from "vue";
+import { getAppInfo } from "@/api";
+import { t } from "@/i18n";
+import { menuGroups, defaultMenu } from "@/menu";
+import { logout, session } from "@/session";
+import { activeTab, activateTab, closeTab, openTab, tabStore } from "@/tabs";
+import { checkForUpdate, installUpdate } from "@/update";
+
+const info = ref(null);
+const offline = ref(false);
+
+if (tabStore.tabs.length === 0) {
+  openTab(defaultMenu);
+}
+
+onMounted(async () => {
+  try {
+    info.value = await getAppInfo();
+  } catch {
+    offline.value = true;
+  }
+
+  void checkUpdateOnStartup();
+});
+
+// 启动后静默检查更新，发现新版本时由用户确认后再下载安装。
+async function checkUpdateOnStartup() {
+  try {
+    const update = await checkForUpdate();
+    if (!update) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      t("update.availablePrompt", {
+        version: update.version,
+        current: update.currentVersion,
+      }),
+    );
+    if (confirmed) {
+      await installUpdate(update);
+    }
+  } catch {
+    // 启动检查失败不打扰用户，可在配置页手动重试
+  }
+}
+
+async function handleLogout() {
+  try {
+    await logout();
+  } catch {
+    // 本地登出失败不阻塞界面切换
+  }
+}
+</script>
+
+<template>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">N</span>
+        <span class="brand-name">Nas.Net</span>
+      </div>
+      <div class="topbar-info">
+        <span v-if="info">{{ info.os }} / {{ info.arch }}</span>
+        <span v-else-if="offline" class="danger">{{ $t("layout.offline") }}</span>
+        <span v-else>{{ $t("layout.initializing") }}</span>
+        <span v-if="info" class="topbar-version">v{{ info.version }}</span>
+        <span v-if="session.info" class="topbar-user">
+          {{ session.info.user_names || session.info.terminal_names }}
+        </span>
+        <button type="button" class="topbar-logout" @click="handleLogout">
+          {{ $t("layout.logout") }}
+        </button>
+      </div>
+    </header>
+
+    <div class="body">
+      <aside class="sidebar">
+        <nav class="nav">
+          <div v-for="group in menuGroups" :key="group.titleKey || group.items[0].key" class="nav-group">
+            <p v-if="group.titleKey" class="nav-group-title">{{ $t(group.titleKey) }}</p>
+            <button
+              v-for="item in group.items"
+              :key="item.key"
+              type="button"
+              class="nav-item"
+              :class="{ active: activeTab?.key === item.key }"
+              @click="openTab(item)"
+            >
+              {{ $t(item.titleKey) }}
+            </button>
+          </div>
+        </nav>
+      </aside>
+
+      <main class="content">
+        <div class="tabbar">
+          <button
+            v-for="tab in tabStore.tabs"
+            :key="tab.id"
+            type="button"
+            class="tab"
+            :class="{ active: tab.id === tabStore.activeId }"
+            @click="activateTab(tab.id)"
+          >
+            <span class="tab-title">{{ $t(tab.titleKey) }}</span>
+            <span
+              v-if="tab.closable"
+              class="tab-close"
+              :title="$t('layout.closeTab')"
+              @click.stop="closeTab(tab.id)"
+            >
+              ×
+            </span>
+          </button>
+        </div>
+
+        <div class="view">
+          <KeepAlive>
+            <component :is="activeTab.component" v-if="activeTab" :key="activeTab.id" />
+            <div v-else class="empty">{{ $t("layout.selectFeature") }}</div>
+          </KeepAlive>
+        </div>
+      </main>
+    </div>
+
+    <footer class="statusbar">
+      <span class="status-item">
+        {{ $t("layout.db", { path: info ? info.dbPath : "—" }) }}
+      </span>
+      <span v-if="session.info" class="status-item">
+        {{ $t("layout.service", { host: session.info.host }) }}
+      </span>
+      <span class="status-spacer" />
+      <span class="status-item">
+        {{ info ? `Tauri ${info.tauriVersion}` : $t("layout.tauriNotConnected") }}
+      </span>
+    </footer>
+  </div>
+</template>
+
+<style scoped>
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  flex: none;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.brand-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.topbar-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.topbar-version {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+}
+
+.topbar-user {
+  color: var(--text-soft);
+}
+
+.topbar-logout {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text-soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.topbar-logout:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sidebar {
+  width: 200px;
+  flex: none;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  background: var(--panel-alt);
+  padding: 10px 8px;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-group-title {
+  padding: 0 10px 4px;
+  font-size: 11px;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-soft);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.nav-item:hover {
+  background: #eef1f6;
+  color: var(--text);
+}
+
+.nav-item.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.tabbar {
+  display: flex;
+  height: 38px;
+  flex: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-alt);
+}
+
+.tabbar::-webkit-scrollbar {
+  height: 0;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 12px;
+  border: none;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 13px;
+  cursor: pointer;
+  flex: none;
+}
+
+.tab:hover {
+  background: #eef1f6;
+}
+
+.tab.active {
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.tab-close:hover {
+  background: #e4e8ef;
+  color: var(--text);
+}
+
+.view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 28px;
+  background: var(--panel);
+}
+
+.empty {
+  padding-top: 60px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  flex: none;
+  padding: 0 12px;
+  border-top: 1px solid var(--border);
+  background: var(--panel-alt);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.status-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-spacer {
+  flex: 1;
+}
+</style>

@@ -1,0 +1,308 @@
+use crate::error::{AppError, AppResult};
+use crate::sync::{logger, paths};
+use notify::event::ModifyKind;
+use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
+/// 最多保留的重命名提示数量，避免异常事件无限占用内存。
+const MAX_HINTS: usize = 1024;
+/// 自身写入结束后继续忽略事件的宽限期，覆盖操作系统延迟上报。
+const SUPPRESS_GRACE: Duration = Duration::from_secs(3);
+
+/// 自身写入路径表：值为空表示写入进行中，有值表示结束后的宽限期。
+static SUPPRESSED: LazyLock<Mutex<HashMap<PathBuf, Option<Instant>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// 自身写入抑制句柄，释放后保留短暂宽限期。
+pub struct Suppression {
+    path: PathBuf,
+}
+
+impl Drop for Suppression {
+    fn drop(&mut self) {
+        if let Ok(mut list) = SUPPRESSED.lock() {
+            list.insert(self.path.clone(), Some(Instant::now() + SUPPRESS_GRACE));
+        }
+    }
+}
+
+/// 抑制指定路径及其子路径产生的文件事件。
+pub fn suppress(path: &Path) -> Suppression {
+    let path = path.to_path_buf();
+    let now = Instant::now();
+    if let Ok(mut list) = SUPPRESSED.lock() {
+        list.retain(|_, expiry| expiry.map(|time| time > now).unwrap_or(true));
+        list.insert(path.clone(), None);
+    }
+
+    Suppression { path }
+}
+
+/// 判断事件路径是否由自身写入产生。
+fn is_suppressed(path: &Path) -> bool {
+    let now = Instant::now();
+    let Ok(mut list) = SUPPRESSED.lock() else {
+        return false;
+    };
+    list.retain(|_, expiry| expiry.map(|time| time > now).unwrap_or(true));
+
+    list.iter()
+        .any(|(prefix, _)| path == prefix || path.starts_with(prefix))
+}
+
+/// 一次扫描需要处理的变化集合。
+#[derive(Default)]
+pub struct ChangeSet {
+    /// 发生变化的虚拟目录，扫描时只处理这些目录及其子树。
+    pub dirs: HashSet<String>,
+    /// 明确的重命名对，优先用于配对。
+    pub renames: Vec<(String, String)>,
+    /// 是否必须执行整树扫描，例如事件溢出或路径无法解析。
+    pub full: bool,
+}
+
+impl ChangeSet {
+    fn is_empty(&self) -> bool {
+        self.dirs.is_empty() && !self.full
+    }
+
+    /// 记录事件路径所属的目录。
+    fn add_path(&mut self, root: &Path, path: &Path) {
+        let Some(virtual_path) = relative_virtual(root, path) else {
+            logger::warn(
+                "侦听",
+                format!("事件路径不在监听根目录内：{}", path.display()),
+            );
+            self.full = true;
+            return;
+        };
+        let dir = paths::parent_virtual(&virtual_path)
+            .unwrap_or_else(|| paths::VIRTUAL_TAG.to_string());
+        self.dirs.insert(dir);
+    }
+
+    fn add_rename(&mut self, old: String, new: String) {
+        while self.renames.len() >= MAX_HINTS {
+            self.renames.remove(0);
+        }
+        self.renames.push((old, new));
+    }
+}
+
+/// 目录文件侦听句柄，只负责收集变化目录和明确的重命名对。
+pub struct FolderWatcher {
+    _watcher: RecommendedWatcher,
+    changes: Arc<Mutex<ChangeSet>>,
+    root: PathBuf,
+}
+
+impl FolderWatcher {
+    /// 启动递归文件侦听。
+    pub fn start(root: &Path) -> AppResult<Self> {
+        if !root.is_dir() {
+            return Err(AppError::Api(format!(
+                "监听目录不存在：{}",
+                root.display()
+            )));
+        }
+
+        let changes = Arc::new(Mutex::new(ChangeSet::default()));
+        let shared = changes.clone();
+        let event_root = root.to_path_buf();
+
+        let mut watcher =
+            notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
+                let event = match result {
+                    Ok(event) => event,
+                    Err(error) => {
+                        // 侦听异常可能已经丢失事件，强制下一次做整树校准。
+                        if let Ok(mut current) = shared.lock() {
+                            current.full = true;
+                        }
+                        logger::warn("侦听", format!("文件事件异常：{error}"));
+                        return;
+                    }
+                };
+                if !is_change(&event.kind) {
+                    return;
+                }
+                // 自身写入产生的事件不触发扫描，避免下载后重复上传。
+                if !event.paths.is_empty() && event.paths.iter().all(|path| is_suppressed(path)) {
+                    logger::info(
+                        "侦听",
+                        format!(
+                            "忽略自身写入事件：{:?} {}",
+                            event.kind,
+                            display_paths(&event.paths)
+                        ),
+                    );
+                    return;
+                }
+                if event.paths.is_empty() {
+                    logger::warn("侦听", "文件事件缺少路径，改为整树校准扫描");
+                    if let Ok(mut current) = shared.lock() {
+                        current.full = true;
+                    }
+                    return;
+                }
+
+                logger::info(
+                    "侦听",
+                    format!(
+                        "收到文件事件：{:?} {}",
+                        event.kind,
+                        display_paths(&event.paths)
+                    ),
+                );
+
+                let Ok(mut current) = shared.lock() else {
+                    return;
+                };
+                for path in &event.paths {
+                    current.add_path(&event_root, path);
+                }
+
+                if !matches!(&event.kind, EventKind::Modify(ModifyKind::Name(_)))
+                    || event.paths.len() < 2
+                {
+                    return;
+                }
+                let (Some(old), Some(new)) = (
+                    relative_virtual(&event_root, &event.paths[0]),
+                    relative_virtual(&event_root, &event.paths[1]),
+                ) else {
+                    return;
+                };
+                logger::info("侦听", format!("识别重命名：{old} -> {new}"));
+                current.add_rename(old, new);
+            })
+            .map_err(|error| AppError::Api(format!("启动文件侦听失败：{error}")))?;
+
+        watcher
+            .watch(root, RecursiveMode::Recursive)
+            .map_err(|error| {
+                AppError::Api(format!("监听目录失败：{}（{error}）", root.display()))
+            })?;
+
+        Ok(Self {
+            _watcher: watcher,
+            changes,
+            root: root.to_path_buf(),
+        })
+    }
+
+    /// 监听根目录，用于判断目录配置是否发生变化。
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// 是否存在待处理的变化。
+    pub fn peek_dirty(&self) -> bool {
+        self.changes
+            .lock()
+            .map(|current| !current.is_empty())
+            .unwrap_or(false)
+    }
+
+    /// 取出并清空当前变化集合。
+    pub fn take_changes(&self) -> ChangeSet {
+        match self.changes.lock() {
+            Ok(mut current) => std::mem::take(&mut *current),
+            Err(_) => ChangeSet::default(),
+        }
+    }
+
+    /// 标记需要整树校准，用于侦听恢复后补齐空窗期。
+    pub fn mark_full(&self) {
+        if let Ok(mut current) = self.changes.lock() {
+            current.full = true;
+        }
+    }
+}
+
+/// 只关心内容、名称和增删事件，忽略文件访问事件，避免扫描被读取操作放大。
+fn is_change(kind: &EventKind) -> bool {
+    !matches!(kind, EventKind::Access(_))
+}
+
+/// 事件路径摘要，最多展示 3 条，避免日志过长。
+fn display_paths(paths: &[PathBuf]) -> String {
+    let shown: Vec<String> = paths
+        .iter()
+        .take(3)
+        .map(|path| path.display().to_string())
+        .collect();
+    if paths.len() > shown.len() {
+        format!("{} 等 {} 条", shown.join("、"), paths.len())
+    } else {
+        shown.join("、")
+    }
+}
+
+/// 将事件中的本地路径转换为相对监听根目录的虚拟路径。
+fn relative_virtual(root: &Path, path: &Path) -> Option<String> {
+    let relative = path.strip_prefix(root).ok()?;
+    let text = relative.to_string_lossy();
+    if text.is_empty() {
+        return Some(paths::VIRTUAL_TAG.to_string());
+    }
+
+    Some(paths::to_virtual(&text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn aggregates_changes_by_parent_dir() {
+        let root = Path::new("sync-root");
+        let mut changes = ChangeSet::default();
+        changes.add_path(root, &root.join("a").join("x.txt"));
+        changes.add_path(root, &root.join("a").join("y.txt"));
+        changes.add_path(root, &root.join("a").join("sub").join("z.txt"));
+        changes.add_path(root, &root.join("b"));
+
+        assert!(!changes.full);
+        let mut dirs: Vec<String> = changes.dirs.iter().cloned().collect();
+        dirs.sort();
+        assert_eq!(
+            dirs,
+            vec![
+                "nas:/".to_string(),
+                "nas:/a".to_string(),
+                "nas:/a/sub".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn shortens_long_event_paths() {
+        let paths: Vec<PathBuf> = (0..5).map(|index| PathBuf::from(format!("a{index}"))).collect();
+
+        assert_eq!(display_paths(&paths[..2]), "a0、a1");
+        assert_eq!(display_paths(&paths), "a0、a1、a2 等 5 条");
+    }
+
+    #[test]
+    fn suppresses_own_write_paths() {
+        let root = std::env::temp_dir().join("nas-watcher-suppress-test");
+        let target = root.join("file.txt");
+        let temp = target.with_extension("nas");
+
+        {
+            let _guard = suppress(&target);
+            let _temp_guard = suppress(&temp);
+            assert!(is_suppressed(&target));
+            assert!(is_suppressed(&temp));
+            assert!(is_suppressed(&target.join("child")));
+        }
+
+        // 释放后仍有短暂宽限期，覆盖延迟上报的事件。
+        assert!(is_suppressed(&target));
+        assert!(!is_suppressed(&root.join("other.txt")));
+    }
+}

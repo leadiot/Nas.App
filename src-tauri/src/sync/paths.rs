@@ -1,0 +1,200 @@
+pub use crate::sync::model::VIRTUAL_TAG;
+use std::path::{Path, PathBuf};
+
+/// 本地根目录。
+pub fn native_root(local_path: &str) -> PathBuf {
+    PathBuf::from(local_path.trim().trim_end_matches(['\\', '/']))
+}
+
+/// 相对路径转虚拟路径：`nas:/a/b`。
+pub fn to_virtual(relative: &str) -> String {
+    let relative = relative.replace('\\', "/");
+    let relative = relative.trim_matches('/');
+    if relative.is_empty() {
+        VIRTUAL_TAG.to_string()
+    } else {
+        format!("{VIRTUAL_TAG}{relative}")
+    }
+}
+
+/// 虚拟路径转本地路径。
+pub fn to_native(root: &Path, virtual_path: &str) -> PathBuf {
+    let relative = virtual_path
+        .trim()
+        .strip_prefix(VIRTUAL_TAG)
+        .unwrap_or(virtual_path)
+        .trim_start_matches('/')
+        .replace('/', std::path::MAIN_SEPARATOR_STR);
+    let mut path = root.to_path_buf();
+    for part in relative.split(std::path::MAIN_SEPARATOR) {
+        if !part.is_empty() && part != "." && part != ".." {
+            path.push(part);
+        }
+    }
+
+    path
+}
+
+/// 虚拟路径转远端路径：`/Public/Test/a/b.txt`。
+pub fn to_remote(root: &str, virtual_path: &str) -> String {
+    let root = root.trim().trim_end_matches('/');
+    let relative = virtual_path
+        .trim()
+        .strip_prefix(VIRTUAL_TAG)
+        .unwrap_or(virtual_path)
+        .trim_matches('/');
+    if relative.is_empty() {
+        root.to_string()
+    } else if root.is_empty() {
+        format!("/{relative}")
+    } else {
+        format!("{root}/{relative}")
+    }
+}
+
+/// 拼接虚拟子路径。
+pub fn join_virtual(parent: &str, name: &str) -> String {
+    let parent = parent.trim_end_matches('/');
+    if parent.is_empty() {
+        format!("{VIRTUAL_TAG}{name}")
+    } else {
+        format!("{parent}/{name}")
+    }
+}
+
+/// 去掉最后一段后的父虚拟路径。
+pub fn parent_virtual(path: &str) -> Option<String> {
+    let path = path.trim_end_matches('/');
+    let index = path.rfind('/')?;
+    if index <= VIRTUAL_TAG.len() - 1 {
+        return Some(VIRTUAL_TAG.to_string());
+    }
+
+    Some(path[..index].to_string())
+}
+
+/// 虚拟路径的最后一段名称。
+pub fn virtual_name(path: &str) -> String {
+    path.trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// 规范化服务端返回的路径为虚拟路径。
+pub fn normalize_virtual(path: &str) -> String {
+    let path = path.trim().replace('\\', "/");
+    if path.is_empty() {
+        return VIRTUAL_TAG.to_string();
+    }
+    if let Some(rest) = path.strip_prefix(VIRTUAL_TAG) {
+        return to_virtual(rest);
+    }
+    if let Some(rest) = path.strip_prefix('/') {
+        return to_virtual(rest);
+    }
+
+    to_virtual(&path)
+}
+
+/// 创建 `.nas/tmp` 与 `.nas/trash`。
+pub fn ensure_nas_dirs(root: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(temp_dir(root))?;
+    std::fs::create_dir_all(trash_dir(root))?;
+
+    Ok(())
+}
+
+pub fn nas_dir(root: &Path) -> PathBuf {
+    root.join(".nas")
+}
+
+pub fn temp_dir(root: &Path) -> PathBuf {
+    nas_dir(root).join("tmp")
+}
+
+pub fn trash_dir(root: &Path) -> PathBuf {
+    nas_dir(root).join("trash")
+}
+
+/// 判断路径是否位于 `.nas` 目录。
+pub fn is_nas_path(path: &Path) -> bool {
+    path.components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case(".nas"))
+}
+
+/// 冲突文件名：`name (yyyyMMdd-HHmmss-N).ext`。
+pub fn conflict_name(name: &str, index: u32) -> String {
+    let path = Path::new(name);
+    let stem = path
+        .file_stem()
+        .and_then(|item| item.to_str())
+        .unwrap_or(name);
+    let ext = path.extension().and_then(|item| item.to_str());
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+
+    match ext {
+        Some(ext) => format!("{stem} ({stamp}-{index}).{ext}"),
+        None => format!("{stem} ({stamp}-{index})"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converts_to_virtual() {
+        assert_eq!(to_virtual("a\\b"), "nas:/a/b");
+        assert_eq!(to_virtual(""), "nas:/");
+    }
+
+    #[test]
+    fn converts_to_remote() {
+        assert_eq!(
+            to_remote("/Public/Test", "nas:/a/b.txt"),
+            "/Public/Test/a/b.txt"
+        );
+        assert_eq!(to_remote("/Public/Test/", "nas:/"), "/Public/Test");
+    }
+
+    #[test]
+    fn joins_virtual() {
+        assert_eq!(join_virtual("nas:/a", "b"), "nas:/a/b");
+    }
+
+    #[test]
+    fn resolves_parent_virtual() {
+        assert_eq!(parent_virtual("nas:/a/b"), Some("nas:/a".to_string()));
+        assert_eq!(parent_virtual("nas:/a"), Some("nas:/".to_string()));
+    }
+
+    #[test]
+    fn reads_virtual_name() {
+        assert_eq!(virtual_name("nas:/a/b.txt"), "b.txt");
+    }
+
+    #[test]
+    fn normalizes_virtual() {
+        assert_eq!(normalize_virtual("/a\\b"), "nas:/a/b");
+        assert_eq!(normalize_virtual("nas:/a/b"), "nas:/a/b");
+    }
+
+    #[test]
+    fn converts_to_native() {
+        let root = Path::new("C:\\root");
+        let native = to_native(root, "nas:/a/b");
+        assert!(native.starts_with(root));
+        assert!(native.ends_with(Path::new("a").join("b")));
+    }
+
+    #[test]
+    fn builds_conflict_name() {
+        let name = conflict_name("a.txt", 1);
+        assert!(name.starts_with("a ("), "unexpected name: {name}");
+        assert!(name.ends_with(".txt"), "unexpected name: {name}");
+        assert!(name.contains('-'), "unexpected name: {name}");
+        assert!(name.contains("-1)"), "unexpected name: {name}");
+    }
+}
