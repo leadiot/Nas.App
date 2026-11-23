@@ -12,6 +12,7 @@ import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
 import { t } from "@/i18n";
 import { PAGE, SYNC_MODE, WATCH } from "@/enums";
+import { errorText, formatTime } from "@/utils/format";
 
 const POLL_INTERVAL = PAGE.TASK_POLL_MS;
 
@@ -56,10 +57,6 @@ const exportMenuOpen = ref(false);
 
 let timer = null;
 
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
-
 function syncLabel(value) {
   const key = SYNC_TEXT[value];
   return key ? t(key) : "-";
@@ -71,14 +68,6 @@ function statusText(item) {
   }
   const key = WATCH_TEXT[item.watch];
   return key ? t(key) : t("sync.tasks.state.pending");
-}
-
-function formatTime(value) {
-  const time = Number(value ?? 0);
-  if (!time) {
-    return "-";
-  }
-  return new Date(time).toLocaleString();
 }
 
 function isBusy(item) {

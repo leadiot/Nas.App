@@ -4,6 +4,7 @@ import PageShell from "@/components/PageShell.vue";
 import { gtdTaskDelete, gtdTaskList, gtdTaskSave, gtdTaskToggle } from "@/api";
 import { t } from "@/i18n";
 import { GTD_PRIORITY, GTD_STATUS } from "@/enums";
+import { errorText } from "@/utils/format";
 
 const FILTERS = [
   { value: null, label: "common.all" },
@@ -61,10 +62,6 @@ const form = reactive({
 });
 
 const pendingDelete = ref(null);
-
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
 
 function pad(value) {
   return String(value).padStart(2, "0");

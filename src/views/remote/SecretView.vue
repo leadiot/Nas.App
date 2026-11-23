@@ -10,6 +10,7 @@ import { secretStatus, secretUnlock } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
+import { errorText } from "@/utils/format";
 
 const locked = ref(true);
 const needSetup = ref(false);
@@ -18,10 +19,6 @@ const confirmText = ref("");
 const token = ref("");
 const message = ref("");
 const unlocking = ref(false);
-
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
 
 const {
   crumbs,

@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { textRead } from "@/api";
 import { t } from "@/i18n";
+import { errorText } from "@/utils/format";
 
 const props = defineProps({
   // 直接展示的文本内容
@@ -59,10 +60,6 @@ const stats = computed(() => ({
 }));
 
 let noticeTimer = 0;
-
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
 
 function formatSize(value) {
   const size = Number(value ?? 0);

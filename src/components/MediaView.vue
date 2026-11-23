@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import PageShell from "@/components/PageShell.vue";
 import { localHome, localList } from "@/api";
+import { errorText } from "@/utils/format";
 
 const props = defineProps({
   kind: {
@@ -95,10 +96,6 @@ const imageIndex = computed(() => {
 const imageStyle = computed(() => ({
   transform: `translate(${panX.value}px, ${panY.value}px) scale(${scale.value}) rotate(${rotation.value}deg)`,
 }));
-
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
 
 function formatSize(bytes) {
   const value = Number(bytes ?? 0);

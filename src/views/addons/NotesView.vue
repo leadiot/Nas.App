@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { noteDelete, noteGet, noteList, noteSave } from "@/api";
 import { t } from "@/i18n";
+import { errorText } from "@/utils/format";
 
 const SAVE_STATE = {
   saved: "tools.notes.saved",
@@ -28,10 +29,6 @@ const lineCount = computed(() => (content.value ? content.value.split("\n").leng
 const dirty = computed(
   () => saveState.value === SAVE_STATE.unsaved || saveState.value === SAVE_STATE.saving,
 );
-
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
 
 function formatTime(value) {
   if (!value) {

@@ -18,6 +18,7 @@ import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
 import { t } from "@/i18n";
 import { DIRECTION, FILE_TYPE, HANDLE, OPT, PAGE, RESULT } from "@/enums";
+import { errorText, formatSize, formatTime } from "@/utils/format";
 
 const folders = ref([]);
 const busy = ref(false);
@@ -100,10 +101,6 @@ const RESULT_TEXT = {
   [RESULT.FAILURE]: "sync.logs.result.failed",
   [RESULT.SUCCESS]: "sync.logs.result.success",
 };
-
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
 
 function filterValue(value) {
   const number = Number(value || 0);
@@ -322,31 +319,6 @@ function handleText(value) {
 function resultText(value) {
   const key = RESULT_TEXT[value];
   return key ? t(key) : "—";
-}
-
-function formatSize(size) {
-  const value = Number(size ?? 0);
-  if (!value) {
-    return "—";
-  }
-
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let result = value;
-  let index = 0;
-  while (result >= 1024 && index < units.length - 1) {
-    result /= 1024;
-    index += 1;
-  }
-
-  return `${result.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
-}
-
-function formatTime(value) {
-  if (!value) {
-    return "—";
-  }
-
-  return new Date(Number(value)).toLocaleString();
 }
 
 async function retrySelected() {

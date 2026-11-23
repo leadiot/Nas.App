@@ -12,6 +12,7 @@ import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
 import { t } from "@/i18n";
 import { FILE_TYPE, PAGE } from "@/enums";
+import { errorText, formatSize } from "@/utils/format";
 
 const {
   items,
@@ -112,10 +113,6 @@ function clearSearch() {
   reloadFirstPage();
 }
 
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
-
 async function restore() {
   if (selectedIds.value.length === 0) {
     error.value = t("files.trash.selectRestore");
@@ -145,23 +142,6 @@ async function clear() {
   } catch (e) {
     error.value = errorText(e);
   }
-}
-
-function formatSize(size) {
-  const value = Number(size ?? 0);
-  if (!value) {
-    return "—";
-  }
-
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let result = value;
-  let index = 0;
-  while (result >= 1024 && index < units.length - 1) {
-    result /= 1024;
-    index += 1;
-  }
-
-  return `${result.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
 function formatTime(item) {

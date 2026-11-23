@@ -33,6 +33,7 @@ import {
   REMOTE_NODE,
   SYNC_MODE,
 } from "@/enums";
+import { errorText } from "@/utils/format";
 
 const NODES = [
   { value: REMOTE_NODE.DEVICE, label: "sync.node.devices" },
@@ -239,10 +240,6 @@ const keepDaysEnabled = computed(
 const remoteCurrentPath = computed(
   () => remoteStack.value[remoteStack.value.length - 1]?.path || "",
 );
-
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
 
 function nodeLabel(node) {
   const item = NODES.find((entry) => entry.value === node);

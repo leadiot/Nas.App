@@ -11,6 +11,7 @@ import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useTable } from "@/composables/useTable";
 import { t } from "@/i18n";
 import { FILE_TYPE, PAGE } from "@/enums";
+import { errorText, formatSize } from "@/utils/format";
 
 const COLUMN_DEFAULTS = [
   { key: "name", label: "common.name", width: 0, class: "cell-name" },
@@ -48,10 +49,6 @@ export function useRemoteExplorer(options = {}) {
   const selectedItems = computed(() =>
     table.items.value.filter((item) => table.selectedIds.value.includes(item.id)),
   );
-
-  function errorText(e) {
-    return e instanceof Error ? e.message : String(e);
-  }
 
   function fail(e) {
     const message = errorText(e);
@@ -216,23 +213,6 @@ export function useRemoteExplorer(options = {}) {
     } finally {
       busy.value = false;
     }
-  }
-
-  function formatSize(size) {
-    const value = Number(size ?? 0);
-    if (!value) {
-      return "—";
-    }
-
-    const units = ["B", "KB", "MB", "GB", "TB"];
-    let result = value;
-    let index = 0;
-    while (result >= 1024 && index < units.length - 1) {
-      result /= 1024;
-      index += 1;
-    }
-
-    return `${result.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
   }
 
   function formatTime(item) {

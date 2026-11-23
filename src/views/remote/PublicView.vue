@@ -14,6 +14,7 @@ import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
+import { errorText } from "@/utils/format";
 
 const {
   crumbs,
@@ -98,10 +99,6 @@ function mediaKind(name) {
     return "text";
   }
   return "";
-}
-
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
 }
 
 async function ensureUrl(row) {

@@ -2,15 +2,12 @@
 import { onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { localHome, localList, localRoots } from "@/api";
+import { errorText, formatSize as formatBytes, formatTime as formatMillis } from "@/utils/format";
 
 const roots = ref([]);
 const current = ref({ path: "", parent: "", entries: [] });
 const loading = ref(false);
 const error = ref("");
-
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
 
 async function open(path) {
   loading.value = true;
@@ -45,28 +42,11 @@ function formatSize(entry) {
     return "—";
   }
 
-  const value = Number(entry.size ?? 0);
-  if (!value) {
-    return "0 B";
-  }
-
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let result = value;
-  let index = 0;
-  while (result >= 1024 && index < units.length - 1) {
-    result /= 1024;
-    index += 1;
-  }
-
-  return `${result.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+  return formatBytes(entry.size, "0 B");
 }
 
 function formatTime(entry) {
-  if (!entry.modified) {
-    return "—";
-  }
-
-  return new Date(Number(entry.modified)).toLocaleString();
+  return formatMillis(entry.modified);
 }
 
 onMounted(async () => {

@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { browserOpen } from "@/api";
 import { t } from "@/i18n";
+import { errorText } from "@/utils/format";
 
 const STORAGE_KEY = "nas.browser.recent";
 const MAX_RECENT = 20;
@@ -11,10 +12,6 @@ const url = ref("");
 const opening = ref(false);
 const error = ref("");
 const recent = ref([]);
-
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
 
 function normalize(text) {
   const value = text.trim();

@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { textRead, textWrite } from "@/api";
 import { t } from "@/i18n";
+import { errorText } from "@/utils/format";
 
 const path = ref("");
 const content = ref("");
@@ -14,10 +15,6 @@ const wrap = ref(true);
 
 const charCount = computed(() => content.value.length);
 const lineCount = computed(() => (content.value ? content.value.split("\n").length : 1));
-
-function errorText(e) {
-  return e instanceof Error ? e.message : String(e);
-}
 
 function formatSize(value) {
   const sizeValue = Number(value ?? 0);
