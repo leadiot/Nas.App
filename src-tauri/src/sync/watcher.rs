@@ -71,6 +71,10 @@ impl ChangeSet {
 
     /// 记录事件路径所属的目录。
     fn add_path(&mut self, root: &Path, path: &Path) {
+        // `.nas` 是客户端自用的临时与回收目录，不属于同步内容。
+        if paths::is_nas_path(path) {
+            return;
+        }
         let Some(virtual_path) = relative_virtual(root, path) else {
             logger::warn(
                 "侦听",
@@ -85,6 +89,10 @@ impl ChangeSet {
     }
 
     fn add_rename(&mut self, old: String, new: String) {
+        // 涉及 `.nas` 的重命名不参与同步配对。
+        if paths::is_nas_path(Path::new(&old)) || paths::is_nas_path(Path::new(&new)) {
+            return;
+        }
         while self.renames.len() >= MAX_HINTS {
             self.renames.remove(0);
         }
@@ -277,6 +285,19 @@ mod tests {
                 "nas:/a/sub".to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn ignores_nas_directory_changes() {
+        let root = Path::new("sync-root");
+        let mut changes = ChangeSet::default();
+        changes.add_path(root, &root.join(".nas"));
+        changes.add_path(root, &root.join(".nas").join("tmp").join("5.chunk"));
+        changes.add_rename("nas:/.nas/a".to_string(), "nas:/.nas/b".to_string());
+
+        assert!(changes.dirs.is_empty());
+        assert!(changes.renames.is_empty());
+        assert!(!changes.full);
     }
 
     #[test]

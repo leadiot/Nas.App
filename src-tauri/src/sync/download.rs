@@ -33,6 +33,15 @@ pub async fn process(
         if log.handle == handle::DONE {
             continue;
         }
+        // 删除属于纯本地操作：不请求网络，直接标记完成并执行物理或逻辑删除。
+        if log.opt == opt::DELETE {
+            db::success_log_file(conn, log.id).await?;
+            match delete_local(conn, folder, &log).await {
+                Ok(()) => logger::info(TAG, format!("删除完成：{}", log.name)),
+                Err(error) => logger::error(TAG, format!("删除失败：{}，原因：{error}", log.name)),
+            }
+            continue;
+        }
         logger::info(TAG, format!("开始下载：{} -> {}", log.name, log.path));
         db::mark_log_doing(conn, log.id).await?;
         match apply(conn, http, info, folder, root_res, transfer, &log).await {
@@ -72,13 +81,12 @@ async fn apply(
         .filter(|text| !text.trim().is_empty())
         .map(|text| paths::to_native(&root, text));
 
-    // 下载、移动、删除均属于自身写入，期间和结束后短暂忽略对应事件。
+    // 下载、移动均属于自身写入，期间和结束后短暂忽略对应事件。
     let _target_guard = watcher::suppress(&target);
     let _source_guard = source.as_deref().map(watcher::suppress);
 
     if log.file_type == file_type::DIR {
         match operation {
-            opt::DELETE => delete_dir(conn, folder, &root, &target, &log.path).await,
             opt::RENAME | opt::MOVE => {
                 if let Some(source) = source.filter(|path| path.exists()) {
                     move_path(&source, &target).await?;
@@ -99,7 +107,6 @@ async fn apply(
         }
     } else {
         match operation {
-            opt::DELETE => delete_doc(conn, folder, &root, &target, &log.path).await,
             opt::RENAME | opt::MOVE => {
                 if let Some(source) = source.filter(|path| path.is_file()) {
                     move_path(&source, &target).await?;
@@ -257,6 +264,22 @@ enum Decision {
     Download,
     Upload,
     KeepBoth,
+}
+
+/// 下载方向的删除：不访问网络，直接按目录策略物理删除或移入回收目录。
+async fn delete_local(
+    conn: &DatabaseConnection,
+    folder: &folder_map::Model,
+    log: &log_file::Model,
+) -> AppResult<()> {
+    let root = paths::native_root(&folder.local_path);
+    let target = paths::to_native(&root, &log.path);
+    let _guard = watcher::suppress(&target);
+    if log.file_type == file_type::DIR {
+        delete_dir(conn, folder, &root, &target, &log.path).await
+    } else {
+        delete_doc(conn, folder, &root, &target, &log.path).await
+    }
 }
 
 async fn delete_doc(

@@ -51,6 +51,10 @@ fn scan_tree(
         vec![(start.to_path_buf(), start_relative.to_string())];
     let mut visited: HashSet<PathBuf> = HashSet::new();
     while let Some((dir, relative_dir)) = stack.pop() {
+        // `.nas` 为客户端自身的临时与回收目录，不参与扫描。
+        if paths::is_nas_path(&dir) {
+            continue;
+        }
         // 通过规范路径去重，避免目录联接（junction）导致循环扫描。
         let key = std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
         if !visited.insert(key) {
@@ -437,7 +441,13 @@ pub async fn incremental_dirs(
         return incremental(conn, folder, root_res, filter, snapshot, hints).await;
     }
 
-    let dirs = collapse_dirs(dirs);
+    let dirs: Vec<String> = collapse_dirs(dirs)
+        .into_iter()
+        .filter(|dir| !paths::is_nas_path(Path::new(dir)))
+        .collect();
+    if dirs.is_empty() {
+        return Ok(());
+    }
     let covered: usize = dirs.iter().map(|dir| subtree(snapshot, dir).len()).sum();
     // 变化目录过多或覆盖快照比例过高时，整树扫描更划算。
     if dirs.len() > MAX_DIR_SCANS || covered * 5 > snapshot.len() {
