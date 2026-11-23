@@ -393,15 +393,9 @@ pub async fn delete_items(
     response_ok(response).await
 }
 
-/// 文件下载地址，大文件走分块下载接口。
-pub fn download_url(info: &TerminalInfo, id: &str, large: bool) -> String {
-    let path = if large {
-        format!("/Nas/Dl/{id}")
-    } else {
-        format!("/Nas/Ds/{id}")
-    };
-
-    api_url(&info.host, &path)
+/// 文件预览地址；服务端流式返回并支持 Range，可直接用于图片/音视频播放。
+pub fn preview_url(info: &TerminalInfo, id: &str) -> String {
+    file_url(info, &format!("/NasFile/Vf/{id}"))
 }
 
 /// 查询私密空间口令状态。

@@ -21,7 +21,6 @@ const {
   loading,
   error,
   selectedIds,
-  selectedItems,
   keyword,
   key,
   busy,
@@ -48,7 +47,6 @@ const {
   openDelete,
   closeDialog,
   confirmDialog,
-  download,
   formatSize,
   formatTime,
 } = useRemoteExplorer({ space: "devices" });
@@ -143,15 +141,6 @@ onMounted(async () => {
         </div>
       </div>
       <div class="footer-tools">
-        <button type="button" class="icon-btn" :title="$t('common.download')" :aria-label="$t('common.download')"
-          :disabled="busy || selectedIds.length !== 1 || selectedItems[0]?.type === FILE_TYPE.DIR" @click="download">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
-            stroke-linejoin="round" aria-hidden="true">
-            <path d="M8 2v8" />
-            <path d="M4.5 6.5 8 10l3.5-3.5" />
-            <path d="M3 13h10" />
-          </svg>
-        </button>
         <ColumnSettings v-model:open="columnPanelOpen" :columns="columns" :visible-count="visibleColumns.length"
           :title="$t('files.table.columns')" :auto-label="$t('files.table.columnAuto')"
           :reset-label="$t('files.table.columnReset')" @toggle="toggleColumn" @move="moveColumn"

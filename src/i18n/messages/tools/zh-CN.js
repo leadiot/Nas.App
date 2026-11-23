@@ -89,6 +89,7 @@ export default {
   "tools.media.zoomOut": "缩小",
   "tools.media.zoomIn": "放大",
   "tools.media.rotate": "旋转",
+  "tools.media.flip": "翻转",
   "tools.media.reset": "复位",
   "tools.media.fullscreen": "全屏",
   "tools.media.exitFullscreen": "退出全屏",

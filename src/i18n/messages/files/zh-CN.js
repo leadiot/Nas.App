@@ -7,13 +7,13 @@ export default {
 
   "files.remote.description": "浏览 NAS 服务端上的文件与文件夹。",
   "files.remote.public": "公共空间",
+  "files.remote.unsupported": "该文件类型暂不支持预览",
   "files.remote.devices": "设备空间",
   "files.remote.hint": "单击勾选，双击文件夹进入下一级目录",
   "files.remote.deleteConfirm": "确定删除选中的 {count} 项吗？该操作不可撤销。",
   "files.remote.folderCreated": "文件夹已创建",
   "files.remote.renameSuccess": "重命名成功",
   "files.remote.deleteSuccess": "已删除选中项",
-  "files.remote.savedTo": "已保存到 {path}",
 
   "files.table.summary": "共 {total} 项，已选 {selected} 项",
   "files.table.pageInfo": "第 {page} / {pages} 页",

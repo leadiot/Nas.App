@@ -8,11 +8,10 @@ use crate::sync::model::{
     boolean, direction, dss, handle, kind, opt, remote_node, result, row_status, sync_mode,
 };
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tauri::AppHandle;
 use tauri::Manager;
 use tauri_plugin_autostart::ManagerExt;
-use tokio::io::AsyncWriteExt;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -237,45 +236,6 @@ fn normalize_name(name: &str) -> AppResult<String> {
     Ok(name.to_string())
 }
 
-/// 去掉远端名称中的路径部分，避免写穿下载目录。
-fn safe_file_name(name: &str) -> String {
-    let name = name
-        .rsplit(['/', '\\'])
-        .next()
-        .map(str::trim)
-        .unwrap_or_default();
-
-    if name.is_empty() {
-        "download".to_string()
-    } else {
-        name.to_string()
-    }
-}
-
-/// 目标文件已存在时追加序号。
-fn unique_path(dir: &Path, name: &str) -> PathBuf {
-    let target = dir.join(name);
-    if !target.exists() {
-        return target;
-    }
-
-    let path = Path::new(name);
-    let stem = path.file_stem().and_then(|value| value.to_str()).unwrap_or(name);
-    let ext = path.extension().and_then(|value| value.to_str());
-
-    for index in 1..10_000 {
-        let candidate = match ext {
-            Some(ext) => dir.join(format!("{stem} ({index}).{ext}")),
-            None => dir.join(format!("{stem} ({index})")),
-        };
-        if !candidate.exists() {
-            return candidate;
-        }
-    }
-
-    target
-}
-
 /// 分页浏览远端目录。
 #[tauri::command]
 pub async fn remote_list(
@@ -375,90 +335,14 @@ pub async fn remote_delete(
     api::delete_items(&state.http, &info, space, &ids).await
 }
 
-/// 下载远端文件到指定路径；未指定时保存到本机下载目录。返回保存路径。
+/// 返回远端文件的预览地址，前端直接交给图片/音视频控件播放，不落地缓存。
 #[tauri::command]
-pub async fn remote_download(
-    state: tauri::State<'_, AppState>,
-    id: String,
-    name: String,
-    size: i64,
-    target: Option<String>,
-) -> AppResult<String> {
+pub fn remote_media_url(state: tauri::State<'_, AppState>, id: String) -> AppResult<String> {
     let info = require_terminal(state.inner())?;
     let id = id.trim();
     parse_i64(id, "文件编号")?;
 
-    let url = api::download_url(&info, id, size > 5 * 1024 * 1024);
-    let mut response = state
-        .http
-        .get(url)
-        .header(api::TOKEN_NAME, api::build_authorization(&info))
-        .send()
-        .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
-
-    let status = response.status();
-    if !status.is_success() {
-        let text = response.text().await.unwrap_or_default();
-        return Err(AppError::Http(format!("HTTP {status}: {text}")));
-    }
-
-    // 接口失败时服务端会返回 JSON 信封，避免把错误信息写进文件。
-    let is_json = response
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .map(|value| value.contains("json"))
-        .unwrap_or(false);
-    if is_json {
-        let text = response.text().await.unwrap_or_default();
-        let envelope: api::ApiEnvelope<serde_json::Value> = serde_json::from_str(&text)
-            .map_err(|e| AppError::Http(format!("响应解析失败: {e}; 内容: {text}")))?;
-
-        return Err(AppError::Api(
-            envelope
-                .message
-                .filter(|msg| !msg.is_empty())
-                .unwrap_or_else(|| format!("下载失败，错误码 {}", envelope.code)),
-        ));
-    }
-
-    let target = match target.as_deref().map(str::trim) {
-        Some(path) if !path.is_empty() => PathBuf::from(path),
-        _ => {
-            let dir = local_fs::download_dir();
-            unique_path(&dir, &safe_file_name(&name))
-        }
-    };
-
-    let mut file = tokio::fs::File::create(&target)
-        .await
-        .map_err(|e| AppError::Io(format!("{}: {e}", target.display())))?;
-
-    loop {
-        match response.chunk().await {
-            Ok(Some(chunk)) => {
-                if let Err(e) = file.write_all(&chunk).await {
-                    drop(file);
-                    let _ = tokio::fs::remove_file(&target).await;
-                    return Err(AppError::Io(format!("{}: {e}", target.display())));
-                }
-            }
-            Ok(None) => break,
-            Err(e) => {
-                drop(file);
-                let _ = tokio::fs::remove_file(&target).await;
-                return Err(AppError::Http(e.to_string()));
-            }
-        }
-    }
-
-    file.flush()
-        .await
-        .map_err(|e| AppError::Io(format!("{}: {e}", target.display())))?;
-    drop(file);
-
-    Ok(target.to_string_lossy().to_string())
+    Ok(api::preview_url(&info, id))
 }
 
 /// 查询私密空间口令状态。

@@ -1,11 +1,9 @@
 // 远端目录浏览：目录栈、分页列表、选择与文件操作。
 // 只负责状态与动作，布局与渲染由视图负责。
 import { computed, ref } from "vue";
-import { save } from "@tauri-apps/plugin-dialog";
 import {
   remoteCreateFolder,
   remoteDelete,
-  remoteDownload,
   remoteList,
   remoteRename,
 } from "@/api";
@@ -220,46 +218,6 @@ export function useRemoteExplorer(options = {}) {
     }
   }
 
-  async function download() {
-    const item = selectedItems.value[0];
-    if (selectedItems.value.length !== 1 || !item || item.type === FILE_TYPE.DIR) {
-      return;
-    }
-
-    const dot = item.name.lastIndexOf(".");
-    const extension = dot > 0 ? item.name.slice(dot + 1) : "";
-
-    busy.value = true;
-    table.error.value = "";
-    notice.value = "";
-
-    try {
-      // 与回收站导出保持一致：先弹出另存为对话框选择保存位置
-      const target = await save({
-        defaultPath: item.name,
-        filters: extension
-          ? [{ name: extension.toUpperCase(), extensions: [extension] }]
-          : undefined,
-      });
-      if (!target) {
-        return;
-      }
-
-      const path = await remoteDownload(
-        item.id,
-        item.name,
-        Number(item.size ?? 0),
-        target,
-      );
-      notice.value = t("files.remote.savedTo", { path });
-      table.clearSelection();
-    } catch (e) {
-      fail(e);
-    } finally {
-      busy.value = false;
-    }
-  }
-
   function formatSize(size) {
     const value = Number(size ?? 0);
     if (!value) {
@@ -305,7 +263,6 @@ export function useRemoteExplorer(options = {}) {
     loading: table.loading,
     error: table.error,
     selectedIds: table.selectedIds,
-    selectedItems,
     // 检索
     keyword,
     key,
@@ -338,7 +295,6 @@ export function useRemoteExplorer(options = {}) {
     openDelete,
     closeDialog,
     confirmDialog,
-    download,
     formatSize,
     formatTime,
   };

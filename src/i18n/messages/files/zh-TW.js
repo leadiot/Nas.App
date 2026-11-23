@@ -7,13 +7,13 @@ export default {
 
   "files.remote.description": "瀏覽 NAS 伺服器上的檔案與資料夾。",
   "files.remote.public": "公共空間",
+  "files.remote.unsupported": "該檔案類型暫不支援預覽",
   "files.remote.devices": "裝置空間",
   "files.remote.hint": "單擊勾選，雙擊資料夾進入下一層目錄",
   "files.remote.deleteConfirm": "確定刪除選取的 {count} 項嗎？此操作無法復原。",
   "files.remote.folderCreated": "資料夾已建立",
   "files.remote.renameSuccess": "重新命名成功",
   "files.remote.deleteSuccess": "已刪除選取項",
-  "files.remote.savedTo": "已儲存至 {path}",
 
   "files.table.summary": "共 {total} 項，已選 {selected} 項",
   "files.table.pageInfo": "第 {page} / {pages} 頁",

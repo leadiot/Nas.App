@@ -30,18 +30,6 @@ pub fn home() -> String {
         .unwrap_or_else(|_| "/".to_string())
 }
 
-/// 默认下载目录：优先 Downloads，不存在时退回用户主目录。
-pub fn download_dir() -> PathBuf {
-    let home = PathBuf::from(home());
-    let downloads = home.join("Downloads");
-
-    if downloads.is_dir() {
-        downloads
-    } else {
-        home
-    }
-}
-
 /// 文本编辑器允许读取的最大文件大小。
 const MAX_TEXT_SIZE: u64 = 5 * 1024 * 1024;
 

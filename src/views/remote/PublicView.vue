@@ -2,11 +2,16 @@
  * 公共空间视图
  */
 <script setup>
-import { onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
+import AudioPlayerView from "@/views/viewer/AudioPlayerView.vue";
+import ImagePlayerView from "@/views/viewer/ImagePlayerView.vue";
+import VideoPlayerView from "@/views/viewer/VideoPlayerView.vue";
+import { remoteMediaUrl } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
+import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
 
 const {
@@ -21,7 +26,6 @@ const {
   loading,
   error,
   selectedIds,
-  selectedItems,
   keyword,
   key,
   busy,
@@ -48,20 +52,124 @@ const {
   openDelete,
   closeDialog,
   confirmDialog,
-  download,
   formatSize,
   formatTime,
 } = useRemoteExplorer({ space: "public" });
 
 const columnPanelOpen = ref(false);
 
+const IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"];
+const AUDIO_EXT = ["mp3", "wav", "flac", "aac", "ogg", "m4a", "wma"];
+const VIDEO_EXT = ["mp4", "mkv", "webm", "mov", "avi", "flv", "wmv", "m4v"];
+
+// 预览地址由服务端流式返回，无需下载到本地
+const mediaUrls = reactive(new Map());
+const viewer = ref(null);
+const opening = ref(false);
+
+function mediaKind(name) {
+  const ext = String(name ?? "").split(".").pop()?.toLowerCase() ?? "";
+  if (IMAGE_EXT.includes(ext)) {
+    return "image";
+  }
+  if (AUDIO_EXT.includes(ext)) {
+    return "audio";
+  }
+  if (VIDEO_EXT.includes(ext)) {
+    return "video";
+  }
+  return "";
+}
+
+function errorText(e) {
+  return e instanceof Error ? e.message : String(e);
+}
+
+async function ensureUrl(row) {
+  if (mediaUrls.has(row.id)) {
+    return mediaUrls.get(row.id);
+  }
+
+  const url = await remoteMediaUrl(row.id);
+  mediaUrls.set(row.id, url);
+  return url;
+}
+
+const viewerImages = computed(() => {
+  if (viewer.value?.kind !== "image") {
+    return [];
+  }
+
+  return viewer.value.rows.map((row) => ({
+    name: row.name,
+    url: mediaUrls.get(row.id) || "",
+  }));
+});
+
+const viewerSrc = computed(() => {
+  const row = viewer.value?.rows[viewer.value?.index];
+  return row ? mediaUrls.get(row.id) || "" : "";
+});
+
+async function openMedia(row) {
+  const kind = mediaKind(row.name);
+  if (!kind) {
+    error.value = t("files.remote.unsupported");
+    return;
+  }
+  if (opening.value) {
+    return;
+  }
+
+  opening.value = true;
+  error.value = "";
+
+  try {
+    const rows = items.value.filter(
+      (item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind,
+    );
+    const siblings = rows.length ? rows : [row];
+    await Promise.all(siblings.map(ensureUrl));
+    const index = Math.max(0, siblings.findIndex((item) => item.id === row.id));
+    viewer.value = { kind, rows: siblings, index };
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    opening.value = false;
+  }
+}
+
+async function onRowDblclick(row) {
+  if (row.type === FILE_TYPE.DIR) {
+    enter(row);
+    return;
+  }
+
+  await openMedia(row);
+}
+
+function closeViewer() {
+  viewer.value = null;
+}
+
+function onKeydown(event) {
+  if (event.key === "Escape") {
+    closeViewer();
+  }
+}
+
 function rowClass(row) {
   return row.type === FILE_TYPE.DIR ? "clickable" : "";
 }
 
 onMounted(async () => {
+  document.addEventListener("keydown", onKeydown);
   await loadColumns();
   await load();
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("keydown", onKeydown);
 });
 </script>
 
@@ -109,7 +217,7 @@ onMounted(async () => {
     <DataTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items" :loading="loading"
       :row-class="rowClass"
       :empty-text="key ? $t('files.table.emptyFiltered') : $t('files.currentEmpty')"
-      @row-click="toggle" @row-dblclick="enter">
+      @row-click="toggle" @row-dblclick="onRowDblclick">
       <template #cell-name="{ row }">
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
           {{ row.type === FILE_TYPE.DIR ? "D" : "F" }}
@@ -143,15 +251,6 @@ onMounted(async () => {
         </div>
       </div>
       <div class="footer-tools">
-        <button type="button" class="icon-btn" :title="$t('common.download')" :aria-label="$t('common.download')"
-          :disabled="busy || selectedIds.length !== 1 || selectedItems[0]?.type === FILE_TYPE.DIR" @click="download">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
-            stroke-linejoin="round" aria-hidden="true">
-            <path d="M8 2v8" />
-            <path d="M4.5 6.5 8 10l3.5-3.5" />
-            <path d="M3 13h10" />
-          </svg>
-        </button>
         <ColumnSettings v-model:open="columnPanelOpen" :columns="columns" :visible-count="visibleColumns.length"
           :title="$t('files.table.columns')" :auto-label="$t('files.table.columnAuto')"
           :reset-label="$t('files.table.columnReset')" @toggle="toggleColumn" @move="moveColumn"
@@ -177,6 +276,27 @@ onMounted(async () => {
             {{ dialog.confirmText }}
           </button>
         </div>
+      </div>
+    </div>
+
+    <div v-if="viewer" class="viewer-mask" @click.self="closeViewer">
+      <div class="viewer-box">
+        <div class="viewer-head">
+          <!-- 图片查看器已内置文件名与工具栏，这里不再重复展示 -->
+          <span v-if="viewer.kind !== 'image'" class="viewer-title" :title="viewer.rows[viewer.index]?.name">
+            {{ viewer.rows[viewer.index]?.name }}
+          </span>
+          <span v-else class="viewer-title"></span>
+          <button type="button" class="btn" @click="closeViewer">
+            {{ $t("common.close") }}
+          </button>
+        </div>
+
+        <ImagePlayerView v-if="viewer.kind === 'image'" class="viewer-player" :images="viewerImages"
+          :default-index="viewer.index" />
+        <AudioPlayerView v-else-if="viewer.kind === 'audio'" class="viewer-player" :src="viewerSrc"
+          :name="viewer.rows[viewer.index]?.name" />
+        <VideoPlayerView v-else class="viewer-player" :src="viewerSrc" :name="viewer.rows[viewer.index]?.name" />
       </div>
     </div>
   </PageShell>
@@ -224,5 +344,45 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.viewer-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.viewer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(1100px, 94vw);
+  height: min(820px, 88vh);
+}
+
+.viewer-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.viewer-title {
+  flex: 1;
+  overflow: hidden;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer-player {
+  flex: 1;
+  min-height: 0;
 }
 </style>

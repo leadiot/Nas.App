@@ -89,6 +89,7 @@ export default {
   "tools.media.zoomOut": "Zoom out",
   "tools.media.zoomIn": "Zoom in",
   "tools.media.rotate": "Rotate",
+  "tools.media.flip": "Flip",
   "tools.media.reset": "Reset",
   "tools.media.fullscreen": "Fullscreen",
   "tools.media.exitFullscreen": "Exit fullscreen",

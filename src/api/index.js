@@ -82,8 +82,8 @@ export function remoteDelete(space, ids) {
   return invoke("remote_delete", { space, ids });
 }
 
-export function remoteDownload(id, name, size, target = "") {
-  return invoke("remote_download", { id, name, size, target });
+export function remoteMediaUrl(id) {
+  return invoke("remote_media_url", { id });
 }
 
 export function secretStatus() {

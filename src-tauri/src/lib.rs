@@ -144,7 +144,7 @@ pub fn run() {
             commands::remote_create_folder,
             commands::remote_rename,
             commands::remote_delete,
-            commands::remote_download,
+            commands::remote_media_url,
             commands::secret_status,
             commands::secret_unlock,
             commands::trash_restore,

@@ -7,13 +7,13 @@ export default {
 
   "files.remote.description": "Browse files and folders on the NAS server.",
   "files.remote.public": "Public space",
+  "files.remote.unsupported": "Preview is not supported for this file type",
   "files.remote.devices": "Device space",
   "files.remote.hint": "Click to select; double-click a folder to open it",
   "files.remote.deleteConfirm": "Delete the {count} selected items? This cannot be undone.",
   "files.remote.folderCreated": "Folder created",
   "files.remote.renameSuccess": "Renamed successfully",
   "files.remote.deleteSuccess": "Selected items deleted",
-  "files.remote.savedTo": "Saved to {path}",
 
   "files.table.summary": "{total} items, {selected} selected",
   "files.table.pageInfo": "Page {page} / {pages}",
