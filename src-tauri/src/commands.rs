@@ -736,15 +736,49 @@ fn normalize_bool(value: i32) -> i32 {
     }
 }
 
+/// 分页后的目录映射。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncFolderPage {
+    pub items: Vec<SyncFolder>,
+    pub total: i64,
+}
+
+/// 分页后的同步任务状态。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncStatusPage {
+    pub items: Vec<crate::sync::FolderStatus>,
+    pub total: i64,
+}
+
+/// limit 为 0 时返回全部，便于下拉选项等场景复用同一命令。
+fn page_slice<T>(rows: Vec<T>, page: Option<u32>, limit: Option<u32>) -> Vec<T> {
+    let limit = limit.unwrap_or(0) as usize;
+    if limit == 0 {
+        return rows;
+    }
+
+    let page = page.unwrap_or(1).max(1) as usize;
+    rows.into_iter().skip((page - 1) * limit).take(limit).collect()
+}
+
 /// 列出本地目录映射。
 #[tauri::command]
 pub async fn sync_folder_list(
     state: tauri::State<'_, AppState>,
-) -> AppResult<Vec<SyncFolder>> {
+    page: Option<u32>,
+    limit: Option<u32>,
+) -> AppResult<SyncFolderPage> {
     let info = require_terminal(state.inner())?;
     let rows = crate::db::list_sync_folders(&state.db, info.terminal_id).await?;
+    let total = rows.len() as i64;
+    let items = page_slice(rows, page, limit)
+        .into_iter()
+        .map(SyncFolder::from)
+        .collect();
 
-    Ok(rows.into_iter().map(SyncFolder::from).collect())
+    Ok(SyncFolderPage { items, total })
 }
 
 /// 新增或更新目录映射，返回记录编号。
@@ -1169,12 +1203,18 @@ pub fn local_list(path: String) -> AppResult<LocalList> {
     local_fs::list(&path)
 }
 
-/// 返回所有同步目录的运行状态。
+/// 分页返回同步目录的运行状态，limit 为 0 时返回全部。
 #[tauri::command]
 pub async fn sync_status(
     engine: tauri::State<'_, crate::sync::SyncEngine>,
-) -> AppResult<Vec<crate::sync::FolderStatus>> {
-    Ok(engine.status().await)
+    page: Option<u32>,
+    limit: Option<u32>,
+) -> AppResult<SyncStatusPage> {
+    let (items, total) = engine
+        .status_page(page.unwrap_or(1), limit.unwrap_or(0))
+        .await;
+
+    Ok(SyncStatusPage { items, total })
 }
 
 /// 启动指定同步目录。

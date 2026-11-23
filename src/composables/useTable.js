@@ -54,9 +54,13 @@ export function useTable(options = {}) {
       selectedIds.value.length === items.value.length,
   );
 
-  async function load() {
-    loading.value = true;
-    error.value = "";
+  // silent 为 true 时不切换加载态、失败也不清空列表，用于轮询刷新
+  async function load(options = {}) {
+    const silent = options?.silent === true;
+    if (!silent) {
+      loading.value = true;
+      error.value = "";
+    }
 
     try {
       const result = await fetcher({ ...params(), page: page.value, limit: size.value });
@@ -67,12 +71,16 @@ export function useTable(options = {}) {
       const ids = new Set(items.value.map((item) => item[rowKey]));
       selectedIds.value = selectedIds.value.filter((id) => ids.has(id));
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e);
-      items.value = [];
-      total.value = 0;
-      selectedIds.value = [];
+      if (!silent) {
+        error.value = e instanceof Error ? e.message : String(e);
+        items.value = [];
+        total.value = 0;
+        selectedIds.value = [];
+      }
     } finally {
-      loading.value = false;
+      if (!silent) {
+        loading.value = false;
+      }
     }
   }
 

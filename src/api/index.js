@@ -102,8 +102,8 @@ export function trashClear(ids) {
   return invoke("trash_clear", { ids });
 }
 
-export function syncFolderList() {
-  return invoke("sync_folder_list");
+export function syncFolderList(page = 1, limit = 0) {
+  return invoke("sync_folder_list", { page, limit });
 }
 
 export function syncFolderSave(input) {
@@ -146,8 +146,8 @@ export function localList(path = "") {
   return invoke("local_list", { path });
 }
 
-export function syncStatus() {
-  return invoke("sync_status");
+export function syncStatus(page = 1, limit = 0) {
+  return invoke("sync_status", { page, limit });
 }
 
 export function syncStart(folderId) {

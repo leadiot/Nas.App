@@ -2,7 +2,9 @@
  * 文件夹视图
  */
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import ColumnSettings from "@/components/ColumnSettings.vue";
+import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
 import {
   localHome,
@@ -16,7 +18,9 @@ import {
   terminalStatus,
 } from "@/api";
 import { t } from "@/i18n";
+import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useTable } from "@/composables/useTable";
+import { useTableExport } from "@/composables/useTableExport";
 import {
   BOOLEAN,
   CONFLICT,
@@ -97,12 +101,111 @@ const TABS = [
 
 const {
   items,
+  total,
+  totalPages,
+  page,
+  canPrev,
+  canNext,
   loading,
   error,
   load,
+  changePage,
 } = useTable({
-  fetcher: () => syncFolderList(),
+  fetcher: ({ page: current, limit }) => syncFolderList(current, limit),
+  pageSize: PAGE.SIZE,
 });
+
+const FOLDER_COLUMNS = [
+  { key: "name", label: "common.name", width: 0, value: (row) => row.name },
+  {
+    key: "localPath",
+    label: "sync.folders.localDir",
+    width: 220,
+    class: "cell-path",
+    value: (row) => row.localPath,
+  },
+  {
+    key: "remotePath",
+    label: "sync.folders.remoteDir",
+    width: 260,
+    class: "cell-path",
+    value: (row) => `${nodeLabel(row.remoteNode)} ${row.remotePath}`,
+  },
+  {
+    key: "sync",
+    label: "sync.folders.colSync",
+    width: 110,
+    class: "col-type",
+    value: (row) => syncLabel(row.sync),
+  },
+  {
+    key: "enabled",
+    label: "common.status",
+    width: 90,
+    class: "col-type",
+    value: (row) => (row.enabled ? t("common.enabled") : t("common.disabled")),
+  },
+  { key: "actions", label: "common.actions", width: 220, class: "col-actions" },
+];
+
+const {
+  columns,
+  visibleColumns,
+  load: loadColumns,
+  toggle: toggleColumn,
+  move: moveColumn,
+  setWidth: setColumnWidth,
+  reset: resetColumns,
+} = useColumnSettings("folders.columns", FOLDER_COLUMNS);
+
+const columnPanelOpen = ref(false);
+const exportMenuOpen = ref(false);
+
+function toggleExportMenu() {
+  exportMenuOpen.value = !exportMenuOpen.value;
+  columnPanelOpen.value = false;
+}
+
+function pickExport(format) {
+  exportMenuOpen.value = false;
+  exportList(format);
+}
+
+function closeMenusOnOutsideClick(event) {
+  if (!event.target.closest(".footer-tools")) {
+    exportMenuOpen.value = false;
+    columnPanelOpen.value = false;
+  }
+}
+
+// 操作列只用于页面交互，不参与导出
+const exportColumns = computed(() =>
+  visibleColumns.value.filter((column) => column.key !== "actions"),
+);
+
+const { exporting, exportList: runExport } = useTableExport({
+  rows: items,
+  columns: exportColumns,
+  prefix: "folders",
+});
+
+async function exportList(format) {
+  if (exporting.value || items.value.length === 0) {
+    return;
+  }
+
+  error.value = "";
+  notice.value = "";
+
+  try {
+    const path = await runExport(format);
+    if (path) {
+      notice.value = t("files.table.exported", { path });
+    }
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
 
 const busy = ref(false);
 const notice = ref("");
@@ -557,74 +660,103 @@ function chooseRemotePath() {
   remoteOpen.value = false;
 }
 
-onMounted(() => {
-  load();
+onMounted(async () => {
+  document.addEventListener("click", closeMenusOnOutsideClick);
+  await loadColumns();
+  await load();
   loadTerminalCodes();
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("click", closeMenusOnOutsideClick);
 });
 </script>
 
 <template>
-  <PageShell :title="$t('menu.folders')" :description="$t('sync.folders.description')">
+  <PageShell fill :title="$t('menu.folders')" :description="$t('sync.folders.description')">
     <div class="toolbar">
-      <button type="button" class="btn primary" :disabled="busy" @click="openCreate">
-        {{ $t("sync.folders.create") }}
-      </button>
-      <span class="toolbar-text">{{ $t("sync.folders.total", { count: items.length }) }}</span>
+      <div class="toolbar-group">
+        <button type="button" class="btn primary" :disabled="busy" @click="openCreate">
+          {{ $t("sync.folders.create") }}
+        </button>
+      </div>
     </div>
 
     <div v-if="error" class="notice">{{ error }}</div>
-    <div v-if="notice" class="notice success">{{ notice }}</div>
+    <div v-else-if="notice" class="notice success">{{ notice }}</div>
 
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>{{ $t("common.name") }}</th>
-            <th>{{ $t("sync.folders.localDir") }}</th>
-            <th>{{ $t("sync.folders.remoteDir") }}</th>
-            <th class="col-type">{{ $t("sync.folders.colSync") }}</th>
-            <th class="col-type">{{ $t("common.status") }}</th>
-            <th class="col-time">{{ $t("common.actions") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="loading">
-            <td colspan="6" class="empty-row">{{ $t("common.loading") }}</td>
-          </tr>
-          <tr v-else-if="items.length === 0">
-            <td colspan="6" class="empty-row">{{ $t("sync.folders.empty") }}</td>
-          </tr>
-          <template v-else>
-            <tr v-for="item in items" :key="item.id">
-              <td>{{ item.name }}</td>
-              <td class="cell-path" :title="item.localPath">{{ item.localPath }}</td>
-              <td class="cell-path">
-                <span class="tag">{{ nodeLabel(item.remoteNode) }}</span>
-                <span :title="item.remotePath">{{ item.remotePath }}</span>
-              </td>
-              <td class="col-type">{{ syncLabel(item.sync) }}</td>
-              <td class="col-type">
-                <span class="state" :class="item.enabled ? 'on' : 'off'">
-                  {{ item.enabled ? $t("common.enabled") : $t("common.disabled") }}
-                </span>
-              </td>
-              <td class="col-time">
-                <div class="row-actions">
-                  <button type="button" class="btn" :disabled="busy" @click="openEdit(item)">
-                    {{ $t("common.edit") }}
-                  </button>
-                  <button type="button" class="btn" :disabled="busy" @click="toggle(item)">
-                    {{ item.enabled ? $t("sync.folders.disable") : $t("sync.folders.enable") }}
-                  </button>
-                  <button type="button" class="btn" :disabled="busy" @click="deleting = item">
-                    {{ $t("common.delete") }}
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
+    <DataTable
+      class="table-body"
+      :columns="visibleColumns"
+      :rows="items"
+      :selectable="false"
+      :loading="loading"
+      :empty-text="$t('sync.folders.empty')"
+    >
+      <template #cell-remotePath="{ row }">
+        <span class="tag">{{ nodeLabel(row.remoteNode) }}</span>
+        <span :title="row.remotePath">{{ row.remotePath }}</span>
+      </template>
+      <template #cell-enabled="{ row }">
+        <span class="state" :class="row.enabled ? 'on' : 'off'">
+          {{ row.enabled ? $t("common.enabled") : $t("common.disabled") }}
+        </span>
+      </template>
+      <template #cell-actions="{ row }">
+        <div class="row-actions">
+          <button type="button" class="btn" :disabled="busy" @click="openEdit(row)">
+            {{ $t("common.edit") }}
+          </button>
+          <button type="button" class="btn" :disabled="busy" @click="toggle(row)">
+            {{ row.enabled ? $t("sync.folders.disable") : $t("sync.folders.enable") }}
+          </button>
+          <button type="button" class="btn" :disabled="busy" @click="deleting = row">
+            {{ $t("common.delete") }}
+          </button>
+        </div>
+      </template>
+    </DataTable>
+
+    <div class="toolbar table-footer">
+      <div class="toolbar-group">
+        <span class="toolbar-text">{{ $t("sync.folders.total", { count: total }) }}</span>
+        <div class="pager">
+          <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">
+            {{ $t("files.prevPage") }}
+          </button>
+          <span class="pager-text">
+            {{ $t("files.table.pageInfo", { page, pages: totalPages }) }}
+          </span>
+          <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">
+            {{ $t("files.nextPage") }}
+          </button>
+        </div>
+      </div>
+      <div class="footer-tools">
+        <div class="tool-menu">
+          <button type="button" class="icon-btn" :title="$t('files.table.export')"
+            :aria-label="$t('files.table.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 2v8" />
+              <path d="M4.5 6.5 8 10l3.5-3.5" />
+              <path d="M3 13h10" />
+            </svg>
+          </button>
+          <div v-if="exportMenuOpen" class="tool-popover export-menu">
+            <button type="button" class="menu-item" @click="pickExport('csv')">
+              {{ $t("files.table.exportCsv") }}
+            </button>
+            <button type="button" class="menu-item" @click="pickExport('json')">
+              {{ $t("files.table.exportJson") }}
+            </button>
+          </div>
+        </div>
+        <ColumnSettings v-model:open="columnPanelOpen" :columns="columns" :visible-count="visibleColumns.length"
+          :title="$t('files.table.columns')" :auto-label="$t('files.table.columnAuto')"
+          :reset-label="$t('files.table.columnReset')" @toggle="toggleColumn" @move="moveColumn"
+          @width="setColumnWidth" @reset="resetColumns" />
+      </div>
     </div>
 
     <div v-if="editor" class="dialog-mask" @click.self="closeEditor">
@@ -1072,15 +1204,73 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.table-body {
+  flex: 1;
+  min-height: 200px;
+}
+
+.table-footer {
+  padding-top: 2px;
+}
+
+.footer-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.export-menu {
+  min-width: 150px;
+  padding: 4px;
+}
+
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-soft);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
 .notice.success {
   color: var(--success, #2e7d32);
 }
 
-.cell-path {
+.table-body :deep(.cell-path) {
   max-width: 320px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.editor-dialog {
+  width: 620px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog-body {
+  padding: 12px 2px;
+  overflow: auto;
+  flex: 1;
 }
 
 .tag {
@@ -1209,66 +1399,6 @@ onMounted(() => {
 .checkbox.disabled {
   color: var(--muted);
   cursor: not-allowed;
-}
-
-.dialog-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.35);
-}
-
-.dialog {
-  width: 420px;
-  max-width: calc(100vw - 32px);
-  padding: 20px;
-  border-radius: 10px;
-  background: var(--panel, #fff);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
-}
-
-.editor-dialog {
-  width: 620px;
-  max-height: 88vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.dialog-body {
-  padding: 12px 2px;
-  overflow: auto;
-  flex: 1;
-}
-
-.dialog-title {
-  margin: 0 0 12px;
-  font-size: 16px;
-}
-
-.dialog-text {
-  margin: 0 0 16px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.btn-danger {
-  color: #fff;
-  background: #d92d20;
-  border-color: #d92d20;
-}
-
-.btn-danger:hover {
-  background: #b42318;
 }
 
 .picker-mask {

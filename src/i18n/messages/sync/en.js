@@ -128,6 +128,8 @@ export default {
   "sync.logs.keyword": "Query",
   "sync.logs.keywordPlaceholder": "Enter a file name",
   "sync.logs.search": "Search",
+  "sync.logs.advanced": "Advanced",
+  "sync.logs.advancedTitle": "Advanced search",
   "sync.logs.reset": "Reset",
   "sync.logs.retry": "Retry sync",
   "sync.logs.fileName": "File name",

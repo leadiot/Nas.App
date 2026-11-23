@@ -22,6 +22,10 @@ export default {
   "files.table.columns": "列设置",
   "files.table.columnAuto": "自动",
   "files.table.columnReset": "恢复默认",
+  "files.table.export": "导出",
+  "files.table.exportCsv": "导出 CSV",
+  "files.table.exportJson": "导出 JSON",
+  "files.table.exported": "已导出到 {path}",
 
   "files.private.title": "私密空间",
   "files.private.description": "访问受保护的私密文件区域。",

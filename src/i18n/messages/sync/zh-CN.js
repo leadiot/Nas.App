@@ -128,6 +128,8 @@ export default {
   "sync.logs.keyword": "查询条件",
   "sync.logs.keywordPlaceholder": "输入文件名称",
   "sync.logs.search": "查询",
+  "sync.logs.advanced": "高级",
+  "sync.logs.advancedTitle": "高级查询",
   "sync.logs.reset": "重置",
   "sync.logs.retry": "重新同步",
   "sync.logs.fileName": "文件名称",

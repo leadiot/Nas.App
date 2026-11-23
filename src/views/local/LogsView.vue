@@ -2,7 +2,8 @@
  * 日志视图
  */
 <script setup>
-import { onMounted, reactive, ref } from "vue";
+import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
 import {
@@ -12,7 +13,9 @@ import {
   syncLogList,
   syncLogRetry,
 } from "@/api";
+import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useTable } from "@/composables/useTable";
+import { useTableExport } from "@/composables/useTableExport";
 import { t } from "@/i18n";
 import { DIRECTION, FILE_TYPE, HANDLE, OPT, PAGE, RESULT } from "@/enums";
 
@@ -22,6 +25,7 @@ const notice = ref("");
 const detail = ref(null);
 const dialog = ref(null);
 const clearDays = ref("30");
+const advancedOpen = ref(false);
 
 const filters = reactive({
   folderId: "",
@@ -119,7 +123,8 @@ function buildParams() {
 
 async function loadFolders() {
   try {
-    folders.value = await syncFolderList();
+    const page = await syncFolderList();
+    folders.value = page.items ?? [];
   } catch {
     folders.value = [];
   }
@@ -141,21 +146,125 @@ function resetFilters() {
 }
 
 const LOG_COLUMNS = [
-  { key: "type", label: "common.type", class: "col-mark" },
-  { key: "dir", label: "sync.col.direction", class: "col-mark" },
-  { key: "opt", label: "common.actions", class: "col-opt" },
-  { key: "name", label: "sync.logs.fileName", class: "cell-name" },
-  { key: "message", label: "sync.logs.syncMessage", class: "cell-message" },
-  { key: "handle", label: "sync.logs.syncStatus", class: "col-state" },
+  {
+    key: "type",
+    label: "common.type",
+    width: 60,
+    class: "col-mark",
+    value: (row) => (row.type === FILE_TYPE.DIR ? t("files.folder") : t("files.file")),
+  },
+  {
+    key: "dir",
+    label: "sync.col.direction",
+    width: 60,
+    class: "col-mark",
+    value: (row) => dirText(row.dir),
+  },
+  {
+    key: "opt",
+    label: "common.actions",
+    width: 80,
+    class: "col-opt",
+    value: (row) => optText(row.opt),
+  },
+  {
+    key: "name",
+    label: "sync.logs.fileName",
+    width: 0,
+    class: "cell-name",
+    value: (row) => row.name,
+  },
+  {
+    key: "message",
+    label: "sync.logs.syncMessage",
+    width: 0,
+    class: "cell-message",
+    value: (row) => row.message ?? "",
+  },
+  {
+    key: "handle",
+    label: "sync.logs.syncStatus",
+    width: 90,
+    class: "col-state",
+    value: (row) => handleText(row.handle),
+  },
   {
     key: "result",
     label: "sync.logs.syncResult",
+    width: 90,
     class: "col-state",
     cellClass: (row) => (row.result === RESULT.FAILURE ? "failed" : ""),
+    value: (row) => resultText(row.result),
   },
-  { key: "updateTime", label: "sync.logs.updatedAt", class: "col-time" },
-  { key: "createTime", label: "sync.logs.createdAt", class: "col-time" },
+  {
+    key: "updateTime",
+    label: "sync.logs.updatedAt",
+    width: 160,
+    class: "col-time",
+    value: (row) => formatTime(row.updateTime),
+  },
+  {
+    key: "createTime",
+    label: "sync.logs.createdAt",
+    width: 160,
+    class: "col-time",
+    value: (row) => formatTime(row.createTime),
+  },
 ];
+
+const {
+  columns,
+  visibleColumns,
+  load: loadColumns,
+  toggle: toggleColumn,
+  move: moveColumn,
+  setWidth: setColumnWidth,
+  reset: resetColumns,
+} = useColumnSettings("logs.columns", LOG_COLUMNS);
+
+const columnPanelOpen = ref(false);
+const exportMenuOpen = ref(false);
+
+function toggleExportMenu() {
+  exportMenuOpen.value = !exportMenuOpen.value;
+  columnPanelOpen.value = false;
+}
+
+function pickExport(format) {
+  exportMenuOpen.value = false;
+  exportList(format);
+}
+
+function closeMenusOnOutsideClick(event) {
+  if (!event.target.closest(".footer-tools")) {
+    exportMenuOpen.value = false;
+    columnPanelOpen.value = false;
+  }
+}
+
+const { exporting, exportList: runExport } = useTableExport({
+  rows: items,
+  columns: visibleColumns,
+  prefix: "logs",
+});
+
+async function exportList(format) {
+  if (exporting.value || items.value.length === 0) {
+    return;
+  }
+
+  error.value = "";
+  notice.value = "";
+
+  try {
+    const path = await runExport(format);
+    if (path) {
+      notice.value = t("files.table.exported", { path });
+    }
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
 
 function openDetail(row) {
   detail.value = row;
@@ -324,8 +433,14 @@ async function confirmDialog() {
 }
 
 onMounted(async () => {
+  document.addEventListener("click", closeMenusOnOutsideClick);
+  await loadColumns();
   await loadFolders();
   await load();
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("click", closeMenusOnOutsideClick);
 });
 </script>
 
@@ -335,110 +450,58 @@ onMounted(async () => {
     :title="$t('menu.logs')"
     :description="$t('sync.logs.description')"
   >
-    <template #actions>
-      <button type="button" class="btn" :disabled="loading" @click="load">
-        {{ $t("common.refresh") }}
-      </button>
-      <button type="button" class="btn" :disabled="busy" @click="openClear">
-        {{ $t("sync.logs.clear") }}
-      </button>
-    </template>
-
-    <div class="filters">
-      <label class="field">
-        <span>{{ $t("sync.logs.folder") }}</span>
-        <select v-model="filters.folderId" class="select" @change="search">
-          <option value="">{{ $t("common.all") }}</option>
-          <option v-for="folder in folders" :key="folder.id" :value="folder.id">
-            {{ folder.name }}
-          </option>
-        </select>
-      </label>
-      <label class="field">
-        <span>{{ $t("sync.folders.syncDirection") }}</span>
-        <select v-model="filters.dir" class="select" @change="search">
-          <option value="">{{ $t("common.all") }}</option>
-          <option v-for="item in dirOptions" :key="item.value" :value="item.value">
-            {{ $t(item.label) }}
-          </option>
-        </select>
-      </label>
-      <label class="field">
-        <span>{{ $t("sync.logs.syncOperation") }}</span>
-        <select v-model="filters.opt" class="select" @change="search">
-          <option value="">{{ $t("common.all") }}</option>
-          <option v-for="item in optOptions" :key="item.value" :value="item.value">
-            {{ $t(item.label) }}
-          </option>
-        </select>
-      </label>
-      <label class="field">
-        <span>{{ $t("sync.logs.syncStatus") }}</span>
-        <select v-model="filters.handle" class="select" @change="search">
-          <option value="">{{ $t("common.all") }}</option>
-          <option v-for="item in handleOptions" :key="item.value" :value="item.value">
-            {{ $t(item.label) }}
-          </option>
-        </select>
-      </label>
-      <label class="field">
-        <span>{{ $t("sync.logs.syncResult") }}</span>
-        <select v-model="filters.result" class="select" @change="search">
-          <option value="">{{ $t("common.all") }}</option>
-          <option v-for="item in resultOptions" :key="item.value" :value="item.value">
-            {{ $t(item.label) }}
-          </option>
-        </select>
-      </label>
-      <label class="field field-keyword">
-        <span>{{ $t("sync.logs.keyword") }}</span>
-        <input
-          v-model="filters.keyword"
-          class="input"
-          :placeholder="$t('sync.logs.keywordPlaceholder')"
-          @keyup.enter="search"
-        />
-      </label>
-      <div class="filter-actions">
-        <button type="button" class="btn primary" :disabled="loading" @click="search">
-          {{ $t("sync.logs.search") }}
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <button type="button" class="btn" :disabled="loading" @click="load">
+          {{ $t("common.refresh") }}
         </button>
-        <button type="button" class="btn" :disabled="loading" @click="resetFilters">
-          {{ $t("sync.logs.reset") }}
+        <button
+          type="button"
+          class="btn"
+          :disabled="busy || selectedIds.length === 0"
+          @click="retrySelected"
+        >
+          {{ $t("sync.logs.retry") }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-danger"
+          :disabled="busy || selectedIds.length === 0"
+          @click="openDelete"
+        >
+          {{ $t("common.delete") }}
+        </button>
+        <button type="button" class="btn" :disabled="busy" @click="openClear">
+          {{ $t("sync.logs.clear") }}
+        </button>
+      </div>
+      <div class="toolbar-group">
+        <div class="search-group">
+          <input
+            v-model="filters.keyword"
+            class="input search-input"
+            type="search"
+            :placeholder="$t('sync.logs.keywordPlaceholder')"
+            @keyup.enter="search"
+          />
+          <button type="button" class="btn search-btn" :disabled="loading" @click="search">
+            {{ $t("common.search") }}
+          </button>
+        </div>
+        <button type="button" class="btn" @click="advancedOpen = true">
+          {{ $t("sync.logs.advanced") }}
         </button>
       </div>
     </div>
 
-    <div class="actions">
-      <button
-        type="button"
-        class="btn"
-        :disabled="busy || selectedIds.length === 0"
-        @click="retrySelected"
-      >
-        {{ $t("sync.logs.retry") }}
-      </button>
-      <button
-        type="button"
-        class="btn btn-danger"
-        :disabled="busy || selectedIds.length === 0"
-        @click="openDelete"
-      >
-        {{ $t("common.delete") }}
-      </button>
-      <span class="toolbar-text">
-        {{ $t("common.selected", { count: selectedIds.length }) }}
-      </span>
-    </div>
-
     <div v-if="error" class="notice">{{ error }}</div>
-    <div v-if="notice" class="notice success">{{ notice }}</div>
+    <div v-else-if="notice" class="notice success">{{ notice }}</div>
 
     <DataTable
       v-model="selectedIds"
       class="table-body"
       clickable
-      :columns="LOG_COLUMNS"
+      :columns="visibleColumns"
       :rows="items"
       :loading="loading"
       :empty-text="$t('sync.logs.empty')"
@@ -470,18 +533,50 @@ onMounted(async () => {
         {{ formatTime(row.createTime) }}
       </template>
     </DataTable>
-    <p class="table-hint">{{ $t("sync.logs.tableHint") }}</p>
 
-    <div class="pager">
-      <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">
-        {{ $t("sync.logs.prevPage") }}
-      </button>
-      <span class="pager-text">
-        {{ $t("sync.logs.pageInfo", { page, totalPages, total }) }}
-      </span>
-      <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">
-        {{ $t("sync.logs.nextPage") }}
-      </button>
+    <div class="toolbar table-footer">
+      <div class="toolbar-group">
+        <span class="toolbar-text">
+          {{ $t("files.table.summary", { total, selected: selectedIds.length }) }}
+        </span>
+        <div class="pager">
+          <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">
+            {{ $t("files.prevPage") }}
+          </button>
+          <span class="pager-text">
+            {{ $t("files.table.pageInfo", { page, pages: totalPages }) }}
+          </span>
+          <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">
+            {{ $t("files.nextPage") }}
+          </button>
+        </div>
+      </div>
+      <div class="footer-tools">
+        <span class="footer-hint">{{ $t("sync.logs.tableHint") }}</span>
+        <div class="tool-menu">
+          <button type="button" class="icon-btn" :title="$t('files.table.export')"
+            :aria-label="$t('files.table.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 2v8" />
+              <path d="M4.5 6.5 8 10l3.5-3.5" />
+              <path d="M3 13h10" />
+            </svg>
+          </button>
+          <div v-if="exportMenuOpen" class="tool-popover export-menu">
+            <button type="button" class="menu-item" @click="pickExport('csv')">
+              {{ $t("files.table.exportCsv") }}
+            </button>
+            <button type="button" class="menu-item" @click="pickExport('json')">
+              {{ $t("files.table.exportJson") }}
+            </button>
+          </div>
+        </div>
+        <ColumnSettings v-model:open="columnPanelOpen" :columns="columns" :visible-count="visibleColumns.length"
+          :title="$t('files.table.columns')" :auto-label="$t('files.table.columnAuto')"
+          :reset-label="$t('files.table.columnReset')" @toggle="toggleColumn" @move="moveColumn"
+          @width="setColumnWidth" @reset="resetColumns" />
+      </div>
     </div>
 
     <div v-if="dialog" class="dialog-mask" @click.self="closeDialog">
@@ -543,18 +638,106 @@ onMounted(async () => {
         </div>
       </div>
     </div>
+    <div v-if="advancedOpen" class="drawer-mask" @click.self="advancedOpen = false">
+      <aside class="drawer">
+        <header class="drawer-head">
+          <h3 class="drawer-title">{{ $t("sync.logs.advancedTitle") }}</h3>
+          <button type="button" class="icon-btn" :aria-label="$t('common.close')" @click="advancedOpen = false">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+              aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
+          </button>
+        </header>
+
+        <div class="drawer-body">
+          <label class="field">
+            <span>{{ $t("sync.logs.folder") }}</span>
+            <select v-model="filters.folderId" class="select" @change="search">
+              <option value="">{{ $t("common.all") }}</option>
+              <option v-for="folder in folders" :key="folder.id" :value="folder.id">
+                {{ folder.name }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span>{{ $t("sync.folders.syncDirection") }}</span>
+            <select v-model="filters.dir" class="select" @change="search">
+              <option value="">{{ $t("common.all") }}</option>
+              <option v-for="item in dirOptions" :key="item.value" :value="item.value">
+                {{ $t(item.label) }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span>{{ $t("sync.logs.syncOperation") }}</span>
+            <select v-model="filters.opt" class="select" @change="search">
+              <option value="">{{ $t("common.all") }}</option>
+              <option v-for="item in optOptions" :key="item.value" :value="item.value">
+                {{ $t(item.label) }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span>{{ $t("sync.logs.syncStatus") }}</span>
+            <select v-model="filters.handle" class="select" @change="search">
+              <option value="">{{ $t("common.all") }}</option>
+              <option v-for="item in handleOptions" :key="item.value" :value="item.value">
+                {{ $t(item.label) }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span>{{ $t("sync.logs.syncResult") }}</span>
+            <select v-model="filters.result" class="select" @change="search">
+              <option value="">{{ $t("common.all") }}</option>
+              <option v-for="item in resultOptions" :key="item.value" :value="item.value">
+                {{ $t(item.label) }}
+              </option>
+            </select>
+          </label>
+        </div>
+
+        <footer class="drawer-foot">
+          <button type="button" class="btn" :disabled="loading" @click="resetFilters">
+            {{ $t("sync.logs.reset") }}
+          </button>
+          <button type="button" class="btn" @click="advancedOpen = false">
+            {{ $t("common.close") }}
+          </button>
+        </footer>
+      </aside>
+    </div>
   </PageShell>
 </template>
 
 <style scoped>
-.filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--line, #e3e7ee);
-  border-radius: 8px;
-  background: var(--panel);
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.search-group {
+  gap: 0;
+}
+
+.search-input {
+  width: 160px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.search-input:focus {
+  position: relative;
+  z-index: 1;
+}
+
+.search-btn {
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
 .field {
@@ -565,20 +748,54 @@ onMounted(async () => {
   color: var(--muted);
 }
 
-.field-keyword {
-  grid-column: span 2;
-}
-
-.filter-actions {
+.drawer-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.32);
 }
 
-.actions {
+.drawer {
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-width: 100vw;
+  height: 100%;
+  background: var(--panel, #fff);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.16);
+}
+
+.drawer-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.drawer-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+
+.drawer-foot {
+  display: flex;
+  justify-content: flex-end;
   gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
 }
 
 .table-body {
@@ -634,48 +851,50 @@ onMounted(async () => {
   color: var(--danger, #d92d20);
 }
 
-.table-hint {
+.table-footer {
+  padding-top: 2px;
+}
+
+.footer-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-hint {
   font-size: 12px;
   color: var(--muted);
+}
+
+.export-menu {
+  min-width: 150px;
+  padding: 4px;
+}
+
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-soft);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: var(--border);
+  color: var(--text);
 }
 
 .notice.success {
   color: var(--success, #2e7d32);
 }
 
-.dialog-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.35);
-}
-
-.dialog {
-  width: 380px;
-  max-width: calc(100vw - 32px);
-  padding: 20px;
-  border-radius: 10px;
-  background: var(--panel, #fff);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
-}
-
 .dialog-wide {
   width: 520px;
-}
-
-.dialog-title {
-  margin: 0 0 12px;
-  font-size: 16px;
-  word-break: break-all;
-}
-
-.dialog-text {
-  margin: 0 0 16px;
-  font-size: 13px;
-  color: var(--muted);
 }
 
 .dialog-field {
@@ -684,13 +903,6 @@ onMounted(async () => {
   gap: 6px;
   font-size: 12px;
   color: var(--muted);
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
 }
 
 .detail-list {
@@ -709,11 +921,5 @@ onMounted(async () => {
   margin: 0;
   color: var(--text-soft);
   word-break: break-all;
-}
-
-.btn-danger {
-  color: #fff;
-  background: #d92d20;
-  border-color: #d92d20;
 }
 </style>

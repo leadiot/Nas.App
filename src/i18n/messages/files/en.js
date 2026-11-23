@@ -22,6 +22,10 @@ export default {
   "files.table.columns": "Columns",
   "files.table.columnAuto": "Auto",
   "files.table.columnReset": "Reset",
+  "files.table.export": "Export",
+  "files.table.exportCsv": "Export CSV",
+  "files.table.exportJson": "Export JSON",
+  "files.table.exported": "Exported to {path}",
 
   "files.private.title": "Private Space",
   "files.private.description": "Access the protected private file area.",

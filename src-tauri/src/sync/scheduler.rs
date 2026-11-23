@@ -260,6 +260,19 @@ impl SyncEngine {
         Ok(())
     }
 
+    /// 分页获取运行状态，limit 为 0 时返回全部。
+    pub async fn status_page(&self, page: u32, limit: u32) -> (Vec<FolderStatus>, i64) {
+        let all = self.status().await;
+        let total = all.len() as i64;
+        if limit == 0 {
+            return (all, total);
+        }
+
+        let start = ((page.max(1) - 1) as usize) * (limit as usize);
+        let items = all.into_iter().skip(start).take(limit as usize).collect();
+        (items, total)
+    }
+
     pub async fn status(&self) -> Vec<FolderStatus> {
         let Some(info) = TerminalInfo::load(&self.inner.data_dir).filter(|info| info.is_bound())
         else {

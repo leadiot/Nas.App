@@ -128,6 +128,8 @@ export default {
   "sync.logs.keyword": "查詢條件",
   "sync.logs.keywordPlaceholder": "輸入檔案名稱",
   "sync.logs.search": "查詢",
+  "sync.logs.advanced": "進階",
+  "sync.logs.advancedTitle": "進階查詢",
   "sync.logs.reset": "重設",
   "sync.logs.retry": "重新同步",
   "sync.logs.fileName": "檔案名稱",
