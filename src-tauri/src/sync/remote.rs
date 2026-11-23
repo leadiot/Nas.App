@@ -217,11 +217,17 @@ fn item_name(item: &api::SyncEntry) -> String {
     }
 }
 
-fn item_path(parent: &res_file::Model, item: &api::SyncEntry, name: &str) -> String {
+fn item_path(
+    folder: &folder_map::Model,
+    parent: &res_file::Model,
+    item: &api::SyncEntry,
+    name: &str,
+) -> String {
     if item.path.trim().is_empty() {
         paths::join_virtual(&parent.path, name)
     } else {
-        paths::normalize_virtual(&item.path)
+        // 服务端路径带有空间目录和同步目录前缀，需先移除再转虚拟路径
+        paths::remote_to_virtual(&item.path, &folder.remote_path)
     }
 }
 
@@ -240,7 +246,7 @@ async fn upsert(
     if name.is_empty() {
         return Ok(None);
     }
-    let path = item_path(parent, item, &name);
+    let path = item_path(folder, parent, item, &name);
     if kind_type == file_type::DOC
         && !filter.is_accept(&relative_dir(&path), &name, item.size)
     {
@@ -416,9 +422,9 @@ pub async fn poll_logs(
                 continue;
             }
             let path = if item.path.trim().is_empty() {
-                paths::normalize_virtual(&item.src)
+                paths::remote_to_virtual(&item.src, &folder.remote_path)
             } else {
-                paths::normalize_virtual(&item.path)
+                paths::remote_to_virtual(&item.path, &folder.remote_path)
             };
             let name = if item.name.trim().is_empty() {
                 paths::virtual_name(&path)
@@ -457,7 +463,7 @@ pub async fn poll_logs(
                     src: if item.src.trim().is_empty() {
                         None
                     } else {
-                        Some(paths::normalize_virtual(&item.src))
+                        Some(paths::remote_to_virtual(&item.src, &folder.remote_path))
                     },
                     ver: item.ver,
                 },

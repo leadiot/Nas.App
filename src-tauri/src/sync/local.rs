@@ -126,7 +126,8 @@ fn scan_tree(
                     virtual_path,
                     SnapEntry {
                         size: 0,
-                        modify_time: 0,
+                        // 与文件一致记录真实修改时间，上传日志中的 modify_time 才能反映最后修改时间
+                        modify_time: modified(&metadata),
                         is_dir: true,
                     },
                 );
@@ -156,7 +157,7 @@ fn modified(metadata: &std::fs::Metadata) -> i64 {
         .modified()
         .ok()
         .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|duration| duration.as_secs() as i64)
+        .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0)
 }
 
@@ -258,7 +259,7 @@ pub async fn full_scan(
                                 path: virtual_path.clone(),
                                 hash: None,
                                 size: 0,
-                                modify_time: db::now(),
+                                modify_time: modified(&metadata),
                                 scan: scan::CREATE,
                                 nas_id: 0,
                                 ver: DEFAULT_VER,

@@ -250,10 +250,10 @@ async fn replace_file(temp: &Path, target: &Path) -> AppResult<()> {
     Ok(())
 }
 
-/// 恢复文件修改时间。
+/// 恢复文件修改时间（毫秒）。
 pub fn restore_modified(path: &Path, modify_time: i64) -> AppResult<()> {
-    let seconds = crate::sync::model::normalize_time(modify_time);
-    if seconds <= 0 {
+    let millis = crate::sync::model::normalize_time(modify_time);
+    if millis <= 0 {
         return Ok(());
     }
     let file = std::fs::OpenOptions::new()
@@ -261,7 +261,7 @@ pub fn restore_modified(path: &Path, modify_time: i64) -> AppResult<()> {
         .open(path)
         .map_err(|e| AppError::Io(e.to_string()))?;
     let time = std::time::UNIX_EPOCH
-        .checked_add(std::time::Duration::from_secs(seconds as u64))
+        .checked_add(std::time::Duration::from_millis(millis as u64))
         .ok_or_else(|| AppError::Io(format!("文件修改时间无效: {modify_time}")))?;
     file.set_modified(time)
         .map_err(|e| AppError::Io(e.to_string()))?;

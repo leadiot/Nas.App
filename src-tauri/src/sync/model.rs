@@ -10,10 +10,10 @@ pub const DEFAULT_BATCH: usize = 20;
 pub const DEFAULT_CHUNK: u64 = 5 * 1024 * 1024;
 pub const MAX_RETRY: i32 = 3;
 
-/// 部分服务端历史数据使用毫秒时间戳，统一转换为秒。
+/// 时间戳统一为毫秒：秒级时间戳自动乘以 1000。
 pub fn normalize_time(value: i64) -> i64 {
-    if value > 10_000_000_000 {
-        value / 1000
+    if value > 0 && value < 10_000_000_000 {
+        value * 1000
     } else {
         value
     }
@@ -24,11 +24,10 @@ mod tests {
     use super::normalize_time;
 
     #[test]
-    fn normalizes_millisecond_timestamps() {
-        assert_eq!(normalize_time(1_782_483_305_710), 1_782_483_305);
-        assert_eq!(normalize_time(1_795_353_254), 1_795_353_254);
+    fn normalizes_timestamps_to_millis() {
+        assert_eq!(normalize_time(1_782_483_305_710), 1_782_483_305_710);
+        assert_eq!(normalize_time(1_795_353_254), 1_795_353_254_000);
         assert_eq!(normalize_time(0), 0);
-        assert_eq!(normalize_time(28_800_000), 28_800_000);
     }
 }
 

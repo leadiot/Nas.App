@@ -361,9 +361,9 @@ async fn rebuild_legacy_table(
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 9;
+const DB_VER: i64 = 10;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
-const DB_VER_DATE: &str = "2026-09-14";
+const DB_VER_DATE: &str = "2026-11-23";
 
 async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
 where
@@ -582,6 +582,22 @@ async fn upgrade_schema(conn: &DatabaseConnection, from: i64) -> Result<(), DbEr
     if from < 8 {
         add_column(conn, "nas_cfg_folder", "keep_days", "int DEFAULT 0").await?;
         add_column(conn, "nas_cfg_folder", "auto_clean", "tinyint DEFAULT 0").await?;
+    }
+
+    if from < 10 {
+        // 文件修改时间统一改为毫秒，历史秒级数据同步换算
+        for table in ["nas_res_file", "nas_log_file"] {
+            if has_table(conn, table).await? {
+                exec_sql(
+                    conn,
+                    &format!(
+                        "UPDATE {table} SET modify_time = modify_time * 1000 \
+                         WHERE modify_time > 0 AND modify_time < 10000000000"
+                    ),
+                )
+                .await?;
+            }
+        }
     }
 
     Ok(())
@@ -1073,7 +1089,7 @@ pub async fn ensure_root_res(
         path: Set(VIRTUAL_TAG.to_string()),
         hash: Set(None),
         size: Set(0),
-        modify_time: Set(time),
+        modify_time: Set(now_millis()),
         scan: Set(scan::NORMAL),
         // 资源登记完成后即为已完成状态。
         handle: Set(handle::DONE),
@@ -1708,7 +1724,7 @@ pub struct NoteInput {
     pub fav: i32,
 }
 
-fn now_millis() -> i64 {
+pub fn now_millis() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 

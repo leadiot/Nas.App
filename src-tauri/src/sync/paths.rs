@@ -98,6 +98,30 @@ pub fn normalize_virtual(path: &str) -> String {
     to_virtual(&path)
 }
 
+/// 服务端返回的路径转虚拟路径：先移除同步目录前缀（含空间目录），再规范化。
+pub fn remote_to_virtual(path: &str, remote_root: &str) -> String {
+    let path = path.trim().replace('\\', "/");
+    let root = remote_root.trim().replace('\\', "/");
+    let root = root.trim_end_matches('/');
+
+    if !root.is_empty() {
+        let lower = path.to_ascii_lowercase();
+        let root_lower = root.to_ascii_lowercase();
+
+        if lower == root_lower {
+            return VIRTUAL_TAG.to_string();
+        }
+        if lower.starts_with(&root_lower) {
+            let rest = &path[root.len()..];
+            if rest.starts_with('/') {
+                return to_virtual(rest);
+            }
+        }
+    }
+
+    normalize_virtual(&path)
+}
+
 /// 创建 `.nas/tmp` 与 `.nas/trash`。
 pub fn ensure_nas_dirs(root: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(temp_dir(root))?;
@@ -179,6 +203,26 @@ mod tests {
     fn normalizes_virtual() {
         assert_eq!(normalize_virtual("/a\\b"), "nas:/a/b");
         assert_eq!(normalize_virtual("nas:/a/b"), "nas:/a/b");
+    }
+
+    #[test]
+    fn strips_remote_root() {
+        // 同步目录为具体文件夹时，去掉“空间目录 + 文件夹”整段前缀
+        assert_eq!(
+            remote_to_virtual("/Public/Test/a.txt", "/Public/Test"),
+            "nas:/a.txt"
+        );
+        assert_eq!(
+            remote_to_virtual("/Public/Test", "/Public/Test/"),
+            "nas:/"
+        );
+        // 同步目录为空间目录时，只去掉前部空间目录
+        assert_eq!(
+            remote_to_virtual("/Public/a.txt", "/Public"),
+            "nas:/a.txt"
+        );
+        // 已转换过的虚拟路径保持原样
+        assert_eq!(remote_to_virtual("nas:/a/b", "/Public"), "nas:/a/b");
     }
 
     #[test]
