@@ -375,13 +375,14 @@ pub async fn remote_delete(
     api::delete_items(&state.http, &info, space, &ids).await
 }
 
-/// 下载远端文件到本机下载目录，返回保存路径。
+/// 下载远端文件到指定路径；未指定时保存到本机下载目录。返回保存路径。
 #[tauri::command]
 pub async fn remote_download(
     state: tauri::State<'_, AppState>,
     id: String,
     name: String,
     size: i64,
+    target: Option<String>,
 ) -> AppResult<String> {
     let info = require_terminal(state.inner())?;
     let id = id.trim();
@@ -422,8 +423,13 @@ pub async fn remote_download(
         ));
     }
 
-    let dir = local_fs::download_dir();
-    let target = unique_path(&dir, &safe_file_name(&name));
+    let target = match target.as_deref().map(str::trim) {
+        Some(path) if !path.is_empty() => PathBuf::from(path),
+        _ => {
+            let dir = local_fs::download_dir();
+            unique_path(&dir, &safe_file_name(&name))
+        }
+    };
 
     let mut file = tokio::fs::File::create(&target)
         .await

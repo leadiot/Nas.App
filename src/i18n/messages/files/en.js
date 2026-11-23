@@ -15,6 +15,14 @@ export default {
   "files.remote.deleteSuccess": "Selected items deleted",
   "files.remote.savedTo": "Saved to {path}",
 
+  "files.table.summary": "{total} items, {selected} selected",
+  "files.table.pageInfo": "Page {page} / {pages}",
+  "files.table.searchPlaceholder": "Search by file name",
+  "files.table.emptyFiltered": "No results found",
+  "files.table.columns": "Columns",
+  "files.table.columnAuto": "Auto",
+  "files.table.columnReset": "Reset",
+
   "files.private.title": "Private Space",
   "files.private.description": "Access the protected private file area.",
   "files.private.setupHint": "First use: set a 4-32 character access code",

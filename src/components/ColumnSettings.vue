@@ -1,5 +1,7 @@
 <script setup>
-defineProps({
+import { onBeforeUnmount, onMounted, ref } from "vue";
+
+const props = defineProps({
   open: {
     type: Boolean,
     default: false,
@@ -26,11 +28,23 @@ defineProps({
   },
 });
 
-defineEmits(["update:open", "toggle", "move", "width", "reset"]);
+const emit = defineEmits(["update:open", "toggle", "move", "width", "reset"]);
+
+const root = ref(null);
+
+// 点击面板外部时收起，避免弹层一直停留在页面上
+function onDocumentClick(event) {
+  if (props.open && root.value && !root.value.contains(event.target)) {
+    emit("update:open", false);
+  }
+}
+
+onMounted(() => document.addEventListener("click", onDocumentClick));
+onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
 </script>
 
 <template>
-  <div class="tool-menu">
+  <div ref="root" class="tool-menu">
     <button
       type="button"
       class="icon-btn"

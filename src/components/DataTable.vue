@@ -34,6 +34,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  rowClass: {
+    type: Function,
+    default: null,
+  },
 });
 
 const emit = defineEmits(["update:modelValue", "row-click", "row-dblclick"]);
@@ -138,10 +142,10 @@ function cellClass(column, row) {
           <tr
             v-for="row in rows"
             :key="row[rowKey]"
-            :class="{
-              clickable,
-              selected: isSelected(row),
-            }"
+            :class="[
+              rowClass ? rowClass(row) : '',
+              { clickable, selected: isSelected(row) },
+            ]"
             @click="emit('row-click', row)"
             @dblclick="emit('row-dblclick', row)"
           >

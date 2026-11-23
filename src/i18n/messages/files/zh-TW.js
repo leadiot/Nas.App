@@ -15,6 +15,14 @@ export default {
   "files.remote.deleteSuccess": "已刪除選取項",
   "files.remote.savedTo": "已儲存至 {path}",
 
+  "files.table.summary": "共 {total} 項，已選 {selected} 項",
+  "files.table.pageInfo": "第 {page} / {pages} 頁",
+  "files.table.searchPlaceholder": "搜尋檔案名稱",
+  "files.table.emptyFiltered": "無符合結果",
+  "files.table.columns": "列設定",
+  "files.table.columnAuto": "自動",
+  "files.table.columnReset": "恢復預設",
+
   "files.private.title": "私密空間",
   "files.private.description": "存取受保護的私密檔案區域。",
   "files.private.setupHint": "首次使用，請設定 4-32 位存取口令",

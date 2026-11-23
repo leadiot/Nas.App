@@ -15,6 +15,14 @@ export default {
   "files.remote.deleteSuccess": "已删除选中项",
   "files.remote.savedTo": "已保存到 {path}",
 
+  "files.table.summary": "共 {total} 项，已选 {selected} 项",
+  "files.table.pageInfo": "第 {page} / {pages} 页",
+  "files.table.searchPlaceholder": "搜索文件名",
+  "files.table.emptyFiltered": "无匹配结果",
+  "files.table.columns": "列设置",
+  "files.table.columnAuto": "自动",
+  "files.table.columnReset": "恢复默认",
+
   "files.private.title": "私密空间",
   "files.private.description": "访问受保护的私密文件区域。",
   "files.private.setupHint": "首次使用，请设置 4-32 位访问口令",
