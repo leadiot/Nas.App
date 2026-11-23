@@ -66,7 +66,7 @@ function formatTime(entry) {
     return "—";
   }
 
-  return new Date(Number(entry.modified) * 1000).toLocaleString();
+  return new Date(Number(entry.modified)).toLocaleString();
 }
 
 onMounted(async () => {

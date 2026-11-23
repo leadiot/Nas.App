@@ -346,7 +346,7 @@ function formatTime(value) {
     return "—";
   }
 
-  return new Date(Number(value) * 1000).toLocaleString();
+  return new Date(Number(value)).toLocaleString();
 }
 
 async function retrySelected() {
@@ -521,7 +521,6 @@ onBeforeUnmount(() => {
       <template #cell-opt="{ row }">{{ optText(row.opt) }}</template>
       <template #cell-name="{ row }">
         <span class="file-name">{{ row.name }}</span>
-        <span v-if="row.folderName" class="file-sub">{{ row.folderName }}</span>
       </template>
       <template #cell-message="{ row }">{{ row.message || "—" }}</template>
       <template #cell-handle="{ row }">{{ handleText(row.handle) }}</template>
@@ -626,6 +625,8 @@ onBeforeUnmount(() => {
           <dd>{{ detail.retryQty }}</dd>
           <dt>{{ $t("sync.logs.detail.message") }}</dt>
           <dd>{{ detail.message || "—" }}</dd>
+          <dt>{{ $t("sync.logs.detail.modifyTime") }}</dt>
+          <dd>{{ formatTime(detail.modifyTime) }}</dd>
           <dt>{{ $t("sync.logs.updatedAt") }}</dt>
           <dd>{{ formatTime(detail.updateTime) }}</dd>
           <dt>{{ $t("sync.logs.createdAt") }}</dt>

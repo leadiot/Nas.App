@@ -1051,6 +1051,7 @@ pub struct SyncLog {
     pub retry_qty: i32,
     pub message: String,
     pub row_status: i32,
+    pub modify_time: i64,
     pub update_time: i64,
     pub create_time: i64,
 }
@@ -1155,6 +1156,7 @@ pub async fn sync_log_list(
             retry_qty: model.retry_qty,
             message: model.message.unwrap_or_default(),
             row_status: model.row_status,
+            modify_time: model.modify_time,
             update_time: model.update_time,
             create_time: model.create_time,
         })

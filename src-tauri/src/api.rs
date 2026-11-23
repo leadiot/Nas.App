@@ -1,12 +1,69 @@
 use crate::error::{AppError, AppResult};
 use crate::platform;
 use crate::session::TerminalInfo;
+use crate::sync::logger;
 use base64::Engine;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 pub const TOKEN_NAME: &str = "Authorization";
 /// 服务端统一响应中的成功状态码。
 pub const CODE_OK: i32 = 200;
+
+/// 日志中需要脱敏的请求参数字段。
+const SECRET_KEYS: [&str; 5] = ["pass", "passcode", "password", "pwd", "secret"];
+
+/// 输出网络请求日志：方法、地址与参数（敏感字段脱敏，文件内容不输出）。
+fn log_request(method: &str, url: &str, params: &str) {
+    if params.is_empty() {
+        logger::debug("网络", format!("{method} {url}"));
+    } else {
+        logger::debug("网络", format!("{method} {url} 参数：{params}"));
+    }
+}
+
+/// 序列化 JSON 请求体并脱敏敏感字段。
+fn log_body<B: Serialize>(body: &B) -> String {
+    match serde_json::to_value(body) {
+        Ok(value) => mask_value(value).to_string(),
+        Err(_) => "<无法序列化>".to_string(),
+    }
+}
+
+fn mask_value(value: serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Object(object) => serde_json::Value::Object(
+            object
+                .into_iter()
+                .map(|(key, value)| {
+                    if SECRET_KEYS.iter().any(|secret| key.eq_ignore_ascii_case(secret)) {
+                        (key, serde_json::Value::String("***".to_string()))
+                    } else {
+                        (key, mask_value(value))
+                    }
+                })
+                .collect(),
+        ),
+        serde_json::Value::Array(items) => {
+            serde_json::Value::Array(items.into_iter().map(mask_value).collect())
+        }
+        other => other,
+    }
+}
+
+/// 拼接查询参数用于日志，敏感字段脱敏。
+fn log_query(query: &[(&str, String)]) -> String {
+    query
+        .iter()
+        .map(|(key, value)| {
+            if SECRET_KEYS.iter().any(|secret| key.eq_ignore_ascii_case(secret)) {
+                format!("{key}=***")
+            } else {
+                format!("{key}={value}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("&")
+}
 
 /// 统一响应信封。
 #[derive(Debug, Deserialize)]
@@ -235,6 +292,7 @@ async fn post_json_ok<B: Serialize>(
     body: &B,
     auth: &TerminalInfo,
 ) -> AppResult<()> {
+    log_request("POST", url, &log_body(body));
     let response = http
         .post(url)
         .header(TOKEN_NAME, build_authorization(auth))
@@ -252,6 +310,7 @@ async fn put_json_ok<B: Serialize>(
     body: &B,
     auth: &TerminalInfo,
 ) -> AppResult<()> {
+    log_request("PUT", url, &log_body(body));
     let response = http
         .put(url)
         .header(TOKEN_NAME, build_authorization(auth))
@@ -272,6 +331,7 @@ async fn get_query<T>(
 where
     T: DeserializeOwned,
 {
+    log_request("GET", url, &log_query(query));
     let response = http
         .get(url)
         .header(TOKEN_NAME, build_authorization(auth))
@@ -288,6 +348,7 @@ async fn get_json_value(
     url: &str,
     auth: &TerminalInfo,
 ) -> AppResult<serde_json::Value> {
+    log_request("GET", url, "");
     let response = http
         .get(url)
         .header(TOKEN_NAME, build_authorization(auth))
@@ -382,6 +443,7 @@ pub async fn delete_items(
     ids: &[String],
 ) -> AppResult<()> {
     let url = api_url(&info.host, space.base_path());
+    log_request("DELETE", &url, &format!("ids={}", ids.join(",")));
     let response = http
         .delete(url)
         .header(TOKEN_NAME, build_authorization(info))
@@ -552,6 +614,7 @@ where
     B: Serialize,
 {
     let mut request = http.post(url).json(body);
+    log_request("POST", url, &log_body(body));
     if let Some(info) = auth {
         request = request.header(TOKEN_NAME, build_authorization(info));
     }
@@ -592,6 +655,7 @@ pub async fn init_folders(
     info: &TerminalInfo,
 ) -> AppResult<Vec<(String, String)>> {
     let url = api_url(&info.host, "/NasFolder/Init");
+    log_request("POST", &url, "");
     let response = http
         .post(url)
         .header(TOKEN_NAME, build_authorization(info))
@@ -894,6 +958,7 @@ pub async fn download_file(
     res_id: i64,
 ) -> AppResult<Vec<u8>> {
     let url = file_url(info, &format!("/NasFile/Df/{res_id}"));
+    log_request("GET", &url, "");
     let response = http
         .get(url)
         .header(TOKEN_NAME, build_authorization(info))
@@ -923,6 +988,7 @@ pub async fn download_range(
     end: u64,
 ) -> AppResult<Vec<u8>> {
     let url = file_url(info, &format!("/NasFile/Df/{res_id}"));
+    log_request("GET", &url, &format!("Range: bytes={start}-{end}"));
     let response = http
         .get(url)
         .header(TOKEN_NAME, build_authorization(info))
@@ -972,6 +1038,11 @@ pub async fn upload_small(
         .part("file", part);
 
     let url = file_url(info, "/NasFile/File");
+    log_request(
+        "POST",
+        &url,
+        &format!("type=ByFile&file_name={name}&file_size={}", metadata.len()),
+    );
     let response = http
         .post(url)
         .header(TOKEN_NAME, build_authorization(info))
@@ -1022,6 +1093,7 @@ pub async fn upload_chunk(
     index: u64,
     bytes: Vec<u8>,
 ) -> AppResult<()> {
+    let size = bytes.len();
     let part = reqwest::multipart::Part::bytes(bytes).file_name(format!("{index}.chunk"));
     let form = reqwest::multipart::Form::new()
         .text("type", "ByPart")
@@ -1029,6 +1101,11 @@ pub async fn upload_chunk(
         .part("file", part);
 
     let url = file_url(info, "/NasFile/Chunk");
+    log_request(
+        "POST",
+        &url,
+        &format!("type=ByPart&hash={hash}&index={index}&size={size}"),
+    );
     let response = http
         .post(url)
         .header(TOKEN_NAME, build_authorization(info))
@@ -1047,6 +1124,7 @@ pub async fn merge_chunks(
     hash: &str,
 ) -> AppResult<()> {
     let url = file_url(info, &format!("/NasFile/Merge/{hash}"));
+    log_request("POST", &url, "");
     let response = http
         .post(url)
         .header(TOKEN_NAME, build_authorization(info))

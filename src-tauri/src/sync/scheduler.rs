@@ -35,8 +35,8 @@ const WATCH_RETRY_FIRST_SECS: u64 = 30;
 const WATCH_RETRY_MAX_SECS: u64 = 300;
 /// 每执行多少次调度推送一次状态。
 const STATUS_EMIT_TICKS: u64 = 5;
-/// 一天的秒数。
-const SECONDS_PER_DAY: i64 = 86_400;
+/// 一天的毫秒数。
+const MILLIS_PER_DAY: i64 = 86_400_000;
 const STOP_MARK: &str = "__SYNC_STOP__";
 
 #[derive(Clone)]
@@ -371,7 +371,7 @@ impl SyncEngine {
             remote::resolve_root(&self.inner.db, &self.inner.http, &info, &mut folder).await?;
         let root = db::ensure_root_res(&self.inner.db, folder.id, &folder.name, root_nas).await?;
         let filter = Filter::from_folder(&folder);
-        let day = now / SECONDS_PER_DAY;
+        let day = now / MILLIS_PER_DAY;
         let watch_root = paths::native_root(&folder.local_path);
         // 实时上传目录使用事件监听；其他频次和下载目录保持原有定时扫描。
         let watcher_ready = folder.feq == feq::REALTIME
@@ -535,7 +535,8 @@ fn is_due(folder: &folder_map::Model, now: i64) -> bool {
 fn next_time(folder: &folder_map::Model, now: i64) -> i64 {
     match folder.feq {
         feq::INTERVAL | feq::AT => {
-            now + (folder.feq_qty.max(1) as i64) * feq_uom::seconds(folder.feq_uom)
+            // 时间统一使用毫秒，单位换算结果需再乘 1000。
+            now + (folder.feq_qty.max(1) as i64) * feq_uom::seconds(folder.feq_uom) * 1000
         }
         _ => now,
     }

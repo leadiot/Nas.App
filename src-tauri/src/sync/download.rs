@@ -132,7 +132,7 @@ async fn apply(
             opt::COPY => {
                 if let Some(source) = source.filter(|path| path.is_file()) {
                     transfer::copy_local(&source, &target).await?;
-                    upsert_doc(conn, folder, root_res, log).await
+                    upsert_doc(conn, folder, root_res, log, &target).await
                 } else {
                     download_doc(conn, http, info, folder, root_res, &root, transfer, log).await
                 }
@@ -165,7 +165,7 @@ async fn download_doc(
             Decision::Skip => {
                 // 修改时间与摘要都一致，本地文件已是最新，只需同步索引。
                 logger::info(TAG, format!("本地文件已是最新，跳过下载：{}", log.path));
-                return upsert_doc(conn, folder, root_res, log).await;
+                return upsert_doc(conn, folder, root_res, log, &target).await;
             }
             Decision::KeepBoth => {
                 let name = target
@@ -219,7 +219,7 @@ async fn download_doc(
         .await?;
     }
     transfer::restore_modified(&target, normalize_time(log.modify_time))?;
-    upsert_doc(conn, folder, root_res, log).await
+    upsert_doc(conn, folder, root_res, log, &target).await
 }
 
 /// 本地存在同名文件时，按冲突策略决定处理方式。
@@ -236,6 +236,16 @@ async fn decide(css_mode: i32, target: &Path, log: &log_file::Model) -> Decision
 
 /// 智能判断：本地更旧则覆盖，更新时间相同则比对摘要，本地更新则冲突重命名。
 async fn decide_smart(target: &Path, log: &log_file::Model) -> Decision {
+    let remote_time = normalize_time(log.modify_time);
+    if remote_time <= 0 {
+        // 增量日志不带文件修改时间，改用摘要判断，避免把本地文件误判为更新。
+        return if hash_matches(target, log).await {
+            Decision::Skip
+        } else {
+            Decision::Download
+        };
+    }
+
     let Ok(metadata) = tokio::fs::metadata(target).await else {
         return Decision::Download;
     };
@@ -245,7 +255,6 @@ async fn decide_smart(target: &Path, log: &log_file::Model) -> Decision {
         .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0);
-    let remote_time = normalize_time(log.modify_time);
 
     match time_order(local_time, remote_time) {
         // 本地更旧：直接覆盖。
@@ -254,17 +263,38 @@ async fn decide_smart(target: &Path, log: &log_file::Model) -> Decision {
         TimeOrder::Newer => Decision::KeepBoth,
         // 时间相同：摘要一致则跳过，否则覆盖。
         TimeOrder::Same => {
-            let remote_hash = log.hash.as_deref().unwrap_or_default();
-            if !remote_hash.is_empty() {
-                if let Ok(local_hash) = transfer::sha256_file(target).await {
-                    if local_hash.eq_ignore_ascii_case(remote_hash) {
-                        return Decision::Skip;
-                    }
-                }
+            if hash_matches(target, log).await {
+                Decision::Skip
+            } else {
+                Decision::Download
             }
-            Decision::Download
         }
     }
+}
+
+/// 本地文件摘要是否与日志一致。
+async fn hash_matches(target: &Path, log: &log_file::Model) -> bool {
+    let Some(remote_hash) = log.hash.as_deref().filter(|hash| !hash.is_empty()) else {
+        return false;
+    };
+    match transfer::sha256_file(target).await {
+        Ok(local_hash) => local_hash.eq_ignore_ascii_case(remote_hash),
+        Err(_) => false,
+    }
+}
+
+/// 索引中的修改时间：远端缺失（增量日志为 0）时取文件实际修改时间。
+fn effective_modify_time(log: &log_file::Model, target: &Path) -> i64 {
+    let remote_time = normalize_time(log.modify_time);
+    if remote_time > 0 {
+        return remote_time;
+    }
+    std::fs::metadata(target)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -467,8 +497,10 @@ async fn upsert_doc(
     folder: &folder_map::Model,
     root_res: &res_file::Model,
     log: &log_file::Model,
+    target: &Path,
 ) -> AppResult<()> {
     let parent_id = ensure_parent(conn, folder, root_res, &log.path).await?;
+    let modify_time = effective_modify_time(log, target);
     if let Some(model) = db::find_res_by_path(conn, folder.id, &log.path).await? {
         if log.res_id > 0 {
             db::set_res_nas_id(conn, model.id, log.res_id).await?;
@@ -476,14 +508,7 @@ async fn upsert_doc(
         if let Some(hash) = log.hash.as_deref().filter(|hash| !hash.is_empty()) {
             db::set_res_hash(conn, model.id, hash).await?;
         }
-        db::set_res_meta(
-            conn,
-            model.id,
-            log.size,
-            normalize_time(log.modify_time),
-            scan::NORMAL,
-        )
-        .await?;
+        db::set_res_meta(conn, model.id, log.size, modify_time, scan::NORMAL).await?;
     } else {
         db::insert_res_file(
             conn,
@@ -496,7 +521,7 @@ async fn upsert_doc(
                 path: log.path.clone(),
                 hash: log.hash.clone().filter(|hash| !hash.is_empty()),
                 size: log.size,
-                modify_time: normalize_time(log.modify_time),
+                modify_time,
                 scan: scan::NORMAL,
                 nas_id: log.res_id,
                 ver: log.ver.max(DEFAULT_VER),

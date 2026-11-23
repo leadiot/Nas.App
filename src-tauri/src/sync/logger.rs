@@ -34,6 +34,10 @@ pub fn init(data_dir: &Path) {
     });
 }
 
+pub fn debug(scope: &str, message: impl AsRef<str>) {
+    write("DEBUG", scope, message.as_ref());
+}
+
 pub fn info(scope: &str, message: impl AsRef<str>) {
     write("INFO", scope, message.as_ref());
 }

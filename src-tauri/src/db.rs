@@ -361,9 +361,9 @@ async fn rebuild_legacy_table(
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 10;
+const DB_VER: i64 = 11;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
-const DB_VER_DATE: &str = "2026-11-23";
+const DB_VER_DATE: &str = "2026-11-24";
 
 async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
 where
@@ -600,6 +600,43 @@ async fn upgrade_schema(conn: &DatabaseConnection, from: i64) -> Result<(), DbEr
         }
     }
 
+    if from < 11 {
+        // 创建/更新/同步时间统一改为毫秒，历史秒级数据同步换算
+        for table in [
+            "nas_cfg_config",
+            "nas_cfg_folder",
+            "nas_log_file",
+            "nas_res_file",
+            "nas_note",
+            "gtd_task",
+        ] {
+            for column in ["create_time", "update_time"] {
+                if has_column(conn, table, column).await? {
+                    exec_sql(
+                        conn,
+                        &format!(
+                            "UPDATE {table} SET {column} = {column} * 1000 \
+                             WHERE {column} > 0 AND {column} < 10000000000"
+                        ),
+                    )
+                    .await?;
+                }
+            }
+        }
+        for column in ["last_time", "next_time"] {
+            if has_column(conn, "nas_cfg_folder", column).await? {
+                exec_sql(
+                    conn,
+                    &format!(
+                        "UPDATE nas_cfg_folder SET {column} = {column} * 1000 \
+                         WHERE {column} > 0 AND {column} < 10000000000"
+                    ),
+                )
+                .await?;
+            }
+        }
+    }
+
     Ok(())
 }
 
@@ -734,8 +771,8 @@ fn next_id() -> i64 {
     chrono::Utc::now().timestamp_micros()
 }
 
-fn now_seconds() -> i64 {
-    chrono::Utc::now().timestamp()
+pub fn now_millis() -> i64 {
+    chrono::Utc::now().timestamp_millis()
 }
 
 pub async fn list_folders(conn: &DatabaseConnection) -> Result<Vec<folder::Model>, DbErr> {
@@ -815,7 +852,7 @@ pub async fn save_sync_folder(
     terminal_id: i64,
     input: SyncFolderInput,
 ) -> Result<i64, DbErr> {
-    let time = now_seconds();
+    let time = now_millis();
     let id = input.id;
 
     if let Some(id) = id {
@@ -913,7 +950,7 @@ pub async fn set_sync_folder_enabled(
     } else {
         row_status::DISABLED
     });
-    model.update_time = Set(now_seconds());
+    model.update_time = Set(now_millis());
     model.update(conn).await?;
 
     Ok(())
@@ -1003,7 +1040,7 @@ pub async fn clear_sync_logs(
 
     if let Some(days) = keep_days {
         let days = days.clamp(1, 3650) as i64;
-        let before = now_seconds() - days * 86_400;
+        let before = now_millis() - days * 86_400_000;
         query = query.filter(log_file::Column::CreateTime.lt(before));
     }
 
@@ -1015,7 +1052,7 @@ pub async fn clear_sync_logs(
 /// 将选中日志重置为待处理，供同步引擎重新消费。
 pub async fn retry_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, DbErr> {
     let mut updated = 0;
-    let time = now_seconds();
+    let time = now_millis();
 
     for id in ids {
         let Some(existing) = log_file::Entity::find_by_id(*id).one(conn).await? else {
@@ -1038,7 +1075,7 @@ pub async fn retry_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<u
 // =================== Sync Resources ===================
 
 pub fn now() -> i64 {
-    now_seconds()
+    now_millis()
 }
 
 pub async fn get_sync_folder(
@@ -1077,7 +1114,7 @@ pub async fn ensure_root_res(
         return Ok(model);
     }
 
-    let time = now_seconds();
+    let time = now_millis();
     let model = res_file::ActiveModel {
         id: Set(next_id()),
         folder_id: Set(folder_id),
@@ -1214,7 +1251,7 @@ pub async fn insert_res_file(
     conn: &DatabaseConnection,
     input: NewResFile,
 ) -> Result<res_file::Model, DbErr> {
-    let time = now_seconds();
+    let time = now_millis();
     let model = res_file::ActiveModel {
         id: Set(next_id()),
         folder_id: Set(input.folder_id),
@@ -1254,7 +1291,7 @@ pub async fn set_res_scan_one(
     let model = res_file::ActiveModel {
         id: Set(id),
         scan: Set(scan),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1271,7 +1308,7 @@ pub async fn reset_res_scan(
         .col_expr(res_file::Column::Scan, sea_orm::sea_query::Expr::value(scan))
         .col_expr(
             res_file::Column::UpdateTime,
-            sea_orm::sea_query::Expr::value(now_seconds()),
+            sea_orm::sea_query::Expr::value(now_millis()),
         )
         .filter(res_file::Column::FolderId.eq(folder_id))
         .filter(res_file::Column::RowStatus.ne(row_status::DELETED))
@@ -1287,7 +1324,7 @@ pub async fn todo_to_delete(conn: &DatabaseConnection, folder_id: i64) -> Result
         .col_expr(res_file::Column::Scan, sea_orm::sea_query::Expr::value(scan::DELETE))
         .col_expr(
             res_file::Column::UpdateTime,
-            sea_orm::sea_query::Expr::value(now_seconds()),
+            sea_orm::sea_query::Expr::value(now_millis()),
         )
         .filter(res_file::Column::FolderId.eq(folder_id))
         .filter(res_file::Column::Scan.eq(scan::TODO))
@@ -1311,7 +1348,7 @@ pub async fn set_res_meta(
         size: Set(size),
         modify_time: Set(modify_time),
         scan: Set(scan),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1327,7 +1364,7 @@ pub async fn set_res_hash(
     let model = res_file::ActiveModel {
         id: Set(id),
         hash: Set(Some(hash.to_string())),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1343,7 +1380,7 @@ pub async fn set_res_nas_id(
     let model = res_file::ActiveModel {
         id: Set(id),
         nas_id: Set(nas_id),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1365,7 +1402,7 @@ pub async fn set_res_parent(
         label: Set(name.to_string()),
         path: Set(path.to_string()),
         scan: Set(scan::NORMAL),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1383,7 +1420,7 @@ pub async fn set_res_deleted(
         is_delete: Set(if deleted { 1 } else { 0 }),
         s_delete: Set(if deleted { 1 } else { 0 }),
         scan: Set(scan::NORMAL),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1420,7 +1457,7 @@ pub async fn insert_log_file(
     conn: &DatabaseConnection,
     input: NewLogFile,
 ) -> Result<log_file::Model, DbErr> {
-    let time = now_seconds();
+    let time = now_millis();
     let model = log_file::ActiveModel {
         id: Set(next_id()),
         folder_id: Set(input.folder_id),
@@ -1502,7 +1539,7 @@ pub async fn mark_log_doing(conn: &DatabaseConnection, id: i64) -> Result<(), Db
     let model = log_file::ActiveModel {
         id: Set(id),
         handle: Set(handle::RUNNING),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1516,7 +1553,7 @@ pub async fn success_log_file(conn: &DatabaseConnection, id: i64) -> Result<(), 
         handle: Set(handle::DONE),
         result: Set(result::SUCCESS),
         message: Set(None),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1535,7 +1572,7 @@ pub async fn complete_log_file(
         handle: Set(handle::DONE),
         result: Set(result::SUCCESS),
         message: Set(Some(message.to_string())),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1575,7 +1612,7 @@ pub async fn failure_log_file(
         result::NONE
     });
     model.message = Set(Some(text));
-    model.update_time = Set(now_seconds());
+    model.update_time = Set(now_millis());
     model.update(conn).await?;
 
     Ok(())
@@ -1591,7 +1628,7 @@ pub async fn set_folder_watch(
     let model = folder_map::ActiveModel {
         id: Set(id),
         watch: Set(watch),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1607,7 +1644,7 @@ pub async fn set_folder_res_id(
     let model = folder_map::ActiveModel {
         id: Set(id),
         res_id: Set(res_id),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1669,7 +1706,7 @@ pub async fn set_folder_log_id(
     let model = folder_map::ActiveModel {
         id: Set(id),
         log_id: Set(log_id),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1687,7 +1724,7 @@ pub async fn set_folder_times(
         id: Set(id),
         last_time: Set(last_time),
         next_time: Set(next_time),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1705,7 +1742,7 @@ pub async fn set_folder_error(
         id: Set(id),
         error_code: Set(code),
         error_message: Set(message.map(|text| text.to_string())),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     };
     model.update(conn).await?;
@@ -1722,10 +1759,6 @@ pub struct NoteInput {
     pub content: String,
     pub cat_id: i64,
     pub fav: i32,
-}
-
-pub fn now_millis() -> i64 {
-    chrono::Utc::now().timestamp_millis()
 }
 
 /// 生成笔记摘要：正文去空白后的前 80 个字符。
@@ -1944,7 +1977,7 @@ pub async fn save_gtd_task(
     let priority = input
         .priority
         .clamp(gtd_priority::LOW, gtd_priority::URGENT);
-    let time = now_seconds();
+    let time = now_millis();
 
     if let Some(id) = input.id {
         if gtd_task::Entity::find_by_id(id).one(conn).await?.is_some() {
@@ -2017,7 +2050,7 @@ pub async fn toggle_gtd_status(
     gtd_task::ActiveModel {
         id: Set(id),
         status: Set(next),
-        update_time: Set(now_seconds()),
+        update_time: Set(now_millis()),
         ..Default::default()
     }
     .update(conn)

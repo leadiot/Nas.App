@@ -74,11 +74,11 @@ function statusText(item) {
 }
 
 function formatTime(value) {
-  const seconds = Number(value ?? 0);
-  if (!seconds) {
+  const time = Number(value ?? 0);
+  if (!time) {
     return "-";
   }
-  return new Date(seconds * 1000).toLocaleString();
+  return new Date(time).toLocaleString();
 }
 
 function isBusy(item) {

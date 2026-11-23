@@ -157,6 +157,7 @@ export default {
   "sync.logs.detail.statusResult": "狀態 / 結果",
   "sync.logs.detail.retryCount": "重試次數",
   "sync.logs.detail.message": "訊息",
+  "sync.logs.detail.modifyTime": "修改時間",
   "sync.logs.retryNotice": "已重設 {count} 筆日誌為待處理，等待同步引擎執行",
   "sync.logs.deleteNotice": "已刪除 {count} 筆日誌",
   "sync.logs.clearNotice": "已清理 {count} 筆 {days} 天前的日誌",

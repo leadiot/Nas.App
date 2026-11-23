@@ -157,6 +157,7 @@ export default {
   "sync.logs.detail.statusResult": "Status / Result",
   "sync.logs.detail.retryCount": "Retry count",
   "sync.logs.detail.message": "Message",
+  "sync.logs.detail.modifyTime": "Modified",
   "sync.logs.retryNotice": "{count} logs reset to pending, waiting for the sync engine",
   "sync.logs.deleteNotice": "{count} logs deleted",
   "sync.logs.clearNotice": "Cleaned up {count} logs older than {days} days",
