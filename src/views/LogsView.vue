@@ -3,6 +3,7 @@
  */
 <script setup>
 import { onMounted, reactive, ref } from "vue";
+import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
 import {
   syncFolderList,
@@ -41,11 +42,9 @@ const {
   loading,
   error,
   selectedIds,
-  allSelected,
   load,
   changePage,
   toggle,
-  toggleAll,
   search: reloadFirstPage,
 } = useTable({
   fetcher: (params) => syncLogList(params),
@@ -141,8 +140,25 @@ function resetFilters() {
   search();
 }
 
-function isSelected(item) {
-  return selectedIds.value.includes(item.id);
+const LOG_COLUMNS = [
+  { key: "type", label: "common.type", class: "col-mark" },
+  { key: "dir", label: "sync.col.direction", class: "col-mark" },
+  { key: "opt", label: "common.actions", class: "col-opt" },
+  { key: "name", label: "sync.logs.fileName", class: "cell-name" },
+  { key: "message", label: "sync.logs.syncMessage", class: "cell-message" },
+  { key: "handle", label: "sync.logs.syncStatus", class: "col-state" },
+  {
+    key: "result",
+    label: "sync.logs.syncResult",
+    class: "col-state",
+    cellClass: (row) => (row.result === RESULT.FAILURE ? "failed" : ""),
+  },
+  { key: "updateTime", label: "sync.logs.updatedAt", class: "col-time" },
+  { key: "createTime", label: "sync.logs.createdAt", class: "col-time" },
+];
+
+function openDetail(row) {
+  detail.value = row;
 }
 
 function typeText(item) {
@@ -314,7 +330,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageShell :title="$t('menu.logs')" :description="$t('sync.logs.description')">
+  <PageShell
+    fill
+    :title="$t('menu.logs')"
+    :description="$t('sync.logs.description')"
+  >
     <template #actions>
       <button type="button" class="btn" :disabled="loading" @click="load">
         {{ $t("common.refresh") }}
@@ -414,75 +434,42 @@ onMounted(async () => {
     <div v-if="error" class="notice">{{ error }}</div>
     <div v-if="notice" class="notice success">{{ notice }}</div>
 
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th class="col-check">
-              <input
-                type="checkbox"
-                :checked="allSelected"
-                :disabled="items.length === 0 || loading"
-                @change="toggleAll"
-              />
-            </th>
-            <th class="col-mark">{{ $t("common.type") }}</th>
-            <th class="col-mark">{{ $t("sync.col.direction") }}</th>
-            <th class="col-opt">{{ $t("common.actions") }}</th>
-            <th>{{ $t("sync.logs.fileName") }}</th>
-            <th>{{ $t("sync.logs.syncMessage") }}</th>
-            <th class="col-state">{{ $t("sync.logs.syncStatus") }}</th>
-            <th class="col-state">{{ $t("sync.logs.syncResult") }}</th>
-            <th class="col-time">{{ $t("sync.logs.updatedAt") }}</th>
-            <th class="col-time">{{ $t("sync.logs.createdAt") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="loading">
-            <td colspan="10" class="empty-row">{{ $t("common.loading") }}</td>
-          </tr>
-          <tr v-else-if="items.length === 0">
-            <td colspan="10" class="empty-row">{{ $t("sync.logs.empty") }}</td>
-          </tr>
-          <template v-else>
-            <tr
-              v-for="item in items"
-              :key="item.id"
-              :class="{ clickable: true, selected: isSelected(item) }"
-              @click="toggle(item)"
-              @dblclick="detail = item"
-            >
-              <td class="col-check">
-                <input
-                  type="checkbox"
-                  :checked="isSelected(item)"
-                  @click.stop
-                  @change="toggle(item)"
-                />
-              </td>
-              <td class="col-mark">
-                <span class="mark" :style="{ color: typeColor(item) }">{{ typeText(item) }}</span>
-              </td>
-              <td class="col-mark">
-                <span class="mark" :style="{ color: dirColor(item) }">{{ dirMark(item) }}</span>
-              </td>
-              <td class="col-opt">{{ optText(item.opt) }}</td>
-              <td class="cell-name">
-                <span class="file-name">{{ item.name }}</span>
-                <span v-if="item.folderName" class="file-sub">{{ item.folderName }}</span>
-              </td>
-              <td class="cell-message">{{ item.message || "—" }}</td>
-              <td class="col-state">{{ handleText(item.handle) }}</td>
-              <td class="col-state" :class="{ failed: item.result === RESULT.FAILURE }">
-                {{ resultText(item.result) }}
-              </td>
-              <td class="col-time">{{ formatTime(item.updateTime) }}</td>
-              <td class="col-time">{{ formatTime(item.createTime) }}</td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      v-model="selectedIds"
+      class="table-body"
+      clickable
+      :columns="LOG_COLUMNS"
+      :rows="items"
+      :loading="loading"
+      :empty-text="$t('sync.logs.empty')"
+      @row-click="toggle"
+      @row-dblclick="openDetail"
+    >
+      <template #cell-type="{ row }">
+        <span class="mark" :style="{ color: typeColor(row) }">
+          {{ typeText(row) }}
+        </span>
+      </template>
+      <template #cell-dir="{ row }">
+        <span class="mark" :style="{ color: dirColor(row) }">
+          {{ dirMark(row) }}
+        </span>
+      </template>
+      <template #cell-opt="{ row }">{{ optText(row.opt) }}</template>
+      <template #cell-name="{ row }">
+        <span class="file-name">{{ row.name }}</span>
+        <span v-if="row.folderName" class="file-sub">{{ row.folderName }}</span>
+      </template>
+      <template #cell-message="{ row }">{{ row.message || "—" }}</template>
+      <template #cell-handle="{ row }">{{ handleText(row.handle) }}</template>
+      <template #cell-result="{ row }">{{ resultText(row.result) }}</template>
+      <template #cell-updateTime="{ row }">
+        {{ formatTime(row.updateTime) }}
+      </template>
+      <template #cell-createTime="{ row }">
+        {{ formatTime(row.createTime) }}
+      </template>
+    </DataTable>
     <p class="table-hint">{{ $t("sync.logs.tableHint") }}</p>
 
     <div class="pager">
@@ -594,25 +581,30 @@ onMounted(async () => {
   gap: 8px;
 }
 
-.col-check {
+.table-body {
+  flex: 1;
+  min-height: 200px;
+}
+
+.table-body :deep(.col-check) {
   width: 36px;
   text-align: center;
 }
 
-.col-mark {
+.table-body :deep(.col-mark) {
   width: 52px;
   text-align: center;
 }
 
-.col-opt {
+.table-body :deep(.col-opt) {
   width: 76px;
 }
 
-.col-state {
+.table-body :deep(.col-state) {
   width: 84px;
 }
 
-.col-time {
+.table-body :deep(.col-time) {
   width: 160px;
   white-space: nowrap;
 }
@@ -621,8 +613,7 @@ onMounted(async () => {
   font-weight: 700;
 }
 
-.cell-name {
-  display: flex;
+.table-body :deep(.cell-name) {
   flex-direction: column;
   gap: 2px;
 }
@@ -632,14 +623,14 @@ onMounted(async () => {
   color: var(--muted);
 }
 
-.cell-message {
+.table-body :deep(.cell-message) {
   max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.failed {
+.table-body :deep(.failed) {
   color: var(--danger, #d92d20);
 }
 

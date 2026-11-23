@@ -66,8 +66,8 @@ export function folderConfigSync() {
   return invoke("folder_config_sync");
 }
 
-export function remoteList(space, dirId, page = 1, limit = 50, secret = "") {
-  return invoke("remote_list", { space, dirId, page, limit, secret });
+export function remoteList(space, dirId, page = 1, limit = 50, secret = "", key = "") {
+  return invoke("remote_list", { space, dirId, page, limit, secret, key });
 }
 
 export function remoteCreateFolder(space, dirId, name) {

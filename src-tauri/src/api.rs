@@ -307,6 +307,7 @@ pub async fn list_files(
     page: u32,
     limit: u32,
     secret: &str,
+    key: &str,
 ) -> AppResult<PageResult<FileEntry>> {
     let url = api_url(&info.host, space.pages_url());
 
@@ -325,6 +326,11 @@ pub async fn list_files(
     }
     if matches!(space, Space::Secret) {
         query.push(("secret", secret.to_string()));
+    }
+
+    let key = key.trim();
+    if !key.is_empty() {
+        query.push(("key", key.to_string()));
     }
 
     get_query(http, &url, &query, info).await

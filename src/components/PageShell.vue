@@ -8,11 +8,16 @@ defineProps({
     type: String,
     default: "",
   },
+  // 占满可用高度，仅适合以列表/表格为主体的页面
+  fill: {
+    type: Boolean,
+    default: false,
+  },
 });
 </script>
 
 <template>
-  <section class="page">
+  <section class="page" :class="{ 'page-fill': fill }">
     <header class="page-head">
       <div>
         <h1>{{ title }}</h1>
@@ -23,7 +28,7 @@ defineProps({
       </div>
     </header>
 
-    <div class="page-body">
+    <div class="page-body" :class="{ 'page-body-fill': fill }">
       <slot />
     </div>
   </section>
@@ -63,5 +68,15 @@ defineProps({
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.page-fill {
+  height: 100%;
+  min-height: 0;
+}
+
+.page-body-fill {
+  flex: 1;
+  min-height: 0;
 }
 </style>

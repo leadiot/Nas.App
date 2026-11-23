@@ -285,6 +285,7 @@ pub async fn remote_list(
     page: u32,
     limit: u32,
     secret: Option<String>,
+    key: Option<String>,
 ) -> AppResult<api::PageResult<api::FileEntry>> {
     let info = require_terminal(state.inner())?;
     let space = api::Space::from_key(&space)?;
@@ -297,6 +298,7 @@ pub async fn remote_list(
         page.max(1),
         limit.clamp(1, 200),
         secret.as_deref().unwrap_or_default(),
+        key.as_deref().unwrap_or_default(),
     )
     .await
 }
