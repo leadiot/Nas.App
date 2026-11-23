@@ -393,6 +393,11 @@ pub async fn delete_items(
     response_ok(response).await
 }
 
+/// 文件下载地址；服务端流式返回并支持 Range 下载。
+pub fn download_url(info: &TerminalInfo, id: &str) -> String {
+    file_url(info, &format!("/NasFile/Df/{id}"))
+}
+
 /// 文件预览地址；服务端流式返回并支持 Range，可直接用于图片/音视频播放。
 pub fn preview_url(info: &TerminalInfo, id: &str) -> String {
     file_url(info, &format!("/NasFile/Vf/{id}"))

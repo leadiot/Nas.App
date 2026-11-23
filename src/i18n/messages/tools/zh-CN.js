@@ -35,6 +35,18 @@ export default {
   "tools.textpad.saving": "保存中...",
   "tools.textpad.saved": "已保存",
 
+  "tools.textviewer.title": "文本查看器",
+  "tools.textviewer.description": "查看本机文本文件，支持字数、行数统计与自动换行。",
+  "tools.textviewer.pathPlaceholder": "输入本机文件完整路径，例如 C:\\Users\\Public\\notes.txt",
+  "tools.textviewer.needPath": "请输入要查看的文件路径",
+  "tools.textviewer.stats": "{chars} 字符 · {lines} 行 · {compact} 非空白 · {size}",
+  "tools.textviewer.wrap": "自动换行",
+  "tools.textviewer.zoomOut": "减小字号",
+  "tools.textviewer.zoomIn": "增大字号",
+  "tools.textviewer.copy": "复制全文",
+  "tools.textviewer.copied": "已复制到剪贴板",
+  "tools.textviewer.empty": "打开文本文件后在此查看内容",
+
   "tools.gtd.title": "待办",
   "tools.gtd.description": "任务清单，按优先级与截止日期排列。",
   "tools.gtd.create": "新建任务",

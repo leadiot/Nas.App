@@ -35,6 +35,18 @@ export default {
   "tools.textpad.saving": "Saving...",
   "tools.textpad.saved": "Saved",
 
+  "tools.textviewer.title": "Text Viewer",
+  "tools.textviewer.description": "View local text files with character, line counts and word wrap.",
+  "tools.textviewer.pathPlaceholder": "Enter a local file path, e.g. C:\\Users\\Public\\notes.txt",
+  "tools.textviewer.needPath": "Please enter a file path to view",
+  "tools.textviewer.stats": "{chars} chars · {lines} lines · {compact} non-space · {size}",
+  "tools.textviewer.wrap": "Word wrap",
+  "tools.textviewer.zoomOut": "Decrease font size",
+  "tools.textviewer.zoomIn": "Increase font size",
+  "tools.textviewer.copy": "Copy all",
+  "tools.textviewer.copied": "Copied to clipboard",
+  "tools.textviewer.empty": "Open a text file to view its content",
+
   "tools.gtd.title": "To-dos",
   "tools.gtd.description": "Task list sorted by priority and due date.",
   "tools.gtd.create": "New task",

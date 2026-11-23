@@ -12,6 +12,7 @@ use std::path::Path;
 use tauri::AppHandle;
 use tauri::Manager;
 use tauri_plugin_autostart::ManagerExt;
+use tokio::io::AsyncWriteExt;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -343,6 +344,141 @@ pub fn remote_media_url(state: tauri::State<'_, AppState>, id: String) -> AppRes
     parse_i64(id, "文件编号")?;
 
     Ok(api::preview_url(&info, id))
+}
+
+/// 读取远端文本文件内容，超过 5 MB 或非 UTF-8 时返回错误。
+#[tauri::command]
+pub async fn remote_text(state: tauri::State<'_, AppState>, id: String) -> AppResult<String> {
+    const MAX_TEXT_SIZE: u64 = 5 * 1024 * 1024;
+
+    let info = require_terminal(state.inner())?;
+    let id = id.trim();
+    parse_i64(id, "文件编号")?;
+
+    let response = state
+        .http
+        .get(api::preview_url(&info, id))
+        .header(api::TOKEN_NAME, api::build_authorization(&info))
+        .send()
+        .await
+        .map_err(|e| AppError::Http(e.to_string()))?;
+
+    let status = response.status();
+    if !status.is_success() {
+        let text = response.text().await.unwrap_or_default();
+        return Err(AppError::Http(format!("HTTP {status}: {text}")));
+    }
+
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|e| AppError::Http(e.to_string()))?;
+    if bytes.len() as u64 > MAX_TEXT_SIZE {
+        return Err(AppError::Api("文件超过 5 MB，无法预览文本".to_string()));
+    }
+
+    String::from_utf8(bytes.to_vec())
+        .map_err(|_| AppError::Api("文件不是 UTF-8 编码的文本".to_string()))
+}
+
+/// 去掉名称中的路径与非法字符，用于临时目录中的文件名。
+fn temp_name(name: &str) -> String {
+    let name = name.rsplit(['/', '\\']).next().unwrap_or_default().trim();
+    let name: String = name
+        .chars()
+        .map(|c| {
+            if c.is_control() || "<>:\"/\\|?*".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+
+    if name.is_empty() {
+        "file".to_string()
+    } else {
+        name
+    }
+}
+
+/// 将远端文件流式写入本地路径。
+async fn save_remote_file(
+    state: &AppState,
+    info: &TerminalInfo,
+    id: &str,
+    target: &std::path::Path,
+) -> AppResult<()> {
+    let mut response = state
+        .http
+        .get(api::download_url(info, id))
+        .header(api::TOKEN_NAME, api::build_authorization(info))
+        .send()
+        .await
+        .map_err(|e| AppError::Http(e.to_string()))?;
+
+    let status = response.status();
+    if !status.is_success() {
+        let text = response.text().await.unwrap_or_default();
+        return Err(AppError::Http(format!("HTTP {status}: {text}")));
+    }
+
+    let mut file = tokio::fs::File::create(target)
+        .await
+        .map_err(|e| AppError::Io(format!("{}: {e}", target.display())))?;
+
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                if let Err(e) = file.write_all(&chunk).await {
+                    drop(file);
+                    let _ = tokio::fs::remove_file(target).await;
+                    return Err(AppError::Io(format!("{}: {e}", target.display())));
+                }
+            }
+            Ok(None) => break,
+            Err(e) => {
+                drop(file);
+                let _ = tokio::fs::remove_file(target).await;
+                return Err(AppError::Http(e.to_string()));
+            }
+        }
+    }
+
+    file.flush()
+        .await
+        .map_err(|e| AppError::Io(format!("{}: {e}", target.display())))?;
+
+    Ok(())
+}
+
+/// 下载远端文件到临时目录，并使用系统默认应用打开。
+#[tauri::command]
+pub async fn remote_open(
+    state: tauri::State<'_, AppState>,
+    id: String,
+    name: String,
+) -> AppResult<()> {
+    let info = require_terminal(state.inner())?;
+    let id = id.trim();
+    parse_i64(id, "文件编号")?;
+
+    let dir = std::env::temp_dir().join("nas-open");
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|e| AppError::Io(format!("{}: {e}", dir.display())))?;
+    let target = dir.join(format!("{id}-{}", temp_name(&name)));
+
+    let cached = tokio::fs::metadata(&target)
+        .await
+        .map(|meta| meta.len() > 0)
+        .unwrap_or(false);
+    if !cached {
+        save_remote_file(state.inner(), &info, id, &target).await?;
+    }
+
+    tauri_plugin_opener::open_path(&target, None::<&str>)
+        .map_err(|e| AppError::Api(e.to_string()))
 }
 
 /// 查询私密空间口令状态。

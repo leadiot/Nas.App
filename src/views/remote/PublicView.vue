@@ -9,7 +9,8 @@ import PageShell from "@/components/PageShell.vue";
 import AudioPlayerView from "@/views/viewer/AudioPlayerView.vue";
 import ImagePlayerView from "@/views/viewer/ImagePlayerView.vue";
 import VideoPlayerView from "@/views/viewer/VideoPlayerView.vue";
-import { remoteMediaUrl } from "@/api";
+import TextViewerView from "@/views/viewer/TextViewerView.vue";
+import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
@@ -61,11 +62,26 @@ const columnPanelOpen = ref(false);
 const IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"];
 const AUDIO_EXT = ["mp3", "wav", "flac", "aac", "ogg", "m4a", "wma"];
 const VIDEO_EXT = ["mp4", "mkv", "webm", "mov", "avi", "flv", "wmv", "m4v"];
+const TEXT_EXT = [
+  "txt", "md", "markdown", "json", "js", "mjs", "cjs", "ts", "tsx", "jsx",
+  "css", "scss", "less", "html", "htm", "xml", "yml", "yaml", "ini", "conf",
+  "log", "csv", "tsv", "py", "rs", "go", "java", "kt", "c", "h", "cpp", "hpp",
+  "cs", "sh", "bash", "ps1", "bat", "sql", "toml", "env", "properties", "vue",
+];
 
 // 预览地址由服务端流式返回，无需下载到本地
 const mediaUrls = reactive(new Map());
 const viewer = ref(null);
 const opening = ref(false);
+
+// 文本预览内容
+const textContent = ref("");
+const textName = ref("");
+const textLoading = ref(false);
+
+// 未知类型文件：提示改用系统应用打开
+const unknown = ref(null);
+const unknownBusy = ref(false);
 
 function mediaKind(name) {
   const ext = String(name ?? "").split(".").pop()?.toLowerCase() ?? "";
@@ -77,6 +93,9 @@ function mediaKind(name) {
   }
   if (VIDEO_EXT.includes(ext)) {
     return "video";
+  }
+  if (TEXT_EXT.includes(ext)) {
+    return "text";
   }
   return "";
 }
@@ -125,6 +144,16 @@ async function openMedia(row) {
   error.value = "";
 
   try {
+    if (kind === "text") {
+      // 文本不走媒体地址，直接取回内容交给文本查看器
+      textLoading.value = true;
+      textContent.value = "";
+      textName.value = row.name;
+      viewer.value = { kind, rows: [row], index: 0 };
+      textContent.value = await remoteText(row.id);
+      return;
+    }
+
     const rows = items.value.filter(
       (item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind,
     );
@@ -134,7 +163,9 @@ async function openMedia(row) {
     viewer.value = { kind, rows: siblings, index };
   } catch (e) {
     error.value = errorText(e);
+    viewer.value = null;
   } finally {
+    textLoading.value = false;
     opening.value = false;
   }
 }
@@ -145,11 +176,44 @@ async function onRowDblclick(row) {
     return;
   }
 
+  if (!mediaKind(row.name)) {
+    unknown.value = { row };
+    return;
+  }
+
   await openMedia(row);
+}
+
+function closeUnknown() {
+  if (unknownBusy.value) {
+    return;
+  }
+  unknown.value = null;
+}
+
+async function openWithSystem() {
+  if (!unknown.value || unknownBusy.value) {
+    return;
+  }
+
+  unknownBusy.value = true;
+  error.value = "";
+
+  try {
+    await remoteOpen(unknown.value.row.id, unknown.value.row.name);
+    unknown.value = null;
+  } catch (e) {
+    error.value = errorText(e);
+    unknown.value = null;
+  } finally {
+    unknownBusy.value = false;
+  }
 }
 
 function closeViewer() {
   viewer.value = null;
+  textContent.value = "";
+  textName.value = "";
 }
 
 function onKeydown(event) {
@@ -279,11 +343,27 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <div v-if="unknown" class="dialog-mask" @click.self="closeUnknown">
+      <div class="dialog">
+        <h3 class="dialog-title">{{ $t("files.remote.unknownTitle") }}</h3>
+        <p class="dialog-text">{{ $t("files.remote.unknownMessage", { name: unknown.row.name }) }}</p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" :disabled="unknownBusy" @click="closeUnknown">
+            {{ $t("common.cancel") }}
+          </button>
+          <button type="button" class="btn primary" :disabled="unknownBusy" @click="openWithSystem">
+            {{ unknownBusy ? $t("files.remote.opening") : $t("files.remote.openWithSystem") }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div v-if="viewer" class="viewer-mask" @click.self="closeViewer">
       <div class="viewer-box">
         <div class="viewer-head">
-          <!-- 图片查看器已内置文件名与工具栏，这里不再重复展示 -->
-          <span v-if="viewer.kind !== 'image'" class="viewer-title" :title="viewer.rows[viewer.index]?.name">
+          <!-- 图片查看器与文本查看器已内置文件名与工具栏，这里不再重复展示 -->
+          <span v-if="viewer.kind !== 'image' && viewer.kind !== 'text'" class="viewer-title"
+            :title="viewer.rows[viewer.index]?.name">
             {{ viewer.rows[viewer.index]?.name }}
           </span>
           <span v-else class="viewer-title"></span>
@@ -294,6 +374,10 @@ onBeforeUnmount(() => {
 
         <ImagePlayerView v-if="viewer.kind === 'image'" class="viewer-player" :images="viewerImages"
           :default-index="viewer.index" />
+        <div v-else-if="viewer.kind === 'text'" class="viewer-player text-stage">
+          <p v-if="textLoading" class="viewer-loading">{{ $t("common.loading") }}</p>
+          <TextViewerView v-else :text="textContent" :name="textName" />
+        </div>
         <AudioPlayerView v-else-if="viewer.kind === 'audio'" class="viewer-player" :src="viewerSrc"
           :name="viewer.rows[viewer.index]?.name" />
         <VideoPlayerView v-else class="viewer-player" :src="viewerSrc" :name="viewer.rows[viewer.index]?.name" />
@@ -382,7 +466,23 @@ onBeforeUnmount(() => {
 }
 
 .viewer-player {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
+}
+
+.text-stage {
+  background: var(--panel);
+  border-radius: 8px;
+}
+
+.viewer-loading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 13px;
 }
 </style>

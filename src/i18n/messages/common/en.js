@@ -54,6 +54,7 @@ export default {
   "menu.logs": "Sync Logs",
   "menu.notes": "Notes",
   "menu.textpad": "Text Editor",
+  "menu.textviewer": "Text Viewer",
   "menu.gtd": "To-dos",
   "menu.image": "Image Viewer",
   "menu.audio": "Audio Player",

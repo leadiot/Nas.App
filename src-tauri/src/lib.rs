@@ -145,6 +145,8 @@ pub fn run() {
             commands::remote_rename,
             commands::remote_delete,
             commands::remote_media_url,
+            commands::remote_text,
+            commands::remote_open,
             commands::secret_status,
             commands::secret_unlock,
             commands::trash_restore,

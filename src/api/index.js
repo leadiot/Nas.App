@@ -86,6 +86,14 @@ export function remoteMediaUrl(id) {
   return invoke("remote_media_url", { id });
 }
 
+export function remoteText(id) {
+  return invoke("remote_text", { id });
+}
+
+export function remoteOpen(id, name) {
+  return invoke("remote_open", { id, name });
+}
+
 export function secretStatus() {
   return invoke("secret_status");
 }

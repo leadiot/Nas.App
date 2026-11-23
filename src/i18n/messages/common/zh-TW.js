@@ -54,6 +54,7 @@ export default {
   "menu.logs": "同步日誌",
   "menu.notes": "筆記",
   "menu.textpad": "文字編輯器",
+  "menu.textviewer": "文字檢視",
   "menu.gtd": "待辦",
   "menu.image": "圖片檢視",
   "menu.audio": "音訊播放",

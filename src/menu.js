@@ -8,6 +8,7 @@ import SyncView from "@/views/local/SyncView.vue";
 import LogsView from "@/views/local/LogsView.vue";
 import AudioPlayerView from "@/views/viewer/AudioPlayerView.vue";
 import ImagePlayerView from "@/views/viewer/ImagePlayerView.vue";
+import TextViewerView from "@/views/viewer/TextViewerView.vue";
 import VideoPlayerView from "@/views/viewer/VideoPlayerView.vue";
 import BrowserView from "@/views/BrowserView.vue";
 import SettingsView from "@/views/SettingsView.vue";
@@ -44,6 +45,7 @@ export const menuGroups = [
     items: [
       { key: "notes", titleKey: "menu.notes", component: NotesView },
       { key: "textpad", titleKey: "menu.textpad", component: TextpadView },
+      { key: "textviewer", titleKey: "menu.textviewer", component: TextViewerView },
       { key: "gtd", titleKey: "menu.gtd", component: GtdView },
       { key: "image", titleKey: "menu.image", component: ImagePlayerView },
       { key: "audio", titleKey: "menu.audio", component: AudioPlayerView },
