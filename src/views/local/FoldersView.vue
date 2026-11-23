@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 文件夹视图
  */
 <script setup>
@@ -302,7 +302,7 @@ function emptyEditor() {
     remotePath: "",
     sync: SYNC_MODE.BOTH,
     inc: BOOLEAN.NO,
-    css: CONFLICT.KEEP_BOTH,
+    css: CONFLICT.SMART,
     dss: DELETE_STRATEGY.LOGICAL,
     feq: FREQUENCY.REALTIME,
     feqQty: 0,
@@ -358,7 +358,7 @@ function openEdit(item) {
     remotePath: item.remotePath || "",
     sync: item.sync || SYNC_MODE.BOTH,
     inc: item.inc || BOOLEAN.NO,
-    css: item.css ?? CONFLICT.KEEP_BOTH,
+    css: item.css ?? CONFLICT.SMART,
     dss: item.dss || DELETE_STRATEGY.LOGICAL,
     feq: item.feq ?? FREQUENCY.REALTIME,
     feqQty: item.feqQty ?? 0,
@@ -486,7 +486,7 @@ async function save() {
       remotePath: current.remotePath.trim(),
       sync: current.sync,
       inc: current.inc,
-      css: current.css ?? CONFLICT.KEEP_BOTH,
+      css: current.css ?? CONFLICT.SMART,
       dss: current.dss,
       feq: current.feq,
       feqQty: Number(current.feqQty) || 0,

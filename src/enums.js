@@ -12,7 +12,7 @@ export const CONFLICT = {
   TIME_FIRST: 1,
   LOCAL_FIRST: 2,
   REMOTE_FIRST: 3,
-  KEEP_BOTH: 4,
+  SMART: 4,
 };
 
 export const DELETE_STRATEGY = { SKIP: 1, LOGICAL: 2, PHYSICAL: 3 };

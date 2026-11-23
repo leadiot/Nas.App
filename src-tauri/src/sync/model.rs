@@ -112,7 +112,7 @@ pub mod css {
     pub const TIME_FIRST: i32 = 1;
     pub const LOCAL_FIRST: i32 = 2;
     pub const REMOTE_FIRST: i32 = 3;
-    pub const KEEP_BOTH: i32 = 4;
+    pub const SMART: i32 = 4;
 }
 
 /// 删除策略，见 NasDssEnum。

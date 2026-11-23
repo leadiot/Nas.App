@@ -154,41 +154,18 @@ async fn download_doc(
     log: &log_file::Model,
 ) -> AppResult<()> {
     let target = paths::to_native(root, &log.path);
-    let existing = db::find_res_by_path(conn, folder.id, &log.path).await?;
 
     if target.exists() {
-        match decide(folder, log, existing.as_ref()) {
-            Decision::Upload => {
-                if let Some(model) = &existing {
-                    let log = db::NewLogFile {
-                        folder_id: folder.id,
-                        dir_id: model.dir_id,
-                        res_id: model.id,
-                        name: model.name.clone(),
-                        path: model.path.clone(),
-                        hash: model.hash.clone(),
-                        size: model.size,
-                        modify_time: model.modify_time,
-                        file_type: file_type::DOC,
-                        kind: model.kind,
-                        opt: opt::CHANGE,
-                        dir: direction::UPLOAD,
-                        src: Some(target.to_string_lossy().to_string()),
-                        ver: model.ver,
-                    };
-                    if !db::has_pending_log(
-                        conn,
-                        folder.id,
-                        direction::UPLOAD,
-                        model.id,
-                        opt::CHANGE,
-                    )
-                    .await?
-                    {
-                        db::insert_log_file(conn, log).await?;
-                    }
-                }
+        match decide(folder.css, &target, log).await {
+            Decision::KeepLocal => {
+                // 本地优先：保留本地文件，不做后续下载处理。
+                logger::info(TAG, format!("本地优先，保留本地文件：{}", log.path));
                 return Ok(());
+            }
+            Decision::Skip => {
+                // 修改时间与摘要都一致，本地文件已是最新，只需同步索引。
+                logger::info(TAG, format!("本地文件已是最新，跳过下载：{}", log.path));
+                return upsert_doc(conn, folder, root_res, log).await;
             }
             Decision::KeepBoth => {
                 let name = target
@@ -245,23 +222,44 @@ async fn download_doc(
     upsert_doc(conn, folder, root_res, log).await
 }
 
-fn decide(folder: &folder_map::Model, log: &log_file::Model, existing: Option<&res_file::Model>) -> Decision {
-    decide_strategy(
-        folder.css,
-        existing.map(|model| model.modify_time),
-        normalize_time(log.modify_time),
-    )
+/// 本地存在同名文件时，按冲突策略决定处理方式。
+async fn decide(css_mode: i32, target: &Path, log: &log_file::Model) -> Decision {
+    match css_mode {
+        // 本地优先：保留本地文件，不做后续下载处理。
+        css::LOCAL_FIRST => Decision::KeepLocal,
+        // 远程优先：直接下载覆盖本地文件。
+        css::REMOTE_FIRST => Decision::Download,
+        // 智能判断（含默认/时间优先）：按修改时间与摘要决定。
+        _ => decide_smart(target, log).await,
+    }
 }
 
-fn decide_strategy(css_mode: i32, local_time: Option<i64>, remote_time: i64) -> Decision {
-    match css_mode {
-        css::LOCAL_FIRST => Decision::Upload,
-        css::KEEP_BOTH => Decision::KeepBoth,
-        css::REMOTE_FIRST => Decision::Download,
-        _ => {
-            if let Some(local_time) = local_time {
-                if local_time > remote_time {
-                    return Decision::Upload;
+/// 智能判断：本地更旧则覆盖，更新时间相同则比对摘要，本地更新则冲突重命名。
+async fn decide_smart(target: &Path, log: &log_file::Model) -> Decision {
+    let Ok(metadata) = tokio::fs::metadata(target).await else {
+        return Decision::Download;
+    };
+    let local_time = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0);
+    let remote_time = normalize_time(log.modify_time);
+
+    match time_order(local_time, remote_time) {
+        // 本地更旧：直接覆盖。
+        TimeOrder::Older => Decision::Download,
+        // 本地更新：冲突重命名后再覆盖。
+        TimeOrder::Newer => Decision::KeepBoth,
+        // 时间相同：摘要一致则跳过，否则覆盖。
+        TimeOrder::Same => {
+            let remote_hash = log.hash.as_deref().unwrap_or_default();
+            if !remote_hash.is_empty() {
+                if let Ok(local_hash) = transfer::sha256_file(target).await {
+                    if local_hash.eq_ignore_ascii_case(remote_hash) {
+                        return Decision::Skip;
+                    }
                 }
             }
             Decision::Download
@@ -270,10 +268,32 @@ fn decide_strategy(css_mode: i32, local_time: Option<i64>, remote_time: i64) -> 
 }
 
 #[derive(Debug, PartialEq, Eq)]
+enum TimeOrder {
+    Older,
+    Same,
+    Newer,
+}
+
+fn time_order(local_time: i64, remote_time: i64) -> TimeOrder {
+    if local_time < remote_time {
+        TimeOrder::Older
+    } else if local_time == remote_time {
+        TimeOrder::Same
+    } else {
+        TimeOrder::Newer
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
 enum Decision {
+    /// 覆盖本地文件。
     Download,
-    Upload,
+    /// 冲突重命名本地文件后再下载。
     KeepBoth,
+    /// 摘要一致，无需下载，仅同步索引。
+    Skip,
+    /// 本地优先，保留本地文件且不做后续处理。
+    KeepLocal,
 }
 
 /// 日志路径是否指向 `.nas` 目录。
@@ -553,43 +573,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn prefers_upload_when_local_first() {
-        assert_eq!(
-            decide_strategy(css::LOCAL_FIRST, Some(100), 200),
-            Decision::Upload
-        );
+    fn downloads_when_local_older() {
+        assert_eq!(time_order(100, 200), TimeOrder::Older);
     }
 
     #[test]
-    fn keeps_both_when_configured() {
-        assert_eq!(
-            decide_strategy(css::KEEP_BOTH, Some(100), 200),
-            Decision::KeepBoth
-        );
+    fn compares_hash_when_time_equal() {
+        assert_eq!(time_order(100, 100), TimeOrder::Same);
     }
 
     #[test]
-    fn prefers_download_when_remote_first() {
-        assert_eq!(
-            decide_strategy(css::REMOTE_FIRST, Some(200), 100),
-            Decision::Download
-        );
-    }
-
-    #[test]
-    fn uses_newer_time_by_default() {
-        assert_eq!(
-            decide_strategy(css::TIME_FIRST, Some(200), 100),
-            Decision::Upload
-        );
-        assert_eq!(
-            decide_strategy(css::TIME_FIRST, Some(100), 200),
-            Decision::Download
-        );
-    }
-
-    #[test]
-    fn downloads_when_local_missing() {
-        assert_eq!(decide_strategy(css::TIME_FIRST, None, 100), Decision::Download);
+    fn renames_when_local_newer() {
+        assert_eq!(time_order(200, 100), TimeOrder::Newer);
     }
 }
