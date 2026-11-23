@@ -1,3 +1,6 @@
+/**
+* 私有空间视图
+*/
 <script setup>
 import { onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
@@ -73,10 +76,7 @@ function lock() {
 </script>
 
 <template>
-  <PageShell
-    :title="$t('files.private.title')"
-    :description="$t('files.private.description')"
-  >
+  <PageShell :title="$t('files.private.title')" :description="$t('files.private.description')">
     <div v-if="locked" class="lock-card">
       <p class="lock-tip">
         {{
@@ -88,26 +88,14 @@ function lock() {
 
       <div class="form-row">
         <label for="secret-pass">{{ $t("files.private.passcode") }}</label>
-        <input
-          id="secret-pass"
-          v-model="passcode"
-          class="input"
-          type="password"
-          autocomplete="off"
-          @keyup.enter="unlock"
-        />
+        <input id="secret-pass" v-model="passcode" class="input" type="password" autocomplete="off"
+          @keyup.enter="unlock" />
       </div>
 
       <div v-if="needSetup" class="form-row">
         <label for="secret-confirm">{{ $t("files.private.confirmPasscode") }}</label>
-        <input
-          id="secret-confirm"
-          v-model="confirmText"
-          class="input"
-          type="password"
-          autocomplete="off"
-          @keyup.enter="unlock"
-        />
+        <input id="secret-confirm" v-model="confirmText" class="input" type="password" autocomplete="off"
+          @keyup.enter="unlock" />
       </div>
 
       <div class="form-actions">

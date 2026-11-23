@@ -1,3 +1,6 @@
+/**
+* 设置视图
+*/
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
@@ -226,13 +229,7 @@ async function save() {
           <button type="button" class="btn" :disabled="updateBusy" @click="checkUpdate">
             {{ updateState === "checking" ? $t("settings.checkingUpdate") : $t("settings.checkUpdate") }}
           </button>
-          <button
-            v-if="available"
-            type="button"
-            class="btn primary"
-            :disabled="updateBusy"
-            @click="installAvailable"
-          >
+          <button v-if="available" type="button" class="btn primary" :disabled="updateBusy" @click="installAvailable">
             {{
               updateState === "downloading"
                 ? $t("settings.updateDownloading", { percent: updateProgress })

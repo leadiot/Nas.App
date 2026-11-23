@@ -1,3 +1,6 @@
+/**
+* 绑定视图
+*/
 <script setup>
 import { computed, reactive, ref } from "vue";
 import { bind, session } from "@/session";
@@ -61,36 +64,19 @@ async function submit() {
       <div class="bind-form">
         <label class="bind-field">
           <span>{{ $t("bind.host") }}</span>
-          <input
-            v-model="form.host"
-            class="input"
-            :placeholder="$t('bind.hostPlaceholder')"
-            autocomplete="off"
-          />
+          <input v-model="form.host" class="input" :placeholder="$t('bind.hostPlaceholder')" autocomplete="off" />
         </label>
 
         <label class="bind-field">
           <span>{{ $t("bind.codes") }}</span>
-          <input
-            v-model="form.codes"
-            class="input"
-            maxlength="12"
-            :placeholder="$t('bind.codesPlaceholder')"
-            autocomplete="off"
-          />
+          <input v-model="form.codes" class="input" maxlength="12" :placeholder="$t('bind.codesPlaceholder')"
+            autocomplete="off" />
         </label>
 
         <label class="bind-field">
           <span>{{ $t("bind.pass") }}</span>
-          <input
-            v-model="form.pass"
-            class="input"
-            type="password"
-            maxlength="16"
-            :placeholder="$t('bind.passPlaceholder')"
-            autocomplete="off"
-            @keyup.enter="submit"
-          />
+          <input v-model="form.pass" class="input" type="password" maxlength="16"
+            :placeholder="$t('bind.passPlaceholder')" autocomplete="off" @keyup.enter="submit" />
         </label>
 
         <div v-if="error || session.error" class="bind-error">

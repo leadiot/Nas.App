@@ -13,6 +13,7 @@ import {
   terminalStatus,
 } from "@/api";
 import { t } from "@/i18n";
+import { useTable } from "@/composables/useTable";
 import {
   BOOLEAN,
   CONFLICT,
@@ -91,10 +92,16 @@ const TABS = [
   { key: "exclude", label: "sync.tab.exclude" },
 ];
 
-const items = ref([]);
-const loading = ref(false);
+const {
+  items,
+  loading,
+  error,
+  load,
+} = useTable({
+  fetcher: () => syncFolderList(),
+});
+
 const busy = ref(false);
-const error = ref("");
 const notice = ref("");
 const editor = ref(null);
 const editorError = ref("");
@@ -212,19 +219,6 @@ function emptyEditor() {
     maxSizeValue: 0,
     maxSizeUnit: 1048576,
   };
-}
-
-async function load() {
-  loading.value = true;
-  error.value = "";
-
-  try {
-    items.value = (await syncFolderList()) ?? [];
-  } catch (e) {
-    error.value = errorText(e);
-  } finally {
-    loading.value = false;
-  }
 }
 
 async function loadTerminalCodes() {

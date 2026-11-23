@@ -1,3 +1,6 @@
+/**
+* 首页视图
+*/
 <script setup>
 import { onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";

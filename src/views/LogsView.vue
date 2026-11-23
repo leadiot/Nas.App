@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import {
   syncFolderList,
@@ -8,20 +8,13 @@ import {
   syncLogList,
   syncLogRetry,
 } from "@/api";
+import { useTable } from "@/composables/useTable";
 import { t } from "@/i18n";
 import { DIRECTION, FILE_TYPE, HANDLE, OPT, PAGE, RESULT } from "@/enums";
 
-const PAGE_SIZE = PAGE.SIZE;
-
 const folders = ref([]);
-const items = ref([]);
-const total = ref(0);
-const page = ref(1);
-const loading = ref(false);
 const busy = ref(false);
-const error = ref("");
 const notice = ref("");
-const selectedIds = ref([]);
 const detail = ref(null);
 const dialog = ref(null);
 const clearDays = ref("30");
@@ -35,12 +28,27 @@ const filters = reactive({
   keyword: "",
 });
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)));
-const canPrev = computed(() => page.value > 1);
-const canNext = computed(() => page.value < totalPages.value);
-const allSelected = computed(
-  () => items.value.length > 0 && selectedIds.value.length === items.value.length,
-);
+const {
+  items,
+  total,
+  totalPages,
+  page,
+  canPrev,
+  canNext,
+  loading,
+  error,
+  selectedIds,
+  allSelected,
+  load,
+  changePage,
+  toggle,
+  toggleAll,
+  search: reloadFirstPage,
+} = useTable({
+  fetcher: (params) => syncLogList(params),
+  params: buildParams,
+  pageSize: PAGE.SIZE,
+});
 
 const dirOptions = [
   { value: DIRECTION.UPLOAD, label: "common.upload" },
@@ -104,29 +112,7 @@ function buildParams() {
     handle: filterValue(filters.handle),
     result: filterValue(filters.result),
     keyword: filters.keyword.trim() || undefined,
-    page: page.value,
-    limit: PAGE_SIZE,
   };
-}
-
-async function load() {
-  loading.value = true;
-  error.value = "";
-
-  try {
-    const result = await syncLogList(buildParams());
-    items.value = result.items ?? [];
-    total.value = Number(result.total ?? 0);
-    const ids = new Set(items.value.map((item) => item.id));
-    selectedIds.value = selectedIds.value.filter((id) => ids.has(id));
-  } catch (e) {
-    error.value = errorText(e);
-    items.value = [];
-    total.value = 0;
-    selectedIds.value = [];
-  } finally {
-    loading.value = false;
-  }
 }
 
 async function loadFolders() {
@@ -138,10 +124,8 @@ async function loadFolders() {
 }
 
 function search() {
-  page.value = 1;
-  selectedIds.value = [];
   notice.value = "";
-  load();
+  reloadFirstPage();
 }
 
 function resetFilters() {
@@ -154,34 +138,8 @@ function resetFilters() {
   search();
 }
 
-function changePage(offset) {
-  const next = page.value + offset;
-  if (next < 1 || next > totalPages.value) {
-    return;
-  }
-
-  page.value = next;
-  selectedIds.value = [];
-  load();
-}
-
 function isSelected(item) {
   return selectedIds.value.includes(item.id);
-}
-
-function toggle(item) {
-  const index = selectedIds.value.indexOf(item.id);
-  if (index >= 0) {
-    selectedIds.value.splice(index, 1);
-  } else {
-    selectedIds.value.push(item.id);
-  }
-}
-
-function toggleAll() {
-  selectedIds.value = allSelected.value
-    ? []
-    : items.value.map((item) => item.id);
 }
 
 function typeText(item) {

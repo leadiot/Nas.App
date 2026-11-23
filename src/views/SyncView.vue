@@ -1,3 +1,6 @@
+/**
+* 同步视图
+*/
 <script setup>
 import { onMounted, onUnmounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
@@ -174,20 +177,12 @@ onUnmounted(() => {
               </td>
               <td class="col-actions">
                 <div class="row-actions">
-                  <button
-                    type="button"
-                    class="btn"
-                    :disabled="item.running || isBusy(item)"
-                    @click="run(item, 'start')"
-                  >
+                  <button type="button" class="btn" :disabled="item.running || isBusy(item)"
+                    @click="run(item, 'start')">
                     {{ $t("sync.tasks.start") }}
                   </button>
-                  <button
-                    type="button"
-                    class="btn"
-                    :disabled="!item.running || isBusy(item)"
-                    @click="run(item, 'stop')"
-                  >
+                  <button type="button" class="btn" :disabled="!item.running || isBusy(item)"
+                    @click="run(item, 'stop')">
                     {{ $t("sync.tasks.stop") }}
                   </button>
                   <button type="button" class="btn" :disabled="isBusy(item)" @click="run(item, 'scan')">

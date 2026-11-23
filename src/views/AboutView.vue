@@ -1,3 +1,6 @@
+/**
+* 关于视图
+*/
 <script setup>
 import PageShell from "@/components/PageShell.vue";
 </script>
