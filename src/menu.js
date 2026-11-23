@@ -1,5 +1,4 @@
 import HomeView from "@/views/home/HomeView.vue";
-import LocalView from "@/views/LocalView.vue";
 import DeviceView from "@/views/remote/DeviceView.vue";
 import PublicView from "@/views/remote/PublicView.vue";
 import SecretView from "@/views/remote/SecretView.vue";
@@ -7,15 +6,15 @@ import TrashView from "@/views/remote/TrashView.vue";
 import FoldersView from "@/views/local/FoldersView.vue";
 import SyncView from "@/views/local/SyncView.vue";
 import LogsView from "@/views/local/LogsView.vue";
-import NotesView from "@/views/NotesView.vue";
-import TextpadView from "@/views/TextpadView.vue";
-import GtdView from "@/views/GtdView.vue";
-import ImageView from "@/views/ImageView.vue";
-import AudioView from "@/views/AudioView.vue";
-import VideoView from "@/views/VideoView.vue";
+import AudioView from "@/views/viewer/AudioViewerView.vue";
+import ImageView from "@/views/viewer/ImageViewerView.vue";
+import VideoView from "@/views/viewer/VideoViewerView.vue";
 import BrowserView from "@/views/BrowserView.vue";
 import SettingsView from "@/views/SettingsView.vue";
 import AboutView from "@/views/about/AboutView.vue";
+import GtdView from "@/views/addons/GtdView.vue";
+import NotesView from "@/views/addons/NotesView.vue";
+import TextpadView from "@/views/addons/TextpadView.vue";
 
 export const menuGroups = [
   {
