@@ -3,7 +3,7 @@ import LocalView from "@/views/LocalView.vue";
 import DeviceSpaceView from "@/views/DeviceSpaceView.vue";
 import PublicSpaceView from "@/views/PublicSpaceView.vue";
 import PrivateView from "@/views/PrivateView.vue";
-import RecycleView from "@/views/RecycleView.vue";
+import TrashView from "@/views/TrashView.vue";
 import FoldersView from "@/views/FoldersView.vue";
 import SyncView from "@/views/SyncView.vue";
 import LogsView from "@/views/LogsView.vue";
@@ -37,7 +37,7 @@ export const menuGroups = [
       { key: "devices", titleKey: "menu.devices", component: DeviceSpaceView },
       { key: "public", titleKey: "menu.public", component: PublicSpaceView },
       { key: "private", titleKey: "menu.private", component: PrivateView },
-      { key: "recycle", titleKey: "menu.recycle", component: RecycleView },
+      { key: "trash", titleKey: "menu.trash", component: TrashView },
     ],
   },
   {

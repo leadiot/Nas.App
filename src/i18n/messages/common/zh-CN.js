@@ -48,7 +48,7 @@ export default {
   "menu.devices": "设备空间",
   "menu.public": "公共空间",
   "menu.private": "私密空间",
-  "menu.recycle": "回收站",
+  "menu.trash": "回收站",
   "menu.folders": "目录管理",
   "menu.sync": "同步任务",
   "menu.logs": "同步日志",

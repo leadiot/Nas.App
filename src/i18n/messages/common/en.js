@@ -48,7 +48,7 @@ export default {
   "menu.devices": "Device Space",
   "menu.public": "Public Space",
   "menu.private": "Private Space",
-  "menu.recycle": "Recycle Bin",
+  "menu.trash": "Recycle Bin",
   "menu.folders": "Folder Settings",
   "menu.sync": "Sync Tasks",
   "menu.logs": "Sync Logs",

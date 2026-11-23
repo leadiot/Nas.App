@@ -72,8 +72,8 @@ async function check() {
       <button type="button" class="btn" @click="openTab(findMenu('private'))">
         {{ $t("menu.private") }}
       </button>
-      <button type="button" class="btn" @click="openTab(findMenu('recycle'))">
-        {{ $t("menu.recycle") }}
+      <button type="button" class="btn" @click="openTab(findMenu('trash'))">
+        {{ $t("menu.trash") }}
       </button>
       <button type="button" class="btn" @click="openTab(findMenu('logs'))">
         {{ $t("menu.logs") }}

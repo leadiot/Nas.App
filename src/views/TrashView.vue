@@ -1,6 +1,6 @@
 /**
-* 回收站视图
-*/
+ * 回收站视图
+ */
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
@@ -61,7 +61,7 @@ const COLUMN_DEFAULTS = [
   },
   {
     key: "deletedAt",
-    label: "files.recycle.deletedAt",
+    label: "files.trash.deletedAt",
     width: 180,
     value: (row) => formatTime(row),
   },
@@ -75,7 +75,7 @@ const {
   move: moveColumn,
   setWidth: setColumnWidth,
   reset: resetColumns,
-} = useColumnSettings("recycle.columns", COLUMN_DEFAULTS);
+} = useColumnSettings("trash.columns", COLUMN_DEFAULTS);
 
 const columnPanelOpen = ref(false);
 const exportMenuOpen = ref(false);
@@ -118,7 +118,7 @@ function errorText(e) {
 
 async function restore() {
   if (selectedIds.value.length === 0) {
-    error.value = t("files.recycle.selectRestore");
+    error.value = t("files.trash.selectRestore");
     return;
   }
 
@@ -133,8 +133,8 @@ async function restore() {
 async function clear() {
   const tip =
     selectedIds.value.length === 0
-      ? t("files.recycle.confirmClearAll")
-      : t("files.recycle.confirmClearSelected");
+      ? t("files.trash.confirmClearAll")
+      : t("files.trash.confirmClearSelected");
   if (!window.confirm(tip)) {
     return;
   }
@@ -178,7 +178,7 @@ function formatTime(item) {
 const { exporting, exportList: runExport } = useTableExport({
   rows: items,
   columns: visibleColumns,
-  prefix: "recycle",
+  prefix: "trash",
 });
 
 async function exportList(format) {
@@ -192,7 +192,7 @@ async function exportList(format) {
   try {
     const path = await runExport(format);
     if (path) {
-      notice.value = t("files.recycle.exported", { path });
+      notice.value = t("files.trash.exported", { path });
     }
   } catch (e) {
     error.value = errorText(e);
@@ -211,20 +211,20 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PageShell fill :title="$t('files.recycle.title')" :description="$t('files.recycle.description')">
+  <PageShell fill :title="$t('files.trash.title')" :description="$t('files.trash.description')">
     <div class="toolbar">
       <div class="toolbar-group">
         <button type="button" class="btn" :disabled="loading" @click="restore">
-          {{ $t("files.recycle.restoreSelected") }}
+          {{ $t("files.trash.restoreSelected") }}
         </button>
         <button type="button" class="btn" :disabled="loading" @click="clear">
-          {{ $t("files.recycle.clear") }}
+          {{ $t("files.trash.clear") }}
         </button>
       </div>
       <div class="toolbar-group">
         <div class="search-group">
           <input v-model="keyword" class="input search-input" type="search"
-            :placeholder="$t('files.recycle.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+            :placeholder="$t('files.trash.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
           <button type="button" class="btn search-btn" @click="applySearch">
             {{ $t("common.search") }}
           </button>
@@ -236,7 +236,7 @@ onBeforeUnmount(() => {
     <div v-else-if="notice" class="notice">{{ notice }}</div>
 
     <DataTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items"
-      :loading="loading" :empty-text="key ? $t('files.recycle.emptyFiltered') : $t('files.recycle.empty')
+      :loading="loading" :empty-text="key ? $t('files.trash.emptyFiltered') : $t('files.trash.empty')
         ">
       <template #cell-name="{ row }">
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
@@ -257,7 +257,7 @@ onBeforeUnmount(() => {
       <div class="toolbar-group">
         <span class="toolbar-text">
           {{
-            $t("files.recycle.summary", {
+            $t("files.trash.summary", {
               total,
               selected: selectedIds.length,
             })
@@ -268,7 +268,7 @@ onBeforeUnmount(() => {
             {{ $t("files.prevPage") }}
           </button>
           <span class="pager-text">
-            {{ $t("files.recycle.pageInfo", { page, pages: totalPages }) }}
+            {{ $t("files.trash.pageInfo", { page, pages: totalPages }) }}
           </span>
           <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">
             {{ $t("files.nextPage") }}
@@ -277,8 +277,8 @@ onBeforeUnmount(() => {
       </div>
       <div class="footer-tools">
         <div class="tool-menu">
-          <button type="button" class="icon-btn" :title="$t('files.recycle.export')"
-            :aria-label="$t('files.recycle.export')" :disabled="items.length === 0 || exporting"
+          <button type="button" class="icon-btn" :title="$t('files.trash.export')"
+            :aria-label="$t('files.trash.export')" :disabled="items.length === 0 || exporting"
             @click="toggleExportMenu">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
               stroke-linejoin="round" aria-hidden="true">
@@ -289,16 +289,16 @@ onBeforeUnmount(() => {
           </button>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
             <button type="button" class="menu-item" @click="pickExport('csv')">
-              {{ $t("files.recycle.exportCsv") }}
+              {{ $t("files.trash.exportCsv") }}
             </button>
             <button type="button" class="menu-item" @click="pickExport('json')">
-              {{ $t("files.recycle.exportJson") }}
+              {{ $t("files.trash.exportJson") }}
             </button>
           </div>
         </div>
         <ColumnSettings v-model:open="columnPanelOpen" :columns="columns" :visible-count="visibleColumns.length"
-          :title="$t('files.recycle.columns')" :auto-label="$t('files.recycle.columnAuto')"
-          :reset-label="$t('files.recycle.columnReset')" @toggle="toggleColumn" @move="moveColumn"
+          :title="$t('files.trash.columns')" :auto-label="$t('files.trash.columnAuto')"
+          :reset-label="$t('files.trash.columnReset')" @toggle="toggleColumn" @move="moveColumn"
           @width="setColumnWidth" @reset="resetColumns" />
       </div>
     </div>
