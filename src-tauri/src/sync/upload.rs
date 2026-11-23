@@ -48,6 +48,14 @@ pub async fn process(
         if log.handle == handle::DONE {
             continue;
         }
+        // `.nas` 属于客户端自身的临时与回收目录，不参与同步。
+        if paths::is_nas_text(&log.path)
+            || log.src.as_deref().map(paths::is_nas_text).unwrap_or(false)
+        {
+            db::complete_log_file(conn, log.id, "忽略 .nas 目录").await?;
+            logger::info(TAG, format!("忽略 .nas 目录：{}", log.path));
+            continue;
+        }
         // 增量策略下所有操作都记录日志，但删除不向远端同步。
         if folder.inc == boolean::YES && log.opt == opt::DELETE {
             db::complete_log_file(conn, log.id, "增量策略下不做同步").await?;

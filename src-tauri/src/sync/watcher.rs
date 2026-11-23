@@ -142,7 +142,7 @@ impl FolderWatcher {
                     logger::info(
                         "侦听",
                         format!(
-                            "忽略自身写入事件：{:?} {}",
+                            "忽略自身操作事件：{:?} {}",
                             event.kind,
                             display_paths(&event.paths)
                         ),

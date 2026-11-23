@@ -247,6 +247,10 @@ async fn upsert(
         return Ok(None);
     }
     let path = item_path(folder, parent, item, &name);
+    // `.nas` 属于客户端自身的临时与回收目录，远端返回的对应条目一律忽略。
+    if paths::is_nas_text(&path) {
+        return Ok(None);
+    }
     if kind_type == file_type::DOC
         && !filter.is_accept(&relative_dir(&path), &name, item.size)
     {
@@ -349,6 +353,9 @@ async fn enqueue_download(
     if !allows_download(folder.sync) {
         return Ok(());
     }
+    if paths::is_nas_text(&model.path) {
+        return Ok(());
+    }
     let key = if model.nas_id > 0 {
         model.nas_id
     } else {
@@ -431,6 +438,11 @@ pub async fn poll_logs(
             } else {
                 item.name.clone()
             };
+            // `.nas` 下的变动属于客户端自身，不生成下载任务。
+            if paths::is_nas_text(&path) || paths::is_nas_text(&item.src) {
+                cursor = cursor.max(item.id);
+                continue;
+            }
             if db::has_pending_log(conn, folder.id, direction::DOWNLOAD, remote_id, operation).await?
             {
                 cursor = cursor.max(item.id);

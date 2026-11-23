@@ -360,6 +360,10 @@ async fn enqueue_scanned(
     operation: i32,
 ) -> AppResult<()> {
     for model in db::list_res_by_scan(conn, folder.id, state).await? {
+        if paths::is_nas_text(&model.path) {
+            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+            continue;
+        }
         if !allows_upload(folder.sync) {
             db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
             continue;

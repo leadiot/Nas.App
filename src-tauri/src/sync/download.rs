@@ -33,6 +33,12 @@ pub async fn process(
         if log.handle == handle::DONE {
             continue;
         }
+        // `.nas` 属于客户端自身的临时与回收目录，所有同步操作一律忽略。
+        if is_nas_log(&log) {
+            db::complete_log_file(conn, log.id, "忽略 .nas 目录").await?;
+            logger::info(TAG, format!("忽略 .nas 目录：{}", log.path));
+            continue;
+        }
         // 删除属于纯本地操作：不请求网络，直接标记完成并执行物理或逻辑删除。
         if log.opt == opt::DELETE {
             db::success_log_file(conn, log.id).await?;
@@ -264,6 +270,12 @@ enum Decision {
     Download,
     Upload,
     KeepBoth,
+}
+
+/// 日志路径是否指向 `.nas` 目录。
+fn is_nas_log(log: &log_file::Model) -> bool {
+    paths::is_nas_text(&log.path)
+        || log.src.as_deref().map(paths::is_nas_text).unwrap_or(false)
 }
 
 /// 下载方向的删除：不访问网络，直接按目录策略物理删除或移入回收目录。

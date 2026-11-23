@@ -148,6 +148,13 @@ pub fn is_nas_path(path: &Path) -> bool {
         .any(|part| part.as_os_str().eq_ignore_ascii_case(".nas"))
 }
 
+/// 判断虚拟路径或本地路径文本是否包含 `.nas` 目录段。
+pub fn is_nas_text(path: &str) -> bool {
+    path.replace('\\', "/")
+        .split('/')
+        .any(|part| part.eq_ignore_ascii_case(".nas"))
+}
+
 /// 冲突文件名：`name (yyyyMMdd-HHmmss-N).ext`。
 pub fn conflict_name(name: &str, index: u32) -> String {
     let path = Path::new(name);
@@ -231,6 +238,14 @@ mod tests {
         let native = to_native(root, "nas:/a/b");
         assert!(native.starts_with(root));
         assert!(native.ends_with(Path::new("a").join("b")));
+    }
+
+    #[test]
+    fn detects_nas_paths() {
+        assert!(is_nas_text("nas:/.nas/tmp/a.chunk"));
+        assert!(is_nas_text("D:\\Nas\\Test\\.NAS\\trash\\a.txt"));
+        assert!(!is_nas_text("nas:/docs/.nas-backup/a.txt"));
+        assert!(!is_nas_text("nas:/a/nas.txt"));
     }
 
     #[test]
