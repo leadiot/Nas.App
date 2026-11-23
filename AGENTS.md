@@ -1,0 +1,93 @@
+# AGENTS.md
+
+Nas.Net 跨平台桌面客户端：Tauri 2（Rust）+ Vue 3（Vite），对接 Nas.Net 服务端，提供远端文件浏览、双向下同步、回收站、笔记 / GTD / 媒体查看等能力。
+
+## 常用命令
+
+```powershell
+# 前端
+npm run dev            # 仅 Vite（浏览器预览无 Tauri API，会提示 api.previewOnly）
+npm run build          # 构建前端到 dist
+npm run tauri dev      # 开发调试完整应用（推荐）
+npm run build:release  # 打发布包（src-tauri/tauri.release.conf.json）
+
+# 后端（在 src-tauri 目录执行）
+cargo check
+cargo test --lib       # 唯一自动化测试入口（单元测试在 #[cfg(test)] 模块内）
+```
+
+- 前端没有 lint / 单元测试脚本；`vite build` 只做打包，**不会**发现未定义变量（例如漏掉 `ref` 导入），改动视图后应在 `npm run tauri dev` 中实际验证。
+- 新增或修改 Rust command 后必须重启 `npm run tauri dev` 才生效。
+- 涉及数据库结构或数据语义变化时，必须递增 `db.rs` 中的 `DB_VER` 并在 `upgrade_schema` 增加对应迁移块。
+
+## 目录结构
+
+```
+src/
+  api/index.js          Tauri invoke 封装，所有前端调用后端的唯一入口
+  enums.js              前后端共享的枚举常量（同步方向、状态、分页参数等）
+  menu.js               菜单 / 标签页注册表（新增页面必须在此注册）
+  tabs.js / session.js  标签页与登录会话状态
+  layouts/              MainLayout（顶栏 + 侧边菜单 + 标签页）
+  components/           PageShell / DataTable / ColumnSettings / MediaView
+  composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport
+  views/
+    remote/             DeviceView、PublicView、SecretView、TrashView
+    local/              FoldersView、SyncView、LogsView
+    viewer/             ImagePlayerView、AudioPlayerView、VideoPlayerView、TextViewerView
+    addons/ about/ home/ 及 SettingsView、BindView、BrowserView
+  i18n/                 极简 i18n，messages/{common,files,sync,tools}/{zh-CN,zh-TW,en}.js
+  styles/main.css       主题变量与全局控件样式
+
+src-tauri/src/
+  lib.rs                插件、托盘、单实例、初始化与 invoke_handler 注册
+  commands.rs           全部 #[tauri::command]
+  api.rs                Nas.Net HTTP 协议（信封、Token、各接口）
+  db.rs                 sea-orm 实体、表结构、版本迁移、设置读写
+  local_fs.rs           本机目录/文本文件读写
+  session.rs / config.rs / state.rs / error.rs / platform.rs
+  sync/                 同步引擎：scheduler、watcher、local、remote、download、upload、transfer、paths、model、filter、logger
+
+docs/spec/p3..p7/       各阶段需求与任务文档
+```
+
+## 前端约定
+
+- 统一 `<script setup>` + Composition API，`@/` 指向 `src/`；不使用 Element Plus 等 UI 框架，复用 `components/` 与 `styles/main.css` 的全局类（`.btn`、`.btn-danger`、`.icon-btn`、`.input`、`.toolbar`、`.dialog-mask`、`.dialog` 等）。
+- 页面注册：在 `src/menu.js` 添加菜单项（`key`、`titleKey`、`component`），同步在三套 `menu.*` 文案中补齐。路由 key 已有约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
+- 列表型页面（远端空间、回收站、同步日志、同步管理、同步任务）沿用统一布局：
+  - `PageShell fill` → 顶部工具栏（左侧操作按钮、右侧搜索）→ `DataTable` 撑满剩余高度 → 底部工具栏（左侧汇总 + 分页，右侧导出 / 列设置图标）。
+  - 数据与分页用 `useTable`；列显隐 / 排序 / 宽度用 `useColumnSettings("xxx.columns", defaults)`；CSV/JSON 导出用 `useTableExport`，并按列设置顺序导出。
+  - 远端空间用 `useRemoteExplorer({ space })`，搜索通过 `key` 参数提交到后端。
+- 远端文件预览：
+  - 图片 / 音频 / 视频通过 `remoteMediaUrl(id)` 取服务端流式地址（`/NasFile/Vf/{id}`），不下载到本地；本地文件用 `convertFileSrc`。
+  - 文本用 `remoteText(id)` 取内容交给 `TextViewerView`；未知类型弹确认框，确认后 `remoteOpen(id, name)` 下载到临时目录并调用系统默认应用。
+  - `ImagePlayerView` 接 `images`（字符串或 `{ path, name }`）与 `default-index`；音频/视频查看器接 `src`/`name`，不传 `src` 时退回 `MediaView` 的目录浏览模式。
+- 文案：所有界面文案必须走 i18n，`files.*`、`sync.*`、`tools.*`、`common.*` 为扁平 key，支持 `{name}` 插值；新增 key 必须同时补 zh-CN / zh-TW / en 三份。后端返回的错误文案为中文，可直接展示。
+- 后端返回结构为 camelCase（Rust 侧 `serde(rename_all = "camelCase")`），前端按 camelCase 使用。
+- `src/api/index.js` 在非 Tauri 环境会直接 reject（`api.previewOnly`），不要在视图里绕过它直接 `invoke`。
+
+## 后端约定
+
+- 新命令：写在 `commands.rs`（`#[tauri::command] pub async fn`，返回 `AppResult<T>`），在 `lib.rs` 的 `invoke_handler` 注册，并在 `src/api/index.js` 添加同名封装。跨进程一律传字符串 id，Rust 内用 `parse_i64` 校验。
+- HTTP：仅 `api.rs` 发请求；服务端统一信封 `{ code, message, data }`，成功码 `CODE_OK = 200`，鉴权头 `Authorization`。服务端可能把 Long 序列化成字符串或雪花 id，反序列化需兼容（见 `api.rs` 的 `de` 模块）。
+- 数据库：表名统一 `nas_*`（设置表为 `settings`），字段命名与旧版客户端保持一致（snake_case）；时间戳 `modify_time` 统一为**毫秒**，`create_time` / `update_time` 仍为秒。
+- 同步路径：
+  - 本地虚拟路径统一以 `nas:/` 开头（`sync::model::VIRTUAL_TAG`），本地根目录下保留 `.nas/tmp`、`.nas/trash`。
+  - 服务端返回的远端路径包含空间目录前缀（如 `/Public/...`、`/Devices/...`、`/Secret/...`），转虚拟路径必须用 `paths::remote_to_virtual(path, folder.remote_path)` 去掉同步目录前缀，不要直接 `normalize_virtual`。
+  - 远端路径与本地路径之间只通过 `sync::paths` 的 `to_virtual` / `to_native` / `to_remote` 转换。
+- 同步引擎：`scheduler` 常驻后台按 tick 调度，`watcher` 监听本地变更（去抖 + 抑制窗口，自身写入不会回传），下载/上传按批处理与分块（默认批 20、块 5 MB），失败最多重试 `MAX_RETRY` 次。修改这些行为时同步检查 `download.rs` / `upload.rs` / `transfer.rs`。
+- 媒体与大文件：不要新增“下载到本地再预览”的逻辑；预览走流式地址，只有“用系统应用打开”才落到系统临时目录。
+
+## 代码风格
+
+- 注释与提交说明使用中文；只为不直观的逻辑写注释，不复述代码。
+- 视图内样式使用 `<style scoped>`，颜色/边框/字号优先使用 `:root` 变量（`--panel`、`--border`、`--muted`、`--accent` 等），避免硬编码色值。
+- 修改尽量小而聚焦：不顺手重构无关代码，不新增未使用的抽象。
+
+## 提交前检查
+
+1. `npm run build` 通过。
+2. `cd src-tauri; cargo check` 无新增告警。
+3. 涉及同步 / 路径 / 时间 / 数据库时执行 `cargo test --lib`。
+4. 涉及 Rust 命令、插件权限或数据库迁移时，重启应用做一次手工回归。

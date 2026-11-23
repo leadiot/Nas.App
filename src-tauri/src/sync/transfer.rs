@@ -151,10 +151,15 @@ pub async fn download(
             .map_err(|e| AppError::Io(e.to_string()))?;
     }
     let size = size.max(0) as u64;
+    tokio::fs::create_dir_all(temp_root)
+        .await
+        .map_err(|e| AppError::Io(e.to_string()))?;
+
+    // 临时文件统一落在 .nas/tmp，拼接完成后再移动到目标路径。
+    let temp = temp_root.join(format!("{res_id}.nas"));
 
     if size <= transfer.chunk_size {
         let bytes = api::download_file(http, info, res_id).await?;
-        let temp = target.with_extension("nas");
         write_bytes(&temp, &bytes).await?;
         replace_file(&temp, target).await?;
         return Ok(());
@@ -202,7 +207,6 @@ pub async fn download(
             .map_err(|e| AppError::Api(format!("分片下载任务失败: {e}")))??;
     }
 
-    let temp = target.with_extension("nas");
     let mut output = tokio::fs::File::create(&temp)
         .await
         .map_err(|e| AppError::Io(e.to_string()))?;

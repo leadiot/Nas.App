@@ -211,9 +211,8 @@ async fn download_doc(
     }
 
     if !copied {
-        // 临时分片目录和临时文件同样由下载自身产生，需一并抑制。
+        // 临时文件与分片目录都在 .nas/tmp 下产生，抑制整个目录即可。
         let _temp_root_guard = watcher::suppress(&paths::temp_dir(root));
-        let _temp_file_guard = watcher::suppress(&target.with_extension("nas"));
         transfer::download(
             http,
             info,
