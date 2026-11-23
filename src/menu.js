@@ -6,9 +6,9 @@ import TrashView from "@/views/remote/TrashView.vue";
 import FoldersView from "@/views/local/FoldersView.vue";
 import SyncView from "@/views/local/SyncView.vue";
 import LogsView from "@/views/local/LogsView.vue";
-import AudioView from "@/views/viewer/AudioViewerView.vue";
-import ImageView from "@/views/viewer/ImageViewerView.vue";
-import VideoView from "@/views/viewer/VideoViewerView.vue";
+import AudioPlayerView from "@/views/viewer/AudioPlayerView.vue";
+import ImagePlayerView from "@/views/viewer/ImagePlayerView.vue";
+import VideoPlayerView from "@/views/viewer/VideoPlayerView.vue";
 import BrowserView from "@/views/BrowserView.vue";
 import SettingsView from "@/views/SettingsView.vue";
 import AboutView from "@/views/about/AboutView.vue";
@@ -45,9 +45,9 @@ export const menuGroups = [
       { key: "notes", titleKey: "menu.notes", component: NotesView },
       { key: "textpad", titleKey: "menu.textpad", component: TextpadView },
       { key: "gtd", titleKey: "menu.gtd", component: GtdView },
-      { key: "image", titleKey: "menu.image", component: ImageView },
-      { key: "audio", titleKey: "menu.audio", component: AudioView },
-      { key: "video", titleKey: "menu.video", component: VideoView },
+      { key: "image", titleKey: "menu.image", component: ImagePlayerView },
+      { key: "audio", titleKey: "menu.audio", component: AudioPlayerView },
+      { key: "video", titleKey: "menu.video", component: VideoPlayerView },
       { key: "browser", titleKey: "menu.browser", component: BrowserView },
     ],
   },
