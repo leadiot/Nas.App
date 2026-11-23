@@ -8,7 +8,6 @@ export default {
   "sync.direction.uploadOnly": "Upload only",
   "sync.direction.downloadOnly": "Download only",
   "sync.direction.twoWay": "Two-way sync",
-  "sync.direction.bidirectional": "Two-way",
 
   "sync.policy.full": "Full sync",
   "sync.policy.incremental": "Incremental sync",
@@ -45,7 +44,6 @@ export default {
   "sync.folders.total": "{count} mappings",
   "sync.folders.localDir": "Local folder",
   "sync.folders.remoteDir": "Remote folder",
-  "sync.folders.colSync": "Sync",
   "sync.folders.empty": "No folder mappings yet. Click \"New mapping\" to get started.",
   "sync.folders.disable": "Disable",
   "sync.folders.enable": "Enable",

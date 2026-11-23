@@ -8,7 +8,6 @@ export default {
   "sync.direction.uploadOnly": "僅上傳",
   "sync.direction.downloadOnly": "僅下載",
   "sync.direction.twoWay": "雙向同步",
-  "sync.direction.bidirectional": "雙向",
 
   "sync.policy.full": "全量同步",
   "sync.policy.incremental": "增量同步",
@@ -45,7 +44,6 @@ export default {
   "sync.folders.total": "共 {count} 筆映射",
   "sync.folders.localDir": "本機目錄",
   "sync.folders.remoteDir": "遠端目錄",
-  "sync.folders.colSync": "同步",
   "sync.folders.empty": "尚無目錄映射，點擊「新增映射」開始設定",
   "sync.folders.disable": "停用",
   "sync.folders.enable": "啟用",

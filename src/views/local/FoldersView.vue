@@ -34,6 +34,7 @@ import {
   SYNC_MODE,
 } from "@/enums";
 import { errorText } from "@/utils/format";
+import { syncModeText } from "@/utils/sync";
 
 const NODES = [
   { value: REMOTE_NODE.DEVICE, label: "sync.node.devices" },
@@ -134,10 +135,10 @@ const FOLDER_COLUMNS = [
   },
   {
     key: "sync",
-    label: "sync.folders.colSync",
+    label: "sync.col.direction",
     width: 110,
     class: "col-type",
-    value: (row) => syncLabel(row.sync),
+    value: (row) => syncModeText(row.sync),
   },
   {
     key: "enabled",
@@ -244,11 +245,6 @@ const remoteCurrentPath = computed(
 function nodeLabel(node) {
   const item = NODES.find((entry) => entry.value === node);
   return item ? t(item.label) : t("sync.node.unknown", { node });
-}
-
-function syncLabel(value) {
-  const item = SYNC_OPTIONS.find((entry) => entry.value === value);
-  return item ? t(item.label) : "—";
 }
 
 function splitList(text) {
@@ -693,6 +689,9 @@ onBeforeUnmount(() => {
       <template #cell-remotePath="{ row }">
         <span class="tag">{{ nodeLabel(row.remoteNode) }}</span>
         <span :title="row.remotePath">{{ row.remotePath }}</span>
+      </template>
+      <template #cell-sync="{ row }">
+        {{ syncModeText(row.sync) }}
       </template>
       <template #cell-enabled="{ row }">
         <span class="state" :class="row.enabled ? 'on' : 'off'">

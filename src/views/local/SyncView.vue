@@ -11,16 +11,11 @@ import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
 import { t } from "@/i18n";
-import { PAGE, SYNC_MODE, WATCH } from "@/enums";
+import { PAGE, WATCH } from "@/enums";
 import { errorText, formatTime } from "@/utils/format";
+import { syncModeText } from "@/utils/sync";
 
 const POLL_INTERVAL = PAGE.TASK_POLL_MS;
-
-const SYNC_TEXT = {
-  [SYNC_MODE.UPLOAD]: "sync.direction.uploadOnly",
-  [SYNC_MODE.DOWNLOAD]: "sync.direction.downloadOnly",
-  [SYNC_MODE.BOTH]: "sync.direction.bidirectional",
-};
 
 const WATCH_TEXT = {
   [WATCH.PAUSED]: "sync.tasks.state.paused",
@@ -57,11 +52,6 @@ const exportMenuOpen = ref(false);
 
 let timer = null;
 
-function syncLabel(value) {
-  const key = SYNC_TEXT[value];
-  return key ? t(key) : "-";
-}
-
 function statusText(item) {
   if (item.running) {
     return t("sync.tasks.state.running");
@@ -88,7 +78,7 @@ const TASK_COLUMNS = [
     label: "sync.col.direction",
     width: 100,
     class: "col-type",
-    value: (row) => syncLabel(row.sync),
+    value: (row) => syncModeText(row.sync),
   },
   {
     key: "status",
@@ -244,6 +234,9 @@ onBeforeUnmount(() => {
 
     <DataTable class="table-body" :columns="visibleColumns" :rows="items" :selectable="false" :loading="loading"
       :empty-text="$t('sync.tasks.empty')">
+      <template #cell-sync="{ row }">
+        {{ syncModeText(row.sync) }}
+      </template>
       <template #cell-status="{ row }">
         <span class="state" :class="{ on: row.running }">{{ statusText(row) }}</span>
       </template>

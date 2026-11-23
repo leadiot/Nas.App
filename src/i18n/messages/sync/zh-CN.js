@@ -8,7 +8,6 @@ export default {
   "sync.direction.uploadOnly": "仅上传",
   "sync.direction.downloadOnly": "仅下载",
   "sync.direction.twoWay": "双向同步",
-  "sync.direction.bidirectional": "双向",
 
   "sync.policy.full": "全量同步",
   "sync.policy.incremental": "增量同步",
@@ -45,7 +44,6 @@ export default {
   "sync.folders.total": "共 {count} 条映射",
   "sync.folders.localDir": "本地目录",
   "sync.folders.remoteDir": "远端目录",
-  "sync.folders.colSync": "同步",
   "sync.folders.empty": "暂无目录映射，点击“新建映射”开始配置",
   "sync.folders.disable": "停用",
   "sync.folders.enable": "启用",
