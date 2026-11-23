@@ -204,18 +204,17 @@ async fn download_doc(
         }
     }
 
-    let size = if log.size > 0 {
-        log.size
-    } else {
-        api::file_size(http, info, log.res_id).await.unwrap_or(0)
-    };
-
+    // 先按日志中的 hash 查找本地已有记录，命中则直接复制，避免发起网络请求。
     let mut copied = false;
     if let Some(hash) = log.hash.as_deref().filter(|hash| !hash.is_empty()) {
         if let Some(peer) = db::find_res_by_hash(conn, folder.id, hash).await? {
             if peer.path != log.path {
                 let peer_path = paths::to_native(root, &peer.path);
                 if peer_path.is_file() {
+                    logger::info(
+                        TAG,
+                        format!("本地已存在相同文件，直接复制：{} -> {}", peer.path, log.path),
+                    );
                     transfer::copy_local(&peer_path, &target).await?;
                     copied = true;
                 }
@@ -224,6 +223,11 @@ async fn download_doc(
     }
 
     if !copied {
+        let size = if log.size > 0 {
+            log.size
+        } else {
+            api::file_size(http, info, log.res_id).await.unwrap_or(0)
+        };
         // 临时文件与分片目录都在 .nas/tmp 下产生，抑制整个目录即可。
         let _temp_root_guard = watcher::suppress(&paths::temp_dir(root));
         transfer::download(

@@ -3,7 +3,9 @@ use crate::db::{self, folder_map, log_file, res_file};
 use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
 use crate::sync::logger;
-use crate::sync::model::{boolean, direction, file_type, handle, kind, opt, scan, NORMAL_ID};
+use crate::sync::model::{
+    boolean, direction, file_type, handle, kind, normalize_time, opt, scan, NORMAL_ID,
+};
 use crate::sync::paths;
 use crate::sync::transfer::{self, Transfer};
 use sea_orm::{DatabaseConnection, EntityTrait};
@@ -197,10 +199,6 @@ async fn apply(
         return Err(AppError::Api(format!("文件不存在: {}", local.display())));
     }
 
-    let hash = transfer::sha256_file(&local).await?;
-    if let Some(model) = &record {
-        db::set_res_hash(conn, model.id, &hash).await?;
-    }
     let operation = if nas_id > 0 && operation == opt::CREATE {
         opt::CHANGE
     } else {
@@ -208,33 +206,70 @@ async fn apply(
     };
 
     // 本地新增或修改时上传文件；其他场景由服务端复制原文件。
-    let size = tokio::fs::metadata(&local)
-        .await
+    let metadata = tokio::fs::metadata(&local).await.ok();
+    let size = metadata
+        .as_ref()
         .map(|meta| meta.len() as i64)
         .unwrap_or(log.size);
+    let modify_time = metadata
+        .as_ref()
+        .and_then(|meta| meta.modified().ok())
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0);
+
+    let mut hash = String::new();
     let mut src_name = String::new();
     let mut remote_id = 0i64;
     if operation == opt::CREATE || operation == opt::CHANGE {
-        let hash_body = serde_json::json!({
-            "id": nas_id,
-            "folder_id": folder.id,
-            "dir_id": parent_nas,
-            "name": log.name,
-            "path": remote_path,
-            "hash": hash,
-            "size": size,
-            "modify_time": log.modify_time,
-            "type": file_type::DOC,
-            "kind": log.kind,
-            "opt": operation,
-            "ver": log.ver,
-        });
-        // 服务端已有相同摘要时直接复用，不再调用文件登记接口（与旧客户端一致）。
-        remote_id = api::sync_by_hash(http, info, &hash_body).await?;
-        if remote_id == 0 {
-            src_name = format!("{hash}.nas");
-            transfer::upload(http, info, &src_name, &local, &hash, transfer).await?;
+        // 文件未被修改时先用日志中的 hash 尝试复用服务端已有文件，
+        // 命中则无需计算本地摘要，也无需传输文件内容。
+        if let Some(stored) = log
+            .hash
+            .as_deref()
+            .filter(|hash| !hash.is_empty() && log_hash_valid(log, size, modify_time))
+        {
+            remote_id = reuse_by_hash(
+                http,
+                info,
+                folder.id,
+                nas_id,
+                parent_nas,
+                log,
+                stored,
+                size,
+                operation,
+                &remote_path,
+            )
+            .await
+            .unwrap_or(0);
+            if remote_id > 0 {
+                hash = stored.to_string();
+            }
         }
+        if remote_id == 0 {
+            // 回退：重新计算本地摘要，再尝试复用或上传文件内容。
+            hash = transfer::sha256_file(&local).await?;
+            remote_id = reuse_by_hash(
+                http,
+                info,
+                folder.id,
+                nas_id,
+                parent_nas,
+                log,
+                &hash,
+                size,
+                operation,
+                &remote_path,
+            )
+            .await?;
+            if remote_id == 0 {
+                src_name = format!("{hash}.nas");
+                transfer::upload(http, info, &src_name, &local, &hash, transfer).await?;
+            }
+        }
+    } else {
+        hash = transfer::sha256_file(&local).await?;
     }
 
     if remote_id == 0 {
@@ -265,6 +300,43 @@ async fn apply(
     }
 
     Ok(())
+}
+
+/// 日志中的 hash 是否仍对应当前文件：大小与修改时间都未变化。
+fn log_hash_valid(log: &log_file::Model, size: i64, modify_time: i64) -> bool {
+    log.size == size && normalize_time(log.modify_time) == modify_time
+}
+
+/// 按摘要请求服务端复用已有文件，返回复用的文件编号（0 表示未命中）。
+#[allow(clippy::too_many_arguments)]
+async fn reuse_by_hash(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    folder_id: i64,
+    nas_id: i64,
+    parent_nas: i64,
+    log: &log_file::Model,
+    hash: &str,
+    size: i64,
+    operation: i32,
+    remote_path: &str,
+) -> AppResult<i64> {
+    let body = serde_json::json!({
+        "id": nas_id,
+        "folder_id": folder_id,
+        "dir_id": parent_nas,
+        "name": log.name,
+        "path": remote_path,
+        "hash": hash,
+        "size": size,
+        "modify_time": log.modify_time,
+        "type": file_type::DOC,
+        "kind": log.kind,
+        "opt": operation,
+        "ver": log.ver,
+    });
+    // 服务端已有相同摘要时直接复用，不再调用文件登记接口（与旧客户端一致）。
+    api::sync_by_hash(http, info, &body).await
 }
 
 async fn get_record(
