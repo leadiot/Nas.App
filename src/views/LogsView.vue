@@ -1,3 +1,6 @@
+/**
+ * 日志视图
+ */
 <script setup>
 import { onMounted, reactive, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
