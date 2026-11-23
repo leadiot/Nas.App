@@ -1,12 +1,12 @@
-import HomeView from "@/views/HomeView.vue";
+import HomeView from "@/views/home/HomeView.vue";
 import LocalView from "@/views/LocalView.vue";
-import DeviceSpaceView from "@/views/DeviceSpaceView.vue";
-import PublicSpaceView from "@/views/PublicSpaceView.vue";
-import PrivateView from "@/views/PrivateView.vue";
-import TrashView from "@/views/TrashView.vue";
-import FoldersView from "@/views/FoldersView.vue";
-import SyncView from "@/views/SyncView.vue";
-import LogsView from "@/views/LogsView.vue";
+import DeviceView from "@/views/remote/DeviceView.vue";
+import PublicView from "@/views/remote/PublicView.vue";
+import SecretView from "@/views/remote/SecretView.vue";
+import TrashView from "@/views/remote/TrashView.vue";
+import FoldersView from "@/views/local/FoldersView.vue";
+import SyncView from "@/views/local/SyncView.vue";
+import LogsView from "@/views/local/LogsView.vue";
 import NotesView from "@/views/NotesView.vue";
 import TextpadView from "@/views/TextpadView.vue";
 import GtdView from "@/views/GtdView.vue";
@@ -15,7 +15,7 @@ import AudioView from "@/views/AudioView.vue";
 import VideoView from "@/views/VideoView.vue";
 import BrowserView from "@/views/BrowserView.vue";
 import SettingsView from "@/views/SettingsView.vue";
-import AboutView from "@/views/AboutView.vue";
+import AboutView from "@/views/about/AboutView.vue";
 
 export const menuGroups = [
   {
@@ -34,9 +34,9 @@ export const menuGroups = [
     titleKey: "menu.group.remote",
     items: [
       // { key: "local", titleKey: "menu.local", component: LocalView },
-      { key: "devices", titleKey: "menu.devices", component: DeviceSpaceView },
-      { key: "public", titleKey: "menu.public", component: PublicSpaceView },
-      { key: "private", titleKey: "menu.private", component: PrivateView },
+      { key: "devices", titleKey: "menu.devices", component: DeviceView },
+      { key: "public", titleKey: "menu.public", component: PublicView },
+      { key: "secret", titleKey: "menu.private", component: SecretView },
       { key: "trash", titleKey: "menu.trash", component: TrashView },
     ],
   },

@@ -1,3 +1,6 @@
+/**
+ * 文件夹视图
+ */
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
