@@ -102,7 +102,7 @@ async fn rebuild_legacy_table(
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 13;
+const DB_VER: i64 = 14;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
 const DB_VER_DATE: &str = "2026-11-24";
 
@@ -442,6 +442,37 @@ async fn upgrade_schema(conn: &DatabaseConnection, from: i64) -> Result<(), DbEr
         }
     }
 
+    if from < 14 {
+        // settings 表更名为 scm_config，时间字段改为毫秒并补创建时间。
+        rename_table(conn, "settings", "scm_config").await?;
+        if has_column(conn, "scm_config", "updated_at").await? {
+            add_column(conn, "scm_config", "update_time", "bigint DEFAULT 0").await?;
+            exec_sql(
+                conn,
+                "UPDATE scm_config \
+                 SET update_time = COALESCE(CAST(strftime('%s', updated_at) AS INTEGER), 0) * 1000 \
+                 WHERE updated_at IS NOT NULL",
+            )
+            .await?;
+            exec_sql(conn, "ALTER TABLE scm_config DROP COLUMN updated_at").await?;
+        }
+        add_column(conn, "scm_config", "create_time", "bigint DEFAULT 0").await?;
+
+        if has_table(conn, "scm_config").await? {
+            let now = super::now_millis();
+            exec_sql(
+                conn,
+                &format!("UPDATE scm_config SET update_time = {now} WHERE update_time = 0"),
+            )
+            .await?;
+            exec_sql(
+                conn,
+                "UPDATE scm_config SET create_time = update_time WHERE create_time = 0",
+            )
+            .await?;
+        }
+    }
+
     Ok(())
 }
 
@@ -607,6 +638,63 @@ mod version_tests {
 
         let (ver, _) = stored_version(&conn).await;
         assert_eq!(ver, DB_VER);
+
+        conn.close().await.ok();
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[tokio::test]
+    async fn migrates_settings_to_config_table() {
+        let path = std::env::temp_dir().join(format!("nas-ver-config-{}.db", next_id()));
+        let conn = init(&path).await.expect("create database");
+
+        // 模拟版本 13：配置表仍叫 settings，时间为 datetime。
+        drop_table(&conn, "scm_config").await;
+        conn.execute(Statement::from_string(
+            conn.get_database_backend(),
+            "CREATE TABLE settings (
+                [key] varchar(64) NOT NULL PRIMARY KEY,
+                [value] varchar(512) NOT NULL,
+                [updated_at] timestamp NOT NULL
+            )",
+        ))
+        .await
+        .expect("create settings");
+        conn.execute(Statement::from_string(
+            conn.get_database_backend(),
+            "INSERT INTO settings ([key], [value], [updated_at]) \
+             VALUES ('logs.columns', '[1]', '2026-11-20 10:00:00')",
+        ))
+        .await
+        .expect("insert setting");
+        conn.execute(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "UPDATE [scm_ver] SET [ver] = ? WHERE [key] = ?",
+            [13i64.into(), DB_KEY.into()],
+        ))
+        .await
+        .expect("set version");
+        conn.close().await.ok();
+
+        let conn = init(&path).await.expect("upgrade database");
+        assert!(!has_table(&conn, "settings").await.expect("check settings"));
+        assert!(has_table(&conn, "scm_config").await.expect("check config"));
+
+        let value = crate::db::get_setting(&conn, "logs.columns")
+            .await
+            .expect("read setting");
+        assert_eq!(value.as_deref(), Some("[1]"));
+
+        let row = conn
+            .query_one(Statement::from_string(
+                conn.get_database_backend(),
+                "SELECT [update_time], [create_time] FROM scm_config WHERE [key] = 'logs.columns'",
+            ))
+            .await
+            .expect("query config")
+            .expect("config exists");
+        assert!(row.try_get::<i64>("", "update_time").unwrap_or(0) > 0);
+        assert!(row.try_get::<i64>("", "create_time").unwrap_or(0) > 0);
 
         conn.close().await.ok();
         std::fs::remove_file(&path).ok();

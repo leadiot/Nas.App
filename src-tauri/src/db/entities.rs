@@ -4,13 +4,15 @@ pub mod entity {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
+    /// 本地键值配置，记录创建与更新时间（毫秒）。
     #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
-    #[sea_orm(table_name = "settings")]
+    #[sea_orm(table_name = "scm_config")]
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub key: String,
         pub value: String,
-        pub updated_at: DateTimeUtc,
+        pub update_time: i64,
+        pub create_time: i64,
     }
 
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

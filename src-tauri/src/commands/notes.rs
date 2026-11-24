@@ -171,7 +171,7 @@ pub struct NoteSyncResult {
     pub failed: u32,
 }
 
-/// 远端拉取基线时间在 settings 表中的键。
+/// 远端拉取基线时间在 scm_config 表中的键。
 const NOTES_REMOTE_TIME_KEY: &str = "notes.remote_time";
 /// 每次拉取的条数，与服务端约定一致。
 const NOTES_PULL_LIMIT: u32 = 50;

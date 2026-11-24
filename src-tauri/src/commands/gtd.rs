@@ -169,7 +169,7 @@ pub struct GtdTaskSyncResult {
     pub failed: u32,
 }
 
-/// 待办远端拉取基线时间在 settings 表中的键。
+/// 待办远端拉取基线时间在 scm_config 表中的键。
 const GTD_REMOTE_TIME_KEY: &str = "gtd.remote_time";
 /// 每次拉取的条数，与服务端约定一致。
 const GTD_PULL_LIMIT: u32 = 50;
