@@ -9,6 +9,7 @@ mod local_fs;
 mod platform;
 mod secret;
 mod session;
+mod startup;
 mod state;
 mod sync;
 
@@ -17,7 +18,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
 
-/// 显示并聚焦主窗口，供托盘与单实例复用。
+/// 显示并聚焦主窗口，供托盘复用。
 fn show_main(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -63,35 +64,31 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 数据目录先于一切解析并认领：它决定这一套库、令牌与日志的位置，也是多实例的边界。
+    // 占用句柄必须活到进程结束，所以留在函数作用域而不是 setup 里。
+    let (data_dir, _instance) = match startup::claim() {
+        Ok(claimed) => claimed,
+        Err(error) => {
+            startup::report(&error);
+            return;
+        }
+    };
     tauri::Builder::default()
-        // 单实例插件必须最先注册，第二个实例会聚焦已有窗口后退出。
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_main(app);
-        }))
-        .plugin(tauri_plugin_autostart::init(
-            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            None,
-        ))
+        // 开机自启由系统拉起，工作目录不可预期，因此把本次的数据目录写进启动参数。
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .arg(startup::autostart_arg(&data_dir))
+                .build(),
+        )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         // 自动更新与更新后重启；更新源由配置页提供，未配置时不发起检查。
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .setup(|app| {
-            let data_dir = app
-                .path()
-                .app_local_data_dir()
-                .expect("Failed to resolve app local data dir");
-            let config_dir = app
-                .path()
-                .app_config_dir()
-                .expect("Failed to resolve app config dir");
-
-            std::fs::create_dir_all(&data_dir).expect("Failed to create app data dir");
-            std::fs::create_dir_all(&config_dir).expect("Failed to create app config dir");
-
-            // 数据库放在应用数据目录，避免 tauri dev 监听 src-tauri 时写库触发重启。
+        .setup(move |app| {
+            // 配置与数据同目录，一个目录就是一整套独立状态。
             // 数据库不存在时由 db::init 直接创建表结构，结构升级失败会整体回滚。
+            let config_dir = data_dir.clone();
             let db_path = data_dir.join("nas.db");
             let db = tauri::async_runtime::block_on(db::init(&db_path)).unwrap_or_else(|error| {
                 // 迁移失败已在数据库日志里写明回滚与备份位置，这里只保证不带着半迁移的库继续跑。

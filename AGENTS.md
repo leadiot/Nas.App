@@ -71,6 +71,7 @@ docs/spec/p3..p7/       各阶段需求与任务文档
 
 - 新命令：写在 `commands.rs`（`#[tauri::command] pub async fn`，返回 `AppResult<T>`），在 `lib.rs` 的 `invoke_handler` 注册，并在 `src/api/index.js` 添加同名封装。跨进程一律传字符串 id，Rust 内用 `parse_i64` 校验。
 - HTTP：仅 `api.rs` 发请求；服务端统一信封 `{ code, message, data }`，成功码 `CODE_OK = 200`，鉴权头 `Authorization`。服务端可能把 Long 序列化成字符串或雪花 id，反序列化需兼容（见 `api.rs` 的 `de` 模块）。
+- 数据目录与多实例：默认使用启动目录下的 `data`（`--app-data <path>` 或 `NAS_DATA_DIR` 可覆盖，见 `startup.rs`），`nas.db`、`info.json`、`config.json`、`logs/` 全在其中，因此从不同目录启动即得到互相独立的一套状态；`data/instance.lock` 独占句柄保证同一目录只跑一个实例。已移除 `single-instance` 插件，不要再引入全局单实例限制。
 - 数据库：表名统一 `nas_*`（设置表为 `settings`），字段命名与旧版客户端保持一致（snake_case）；时间戳（含 `modify_time`、`create_time`、`update_time`、`last_time`、`next_time`）统一为**毫秒**。
 - 同步路径：
   - 本地虚拟路径统一以 `nas:/` 开头（`sync::model::VIRTUAL_TAG`），本地根目录下保留 `.nas/tmp`、`.nas/trash`。

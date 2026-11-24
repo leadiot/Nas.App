@@ -9,6 +9,8 @@ pub enum AppError {
     Api(String),
     Unauthorized(String),
     Io(String),
+    /// 启动阶段错误，文案直接面向用户，不加前缀。
+    Startup(String),
 }
 
 impl fmt::Display for AppError {
@@ -20,6 +22,7 @@ impl fmt::Display for AppError {
             AppError::Api(msg) => write!(f, "接口错误: {msg}"),
             AppError::Unauthorized(msg) => write!(f, "未授权: {msg}"),
             AppError::Io(msg) => write!(f, "IO 错误: {msg}"),
+            AppError::Startup(msg) => write!(f, "{msg}"),
         }
     }
 }
