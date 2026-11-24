@@ -7,6 +7,7 @@ mod db;
 mod error;
 mod local_fs;
 mod platform;
+mod secret;
 mod session;
 mod state;
 mod sync;

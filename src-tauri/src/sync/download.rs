@@ -215,6 +215,7 @@ async fn download_doc(
             &target,
             transfer,
             &paths::temp_dir(root),
+            log.hash.as_deref(),
         )
         .await?;
     }

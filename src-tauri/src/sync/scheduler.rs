@@ -72,6 +72,18 @@ struct Controller {
     force_full: Arc<AtomicBool>,
 }
 
+impl Controller {
+    /// 槽位是否还在用：未被取消且任务没有结束（任务已退出时句柄会失效）。
+    fn alive(&self) -> bool {
+        !self.cancel.load(Ordering::Relaxed)
+            && self
+                .handle
+                .as_ref()
+                .map(|handle| !handle.inner().is_finished())
+                .unwrap_or(true)
+    }
+}
+
 #[derive(Default)]
 struct FolderState {
     initialized: bool,
@@ -248,7 +260,9 @@ impl SyncEngine {
         let force_full = Arc::new(AtomicBool::new(false));
         {
             let mut controllers = self.inner.controllers.lock().await;
-            if controllers.contains_key(&folder_id) {
+            // 槽位被占用：还在运行就直接复用；已停止或已退出的由本次启动接管，
+            // 旧循环发现自己已被取消会尽快退出，两者的扫描仍被目录锁串行化。
+            if controllers.get(&folder_id).map(Controller::alive).unwrap_or(false) {
                 return Ok(());
             }
             controllers.insert(
@@ -304,10 +318,10 @@ impl SyncEngine {
         let mut controllers = self.inner.controllers.lock().await;
         match controllers.get_mut(&folder_id) {
             Some(item) if Arc::ptr_eq(&item.cancel, cancel) => item.handle = Some(handle),
-            // 占位已被 stop 取走，回收刚启动的任务。
+            // 槽位已被其他启动接管，让刚起的任务自行退出，不覆盖新记录。
             _ => {
                 cancel.store(true, Ordering::Relaxed);
-                handle.abort();
+                drop(handle);
             }
         }
     }
@@ -324,12 +338,10 @@ impl SyncEngine {
     }
 
     pub async fn stop(&self, folder_id: i64) -> AppResult<()> {
-        if let Some(controller) = self.inner.controllers.lock().await.remove(&folder_id) {
+        // 只置取消标志，不强杀任务：让当前一轮扫描/传输自然收尾，
+        // 避免在文件替换、分片合并中途被切断留下半文件。槽位保留到循环自己退出。
+        if let Some(controller) = self.inner.controllers.lock().await.get_mut(&folder_id) {
             controller.cancel.store(true, Ordering::Relaxed);
-            // 槽位可能只是占位，任务还没起来。
-            if let Some(handle) = controller.handle {
-                handle.abort();
-            }
         }
         logger::info("调度", format!("停止目录同步：{folder_id}"));
         db::set_folder_watch(&self.inner.db, folder_id, watch::STOPPED).await?;
@@ -456,7 +468,12 @@ impl SyncEngine {
         result
     }
 
-    async fn folder_loop(&self, folder_id: i64, cancel: Arc<AtomicBool>, force_full: Arc<AtomicBool>) {
+    async fn folder_loop(
+        &self,
+        folder_id: i64,
+        cancel: Arc<AtomicBool>,
+        force_full: Arc<AtomicBool>,
+    ) {
         let mut state = FolderState::default();
         loop {
             if cancel.load(Ordering::Relaxed) {

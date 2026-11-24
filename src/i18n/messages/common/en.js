@@ -107,9 +107,8 @@ export default {
 
   "settings.title": "Settings",
   "settings.description": "Client runtime parameters, saved to the application config directory.",
-  "settings.serverHost": "Server address",
-  "settings.serverPort": "Server port",
   "settings.useHttps": "Use HTTPS",
+  "settings.useHttpsHint": "Bindings use an encrypted address when enabled; rebind the device to switch an existing binding.",
   "settings.syncConcurrency": "Sync concurrency",
   "settings.chunkSize": "Chunk size (MB)",
   "settings.theme": "Theme",

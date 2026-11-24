@@ -16,7 +16,7 @@ import {
 } from "@/update";
 
 const form = reactive({
-  server: { host: "", port: 8080, use_https: false },
+  server: { use_https: false },
   sync: { concurrency: 4, chunk_size_mb: 4 },
   ui: {
     theme: "system",
@@ -171,32 +171,6 @@ async function save() {
 <template>
   <PageShell :title="$t('settings.title')" :description="$t('settings.description')">
     <div class="form">
-      <div class="form-grid">
-        <div class="form-row">
-          <label for="server-host">{{ $t("settings.serverHost") }}</label>
-          <input id="server-host" v-model="form.server.host" class="input" placeholder="nas.example.com" />
-        </div>
-        <div class="form-row">
-          <label for="server-port">{{ $t("settings.serverPort") }}</label>
-          <input id="server-port" v-model.number="form.server.port" class="input" type="number" />
-        </div>
-      </div>
-
-      <label class="checkbox">
-        <input v-model="form.server.use_https" type="checkbox" />
-        {{ $t("settings.useHttps") }}
-      </label>
-
-      <div class="form-grid">
-        <div class="form-row">
-          <label for="sync-concurrency">{{ $t("settings.syncConcurrency") }}</label>
-          <input id="sync-concurrency" v-model.number="form.sync.concurrency" class="input" type="number" min="1" />
-        </div>
-        <div class="form-row">
-          <label for="sync-chunk">{{ $t("settings.chunkSize") }}</label>
-          <input id="sync-chunk" v-model.number="form.sync.chunk_size_mb" class="input" type="number" min="1" />
-        </div>
-      </div>
 
       <div class="form-grid">
         <div class="form-row">
@@ -207,6 +181,9 @@ async function save() {
             <option value="dark">{{ $t("settings.themeDark") }}</option>
           </select>
         </div>
+      </div>
+      
+      <div class="form-grid">
         <div class="form-row">
           <label for="ui-locale">{{ $t("settings.language") }}</label>
           <select id="ui-locale" class="select" :value="localePreference" @change="changeLocale">
@@ -216,8 +193,26 @@ async function save() {
           </select>
         </div>
       </div>
-
       <p class="form-status">{{ $t("settings.languageHint") }}</p>
+
+      <label class="checkbox">
+        <input v-model="form.server.use_https" type="checkbox" />
+        {{ $t("settings.useHttps") }}
+      </label>
+      <p class="form-status">{{ $t("settings.useHttpsHint") }}</p>
+
+      <div class="form-grid">
+        <div class="form-row">
+          <label for="sync-concurrency">{{ $t("settings.syncConcurrency") }}</label>
+          <input id="sync-concurrency" v-model.number="form.sync.concurrency" class="input" type="number" min="1" />
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-row">
+          <label for="sync-chunk">{{ $t("settings.chunkSize") }}</label>
+          <input id="sync-chunk" v-model.number="form.sync.chunk_size_mb" class="input" type="number" min="1" />
+        </div>
+      </div>
 
       <label class="checkbox">
         <input v-model="form.ui.remember_window" type="checkbox" />

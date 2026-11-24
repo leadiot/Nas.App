@@ -107,9 +107,8 @@ export default {
 
   "settings.title": "配置",
   "settings.description": "客户端运行参数，保存后写入应用配置目录。",
-  "settings.serverHost": "服务地址",
-  "settings.serverPort": "服务端口",
   "settings.useHttps": "使用 HTTPS",
+  "settings.useHttpsHint": "勾选后绑定默认使用加密地址；已绑定的设备需重新绑定才会切换。",
   "settings.syncConcurrency": "同步并发数",
   "settings.chunkSize": "分片大小（MB）",
   "settings.theme": "界面主题",

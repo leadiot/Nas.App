@@ -44,9 +44,9 @@ export const menuGroups = [
     titleKey: "menu.group.tools",
     items: [
       { key: "notes", titleKey: "menu.notes", component: NotesView },
+      { key: "gtd", titleKey: "menu.gtd", component: GtdView },
       { key: "textpad", titleKey: "menu.textpad", component: TextpadView },
       { key: "textviewer", titleKey: "menu.textviewer", component: TextViewerView },
-      { key: "gtd", titleKey: "menu.gtd", component: GtdView },
       { key: "image", titleKey: "menu.image", component: ImagePlayerView },
       { key: "audio", titleKey: "menu.audio", component: AudioPlayerView },
       { key: "video", titleKey: "menu.video", component: VideoPlayerView },

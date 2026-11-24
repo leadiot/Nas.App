@@ -324,14 +324,31 @@ async fn get_json_value(
 }
 
 /// 拼接 API 地址，host 形如 `nas.example.com:5000`。
+/// host 自带 `https://` 时走加密协议，其余情况沿用明文（与旧客户端一致）。
 pub fn api_url(host: &str, path: &str) -> String {
     let host = host.trim().trim_end_matches('/');
-    let host = host
-        .strip_prefix("http://")
-        .or_else(|| host.strip_prefix("https://"))
-        .unwrap_or(host);
+    let (scheme, authority) = split_scheme(host);
 
-    format!("http://{host}/Api{path}")
+    format!("{scheme}://{authority}/Api{path}")
+}
+
+/// host 的协议与地址：未写协议时按明文处理。
+fn split_scheme(host: &str) -> (&'static str, &str) {
+    match host.split_once("://") {
+        Some((scheme, rest)) if scheme.eq_ignore_ascii_case("https") => ("https", rest),
+        Some((_, rest)) => ("http", rest),
+        None => ("http", host),
+    }
+}
+
+/// 归一化绑定地址：勾选加密但没写协议时补 `https://`，让协议随地址一起落盘。
+pub fn bind_host(host: &str, use_https: bool) -> String {
+    let host = host.trim().trim_end_matches('/');
+    if host.contains("://") || !use_https {
+        return host.to_string();
+    }
+
+    format!("https://{host}")
 }
 
 /// 构造 `Authorization: Terminal base64(...)` 请求头。
@@ -441,6 +458,25 @@ where
 
 fn file_url(info: &TerminalInfo, path: &str) -> String {
     api_url(&info.host, path)
+}
+
+#[cfg(test)]
+mod url_tests {
+    use super::*;
+
+    #[test]
+    fn keeps_https_only_when_host_states_it() {
+        assert_eq!(api_url("nas.example.com", "/X"), "http://nas.example.com/Api/X");
+        assert_eq!(api_url("http://1.2.3.4:8080/", "/X"), "http://1.2.3.4:8080/Api/X");
+        assert_eq!(api_url("https://nas.example.com", "/X"), "https://nas.example.com/Api/X");
+    }
+
+    #[test]
+    fn bind_adds_scheme_only_when_missing() {
+        assert_eq!(bind_host("nas.example.com", true), "https://nas.example.com");
+        assert_eq!(bind_host("nas.example.com:8443", false), "nas.example.com:8443");
+        assert_eq!(bind_host("http://lan", true), "http://lan");
+    }
 }
 
 #[cfg(test)]

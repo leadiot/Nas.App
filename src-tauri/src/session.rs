@@ -1,7 +1,12 @@
 use crate::api::BindResult;
 use crate::error::AppResult;
+use crate::secret;
+use crate::sync::logger;
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -34,18 +39,46 @@ pub struct TerminalInfo {
 impl TerminalInfo {
     pub fn load(dir: &Path) -> Option<Self> {
         let text = fs::read_to_string(dir.join(INFO_FILE)).ok()?;
-        serde_json::from_str(&text).ok()
+        let json = match text.strip_prefix(secret::PREFIX) {
+            Some(body) => {
+                let cipher = base64::engine::general_purpose::STANDARD
+                    .decode(body.trim())
+                    .ok()?;
+                String::from_utf8(secret::unprotect(&cipher).ok()?).ok()?
+            }
+            // 旧版本与旧客户端留下的明文文件继续可读，下次保存时升级为密文。
+            None => text,
+        };
+
+        serde_json::from_str(&json).ok()
     }
 
     pub fn save(&self, dir: &Path) -> AppResult<()> {
         fs::create_dir_all(dir)?;
         let text = serde_json::to_string_pretty(self)?;
-        // 直接覆盖会让并发读取看到半截 JSON，先写临时文件再原子替换。
+        let body = match secret::protect(text.as_bytes()) {
+            Ok(Some(cipher)) => format!(
+                "{}{}\n",
+                secret::PREFIX,
+                base64::engine::general_purpose::STANDARD.encode(cipher)
+            ),
+            // 加密不可用时回到明文：宁可降级也不能让用户登录不上。
+            Ok(None) => text,
+            Err(error) => {
+                logger::warn("授权", format!("令牌本地加密失败，按明文保存：{error}"));
+                text
+            }
+        };
+        // 直接覆盖会让并发读取看到半截内容，先写临时文件再原子替换。
         let target = dir.join(INFO_FILE);
         let temp = dir.join(format!("{INFO_FILE}.tmp"));
         let _lock = SAVE_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        fs::write(&temp, text)?;
+        fs::write(&temp, &body)?;
+        // 不支持加密的平台仍是明文，至少限制为当前用户可读写。
+        #[cfg(unix)]
+        fs::set_permissions(&temp, fs::Permissions::from_mode(0o600))?;
         fs::rename(&temp, target)?;
+
         Ok(())
     }
 
@@ -100,6 +133,81 @@ impl TerminalInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn temp_dir(tag: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("nas-session-{tag}-{}", std::process::id()))
+    }
+
+    #[test]
+    fn upgrades_plaintext_info_from_older_versions() {
+        let dir = temp_dir("plain");
+        fs::create_dir_all(&dir).expect("create dir");
+        fs::write(
+            dir.join(INFO_FILE),
+            r#"{"host":"127.0.0.1:5000","access_token":"plain","refresh_token":"refresh"}"#,
+        )
+        .expect("write plain");
+
+        let info = TerminalInfo::load(&dir).expect("历史明文应可读取");
+        assert_eq!(info.access_token, "plain");
+        assert_eq!(info.host, "127.0.0.1:5000");
+
+        info.save(&dir).expect("升级保存");
+        let raw = fs::read_to_string(dir.join(INFO_FILE)).expect("read raw");
+        let encrypted = secret::protect(b"probe".as_slice()).expect("探测平台能力").is_some();
+        if encrypted {
+            assert!(raw.starts_with(secret::PREFIX), "应升级为密文");
+            assert!(!raw.contains("plain"), "明文令牌不应留在盘上");
+        } else {
+            assert!(raw.contains("plain"), "不支持加密的平台保持明文");
+        }
+        assert_eq!(
+            TerminalInfo::load(&dir).expect("升级后仍可读").access_token,
+            "plain"
+        );
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn keeps_tokens_encrypted_on_disk() {
+        let dir = temp_dir("cipher");
+        let info = TerminalInfo {
+            host: "nas.example.com".to_string(),
+            access_token: "secret-access".to_string(),
+            refresh_token: "secret-refresh".to_string(),
+            ..Default::default()
+        };
+
+        info.save(&dir).expect("save");
+        let raw = fs::read_to_string(dir.join(INFO_FILE)).expect("read raw");
+        assert!(raw.starts_with(secret::PREFIX));
+        assert!(!raw.contains("secret-access"));
+        assert!(!raw.contains("secret-refresh"));
+
+        let loaded = TerminalInfo::load(&dir).expect("load");
+        assert_eq!(loaded.access_token, "secret-access");
+        assert_eq!(loaded.refresh_token, "secret-refresh");
+        assert_eq!(loaded.host, "nas.example.com");
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn ignores_corrupted_secret_file() {
+        let dir = temp_dir("broken");
+        fs::create_dir_all(&dir).expect("create dir");
+        fs::write(
+            dir.join(INFO_FILE),
+            format!("{}not-base64!!", secret::PREFIX),
+        )
+        .expect("write broken");
+
+        assert!(TerminalInfo::load(&dir).is_none(), "坏文件应视为未绑定");
+
+        fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn saves_and_reloads_token_atomically() {

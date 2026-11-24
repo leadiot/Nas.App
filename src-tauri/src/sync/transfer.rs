@@ -136,6 +136,8 @@ async fn read_segment(path: &Path, offset: u64, length: u64) -> AppResult<Vec<u8
 }
 
 /// 下载文件到目标路径，支持分片与断点续传。
+/// `expect_hash` 是远端记录的 SHA-256：续传复用旧分片时用它兜住同名替换导致的拼接错误。
+#[allow(clippy::too_many_arguments)]
 pub async fn download(
     http: &reqwest::Client,
     info: &TerminalInfo,
@@ -144,6 +146,7 @@ pub async fn download(
     target: &Path,
     transfer: &Transfer,
     temp_root: &Path,
+    expect_hash: Option<&str>,
 ) -> AppResult<()> {
     if let Some(parent) = target.parent() {
         tokio::fs::create_dir_all(parent)
@@ -176,12 +179,14 @@ pub async fn download(
         format!("分片下载开始：{res_id}（{size} 字节，{total} 片）"),
     );
     let mut set = JoinSet::new();
+    let mut reused = 0u64;
     for index in 0..total {
         let chunk_path = chunk_dir.join(format!("{index}.chunk"));
         let offset = index * transfer.chunk_size;
         let length = transfer.chunk_size.min(size - offset);
         if let Ok(meta) = tokio::fs::metadata(&chunk_path).await {
             if meta.len() == length {
+                reused += 1;
                 continue;
             }
         }
@@ -222,6 +227,22 @@ pub async fn download(
     output.flush().await.map_err(|e| AppError::Io(e.to_string()))?;
     drop(output);
 
+    // 续传的分片只按长度复用，远端同名替换会拼出损坏文件：
+    // 只要复用过本地分片就校验整体摘要，不匹配则清掉分片目录后报错，
+    // 下一轮重试全是新下载的分片，既能拿到正确内容又不会反复失败。
+    if reused > 0
+        && let Some(expect) = expect_hash.filter(|hash| hash.len() == 64)
+    {
+        let actual = sha256_file(&temp).await?;
+        if !actual.eq_ignore_ascii_case(expect) {
+            tokio::fs::remove_dir_all(&chunk_dir).await.ok();
+            tokio::fs::remove_file(&temp).await.ok();
+            return Err(AppError::Api(format!(
+                "分片下载摘要校验失败：{res_id}（期望 {expect}，实际 {actual}）"
+            )));
+        }
+    }
+
     replace_file(&temp, target).await?;
     tokio::fs::remove_dir_all(&chunk_dir).await.ok();
     logger::info("传输", format!("分片下载完成：{res_id}"));
@@ -241,12 +262,9 @@ async fn write_bytes(path: &Path, bytes: &[u8]) -> AppResult<()> {
     Ok(())
 }
 
+/// 用临时文件替换目标文件。
+/// Windows 的 rename 自带替换语义，直接改名即可；先删后改会在两步之间被中断时丢掉旧文件。
 async fn replace_file(temp: &Path, target: &Path) -> AppResult<()> {
-    if target.exists() {
-        tokio::fs::remove_file(target)
-            .await
-            .map_err(|e| AppError::Io(e.to_string()))?;
-    }
     tokio::fs::rename(temp, target)
         .await
         .map_err(|e| AppError::Io(format!("{}: {e}", target.display())))?;

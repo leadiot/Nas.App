@@ -107,9 +107,8 @@ export default {
 
   "settings.title": "設定",
   "settings.description": "用戶端執行參數，儲存後寫入應用程式設定目錄。",
-  "settings.serverHost": "服務位址",
-  "settings.serverPort": "服務連接埠",
   "settings.useHttps": "使用 HTTPS",
+  "settings.useHttpsHint": "啟用後綁定預設使用加密位址；已綁定的裝置需重新綁定才會切換。",
   "settings.syncConcurrency": "同步並行數",
   "settings.chunkSize": "分片大小（MB）",
   "settings.theme": "介面主題",
