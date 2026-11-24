@@ -196,8 +196,10 @@ fn browser_url(input: &str) -> AppResult<tauri::Url> {
 }
 
 /// 在内嵌浏览窗口中打开网址，已有窗口时复用。
+/// 必须是 async 命令：同步命令在主线程执行，此时创建窗口会在 Windows 上死锁（wry#583），
+/// 表现为窗口空白且标题栏无响应。
 #[tauri::command]
-pub fn browser_open(app: AppHandle, url: String) -> AppResult<()> {
+pub async fn browser_open(app: AppHandle, url: String) -> AppResult<()> {
     let url = browser_url(&url)?;
 
     if let Some(window) = app.get_webview_window("browser") {

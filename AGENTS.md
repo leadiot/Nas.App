@@ -63,6 +63,8 @@ docs/spec/p3..p7/       各阶段需求与任务文档
   - 图片 / 音频 / 视频通过 `remoteMediaUrl(id)` 取服务端流式地址（`/NasFile/Vf/{id}`），不下载到本地；本地文件用 `convertFileSrc`。
   - 文本用 `remoteText(id)` 取内容交给 `TextViewerView`；未知类型弹确认框，确认后 `remoteOpen(id, name)` 下载到临时目录并调用系统默认应用。
   - `ImagePlayerView` 接 `images`（字符串或 `{ path, name }`）与 `default-index`；音频/视频查看器接 `src`/`name`，不传 `src` 时退回 `MediaView` 的目录浏览模式。
+- 绑定页协议/条款：`public/terms.html`、`public/privacy.html` 是这两份文档的唯一来源，随 `dist` 打进安装包，绑定页用 `.dialog` + 同源 `iframe` 弹层展示（离线可读，不走 BrowserView）；网站部署也应从这里取。只有帮助中心走 `browserOpen`。
+- 绑定页扫码：二维码内容为 `服务地址;设备码;设备密码`（与网页端 `Scm.Vue` 设备页生成的格式一致），前端用 `jsqr` 在 canvas 上解码后只回填表单、不自动提交。服务端没有二维码下发与轮询接口，不要改成在线校验。
 - 文案：所有界面文案必须走 i18n，`files.*`、`sync.*`、`tools.*`、`common.*` 为扁平 key，支持 `{name}` 插值；新增 key 必须同时补 zh-CN / zh-TW / en 三份。后端返回的错误文案为中文，可直接展示。
 - 后端返回结构为 camelCase（Rust 侧 `serde(rename_all = "camelCase")`），前端按 camelCase 使用。
 - `src/api/index.js` 在非 Tauri 环境会直接 reject（`api.previewOnly`），不要在视图里绕过它直接 `invoke`。
@@ -70,6 +72,7 @@ docs/spec/p3..p7/       各阶段需求与任务文档
 ## 后端约定
 
 - 新命令：写在 `commands.rs`（`#[tauri::command] pub async fn`，返回 `AppResult<T>`），在 `lib.rs` 的 `invoke_handler` 注册，并在 `src/api/index.js` 添加同名封装。跨进程一律传字符串 id，Rust 内用 `parse_i64` 校验。
+- 创建窗口（`WebviewWindowBuilder`）的命令必须是 `async`：同步命令在主线程执行，在 Windows 上会因 wry#583 死锁，窗口空白且标题栏无响应。内嵌浏览窗口 label 为 `browser`，不在 capabilities 的 `windows` 里，远端页面因此拿不到任何 Tauri 能力。
 - HTTP：仅 `api.rs` 发请求；服务端统一信封 `{ code, message, data }`，成功码 `CODE_OK = 200`，鉴权头 `Authorization`。服务端可能把 Long 序列化成字符串或雪花 id，反序列化需兼容（见 `api.rs` 的 `de` 模块）。
 - 数据目录与多实例：默认使用启动目录下的 `data`（`--app-data <path>` 或 `NAS_DATA_DIR` 可覆盖，见 `startup.rs`），`nas.db`、`info.json`、`config.json`、`logs/` 全在其中，因此从不同目录启动即得到互相独立的一套状态；`data/instance.lock` 独占句柄保证同一目录只跑一个实例。已移除 `single-instance` 插件，不要再引入全局单实例限制。
 - 数据库：表名统一 `nas_*`（设置表为 `settings`），字段命名与旧版客户端保持一致（snake_case）；时间戳（含 `modify_time`、`create_time`、`update_time`、`last_time`、`next_time`）统一为**毫秒**。
