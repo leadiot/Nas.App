@@ -7,6 +7,9 @@ src-tauri/target
 src-tauri/gen/schemas
 src-tauri/data
 
+# 发布时下载的产物，只在 CI 里用
+release/artifacts
+
 .vscode/*
 !.vscode/extensions.json
 .idea

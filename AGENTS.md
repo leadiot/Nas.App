@@ -9,12 +9,17 @@ Nas.Net 跨平台桌面客户端：Tauri 2（Rust）+ Vue 3（Vite），对接 N
 npm run dev            # 仅 Vite（浏览器预览无 Tauri API，会提示 api.previewOnly）
 npm run build          # 构建前端到 dist
 npm run tauri dev      # 开发调试完整应用（推荐）
-npm run build:release  # 打发布包（src-tauri/tauri.release.conf.json）
+npm run build:release  # 打 Windows 发布包（src-tauri/tauri.release.conf.json）
+npm run build:release:linux  # 打 Linux 发布包（deb + AppImage，src-tauri/tauri.linux.release.conf.json）
 
 # 后端（在 src-tauri 目录执行）
 cargo check
 cargo test --lib       # 唯一自动化测试入口（单元测试在 #[cfg(test)] 模块内）
 ```
+
+- 发布：推 `vX.Y.Z` 标签触发 `.github/workflows/release.yml`，Windows 与 Linux（ubuntu-22.04）并行打包，`scripts/gen-latest-json.mjs` 按产物文件名与 `.sig` 合成 `release/latest.json`。**Tauri 不能交叉编译，一个平台必须一台机器。** tag 版本号必须等于 `tauri.conf.json` 的 `version`，否则 workflow 第一步就失败。
+- 每个平台的 `bundle.targets` 写在各自的 release 配置里，不要用 `all`（Linux 上会多打一份没人用的 rpm）。新增平台时同步在 `release.yml` 的 matrix 加一项、在 `gen-latest-json.mjs` 的 `KINDS` 加一条后缀规则。
+- Actions 只把产物挂到 GitHub Release，`www.c-nas.net/updates/` 的分发仍是手工上传：需要上传 `latest.json` + 各平台的 `*-setup.exe` / `*.AppImage.tar.gz`（`.deb` 只给手工安装的用户）。
 
 - 前端没有 lint / 单元测试脚本；`vite build` 只做打包，**不会**发现未定义变量（例如漏掉 `ref` 导入），改动视图后应在 `npm run tauri dev` 中实际验证。
 - 新增或修改 Rust command 后必须重启 `npm run tauri dev` 才生效。

@@ -1,0 +1,117 @@
+name: 发布
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # 更新源与产物目录，latest.json 里的下载地址按它拼
+  UPDATE_BASE_URL: http://www.c-nas.net/updates/
+
+jobs:
+  build:
+    name: ${{ matrix.id }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: windows-x86_64
+            os: windows-latest
+            config: src-tauri/tauri.release.conf.json
+          - id: linux-x86_64
+            os: ubuntu-22.04
+            config: src-tauri/tauri.linux.release.conf.json
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 校验版本号与 tag 一致
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node -e "const v=require('./src-tauri/tauri.conf.json').version;const t=process.argv[1].replace(/^v/,'');if(v!==t){console.error('tauri.conf.json 是 '+v+'，tag 是 '+t+'，请先统一版本号');process.exit(1);} console.log('version '+v)" "${{ github.ref_name }}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: 安装 Linux 构建依赖
+        if: matrix.id == 'linux-x86_64'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev \
+            libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: 单元测试
+        working-directory: src-tauri
+        run: cargo test --lib
+
+      - name: 打包
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run tauri -- build --config ${{ matrix.config }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.id }}
+          path: src-tauri/target/release/bundle/**
+          if-no-files-found: error
+
+  publish:
+    name: 合并 latest.json
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bundle-*
+          path: release/artifacts
+          merge-multiple: true
+
+      - name: 生成 latest.json
+        run: |
+          node scripts/gen-latest-json.mjs \
+            --dir release/artifacts \
+            --base-url "$UPDATE_BASE_URL" \
+            --notes "${{ github.ref_name }} 由 GitHub Actions 构建。"
+
+      - name: 产物清单
+        run: |
+          find release -type f \( -name '*.exe' -o -name '*.sig' -o -name '*.deb' -o -name '*.AppImage*' -o -name 'latest.json' \) | sort > "$RUNNER_TEMP/files.txt"
+          {
+            echo "${{ github.ref_name }}"
+            echo
+            echo "以下文件需要放到站点的 \`updates/\` 目录，客户端才会收到更新："
+            sed 's|^|- `|; s|$|`|' "$RUNNER_TEMP/files.txt"
+          } > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/artifacts/**/*
+            release/latest.json
+          body_path: ${{ runner.temp }}/body.md
+
+      # 更新真正的分发在自建站点上，上传方式定了以后在这里补一步即可（需要站点凭据，别写进仓库）。
+      # - name: 上传到更新源
+      #   run: rsync -a --include='*/' --include='*.exe' --include='*.AppImage.tar.gz' --include='latest.json' --exclude='*' release/artifacts/ deploy@www.c-nas.net:updates/

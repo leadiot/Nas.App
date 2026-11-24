@@ -1,12 +1,13 @@
 {
-  "name": "nas-desktop",
+  "name": "nas-app",
   "private": true,
-  "version": "0.1.0",
+  "version": "2.0.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "build:release": "tauri build --config src-tauri/tauri.release.conf.json",
+    "build:release:linux": "tauri build --config src-tauri/tauri.linux.release.conf.json",
     "preview": "vite preview",
     "tauri": "tauri"
   },
