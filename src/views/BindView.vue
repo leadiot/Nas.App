@@ -225,9 +225,9 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
           <input id="bind-agree" v-model="agree" type="checkbox" />
           <label for="bind-agree" class="bind-agree-text">
             <span>{{ $t("bind.agree") }}</span>
-            <button type="button" class="bind-link" @click="openDoc(TERMS_DOC)">{{ $t("bind.terms") }}</button>
+            <button type="button" class="link-btn" @click="openDoc(TERMS_DOC)">{{ $t("bind.terms") }}</button>
             <span>{{ $t("bind.and") }}</span>
-            <button type="button" class="bind-link" @click="openDoc(PRIVACY_DOC)">{{ $t("bind.privacy") }}</button>
+            <button type="button" class="link-btn" @click="openDoc(PRIVACY_DOC)">{{ $t("bind.privacy") }}</button>
           </label>
         </div>
 
@@ -236,11 +236,11 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
         </button>
 
         <div class="bind-foot">
-          <button type="button" class="bind-link" :disabled="submitting" @click="useDemo">
+          <button type="button" class="link-btn" :disabled="submitting" @click="useDemo">
             {{ $t("bind.demo") }}
           </button>
           <span class="bind-split">|</span>
-          <button type="button" class="bind-link" @click="openLink(HELP_URL)">{{ $t("bind.help") }}</button>
+          <button type="button" class="link-btn" @click="openLink(HELP_URL)">{{ $t("bind.help") }}</button>
         </div>
       </div>
 
@@ -383,25 +383,6 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
   gap: 2px;
   line-height: 1.5;
   cursor: pointer;
-}
-
-.bind-link {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent);
-  font-size: inherit;
-  cursor: pointer;
-}
-
-.bind-link:hover {
-  text-decoration: underline;
-}
-
-.bind-link:disabled {
-  color: var(--muted);
-  cursor: default;
-  text-decoration: none;
 }
 
 .bind-submit {

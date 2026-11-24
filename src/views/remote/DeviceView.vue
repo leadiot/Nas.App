@@ -172,46 +172,5 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.toolbar-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 
-.search-group {
-  gap: 0;
-}
-
-.search-input {
-  width: 120px;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.search-input:focus {
-  position: relative;
-  z-index: 1;
-}
-
-.search-btn {
-  margin-left: -1px;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
-.table-body {
-  flex: 1;
-  min-height: 200px;
-}
-
-.table-footer {
-  padding-top: 2px;
-}
-
-.footer-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 </style>

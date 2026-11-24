@@ -56,6 +56,7 @@ docs/spec/p3..p7/       各阶段需求与任务文档
 - 统一 `<script setup>` + Composition API，`@/` 指向 `src/`；不使用 Element Plus 等 UI 框架，复用 `components/` 与 `styles/main.css` 的全局类（`.btn`、`.btn-danger`、`.icon-btn`、`.input`、`.toolbar`、`.dialog-mask`、`.dialog` 等）。
 - 页面注册：在 `src/menu.js` 添加菜单项（`key`、`titleKey`、`component`），同步在三套 `menu.*` 文案中补齐。路由 key 已有约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
 - 列表型页面（远端空间、回收站、同步日志、同步管理、同步任务）沿用统一布局：
+  - 骨架样式（`.toolbar-group`、`.table-body`、`.table-footer`、`.footer-tools`、`.search-group/.search-input/.search-btn`、`.export-menu/.menu-item`、`.row-actions`、`.path-row/.path-input`、`.link-btn`、`.notice.success`）已提取到 `styles/main.css` 末尾的"列表页骨架"，视图内不要再抄一份 scoped 副本；只在需要差异（如更宽的搜索框）时写局部覆盖。
   - `PageShell fill` → 顶部工具栏（左侧操作按钮、右侧搜索）→ `DataTable` 撑满剩余高度 → 底部工具栏（左侧汇总 + 分页，右侧导出 / 列设置图标）。
   - 数据与分页用 `useTable`；列显隐 / 排序 / 宽度用 `useColumnSettings("xxx.columns", defaults)`；CSV/JSON 导出用 `useTableExport`，并按列设置顺序导出。
   - 远端空间用 `useRemoteExplorer({ space })`，搜索通过 `key` 参数提交到后端。

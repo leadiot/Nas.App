@@ -234,16 +234,6 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-.path-row {
-  display: flex;
-  gap: 8px;
-}
-
-.path-input {
-  flex: 1;
-  min-width: 0;
-}
-
 .viewer {
   display: flex;
   flex: 1;

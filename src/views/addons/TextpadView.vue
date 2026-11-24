@@ -133,15 +133,6 @@ async function saveFile() {
 </template>
 
 <style scoped>
-.path-row {
-  display: flex;
-  gap: 8px;
-}
-
-.path-input {
-  flex: 1;
-  min-width: 0;
-}
 
 .editor {
   display: flex;

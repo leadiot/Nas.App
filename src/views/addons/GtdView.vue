@@ -750,16 +750,6 @@ onMounted(() => load());
   gap: 8px;
 }
 
-.dialog-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.35);
-}
-
 .dialog {
   display: flex;
   flex-direction: column;
@@ -770,10 +760,6 @@ onMounted(() => load());
   border-radius: 10px;
   background: var(--panel, #fff);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
-}
-
-.dialog-title {
-  font-size: 16px;
 }
 
 .dialog-text {
@@ -787,18 +773,6 @@ onMounted(() => load());
   padding: 8px 10px;
   line-height: 1.6;
   resize: vertical;
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.btn-danger {
-  border-color: #d92d20;
-  background: #d92d20;
-  color: #ffffff;
 }
 
 .btn-danger:hover {

@@ -547,3 +547,124 @@ button {
   background: #d92d20;
   border-color: #d92d20;
 }
+
+/* =================== 列表页骨架 =================== */
+
+/* 远端空间、回收站、同步、日志等列表页共用的工具条分组与表格底栏。 */
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.footer-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.table-body {
+  flex: 1;
+  min-height: 200px;
+}
+
+.table-footer {
+  padding-top: 2px;
+}
+
+.row-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.row-actions .btn {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+/* 搜索框与搜索按钮拼成一体，聚焦时抬高层级，避免边框被按钮压住。 */
+.search-group {
+  gap: 0;
+}
+
+.search-input {
+  width: 120px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.search-input:focus {
+  position: relative;
+  z-index: 1;
+}
+
+.search-btn {
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* 工具条弹出的菜单（导出等）。 */
+.export-menu {
+  min-width: 150px;
+  padding: 4px;
+}
+
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-soft);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+/* 路径输入行：输入框占满剩余宽度。 */
+.path-row {
+  display: flex;
+  gap: 8px;
+}
+
+.path-row .input {
+  flex: 1;
+}
+
+.path-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 链接式按钮：协议、演示账户、外部地址等。 */
+.link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+.link-btn:disabled {
+  color: var(--muted);
+  cursor: default;
+  text-decoration: none;
+}
+
+.notice.success {
+  color: var(--success, #2e7d32);
+}

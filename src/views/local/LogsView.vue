@@ -685,32 +685,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.toolbar-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.search-group {
-  gap: 0;
-}
 
 .search-input {
   width: 160px;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.search-input:focus {
-  position: relative;
-  z-index: 1;
-}
-
-.search-btn {
-  margin-left: -1px;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
 }
 
 .field {
@@ -771,11 +748,6 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--border);
 }
 
-.table-body {
-  flex: 1;
-  min-height: 200px;
-}
-
 .table-body :deep(.col-check) {
   width: 36px;
   text-align: center;
@@ -824,46 +796,9 @@ onBeforeUnmount(() => {
   color: var(--danger, #d92d20);
 }
 
-.table-footer {
-  padding-top: 2px;
-}
-
-.footer-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .footer-hint {
   font-size: 12px;
   color: var(--muted);
-}
-
-.export-menu {
-  min-width: 150px;
-  padding: 4px;
-}
-
-.menu-item {
-  display: block;
-  width: 100%;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--text-soft);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.menu-item:hover {
-  background: var(--border);
-  color: var(--text);
-}
-
-.notice.success {
-  color: var(--success, #2e7d32);
 }
 
 .dialog-wide {

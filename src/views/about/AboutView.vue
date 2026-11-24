@@ -25,19 +25,20 @@ async function open(url) {
 <template>
   <PageShell :title="$t('about.title')" :description="$t('about.description')">
     <div class="about">
+      <p class="about-stack">{{ $t("about.stack") }}</p>
       <p class="about-intro">{{ $t("about.intro") }}</p>
 
       <dl class="about-links">
         <div class="about-row">
           <dt>{{ $t("about.site") }}</dt>
           <dd>
-            <button type="button" class="about-link" @click="open(SITE_URL)">{{ SITE_URL }}</button>
+            <button type="button" class="link-btn" @click="open(SITE_URL)">{{ SITE_URL }}</button>
           </dd>
         </div>
         <div class="about-row">
           <dt>{{ $t("about.repo") }}</dt>
           <dd>
-            <button type="button" class="about-link" @click="open(REPO_URL)">{{ REPO_URL }}</button>
+            <button type="button" class="link-btn" @click="open(REPO_URL)">{{ REPO_URL }}</button>
           </dd>
         </div>
         <div class="about-row">
@@ -58,6 +59,11 @@ async function open(url) {
   gap: 10px;
   max-width: 720px;
   color: var(--text-soft);
+}
+
+.about-stack {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .about-intro {
@@ -89,18 +95,5 @@ async function open(url) {
   margin: 0;
   min-width: 0;
   word-break: break-all;
-}
-
-.about-link {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent);
-  font-size: inherit;
-  cursor: pointer;
-}
-
-.about-link:hover {
-  text-decoration: underline;
 }
 </style>

@@ -1223,54 +1223,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.toolbar-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.table-body {
-  flex: 1;
-  min-height: 200px;
-}
-
-.table-footer {
-  padding-top: 2px;
-}
-
-.footer-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.export-menu {
-  min-width: 150px;
-  padding: 4px;
-}
-
-.menu-item {
-  display: block;
-  width: 100%;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--text-soft);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.menu-item:hover {
-  background: var(--border);
-  color: var(--text);
-}
-
-.notice.success {
-  color: var(--success, #2e7d32);
-}
 
 .table-body :deep(.cell-path) {
   max-width: 320px;
@@ -1314,28 +1266,8 @@ onBeforeUnmount(() => {
   color: var(--muted);
 }
 
-.row-actions {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
-.row-actions .btn {
-  padding: 4px 8px;
-  font-size: 12px;
-}
-
 .form-row {
   margin-bottom: 12px;
-}
-
-.path-row {
-  display: flex;
-  gap: 8px;
-}
-
-.path-row .input {
-  flex: 1;
 }
 
 .hint {

@@ -380,9 +380,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.notice.success {
-  color: var(--success, #2e7d32);
-}
 
 .note-layout {
   display: flex;
@@ -631,41 +628,11 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 
-.dialog-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.35);
-}
-
-.dialog {
-  width: 360px;
-  max-width: calc(100vw - 32px);
-  padding: 20px;
-  border-radius: 10px;
-  background: var(--panel, #fff);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
-}
-
-.dialog-title {
-  margin: 0 0 12px;
-  font-size: 16px;
-}
-
 .dialog-text {
   margin: 0 0 16px;
   font-size: 13px;
   color: var(--muted);
   word-break: break-all;
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 }
 
 .btn-danger {
