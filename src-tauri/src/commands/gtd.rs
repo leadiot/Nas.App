@@ -46,8 +46,8 @@ pub struct GtdTaskItem {
     pub create_time: i64,
 }
 
-impl From<crate::db::gtd_header::Model> for GtdTaskItem {
-    fn from(model: crate::db::gtd_header::Model) -> Self {
+impl From<crate::db::nas_gtd_header::Model> for GtdTaskItem {
+    fn from(model: crate::db::nas_gtd_header::Model) -> Self {
         Self {
             id: model.id.to_string(),
             nas_id: model.nas_id.to_string(),
@@ -326,8 +326,8 @@ pub struct GtdDetailItem {
     pub create_time: i64,
 }
 
-impl From<crate::db::gtd_detail::Model> for GtdDetailItem {
-    fn from(model: crate::db::gtd_detail::Model) -> Self {
+impl From<crate::db::nas_gtd_detail::Model> for GtdDetailItem {
+    fn from(model: crate::db::nas_gtd_detail::Model) -> Self {
         Self {
             id: model.id.to_string(),
             header_id: model.header_id.to_string(),

@@ -4,8 +4,8 @@ use sea_orm::{
 use crate::sync::model::{handle, legacy_handle};
 use std::path::Path;
 
-use super::entities::{folder, folder_map, gtd_detail, gtd_header, log_file, note, res_file};
-use super::entities::entity::Entity;
+use super::entities::{nas_cfg_config, nas_cfg_folder, nas_gtd_detail, nas_gtd_header, nas_log_file, nas_app_notes, nas_res_file};
+use super::entities::scm_config::Entity;
 use super::next_id;
 
 // =================== Connection ===================
@@ -383,7 +383,7 @@ async fn upgrade_schema(conn: &DatabaseConnection, from: i64) -> Result<(), DbEr
         if has_table(conn, "nas_note").await? {
             let backend = conn.get_database_backend();
             let schema = Schema::new(backend);
-            let stmt = schema.create_table_from_entity(note::Entity);
+            let stmt = schema.create_table_from_entity(nas_app_notes::Entity);
             conn.execute(backend.build(&stmt)).await.ok();
 
             let client = crate::platform::client_type();
@@ -414,9 +414,9 @@ async fn upgrade_schema(conn: &DatabaseConnection, from: i64) -> Result<(), DbEr
         if has_table(conn, "gtd_task").await? {
             let backend = conn.get_database_backend();
             let schema = Schema::new(backend);
-            let header_stmt = schema.create_table_from_entity(gtd_header::Entity);
+            let header_stmt = schema.create_table_from_entity(nas_gtd_header::Entity);
             conn.execute(backend.build(&header_stmt)).await.ok();
-            let detail_stmt = schema.create_table_from_entity(gtd_detail::Entity);
+            let detail_stmt = schema.create_table_from_entity(nas_gtd_detail::Entity);
             conn.execute(backend.build(&detail_stmt)).await.ok();
 
             exec_sql(
@@ -502,13 +502,13 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     let backend = conn.get_database_backend();
     let schema = Schema::new(backend);
     let stmt = schema.create_table_from_entity(Entity);
-    let folder_stmt = schema.create_table_from_entity(folder::Entity);
-    let folder_map_stmt = schema.create_table_from_entity(folder_map::Entity);
-    let log_file_stmt = schema.create_table_from_entity(log_file::Entity);
-    let res_file_stmt = schema.create_table_from_entity(res_file::Entity);
-    let note_stmt = schema.create_table_from_entity(note::Entity);
-    let gtd_header_stmt = schema.create_table_from_entity(gtd_header::Entity);
-    let gtd_detail_stmt = schema.create_table_from_entity(gtd_detail::Entity);
+    let folder_stmt = schema.create_table_from_entity(nas_cfg_config::Entity);
+    let folder_map_stmt = schema.create_table_from_entity(nas_cfg_folder::Entity);
+    let log_file_stmt = schema.create_table_from_entity(nas_log_file::Entity);
+    let res_file_stmt = schema.create_table_from_entity(nas_res_file::Entity);
+    let note_stmt = schema.create_table_from_entity(nas_app_notes::Entity);
+    let gtd_header_stmt = schema.create_table_from_entity(nas_gtd_header::Entity);
+    let gtd_detail_stmt = schema.create_table_from_entity(nas_gtd_detail::Entity);
 
     // 早期版本建的表与旧库字段不一致，检测到后直接重建（仅本地配置）。
     if let Ok(columns) = table_columns(conn, "nas_cfg_config").await {

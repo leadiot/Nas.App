@@ -1,5 +1,5 @@
 use crate::api;
-use crate::db::{self, folder_map, log_file, res_file};
+use crate::db::{self, nas_cfg_folder, nas_log_file, nas_res_file};
 use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
 use crate::sync::logger;
@@ -20,8 +20,8 @@ pub async fn process(
     conn: &DatabaseConnection,
     http: &reqwest::Client,
     info: &TerminalInfo,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
     transfer: &Transfer,
     limit: u64,
 ) -> AppResult<()> {
@@ -69,10 +69,10 @@ async fn apply(
     conn: &DatabaseConnection,
     http: &reqwest::Client,
     info: &TerminalInfo,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
     transfer: &Transfer,
-    log: &log_file::Model,
+    log: &nas_log_file::Model,
 ) -> AppResult<()> {
     let root = paths::native_root(&folder.local_path);
     let operation = if log.opt == opt::NONE {
@@ -147,11 +147,11 @@ async fn download_doc(
     conn: &DatabaseConnection,
     http: &reqwest::Client,
     info: &TerminalInfo,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
     root: &Path,
     transfer: &Transfer,
-    log: &log_file::Model,
+    log: &nas_log_file::Model,
 ) -> AppResult<()> {
     let target = paths::to_native(root, &log.path);
 
@@ -223,7 +223,7 @@ async fn download_doc(
 }
 
 /// 本地存在同名文件时，按冲突策略决定处理方式。
-async fn decide(css_mode: i32, target: &Path, log: &log_file::Model) -> Decision {
+async fn decide(css_mode: i32, target: &Path, log: &nas_log_file::Model) -> Decision {
     match css_mode {
         // 本地优先：保留本地文件，不做后续下载处理。
         css::LOCAL_FIRST => Decision::KeepLocal,
@@ -235,7 +235,7 @@ async fn decide(css_mode: i32, target: &Path, log: &log_file::Model) -> Decision
 }
 
 /// 智能判断：本地更旧则覆盖，更新时间相同则比对摘要，本地更新则冲突重命名。
-async fn decide_smart(target: &Path, log: &log_file::Model) -> Decision {
+async fn decide_smart(target: &Path, log: &nas_log_file::Model) -> Decision {
     let remote_time = normalize_time(log.modify_time);
     if remote_time <= 0 {
         // 增量日志不带文件修改时间，改用摘要判断，避免把本地文件误判为更新。
@@ -273,7 +273,7 @@ async fn decide_smart(target: &Path, log: &log_file::Model) -> Decision {
 }
 
 /// 本地文件摘要是否与日志一致。
-async fn hash_matches(target: &Path, log: &log_file::Model) -> bool {
+async fn hash_matches(target: &Path, log: &nas_log_file::Model) -> bool {
     let Some(remote_hash) = log.hash.as_deref().filter(|hash| !hash.is_empty()) else {
         return false;
     };
@@ -284,7 +284,7 @@ async fn hash_matches(target: &Path, log: &log_file::Model) -> bool {
 }
 
 /// 索引中的修改时间：远端缺失（增量日志为 0）时取文件实际修改时间。
-fn effective_modify_time(log: &log_file::Model, target: &Path) -> i64 {
+fn effective_modify_time(log: &nas_log_file::Model, target: &Path) -> i64 {
     let remote_time = normalize_time(log.modify_time);
     if remote_time > 0 {
         return remote_time;
@@ -327,7 +327,7 @@ enum Decision {
 }
 
 /// 日志路径是否指向 `.nas` 目录。
-fn is_nas_log(log: &log_file::Model) -> bool {
+fn is_nas_log(log: &nas_log_file::Model) -> bool {
     paths::is_nas_text(&log.path)
         || log.src.as_deref().map(paths::is_nas_text).unwrap_or(false)
 }
@@ -335,8 +335,8 @@ fn is_nas_log(log: &log_file::Model) -> bool {
 /// 下载方向的删除：不访问网络，直接按目录策略物理删除或移入回收目录。
 async fn delete_local(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
-    log: &log_file::Model,
+    folder: &nas_cfg_folder::Model,
+    log: &nas_log_file::Model,
 ) -> AppResult<()> {
     let root = paths::native_root(&folder.local_path);
     let target = paths::to_native(&root, &log.path);
@@ -350,7 +350,7 @@ async fn delete_local(
 
 async fn delete_doc(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
+    folder: &nas_cfg_folder::Model,
     _root: &Path,
     target: &Path,
     path: &str,
@@ -386,7 +386,7 @@ async fn delete_doc(
 
 async fn delete_dir(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
+    folder: &nas_cfg_folder::Model,
     root: &Path,
     target: &Path,
     path: &str,
@@ -461,8 +461,8 @@ async fn move_path(source: &Path, target: &Path) -> AppResult<()> {
 
 async fn upsert_dir(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
     path: &str,
 ) -> AppResult<()> {
     if db::find_res_by_path(conn, folder.id, path).await?.is_some() {
@@ -494,9 +494,9 @@ async fn upsert_dir(
 
 async fn upsert_doc(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
-    log: &log_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
+    log: &nas_log_file::Model,
     target: &Path,
 ) -> AppResult<()> {
     let parent_id = ensure_parent(conn, folder, root_res, &log.path).await?;
@@ -535,8 +535,8 @@ async fn upsert_doc(
 
 async fn ensure_parent(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
     path: &str,
 ) -> AppResult<i64> {
     let mut parent = root_res.id;
@@ -589,7 +589,7 @@ async fn ensure_parent(
 }
 
 /// 上传方向是否可用（供调度器判断）。
-pub fn can_upload(folder: &folder_map::Model) -> bool {
+pub fn can_upload(folder: &nas_cfg_folder::Model) -> bool {
     allows_upload(folder.sync)
 }
 

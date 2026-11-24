@@ -1,6 +1,6 @@
 use sea_orm::{ActiveModelTrait, DatabaseConnection, DbErr, EntityTrait, Set};
 
-use super::entities::entity::{ActiveModel, Entity};
+use super::entities::scm_config::{ActiveModel, Entity};
 use super::now_millis;
 
 // =================== Key-Value Operations ===================

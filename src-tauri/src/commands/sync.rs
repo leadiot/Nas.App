@@ -56,8 +56,8 @@ fn encode_json_list<T: Serialize>(items: &[T]) -> Option<String> {
     }
 }
 
-impl From<crate::db::folder_map::Model> for SyncFolder {
-    fn from(model: crate::db::folder_map::Model) -> Self {
+impl From<crate::db::nas_cfg_folder::Model> for SyncFolder {
+    fn from(model: crate::db::nas_cfg_folder::Model) -> Self {
         SyncFolder {
             id: model.id.to_string(),
             name: model.name,

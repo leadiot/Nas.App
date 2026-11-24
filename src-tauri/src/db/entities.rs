@@ -1,6 +1,6 @@
 // =================== Entity Definition ===================
 
-pub mod entity {
+pub mod scm_config {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
@@ -21,7 +21,7 @@ pub mod entity {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod folder {
+pub mod nas_cfg_config {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
@@ -41,7 +41,7 @@ pub mod folder {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod folder_map {
+pub mod nas_cfg_folder {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
@@ -104,7 +104,7 @@ pub mod folder_map {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod log_file {
+pub mod nas_log_file {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
@@ -152,7 +152,7 @@ pub mod log_file {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod res_file {
+pub mod nas_res_file {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
@@ -197,7 +197,7 @@ pub mod res_file {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod note {
+pub mod nas_app_notes {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
@@ -247,7 +247,7 @@ pub mod note {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod gtd_header {
+pub mod nas_gtd_header {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
@@ -302,7 +302,7 @@ pub mod gtd_header {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod gtd_detail {
+pub mod nas_gtd_detail {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 

@@ -1,4 +1,4 @@
-use crate::db::{self, folder_map};
+use crate::db::{self, nas_cfg_folder};
 use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
 use crate::sync::filter::Filter;
@@ -526,7 +526,7 @@ fn require_info(data_dir: &std::path::Path) -> AppResult<TerminalInfo> {
         .ok_or_else(|| AppError::Unauthorized("尚未绑定设备".to_string()))
 }
 
-fn is_due(folder: &folder_map::Model, now: i64) -> bool {
+fn is_due(folder: &nas_cfg_folder::Model, now: i64) -> bool {
     match folder.feq {
         feq::INTERVAL | feq::AT => folder.next_time <= now,
         feq::MANUAL => false,
@@ -534,7 +534,7 @@ fn is_due(folder: &folder_map::Model, now: i64) -> bool {
     }
 }
 
-fn next_time(folder: &folder_map::Model, now: i64) -> i64 {
+fn next_time(folder: &nas_cfg_folder::Model, now: i64) -> i64 {
     match folder.feq {
         feq::INTERVAL | feq::AT => {
             // 时间统一使用毫秒，单位换算结果需再乘 1000。

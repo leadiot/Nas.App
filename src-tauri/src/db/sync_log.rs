@@ -6,7 +6,7 @@ use crate::sync::model::{
     file_type, handle, kind, result, row_status, scan, DEFAULT_VER, MAX_RETRY, NORMAL_ID, VIRTUAL_TAG,
 };
 
-use super::entities::{folder_map, log_file, res_file};
+use super::entities::{nas_cfg_folder, nas_log_file, nas_res_file};
 use super::{next_id, now_millis};
 
 // =================== Sync Log ===================
@@ -27,28 +27,28 @@ pub async fn list_sync_logs(
     filter: &LogFilter,
     page: u32,
     limit: u32,
-) -> Result<(Vec<log_file::Model>, u64), DbErr> {
-    let mut query = log_file::Entity::find();
+) -> Result<(Vec<nas_log_file::Model>, u64), DbErr> {
+    let mut query = nas_log_file::Entity::find();
 
     if let Some(folder_id) = filter.folder_id {
-        query = query.filter(log_file::Column::FolderId.eq(folder_id));
+        query = query.filter(nas_log_file::Column::FolderId.eq(folder_id));
     }
     if let Some(dir) = filter.dir {
-        query = query.filter(log_file::Column::Dir.eq(dir));
+        query = query.filter(nas_log_file::Column::Dir.eq(dir));
     }
     if let Some(opt) = filter.opt {
-        query = query.filter(log_file::Column::Opt.eq(opt));
+        query = query.filter(nas_log_file::Column::Opt.eq(opt));
     }
     if let Some(handle) = filter.handle {
-        query = query.filter(log_file::Column::Handle.eq(handle));
+        query = query.filter(nas_log_file::Column::Handle.eq(handle));
     }
     if let Some(result) = filter.result {
-        query = query.filter(log_file::Column::Result.eq(result));
+        query = query.filter(nas_log_file::Column::Result.eq(result));
     }
     if let Some(keyword) = &filter.keyword {
         let keyword = keyword.trim();
         if !keyword.is_empty() {
-            query = query.filter(log_file::Column::Name.contains(keyword));
+            query = query.filter(nas_log_file::Column::Name.contains(keyword));
         }
     }
 
@@ -56,7 +56,7 @@ pub async fn list_sync_logs(
     let page = page.max(1);
     let limit = limit.clamp(1, 200);
     let items = query
-        .order_by_desc(log_file::Column::Id)
+        .order_by_desc(nas_log_file::Column::Id)
         .offset(((page - 1) as u64) * (limit as u64))
         .limit(limit as u64)
         .all(conn)
@@ -70,8 +70,8 @@ pub async fn delete_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<
         return Ok(0);
     }
 
-    let result = log_file::Entity::delete_many()
-        .filter(log_file::Column::Id.is_in(ids.to_vec()))
+    let result = nas_log_file::Entity::delete_many()
+        .filter(nas_log_file::Column::Id.is_in(ids.to_vec()))
         .exec(conn)
         .await?;
 
@@ -83,12 +83,12 @@ pub async fn clear_sync_logs(
     conn: &DatabaseConnection,
     keep_days: Option<i32>,
 ) -> Result<u64, DbErr> {
-    let mut query = log_file::Entity::delete_many();
+    let mut query = nas_log_file::Entity::delete_many();
 
     if let Some(days) = keep_days {
         let days = days.clamp(1, 3650) as i64;
         let before = now_millis() - days * 86_400_000;
-        query = query.filter(log_file::Column::CreateTime.lt(before));
+        query = query.filter(nas_log_file::Column::CreateTime.lt(before));
     }
 
     let result = query.exec(conn).await?;
@@ -102,11 +102,11 @@ pub async fn retry_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<u
     let time = now_millis();
 
     for id in ids {
-        let Some(existing) = log_file::Entity::find_by_id(*id).one(conn).await? else {
+        let Some(existing) = nas_log_file::Entity::find_by_id(*id).one(conn).await? else {
             continue;
         };
 
-        let mut model: log_file::ActiveModel = existing.into();
+        let mut model: nas_log_file::ActiveModel = existing.into();
         model.handle = Set(handle::PENDING);
         model.result = Set(result::NONE);
         model.retry_qty = Set(0);
@@ -128,20 +128,20 @@ pub fn now() -> i64 {
 pub async fn get_sync_folder(
     conn: &DatabaseConnection,
     id: i64,
-) -> Result<Option<folder_map::Model>, DbErr> {
-    folder_map::Entity::find_by_id(id).one(conn).await
+) -> Result<Option<nas_cfg_folder::Model>, DbErr> {
+    nas_cfg_folder::Entity::find_by_id(id).one(conn).await
 }
 
 /// 查询目录配置的虚拟根目录记录（path = nas:/）。
 pub async fn get_root_res(
     conn: &DatabaseConnection,
     folder_id: i64,
-) -> Result<Option<res_file::Model>, DbErr> {
-    res_file::Entity::find()
-        .filter(res_file::Column::FolderId.eq(folder_id))
-        .filter(res_file::Column::Path.eq(VIRTUAL_TAG))
-        .filter(res_file::Column::FileType.eq(file_type::DIR))
-        .filter(res_file::Column::RowStatus.ne(row_status::DELETED))
+) -> Result<Option<nas_res_file::Model>, DbErr> {
+    nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::Path.eq(VIRTUAL_TAG))
+        .filter(nas_res_file::Column::FileType.eq(file_type::DIR))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .one(conn)
         .await
 }
@@ -152,17 +152,17 @@ pub async fn ensure_root_res(
     folder_id: i64,
     name: &str,
     nas_id: i64,
-) -> Result<res_file::Model, DbErr> {
+) -> Result<nas_res_file::Model, DbErr> {
     if let Some(model) = get_root_res(conn, folder_id).await? {
         if model.nas_id != nas_id && nas_id > 0 {
             set_res_nas_id(conn, model.id, nas_id).await?;
-            return Ok(res_file::Model { nas_id, ..model });
+            return Ok(nas_res_file::Model { nas_id, ..model });
         }
         return Ok(model);
     }
 
     let time = now_millis();
-    let model = res_file::ActiveModel {
+    let model = nas_res_file::ActiveModel {
         id: Set(next_id()),
         folder_id: Set(folder_id),
         dir_id: Set(NORMAL_ID),
@@ -199,13 +199,13 @@ pub async fn find_res_child(
     dir_id: i64,
     file_type: i32,
     name: &str,
-) -> Result<Option<res_file::Model>, DbErr> {
-    res_file::Entity::find()
-        .filter(res_file::Column::FolderId.eq(folder_id))
-        .filter(res_file::Column::DirId.eq(dir_id))
-        .filter(res_file::Column::FileType.eq(file_type))
-        .filter(res_file::Column::Name.eq(name))
-        .filter(res_file::Column::RowStatus.ne(row_status::DELETED))
+) -> Result<Option<nas_res_file::Model>, DbErr> {
+    nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::DirId.eq(dir_id))
+        .filter(nas_res_file::Column::FileType.eq(file_type))
+        .filter(nas_res_file::Column::Name.eq(name))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .one(conn)
         .await
 }
@@ -214,11 +214,11 @@ pub async fn find_res_by_path(
     conn: &DatabaseConnection,
     folder_id: i64,
     path: &str,
-) -> Result<Option<res_file::Model>, DbErr> {
-    res_file::Entity::find()
-        .filter(res_file::Column::FolderId.eq(folder_id))
-        .filter(res_file::Column::Path.eq(path))
-        .filter(res_file::Column::RowStatus.ne(row_status::DELETED))
+) -> Result<Option<nas_res_file::Model>, DbErr> {
+    nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::Path.eq(path))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .one(conn)
         .await
 }
@@ -227,13 +227,13 @@ pub async fn find_res_by_hash(
     conn: &DatabaseConnection,
     folder_id: i64,
     hash: &str,
-) -> Result<Option<res_file::Model>, DbErr> {
-    res_file::Entity::find()
-        .filter(res_file::Column::FolderId.eq(folder_id))
-        .filter(res_file::Column::FileType.eq(file_type::DOC))
-        .filter(res_file::Column::Hash.eq(hash))
-        .filter(res_file::Column::IsDelete.eq(0))
-        .filter(res_file::Column::RowStatus.ne(row_status::DELETED))
+) -> Result<Option<nas_res_file::Model>, DbErr> {
+    nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::FileType.eq(file_type::DOC))
+        .filter(nas_res_file::Column::Hash.eq(hash))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .one(conn)
         .await
 }
@@ -243,12 +243,12 @@ pub async fn list_res_children(
     folder_id: i64,
     dir_id: i64,
     file_type: i32,
-) -> Result<Vec<res_file::Model>, DbErr> {
-    res_file::Entity::find()
-        .filter(res_file::Column::FolderId.eq(folder_id))
-        .filter(res_file::Column::DirId.eq(dir_id))
-        .filter(res_file::Column::FileType.eq(file_type))
-        .filter(res_file::Column::RowStatus.ne(row_status::DELETED))
+) -> Result<Vec<nas_res_file::Model>, DbErr> {
+    nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::DirId.eq(dir_id))
+        .filter(nas_res_file::Column::FileType.eq(file_type))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .all(conn)
         .await
 }
@@ -256,10 +256,10 @@ pub async fn list_res_children(
 pub async fn list_res_all(
     conn: &DatabaseConnection,
     folder_id: i64,
-) -> Result<Vec<res_file::Model>, DbErr> {
-    res_file::Entity::find()
-        .filter(res_file::Column::FolderId.eq(folder_id))
-        .filter(res_file::Column::RowStatus.ne(row_status::DELETED))
+) -> Result<Vec<nas_res_file::Model>, DbErr> {
+    nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .all(conn)
         .await
 }
@@ -268,13 +268,13 @@ pub async fn list_res_by_scan(
     conn: &DatabaseConnection,
     folder_id: i64,
     scan: i32,
-) -> Result<Vec<res_file::Model>, DbErr> {
-    res_file::Entity::find()
-        .filter(res_file::Column::FolderId.eq(folder_id))
-        .filter(res_file::Column::Scan.eq(scan))
-        .filter(res_file::Column::IsDelete.eq(0))
-        .filter(res_file::Column::RowStatus.ne(row_status::DELETED))
-        .order_by_asc(res_file::Column::UpdateTime)
+) -> Result<Vec<nas_res_file::Model>, DbErr> {
+    nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::Scan.eq(scan))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
+        .order_by_asc(nas_res_file::Column::UpdateTime)
         .all(conn)
         .await
 }
@@ -297,9 +297,9 @@ pub struct NewResFile {
 pub async fn insert_res_file(
     conn: &DatabaseConnection,
     input: NewResFile,
-) -> Result<res_file::Model, DbErr> {
+) -> Result<nas_res_file::Model, DbErr> {
     let time = now_millis();
-    let model = res_file::ActiveModel {
+    let model = nas_res_file::ActiveModel {
         id: Set(next_id()),
         folder_id: Set(input.folder_id),
         dir_id: Set(input.dir_id),
@@ -335,7 +335,7 @@ pub async fn set_res_scan_one(
     id: i64,
     scan: i32,
 ) -> Result<(), DbErr> {
-    let model = res_file::ActiveModel {
+    let model = nas_res_file::ActiveModel {
         id: Set(id),
         scan: Set(scan),
         update_time: Set(now_millis()),
@@ -351,14 +351,14 @@ pub async fn reset_res_scan(
     folder_id: i64,
     scan: i32,
 ) -> Result<(), DbErr> {
-    res_file::Entity::update_many()
-        .col_expr(res_file::Column::Scan, sea_orm::sea_query::Expr::value(scan))
+    nas_res_file::Entity::update_many()
+        .col_expr(nas_res_file::Column::Scan, sea_orm::sea_query::Expr::value(scan))
         .col_expr(
-            res_file::Column::UpdateTime,
+            nas_res_file::Column::UpdateTime,
             sea_orm::sea_query::Expr::value(now_millis()),
         )
-        .filter(res_file::Column::FolderId.eq(folder_id))
-        .filter(res_file::Column::RowStatus.ne(row_status::DELETED))
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .exec(conn)
         .await?;
 
@@ -367,16 +367,16 @@ pub async fn reset_res_scan(
 
 /// 扫描结束后，仍为 Todo 的记录视为本地已删除。
 pub async fn todo_to_delete(conn: &DatabaseConnection, folder_id: i64) -> Result<u64, DbErr> {
-    let result = res_file::Entity::update_many()
-        .col_expr(res_file::Column::Scan, sea_orm::sea_query::Expr::value(scan::DELETE))
+    let result = nas_res_file::Entity::update_many()
+        .col_expr(nas_res_file::Column::Scan, sea_orm::sea_query::Expr::value(scan::DELETE))
         .col_expr(
-            res_file::Column::UpdateTime,
+            nas_res_file::Column::UpdateTime,
             sea_orm::sea_query::Expr::value(now_millis()),
         )
-        .filter(res_file::Column::FolderId.eq(folder_id))
-        .filter(res_file::Column::Scan.eq(scan::TODO))
-        .filter(res_file::Column::DirId.ne(NORMAL_ID))
-        .filter(res_file::Column::RowStatus.ne(row_status::DELETED))
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::Scan.eq(scan::TODO))
+        .filter(nas_res_file::Column::DirId.ne(NORMAL_ID))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .exec(conn)
         .await?;
 
@@ -390,7 +390,7 @@ pub async fn set_res_meta(
     modify_time: i64,
     scan: i32,
 ) -> Result<(), DbErr> {
-    let model = res_file::ActiveModel {
+    let model = nas_res_file::ActiveModel {
         id: Set(id),
         size: Set(size),
         modify_time: Set(modify_time),
@@ -408,7 +408,7 @@ pub async fn set_res_hash(
     id: i64,
     hash: &str,
 ) -> Result<(), DbErr> {
-    let model = res_file::ActiveModel {
+    let model = nas_res_file::ActiveModel {
         id: Set(id),
         hash: Set(Some(hash.to_string())),
         update_time: Set(now_millis()),
@@ -424,7 +424,7 @@ pub async fn set_res_nas_id(
     id: i64,
     nas_id: i64,
 ) -> Result<(), DbErr> {
-    let model = res_file::ActiveModel {
+    let model = nas_res_file::ActiveModel {
         id: Set(id),
         nas_id: Set(nas_id),
         update_time: Set(now_millis()),
@@ -442,7 +442,7 @@ pub async fn set_res_parent(
     name: &str,
     path: &str,
 ) -> Result<(), DbErr> {
-    let model = res_file::ActiveModel {
+    let model = nas_res_file::ActiveModel {
         id: Set(id),
         dir_id: Set(parent_id),
         name: Set(name.to_string()),
@@ -462,7 +462,7 @@ pub async fn set_res_deleted(
     id: i64,
     deleted: bool,
 ) -> Result<(), DbErr> {
-    let model = res_file::ActiveModel {
+    let model = nas_res_file::ActiveModel {
         id: Set(id),
         is_delete: Set(if deleted { 1 } else { 0 }),
         s_delete: Set(if deleted { 1 } else { 0 }),
@@ -476,7 +476,7 @@ pub async fn set_res_deleted(
 }
 
 pub async fn delete_res(conn: &DatabaseConnection, id: i64) -> Result<(), DbErr> {
-    res_file::Entity::delete_by_id(id).exec(conn).await?;
+    nas_res_file::Entity::delete_by_id(id).exec(conn).await?;
 
     Ok(())
 }
@@ -503,9 +503,9 @@ pub struct NewLogFile {
 pub async fn insert_log_file(
     conn: &DatabaseConnection,
     input: NewLogFile,
-) -> Result<log_file::Model, DbErr> {
+) -> Result<nas_log_file::Model, DbErr> {
     let time = now_millis();
-    let model = log_file::ActiveModel {
+    let model = nas_log_file::ActiveModel {
         id: Set(next_id()),
         folder_id: Set(input.folder_id),
         dir_id: Set(input.dir_id),
@@ -541,12 +541,12 @@ pub async fn has_pending_log(
     res_id: i64,
     opt: i32,
 ) -> Result<bool, DbErr> {
-    let count = log_file::Entity::find()
-        .filter(log_file::Column::FolderId.eq(folder_id))
-        .filter(log_file::Column::Dir.eq(dir))
-        .filter(log_file::Column::ResId.eq(res_id))
-        .filter(log_file::Column::Opt.eq(opt))
-        .filter(log_file::Column::Handle.ne(handle::DONE))
+    let count = nas_log_file::Entity::find()
+        .filter(nas_log_file::Column::FolderId.eq(folder_id))
+        .filter(nas_log_file::Column::Dir.eq(dir))
+        .filter(nas_log_file::Column::ResId.eq(res_id))
+        .filter(nas_log_file::Column::Opt.eq(opt))
+        .filter(nas_log_file::Column::Handle.ne(handle::DONE))
         .count(conn)
         .await?;
 
@@ -558,12 +558,12 @@ pub async fn pending_logs(
     folder_id: i64,
     dir: i32,
     limit: u64,
-) -> Result<Vec<log_file::Model>, DbErr> {
-    log_file::Entity::find()
-        .filter(log_file::Column::FolderId.eq(folder_id))
-        .filter(log_file::Column::Dir.eq(dir))
-        .filter(log_file::Column::Handle.ne(handle::DONE))
-        .order_by_asc(log_file::Column::Id)
+) -> Result<Vec<nas_log_file::Model>, DbErr> {
+    nas_log_file::Entity::find()
+        .filter(nas_log_file::Column::FolderId.eq(folder_id))
+        .filter(nas_log_file::Column::Dir.eq(dir))
+        .filter(nas_log_file::Column::Handle.ne(handle::DONE))
+        .order_by_asc(nas_log_file::Column::Id)
         .limit(limit.clamp(1, 200))
         .all(conn)
         .await
@@ -574,16 +574,16 @@ pub async fn folder_pending_count(
     folder_id: i64,
     dir: i32,
 ) -> Result<u64, DbErr> {
-    log_file::Entity::find()
-        .filter(log_file::Column::FolderId.eq(folder_id))
-        .filter(log_file::Column::Dir.eq(dir))
-        .filter(log_file::Column::Handle.ne(handle::DONE))
+    nas_log_file::Entity::find()
+        .filter(nas_log_file::Column::FolderId.eq(folder_id))
+        .filter(nas_log_file::Column::Dir.eq(dir))
+        .filter(nas_log_file::Column::Handle.ne(handle::DONE))
         .count(conn)
         .await
 }
 
 pub async fn mark_log_doing(conn: &DatabaseConnection, id: i64) -> Result<(), DbErr> {
-    let model = log_file::ActiveModel {
+    let model = nas_log_file::ActiveModel {
         id: Set(id),
         handle: Set(handle::RUNNING),
         update_time: Set(now_millis()),
@@ -595,7 +595,7 @@ pub async fn mark_log_doing(conn: &DatabaseConnection, id: i64) -> Result<(), Db
 }
 
 pub async fn success_log_file(conn: &DatabaseConnection, id: i64) -> Result<(), DbErr> {
-    let model = log_file::ActiveModel {
+    let model = nas_log_file::ActiveModel {
         id: Set(id),
         handle: Set(handle::DONE),
         result: Set(result::SUCCESS),
@@ -614,7 +614,7 @@ pub async fn complete_log_file(
     id: i64,
     message: &str,
 ) -> Result<(), DbErr> {
-    let model = log_file::ActiveModel {
+    let model = nas_log_file::ActiveModel {
         id: Set(id),
         handle: Set(handle::DONE),
         result: Set(result::SUCCESS),
@@ -634,7 +634,7 @@ pub async fn failure_log_file(
     tag: &str,
     message: &str,
 ) -> Result<(), DbErr> {
-    let Some(existing) = log_file::Entity::find_by_id(id).one(conn).await? else {
+    let Some(existing) = nas_log_file::Entity::find_by_id(id).one(conn).await? else {
         return Ok(());
     };
 
@@ -646,7 +646,7 @@ pub async fn failure_log_file(
         format!("【{tag}】{message}（第{retry}次重试）")
     };
 
-    let mut model: log_file::ActiveModel = existing.into();
+    let mut model: nas_log_file::ActiveModel = existing.into();
     model.retry_qty = Set(retry);
     model.handle = Set(if final_failure {
         handle::DONE
@@ -702,7 +702,7 @@ mod log_tests {
             .await
             .expect("complete log");
 
-        let saved = log_file::Entity::find_by_id(log.id)
+        let saved = nas_log_file::Entity::find_by_id(log.id)
             .one(&conn)
             .await
             .expect("query log")

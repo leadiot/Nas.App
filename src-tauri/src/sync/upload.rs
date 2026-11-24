@@ -1,5 +1,5 @@
 use crate::api;
-use crate::db::{self, folder_map, log_file, res_file};
+use crate::db::{self, nas_cfg_folder, nas_log_file, nas_res_file};
 use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
 use crate::sync::logger;
@@ -14,7 +14,7 @@ use std::path::Path;
 const TAG: &str = "上传";
 
 /// 日志来源路径转远端路径：虚拟路径直接转换，兼容早期记录的本地绝对路径。
-fn remote_src(folder: &folder_map::Model, src: Option<&str>) -> String {
+fn remote_src(folder: &nas_cfg_folder::Model, src: Option<&str>) -> String {
     let Some(src) = src.map(str::trim).filter(|text| !text.is_empty()) else {
         return String::new();
     };
@@ -37,8 +37,8 @@ pub async fn process(
     conn: &DatabaseConnection,
     http: &reqwest::Client,
     info: &TerminalInfo,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
     transfer: &Transfer,
     limit: u64,
 ) -> AppResult<()> {
@@ -85,10 +85,10 @@ async fn apply(
     conn: &DatabaseConnection,
     http: &reqwest::Client,
     info: &TerminalInfo,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
     transfer: &Transfer,
-    log: &log_file::Model,
+    log: &nas_log_file::Model,
 ) -> AppResult<()> {
     let record = get_record(conn, log).await?;
     let nas_id = record.as_ref().map(|model| model.nas_id).unwrap_or(0);
@@ -303,7 +303,7 @@ async fn apply(
 }
 
 /// 日志中的 hash 是否仍对应当前文件：大小与修改时间都未变化。
-fn log_hash_valid(log: &log_file::Model, size: i64, modify_time: i64) -> bool {
+fn log_hash_valid(log: &nas_log_file::Model, size: i64, modify_time: i64) -> bool {
     log.size == size && normalize_time(log.modify_time) == modify_time
 }
 
@@ -315,7 +315,7 @@ async fn reuse_by_hash(
     folder_id: i64,
     nas_id: i64,
     parent_nas: i64,
-    log: &log_file::Model,
+    log: &nas_log_file::Model,
     hash: &str,
     size: i64,
     operation: i32,
@@ -341,10 +341,10 @@ async fn reuse_by_hash(
 
 async fn get_record(
     conn: &DatabaseConnection,
-    log: &log_file::Model,
-) -> AppResult<Option<res_file::Model>> {
+    log: &nas_log_file::Model,
+) -> AppResult<Option<nas_res_file::Model>> {
     if log.res_id > 0 {
-        if let Some(model) = res_file::Entity::find_by_id(log.res_id).one(conn).await? {
+        if let Some(model) = nas_res_file::Entity::find_by_id(log.res_id).one(conn).await? {
             return Ok(Some(model));
         }
     }
@@ -354,12 +354,12 @@ async fn get_record(
 
 async fn parent_nas(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
     dir_id: i64,
 ) -> AppResult<i64> {
     if dir_id > NORMAL_ID {
-        if let Some(parent) = res_file::Entity::find_by_id(dir_id).one(conn).await? {
+        if let Some(parent) = nas_res_file::Entity::find_by_id(dir_id).one(conn).await? {
             if parent.nas_id > 0 {
                 return Ok(parent.nas_id);
             }

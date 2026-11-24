@@ -4,7 +4,7 @@ use sea_orm::{
 };
 use crate::sync::model::{note_handle, result, row_delete, row_status};
 
-use super::entities::note;
+use super::entities::nas_app_notes;
 use super::{next_id, now_millis};
 
 // =================== Notes ===================
@@ -90,35 +90,35 @@ fn note_title(value: &str) -> String {
 pub async fn list_notes(
     conn: &DatabaseConnection,
     keyword: Option<&str>,
-) -> Result<Vec<note::Model>, DbErr> {
-    let mut query = note::Entity::find()
-        .filter(note::Column::RowStatus.ne(row_status::DELETED))
-        .filter(note::Column::RowDelete.ne(row_delete::YES))
-        .order_by_desc(note::Column::Pinned)
-        .order_by_desc(note::Column::DateModified);
+) -> Result<Vec<nas_app_notes::Model>, DbErr> {
+    let mut query = nas_app_notes::Entity::find()
+        .filter(nas_app_notes::Column::RowStatus.ne(row_status::DELETED))
+        .filter(nas_app_notes::Column::RowDelete.ne(row_delete::YES))
+        .order_by_desc(nas_app_notes::Column::Pinned)
+        .order_by_desc(nas_app_notes::Column::DateModified);
 
     if let Some(keyword) = keyword.map(str::trim).filter(|text| !text.is_empty()) {
         let pattern = format!("%{keyword}%");
         query = query.filter(
             Condition::any()
-                .add(note::Column::Title.like(pattern.clone()))
-                .add(note::Column::Preview.like(pattern.clone()))
-                .add(note::Column::Content.like(pattern)),
+                .add(nas_app_notes::Column::Title.like(pattern.clone()))
+                .add(nas_app_notes::Column::Preview.like(pattern.clone()))
+                .add(nas_app_notes::Column::Content.like(pattern)),
         );
     }
 
     query.all(conn).await
 }
 
-pub async fn get_note(conn: &DatabaseConnection, id: i64) -> Result<Option<note::Model>, DbErr> {
-    note::Entity::find_by_id(id).one(conn).await
+pub async fn get_note(conn: &DatabaseConnection, id: i64) -> Result<Option<nas_app_notes::Model>, DbErr> {
+    nas_app_notes::Entity::find_by_id(id).one(conn).await
 }
 
 /// 新增或更新便签；更新后重置为待同步状态。
 pub async fn save_note(
     conn: &DatabaseConnection,
     input: NoteInput,
-) -> Result<note::Model, DbErr> {
+) -> Result<nas_app_notes::Model, DbErr> {
     let title = note_title(&input.title);
     let preview = note_preview(&input.content);
     let folder = note_folder(input.folder.as_deref());
@@ -127,8 +127,8 @@ pub async fn save_note(
     let time = now_millis();
 
     if let Some(id) = input.id {
-        if let Some(existing) = note::Entity::find_by_id(id).one(conn).await? {
-            let mut model: note::ActiveModel = existing.into();
+        if let Some(existing) = nas_app_notes::Entity::find_by_id(id).one(conn).await? {
+            let mut model: nas_app_notes::ActiveModel = existing.into();
             model.title = Set(title);
             model.content = Set(Some(input.content));
             model.preview = Set(preview);
@@ -154,7 +154,7 @@ pub async fn save_note(
         }
     }
 
-    note::ActiveModel {
+    nas_app_notes::ActiveModel {
         id: Set(next_id()),
         res_id: Set(res_id),
         client: Set(crate::platform::client_type()),
@@ -191,17 +191,17 @@ pub async fn delete_notes(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64,
     let mut affected = 0u64;
 
     for id in ids {
-        let Some(existing) = note::Entity::find_by_id(*id).one(conn).await? else {
+        let Some(existing) = nas_app_notes::Entity::find_by_id(*id).one(conn).await? else {
             continue;
         };
 
         if existing.nas_id == 0 {
-            affected += note::Entity::delete_by_id(*id).exec(conn).await?.rows_affected;
+            affected += nas_app_notes::Entity::delete_by_id(*id).exec(conn).await?.rows_affected;
             continue;
         }
 
         let time = now_millis();
-        let mut model: note::ActiveModel = existing.into();
+        let mut model: nas_app_notes::ActiveModel = existing.into();
         model.row_delete = Set(row_delete::YES);
         model.sync_handle = Set(note_handle::TODO);
         model.sync_result = Set(result::NONE);
@@ -216,11 +216,11 @@ pub async fn delete_notes(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64,
 }
 
 /// 需要上传的便签（含逻辑删除的记录）。
-pub async fn list_notes_todo(conn: &DatabaseConnection) -> Result<Vec<note::Model>, DbErr> {
-    note::Entity::find()
-        .filter(note::Column::SyncHandle.eq(note_handle::TODO))
-        .filter(note::Column::RowStatus.ne(row_status::DELETED))
-        .order_by_asc(note::Column::UpdateTime)
+pub async fn list_notes_todo(conn: &DatabaseConnection) -> Result<Vec<nas_app_notes::Model>, DbErr> {
+    nas_app_notes::Entity::find()
+        .filter(nas_app_notes::Column::SyncHandle.eq(note_handle::TODO))
+        .filter(nas_app_notes::Column::RowStatus.ne(row_status::DELETED))
+        .order_by_asc(nas_app_notes::Column::UpdateTime)
         .all(conn)
         .await
 }
@@ -230,11 +230,11 @@ pub async fn mark_note_sync_failure(
     id: i64,
     message: &str,
 ) -> Result<(), DbErr> {
-    let Some(existing) = note::Entity::find_by_id(id).one(conn).await? else {
+    let Some(existing) = nas_app_notes::Entity::find_by_id(id).one(conn).await? else {
         return Ok(());
     };
 
-    let mut model: note::ActiveModel = existing.into();
+    let mut model: nas_app_notes::ActiveModel = existing.into();
     model.sync_result = Set(result::FAILURE);
     model.sync_message = Set(message.to_string());
     model.update(conn).await?;
@@ -249,11 +249,11 @@ pub async fn mark_note_sync_done(
     sync_time: i64,
     message: &str,
 ) -> Result<(), DbErr> {
-    let Some(existing) = note::Entity::find_by_id(id).one(conn).await? else {
+    let Some(existing) = nas_app_notes::Entity::find_by_id(id).one(conn).await? else {
         return Ok(());
     };
 
-    let mut model: note::ActiveModel = existing.into();
+    let mut model: nas_app_notes::ActiveModel = existing.into();
     model.nas_id = Set(nas_id);
     model.sync_time = Set(sync_time);
     model.sync_handle = Set(note_handle::DONE);
@@ -276,13 +276,13 @@ pub async fn apply_remote_note(
     let source = note_source(Some(&remote.source));
     let now = now_millis();
 
-    let existing = note::Entity::find()
-        .filter(note::Column::NasId.eq(remote.nas_id))
+    let existing = nas_app_notes::Entity::find()
+        .filter(nas_app_notes::Column::NasId.eq(remote.nas_id))
         .one(conn)
         .await?;
 
     let Some(local) = existing else {
-        note::ActiveModel {
+        nas_app_notes::ActiveModel {
             id: Set(next_id()),
             res_id: Set(remote.res_id.clone()),
             client: Set(remote.client),
@@ -326,7 +326,7 @@ pub async fn apply_remote_note(
         return Ok(false);
     }
 
-    let mut model: note::ActiveModel = local.into();
+    let mut model: nas_app_notes::ActiveModel = local.into();
     model.client = Set(remote.client);
     model.types = Set(remote.types);
     model.title = Set(title);

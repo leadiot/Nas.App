@@ -1,5 +1,5 @@
 use crate::api;
-use crate::db::{self, folder_map, res_file};
+use crate::db::{self, nas_cfg_folder, nas_res_file};
 use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
 use crate::sync::filter::{self, Filter};
@@ -23,7 +23,7 @@ pub async fn resolve_root(
     conn: &DatabaseConnection,
     http: &reqwest::Client,
     info: &TerminalInfo,
-    folder: &mut folder_map::Model,
+    folder: &mut nas_cfg_folder::Model,
 ) -> AppResult<i64> {
     if folder.res_id > 0 {
         return Ok(folder.res_id);
@@ -59,8 +59,8 @@ pub async fn full_scan(
     conn: &DatabaseConnection,
     http: &reqwest::Client,
     info: &TerminalInfo,
-    folder: &folder_map::Model,
-    root: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root: &nas_res_file::Model,
     filter: &Filter,
 ) -> AppResult<()> {
     if root.nas_id <= 0 {
@@ -218,8 +218,8 @@ fn item_name(item: &api::SyncEntry) -> String {
 }
 
 fn item_path(
-    folder: &folder_map::Model,
-    parent: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    parent: &nas_res_file::Model,
     item: &api::SyncEntry,
     name: &str,
 ) -> String {
@@ -234,14 +234,14 @@ fn item_path(
 #[allow(clippy::too_many_arguments)]
 async fn upsert(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
-    parent: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    parent: &nas_res_file::Model,
     item: &api::SyncEntry,
     kind_type: i32,
     kind: i32,
     filter: &Filter,
     path_map: &mut std::collections::HashMap<String, i64>,
-) -> AppResult<Option<res_file::Model>> {
+) -> AppResult<Option<nas_res_file::Model>> {
     let name = item_name(item);
     if name.is_empty() {
         return Ok(None);
@@ -346,8 +346,8 @@ fn relative_dir(path: &str) -> String {
 
 async fn enqueue_download(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
-    model: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    model: &nas_res_file::Model,
     operation: i32,
 ) -> AppResult<()> {
     if !allows_download(folder.sync) {
@@ -394,7 +394,7 @@ pub async fn poll_logs(
     conn: &DatabaseConnection,
     http: &reqwest::Client,
     info: &TerminalInfo,
-    folder: &folder_map::Model,
+    folder: &nas_cfg_folder::Model,
 ) -> AppResult<()> {
     if !allows_download(folder.sync) {
         return Ok(());

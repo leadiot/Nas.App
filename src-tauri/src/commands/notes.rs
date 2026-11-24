@@ -41,8 +41,8 @@ pub struct NoteItem {
     pub create_time: i64,
 }
 
-impl From<crate::db::note::Model> for NoteItem {
-    fn from(model: crate::db::note::Model) -> Self {
+impl From<crate::db::nas_app_notes::Model> for NoteItem {
+    fn from(model: crate::db::nas_app_notes::Model) -> Self {
         Self {
             id: model.id.to_string(),
             nas_id: model.nas_id.to_string(),

@@ -1,4 +1,4 @@
-use crate::db::{self, folder_map, res_file};
+use crate::db::{self, nas_cfg_folder, nas_res_file};
 use crate::error::{AppError, AppResult};
 use crate::sync::filter::{self, Filter};
 use crate::sync::logger;
@@ -168,8 +168,8 @@ fn modified(metadata: &std::fs::Metadata) -> i64 {
 /// 本地全量扫描：以 nas_res_file 为基线，标记新增/修改/删除，并生成上传日志。
 pub async fn full_scan(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
     filter: &Filter,
 ) -> AppResult<Snapshot> {
     let root = paths::native_root(&folder.local_path);
@@ -354,7 +354,7 @@ pub async fn full_scan(
 
 async fn enqueue_scanned(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
+    folder: &nas_cfg_folder::Model,
     root: &Path,
     state: i32,
     operation: i32,
@@ -407,8 +407,8 @@ async fn enqueue_scanned(
 /// 整树增量扫描：重新生成完整快照后比对差异。
 pub async fn incremental(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
     filter: &Filter,
     snapshot: &mut Snapshot,
     hints: &[(String, String)],
@@ -432,8 +432,8 @@ pub async fn incremental(
 /// 局部增量扫描：只重建事件涉及的目录子树，降低大目录持续写入时的扫描开销。
 pub async fn incremental_dirs(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
-    root_res: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    root_res: &nas_res_file::Model,
     filter: &Filter,
     snapshot: &mut Snapshot,
     dirs: &HashSet<String>,
@@ -585,9 +585,9 @@ fn subtree<'a>(snapshot: &'a Snapshot, dir: &str) -> Vec<(&'a String, &'a SnapEn
 #[allow(clippy::too_many_arguments)]
 async fn apply_diff(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
+    folder: &nas_cfg_folder::Model,
     root: &Path,
-    root_res: &res_file::Model,
+    root_res: &nas_res_file::Model,
     old: &Snapshot,
     next: &Snapshot,
     hints: &[(String, String)],
@@ -725,7 +725,7 @@ async fn apply_diff(
 
 async fn snapshot_ids(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
+    folder: &nas_cfg_folder::Model,
 ) -> AppResult<HashMap<String, i64>> {
     let mut map = HashMap::new();
     for model in db::list_res_all(conn, folder.id).await? {
@@ -737,7 +737,7 @@ async fn snapshot_ids(
 
 async fn apply_deleted(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
+    folder: &nas_cfg_folder::Model,
     root: &Path,
     path_map: &HashMap<String, i64>,
     path: &str,
@@ -760,10 +760,10 @@ async fn apply_deleted(
 
 async fn apply_created(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
+    folder: &nas_cfg_folder::Model,
     root: &Path,
     path_map: &mut HashMap<String, i64>,
-    root_res: &res_file::Model,
+    root_res: &nas_res_file::Model,
     path: &str,
     entry: SnapEntry,
 ) -> AppResult<()> {
@@ -835,7 +835,7 @@ async fn apply_created(
 
 async fn apply_rename(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
+    folder: &nas_cfg_folder::Model,
     path_map: &mut HashMap<String, i64>,
     old_path: &str,
     new_path: &str,
@@ -896,8 +896,8 @@ async fn apply_rename(
 
 async fn enqueue_one(
     conn: &DatabaseConnection,
-    folder: &folder_map::Model,
-    model: &res_file::Model,
+    folder: &nas_cfg_folder::Model,
+    model: &nas_res_file::Model,
     operation: i32,
     src: Option<String>,
 ) -> AppResult<()> {

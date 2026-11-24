@@ -1,4 +1,4 @@
-use crate::db::folder_map;
+use crate::db::nas_cfg_folder;
 use crate::sync::model::{boolean, kind};
 use crate::sync::paths::is_nas_path;
 use std::path::Path;
@@ -19,7 +19,7 @@ pub struct Filter {
 }
 
 impl Filter {
-    pub fn from_folder(folder: &folder_map::Model) -> Self {
+    pub fn from_folder(folder: &nas_cfg_folder::Model) -> Self {
         Self {
             include_all: folder.include_all == boolean::YES,
             include_cats: split_cats(folder.include_cats.as_deref()),

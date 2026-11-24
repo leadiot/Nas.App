@@ -4,13 +4,13 @@ use sea_orm::{
 };
 use crate::sync::model::{row_status, watch};
 
-use super::entities::{folder, folder_map};
+use super::entities::{nas_cfg_config, nas_cfg_folder};
 use super::{next_id, now_millis};
 
 // =================== Folder Mapping ===================
 
-pub async fn list_folders(conn: &DatabaseConnection) -> Result<Vec<folder::Model>, DbErr> {
-    folder::Entity::find().all(conn).await
+pub async fn list_folders(conn: &DatabaseConnection) -> Result<Vec<nas_cfg_config::Model>, DbErr> {
+    nas_cfg_config::Entity::find().all(conn).await
 }
 
 /// 用服务端初始化结果重建本地目录映射。
@@ -18,10 +18,10 @@ pub async fn replace_folders(
     conn: &DatabaseConnection,
     items: &[(String, String)],
 ) -> Result<(), DbErr> {
-    folder::Entity::delete_many().exec(conn).await?;
+    nas_cfg_config::Entity::delete_many().exec(conn).await?;
 
     for (key, value) in items {
-        folder::ActiveModel {
+        nas_cfg_config::ActiveModel {
             id: Set(next_id()),
             key: Set(key.clone()),
             value: Set(value.clone()),
@@ -38,10 +38,10 @@ pub async fn replace_folders(
 pub async fn list_sync_folders(
     conn: &DatabaseConnection,
     terminal_id: i64,
-) -> Result<Vec<folder_map::Model>, DbErr> {
-    let mut items = folder_map::Entity::find()
-        .filter(folder_map::Column::TerminalId.eq(terminal_id))
-        .filter(folder_map::Column::RowStatus.ne(row_status::DELETED))
+) -> Result<Vec<nas_cfg_folder::Model>, DbErr> {
+    let mut items = nas_cfg_folder::Entity::find()
+        .filter(nas_cfg_folder::Column::TerminalId.eq(terminal_id))
+        .filter(nas_cfg_folder::Column::RowStatus.ne(row_status::DELETED))
         .all(conn)
         .await?;
     items.sort_by_key(|item| item.id);
@@ -90,8 +90,8 @@ pub async fn save_sync_folder(
     let id = input.id;
 
     if let Some(id) = id {
-        if let Some(existing) = folder_map::Entity::find_by_id(id).one(conn).await? {
-            let mut model: folder_map::ActiveModel = existing.into();
+        if let Some(existing) = nas_cfg_folder::Entity::find_by_id(id).one(conn).await? {
+            let mut model: nas_cfg_folder::ActiveModel = existing.into();
             model.res_id = Set(input.res_id);
             model.name = Set(input.name.clone());
             model.local_path = Set(input.local_path.clone());
@@ -124,7 +124,7 @@ pub async fn save_sync_folder(
         }
     }
 
-    let model = folder_map::ActiveModel {
+    let model = nas_cfg_folder::ActiveModel {
         id: Set(id.unwrap_or_else(next_id)),
         terminal_id: Set(terminal_id),
         res_id: Set(input.res_id),
@@ -173,12 +173,12 @@ pub async fn set_sync_folder_enabled(
     id: i64,
     enabled: bool,
 ) -> Result<(), DbErr> {
-    let existing = folder_map::Entity::find_by_id(id)
+    let existing = nas_cfg_folder::Entity::find_by_id(id)
         .one(conn)
         .await?
         .ok_or_else(|| DbErr::RecordNotFound(format!("目录映射不存在: {id}")))?;
 
-    let mut model: folder_map::ActiveModel = existing.into();
+    let mut model: nas_cfg_folder::ActiveModel = existing.into();
     model.row_status = Set(if enabled {
         row_status::ENABLED
     } else {
@@ -191,7 +191,7 @@ pub async fn set_sync_folder_enabled(
 }
 
 pub async fn delete_sync_folder(conn: &DatabaseConnection, id: i64) -> Result<(), DbErr> {
-    folder_map::Entity::delete_by_id(id).exec(conn).await?;
+    nas_cfg_folder::Entity::delete_by_id(id).exec(conn).await?;
 
     Ok(())
 }
@@ -203,7 +203,7 @@ pub async fn set_folder_watch(
     id: i64,
     watch: i32,
 ) -> Result<(), DbErr> {
-    let model = folder_map::ActiveModel {
+    let model = nas_cfg_folder::ActiveModel {
         id: Set(id),
         watch: Set(watch),
         update_time: Set(now_millis()),
@@ -219,7 +219,7 @@ pub async fn set_folder_res_id(
     id: i64,
     res_id: i64,
 ) -> Result<(), DbErr> {
-    let model = folder_map::ActiveModel {
+    let model = nas_cfg_folder::ActiveModel {
         id: Set(id),
         res_id: Set(res_id),
         update_time: Set(now_millis()),
@@ -242,7 +242,7 @@ pub async fn adopt_sync_folder_ids(
     }
 
     // 服务端编号已在本地存在时，本地记录属于重复配置，直接删除。
-    if folder_map::Entity::find_by_id(server_id)
+    if nas_cfg_folder::Entity::find_by_id(server_id)
         .one(conn)
         .await?
         .is_some()
@@ -281,7 +281,7 @@ pub async fn set_folder_log_id(
     id: i64,
     log_id: i64,
 ) -> Result<(), DbErr> {
-    let model = folder_map::ActiveModel {
+    let model = nas_cfg_folder::ActiveModel {
         id: Set(id),
         log_id: Set(log_id),
         update_time: Set(now_millis()),
@@ -298,7 +298,7 @@ pub async fn set_folder_times(
     last_time: i64,
     next_time: i64,
 ) -> Result<(), DbErr> {
-    let model = folder_map::ActiveModel {
+    let model = nas_cfg_folder::ActiveModel {
         id: Set(id),
         last_time: Set(last_time),
         next_time: Set(next_time),
@@ -316,7 +316,7 @@ pub async fn set_folder_error(
     code: i32,
     message: Option<&str>,
 ) -> Result<(), DbErr> {
-    let model = folder_map::ActiveModel {
+    let model = nas_cfg_folder::ActiveModel {
         id: Set(id),
         error_code: Set(code),
         error_message: Set(message.map(|text| text.to_string())),
