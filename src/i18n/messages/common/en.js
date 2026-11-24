@@ -47,7 +47,7 @@ export default {
   "menu.local": "Local",
   "menu.devices": "Device Space",
   "menu.public": "Public Space",
-  "menu.private": "Private Space",
+  "menu.secret": "Private Space",
   "menu.trash": "Recycle Bin",
   "menu.folders": "Folder Settings",
   "menu.sync": "Sync Tasks",

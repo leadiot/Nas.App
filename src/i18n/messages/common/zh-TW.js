@@ -47,7 +47,7 @@ export default {
   "menu.local": "本機目錄",
   "menu.devices": "裝置空間",
   "menu.public": "公共空間",
-  "menu.private": "私密空間",
+  "menu.secret": "私密空間",
   "menu.trash": "回收筒",
   "menu.folders": "目錄管理",
   "menu.sync": "同步任務",

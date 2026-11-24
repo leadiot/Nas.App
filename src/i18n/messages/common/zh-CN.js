@@ -47,7 +47,7 @@ export default {
   "menu.local": "本地目录",
   "menu.devices": "设备空间",
   "menu.public": "公共空间",
-  "menu.private": "私密空间",
+  "menu.secret": "私密空间",
   "menu.trash": "回收站",
   "menu.folders": "目录管理",
   "menu.sync": "同步任务",
