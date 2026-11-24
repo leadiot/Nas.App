@@ -104,6 +104,12 @@ pub mod note_handle {
     pub const DONE: i32 = 3;
 }
 
+/// 待办同步状态，与旧版 ScmConstats 保持一致：1 待同步、3 已完成。
+pub mod gtd_sync {
+    pub const TODO: i32 = 1;
+    pub const DONE: i32 = 3;
+}
+
 /// 同步结果，见 ScmResultEnum。
 pub mod result {
     pub const NONE: i32 = 0;
@@ -183,20 +189,35 @@ pub mod remote_node {
     pub const PUBLIC: i32 = 7;
 }
 
-/// 待办任务状态，见 GtdStatusEnum。
-pub mod gtd_status {
-    pub const TODO: i32 = 0;
-    pub const DOING: i32 = 1;
-    pub const DONE: i32 = 2;
-    pub const CANCELED: i32 = 3;
+/// 待办任务状态，见 ScmGtdHandleEnum。
+pub mod gtd_handle {
+    pub const TODO: i32 = 1;
+    pub const DOING: i32 = 2;
+    pub const DONE: i32 = 3;
 }
 
-/// 待办任务优先级，见 GtdPriorityEnum。
+/// 待办任务优先级，见 ScmGtdPriorityEnum：1 最紧急，4 最不重要。
+#[allow(dead_code)]
 pub mod gtd_priority {
-    pub const LOW: i32 = 0;
-    pub const MEDIUM: i32 = 1;
-    pub const HIGH: i32 = 2;
-    pub const URGENT: i32 = 3;
+    pub const LEVEL_1: i32 = 1;
+    pub const LEVEL_2: i32 = 2;
+    pub const LEVEL_3: i32 = 3;
+    pub const LEVEL_4: i32 = 4;
+}
+
+/// 待办提醒，见 ScmGtdRemindEnum。
+pub mod gtd_remind {
+    pub const CLOSE: i32 = 1;
+    pub const OPEN: i32 = 2;
+}
+
+/// 待办通知方式，见 ScmGtdNoticeEnum。
+#[allow(dead_code)]
+pub mod gtd_notice {
+    pub const NONE: i32 = 0;
+    pub const SMS: i32 = 1;
+    pub const EMAIL: i32 = 2;
+    pub const ALERT: i32 = 3;
 }
 
 /// 文件分类，见 ScmFileKindEnum。

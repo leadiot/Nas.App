@@ -4,8 +4,9 @@ use sea_orm::{
     TransactionTrait,
 };
 use crate::sync::model::{
-    file_type, gtd_priority, gtd_status, handle, kind, legacy_handle, note_handle, result,
-    row_delete, row_status, scan, watch, DEFAULT_VER, MAX_RETRY, NORMAL_ID, VIRTUAL_TAG,
+    file_type, gtd_handle, gtd_notice, gtd_priority, gtd_remind, gtd_sync, handle, kind,
+    legacy_handle, note_handle, result, row_delete, row_status, scan, watch, DEFAULT_VER, MAX_RETRY,
+    NORMAL_ID, VIRTUAL_TAG,
 };
 use std::path::Path;
 
@@ -256,29 +257,85 @@ pub mod note {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod gtd_task {
+pub mod gtd_header {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
-    /// 与旧版 GtdTaskDao（gtd_task）字段保持一致，便于直接复用旧库。
+    /// 与旧版 NasAppGtdHeaderDao（nas_gtd_header）字段保持一致。
     #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
-    #[sea_orm(table_name = "gtd_task")]
+    #[sea_orm(table_name = "nas_gtd_header")]
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: i64,
+        /// 分类编号，当前没有分类接口，固定为 0。
+        pub cat_id: i64,
         pub title: String,
-        pub content: Option<String>,
-        /// 状态：0 待办 / 1 进行中 / 2 已完成 / 3 已取消。
-        pub status: i32,
-        /// 优先级：0 低 / 1 中 / 2 高 / 3 紧急。
+        pub remark: Option<String>,
+        /// 优先级，见 ScmGtdPriorityEnum：1 最紧急，4 最不重要。
         pub priority: i32,
-        /// 截止日期（Unix 秒），0 表示未设置。
-        pub due_date: i64,
-        pub category: Option<String>,
+        /// 提醒，见 ScmGtdRemindEnum。
+        pub remind: i32,
+        /// 周期表达式。
+        pub cron: Option<String>,
+        /// 通知方式，见 ScmGtdNoticeEnum。
+        pub notice: i32,
+        /// 上次执行时间（毫秒）。
+        pub last_time: i64,
+        /// 下次/截止时间（毫秒）。
+        pub next_time: i64,
+        /// 任务状态，见 ScmGtdHandleEnum。
+        pub handle: i32,
+        /// 来源，新建固定为 nas。
+        pub source: Option<String>,
+        /// 服务端记录编号，0 表示尚未上传。
+        pub nas_id: i64,
+        /// 删除标记，见 ScmRowDeleteEnum。
+        pub row_delete: i32,
+        /// 本地修改时间（毫秒）。
+        pub modify_time: i64,
+        /// 服务端同步基线时间（毫秒）。
+        pub sync_time: i64,
+        /// 同步状态：1 待同步 / 3 已完成。
+        pub sync_handle: i32,
+        /// 同步结果，见 ScmResultEnum。
+        pub sync_result: i32,
+        pub sync_message: String,
         /// 数据状态，见 ScmRowStatusEnum。
         pub row_status: i32,
-        pub update_time: i64,
         pub create_time: i64,
+        pub update_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod gtd_detail {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 与旧版 NasAppGtdDetailDao（nas_gtd_detail）字段保持一致，仅本地保存。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_gtd_detail")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        pub header_id: i64,
+        /// 明细时间（毫秒）。
+        pub time: i64,
+        pub title: Option<String>,
+        pub remark: Option<String>,
+        pub priority: i32,
+        pub remind: i32,
+        pub notice: i32,
+        /// 任务状态，见 ScmGtdHandleEnum。
+        pub handle: i32,
+        /// 数据状态，见 ScmRowStatusEnum。
+        pub row_status: i32,
+        pub create_time: i64,
+        pub update_time: i64,
     }
 
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -383,7 +440,7 @@ async fn rebuild_legacy_table(
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 12;
+const DB_VER: i64 = 13;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
 const DB_VER_DATE: &str = "2026-11-24";
 
@@ -689,6 +746,40 @@ async fn upgrade_schema(conn: &DatabaseConnection, from: i64) -> Result<(), DbEr
         }
     }
 
+    if from < 13 {
+        // 待办表对齐旧版 NasAppGtdHeaderDao / NasAppGtdDetailDao：
+        // gtd_task 迁移为 nas_gtd_header，并新增仅本地的 nas_gtd_detail。
+        if has_table(conn, "gtd_task").await? {
+            let backend = conn.get_database_backend();
+            let schema = Schema::new(backend);
+            let header_stmt = schema.create_table_from_entity(gtd_header::Entity);
+            conn.execute(backend.build(&header_stmt)).await.ok();
+            let detail_stmt = schema.create_table_from_entity(gtd_detail::Entity);
+            conn.execute(backend.build(&detail_stmt)).await.ok();
+
+            exec_sql(
+                conn,
+                "INSERT OR REPLACE INTO nas_gtd_header (
+                    id, cat_id, title, remark, priority, remind, cron, notice, last_time,
+                    next_time, handle, source, nas_id, row_delete, modify_time, sync_time,
+                    sync_handle, sync_result, sync_message, row_status, create_time, update_time
+                ) SELECT
+                    id, 0, title, content,
+                    CASE priority WHEN 3 THEN 1 WHEN 2 THEN 2 WHEN 1 THEN 3 ELSE 4 END,
+                    1, NULL, 0,
+                    0,
+                    CASE WHEN due_date > 0 AND due_date < 10000000000
+                         THEN due_date * 1000 ELSE due_date END,
+                    CASE status WHEN 1 THEN 2 WHEN 2 THEN 3 ELSE 1 END,
+                    'nas', 0, 1, update_time, 0,
+                    1, 0, '', row_status, create_time, update_time
+                FROM gtd_task",
+            )
+            .await?;
+            drop_table(conn, "gtd_task").await;
+        }
+    }
+
     Ok(())
 }
 
@@ -723,7 +814,8 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     let log_file_stmt = schema.create_table_from_entity(log_file::Entity);
     let res_file_stmt = schema.create_table_from_entity(res_file::Entity);
     let note_stmt = schema.create_table_from_entity(note::Entity);
-    let gtd_task_stmt = schema.create_table_from_entity(gtd_task::Entity);
+    let gtd_header_stmt = schema.create_table_from_entity(gtd_header::Entity);
+    let gtd_detail_stmt = schema.create_table_from_entity(gtd_detail::Entity);
 
     // 早期版本建的表与旧库字段不一致，检测到后直接重建（仅本地配置）。
     if let Ok(columns) = table_columns(conn, "nas_cfg_config").await {
@@ -763,7 +855,8 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     conn.execute(backend.build(&log_file_stmt)).await.ok();
     conn.execute(backend.build(&res_file_stmt)).await.ok();
     conn.execute(backend.build(&note_stmt)).await.ok();
-    conn.execute(backend.build(&gtd_task_stmt)).await.ok();
+    conn.execute(backend.build(&gtd_header_stmt)).await.ok();
+    conn.execute(backend.build(&gtd_detail_stmt)).await.ok();
 
     // 早期版本把处理状态写成 10/20/30，按原客户端枚举迁移为 1/3/4。
     for (from, to) in [
@@ -2401,17 +2494,20 @@ mod note_tests {
     }
 }
 
-// =================== GTD Tasks ===================
+// =================== GTD ===================
 
-/// 待办任务的可编辑字段，状态与优先级取值见 GtdEnums。
-pub struct GtdTaskInput {
+/// 待办头档的可编辑字段。
+pub struct GtdHeaderInput {
     pub id: Option<i64>,
     pub title: String,
-    pub content: Option<String>,
-    pub status: i32,
+    pub remark: Option<String>,
     pub priority: i32,
-    pub due_date: i64,
-    pub category: Option<String>,
+    pub remind: i32,
+    pub notice: i32,
+    pub cron: Option<String>,
+    pub last_time: i64,
+    pub next_time: i64,
+    pub handle: i32,
 }
 
 /// 规范化可选文本：去空白后为空时存 NULL，并限制最大长度。
@@ -2421,224 +2517,869 @@ fn optional_text(value: Option<String>, max: usize) -> Option<String> {
         .filter(|text| !text.is_empty())
 }
 
-/// 查询待办任务，按优先级倒序、截止日期正序排列。
-pub async fn list_gtd_tasks(
-    conn: &DatabaseConnection,
-    status: Option<i32>,
-) -> Result<Vec<gtd_task::Model>, DbErr> {
-    let mut query = gtd_task::Entity::find().filter(gtd_task::Column::RowStatus.eq(row_status::ENABLED));
+fn clamp_priority(value: i32) -> i32 {
+    value.clamp(gtd_priority::LEVEL_1, gtd_priority::LEVEL_4)
+}
 
-    if let Some(status) = status.filter(|value| {
-        (gtd_status::TODO..=gtd_status::CANCELED).contains(value)
-    }) {
-        query = query.filter(gtd_task::Column::Status.eq(status));
+fn clamp_remind(value: i32) -> i32 {
+    value.clamp(gtd_remind::CLOSE, gtd_remind::OPEN)
+}
+
+fn clamp_notice(value: i32) -> i32 {
+    value.clamp(gtd_notice::NONE, gtd_notice::ALERT)
+}
+
+/// 查询待办头档，按状态、优先级、截止时间排列。
+pub async fn list_gtd_headers(
+    conn: &DatabaseConnection,
+    handle: Option<i32>,
+) -> Result<Vec<gtd_header::Model>, DbErr> {
+    let mut query = gtd_header::Entity::find()
+        .filter(gtd_header::Column::RowStatus.ne(row_status::DELETED))
+        .filter(gtd_header::Column::RowDelete.ne(row_delete::YES));
+
+    if let Some(handle) =
+        handle.filter(|value| (gtd_handle::TODO..=gtd_handle::DONE).contains(value))
+    {
+        query = query.filter(gtd_header::Column::Handle.eq(handle));
     }
 
     query
-        .order_by_desc(gtd_task::Column::Priority)
-        .order_by_asc(gtd_task::Column::DueDate)
-        .order_by_desc(gtd_task::Column::Id)
+        .order_by_asc(gtd_header::Column::Handle)
+        .order_by_asc(gtd_header::Column::Priority)
+        .order_by_asc(gtd_header::Column::NextTime)
+        .order_by_desc(gtd_header::Column::Id)
         .all(conn)
         .await
 }
 
-pub async fn get_gtd_task(
+pub async fn get_gtd_header(
     conn: &DatabaseConnection,
     id: i64,
-) -> Result<Option<gtd_task::Model>, DbErr> {
-    gtd_task::Entity::find_by_id(id).one(conn).await
+) -> Result<Option<gtd_header::Model>, DbErr> {
+    gtd_header::Entity::find_by_id(id).one(conn).await
 }
 
-/// 新增或更新待办任务。
-pub async fn save_gtd_task(
+/// 新增或更新待办头档，改动后重新进入待同步状态。
+pub async fn save_gtd_header(
     conn: &DatabaseConnection,
-    input: GtdTaskInput,
-) -> Result<gtd_task::Model, DbErr> {
+    input: GtdHeaderInput,
+) -> Result<gtd_header::Model, DbErr> {
     let title = input.title.trim();
     if title.is_empty() {
         return Err(DbErr::Custom("任务标题不能为空".to_string()));
     }
 
     let title: String = title.chars().take(256).collect();
-    let content = optional_text(input.content, 2000);
-    let category = optional_text(input.category, 64);
-    let status = input.status.clamp(gtd_status::TODO, gtd_status::CANCELED);
-    let priority = input
-        .priority
-        .clamp(gtd_priority::LOW, gtd_priority::URGENT);
+    let remark = optional_text(input.remark, 1024);
+    let cron = optional_text(input.cron, 128);
+    let priority = clamp_priority(input.priority);
+    let remind = clamp_remind(input.remind);
+    let notice = clamp_notice(input.notice);
+    let handle = input.handle.clamp(0, gtd_handle::DONE);
+    let last_time = input.last_time.max(0);
+    let next_time = input.next_time.max(0);
     let time = now_millis();
 
     if let Some(id) = input.id {
-        if gtd_task::Entity::find_by_id(id).one(conn).await?.is_some() {
-            let model = gtd_task::ActiveModel {
+        if gtd_header::Entity::find_by_id(id).one(conn).await?.is_some() {
+            let model = gtd_header::ActiveModel {
                 id: Set(id),
                 title: Set(title),
-                content: Set(content),
-                status: Set(status),
+                remark: Set(remark),
                 priority: Set(priority),
-                due_date: Set(input.due_date.max(0)),
-                category: Set(category),
+                remind: Set(remind),
+                notice: Set(notice),
+                cron: Set(cron),
+                last_time: Set(last_time),
+                next_time: Set(next_time),
+                handle: Set(handle),
+                modify_time: Set(time),
                 update_time: Set(time),
+                sync_handle: Set(gtd_sync::TODO),
+                sync_result: Set(result::NONE),
+                sync_message: Set(String::new()),
                 ..Default::default()
             };
             model.update(conn).await?;
 
-            return get_gtd_task(conn, id)
+            return get_gtd_header(conn, id)
                 .await?
                 .ok_or_else(|| DbErr::RecordNotFound(format!("任务 {id} 不存在")));
         }
     }
 
     let id = next_id();
-    gtd_task::ActiveModel {
+    gtd_header::ActiveModel {
         id: Set(id),
+        cat_id: Set(0),
         title: Set(title),
-        content: Set(content),
-        status: Set(status),
+        remark: Set(remark),
         priority: Set(priority),
-        due_date: Set(input.due_date.max(0)),
-        category: Set(category),
+        remind: Set(remind),
+        cron: Set(cron),
+        notice: Set(notice),
+        last_time: Set(last_time),
+        next_time: Set(next_time),
+        handle: Set(handle),
+        source: Set(Some("nas".to_string())),
+        nas_id: Set(0),
+        row_delete: Set(row_delete::NO),
+        modify_time: Set(time),
+        sync_time: Set(0),
+        sync_handle: Set(gtd_sync::TODO),
+        sync_result: Set(result::NONE),
+        sync_message: Set(String::new()),
         row_status: Set(row_status::ENABLED),
-        update_time: Set(time),
         create_time: Set(time),
+        update_time: Set(time),
     }
     .insert(conn)
     .await
 }
 
-pub async fn delete_gtd_tasks(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, DbErr> {
+/// 删除待办：未上传的物理删除，已上传的标记删除等待同步。
+pub async fn delete_gtd_headers(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, DbErr> {
+    let mut affected = 0u64;
+
+    for id in ids {
+        let Some(existing) = gtd_header::Entity::find_by_id(*id).one(conn).await? else {
+            continue;
+        };
+
+        if existing.nas_id == 0 {
+            gtd_detail::Entity::delete_many()
+                .filter(gtd_detail::Column::HeaderId.eq(*id))
+                .exec(conn)
+                .await?;
+            affected += gtd_header::Entity::delete_by_id(*id).exec(conn).await?.rows_affected;
+            continue;
+        }
+
+        let time = now_millis();
+        let mut model: gtd_header::ActiveModel = existing.into();
+        model.row_delete = Set(row_delete::YES);
+        model.sync_handle = Set(gtd_sync::TODO);
+        model.sync_result = Set(result::NONE);
+        model.sync_message = Set(String::new());
+        model.modify_time = Set(time);
+        model.update_time = Set(time);
+        model.update(conn).await?;
+        affected += 1;
+    }
+
+    Ok(affected)
+}
+
+/// 按旧版规则切换任务状态：待办 → 进行中 → 已完成 → 待办。
+pub async fn toggle_gtd_handle(
+    conn: &DatabaseConnection,
+    id: i64,
+) -> Result<gtd_header::Model, DbErr> {
+    let existing = gtd_header::Entity::find_by_id(id)
+        .one(conn)
+        .await?
+        .ok_or_else(|| DbErr::RecordNotFound(format!("任务 {id} 不存在")))?;
+
+    let next = match existing.handle {
+        gtd_handle::TODO => gtd_handle::DOING,
+        gtd_handle::DOING => gtd_handle::DONE,
+        _ => gtd_handle::TODO,
+    };
+
+    let time = now_millis();
+    gtd_header::ActiveModel {
+        id: Set(id),
+        handle: Set(next),
+        modify_time: Set(time),
+        update_time: Set(time),
+        sync_handle: Set(gtd_sync::TODO),
+        sync_result: Set(result::NONE),
+        sync_message: Set(String::new()),
+        ..Default::default()
+    }
+    .update(conn)
+    .await?;
+
+    get_gtd_header(conn, id)
+        .await?
+        .ok_or_else(|| DbErr::RecordNotFound(format!("任务 {id} 不存在")))
+}
+
+/// 需要上传的待办头档（含逻辑删除的记录）。
+pub async fn list_gtd_todo(conn: &DatabaseConnection) -> Result<Vec<gtd_header::Model>, DbErr> {
+    gtd_header::Entity::find()
+        .filter(gtd_header::Column::SyncHandle.eq(gtd_sync::TODO))
+        .filter(gtd_header::Column::RowStatus.ne(row_status::DELETED))
+        .order_by_asc(gtd_header::Column::UpdateTime)
+        .all(conn)
+        .await
+}
+
+pub async fn mark_gtd_sync_failure(
+    conn: &DatabaseConnection,
+    id: i64,
+    message: &str,
+) -> Result<(), DbErr> {
+    let Some(existing) = gtd_header::Entity::find_by_id(id).one(conn).await? else {
+        return Ok(());
+    };
+
+    let mut model: gtd_header::ActiveModel = existing.into();
+    model.sync_result = Set(result::FAILURE);
+    model.sync_message = Set(message.to_string());
+    model.update(conn).await?;
+
+    Ok(())
+}
+
+pub async fn mark_gtd_sync_done(
+    conn: &DatabaseConnection,
+    id: i64,
+    nas_id: i64,
+    sync_time: i64,
+    message: &str,
+) -> Result<(), DbErr> {
+    let Some(existing) = gtd_header::Entity::find_by_id(id).one(conn).await? else {
+        return Ok(());
+    };
+
+    let mut model: gtd_header::ActiveModel = existing.into();
+    model.nas_id = Set(nas_id);
+    model.sync_time = Set(sync_time);
+    model.sync_handle = Set(gtd_sync::DONE);
+    model.sync_result = Set(result::SUCCESS);
+    model.sync_message = Set(message.to_string());
+    model.update(conn).await?;
+
+    Ok(())
+}
+
+/// 远端待办落库数据结构。
+pub struct RemoteGtd {
+    pub nas_id: i64,
+    pub cat_id: i64,
+    pub title: String,
+    pub remark: Option<String>,
+    pub priority: i32,
+    pub remind: i32,
+    pub cron: Option<String>,
+    pub notice: i32,
+    pub last_time: i64,
+    pub next_time: i64,
+    pub handle: i32,
+    pub row_delete: i32,
+    pub modify_time: i64,
+    pub sync_time: i64,
+}
+
+/// 落库远端待办：新增或按同步时间覆盖；本地待同步且非强制时保留本地。
+pub async fn apply_remote_gtd(
+    conn: &DatabaseConnection,
+    remote: &RemoteGtd,
+    force: bool,
+) -> Result<bool, DbErr> {
+    let title: String = {
+        let text = remote.title.trim();
+        let text = if text.is_empty() { "未命名任务" } else { text };
+        text.chars().take(256).collect()
+    };
+    let remark = optional_text(remote.remark.clone(), 1024);
+    let cron = optional_text(remote.cron.clone(), 128);
+    let priority = clamp_priority(remote.priority);
+    let remind = clamp_remind(remote.remind);
+    let notice = clamp_notice(remote.notice);
+    let handle = if (gtd_handle::TODO..=gtd_handle::DONE).contains(&remote.handle) {
+        remote.handle
+    } else {
+        gtd_handle::TODO
+    };
+    let last_time = remote.last_time.max(0);
+    let next_time = remote.next_time.max(0);
+    let row_delete = if remote.row_delete == row_delete::YES {
+        row_delete::YES
+    } else {
+        row_delete::NO
+    };
+    let now = now_millis();
+
+    let existing = gtd_header::Entity::find()
+        .filter(gtd_header::Column::NasId.eq(remote.nas_id))
+        .one(conn)
+        .await?;
+
+    let Some(local) = existing else {
+        gtd_header::ActiveModel {
+            id: Set(next_id()),
+            cat_id: Set(remote.cat_id),
+            title: Set(title),
+            remark: Set(remark),
+            priority: Set(priority),
+            remind: Set(remind),
+            cron: Set(cron),
+            notice: Set(notice),
+            last_time: Set(last_time),
+            next_time: Set(next_time),
+            handle: Set(handle),
+            source: Set(Some("nas".to_string())),
+            nas_id: Set(remote.nas_id),
+            row_delete: Set(row_delete),
+            modify_time: Set(remote.modify_time),
+            sync_time: Set(remote.sync_time),
+            sync_handle: Set(gtd_sync::DONE),
+            sync_result: Set(result::SUCCESS),
+            sync_message: Set(String::new()),
+            row_status: Set(row_status::ENABLED),
+            create_time: Set(now),
+            update_time: Set(now),
+        }
+        .insert(conn)
+        .await?;
+
+        return Ok(true);
+    };
+
+    if remote.sync_time == local.sync_time {
+        return Ok(false);
+    }
+    if remote.sync_time < local.sync_time && local.sync_handle == gtd_sync::TODO && !force {
+        return Ok(false);
+    }
+
+    let mut model: gtd_header::ActiveModel = local.into();
+    model.cat_id = Set(remote.cat_id);
+    model.title = Set(title);
+    model.remark = Set(remark);
+    model.priority = Set(priority);
+    model.remind = Set(remind);
+    model.cron = Set(cron);
+    model.notice = Set(notice);
+    model.last_time = Set(last_time);
+    model.next_time = Set(next_time);
+    model.handle = Set(handle);
+    model.nas_id = Set(remote.nas_id);
+    model.row_delete = Set(row_delete);
+    model.modify_time = Set(remote.modify_time);
+    model.sync_time = Set(remote.sync_time);
+    model.sync_handle = Set(gtd_sync::DONE);
+    model.sync_result = Set(result::SUCCESS);
+    model.sync_message = Set(String::new());
+    model.update_time = Set(now);
+    model.update(conn).await?;
+
+    Ok(true)
+}
+
+// =================== GTD Detail ===================
+
+/// 待办明细的可编辑字段。
+pub struct GtdDetailInput {
+    pub id: Option<i64>,
+    pub header_id: i64,
+    pub time: i64,
+    pub title: Option<String>,
+    pub remark: Option<String>,
+    pub priority: i32,
+    pub remind: i32,
+    pub notice: i32,
+    pub handle: i32,
+}
+
+pub async fn list_gtd_details(
+    conn: &DatabaseConnection,
+    header_id: i64,
+) -> Result<Vec<gtd_detail::Model>, DbErr> {
+    gtd_detail::Entity::find()
+        .filter(gtd_detail::Column::HeaderId.eq(header_id))
+        .filter(gtd_detail::Column::RowStatus.ne(row_status::DELETED))
+        .order_by_asc(gtd_detail::Column::Time)
+        .order_by_asc(gtd_detail::Column::Id)
+        .all(conn)
+        .await
+}
+
+pub async fn get_gtd_detail(
+    conn: &DatabaseConnection,
+    id: i64,
+) -> Result<Option<gtd_detail::Model>, DbErr> {
+    gtd_detail::Entity::find_by_id(id).one(conn).await
+}
+
+/// 新增或更新待办明细，明细仅本地保存。
+pub async fn save_gtd_detail(
+    conn: &DatabaseConnection,
+    input: GtdDetailInput,
+) -> Result<gtd_detail::Model, DbErr> {
+    let title = optional_text(input.title, 256);
+    let remark = optional_text(input.remark, 1024);
+    if title.is_none() && remark.is_none() {
+        return Err(DbErr::Custom("子任务内容不能为空".to_string()));
+    }
+
+    let priority = clamp_priority(input.priority);
+    let remind = clamp_remind(input.remind);
+    let notice = clamp_notice(input.notice);
+    let handle = input.handle.clamp(gtd_handle::TODO, gtd_handle::DONE);
+    let time = if input.time > 0 {
+        input.time
+    } else {
+        now_millis()
+    };
+    let now = now_millis();
+
+    if let Some(id) = input.id {
+        if gtd_detail::Entity::find_by_id(id).one(conn).await?.is_some() {
+            gtd_detail::ActiveModel {
+                id: Set(id),
+                title: Set(title),
+                remark: Set(remark),
+                priority: Set(priority),
+                remind: Set(remind),
+                notice: Set(notice),
+                handle: Set(handle),
+                time: Set(time),
+                update_time: Set(now),
+                ..Default::default()
+            }
+            .update(conn)
+            .await?;
+
+            return get_gtd_detail(conn, id)
+                .await?
+                .ok_or_else(|| DbErr::RecordNotFound(format!("子任务 {id} 不存在")));
+        }
+    }
+
+    let id = next_id();
+    gtd_detail::ActiveModel {
+        id: Set(id),
+        header_id: Set(input.header_id),
+        time: Set(time),
+        title: Set(title),
+        remark: Set(remark),
+        priority: Set(priority),
+        remind: Set(remind),
+        notice: Set(notice),
+        handle: Set(handle),
+        row_status: Set(row_status::ENABLED),
+        create_time: Set(now),
+        update_time: Set(now),
+    }
+    .insert(conn)
+    .await
+}
+
+/// 明细仅本地保存，删除直接落到物理删除。
+pub async fn delete_gtd_details(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, DbErr> {
     if ids.is_empty() {
         return Ok(0);
     }
 
-    let result = gtd_task::Entity::delete_many()
-        .filter(gtd_task::Column::Id.is_in(ids.to_vec()))
+    let result = gtd_detail::Entity::delete_many()
+        .filter(gtd_detail::Column::Id.is_in(ids.to_vec()))
         .exec(conn)
         .await?;
 
     Ok(result.rows_affected)
 }
 
-/// 按旧版规则切换状态：待办 → 进行中 → 已完成 → 待办；已取消 → 待办。
-pub async fn toggle_gtd_status(
-    conn: &DatabaseConnection,
-    id: i64,
-) -> Result<gtd_task::Model, DbErr> {
-    let existing = gtd_task::Entity::find_by_id(id)
-        .one(conn)
-        .await?
-        .ok_or_else(|| DbErr::RecordNotFound(format!("任务 {id} 不存在")))?;
-
-    let next = match existing.status {
-        gtd_status::TODO => gtd_status::DOING,
-        gtd_status::DOING => gtd_status::DONE,
-        gtd_status::DONE => gtd_status::TODO,
-        _ => gtd_status::TODO,
-    };
-
-    gtd_task::ActiveModel {
-        id: Set(id),
-        status: Set(next),
-        update_time: Set(now_millis()),
-        ..Default::default()
-    }
-    .update(conn)
-    .await?;
-
-    get_gtd_task(conn, id)
-        .await?
-        .ok_or_else(|| DbErr::RecordNotFound(format!("任务 {id} 不存在")))
-}
-
 #[cfg(test)]
 mod gtd_task_tests {
     use super::*;
 
-    fn sample(title: &str, priority: i32, due_date: i64) -> GtdTaskInput {
-        GtdTaskInput {
+    fn header_input(title: &str, priority: i32, next_time: i64) -> GtdHeaderInput {
+        GtdHeaderInput {
             id: None,
             title: title.to_string(),
-            content: Some("备注".to_string()),
-            status: 0,
+            remark: Some("备注".to_string()),
             priority,
-            due_date,
-            category: Some("工作".to_string()),
+            remind: gtd_remind::CLOSE,
+            notice: gtd_notice::NONE,
+            cron: None,
+            last_time: 0,
+            next_time,
+            handle: gtd_handle::TODO,
+        }
+    }
+
+    fn remote_gtd(nas_id: i64, sync_time: i64, title: &str) -> RemoteGtd {
+        RemoteGtd {
+            nas_id,
+            cat_id: 0,
+            title: title.to_string(),
+            remark: Some("远端备注".to_string()),
+            priority: gtd_priority::LEVEL_2,
+            remind: gtd_remind::CLOSE,
+            cron: None,
+            notice: gtd_notice::NONE,
+            last_time: 0,
+            next_time: sync_time,
+            handle: gtd_handle::TODO,
+            row_delete: row_delete::NO,
+            modify_time: sync_time,
+            sync_time,
+        }
+    }
+
+    fn detail_input(header_id: i64, title: &str) -> GtdDetailInput {
+        GtdDetailInput {
+            id: None,
+            header_id,
+            time: 0,
+            title: Some(title.to_string()),
+            remark: None,
+            priority: gtd_priority::LEVEL_2,
+            remind: gtd_remind::CLOSE,
+            notice: gtd_notice::NONE,
+            handle: gtd_handle::TODO,
         }
     }
 
     #[tokio::test]
-    async fn saves_filters_orders_and_toggles_tasks() {
+    async fn saves_filters_orders_and_toggles_headers() {
         let path = std::env::temp_dir().join(format!("nas-gtd-test-{}.db", next_id()));
         let conn = init(&path).await.expect("open temp database");
 
-        let low = save_gtd_task(&conn, sample("低优先级", 0, 200))
+        let low = save_gtd_header(&conn, header_input("不重要", gtd_priority::LEVEL_4, 200))
             .await
-            .expect("insert low");
-        let urgent = save_gtd_task(&conn, sample("紧急任务", 3, 300))
+            .expect("insert level4");
+        let urgent = save_gtd_header(&conn, header_input("紧急", gtd_priority::LEVEL_1, 300))
             .await
-            .expect("insert urgent");
-        let medium = save_gtd_task(&conn, sample("中优先级", 1, 100))
+            .expect("insert level1");
+        let medium = save_gtd_header(&conn, header_input("次要", gtd_priority::LEVEL_2, 100))
             .await
-            .expect("insert medium");
+            .expect("insert level2");
 
-        let all = list_gtd_tasks(&conn, None).await.expect("list all");
+        assert_eq!(low.nas_id, 0);
+        assert_eq!(low.row_delete, row_delete::NO);
+        assert_eq!(low.sync_handle, gtd_sync::TODO);
+        assert_eq!(low.cat_id, 0);
+        assert_eq!(low.source.as_deref(), Some("nas"));
+
+        let all = list_gtd_headers(&conn, None).await.expect("list all");
         assert_eq!(
             all.iter().map(|item| item.id).collect::<Vec<_>>(),
             vec![urgent.id, medium.id, low.id]
         );
 
-        let todo = list_gtd_tasks(&conn, Some(0)).await.expect("filter todo");
-        assert_eq!(todo.len(), 3);
-
-        let toggled = toggle_gtd_status(&conn, low.id).await.expect("toggle");
-        assert_eq!(toggled.status, 1);
-        let toggled = toggle_gtd_status(&conn, low.id).await.expect("toggle");
-        assert_eq!(toggled.status, 2);
-
-        assert!(list_gtd_tasks(&conn, Some(0))
+        let todo = list_gtd_headers(&conn, Some(gtd_handle::TODO))
             .await
-            .expect("filter todo")
-            .iter()
-            .all(|item| item.id != low.id));
+            .expect("filter todo");
+        assert_eq!(todo.len(), 3);
+        assert!(list_gtd_headers(&conn, Some(gtd_handle::DOING))
+            .await
+            .expect("filter doing")
+            .is_empty());
 
-        let updated = save_gtd_task(
+        let toggled = toggle_gtd_handle(&conn, low.id).await.expect("toggle");
+        assert_eq!(toggled.handle, gtd_handle::DOING);
+        let toggled = toggle_gtd_handle(&conn, low.id).await.expect("toggle");
+        assert_eq!(toggled.handle, gtd_handle::DONE);
+        let toggled = toggle_gtd_handle(&conn, low.id).await.expect("toggle");
+        assert_eq!(toggled.handle, gtd_handle::TODO);
+
+        let updated = save_gtd_header(
             &conn,
-            GtdTaskInput {
+            GtdHeaderInput {
                 id: Some(medium.id),
                 title: "  改期任务  ".to_string(),
-                content: Some("   ".to_string()),
-                status: 9,
-                priority: 2,
-                due_date: 50,
-                category: None,
+                remark: Some("   ".to_string()),
+                priority: 9,
+                remind: 9,
+                notice: 9,
+                cron: Some("  ".to_string()),
+                last_time: 0,
+                next_time: -5,
+                handle: 9,
             },
         )
         .await
-        .expect("update task");
+        .expect("update header");
         assert_eq!(updated.title, "改期任务");
-        assert_eq!(updated.status, 3);
-        assert_eq!(updated.content, None);
-        assert_eq!(updated.due_date, 50);
+        assert_eq!(updated.remark, None);
+        assert_eq!(updated.cron, None);
+        assert_eq!(updated.priority, gtd_priority::LEVEL_4);
+        assert_eq!(updated.remind, gtd_remind::OPEN);
+        assert_eq!(updated.notice, gtd_notice::ALERT);
+        assert_eq!(updated.handle, gtd_handle::DONE);
+        assert_eq!(updated.next_time, 0);
+        assert_eq!(updated.sync_handle, gtd_sync::TODO);
 
-        let empty = GtdTaskInput {
+        let empty = GtdHeaderInput {
             id: None,
             title: "   ".to_string(),
-            content: None,
-            status: 0,
-            priority: 1,
-            due_date: 0,
-            category: None,
+            remark: None,
+            priority: gtd_priority::LEVEL_1,
+            remind: gtd_remind::CLOSE,
+            notice: gtd_notice::NONE,
+            cron: None,
+            last_time: 0,
+            next_time: 0,
+            handle: gtd_handle::TODO,
         };
-        assert!(save_gtd_task(&conn, empty).await.is_err());
+        assert!(save_gtd_header(&conn, empty).await.is_err());
 
         assert_eq!(
-            delete_gtd_tasks(&conn, &[urgent.id]).await.expect("delete"),
+            delete_gtd_headers(&conn, &[urgent.id])
+                .await
+                .expect("delete"),
             1
         );
         assert_eq!(
-            list_gtd_tasks(&conn, None).await.expect("list").len(),
+            list_gtd_headers(&conn, None).await.expect("list").len(),
             2
         );
+
+        conn.close().await.ok();
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[tokio::test]
+    async fn uploaded_header_delete_is_logical() {
+        let path = std::env::temp_dir().join(format!("nas-gtd-delete-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+
+        let saved = save_gtd_header(
+            &conn,
+            header_input("待删除", gtd_priority::LEVEL_2, 0),
+        )
+        .await
+        .expect("insert header");
+        let detail = save_gtd_detail(&conn, detail_input(saved.id, "子任务"))
+            .await
+            .expect("insert detail");
+        mark_gtd_sync_done(&conn, saved.id, 7001, 1000, "数据同步完成！")
+            .await
+            .expect("mark done");
+
+        assert_eq!(
+            delete_gtd_headers(&conn, &[saved.id])
+                .await
+                .expect("delete"),
+            1
+        );
+        let row = get_gtd_header(&conn, saved.id)
+            .await
+            .expect("read")
+            .expect("kept");
+        assert_eq!(row.row_delete, row_delete::YES);
+        assert_eq!(row.sync_handle, gtd_sync::TODO);
+        assert!(list_gtd_headers(&conn, None)
+            .await
+            .expect("list")
+            .is_empty());
+        // 逻辑删除保留明细，等上传完成后再清理
+        assert!(get_gtd_detail(&conn, detail.id)
+            .await
+            .expect("read detail")
+            .is_some());
+
+        conn.close().await.ok();
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[tokio::test]
+    async fn applies_remote_gtd_by_sync_time() {
+        let path = std::env::temp_dir().join(format!("nas-gtd-remote-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+
+        assert!(
+            apply_remote_gtd(&conn, &remote_gtd(9001, 1000, "远端一"), false)
+                .await
+                .expect("create remote")
+        );
+        let rows = list_gtd_headers(&conn, None).await.expect("list");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].nas_id, 9001);
+        assert_eq!(rows[0].title, "远端一");
+        assert_eq!(rows[0].sync_handle, gtd_sync::DONE);
+
+        // 同步时间相同直接跳过
+        assert!(!apply_remote_gtd(&conn, &remote_gtd(9001, 1000, "改标题"), false)
+            .await
+            .expect("same sync time"));
+
+        // 本地存在待同步修改时保留本地
+        let local = save_gtd_header(
+            &conn,
+            GtdHeaderInput {
+                id: Some(rows[0].id),
+                ..header_input("本地标题", gtd_priority::LEVEL_3, 0)
+            },
+        )
+        .await
+        .expect("local edit");
+        assert_eq!(local.sync_handle, gtd_sync::TODO);
+        assert!(!apply_remote_gtd(&conn, &remote_gtd(9001, 500, "旧远端"), false)
+            .await
+            .expect("protect local"));
+        assert_eq!(
+            get_gtd_header(&conn, local.id)
+                .await
+                .expect("read")
+                .expect("kept")
+                .title,
+            "本地标题"
+        );
+
+        // 远端较新时覆盖
+        assert!(apply_remote_gtd(&conn, &remote_gtd(9001, 2000, "远端二"), false)
+            .await
+            .expect("remote newer"));
+        let refreshed = get_gtd_header(&conn, local.id)
+            .await
+            .expect("read")
+            .expect("kept");
+        assert_eq!(refreshed.title, "远端二");
+        assert_eq!(refreshed.sync_handle, gtd_sync::DONE);
+
+        // force 时即使远端较旧也覆盖
+        assert!(apply_remote_gtd(&conn, &remote_gtd(9001, 1500, "服务端"), true)
+            .await
+            .expect("force"));
+        assert_eq!(
+            get_gtd_header(&conn, local.id)
+                .await
+                .expect("read")
+                .expect("kept")
+                .title,
+            "服务端"
+        );
+
+        conn.close().await.ok();
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[tokio::test]
+    async fn manages_details_and_cascades_delete() {
+        let path = std::env::temp_dir().join(format!("nas-gtd-detail-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+
+        let header = save_gtd_header(
+            &conn,
+            header_input("带子任务", gtd_priority::LEVEL_2, 0),
+        )
+        .await
+        .expect("insert header");
+
+        let first = save_gtd_detail(&conn, detail_input(header.id, "子任务一"))
+            .await
+            .expect("insert detail");
+        assert_eq!(
+            list_gtd_details(&conn, header.id)
+                .await
+                .expect("list details")
+                .len(),
+            1
+        );
+
+        let updated = save_gtd_detail(
+            &conn,
+            GtdDetailInput {
+                id: Some(first.id),
+                title: Some("子任务一（改）".to_string()),
+                handle: gtd_handle::DONE,
+                ..detail_input(header.id, "子任务一")
+            },
+        )
+        .await
+        .expect("update detail");
+        assert_eq!(updated.title.as_deref(), Some("子任务一（改）"));
+        assert_eq!(updated.handle, gtd_handle::DONE);
+
+        assert!(save_gtd_detail(
+            &conn,
+            GtdDetailInput {
+                title: Some("   ".to_string()),
+                ..detail_input(header.id, "子任务一")
+            },
+        )
+        .await
+        .is_err());
+
+        assert_eq!(
+            delete_gtd_details(&conn, &[first.id])
+                .await
+                .expect("delete detail"),
+            1
+        );
+
+        let second = save_gtd_detail(&conn, detail_input(header.id, "子任务二"))
+            .await
+            .expect("insert detail");
+        assert_eq!(
+            delete_gtd_headers(&conn, &[header.id])
+                .await
+                .expect("delete header"),
+            1
+        );
+        assert!(get_gtd_detail(&conn, second.id)
+            .await
+            .expect("read detail")
+            .is_none());
+
+        conn.close().await.ok();
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[tokio::test]
+    async fn migrates_gtd_task_to_nas_gtd_header() {
+        let path = std::env::temp_dir().join(format!("nas-gtd-migrate-{}.db", next_id()));
+        let url = format!("sqlite://{}?mode=rwc", path.to_string_lossy());
+        let conn = Database::connect(&url).await.expect("open temp database");
+        ensure_version_table(&conn).await.expect("version table");
+        exec_sql(
+            &conn,
+            "CREATE TABLE gtd_task (
+                id integer NOT NULL PRIMARY KEY,
+                title varchar(256) NOT NULL DEFAULT '',
+                content text,
+                status integer NOT NULL DEFAULT 0,
+                priority integer NOT NULL DEFAULT 0,
+                due_date bigint NOT NULL DEFAULT 0,
+                category varchar(64),
+                row_status integer NOT NULL DEFAULT 1,
+                update_time bigint NOT NULL DEFAULT 0,
+                create_time bigint NOT NULL DEFAULT 0
+            )",
+        )
+        .await
+        .expect("legacy table");
+        exec_sql(
+            &conn,
+            "INSERT INTO gtd_task (
+                id, title, content, status, priority, due_date, category,
+                row_status, update_time, create_time
+             ) VALUES (5, '旧任务', '旧备注', 2, 3, 100, '工作', 1, 1700000000000,
+                1600000000000)",
+        )
+        .await
+        .expect("legacy row");
+        write_db_version(&conn, 12, "2026-11-24")
+            .await
+            .expect("write version");
+
+        setup_schema(&conn).await.expect("upgrade schema");
+
+        assert!(has_table(&conn, "nas_gtd_header").await.expect("new header"));
+        assert!(has_table(&conn, "nas_gtd_detail").await.expect("new detail"));
+        assert!(!has_table(&conn, "gtd_task").await.expect("old table dropped"));
+
+        let row = get_gtd_header(&conn, 5)
+            .await
+            .expect("read header")
+            .expect("migrated");
+        assert_eq!(row.title, "旧任务");
+        assert_eq!(row.remark.as_deref(), Some("旧备注"));
+        assert_eq!(row.priority, gtd_priority::LEVEL_1);
+        assert_eq!(row.handle, gtd_handle::DONE);
+        assert_eq!(row.next_time, 100000);
+        assert_eq!(row.remind, gtd_remind::CLOSE);
+        assert_eq!(row.notice, gtd_notice::NONE);
+        assert_eq!(row.source.as_deref(), Some("nas"));
+        assert_eq!(row.row_delete, row_delete::NO);
+        assert_eq!(row.sync_handle, gtd_sync::TODO);
+        assert_eq!(row.modify_time, 1700000000000);
 
         conn.close().await.ok();
         std::fs::remove_file(&path).ok();

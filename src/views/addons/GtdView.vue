@@ -1,50 +1,72 @@
+/**
+* 待办视图
+*/
 <script setup>
 import { onMounted, reactive, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
-import { gtdTaskDelete, gtdTaskList, gtdTaskSave, gtdTaskToggle } from "@/api";
+import {
+  gtdDetailDelete,
+  gtdDetailList,
+  gtdDetailSave,
+  gtdTaskDelete,
+  gtdTaskList,
+  gtdTaskSave,
+  gtdTaskSync,
+  gtdTaskToggle,
+} from "@/api";
 import { t } from "@/i18n";
-import { GTD_PRIORITY, GTD_STATUS } from "@/enums";
+import { GTD_HANDLE, GTD_NOTICE, GTD_PRIORITY, GTD_REMIND } from "@/enums";
 import { errorText } from "@/utils/format";
 
 const FILTERS = [
   { value: null, label: "common.all" },
-  { value: GTD_STATUS.TODO, label: "tools.gtd.status.todo" },
-  { value: GTD_STATUS.DOING, label: "tools.gtd.status.doing" },
-  { value: GTD_STATUS.DONE, label: "tools.gtd.status.done" },
-  { value: GTD_STATUS.CANCELED, label: "tools.gtd.status.cancelled" },
+  { value: GTD_HANDLE.TODO, label: "tools.gtd.status.todo" },
+  { value: GTD_HANDLE.DOING, label: "tools.gtd.status.doing" },
+  { value: GTD_HANDLE.DONE, label: "tools.gtd.status.done" },
 ];
 
-const STATUS_KEYS = {
-  [GTD_STATUS.TODO]: "tools.gtd.status.todo",
-  [GTD_STATUS.DOING]: "tools.gtd.status.doing",
-  [GTD_STATUS.DONE]: "tools.gtd.status.done",
-  [GTD_STATUS.CANCELED]: "tools.gtd.status.cancelled",
+const HANDLE_KEYS = {
+  [GTD_HANDLE.TODO]: "tools.gtd.status.todo",
+  [GTD_HANDLE.DOING]: "tools.gtd.status.doing",
+  [GTD_HANDLE.DONE]: "tools.gtd.status.done",
 };
 
-const STATUS_NEXT = {
-  [GTD_STATUS.TODO]: GTD_STATUS.DOING,
-  [GTD_STATUS.DOING]: GTD_STATUS.DONE,
-  [GTD_STATUS.DONE]: GTD_STATUS.TODO,
-  [GTD_STATUS.CANCELED]: GTD_STATUS.TODO,
+const HANDLE_NEXT = {
+  [GTD_HANDLE.TODO]: GTD_HANDLE.DOING,
+  [GTD_HANDLE.DOING]: GTD_HANDLE.DONE,
+  [GTD_HANDLE.DONE]: GTD_HANDLE.TODO,
 };
 
 const PRIORITY_KEYS = {
-  [GTD_PRIORITY.LOW]: "tools.gtd.priority.low",
-  [GTD_PRIORITY.MEDIUM]: "tools.gtd.priority.medium",
-  [GTD_PRIORITY.HIGH]: "tools.gtd.priority.high",
-  [GTD_PRIORITY.URGENT]: "tools.gtd.priority.urgent",
+  [GTD_PRIORITY.LEVEL_1]: "tools.gtd.priority.level1",
+  [GTD_PRIORITY.LEVEL_2]: "tools.gtd.priority.level2",
+  [GTD_PRIORITY.LEVEL_3]: "tools.gtd.priority.level3",
+  [GTD_PRIORITY.LEVEL_4]: "tools.gtd.priority.level4",
 };
 
 const PRIORITY_COLOR = {
-  [GTD_PRIORITY.LOW]: "#90caf9",
-  [GTD_PRIORITY.MEDIUM]: "#ffd54f",
-  [GTD_PRIORITY.HIGH]: "#ff8a65",
-  [GTD_PRIORITY.URGENT]: "#ef5350",
+  [GTD_PRIORITY.LEVEL_1]: "#ef5350",
+  [GTD_PRIORITY.LEVEL_2]: "#ff8a65",
+  [GTD_PRIORITY.LEVEL_3]: "#ffd54f",
+  [GTD_PRIORITY.LEVEL_4]: "#90caf9",
+};
+
+const REMIND_KEYS = {
+  [GTD_REMIND.CLOSE]: "tools.gtd.remind.close",
+  [GTD_REMIND.OPEN]: "tools.gtd.remind.open",
+};
+
+const NOTICE_KEYS = {
+  [GTD_NOTICE.NONE]: "tools.gtd.notice.none",
+  [GTD_NOTICE.SMS]: "tools.gtd.notice.sms",
+  [GTD_NOTICE.EMAIL]: "tools.gtd.notice.email",
+  [GTD_NOTICE.ALERT]: "tools.gtd.notice.alert",
 };
 
 const tasks = ref([]);
 const filter = ref(null);
 const loading = ref(false);
+const syncing = ref(false);
 const error = ref("");
 const notice = ref("");
 
@@ -54,12 +76,18 @@ const formError = ref("");
 const form = reactive({
   id: "",
   title: "",
-  content: "",
-  status: GTD_STATUS.TODO,
-  priority: GTD_PRIORITY.MEDIUM,
-  dueDate: "",
-  category: "",
+  remark: "",
+  handle: GTD_HANDLE.TODO,
+  priority: GTD_PRIORITY.LEVEL_3,
+  remind: GTD_REMIND.CLOSE,
+  notice: GTD_NOTICE.NONE,
+  cron: "",
+  nextTime: "",
 });
+
+const details = ref([]);
+const detailTitle = ref("");
+const detailError = ref("");
 
 const pendingDelete = ref(null);
 
@@ -67,49 +95,51 @@ function pad(value) {
   return String(value).padStart(2, "0");
 }
 
-function dateText(seconds) {
-  const value = Number(seconds ?? 0);
+/** 毫秒时间戳转 datetime-local 输入值。 */
+function dateTimeText(millis) {
+  const value = Number(millis ?? 0);
   if (!value) {
     return "";
   }
 
-  const date = new Date(value * 1000);
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const date = new Date(value);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function toSeconds(text) {
+/** datetime-local 输入值转毫秒时间戳。 */
+function toMillis(text) {
   if (!text) {
     return 0;
   }
 
-  const date = new Date(`${text}T00:00:00`);
-  if (Number.isNaN(date.getTime())) {
-    return 0;
-  }
+  const value = new Date(text).getTime();
+  return Number.isNaN(value) ? 0 : value;
+}
 
-  return Math.floor(date.getTime() / 1000);
+/** 列表中展示的短日期。 */
+function dateText(millis) {
+  const text = dateTimeText(millis);
+  return text ? text.replace("T", " ") : "";
 }
 
 function isOverdue(task) {
-  if (!task.dueDate || task.status === GTD_STATUS.DONE) {
+  if (!task.nextTime || task.handle === GTD_HANDLE.DONE) {
     return false;
   }
 
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  return new Date(task.dueDate * 1000) < start;
+  return task.nextTime < Date.now();
 }
 
 function statusText(value) {
-  return t(STATUS_KEYS[value] ?? "common.unknown");
+  return t(HANDLE_KEYS[value] ?? "common.unknown");
 }
 
 function priorityText(value) {
-  return t(PRIORITY_KEYS[value] ?? PRIORITY_KEYS[GTD_PRIORITY.MEDIUM]);
+  return t(PRIORITY_KEYS[value] ?? PRIORITY_KEYS[GTD_PRIORITY.LEVEL_3]);
 }
 
 function priorityColor(value) {
-  return PRIORITY_COLOR[value] ?? PRIORITY_COLOR[GTD_PRIORITY.MEDIUM];
+  return PRIORITY_COLOR[value] ?? PRIORITY_COLOR[GTD_PRIORITY.LEVEL_3];
 }
 
 async function load(silent = false) {
@@ -138,15 +168,35 @@ function setFilter(value) {
   load();
 }
 
+async function loadDetails(headerId) {
+  if (!headerId) {
+    details.value = [];
+    return;
+  }
+
+  detailError.value = "";
+  try {
+    details.value = (await gtdDetailList(headerId)) ?? [];
+  } catch (e) {
+    detailError.value = errorText(e);
+    details.value = [];
+  }
+}
+
 function resetForm() {
   form.id = "";
   form.title = "";
-  form.content = "";
-  form.status = GTD_STATUS.TODO;
-  form.priority = GTD_PRIORITY.MEDIUM;
-  form.dueDate = "";
-  form.category = "";
+  form.remark = "";
+  form.handle = GTD_HANDLE.TODO;
+  form.priority = GTD_PRIORITY.LEVEL_3;
+  form.remind = GTD_REMIND.CLOSE;
+  form.notice = GTD_NOTICE.NONE;
+  form.cron = "";
+  form.nextTime = "";
   formError.value = "";
+  details.value = [];
+  detailTitle.value = "";
+  detailError.value = "";
 }
 
 function openCreate() {
@@ -158,14 +208,19 @@ function openCreate() {
 function openEdit(task) {
   form.id = task.id;
   form.title = task.title;
-  form.content = task.content ?? "";
-  form.status = task.status;
+  form.remark = task.remark ?? "";
+  form.handle = task.handle;
   form.priority = task.priority;
-  form.dueDate = dateText(task.dueDate);
-  form.category = task.category ?? "";
+  form.remind = task.remind;
+  form.notice = task.notice;
+  form.cron = task.cron ?? "";
+  form.nextTime = dateTimeText(task.nextTime);
   formError.value = "";
+  detailTitle.value = "";
+  detailError.value = "";
   editing.value = true;
   dialogOpen.value = true;
+  loadDetails(task.id);
 }
 
 function closeDialog() {
@@ -182,14 +237,16 @@ async function saveTask() {
     await gtdTaskSave({
       id: form.id || undefined,
       title: form.title,
-      content: form.content,
-      status: form.status,
-      priority: form.priority,
-      dueDate: toSeconds(form.dueDate),
-      category: form.category,
+      remark: form.remark,
+      handle: Number(form.handle),
+      priority: Number(form.priority),
+      remind: Number(form.remind),
+      notice: Number(form.notice),
+      cron: form.cron,
+      nextTime: toMillis(form.nextTime),
     });
     closeDialog();
-    notice.value = editing.value ? "tools.gtd.updated" : "tools.gtd.created";
+    notice.value = t(editing.value ? "tools.gtd.updated" : "tools.gtd.created");
     await load(true);
   } catch (e) {
     formError.value = errorText(e);
@@ -206,6 +263,85 @@ async function toggleStatus(task) {
   }
 }
 
+async function syncTasks() {
+  if (syncing.value) {
+    return;
+  }
+
+  syncing.value = true;
+  error.value = "";
+  notice.value = "";
+  try {
+    const result = await gtdTaskSync();
+    notice.value = t("tools.gtd.syncResult", {
+      uploaded: result?.uploaded ?? 0,
+      downloaded: result?.downloaded ?? 0,
+      failed: result?.failed ?? 0,
+    });
+    await load(true);
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    syncing.value = false;
+  }
+}
+
+async function addDetail() {
+  const title = detailTitle.value.trim();
+  if (!title || !form.id) {
+    return;
+  }
+
+  detailError.value = "";
+  try {
+    const saved = await gtdDetailSave({
+      headerId: form.id,
+      title,
+      priority: Number(form.priority),
+      remind: Number(form.remind),
+      notice: Number(form.notice),
+      handle: GTD_HANDLE.TODO,
+    });
+    details.value = [...details.value, saved];
+    detailTitle.value = "";
+  } catch (e) {
+    detailError.value = errorText(e);
+  }
+}
+
+async function toggleDetail(detail) {
+  detailError.value = "";
+  try {
+    const saved = await gtdDetailSave({
+      id: detail.id,
+      headerId: detail.headerId,
+      time: detail.time,
+      title: detail.title,
+      remark: detail.remark,
+      priority: detail.priority,
+      remind: detail.remind,
+      notice: detail.notice,
+      handle:
+        detail.handle === GTD_HANDLE.DONE ? GTD_HANDLE.TODO : GTD_HANDLE.DONE,
+    });
+    details.value = details.value.map((item) =>
+      item.id === saved.id ? saved : item,
+    );
+  } catch (e) {
+    detailError.value = errorText(e);
+  }
+}
+
+async function removeDetail(detail) {
+  detailError.value = "";
+  try {
+    await gtdDetailDelete([detail.id]);
+    details.value = details.value.filter((item) => item.id !== detail.id);
+  } catch (e) {
+    detailError.value = errorText(e);
+  }
+}
+
 function requestDelete(task) {
   pendingDelete.value = task;
 }
@@ -219,7 +355,7 @@ async function confirmDelete() {
   try {
     await gtdTaskDelete([task.id]);
     pendingDelete.value = null;
-    notice.value = "tools.gtd.deleted";
+    notice.value = t("tools.gtd.deleted");
     await load(true);
   } catch (e) {
     error.value = errorText(e);
@@ -232,54 +368,50 @@ onMounted(() => load());
 <template>
   <PageShell :title="$t('tools.gtd.title')" :description="$t('tools.gtd.description')">
     <template #actions>
+      <button type="button" class="btn" :disabled="syncing" @click="syncTasks">
+        {{ syncing ? $t("tools.gtd.syncing") : $t("tools.gtd.sync") }}
+      </button>
       <button type="button" class="btn primary" @click="openCreate">{{ $t("tools.gtd.create") }}</button>
       <button type="button" class="btn" :disabled="loading" @click="load()">{{ $t("common.refresh") }}</button>
     </template>
 
     <div class="seg">
-      <button
-        v-for="item in FILTERS"
-        :key="String(item.value)"
-        type="button"
-        class="seg-item"
-        :class="{ active: filter === item.value }"
-        @click="setFilter(item.value)"
-      >
+      <button v-for="item in FILTERS" :key="String(item.value)" type="button" class="seg-item"
+        :class="{ active: filter === item.value }" @click="setFilter(item.value)">
         {{ $t(item.label) }}
       </button>
     </div>
 
     <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="gtd-notice">{{ $t(notice) }}</div>
+    <div v-else-if="notice" class="gtd-notice">{{ notice }}</div>
 
     <div class="gtd-list">
       <p v-if="loading" class="gtd-empty">{{ $t("common.loading") }}</p>
       <p v-else-if="tasks.length === 0" class="gtd-empty">{{ $t("tools.gtd.empty") }}</p>
       <template v-else>
         <article v-for="task in tasks" :key="task.id" class="gtd-item">
-          <button
-            type="button"
-            class="gtd-status"
-            :class="`s${task.status}`"
-            :title="$t('tools.gtd.toggleTitle', { status: statusText(STATUS_NEXT[task.status] ?? GTD_STATUS.TODO) })"
-            @click="toggleStatus(task)"
-          >
-            {{ statusText(task.status) }}
+          <button type="button" class="gtd-status" :class="`h${task.handle}`"
+            :title="$t('tools.gtd.toggleTitle', { status: statusText(HANDLE_NEXT[task.handle] ?? GTD_HANDLE.TODO) })"
+            @click="toggleStatus(task)">
+            {{ statusText(task.handle) }}
           </button>
 
           <div class="gtd-main">
             <div class="gtd-head">
-              <span class="gtd-title" :class="{ done: task.status === GTD_STATUS.DONE }">{{ task.title }}</span>
+              <span class="gtd-title" :class="{ done: task.handle === GTD_HANDLE.DONE }">{{ task.title }}</span>
               <span class="gtd-priority" :style="{ background: priorityColor(task.priority) }">
                 {{ priorityText(task.priority) }}
               </span>
               <span v-if="isOverdue(task)" class="gtd-overdue">{{ $t("tools.gtd.overdue") }}</span>
+              <span v-if="task.syncHandle === 1" class="gtd-pending" :title="task.syncMessage || $t('tools.gtd.pendingSync')">
+                {{ $t("tools.gtd.pendingSync") }}
+              </span>
             </div>
-            <p v-if="task.content" class="gtd-content">{{ task.content }}</p>
+            <p v-if="task.remark" class="gtd-content">{{ task.remark }}</p>
             <div class="gtd-meta">
-              <span v-if="task.dueDate">{{ $t("tools.gtd.due", { date: dateText(task.dueDate) }) }}</span>
+              <span v-if="task.nextTime">{{ $t("tools.gtd.due", { date: dateText(task.nextTime) }) }}</span>
               <span v-else>{{ $t("tools.gtd.noDue") }}</span>
-              <span v-if="task.category" class="gtd-category">{{ task.category }}</span>
+              <span v-if="task.cron">{{ $t("tools.gtd.cron") }}: {{ task.cron }}</span>
             </div>
           </div>
 
@@ -292,7 +424,7 @@ onMounted(() => load());
     </div>
 
     <div v-if="dialogOpen" class="dialog-mask" @click.self="closeDialog">
-      <div class="dialog">
+      <div class="dialog gtd-dialog">
         <h3 class="dialog-title">{{ $t(editing ? "tools.gtd.editTitle" : "tools.gtd.createTitle") }}</h3>
 
         <div class="form-row">
@@ -302,19 +434,15 @@ onMounted(() => load());
 
         <div class="form-row">
           <label>{{ $t("tools.gtd.remark") }}</label>
-          <textarea
-            v-model="form.content"
-            class="input textarea"
-            rows="3"
-            :placeholder="$t('tools.gtd.contentPlaceholder')"
-          />
+          <textarea v-model="form.remark" class="input textarea" rows="3"
+            :placeholder="$t('tools.gtd.contentPlaceholder')" />
         </div>
 
         <div class="form-grid">
           <div class="form-row">
             <label>{{ $t("common.status") }}</label>
-            <select v-model.number="form.status" class="select">
-              <option v-for="(key, value) in STATUS_KEYS" :key="value" :value="Number(value)">
+            <select v-model.number="form.handle" class="select">
+              <option v-for="(key, value) in HANDLE_KEYS" :key="value" :value="Number(value)">
                 {{ $t(key) }}
               </option>
             </select>
@@ -331,12 +459,61 @@ onMounted(() => load());
 
           <div class="form-row">
             <label>{{ $t("tools.gtd.dueDate") }}</label>
-            <input v-model="form.dueDate" class="input" type="date" />
+            <input v-model="form.nextTime" class="input" type="datetime-local" />
           </div>
 
           <div class="form-row">
-            <label>{{ $t("tools.gtd.category") }}</label>
-            <input v-model="form.category" class="input" :placeholder="$t('tools.gtd.optional')" />
+            <label>{{ $t("tools.gtd.remind") }}</label>
+            <select v-model.number="form.remind" class="select">
+              <option v-for="(key, value) in REMIND_KEYS" :key="value" :value="Number(value)">
+                {{ $t(key) }}
+              </option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <label>{{ $t("tools.gtd.notice") }}</label>
+            <select v-model.number="form.notice" class="select">
+              <option v-for="(key, value) in NOTICE_KEYS" :key="value" :value="Number(value)">
+                {{ $t(key) }}
+              </option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <label>{{ $t("tools.gtd.cron") }}</label>
+            <input v-model="form.cron" class="input" :placeholder="$t('tools.gtd.cronPlaceholder')" />
+          </div>
+        </div>
+
+        <div v-if="editing" class="gtd-details">
+          <div class="gtd-details-head">
+            <label>{{ $t("tools.gtd.details") }}</label>
+            <span class="gtd-details-count">{{ details.length }}</span>
+          </div>
+
+          <p v-if="detailError" class="form-status error">{{ detailError }}</p>
+
+          <div v-if="details.length" class="gtd-detail-list">
+            <div v-for="detail in details" :key="detail.id" class="gtd-detail">
+              <input type="checkbox" :checked="detail.handle === GTD_HANDLE.DONE" @change="toggleDetail(detail)" />
+              <span class="gtd-detail-title" :class="{ done: detail.handle === GTD_HANDLE.DONE }">
+                {{ detail.title }}
+              </span>
+              <button type="button" class="icon-btn" :title="$t('tools.gtd.detailDelete')"
+                @click="removeDetail(detail)">
+                ×
+              </button>
+            </div>
+          </div>
+          <p v-else class="gtd-detail-empty">{{ $t("tools.gtd.detailEmpty") }}</p>
+
+          <div class="gtd-detail-add">
+            <input v-model="detailTitle" class="input" :placeholder="$t('tools.gtd.detailPlaceholder')"
+              @keyup.enter="addDetail" />
+            <button type="button" class="btn" :disabled="!detailTitle.trim()" @click="addDetail">
+              {{ $t("tools.gtd.addDetail") }}
+            </button>
           </div>
         </div>
 
@@ -414,28 +591,22 @@ onMounted(() => load());
   color: var(--accent);
 }
 
-.gtd-status.s0 {
+.gtd-status.h1 {
   border-color: #c9d8f5;
   background: #eef4ff;
   color: #2b6de5;
 }
 
-.gtd-status.s1 {
+.gtd-status.h2 {
   border-color: #f0d6a8;
   background: #fdf6e8;
   color: #8a6a20;
 }
 
-.gtd-status.s2 {
+.gtd-status.h3 {
   border-color: #cfe3cf;
   background: #f1f9f1;
   color: #3d7a3d;
-}
-
-.gtd-status.s3 {
-  border-color: var(--border);
-  background: var(--panel-alt);
-  color: var(--muted);
 }
 
 .gtd-main {
@@ -485,6 +656,17 @@ onMounted(() => load());
   line-height: 18px;
 }
 
+.gtd-pending {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel-alt);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 18px;
+}
+
 .gtd-content {
   overflow: hidden;
   color: var(--text-soft);
@@ -501,13 +683,70 @@ onMounted(() => load());
   font-size: 12px;
 }
 
-.gtd-category {
-  color: var(--accent);
-}
-
 .gtd-actions {
   display: flex;
   flex: none;
+  gap: 8px;
+}
+
+.gtd-dialog {
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.gtd-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.gtd-details-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gtd-details-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.gtd-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gtd-detail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.gtd-detail-title {
+  flex: 1;
+  min-width: 0;
+  word-break: break-all;
+}
+
+.gtd-detail-title.done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.gtd-detail-empty {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.gtd-detail-add {
+  display: flex;
   gap: 8px;
 }
 

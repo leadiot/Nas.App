@@ -55,8 +55,12 @@ export const OPT = {
   UNPRIVATE: 26,
 };
 
-export const GTD_STATUS = { TODO: 0, DOING: 1, DONE: 2, CANCELED: 3 };
+export const GTD_HANDLE = { TODO: 1, DOING: 2, DONE: 3 };
 
-export const GTD_PRIORITY = { LOW: 0, MEDIUM: 1, HIGH: 2, URGENT: 3 };
+export const GTD_PRIORITY = { LEVEL_1: 1, LEVEL_2: 2, LEVEL_3: 3, LEVEL_4: 4 };
+
+export const GTD_REMIND = { CLOSE: 1, OPEN: 2 };
+
+export const GTD_NOTICE = { NONE: 0, SMS: 1, EMAIL: 2, ALERT: 3 };
 
 export const PAGE = { SIZE: 50, REMOTE_LIMIT: 200, TASK_POLL_MS: 5000 };

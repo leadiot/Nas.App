@@ -198,8 +198,8 @@ export function textWrite(path, content) {
   return invoke("text_write", { path, content });
 }
 
-export function gtdTaskList(status = null) {
-  return invoke("gtd_task_list", { status });
+export function gtdTaskList(handle = null) {
+  return invoke("gtd_task_list", { handle });
 }
 
 export function gtdTaskSave(input) {
@@ -212,6 +212,22 @@ export function gtdTaskDelete(ids) {
 
 export function gtdTaskToggle(id) {
   return invoke("gtd_task_toggle", { id });
+}
+
+export function gtdTaskSync() {
+  return invoke("gtd_task_sync");
+}
+
+export function gtdDetailList(headerId) {
+  return invoke("gtd_detail_list", { headerId });
+}
+
+export function gtdDetailSave(input) {
+  return invoke("gtd_detail_save", { input });
+}
+
+export function gtdDetailDelete(ids) {
+  return invoke("gtd_detail_delete", { ids });
 }
 
 export function autostartGet() {
