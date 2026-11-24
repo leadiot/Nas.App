@@ -159,8 +159,11 @@ export default {
   "update.availablePrompt": "发现新版本 {version}（当前 {current}），是否下载并安装？",
 
   "about.title": "关于",
-  "about.description": "Nas.Net 跨平台桌面客户端。",
-  "about.stack": "技术栈：Tauri 2 + Rust + Vue 3 + Vite，本地数据使用 SQLite（SeaORM）。",
-  "about.plan": "当前版本为项目骨架，后续将逐步迁移原 WPF 客户端的文件浏览、同步、播放、笔记等功能。",
-  "about.origin": "原客户端：Nas.Wpf（.NET / WPF）。",
+  "about.description": "松果（Nas.Net） - 您的全平台私有数据中枢！",
+  "about.intro":
+    "松果（Nas.Net）是一款跨平台的私有云存储软件，致力于为个人、家庭及小团队提供简单、方便、安全的私有云存储服务，其可以直接运行于已有的多种设备上，让您的老旧设备再次焕发新的机会，助您解决多终端时代的数据同步与安全备份难题！\n\n在数字时代，数据是最宝贵的资产。松果（Nas.Net）为您提供了一套基于私有硬件的终极解决方案。它能够轻松部署在您闲置的电脑、NAS或任何可用的设备上，将您已有的硬件转化为一个强大、安全、完全由您掌控的数据同步中心。无论您是个人用户希望统一管理手机、平板、电脑中的文件，还是小型团队需要内部协同，它都能胜任。软件支持 Windows、macOS、Android、iOS、HarmonyOS 等主流平台，让您的数据在不同设备间无缝流动，实时同步与备份。所有数据均通过本地网络传输与存储，杜绝了公有云服务的隐私泄露风险和长期订阅成本。安全、私有、高效，是它的核心承诺，让您的数据回归本位，由您完全掌控。",
+  "about.site": "网站首页",
+  "about.repo": "项目地址",
+  "about.contact": "联系我们",
+  "about.qqGroup": "QQ群：423358584",
 };
