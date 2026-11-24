@@ -21,6 +21,32 @@ pub use transfer::*;
 pub const TOKEN_NAME: &str = "Authorization";
 /// 服务端统一响应中的成功状态码。
 pub const CODE_OK: i32 = 200;
+/// 鉴权失效的状态码，HTTP 状态与信封 code 共用同一套判断。
+const CODE_UNAUTHORIZED: i32 = 401;
+const CODE_FORBIDDEN: i32 = 403;
+
+/// 鉴权失败单独归类，后台任务据此刷新令牌而不是当成普通错误。
+fn auth_error(code: i32) -> Option<AppError> {
+    matches!(code, CODE_UNAUTHORIZED | CODE_FORBIDDEN)
+        .then(|| AppError::Unauthorized("登录状态已失效".to_string()))
+}
+
+/// HTTP 状态码错误。
+fn status_error(status: reqwest::StatusCode, text: &str) -> AppError {
+    auth_error(status.as_u16() as i32)
+        .unwrap_or_else(|| AppError::Http(format!("HTTP {status}: {text}")))
+}
+
+/// 信封错误，鉴权失败优先。
+fn envelope_error(code: i32, message: Option<String>) -> AppError {
+    auth_error(code).unwrap_or_else(|| {
+        AppError::Api(
+            message
+                .filter(|msg| !msg.is_empty())
+                .unwrap_or_else(|| format!("接口返回错误码 {code}")),
+        )
+    })
+}
 
 /// 日志中需要脱敏的请求参数字段。
 const SECRET_KEYS: [&str; 5] = ["pass", "passcode", "password", "pwd", "secret"];
@@ -210,19 +236,14 @@ async fn response_ok(response: reqwest::Response) -> AppResult<()> {
         .map_err(|e| AppError::Http(e.to_string()))?;
 
     if !status.is_success() {
-        return Err(AppError::Http(format!("HTTP {status}: {text}")));
+        return Err(status_error(status, &text));
     }
 
     let envelope: ApiEnvelope<serde_json::Value> = serde_json::from_str(&text)
         .map_err(|e| AppError::Http(format!("响应解析失败: {e}; 内容: {text}")))?;
 
     if envelope.code != CODE_OK {
-        return Err(AppError::Api(
-            envelope
-                .message
-                .filter(|msg| !msg.is_empty())
-                .unwrap_or_else(|| format!("接口返回错误码 {}", envelope.code)),
-        ));
+        return Err(envelope_error(envelope.code, envelope.message));
     }
 
     Ok(())
@@ -332,12 +353,7 @@ pub fn build_authorization(info: &TerminalInfo) -> String {
 
 fn unwrap_envelope<T>(value: ApiEnvelope<T>) -> AppResult<T> {
     if value.code != CODE_OK {
-        return Err(AppError::Api(
-            value
-                .message
-                .filter(|msg| !msg.is_empty())
-                .unwrap_or_else(|| format!("接口返回错误码 {}", value.code)),
-        ));
+        return Err(envelope_error(value.code, value.message));
     }
 
     value
@@ -353,13 +369,51 @@ async fn read_envelope<T: DeserializeOwned>(response: reqwest::Response) -> AppR
         .map_err(|e| AppError::Http(e.to_string()))?;
 
     if !status.is_success() {
-        return Err(AppError::Http(format!("HTTP {status}: {text}")));
+        return Err(status_error(status, &text));
     }
 
     let envelope: ApiEnvelope<T> = serde_json::from_str(&text)
         .map_err(|e| AppError::Http(format!("响应解析失败: {e}; 内容: {text}")))?;
 
     unwrap_envelope(envelope)
+}
+
+/// 同 read_envelope，但 data 为空时返回 Null，用于以 null 表示「无结果」的接口。
+async fn read_envelope_opt(response: reqwest::Response) -> AppResult<serde_json::Value> {
+    let status = response.status();
+    let text = response
+        .text()
+        .await
+        .map_err(|e| AppError::Http(e.to_string()))?;
+
+    if !status.is_success() {
+        return Err(status_error(status, &text));
+    }
+
+    let envelope: ApiEnvelope<serde_json::Value> = serde_json::from_str(&text)
+        .map_err(|e| AppError::Http(format!("响应解析失败: {e}; 内容: {text}")))?;
+
+    if envelope.code != CODE_OK {
+        return Err(envelope_error(envelope.code, envelope.message));
+    }
+
+    Ok(envelope.data.unwrap_or(serde_json::Value::Null))
+}
+
+async fn get_json_value_opt(
+    http: &reqwest::Client,
+    url: &str,
+    auth: &TerminalInfo,
+) -> AppResult<serde_json::Value> {
+    log_request("GET", url, "");
+    let response = http
+        .get(url)
+        .header(TOKEN_NAME, build_authorization(auth))
+        .send()
+        .await
+        .map_err(|e| AppError::Http(e.to_string()))?;
+
+    read_envelope_opt(response).await
 }
 
 async fn post_json<T, B>(
@@ -387,4 +441,36 @@ where
 
 fn file_url(info: &TerminalInfo, path: &str) -> String {
     api_url(&info.host, path)
+}
+
+#[cfg(test)]
+mod auth_tests {
+    use super::*;
+
+    #[test]
+    fn classifies_auth_failures() {
+        assert!(matches!(
+            auth_error(CODE_UNAUTHORIZED),
+            Some(AppError::Unauthorized(_))
+        ));
+        assert!(matches!(auth_error(CODE_FORBIDDEN), Some(AppError::Unauthorized(_))));
+        assert!(auth_error(500).is_none());
+
+        assert!(matches!(
+            status_error(reqwest::StatusCode::UNAUTHORIZED, ""),
+            AppError::Unauthorized(_)
+        ));
+        assert!(matches!(
+            status_error(reqwest::StatusCode::INTERNAL_SERVER_ERROR, "boom"),
+            AppError::Http(_)
+        ));
+        assert!(matches!(
+            envelope_error(CODE_FORBIDDEN, Some("无权限".to_string())),
+            AppError::Unauthorized(_)
+        ));
+        assert!(matches!(
+            envelope_error(500, None),
+            AppError::Api(_)
+        ));
+    }
 }

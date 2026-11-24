@@ -1,9 +1,10 @@
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, PaginatorTrait,
-    QueryFilter, QueryOrder, QuerySelect, Set,
+    ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait,
+    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set,
 };
 use crate::sync::model::{
-    file_type, handle, kind, result, row_status, scan, DEFAULT_VER, MAX_RETRY, NORMAL_ID, VIRTUAL_TAG,
+    file_type, handle, kind, result, row_status, scan, DEFAULT_VER, MAX_RETRY, NORMAL_ID,
+    STALE_LOG_MILLIS, VIRTUAL_TAG,
 };
 
 use super::entities::{nas_cfg_folder, nas_log_file, nas_res_file};
@@ -553,6 +554,17 @@ pub async fn has_pending_log(
     Ok(count > 0)
 }
 
+/// 可领取的日志：待处理，或处理中但已超时（任务被中断留下的残留）。
+fn claimable(now: i64) -> Condition {
+    Condition::any()
+        .add(nas_log_file::Column::Handle.eq(handle::PENDING))
+        .add(
+            Condition::all()
+                .add(nas_log_file::Column::Handle.eq(handle::RUNNING))
+                .add(nas_log_file::Column::UpdateTime.lt(now - STALE_LOG_MILLIS)),
+        )
+}
+
 pub async fn pending_logs(
     conn: &DatabaseConnection,
     folder_id: i64,
@@ -562,11 +574,39 @@ pub async fn pending_logs(
     nas_log_file::Entity::find()
         .filter(nas_log_file::Column::FolderId.eq(folder_id))
         .filter(nas_log_file::Column::Dir.eq(dir))
-        .filter(nas_log_file::Column::Handle.ne(handle::DONE))
+        .filter(claimable(now_millis()))
         .order_by_asc(nas_log_file::Column::Id)
         .limit(limit.clamp(1, 200))
         .all(conn)
         .await
+}
+
+/// 重试次数用尽的失败日志重新排队，令牌或网络恢复后由调度继续处理。
+pub async fn revive_failed_logs(conn: &DatabaseConnection, folder_id: i64) -> Result<u64, DbErr> {
+    let updated = nas_log_file::Entity::update_many()
+        .col_expr(
+            nas_log_file::Column::Handle,
+            sea_orm::sea_query::Expr::value(handle::PENDING),
+        )
+        .col_expr(
+            nas_log_file::Column::Result,
+            sea_orm::sea_query::Expr::value(result::NONE),
+        )
+        .col_expr(
+            nas_log_file::Column::RetryQty,
+            sea_orm::sea_query::Expr::value(0),
+        )
+        .col_expr(
+            nas_log_file::Column::UpdateTime,
+            sea_orm::sea_query::Expr::value(now_millis()),
+        )
+        .filter(nas_log_file::Column::FolderId.eq(folder_id))
+        .filter(nas_log_file::Column::Handle.eq(handle::DONE))
+        .filter(nas_log_file::Column::Result.eq(result::FAILURE))
+        .exec(conn)
+        .await?;
+
+    Ok(updated.rows_affected)
 }
 
 pub async fn folder_pending_count(
@@ -669,34 +709,47 @@ pub async fn failure_log_file(
 mod log_tests {
     use super::*;
 
-    use super::super::schema::init;
+    use super::super::schema::{init, remove_test_database};
+    use crate::sync::model::{direction, opt};
+
+    fn new_log(dir: i32) -> NewLogFile {
+        NewLogFile {
+            folder_id: 1,
+            dir_id: NORMAL_ID,
+            res_id: 2,
+            name: "a.txt".to_string(),
+            path: "/a.txt".to_string(),
+            hash: None,
+            size: 1,
+            modify_time: 1,
+            file_type: file_type::DOC,
+            kind: kind::NONE,
+            opt: opt::DELETE,
+            dir,
+            src: None,
+            ver: DEFAULT_VER,
+        }
+    }
+
+    async fn set_log_time(conn: &DatabaseConnection, id: i64, time: i64) {
+        let row = nas_log_file::Entity::find_by_id(id)
+            .one(conn)
+            .await
+            .expect("query log")
+            .expect("log exists");
+        let mut model: nas_log_file::ActiveModel = row.into();
+        model.update_time = Set(time);
+        model.update(conn).await.expect("update log time");
+    }
 
     #[tokio::test]
     async fn completes_incremental_delete_log_with_message() {
         let path = std::env::temp_dir().join(format!("nas-log-test-{}.db", next_id()));
         let conn = init(&path).await.expect("open temp database");
 
-        let log = insert_log_file(
-            &conn,
-            NewLogFile {
-                folder_id: 1,
-                dir_id: NORMAL_ID,
-                res_id: 2,
-                name: "a.txt".to_string(),
-                path: "/a.txt".to_string(),
-                hash: None,
-                size: 1,
-                modify_time: 1,
-                file_type: file_type::DOC,
-                kind: kind::NONE,
-                opt: crate::sync::model::opt::DELETE,
-                dir: crate::sync::model::direction::UPLOAD,
-                src: None,
-                ver: DEFAULT_VER,
-            },
-        )
-        .await
-        .expect("insert log");
+        let log = insert_log_file(&conn, new_log(direction::UPLOAD))
+            .await
+            .expect("insert log");
 
         complete_log_file(&conn, log.id, "增量策略下不做同步")
             .await
@@ -712,6 +765,110 @@ mod log_tests {
         assert_eq!(saved.message.as_deref(), Some("增量策略下不做同步"));
 
         conn.close().await.ok();
-        std::fs::remove_file(&path).ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn reclaims_stale_running_log_only() {
+        let path = std::env::temp_dir().join(format!("nas-log-claim-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+
+        let log = insert_log_file(&conn, new_log(direction::UPLOAD))
+            .await
+            .expect("insert log");
+        assert_eq!(
+            pending_logs(&conn, 1, direction::UPLOAD, 10)
+                .await
+                .expect("pending logs")
+                .len(),
+            1
+        );
+
+        mark_log_doing(&conn, log.id).await.expect("mark doing");
+        assert!(
+            pending_logs(&conn, 1, direction::UPLOAD, 10)
+                .await
+                .expect("pending logs")
+                .is_empty(),
+            "刚领取的日志不应被重复领取"
+        );
+
+        set_log_time(&conn, log.id, now_millis() - STALE_LOG_MILLIS - 1).await;
+        assert_eq!(
+            pending_logs(&conn, 1, direction::UPLOAD, 10)
+                .await
+                .expect("pending logs")
+                .len(),
+            1,
+            "超时的处理中日志应重新可领取"
+        );
+
+        success_log_file(&conn, log.id).await.expect("success log");
+        assert!(
+            pending_logs(&conn, 1, direction::UPLOAD, 10)
+                .await
+                .expect("pending logs")
+                .is_empty(),
+            "已完成的日志不应再领取"
+        );
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn revives_final_failure_logs() {
+        let path = std::env::temp_dir().join(format!("nas-log-revive-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+
+        let failed = insert_log_file(&conn, new_log(direction::UPLOAD))
+            .await
+            .expect("insert failed log");
+        let done = insert_log_file(&conn, NewLogFile {
+            res_id: 3,
+            ..new_log(direction::UPLOAD)
+        })
+        .await
+        .expect("insert done log");
+
+        for _ in 0..MAX_RETRY {
+            failure_log_file(&conn, failed.id, "上传", "令牌已过期")
+                .await
+                .expect("failure log");
+        }
+        success_log_file(&conn, done.id).await.expect("success log");
+
+        assert_eq!(
+            pending_logs(&conn, 1, direction::UPLOAD, 10)
+                .await
+                .expect("pending logs")
+                .len(),
+            0,
+            "重试耗尽后没有可领取日志"
+        );
+
+        let revived = revive_failed_logs(&conn, 1).await.expect("revive logs");
+        assert_eq!(revived, 1, "只复活最终失败的日志");
+
+        let saved = nas_log_file::Entity::find_by_id(failed.id)
+            .one(&conn)
+            .await
+            .expect("query log")
+            .expect("log exists");
+        assert_eq!(saved.handle, handle::PENDING);
+        assert_eq!(saved.result, result::NONE);
+        assert_eq!(saved.retry_qty, 0);
+
+        assert_eq!(
+            pending_logs(&conn, 1, direction::UPLOAD, 10)
+                .await
+                .expect("pending logs")
+                .len(),
+            1,
+            "复活后应重新进入待处理队列"
+        );
+
+        conn.close().await.ok();
+        remove_test_database(&path);
     }
 }

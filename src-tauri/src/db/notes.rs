@@ -363,7 +363,8 @@ mod note_tests {
     use sea_orm::Database;
 
     use super::super::schema::{
-        ensure_version_table, exec_sql, has_table, init, setup_schema, write_db_version,
+        ensure_version_table, exec_sql, has_table, init, remove_test_database, setup_schema,
+        write_db_version,
     };
 
     fn note_input(title: &str, content: &str) -> NoteInput {
@@ -588,7 +589,7 @@ mod note_tests {
             .await
             .expect("write version");
 
-        setup_schema(&conn).await.expect("upgrade schema");
+        setup_schema(&conn, &path).await.expect("upgrade schema");
 
         assert!(has_table(&conn, "nas_app_notes").await.expect("new table"));
         assert!(!has_table(&conn, "nas_note").await.expect("old table dropped"));
@@ -608,6 +609,6 @@ mod note_tests {
         assert_eq!(row.sync_handle, note_handle::TODO);
 
         conn.close().await.ok();
-        std::fs::remove_file(&path).ok();
+        remove_test_database(&path);
     }
 }

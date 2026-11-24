@@ -70,7 +70,7 @@ pub async fn upload(
         "传输",
         format!("分片上传开始：{name}（{size} 字节，{total} 片）"),
     );
-    let existing = api::check_chunks(http, info, hash).await.unwrap_or_default();
+    let existing = api::check_chunks(http, info, hash).await?;
     let mut set = JoinSet::new();
 
     for index in 0..total {

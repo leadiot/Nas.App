@@ -241,8 +241,7 @@ async fn apply(
                 operation,
                 &remote_path,
             )
-            .await
-            .unwrap_or(0);
+            .await?;
             if remote_id > 0 {
                 hash = stored.to_string();
             }

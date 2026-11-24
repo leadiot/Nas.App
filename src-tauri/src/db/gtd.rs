@@ -505,7 +505,8 @@ mod gtd_task_tests {
     use sea_orm::Database;
 
     use super::super::schema::{
-        ensure_version_table, exec_sql, has_table, init, setup_schema, write_db_version,
+        ensure_version_table, exec_sql, has_table, init, remove_test_database, setup_schema,
+        write_db_version,
     };
 
     fn header_input(title: &str, priority: i32, next_time: i64) -> GtdHeaderInput {
@@ -880,7 +881,7 @@ mod gtd_task_tests {
             .await
             .expect("write version");
 
-        setup_schema(&conn).await.expect("upgrade schema");
+        setup_schema(&conn, &path).await.expect("upgrade schema");
 
         assert!(has_table(&conn, "nas_gtd_header").await.expect("new header"));
         assert!(has_table(&conn, "nas_gtd_detail").await.expect("new detail"));
@@ -903,6 +904,6 @@ mod gtd_task_tests {
         assert_eq!(row.modify_time, 1700000000000);
 
         conn.close().await.ok();
-        std::fs::remove_file(&path).ok();
+        remove_test_database(&path);
     }
 }

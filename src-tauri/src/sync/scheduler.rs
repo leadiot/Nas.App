@@ -1,3 +1,4 @@
+use crate::api;
 use crate::db::{self, nas_cfg_folder};
 use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
@@ -13,7 +14,7 @@ use crate::sync::{download, logger, paths, upload, watcher};
 use sea_orm::DatabaseConnection;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
@@ -35,6 +36,10 @@ const WATCH_RETRY_FIRST_SECS: u64 = 30;
 const WATCH_RETRY_MAX_SECS: u64 = 300;
 /// 每执行多少次调度推送一次状态。
 const STATUS_EMIT_TICKS: u64 = 5;
+/// 手动扫描等待目录锁的最长时间（秒）。
+const SCAN_WAIT_SECS: u64 = 10;
+/// 令牌刷新冷却间隔（毫秒），成功和失败都计时，避免反复冲击刷新接口。
+const RENEW_COOLDOWN_MILLIS: i64 = 60_000;
 /// 一天的毫秒数。
 const MILLIS_PER_DAY: i64 = 86_400_000;
 const STOP_MARK: &str = "__SYNC_STOP__";
@@ -51,11 +56,20 @@ struct Inner {
     app: AppHandle,
     transfer: Transfer,
     controllers: tokio::sync::Mutex<HashMap<i64, Controller>>,
+    /// 每个目录一把互斥锁，调度循环与手动扫描共用，保证同目录只有一条流水线。
+    gates: tokio::sync::Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
+    /// 令牌刷新单飞锁，多目录共用一个访问令牌。
+    renew: tokio::sync::Mutex<()>,
+    /// 下次允许刷新令牌的时间（毫秒），成功和失败都按冷却期计时。
+    next_renew: AtomicI64,
 }
 
 struct Controller {
     cancel: Arc<AtomicBool>,
-    handle: tauri::async_runtime::JoinHandle<()>,
+    /// 任务句柄在启动期间为空，占位可以防止并发启动同一目录。
+    handle: Option<tauri::async_runtime::JoinHandle<()>>,
+    /// 手动扫描后置位，调度循环下一次执行改为全量扫描。
+    force_full: Arc<AtomicBool>,
 }
 
 #[derive(Default)]
@@ -102,7 +116,84 @@ impl SyncEngine {
                 app,
                 transfer: Transfer::new(chunk_size, concurrency),
                 controllers: tokio::sync::Mutex::new(HashMap::new()),
+                gates: tokio::sync::Mutex::new(HashMap::new()),
+                renew: tokio::sync::Mutex::new(()),
+                next_renew: AtomicI64::new(0),
             }),
+        }
+    }
+
+    /// 取目录级互斥锁，锁本身常驻，成本只是一个空 Mutex。
+    async fn gate(&self, folder_id: i64) -> Arc<tokio::sync::Mutex<()>> {
+        let mut gates = self.inner.gates.lock().await;
+        Arc::clone(
+            gates
+                .entry(folder_id)
+                .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(()))),
+        )
+    }
+
+    /// 刷新访问令牌，冷却期内直接跳过；返回是否真的换到了新令牌。
+    /// 单飞锁保证多目录共用一个令牌时不会并发刷新，冷却时间对成功和失败同样生效。
+    async fn renew_token(&self) -> AppResult<bool> {
+        let _renew = self.inner.renew.lock().await;
+        let info = bound_info(&self.inner.data_dir)?;
+        if info.refresh_token.is_empty() {
+            return Err(AppError::Unauthorized("登录已过期".to_string()));
+        }
+
+        let now = db::now();
+        if now < self.inner.next_renew.load(Ordering::Relaxed) {
+            return Ok(false);
+        }
+        self.inner
+            .next_renew
+            .store(now + RENEW_COOLDOWN_MILLIS, Ordering::Relaxed);
+
+        let next = api::refresh(&self.inner.http, &info).await?;
+        next.save(&self.inner.data_dir)?;
+        logger::info("授权", "访问令牌已刷新");
+
+        Ok(true)
+    }
+
+    /// 取可用的授权信息，临近过期时刷新，避免令牌到期后同步静默停摆。
+    async fn fresh_info(&self) -> AppResult<TerminalInfo> {
+        let info = bound_info(&self.inner.data_dir)?;
+        if !info.is_expires() {
+            return Ok(info);
+        }
+
+        if let Err(error) = self.renew_token().await {
+            logger::warn("授权", format!("访问令牌刷新失败：{error}"));
+            if info.is_expired() {
+                return Err(AppError::Unauthorized(format!("登录已过期：{error}")));
+            }
+        }
+
+        // 刷新成功读到新令牌，失败时旧令牌还没失效就继续用。
+        bound_info(&self.inner.data_dir)
+    }
+
+    /// 服务端拒绝令牌时强制刷新一次，并把此前判为最终失败的日志重新排队。
+    async fn renew_forced(&self, folder_id: i64) {
+        match self.renew_token().await {
+            Ok(true) => {
+                logger::info("授权", format!("目录 {folder_id} 令牌被服务端拒绝，已重新刷新"));
+                match db::revive_failed_logs(&self.inner.db, folder_id).await {
+                    Ok(0) => {}
+                    Ok(count) => {
+                        logger::info("授权", format!("目录 {folder_id} 重新排队 {count} 条失败日志"))
+                    }
+                    Err(error) => {
+                        logger::warn("授权", format!("失败日志重新排队失败：{error}"));
+                    }
+                }
+            }
+            Ok(false) => {}
+            Err(error) => {
+                logger::warn("授权", format!("目录 {folder_id} 令牌被拒，强制刷新失败：{error}"));
+            }
         }
     }
 
@@ -112,35 +203,29 @@ impl SyncEngine {
         let engine = self.clone();
         tauri::async_runtime::spawn(async move {
             loop {
-                if let Some(info) = TerminalInfo::load(&engine.inner.data_dir) {
-                    if info.is_bound() {
-                        if let Ok(folders) =
-                            db::list_sync_folders(&engine.inner.db, info.terminal_id).await
-                        {
-                            for folder in folders {
-                                if folder.row_status != row_status::ENABLED
-                                    || folder.watch == watch::PAUSED
-                                    || folder.watch == watch::STOPPED
-                                {
-                                    continue;
-                                }
-                                let running = engine
-                                    .inner
-                                    .controllers
-                                    .lock()
-                                    .await
-                                    .contains_key(&folder.id);
-                                if !running {
-                                    if let Err(error) = engine.start(folder.id).await {
-                                        logger::warn(
-                                            "调度",
-                                            format!(
-                                                "目录 {} 自动启动失败：{error}",
-                                                folder.name
-                                            ),
-                                        );
-                                    }
-                                }
+                // 未绑定或令牌彻底失效时什么都不做，恢复后自动继续巡检。
+                if let Ok(info) = engine.fresh_info().await {
+                    if let Ok(folders) =
+                        db::list_sync_folders(&engine.inner.db, info.terminal_id).await
+                    {
+                        for folder in folders {
+                            if folder.row_status != row_status::ENABLED
+                                || folder.watch == watch::PAUSED
+                                || folder.watch == watch::STOPPED
+                            {
+                                continue;
+                            }
+                            let running = engine
+                                .inner
+                                .controllers
+                                .lock()
+                                .await
+                                .contains_key(&folder.id);
+                            if !running && let Err(error) = engine.start(folder.id).await {
+                                logger::warn(
+                                    "调度",
+                                    format!("目录 {} 自动启动失败：{error}", folder.name),
+                                );
                             }
                         }
                     }
@@ -157,47 +242,94 @@ impl SyncEngine {
         if folder.row_status != row_status::ENABLED {
             return Err(AppError::Api("目录配置已停用".to_string()));
         }
-        if self
-            .inner
-            .controllers
-            .lock()
-            .await
-            .contains_key(&folder_id)
+
+        // 先占住槽位再写库、起任务，并发启动同一目录只会有一个循环跑起来。
+        let cancel = Arc::new(AtomicBool::new(false));
+        let force_full = Arc::new(AtomicBool::new(false));
         {
-            return Ok(());
+            let mut controllers = self.inner.controllers.lock().await;
+            if controllers.contains_key(&folder_id) {
+                return Ok(());
+            }
+            controllers.insert(
+                folder_id,
+                Controller {
+                    cancel: Arc::clone(&cancel),
+                    handle: None,
+                    force_full: Arc::clone(&force_full),
+                },
+            );
         }
 
-        db::set_folder_watch(&self.inner.db, folder_id, watch::RUNNING).await?;
-        db::set_folder_error(&self.inner.db, folder_id, 0, None).await?;
-        logger::info(
-            "调度",
-            format!(
-                "启动目录同步：{}（{}）",
-                folder.name, folder.local_path
-            ),
-        );
+        let spawned: AppResult<tauri::async_runtime::JoinHandle<()>> = async {
+            db::set_folder_watch(&self.inner.db, folder_id, watch::RUNNING).await?;
+            db::set_folder_error(&self.inner.db, folder_id, 0, None).await?;
+            logger::info(
+                "调度",
+                format!(
+                    "启动目录同步：{}（{}）",
+                    folder.name, folder.local_path
+                ),
+            );
 
-        let cancel = Arc::new(AtomicBool::new(false));
-        let engine = self.clone();
-        let token = cancel.clone();
-        let handle = tauri::async_runtime::spawn(async move {
-            engine.folder_loop(folder_id, token).await;
-        });
-        self.inner
-            .controllers
-            .lock()
-            .await
-            .insert(folder_id, Controller { cancel, handle });
+            Ok(tauri::async_runtime::spawn({
+                let engine = self.clone();
+                let token = Arc::clone(&cancel);
+                let forced = Arc::clone(&force_full);
+                async move { engine.folder_loop(folder_id, token, forced).await }
+            }))
+        }
+        .await;
+
+        match spawned {
+            Ok(handle) => self.attach(folder_id, &cancel, handle).await,
+            Err(error) => {
+                self.release(folder_id, &cancel).await;
+                return Err(error);
+            }
+        }
 
         let _ = self.inner.app.emit("sync://status", self.status().await);
 
         Ok(())
     }
 
+    /// 任务起来后补写句柄；若槽位在启动期间已被停止则回收任务。
+    async fn attach(
+        &self,
+        folder_id: i64,
+        cancel: &Arc<AtomicBool>,
+        handle: tauri::async_runtime::JoinHandle<()>,
+    ) {
+        let mut controllers = self.inner.controllers.lock().await;
+        match controllers.get_mut(&folder_id) {
+            Some(item) if Arc::ptr_eq(&item.cancel, cancel) => item.handle = Some(handle),
+            // 占位已被 stop 取走，回收刚启动的任务。
+            _ => {
+                cancel.store(true, Ordering::Relaxed);
+                handle.abort();
+            }
+        }
+    }
+
+    /// 回收本次启动占用的槽位，槽位已属于其他启动时不动。
+    async fn release(&self, folder_id: i64, cancel: &Arc<AtomicBool>) {
+        let mut controllers = self.inner.controllers.lock().await;
+        if controllers
+            .get(&folder_id)
+            .is_some_and(|item| Arc::ptr_eq(&item.cancel, cancel))
+        {
+            controllers.remove(&folder_id);
+        }
+    }
+
     pub async fn stop(&self, folder_id: i64) -> AppResult<()> {
         if let Some(controller) = self.inner.controllers.lock().await.remove(&folder_id) {
             controller.cancel.store(true, Ordering::Relaxed);
-            controller.handle.abort();
+            // 槽位可能只是占位，任务还没起来。
+            if let Some(handle) = controller.handle {
+                handle.abort();
+            }
         }
         logger::info("调度", format!("停止目录同步：{folder_id}"));
         db::set_folder_watch(&self.inner.db, folder_id, watch::STOPPED).await?;
@@ -208,10 +340,19 @@ impl SyncEngine {
 
     /// 立即执行一次全量扫描。
     pub async fn scan_now(&self, folder_id: i64) -> AppResult<()> {
-        let info = require_info(&self.inner.data_dir)?;
+        let info = self.fresh_info().await?;
         let mut folder = db::get_sync_folder(&self.inner.db, folder_id)
             .await?
             .ok_or_else(|| AppError::Api("目录配置不存在".to_string()))?;
+
+        // 与调度循环抢同一把目录锁，避免两条流水线同时改日志和临时分片。
+        let gate = self.gate(folder_id).await;
+        let Ok(_guard) =
+            tokio::time::timeout(Duration::from_secs(SCAN_WAIT_SECS), gate.lock_owned()).await
+        else {
+            return Err(AppError::Api("该目录正在同步中，请稍后再试".to_string()));
+        };
+
         logger::info(
             "扫描",
             format!("开始手动扫描：{}（{}）", folder.name, folder.local_path),
@@ -255,6 +396,10 @@ impl SyncEngine {
         .await?;
 
         logger::info("扫描", format!("手动扫描完成：{}", folder.name));
+        // 本地快照由调度循环自己维护，手动扫描后要求它重新全量校准。
+        if let Some(controller) = self.inner.controllers.lock().await.get(&folder_id) {
+            controller.force_full.store(true, Ordering::Relaxed);
+        }
         let _ = self.inner.app.emit("sync://status", self.status().await);
 
         Ok(())
@@ -311,14 +456,18 @@ impl SyncEngine {
         result
     }
 
-    async fn folder_loop(&self, folder_id: i64, cancel: Arc<AtomicBool>) {
+    async fn folder_loop(&self, folder_id: i64, cancel: Arc<AtomicBool>, force_full: Arc<AtomicBool>) {
         let mut state = FolderState::default();
         loop {
             if cancel.load(Ordering::Relaxed) {
                 break;
             }
 
-            match self.tick(folder_id, &mut state).await {
+            // 手动扫描持锁期间等待，一个 tick 只允许一条流水线执行。
+            let gate = self.gate(folder_id).await;
+            let _guard = gate.lock_owned().await;
+
+            match self.tick(folder_id, &mut state, &force_full).await {
                 Ok(()) => {
                     state.ticks = state.ticks.wrapping_add(1);
                     if state.ticks % STATUS_EMIT_TICKS == 0 {
@@ -331,6 +480,10 @@ impl SyncEngine {
                         logger::info("调度", format!("目录同步结束：{folder_id}"));
                         break;
                     }
+                    // 鉴权失败说明令牌被提前作废，换到新令牌后还要把判死的日志重新排队。
+                    if matches!(&error, AppError::Unauthorized(_)) {
+                        self.renew_forced(folder_id).await;
+                    }
                     logger::error("调度", format!("目录 {folder_id} 同步失败：{message}"));
                     let _ = db::set_folder_error(&self.inner.db, folder_id, 1, Some(&message)).await;
                     let _ = self.inner.app.emit("sync://status", self.status().await);
@@ -342,21 +495,17 @@ impl SyncEngine {
         }
 
         // 循环自行结束时清理控制器，避免残留记录让目录无法重新启动。
-        {
-            let mut controllers = self.inner.controllers.lock().await;
-            let stale = controllers
-                .get(&folder_id)
-                .map(|current| Arc::ptr_eq(&current.cancel, &cancel))
-                .unwrap_or(false);
-            if stale {
-                controllers.remove(&folder_id);
-            }
-        }
+        self.release(folder_id, &cancel).await;
         let _ = self.inner.app.emit("sync://status", self.status().await);
     }
 
-    async fn tick(&self, folder_id: i64, state: &mut FolderState) -> AppResult<()> {
-        let info = require_info(&self.inner.data_dir)?;
+    async fn tick(
+        &self,
+        folder_id: i64,
+        state: &mut FolderState,
+        force_full: &AtomicBool,
+    ) -> AppResult<()> {
+        let info = self.fresh_info().await?;
         let Some(mut folder) = db::get_sync_folder(&self.inner.db, folder_id).await? else {
             return Err(AppError::Api(STOP_MARK.to_string()));
         };
@@ -365,7 +514,9 @@ impl SyncEngine {
         }
 
         let now = db::now();
-        if !is_due(&folder, now) {
+        // 手动扫描后跳过调度时间限制，用一次全量扫描对齐本地快照。
+        let forced = force_full.swap(false, Ordering::Relaxed);
+        if !forced && !is_due(&folder, now) {
             return Ok(());
         }
 
@@ -384,7 +535,7 @@ impl SyncEngine {
             state.watcher_retry = None;
         }
 
-        let full = !state.initialized || state.day != day;
+        let full = forced || !state.initialized || state.day != day;
         if full {
             // 全量扫描前的变化会被本次扫描覆盖，扫描期间的新变化继续保留。
             if let Some(current) = &state.watcher {
@@ -520,9 +671,10 @@ impl SyncEngine {
     }
 }
 
-fn require_info(data_dir: &std::path::Path) -> AppResult<TerminalInfo> {
+/// 读取已绑定的授权信息。令牌过期不算未绑定，刷新还要用到 `refresh_token`。
+fn bound_info(data_dir: &Path) -> AppResult<TerminalInfo> {
     TerminalInfo::load(data_dir)
-        .filter(|info| info.is_bound())
+        .filter(|info| !info.access_token.is_empty())
         .ok_or_else(|| AppError::Unauthorized("尚未绑定设备".to_string()))
 }
 

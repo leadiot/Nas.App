@@ -3,8 +3,12 @@ use crate::error::AppResult;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
+use std::sync::Mutex;
 
 pub const INFO_FILE: &str = "info.json";
+
+/// 授权文件写入串行化，避免并发刷新时互相覆盖临时文件。
+static SAVE_LOCK: Mutex<()> = Mutex::new(());
 
 /// 终端授权信息，与原客户端 `info.json` 字段保持一致。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -36,7 +40,12 @@ impl TerminalInfo {
     pub fn save(&self, dir: &Path) -> AppResult<()> {
         fs::create_dir_all(dir)?;
         let text = serde_json::to_string_pretty(self)?;
-        fs::write(dir.join(INFO_FILE), text)?;
+        // 直接覆盖会让并发读取看到半截 JSON，先写临时文件再原子替换。
+        let target = dir.join(INFO_FILE);
+        let temp = dir.join(format!("{INFO_FILE}.tmp"));
+        let _lock = SAVE_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        fs::write(&temp, text)?;
+        fs::rename(&temp, target)?;
         Ok(())
     }
 
@@ -85,5 +94,57 @@ impl TerminalInfo {
         self.refresh_token.clear();
         self.expires_time = 0;
         self.expired_time = 0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saves_and_reloads_token_atomically() {
+        let dir = std::env::temp_dir().join(format!("nas-session-{}", std::process::id()));
+        let mut info = TerminalInfo {
+            host: "127.0.0.1:5000".to_string(),
+            access_token: "old".to_string(),
+            refresh_token: "refresh".to_string(),
+            ..Default::default()
+        };
+
+        info.save(&dir).expect("first save");
+        info.access_token = "new".to_string();
+        info.save(&dir).expect("overwrite save");
+
+        let loaded = TerminalInfo::load(&dir).expect("load info");
+        assert_eq!(loaded.access_token, "new");
+        assert_eq!(loaded.refresh_token, "refresh");
+        assert!(
+            !dir.join(format!("{INFO_FILE}.tmp")).exists(),
+            "临时文件应已改名"
+        );
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn renews_inside_final_five_minutes() {
+        let mut info = TerminalInfo {
+            access_token: "access".to_string(),
+            refresh_token: "refresh".to_string(),
+            ..Default::default()
+        };
+        // 有效期不足 5 分钟时已进入提前刷新窗口，但令牌本身还没失效。
+        info.apply_expires(260);
+        assert!(info.is_expires(), "临近过期应触发刷新");
+        assert!(!info.is_expired());
+        assert!(info.is_bound());
+
+        info.apply_expires(7 * 24 * 3600);
+        assert!(!info.is_expires(), "长效令牌无需刷新");
+
+        // 彻底过期后 is_bound 失效，但仍要靠 refresh_token 续期。
+        info.expired_time = chrono::Utc::now().timestamp() - 1;
+        assert!(info.is_expired(), "有效期耗尽后不再算已绑定");
+        assert!(!info.is_bound());
     }
 }

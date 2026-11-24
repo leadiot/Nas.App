@@ -1,6 +1,6 @@
 use super::{
-    build_authorization, file_url, get_json_value, log_request, response_ok, AppError, AppResult,
-    TOKEN_NAME,
+    build_authorization, file_url, get_json_value, get_json_value_opt, log_request, response_ok,
+    status_error, AppError, AppResult, TOKEN_NAME,
 };
 use crate::session::TerminalInfo;
 
@@ -44,7 +44,7 @@ pub async fn download_file(
     let status = response.status();
     if !status.is_success() {
         let text = response.text().await.unwrap_or_default();
-        return Err(AppError::Http(format!("HTTP {status}: {text}")));
+        return Err(status_error(status, &text));
     }
 
     response
@@ -75,7 +75,7 @@ pub async fn download_range(
     let status = response.status();
     if !status.is_success() {
         let text = response.text().await.unwrap_or_default();
-        return Err(AppError::Http(format!("HTTP {status}: {text}")));
+        return Err(status_error(status, &text));
     }
 
     let expected = (end - start + 1) as usize;
@@ -136,7 +136,7 @@ pub async fn check_chunks(
     hash: &str,
 ) -> AppResult<Vec<String>> {
     let url = file_url(info, &format!("/NasFile/Check/{hash}"));
-    let value: serde_json::Value = get_json_value(http, &url, info).await?;
+    let value: serde_json::Value = get_json_value_opt(http, &url, info).await?;
 
     let items = value
         .get("results")

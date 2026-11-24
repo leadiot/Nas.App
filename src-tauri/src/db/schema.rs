@@ -2,7 +2,7 @@ use sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbErr, Schema, Statement, TransactionTrait,
 };
 use crate::sync::model::{handle, legacy_handle};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::entities::{nas_cfg_config, nas_cfg_folder, nas_gtd_detail, nas_gtd_header, nas_log_file, nas_app_notes, nas_res_file};
 use super::entities::scm_config::Entity;
@@ -16,11 +16,31 @@ pub async fn init(db_path: &Path) -> Result<DatabaseConnection, DbErr> {
         std::fs::create_dir_all(parent).map_err(|e| DbErr::Custom(e.to_string()))?;
     }
 
+    // sqlx 的连接串只认 mode/cache/immutable/vfs，其余 pragma 需要显式下发。
     let url = format!("sqlite://{}?mode=rwc", db_path.to_string_lossy());
     let conn = Database::connect(&url).await?;
-    setup_schema(&conn).await?;
+    enable_wal(&conn).await?;
+    setup_schema(&conn, db_path).await?;
 
     Ok(conn)
+}
+
+/// WAL 记录在库文件头里，切换一次后对所有后续连接生效，避免多目录并发读写互相阻塞。
+/// `busy_timeout` 由 sqlx 默认给出 5 秒，无需在这里再设。
+async fn enable_wal(conn: &DatabaseConnection) -> Result<(), DbErr> {
+    let row = conn
+        .query_one(Statement::from_string(
+            conn.get_database_backend(),
+            "PRAGMA journal_mode = WAL".to_string(),
+        ))
+        .await?
+        .ok_or_else(|| DbErr::Custom("读取 journal_mode 失败".to_string()))?;
+    let mode: String = row.try_get("", "journal_mode").unwrap_or_default();
+    if !mode.eq_ignore_ascii_case("wal") {
+        crate::sync::logger::warn("数据库", format!("WAL 未生效（当前为 {mode}），并发写入可能互相阻塞"));
+    }
+
+    Ok(())
 }
 
 async fn table_columns<C>(conn: &C, table: &str) -> Result<Vec<String>, DbErr>
@@ -102,7 +122,7 @@ async fn rebuild_legacy_table(
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 14;
+const DB_VER: i64 = 15;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
 const DB_VER_DATE: &str = "2026-11-24";
 
@@ -141,19 +161,20 @@ where
     Ok(())
 }
 
-async fn rename_table(conn: &DatabaseConnection, from: &str, to: &str) -> Result<(), DbErr> {
+async fn rename_table<C>(conn: &C, from: &str, to: &str) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
     if has_table(conn, from).await? && !has_table(conn, to).await? {
         exec_sql(conn, &format!("ALTER TABLE \"{from}\" RENAME TO \"{to}\"")).await?;
     }
     Ok(())
 }
 
-async fn rename_column(
-    conn: &DatabaseConnection,
-    table: &str,
-    from: &str,
-    to: &str,
-) -> Result<(), DbErr> {
+async fn rename_column<C>(conn: &C, table: &str, from: &str, to: &str) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
     if has_column(conn, table, from).await? && !has_column(conn, table, to).await? {
         exec_sql(
             conn,
@@ -164,12 +185,15 @@ async fn rename_column(
     Ok(())
 }
 
-async fn add_column(
-    conn: &DatabaseConnection,
+async fn add_column<C>(
+    conn: &C,
     table: &str,
     column: &str,
     definition: &str,
-) -> Result<(), DbErr> {
+) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
     if has_table(conn, table).await? && !has_column(conn, table, column).await? {
         exec_sql(
             conn,
@@ -180,7 +204,10 @@ async fn add_column(
     Ok(())
 }
 
-pub(super) async fn ensure_version_table(conn: &DatabaseConnection) -> Result<(), DbErr> {
+pub(super) async fn ensure_version_table<C>(conn: &C) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
     exec_sql(
         conn,
         "CREATE TABLE IF NOT EXISTS [scm_ver] (
@@ -195,7 +222,10 @@ pub(super) async fn ensure_version_table(conn: &DatabaseConnection) -> Result<()
     .await
 }
 
-async fn read_db_version(conn: &DatabaseConnection) -> Result<Option<i64>, DbErr> {
+async fn read_db_version<C>(conn: &C) -> Result<Option<i64>, DbErr>
+where
+    C: ConnectionTrait,
+{
     let row = conn
         .query_one(Statement::from_sql_and_values(
             conn.get_database_backend(),
@@ -207,7 +237,10 @@ async fn read_db_version(conn: &DatabaseConnection) -> Result<Option<i64>, DbErr
     Ok(row.and_then(|row| row.try_get::<i64>("", "ver").ok()))
 }
 
-pub(super) async fn write_db_version(conn: &DatabaseConnection, ver: i64, date: &str) -> Result<(), DbErr> {
+pub(super) async fn write_db_version<C>(conn: &C, ver: i64, date: &str) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
     let now = chrono::Utc::now().timestamp_millis();
     let existing = conn
         .query_one(Statement::from_sql_and_values(
@@ -245,7 +278,10 @@ pub(super) async fn write_db_version(conn: &DatabaseConnection, ver: i64, date: 
 }
 
 /// 按旧版 NasDbHelper.OnUpgrade 的顺序执行结构升级。
-async fn upgrade_schema(conn: &DatabaseConnection, from: i64) -> Result<(), DbErr> {
+async fn upgrade_schema<C>(conn: &C, from: i64) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
     if from < 1 {
         if has_column(conn, "nas_res_file", "type").await? {
             exec_sql(
@@ -289,16 +325,6 @@ async fn upgrade_schema(conn: &DatabaseConnection, from: i64) -> Result<(), DbEr
             exec_sql(
                 conn,
                 "UPDATE nas_res_file SET dir_id = 1 WHERE dir_id = 1000000000000000001",
-            )
-            .await?;
-            exec_sql(
-                conn,
-                "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_path ON nas_res_file (path)",
-            )
-            .await?;
-            exec_sql(
-                conn,
-                "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_dir_id_name ON nas_res_file (dir_id, name)",
             )
             .await?;
         }
@@ -473,26 +499,112 @@ async fn upgrade_schema(conn: &DatabaseConnection, from: i64) -> Result<(), DbEr
         }
     }
 
+    if from < 15 {
+        // 索引改由 ensure_indexes 按实际查询形态统一维护，此处清理早期的两条冗余索引。
+        exec_sql(conn, "DROP INDEX IF EXISTS IDX_nas_res_file_path").await?;
+        exec_sql(conn, "DROP INDEX IF EXISTS IDX_nas_res_file_dir_id_name").await?;
+    }
+
     Ok(())
 }
 
-pub(super) async fn setup_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
+/// 同步热路径的索引，全部以 folder_id 开头，与新库表结构保持一致。
+const INDEX_SQL: [&str; 7] = [
+    "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_path ON nas_res_file (folder_id, path)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_dir_name \
+     ON nas_res_file (folder_id, dir_id, name)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_hash ON nas_res_file (folder_id, hash)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_scan ON nas_res_file (folder_id, scan)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_log_file_folder_dir_handle \
+     ON nas_log_file (folder_id, dir, handle)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_log_file_folder_res ON nas_log_file (folder_id, res_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_log_file_create_time ON nas_log_file (create_time)",
+];
+
+async fn ensure_indexes<C>(conn: &C) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
+    for sql in INDEX_SQL {
+        exec_sql(conn, sql).await?;
+    }
+
+    Ok(())
+}
+
+/// 迁移前复制库文件与 WAL 侧文件，返回备份路径；库文件尚未落盘时返回空路径。
+fn backup_database(db_path: &Path, from: i64) -> Result<PathBuf, DbErr> {
+    if !db_path.is_file() {
+        return Ok(PathBuf::new());
+    }
+    let Some(parent) = db_path.parent() else {
+        return Ok(PathBuf::new());
+    };
+    let (Some(name), Some(stem)) = (db_path.file_name(), db_path.file_stem()) else {
+        return Ok(PathBuf::new());
+    };
+    let suffix = format!("{}.bak-{}-{}", stem.to_string_lossy(), from, DB_VER);
+    let backup = parent.join(format!("{suffix}.db"));
+
+    // 上一次会话异常退出时数据可能仍留在 -wal 里，一起复制才能还原成完整备份。
+    let wal = db_path.with_file_name(format!("{}-wal", name.to_string_lossy()));
+    std::fs::copy(db_path, &backup).map_err(|e| DbErr::Custom(format!("迁移前备份失败: {e}")))?;
+    if wal.is_file() {
+        std::fs::copy(&wal, parent.join(format!("{suffix}.db-wal")))
+            .map_err(|e| DbErr::Custom(format!("迁移前备份失败: {e}")))?;
+    }
+
+    Ok(backup)
+}
+
+/// 删除测试库及其 WAL 与迁移备份文件。
+#[cfg(test)]
+pub(crate) fn remove_test_database(path: &Path) {
+    let (Some(parent), Some(stem)) = (path.parent(), path.file_stem()) else {
+        return;
+    };
+    let stem = stem.to_string_lossy().to_string();
+    let entries = std::fs::read_dir(parent).ok().into_iter().flatten();
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy().starts_with(&stem) {
+            std::fs::remove_file(entry.path()).ok();
+        }
+    }
+}
+
+pub(super) async fn setup_schema(conn: &DatabaseConnection, db_path: &Path) -> Result<(), DbErr> {
     ensure_version_table(conn).await?;
 
     let version = read_db_version(conn).await?;
-    let mut upgraded = false;
-    if let Some(version) = version {
-        if version < DB_VER {
-            upgrade_schema(conn, version).await?;
-            upgraded = true;
+    let Some(from) = version.filter(|version| *version < DB_VER) else {
+        ensure_schema(conn).await?;
+        // 新库写入当前版本；已有版本高于当前程序时不回写，避免覆盖。
+        if version.is_none() {
+            write_db_version(conn, DB_VER, DB_VER_DATE).await?;
         }
+        return Ok(());
+    };
+
+    let backup = backup_database(db_path, from)?;
+    // 结构升级与版本写入放在同一事务里，中途失败整体回滚，不会留下半迁移的库。
+    let txn = conn.begin().await?;
+    if let Err(error) = upgrade_schema(&txn, from).await {
+        let note = if backup.as_os_str().is_empty() {
+            String::new()
+        } else {
+            format!("，备份 {}", backup.display())
+        };
+        crate::sync::logger::error(
+            "数据库",
+            format!("结构升级 {from} -> {DB_VER} 失败，已回滚{note}：{error}"),
+        );
+        return Err(error);
     }
+    write_db_version(&txn, DB_VER, DB_VER_DATE).await?;
+    txn.commit().await?;
 
     ensure_schema(conn).await?;
-    // 新库或完成升级后写入版本；版本高于当前程序时不回写，避免覆盖。
-    if version.is_none() || upgraded {
-        write_db_version(conn, DB_VER, DB_VER_DATE).await?;
-    }
+    crate::sync::logger::info("数据库", format!("结构升级 {from} -> {DB_VER} 完成"));
 
     Ok(())
 }
@@ -566,6 +678,9 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
         .ok();
     }
 
+    // 索引属于稳态结构：新库在这里建，旧库同样在这里补齐，不依赖升级分支。
+    ensure_indexes(conn).await?;
+
     Ok(())
 }
 
@@ -589,6 +704,21 @@ mod version_tests {
         )
     }
 
+    /// 列出库中所有 IDX_ 前缀的索引名。
+    async fn index_names(conn: &DatabaseConnection) -> Vec<String> {
+        let rows = conn
+            .query_all(Statement::from_string(
+                conn.get_database_backend(),
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'IDX_%'".to_string(),
+            ))
+            .await
+            .expect("query indexes");
+
+        rows.into_iter()
+            .filter_map(|row| row.try_get::<String>("", "name").ok())
+            .collect()
+    }
+
     #[tokio::test]
     async fn creates_version_for_new_database() {
         let path = std::env::temp_dir().join(format!("nas-ver-new-{}.db", next_id()));
@@ -599,7 +729,88 @@ mod version_tests {
         assert_eq!(date, DB_VER_DATE);
 
         conn.close().await.ok();
-        std::fs::remove_file(&path).ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn opens_in_wal_mode_with_busy_timeout() {
+        let path = std::env::temp_dir().join(format!("nas-ver-wal-{}.db", next_id()));
+        let conn = init(&path).await.expect("create database");
+
+        let mode = conn
+            .query_one(Statement::from_string(
+                conn.get_database_backend(),
+                "PRAGMA journal_mode".to_string(),
+            ))
+            .await
+            .expect("read journal mode")
+            .expect("journal mode row");
+        let mode: String = mode.try_get("", "journal_mode").expect("mode value");
+        assert_eq!(mode.to_lowercase(), "wal");
+
+        let timeout = conn
+            .query_one(Statement::from_string(
+                conn.get_database_backend(),
+                "PRAGMA busy_timeout".to_string(),
+            ))
+            .await
+            .expect("read busy timeout")
+            .expect("busy timeout row");
+        assert!(timeout.try_get::<i64>("", "timeout").expect("timeout value") > 0);
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn creates_sync_indexes_for_new_database() {
+        let path = std::env::temp_dir().join(format!("nas-ver-index-{}.db", next_id()));
+        let conn = init(&path).await.expect("create database");
+
+        let names = index_names(&conn).await;
+        assert!(names.iter().any(|name| name == "IDX_nas_res_file_folder_path"));
+        assert!(names
+            .iter()
+            .any(|name| name == "IDX_nas_log_file_folder_dir_handle"));
+        assert!(!names.iter().any(|name| name == "IDX_nas_res_file_path"));
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn drops_legacy_indexes_and_keeps_backup_on_upgrade() {
+        let path = std::env::temp_dir().join(format!("nas-ver-legacy-{}.db", next_id()));
+        let conn = init(&path).await.expect("create database");
+
+        // 模拟版本 14：仍带着两条早期建立的冗余索引。
+        exec_sql(&conn, "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_path ON nas_res_file (path)")
+            .await
+            .expect("create legacy index");
+        conn.execute(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "UPDATE [scm_ver] SET [ver] = ? WHERE [key] = ?",
+            [14i64.into(), DB_KEY.into()],
+        ))
+        .await
+        .expect("set version");
+        conn.close().await.ok();
+
+        let conn = init(&path).await.expect("upgrade database");
+
+        let names = index_names(&conn).await;
+        assert!(!names.iter().any(|name| name == "IDX_nas_res_file_path"));
+        assert!(names.iter().any(|name| name == "IDX_nas_res_file_folder_path"));
+
+        let backup = path.with_file_name(format!(
+            "{}.bak-14-{}.db",
+            path.file_stem().expect("file stem").to_string_lossy(),
+            DB_VER
+        ));
+        assert!(backup.is_file(), "迁移前应留下备份文件");
+
+        conn.close().await.ok();
+        remove_test_database(&path);
     }
 
     #[tokio::test]
@@ -640,7 +851,7 @@ mod version_tests {
         assert_eq!(ver, DB_VER);
 
         conn.close().await.ok();
-        std::fs::remove_file(&path).ok();
+        remove_test_database(&path);
     }
 
     #[tokio::test]
@@ -697,6 +908,6 @@ mod version_tests {
         assert!(row.try_get::<i64>("", "create_time").unwrap_or(0) > 0);
 
         conn.close().await.ok();
-        std::fs::remove_file(&path).ok();
+        remove_test_database(&path);
     }
 }

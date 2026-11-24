@@ -90,10 +90,12 @@ pub fn run() {
             std::fs::create_dir_all(&config_dir).expect("Failed to create app config dir");
 
             // 数据库放在应用数据目录，避免 tauri dev 监听 src-tauri 时写库触发重启。
-            // 数据库不存在时由 db::init 直接创建表结构。
+            // 数据库不存在时由 db::init 直接创建表结构，结构升级失败会整体回滚。
             let db_path = data_dir.join("nas.db");
-            let db = tauri::async_runtime::block_on(db::init(&db_path))
-                .expect("Failed to initialize local database");
+            let db = tauri::async_runtime::block_on(db::init(&db_path)).unwrap_or_else(|error| {
+                // 迁移失败已在数据库日志里写明回滚与备份位置，这里只保证不带着半迁移的库继续跑。
+                panic!("本地数据库初始化失败：{error}（库文件 {}）", db_path.display())
+            });
 
             let http = reqwest::Client::builder()
                 .connect_timeout(std::time::Duration::from_secs(10))

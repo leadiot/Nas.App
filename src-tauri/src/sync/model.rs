@@ -8,6 +8,8 @@ pub const DEFAULT_VER: i64 = 1;
 pub const DEFAULT_BATCH: usize = 20;
 pub const DEFAULT_CHUNK: u64 = 5 * 1024 * 1024;
 pub const MAX_RETRY: i32 = 3;
+/// RUNNING 日志的领取超时（毫秒），超过即视为上次执行被中断，可重新领取。
+pub const STALE_LOG_MILLIS: i64 = 10 * 60 * 1000;
 
 /// 时间戳统一为毫秒：秒级时间戳自动乘以 1000。
 pub fn normalize_time(value: i64) -> i64 {
