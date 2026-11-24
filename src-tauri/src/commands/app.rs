@@ -1,0 +1,239 @@
+use crate::api;
+use crate::config::{self, AppConfig};
+use crate::error::{AppError, AppResult};
+use crate::session::TerminalInfo;
+use crate::state::AppState;
+use serde::Serialize;
+use tauri::AppHandle;
+use tauri::Manager;
+use tauri_plugin_autostart::ManagerExt;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub name: String,
+    pub version: String,
+    pub tauri_version: String,
+    pub os: String,
+    pub arch: String,
+    pub data_dir: String,
+    pub config_dir: String,
+    pub db_path: String,
+}
+
+#[tauri::command]
+pub fn ping() -> String {
+    "pong".to_string()
+}
+
+#[tauri::command]
+pub fn app_info(app: AppHandle, state: tauri::State<'_, AppState>) -> AppInfo {
+    let package = app.package_info();
+
+    AppInfo {
+        name: package.name.clone(),
+        version: package.version.to_string(),
+        tauri_version: tauri::VERSION.to_string(),
+        os: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+        data_dir: state.data_dir.to_string_lossy().to_string(),
+        config_dir: state.config_dir.to_string_lossy().to_string(),
+        db_path: state.db_path.to_string_lossy().to_string(),
+    }
+}
+
+/// 打开程序目录或应用数据目录。
+#[tauri::command]
+pub fn open_app_dir(state: tauri::State<'_, AppState>, kind: String) -> AppResult<()> {
+    let path = match kind.as_str() {
+        "exe" => std::env::current_exe()
+            .map_err(|e| AppError::Api(e.to_string()))?
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .ok_or_else(|| AppError::Api("无法获取程序目录".to_string()))?,
+        "data" => state.data_dir.clone(),
+        _ => return Err(AppError::Api("无效的目录类型".to_string())),
+    };
+
+    tauri_plugin_opener::open_path(&path, None::<&str>)
+        .map_err(|e| AppError::Api(e.to_string()))
+}
+
+#[tauri::command]
+pub fn config_get(state: tauri::State<'_, AppState>) -> AppConfig {
+    config::load(&state.config_dir)
+}
+
+#[tauri::command]
+pub fn config_set(state: tauri::State<'_, AppState>, config: AppConfig) -> AppResult<()> {
+    config::save(&state.config_dir, &config)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateConfigInfo {
+    /// 发布配置中的更新源数量，为 0 表示当前构建未开启自动更新。
+    pub endpoints: usize,
+}
+
+#[tauri::command]
+pub fn update_config(app: AppHandle) -> UpdateConfigInfo {
+    let endpoints = app
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|value| value.get("endpoints"))
+        .and_then(|value| value.as_array())
+        .map(|items| items.len())
+        .unwrap_or(0);
+
+    UpdateConfigInfo { endpoints }
+}
+
+#[tauri::command]
+pub async fn setting_get(
+    state: tauri::State<'_, AppState>,
+    key: String,
+) -> AppResult<Option<String>> {
+    Ok(crate::db::get_setting(&state.db, &key).await?)
+}
+
+#[tauri::command]
+pub async fn setting_set(
+    state: tauri::State<'_, AppState>,
+    key: String,
+    value: String,
+) -> AppResult<()> {
+    crate::db::set_setting(&state.db, &key, &value).await?;
+    Ok(())
+}
+
+/// 读取本地会话，未绑定时返回 null。
+#[tauri::command]
+pub fn terminal_status(state: tauri::State<'_, AppState>) -> Option<TerminalInfo> {
+    TerminalInfo::load(&state.data_dir)
+}
+
+/// 设备绑定，成功后写入 info.json。
+#[tauri::command]
+pub async fn terminal_bind(
+    state: tauri::State<'_, AppState>,
+    host: String,
+    codes: String,
+    pass: String,
+) -> AppResult<TerminalInfo> {
+    let info = api::bind(&state.http, &host, &codes, &pass).await?;
+    info.save(&state.data_dir)?;
+
+    Ok(info)
+}
+
+/// 刷新访问令牌。
+#[tauri::command]
+pub async fn terminal_refresh(state: tauri::State<'_, AppState>) -> AppResult<TerminalInfo> {
+    let current = TerminalInfo::load(&state.data_dir)
+        .ok_or_else(|| AppError::Unauthorized("尚未绑定设备".to_string()))?;
+
+    let next = api::refresh(&state.http, &current).await?;
+    next.save(&state.data_dir)?;
+
+    Ok(next)
+}
+
+/// 退出登录，保留主机地址。
+#[tauri::command]
+pub fn terminal_logout(state: tauri::State<'_, AppState>) -> AppResult<()> {
+    if let Some(mut info) = TerminalInfo::load(&state.data_dir) {
+        info.clear_token();
+        info.save(&state.data_dir)?;
+    }
+
+    Ok(())
+}
+
+/// 读取开机自启状态。
+#[tauri::command]
+pub fn autostart_get(app: AppHandle) -> AppResult<bool> {
+    app.autolaunch()
+        .is_enabled()
+        .map_err(|e| AppError::Api(e.to_string()))
+}
+
+/// 设置开机自启。
+#[tauri::command]
+pub fn autostart_set(app: AppHandle, enabled: bool) -> AppResult<()> {
+    let manager = app.autolaunch();
+    let result = if enabled {
+        manager.enable()
+    } else {
+        manager.disable()
+    };
+
+    result.map_err(|e| AppError::Api(e.to_string()))
+}
+
+/// 校验浏览器地址，仅允许 http/https，缺少协议时补 https。
+fn browser_url(input: &str) -> AppResult<tauri::Url> {
+    let text = input.trim();
+    if text.is_empty() {
+        return Err(AppError::Api("请输入网址".to_string()));
+    }
+
+    let text = if text.contains("://") {
+        text.to_string()
+    } else {
+        format!("https://{text}")
+    };
+
+    let url = tauri::Url::parse(&text).map_err(|e| AppError::Api(format!("无效的网址: {e}")))?;
+    match url.scheme() {
+        "http" | "https" => Ok(url),
+        _ => Err(AppError::Api("仅支持 http/https 网址".to_string())),
+    }
+}
+
+/// 在内嵌浏览窗口中打开网址，已有窗口时复用。
+#[tauri::command]
+pub fn browser_open(app: AppHandle, url: String) -> AppResult<()> {
+    let url = browser_url(&url)?;
+
+    if let Some(window) = app.get_webview_window("browser") {
+        window
+            .navigate(url)
+            .map_err(|e| AppError::Api(e.to_string()))?;
+        let _ = window.show();
+        let _ = window.set_focus();
+
+        return Ok(());
+    }
+
+    tauri::WebviewWindowBuilder::new(&app, "browser", tauri::WebviewUrl::External(url))
+        .title("浏览器")
+        .inner_size(1100.0, 760.0)
+        .build()
+        .map_err(|e| AppError::Api(e.to_string()))?;
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod browser_tests {
+    use super::browser_url;
+
+    #[test]
+    fn normalizes_browser_urls() {
+        assert_eq!(
+            browser_url("example.com").unwrap().as_str(),
+            "https://example.com/"
+        );
+        assert_eq!(
+            browser_url(" http://a.cn/x ").unwrap().as_str(),
+            "http://a.cn/x"
+        );
+        assert!(browser_url("").is_err());
+        assert!(browser_url("   ").is_err());
+        assert!(browser_url("ftp://a.cn").is_err());
+        assert!(browser_url("file:///C:/a.txt").is_err());
+    }
+}

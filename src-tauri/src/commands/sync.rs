@@ -1,0 +1,733 @@
+use crate::api;
+use crate::error::{AppError, AppResult};
+use crate::session::TerminalInfo;
+use crate::state::AppState;
+use crate::sync::model::{
+    boolean, direction, dss, handle, kind, opt, remote_node, result, row_status, sync_mode,
+};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+use super::{parse_id, parse_ids, require_terminal};
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncFolder {
+    /// 雪花编号按字符串返回，避免前端精度丢失。
+    pub id: String,
+    pub name: String,
+    pub local_path: String,
+    pub remote_node: i32,
+    pub remote_path: String,
+    pub sync: i32,
+    pub inc: i32,
+    pub css: i32,
+    pub dss: i32,
+    pub feq: i32,
+    pub feq_qty: i32,
+    pub feq_uom: i32,
+    pub auto_clean: i32,
+    pub keep_days: i32,
+    pub include_all: i32,
+    pub include_cats: Vec<i32>,
+    pub include_exts: Vec<String>,
+    pub include_docs: Vec<String>,
+    pub include_dirs: Vec<String>,
+    pub exclude_cats: Vec<i32>,
+    pub exclude_exts: Vec<String>,
+    pub exclude_docs: Vec<String>,
+    pub exclude_dirs: Vec<String>,
+    pub min_size: i64,
+    pub max_size: i64,
+    pub enabled: bool,
+}
+
+fn decode_json_list<T: serde::de::DeserializeOwned>(text: &Option<String>) -> Vec<T> {
+    text.as_deref()
+        .and_then(|value| serde_json::from_str::<Vec<T>>(value).ok())
+        .unwrap_or_default()
+}
+
+fn encode_json_list<T: Serialize>(items: &[T]) -> Option<String> {
+    if items.is_empty() {
+        None
+    } else {
+        serde_json::to_string(items).ok()
+    }
+}
+
+impl From<crate::db::folder_map::Model> for SyncFolder {
+    fn from(model: crate::db::folder_map::Model) -> Self {
+        SyncFolder {
+            id: model.id.to_string(),
+            name: model.name,
+            local_path: model.local_path,
+            remote_node: model.remote_node,
+            remote_path: model.remote_path,
+            sync: model.sync,
+            inc: model.inc,
+            css: model.css,
+            dss: model.dss,
+            feq: model.feq,
+            feq_qty: model.feq_qty,
+            feq_uom: model.feq_uom,
+            auto_clean: model.auto_clean,
+            keep_days: model.keep_days,
+            include_all: model.include_all,
+            include_cats: decode_json_list(&model.include_cats),
+            include_exts: decode_json_list(&model.include_exts),
+            include_docs: decode_json_list(&model.include_docs),
+            include_dirs: decode_json_list(&model.include_dirs),
+            exclude_cats: decode_json_list(&model.exclude_cats),
+            exclude_exts: decode_json_list(&model.exclude_exts),
+            exclude_docs: decode_json_list(&model.exclude_docs),
+            exclude_dirs: decode_json_list(&model.exclude_dirs),
+            min_size: model.min_size,
+            max_size: model.max_size,
+            // 与旧库一致：row_status 1 为启用，2 为禁用。
+            enabled: model.row_status == row_status::ENABLED,
+        }
+    }
+}
+
+/// 前端提交的目录配置，字段与旧库 nas_cfg_folder 一一对应。
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SyncFolderInput {
+    pub id: Option<String>,
+    pub name: String,
+    pub local_path: String,
+    pub remote_node: i32,
+    pub remote_path: String,
+    pub sync: i32,
+    pub inc: i32,
+    pub css: i32,
+    pub dss: i32,
+    pub feq: i32,
+    pub feq_qty: i32,
+    pub feq_uom: i32,
+    pub auto_clean: i32,
+    pub keep_days: i32,
+    pub include_all: i32,
+    pub include_cats: Vec<i32>,
+    pub include_exts: Vec<String>,
+    pub include_docs: Vec<String>,
+    pub include_dirs: Vec<String>,
+    pub exclude_cats: Vec<i32>,
+    pub exclude_exts: Vec<String>,
+    pub exclude_docs: Vec<String>,
+    pub exclude_dirs: Vec<String>,
+    pub min_size: i64,
+    pub max_size: i64,
+}
+
+/// 允许同步的远端节点：设备 / 私密 / 公共。
+const SYNC_NODES: [i32; 3] = [
+    remote_node::DEVICE,
+    remote_node::SECRET,
+    remote_node::PUBLIC,
+];
+
+/// 允许包含的文件分类：图像 / 音频 / 视频 / 办公文档 / 归档文件。
+const FILE_CATS: [i32; 5] = [
+    kind::IMAGE,
+    kind::AUDIO,
+    kind::VIDEO,
+    kind::OFFICE,
+    kind::ARCHIVE,
+];
+
+fn normalize_remote_path(path: &str) -> String {
+    let segments: Vec<&str> = path
+        .split('/')
+        .map(str::trim)
+        .filter(|part| !part.is_empty() && *part != "." && *part != "..")
+        .collect();
+
+    if segments.is_empty() {
+        "/".to_string()
+    } else {
+        format!("/{}", segments.join("/"))
+    }
+}
+
+/// 与旧客户端 ChangeNativePath 一致，按节点生成默认远端路径。
+fn default_remote_path(node: i32, terminal_codes: &str, name: &str) -> String {
+    let codes = terminal_codes.trim().trim_matches('/');
+    match node {
+        remote_node::SECRET => format!("/Secret/{name}"),
+        remote_node::PUBLIC => format!("/Public/{name}"),
+        _ => {
+            if codes.is_empty() {
+                format!("/Devices/{name}")
+            } else {
+                format!("/Devices/{codes}/{name}")
+            }
+        }
+    }
+}
+
+fn normalize_exts(items: &[String]) -> Vec<String> {
+    let mut result = Vec::new();
+    for item in items {
+        let item = item.trim();
+        if item.is_empty() {
+            continue;
+        }
+        let ext = if item.starts_with('.') {
+            item.to_string()
+        } else {
+            format!(".{item}")
+        };
+        if !result.contains(&ext) {
+            result.push(ext);
+        }
+    }
+
+    result
+}
+
+fn normalize_docs(items: &[String], exclude: bool) -> Vec<String> {
+    let mut result = Vec::new();
+    for item in items {
+        let item = item.trim();
+        if item.is_empty() {
+            continue;
+        }
+        // 与旧客户端一致：排除规则忽略 * 和 /，包含规则忽略 * 和 ?。
+        if item == "*" || (exclude && item == "/") || (!exclude && item == "?") {
+            continue;
+        }
+        if !result.contains(&item.to_string()) {
+            result.push(item.to_string());
+        }
+    }
+
+    result
+}
+
+fn normalize_dirs(items: &[String]) -> Vec<String> {
+    let mut result = Vec::new();
+    for item in items {
+        let item = item.trim();
+        if item.is_empty() {
+            continue;
+        }
+
+        let mut dir = item.to_string();
+        if !dir.starts_with('\\') {
+            dir.insert(0, '\\');
+        }
+        if !dir.ends_with('\\') {
+            dir.push('\\');
+        }
+        if dir == "\\*\\" || dir == "\\?\\" {
+            continue;
+        }
+        if !result.contains(&dir) {
+            result.push(dir);
+        }
+    }
+
+    result
+}
+
+fn normalize_bool(value: i32) -> i32 {
+    if value == boolean::YES {
+        boolean::YES
+    } else {
+        boolean::NO
+    }
+}
+
+/// 分页后的目录映射。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncFolderPage {
+    pub items: Vec<SyncFolder>,
+    pub total: i64,
+}
+
+/// 分页后的同步任务状态。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncStatusPage {
+    pub items: Vec<crate::sync::FolderStatus>,
+    pub total: i64,
+}
+
+/// limit 为 0 时返回全部，便于下拉选项等场景复用同一命令。
+fn page_slice<T>(rows: Vec<T>, page: Option<u32>, limit: Option<u32>) -> Vec<T> {
+    let limit = limit.unwrap_or(0) as usize;
+    if limit == 0 {
+        return rows;
+    }
+
+    let page = page.unwrap_or(1).max(1) as usize;
+    rows.into_iter().skip((page - 1) * limit).take(limit).collect()
+}
+
+/// 列出本地目录映射。
+#[tauri::command]
+pub async fn sync_folder_list(
+    state: tauri::State<'_, AppState>,
+    page: Option<u32>,
+    limit: Option<u32>,
+) -> AppResult<SyncFolderPage> {
+    let info = require_terminal(state.inner())?;
+    let rows = crate::db::list_sync_folders(&state.db, info.terminal_id).await?;
+    let total = rows.len() as i64;
+    let items = page_slice(rows, page, limit)
+        .into_iter()
+        .map(SyncFolder::from)
+        .collect();
+
+    Ok(SyncFolderPage { items, total })
+}
+
+/// 新增或更新目录映射，返回记录编号。
+#[tauri::command]
+pub async fn sync_folder_save(
+    state: tauri::State<'_, AppState>,
+    input: SyncFolderInput,
+) -> AppResult<String> {
+    let info = require_terminal(state.inner())?;
+
+    let local_path = input
+        .local_path
+        .trim()
+        .trim_end_matches('\\')
+        .to_string();
+    if local_path.is_empty() {
+        return Err(AppError::Api("请选择本地目录".to_string()));
+    }
+    if !Path::new(&local_path).is_dir() {
+        return Err(AppError::Api(format!("本地目录不存在: {local_path}")));
+    }
+
+    if !SYNC_NODES.contains(&input.remote_node) {
+        return Err(AppError::Api(format!("不支持的远端节点: {}", input.remote_node)));
+    }
+    if !(sync_mode::UPLOAD..=sync_mode::BOTH).contains(&input.sync) {
+        return Err(AppError::Api("请选择同步方向".to_string()));
+    }
+    if !(boolean::NO..=boolean::YES).contains(&input.inc) {
+        return Err(AppError::Api("请选择同步策略".to_string()));
+    }
+    if matches!(input.sync, sync_mode::DOWNLOAD | sync_mode::BOTH)
+        && !(dss::SKIP..=dss::PHYSICAL).contains(&input.dss)
+    {
+        return Err(AppError::Api("请选择删除策略".to_string()));
+    }
+
+    let mut name = input.name.trim().to_string();
+    if name.is_empty() {
+        name = Path::new(&local_path)
+            .file_name()
+            .map(|item| item.to_string_lossy().to_string())
+            .filter(|item| !item.is_empty())
+            .unwrap_or_else(|| local_path.clone());
+    }
+
+    let id = input.id.as_deref().map(parse_id).transpose()?;
+    let rows = crate::db::list_sync_folders(&state.db, info.terminal_id).await?;
+
+    // 本地目录不能相互包含，避免同一批文件被重复同步。
+    let current = format!("{}\\", local_path.to_lowercase().trim_end_matches('\\'));
+    for row in &rows {
+        if Some(row.id) == id {
+            continue;
+        }
+        let other = format!("{}\\", row.local_path.to_lowercase().trim_end_matches('\\'));
+        if current.starts_with(&other) || other.starts_with(&current) {
+            return Err(AppError::Api("已存在相同的本地路径".to_string()));
+        }
+    }
+
+    // 名称重复时追加序号，与旧客户端行为一致。
+    let base_name = name.clone();
+    let mut index = 1;
+    while rows
+        .iter()
+        .any(|row| Some(row.id) != id && row.name == name)
+    {
+        name = format!("{base_name}({index})");
+        index += 1;
+    }
+
+    let mut remote_path = normalize_remote_path(&input.remote_path);
+    if remote_path == "/" {
+        remote_path = default_remote_path(input.remote_node, &info.terminal_codes, &name);
+    }
+
+    let include_all = normalize_bool(input.include_all);
+    let include_cats: Vec<i32> = {
+        let mut cats = Vec::new();
+        for cat in &input.include_cats {
+            if FILE_CATS.contains(cat) && !cats.contains(cat) {
+                cats.push(*cat);
+            }
+        }
+        cats
+    };
+    let include_exts = normalize_exts(&input.include_exts);
+    if include_all != boolean::YES && include_cats.is_empty() && include_exts.is_empty() {
+        return Err(AppError::Api("请选择包含文件类型".to_string()));
+    }
+
+    let include_docs = normalize_docs(&input.include_docs, false);
+    let include_dirs = normalize_dirs(&input.include_dirs);
+    let exclude_cats: Vec<i32> = {
+        let mut cats = Vec::new();
+        for cat in &input.exclude_cats {
+            if FILE_CATS.contains(cat) && !cats.contains(cat) {
+                cats.push(*cat);
+            }
+        }
+        cats
+    };
+    let exclude_exts = normalize_exts(&input.exclude_exts);
+    let exclude_docs = normalize_docs(&input.exclude_docs, true);
+    let exclude_dirs = normalize_dirs(&input.exclude_dirs);
+
+    // 目录以服务端登记为准：保存时登记配置，并取回服务端编号与远端根目录。
+    let configs = api::list_sync_folder_configs(&state.http, &info).await?;
+    let existing = id
+        .and_then(|local| configs.iter().find(|item| item.id == local))
+        .or_else(|| {
+            configs.iter().find(|item| {
+                item.remote_path.trim_end_matches('/') == remote_path.trim_end_matches('/')
+            })
+        });
+
+    let mut payload = serde_json::json!({
+        "name": name,
+        "local_path": local_path,
+        "remote_node": input.remote_node,
+        "remote_path": remote_path,
+        "sync": input.sync,
+        "inc": input.inc,
+        "css": input.css,
+        "dss": input.dss,
+        "feq_type": input.feq,
+        "feq_qty": input.feq_qty.max(0),
+        "feqUnit": input.feq_uom,
+        "include_all": include_all,
+        "include_cats": include_cats,
+        "include_exts": include_exts,
+        "include_docs": include_docs,
+        "include_dirs": include_dirs,
+        "exclude_cats": exclude_cats,
+        "exclude_exts": exclude_exts,
+        "exclude_docs": exclude_docs,
+        "exclude_dirs": exclude_dirs,
+        "min_size": input.min_size.max(0),
+        "max_size": input.max_size.max(0),
+        "res_id": existing.map(|item| item.res_id).unwrap_or(0),
+        "row_status": row_status::ENABLED,
+    });
+    if let Some(item) = existing {
+        payload["id"] = serde_json::json!(item.id);
+    }
+
+    let saved_config = api::save_sync_folder_config(&state.http, &info, &payload).await?;
+    if saved_config.id <= 0 {
+        return Err(AppError::Api("服务端未返回目录编号".to_string()));
+    }
+    if let Some(local) = id {
+        if local != saved_config.id {
+            crate::db::adopt_sync_folder_ids(
+                &state.db,
+                local,
+                saved_config.id,
+                saved_config.res_id,
+            )
+            .await?;
+        }
+    }
+
+    let saved = crate::db::save_sync_folder(
+        &state.db,
+        info.terminal_id,
+        crate::db::SyncFolderInput {
+            id: Some(saved_config.id),
+            res_id: saved_config.res_id,
+            name,
+            local_path,
+            remote_node: input.remote_node,
+            remote_path,
+            sync: input.sync,
+            inc: input.inc,
+            css: input.css,
+            dss: input.dss,
+            feq: input.feq,
+            feq_qty: input.feq_qty.max(0),
+            feq_uom: input.feq_uom,
+            auto_clean: normalize_bool(input.auto_clean),
+            keep_days: input.keep_days.clamp(0, 365),
+            include_all,
+            include_cats: encode_json_list(&include_cats),
+            include_exts: encode_json_list(&include_exts),
+            include_docs: encode_json_list(&include_docs),
+            include_dirs: encode_json_list(&include_dirs),
+            exclude_cats: encode_json_list(&exclude_cats),
+            exclude_exts: encode_json_list(&exclude_exts),
+            exclude_docs: encode_json_list(&exclude_docs),
+            exclude_dirs: encode_json_list(&exclude_dirs),
+            min_size: input.min_size.max(0),
+            max_size: input.max_size.max(0),
+        },
+    )
+    .await?;
+
+    Ok(saved.to_string())
+}
+
+/// 启用或停用目录映射，并同步调整调度状态。
+#[tauri::command]
+pub async fn sync_folder_set_enabled(
+    state: tauri::State<'_, AppState>,
+    engine: tauri::State<'_, crate::sync::SyncEngine>,
+    id: String,
+    enabled: bool,
+) -> AppResult<()> {
+    let folder_id = parse_id(&id)?;
+    crate::db::set_sync_folder_enabled(&state.db, folder_id, enabled).await?;
+    if enabled {
+        // 重新启用后立即恢复调度与文件侦听。
+        engine.start(folder_id).await?;
+    } else {
+        engine.stop(folder_id).await?;
+    }
+
+    Ok(())
+}
+
+/// 删除目录映射。
+#[tauri::command]
+pub async fn sync_folder_delete(
+    state: tauri::State<'_, AppState>,
+    id: String,
+) -> AppResult<()> {
+    crate::db::delete_sync_folder(&state.db, parse_id(&id)?).await?;
+
+    Ok(())
+}
+
+/// 同步日志列表项，编号类字段按字符串返回，避免前端精度丢失。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncLog {
+    pub id: String,
+    pub folder_id: String,
+    pub folder_name: String,
+    pub name: String,
+    pub path: String,
+    pub size: i64,
+    pub hash: String,
+    pub r#type: i32,
+    pub kind: i32,
+    pub opt: i32,
+    pub dir: i32,
+    pub src: String,
+    pub handle: i32,
+    pub result: i32,
+    pub retry_qty: i32,
+    pub message: String,
+    pub row_status: i32,
+    pub modify_time: i64,
+    pub update_time: i64,
+    pub create_time: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncLogPage {
+    pub total: u64,
+    pub page: u32,
+    pub limit: u32,
+    pub items: Vec<SyncLog>,
+}
+
+/// 过滤无效的枚举条件，0 与未知值均视为“所有”。
+fn normalize_filter(value: Option<i32>, allowed: &[i32]) -> Option<i32> {
+    value.filter(|item| allowed.contains(item))
+}
+
+/// 分页查询同步日志。
+#[tauri::command]
+pub async fn sync_log_list(
+    state: tauri::State<'_, AppState>,
+    folder_id: Option<String>,
+    dir: Option<i32>,
+    opt: Option<i32>,
+    handle: Option<i32>,
+    result: Option<i32>,
+    keyword: Option<String>,
+    page: u32,
+    limit: u32,
+) -> AppResult<SyncLogPage> {
+    let folder_id = match folder_id.as_deref().map(str::trim) {
+        Some(text) if !text.is_empty() && text != "0" => Some(parse_id(text)?),
+        _ => None,
+    };
+
+    let filter = crate::db::LogFilter {
+        folder_id,
+        dir: normalize_filter(dir, &[direction::UPLOAD, direction::DOWNLOAD]),
+        opt: normalize_filter(
+            opt,
+            &[
+                opt::DELETE,
+                opt::RESTORE,
+                opt::CREATE,
+                opt::CHANGE,
+                opt::RENAME,
+                opt::MOVE,
+                opt::COPY,
+                opt::COMPRESS,
+                opt::EXTRACT,
+                opt::SHARE,
+                opt::UNSHARE,
+                opt::PRIVATE,
+                opt::UNPRIVATE,
+            ],
+        ),
+        handle: normalize_filter(
+            handle,
+            &[
+                handle::PENDING,
+                handle::PAUSED,
+                handle::RUNNING,
+                handle::DONE,
+            ],
+        ),
+        result: normalize_filter(result, &[result::FAILURE, result::SUCCESS]),
+        keyword,
+    };
+
+    let page = page.max(1);
+    let limit = limit.clamp(1, 200);
+    let (rows, total) = crate::db::list_sync_logs(&state.db, &filter, page, limit).await?;
+
+    // 目录名称用于列表展示，未绑定终端时保持为空。
+    let mut names = std::collections::HashMap::new();
+    if let Some(info) = TerminalInfo::load(&state.data_dir).filter(|info| info.is_bound()) {
+        if let Ok(items) = crate::db::list_sync_folders(&state.db, info.terminal_id).await {
+            for item in items {
+                names.insert(item.id, item.name);
+            }
+        }
+    }
+
+    let items = rows
+        .into_iter()
+        .map(|model| SyncLog {
+            id: model.id.to_string(),
+            folder_id: model.folder_id.to_string(),
+            folder_name: names.get(&model.folder_id).cloned().unwrap_or_default(),
+            name: model.name,
+            path: model.path,
+            size: model.size,
+            hash: model.hash.unwrap_or_default(),
+            r#type: model.file_type,
+            kind: model.kind,
+            opt: model.opt,
+            dir: model.dir,
+            src: model.src.unwrap_or_default(),
+            handle: model.handle,
+            result: model.result,
+            retry_qty: model.retry_qty,
+            message: model.message.unwrap_or_default(),
+            row_status: model.row_status,
+            modify_time: model.modify_time,
+            update_time: model.update_time,
+            create_time: model.create_time,
+        })
+        .collect();
+
+    Ok(SyncLogPage {
+        total,
+        page,
+        limit,
+        items,
+    })
+}
+
+/// 删除选中的同步日志。
+#[tauri::command]
+pub async fn sync_log_delete(
+    state: tauri::State<'_, AppState>,
+    ids: Vec<String>,
+) -> AppResult<u32> {
+    let ids = parse_ids(&ids)?;
+    if ids.is_empty() {
+        return Err(AppError::Api("请选择要删除的日志".to_string()));
+    }
+
+    Ok(crate::db::delete_sync_logs(&state.db, &ids).await? as u32)
+}
+
+/// 清理同步日志：keep_days 为空时清空全部。
+#[tauri::command]
+pub async fn sync_log_clear(
+    state: tauri::State<'_, AppState>,
+    keep_days: Option<i32>,
+) -> AppResult<u32> {
+    Ok(crate::db::clear_sync_logs(&state.db, keep_days).await? as u32)
+}
+
+/// 将选中日志重置为待处理。
+#[tauri::command]
+pub async fn sync_log_retry(
+    state: tauri::State<'_, AppState>,
+    ids: Vec<String>,
+) -> AppResult<u32> {
+    let ids = parse_ids(&ids)?;
+    if ids.is_empty() {
+        return Err(AppError::Api("请选择要重新同步的日志".to_string()));
+    }
+
+    Ok(crate::db::retry_sync_logs(&state.db, &ids).await? as u32)
+}
+
+/// 分页返回同步目录的运行状态，limit 为 0 时返回全部。
+#[tauri::command]
+pub async fn sync_status(
+    engine: tauri::State<'_, crate::sync::SyncEngine>,
+    page: Option<u32>,
+    limit: Option<u32>,
+) -> AppResult<SyncStatusPage> {
+    let (items, total) = engine
+        .status_page(page.unwrap_or(1), limit.unwrap_or(0))
+        .await;
+
+    Ok(SyncStatusPage { items, total })
+}
+
+/// 启动指定同步目录。
+#[tauri::command]
+pub async fn sync_start(
+    engine: tauri::State<'_, crate::sync::SyncEngine>,
+    folder_id: String,
+) -> AppResult<()> {
+    engine.start(parse_id(&folder_id)?).await
+}
+
+/// 停止指定同步目录。
+#[tauri::command]
+pub async fn sync_stop(
+    engine: tauri::State<'_, crate::sync::SyncEngine>,
+    folder_id: String,
+) -> AppResult<()> {
+    engine.stop(parse_id(&folder_id)?).await
+}
+
+/// 立即对指定目录执行一次全量扫描。
+#[tauri::command]
+pub async fn sync_scan(
+    engine: tauri::State<'_, crate::sync::SyncEngine>,
+    folder_id: String,
+) -> AppResult<()> {
+    engine.scan_now(parse_id(&folder_id)?).await
+}

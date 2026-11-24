@@ -1,0 +1,333 @@
+// =================== Entity Definition ===================
+
+pub mod entity {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "settings")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub key: String,
+        pub value: String,
+        pub updated_at: DateTimeUtc,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod folder {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 与旧版 NasCfgConfigDao 保持一致：id / key / value。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_cfg_config")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        pub key: String,
+        pub value: String,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod folder_map {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 与旧版 NasCfgFolderDao（nas_cfg_folder）字段保持一致，便于直接复用旧库。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_cfg_folder")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        pub terminal_id: i64,
+        pub name: String,
+        pub local_path: String,
+        /// 远端节点，见 NasNodeEnums：4 设备 / 6 私密 / 7 公共。
+        pub remote_node: i32,
+        pub remote_path: String,
+        /// 同步方向，见 NasSyncEnums。
+        pub sync: i32,
+        /// 增量同步，见 ScmBoolEnum。
+        pub inc: i32,
+        /// 冲突策略，见 NasCssEnum。
+        pub css: i32,
+        /// 删除策略，见 NasDssEnum。
+        pub dss: i32,
+        /// 周期类型，见 ScmFeqTypeEnum。
+        pub feq: i32,
+        pub feq_qty: i32,
+        pub feq_uom: i32,
+        pub last_time: i64,
+        pub next_time: i64,
+        /// 是否自动清理，见 ScmBoolEnum。
+        pub auto_clean: i32,
+        pub keep_days: i32,
+        /// 是否包含所有类型，见 ScmBoolEnum。
+        pub include_all: i32,
+        pub include_cats: Option<String>,
+        pub include_exts: Option<String>,
+        pub include_docs: Option<String>,
+        pub include_dirs: Option<String>,
+        pub exclude_cats: Option<String>,
+        pub exclude_exts: Option<String>,
+        pub exclude_docs: Option<String>,
+        pub exclude_dirs: Option<String>,
+        pub min_size: i64,
+        pub max_size: i64,
+        /// 监控状态，见 NasWatchEnums。
+        pub watch: i32,
+        pub res_id: i64,
+        pub log_id: i64,
+        pub error_code: i32,
+        pub error_message: Option<String>,
+        /// 数据状态，见 ScmRowStatusEnum。
+        pub row_status: i32,
+        pub update_time: i64,
+        pub create_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod log_file {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 与旧版 NasLogFileDao（nas_log_file）字段保持一致，便于直接复用旧库。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_log_file")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        pub folder_id: i64,
+        pub dir_id: i64,
+        pub res_id: i64,
+        pub name: String,
+        pub path: String,
+        pub hash: Option<String>,
+        pub size: i64,
+        pub modify_time: i64,
+        /// 文件类型，见 ScmFileTypeEnum：10 目录 / 20 文件。
+        #[sea_orm(column_name = "type")]
+        pub file_type: i32,
+        /// 文档分类，见 ScmFileKindEnum。
+        pub kind: i32,
+        /// 操作，见 NasOptEnums。
+        pub opt: i32,
+        /// 方向，见 NasDirEnums。
+        pub dir: i32,
+        pub src: Option<String>,
+        /// 同步状态，见 ScmHandleEnum。
+        pub handle: i32,
+        /// 同步结果，见 ScmResultEnum。
+        pub result: i32,
+        pub chunk_qty: i32,
+        pub retry_qty: i32,
+        pub message: Option<String>,
+        pub ver: i64,
+        /// 数据状态，见 ScmRowStatusEnum。
+        pub row_status: i32,
+        pub update_time: i64,
+        pub create_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod res_file {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 与旧版 NasResFileDao（nas_res_file）字段保持一致。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_res_file")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        pub folder_id: i64,
+        pub dir_id: i64,
+        /// 10 目录 / 20 文件。
+        #[sea_orm(column_name = "type")]
+        pub file_type: i32,
+        pub kind: i32,
+        pub name: String,
+        pub label: String,
+        pub path: String,
+        pub hash: Option<String>,
+        pub size: i64,
+        pub modify_time: i64,
+        /// 扫描状态，见 NasScanEnum。
+        pub scan: i32,
+        /// 处理状态，对应 ScmHandleEnum：1 待处理、2 暂停、3 进行中、4 已完成。
+        pub handle: i32,
+        pub p_delete: i32,
+        pub s_delete: i32,
+        pub is_delete: i32,
+        pub is_conflict: i32,
+        pub nas_id: i64,
+        pub ver: i64,
+        pub row_status: i32,
+        pub create_time: i64,
+        pub create_user: i64,
+        pub update_time: i64,
+        pub update_user: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod note {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 本地便签，字段与旧版 NasAppNotesDao（nas_app_notes）保持一致。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_app_notes")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        pub res_id: String,
+        /// 终端类型，见 ScmClientType。
+        pub client: i32,
+        /// 便签类型，1 表示纯文本。
+        pub types: i32,
+        pub title: String,
+        pub content: Option<String>,
+        pub preview: String,
+        pub folder: String,
+        pub source: Option<String>,
+        pub color: i32,
+        pub date_created: i64,
+        pub date_modified: i64,
+        pub reminder_time: i64,
+        pub pinned: bool,
+        pub archived: bool,
+        /// 优先级：0 普通 / 1 重要 / 2 紧急。
+        pub priority: i32,
+        /// 远端记录编号，0 表示尚未上传。
+        pub nas_id: i64,
+        pub modify_time: i64,
+        /// 删除标记，见 ScmRowDeleteEnum。
+        pub row_delete: i32,
+        pub sync_time: i64,
+        /// 同步状态，见旧版 ScmConstats。
+        pub sync_handle: i32,
+        /// 同步结果，见 ScmResultEnum。
+        pub sync_result: i32,
+        pub sync_message: String,
+        pub row_status: i32,
+        pub create_time: i64,
+        pub update_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod gtd_header {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 与旧版 NasAppGtdHeaderDao（nas_gtd_header）字段保持一致。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_gtd_header")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        /// 分类编号，当前没有分类接口，固定为 0。
+        pub cat_id: i64,
+        pub title: String,
+        pub remark: Option<String>,
+        /// 优先级，见 ScmGtdPriorityEnum：1 最紧急，4 最不重要。
+        pub priority: i32,
+        /// 提醒，见 ScmGtdRemindEnum。
+        pub remind: i32,
+        /// 周期表达式。
+        pub cron: Option<String>,
+        /// 通知方式，见 ScmGtdNoticeEnum。
+        pub notice: i32,
+        /// 上次执行时间（毫秒）。
+        pub last_time: i64,
+        /// 下次/截止时间（毫秒）。
+        pub next_time: i64,
+        /// 任务状态，见 ScmGtdHandleEnum。
+        pub handle: i32,
+        /// 来源，新建固定为 nas。
+        pub source: Option<String>,
+        /// 服务端记录编号，0 表示尚未上传。
+        pub nas_id: i64,
+        /// 删除标记，见 ScmRowDeleteEnum。
+        pub row_delete: i32,
+        /// 本地修改时间（毫秒）。
+        pub modify_time: i64,
+        /// 服务端同步基线时间（毫秒）。
+        pub sync_time: i64,
+        /// 同步状态：1 待同步 / 3 已完成。
+        pub sync_handle: i32,
+        /// 同步结果，见 ScmResultEnum。
+        pub sync_result: i32,
+        pub sync_message: String,
+        /// 数据状态，见 ScmRowStatusEnum。
+        pub row_status: i32,
+        pub create_time: i64,
+        pub update_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod gtd_detail {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 与旧版 NasAppGtdDetailDao（nas_gtd_detail）字段保持一致，仅本地保存。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_gtd_detail")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        pub header_id: i64,
+        /// 明细时间（毫秒）。
+        pub time: i64,
+        pub title: Option<String>,
+        pub remark: Option<String>,
+        pub priority: i32,
+        pub remind: i32,
+        pub notice: i32,
+        /// 任务状态，见 ScmGtdHandleEnum。
+        pub handle: i32,
+        /// 数据状态，见 ScmRowStatusEnum。
+        pub row_status: i32,
+        pub create_time: i64,
+        pub update_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}

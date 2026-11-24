@@ -1,0 +1,614 @@
+use sea_orm::{
+    ConnectionTrait, Database, DatabaseConnection, DbErr, Schema, Statement, TransactionTrait,
+};
+use crate::sync::model::{handle, legacy_handle};
+use std::path::Path;
+
+use super::entities::{folder, folder_map, gtd_detail, gtd_header, log_file, note, res_file};
+use super::entities::entity::Entity;
+use super::next_id;
+
+// =================== Connection ===================
+
+/// 初始化本地 SQLite 数据库，并确保基础表存在。
+pub async fn init(db_path: &Path) -> Result<DatabaseConnection, DbErr> {
+    if let Some(parent) = db_path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| DbErr::Custom(e.to_string()))?;
+    }
+
+    let url = format!("sqlite://{}?mode=rwc", db_path.to_string_lossy());
+    let conn = Database::connect(&url).await?;
+    setup_schema(&conn).await?;
+
+    Ok(conn)
+}
+
+async fn table_columns<C>(conn: &C, table: &str) -> Result<Vec<String>, DbErr>
+where
+    C: ConnectionTrait,
+{
+    let sql = format!("PRAGMA table_info({table})");
+    let rows = conn
+        .query_all(Statement::from_string(conn.get_database_backend(), sql))
+        .await?;
+
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| row.try_get::<String>("", "name").ok())
+        .collect())
+}
+
+async fn drop_table<C>(conn: &C, table: &str)
+where
+    C: ConnectionTrait,
+{
+    let sql = format!("DROP TABLE IF EXISTS {table}");
+    conn.execute(Statement::from_string(conn.get_database_backend(), sql))
+        .await
+        .ok();
+}
+
+/// 把旧版 SqlSugar 表重建为新实体结构：重命名旧表、按实体建新表、
+/// 复制同名字段，新字段使用 0 填充，最后删除旧表。
+async fn rebuild_legacy_table(
+    conn: &DatabaseConnection,
+    table: &str,
+    create_stmt: Statement,
+) -> Result<(), DbErr> {
+    let old_columns = table_columns(conn, table).await?;
+    if old_columns.is_empty() {
+        return Ok(());
+    }
+
+    let txn = conn.begin().await?;
+    let legacy = format!("{table}__legacy");
+
+    drop_table(&txn, &legacy).await;
+    txn.execute(Statement::from_string(
+        txn.get_database_backend(),
+        format!("ALTER TABLE \"{table}\" RENAME TO \"{legacy}\""),
+    ))
+    .await?;
+    txn.execute(create_stmt).await?;
+
+    let new_columns = table_columns(&txn, table).await?;
+    let quote = |name: &String| format!("\"{name}\"");
+    let insert_columns = new_columns.iter().map(quote).collect::<Vec<_>>().join(", ");
+    let select_columns = new_columns
+        .iter()
+        .map(|name| {
+            if old_columns.iter().any(|old| old == name) {
+                quote(name)
+            } else {
+                "0".to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+
+    txn.execute(Statement::from_string(
+        txn.get_database_backend(),
+        format!(
+            "INSERT INTO \"{table}\" ({insert_columns}) SELECT {select_columns} FROM \"{legacy}\""
+        ),
+    ))
+    .await?;
+    drop_table(&txn, &legacy).await;
+
+    txn.commit().await?;
+    Ok(())
+}
+
+/// 数据库版本标识，与旧版 NasDbHelper 一致。
+const DB_KEY: &str = "nas.net";
+/// 当前数据库版本号，升级表结构时同步递增。
+const DB_VER: i64 = 13;
+/// 当前数据库版本日期，与旧版 NasDbHelper 一致。
+const DB_VER_DATE: &str = "2026-11-24";
+
+pub(super) async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
+where
+    C: ConnectionTrait,
+{
+    let sql =
+        format!("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '{table}'");
+    Ok(conn
+        .query_one(Statement::from_string(conn.get_database_backend(), sql))
+        .await?
+        .is_some())
+}
+
+async fn has_column<C>(conn: &C, table: &str, column: &str) -> Result<bool, DbErr>
+where
+    C: ConnectionTrait,
+{
+    if !has_table(conn, table).await? {
+        return Ok(false);
+    }
+
+    Ok(table_columns(conn, table)
+        .await?
+        .iter()
+        .any(|name| name == column))
+}
+
+pub(super) async fn exec_sql<C>(conn: &C, sql: &str) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
+    conn.execute(Statement::from_string(conn.get_database_backend(), sql))
+        .await?;
+    Ok(())
+}
+
+async fn rename_table(conn: &DatabaseConnection, from: &str, to: &str) -> Result<(), DbErr> {
+    if has_table(conn, from).await? && !has_table(conn, to).await? {
+        exec_sql(conn, &format!("ALTER TABLE \"{from}\" RENAME TO \"{to}\"")).await?;
+    }
+    Ok(())
+}
+
+async fn rename_column(
+    conn: &DatabaseConnection,
+    table: &str,
+    from: &str,
+    to: &str,
+) -> Result<(), DbErr> {
+    if has_column(conn, table, from).await? && !has_column(conn, table, to).await? {
+        exec_sql(
+            conn,
+            &format!("ALTER TABLE \"{table}\" RENAME COLUMN \"{from}\" TO \"{to}\""),
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+async fn add_column(
+    conn: &DatabaseConnection,
+    table: &str,
+    column: &str,
+    definition: &str,
+) -> Result<(), DbErr> {
+    if has_table(conn, table).await? && !has_column(conn, table, column).await? {
+        exec_sql(
+            conn,
+            &format!("ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {definition}"),
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+pub(super) async fn ensure_version_table(conn: &DatabaseConnection) -> Result<(), DbErr> {
+    exec_sql(
+        conn,
+        "CREATE TABLE IF NOT EXISTS [scm_ver] (
+            [id] integer NOT NULL PRIMARY KEY,
+            [key] varchar(64) NOT NULL,
+            [ver] int NOT NULL DEFAULT 0,
+            [date] varchar(32) NOT NULL DEFAULT '',
+            [update_time] bigint NOT NULL DEFAULT 0,
+            [create_time] bigint NOT NULL DEFAULT 0
+        )",
+    )
+    .await
+}
+
+async fn read_db_version(conn: &DatabaseConnection) -> Result<Option<i64>, DbErr> {
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "SELECT [ver] FROM [scm_ver] WHERE [key] = ? ORDER BY [id] DESC LIMIT 1",
+            [DB_KEY.into()],
+        ))
+        .await?;
+
+    Ok(row.and_then(|row| row.try_get::<i64>("", "ver").ok()))
+}
+
+pub(super) async fn write_db_version(conn: &DatabaseConnection, ver: i64, date: &str) -> Result<(), DbErr> {
+    let now = chrono::Utc::now().timestamp_millis();
+    let existing = conn
+        .query_one(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "SELECT [id] FROM [scm_ver] WHERE [key] = ? LIMIT 1",
+            [DB_KEY.into()],
+        ))
+        .await?;
+
+    if existing.is_some() {
+        conn.execute(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "UPDATE [scm_ver] SET [ver] = ?, [date] = ?, [update_time] = ? WHERE [key] = ?",
+            [ver.into(), date.into(), now.into(), DB_KEY.into()],
+        ))
+        .await?;
+    } else {
+        conn.execute(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "INSERT INTO [scm_ver] ([id], [key], [ver], [date], [update_time], [create_time]) \
+             VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                next_id().into(),
+                DB_KEY.into(),
+                ver.into(),
+                date.into(),
+                now.into(),
+                now.into(),
+            ],
+        ))
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// 按旧版 NasDbHelper.OnUpgrade 的顺序执行结构升级。
+async fn upgrade_schema(conn: &DatabaseConnection, from: i64) -> Result<(), DbErr> {
+    if from < 1 {
+        if has_column(conn, "nas_res_file", "type").await? {
+            exec_sql(
+                conn,
+                "UPDATE nas_res_file SET type = type * 10 WHERE type > 0 AND type < 10",
+            )
+            .await?;
+        }
+        if has_column(conn, "nas_log_file", "type").await? {
+            exec_sql(
+                conn,
+                "UPDATE nas_log_file SET type = type * 10 WHERE type > 0 AND type < 10",
+            )
+            .await?;
+        }
+    }
+
+    if from < 2 {
+        if has_column(conn, "nas_cfg_drive", "folder_id").await? {
+            exec_sql(conn, "ALTER TABLE nas_cfg_drive DROP COLUMN folder_id").await?;
+        }
+        rename_table(conn, "nas_cfg_drive", "nas_cfg_folder").await?;
+        rename_column(conn, "nas_cfg_folder", "last_id", "log_id").await?;
+        rename_column(conn, "nas_log_file", "drive_id", "folder_id").await?;
+        rename_column(conn, "nas_res_file", "drive_id", "folder_id").await?;
+    }
+
+    if from < 3 {
+        rename_column(conn, "nas_cfg_folder", "dir", "sync").await?;
+    }
+
+    if from < 4 {
+        rename_column(conn, "nas_cfg_folder", "kinds", "include_cats").await?;
+        rename_column(conn, "nas_cfg_folder", "exts", "include_exts").await?;
+        rename_column(conn, "nas_cfg_folder", "docs", "include_docs").await?;
+        rename_column(conn, "nas_cfg_folder", "dirs", "include_dirs").await?;
+    }
+
+    if from < 5 {
+        if has_table(conn, "nas_res_file").await? {
+            exec_sql(
+                conn,
+                "UPDATE nas_res_file SET dir_id = 1 WHERE dir_id = 1000000000000000001",
+            )
+            .await?;
+            exec_sql(
+                conn,
+                "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_path ON nas_res_file (path)",
+            )
+            .await?;
+            exec_sql(
+                conn,
+                "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_dir_id_name ON nas_res_file (dir_id, name)",
+            )
+            .await?;
+        }
+    }
+
+    if from < 6 {
+        add_column(conn, "nas_res_file", "label", "varchar(256)").await?;
+        if has_column(conn, "nas_res_file", "label").await? {
+            exec_sql(
+                conn,
+                "UPDATE nas_res_file SET label = name WHERE label IS NULL OR label = ''",
+            )
+            .await?;
+        }
+    }
+
+    if from < 7 {
+        rename_column(conn, "nas_cfg_folder", "all", "include_all").await?;
+        rename_column(conn, "nas_cfg_folder", "native_path", "local_path").await?;
+    }
+
+    if from < 8 {
+        add_column(conn, "nas_cfg_folder", "keep_days", "int DEFAULT 0").await?;
+        add_column(conn, "nas_cfg_folder", "auto_clean", "tinyint DEFAULT 0").await?;
+    }
+
+    if from < 10 {
+        // 文件修改时间统一改为毫秒，历史秒级数据同步换算
+        for table in ["nas_res_file", "nas_log_file"] {
+            if has_table(conn, table).await? {
+                exec_sql(
+                    conn,
+                    &format!(
+                        "UPDATE {table} SET modify_time = modify_time * 1000 \
+                         WHERE modify_time > 0 AND modify_time < 10000000000"
+                    ),
+                )
+                .await?;
+            }
+        }
+    }
+
+    if from < 11 {
+        // 创建/更新/同步时间统一改为毫秒，历史秒级数据同步换算
+        for table in [
+            "nas_cfg_config",
+            "nas_cfg_folder",
+            "nas_log_file",
+            "nas_res_file",
+            "nas_note",
+            "gtd_task",
+        ] {
+            for column in ["create_time", "update_time"] {
+                if has_column(conn, table, column).await? {
+                    exec_sql(
+                        conn,
+                        &format!(
+                            "UPDATE {table} SET {column} = {column} * 1000 \
+                             WHERE {column} > 0 AND {column} < 10000000000"
+                        ),
+                    )
+                    .await?;
+                }
+            }
+        }
+        for column in ["last_time", "next_time"] {
+            if has_column(conn, "nas_cfg_folder", column).await? {
+                exec_sql(
+                    conn,
+                    &format!(
+                        "UPDATE nas_cfg_folder SET {column} = {column} * 1000 \
+                         WHERE {column} > 0 AND {column} < 10000000000"
+                    ),
+                )
+                .await?;
+            }
+        }
+    }
+
+    if from < 12 {
+        // 便签表对齐旧版 NasAppNotesDao：nas_note 迁移为 nas_app_notes。
+        if has_table(conn, "nas_note").await? {
+            let backend = conn.get_database_backend();
+            let schema = Schema::new(backend);
+            let stmt = schema.create_table_from_entity(note::Entity);
+            conn.execute(backend.build(&stmt)).await.ok();
+
+            let client = crate::platform::client_type();
+            exec_sql(
+                conn,
+                &format!(
+                    "INSERT OR REPLACE INTO nas_app_notes (
+                        id, res_id, client, types, title, content, preview, folder, source, color,
+                        date_created, date_modified, reminder_time, pinned, archived, priority,
+                        nas_id, modify_time, row_delete, sync_time, sync_handle, sync_result,
+                        sync_message, row_status, create_time, update_time
+                    ) SELECT
+                        id, '', {client}, types, title, content, summary, 'default', 'nas', 0,
+                        create_time, update_time, 0, 0, 0, 0,
+                        0, update_time, 1, 0, 1, 0,
+                        '', row_status, create_time, update_time
+                    FROM nas_note"
+                ),
+            )
+            .await?;
+            drop_table(conn, "nas_note").await;
+        }
+    }
+
+    if from < 13 {
+        // 待办表对齐旧版 NasAppGtdHeaderDao / NasAppGtdDetailDao：
+        // gtd_task 迁移为 nas_gtd_header，并新增仅本地的 nas_gtd_detail。
+        if has_table(conn, "gtd_task").await? {
+            let backend = conn.get_database_backend();
+            let schema = Schema::new(backend);
+            let header_stmt = schema.create_table_from_entity(gtd_header::Entity);
+            conn.execute(backend.build(&header_stmt)).await.ok();
+            let detail_stmt = schema.create_table_from_entity(gtd_detail::Entity);
+            conn.execute(backend.build(&detail_stmt)).await.ok();
+
+            exec_sql(
+                conn,
+                "INSERT OR REPLACE INTO nas_gtd_header (
+                    id, cat_id, title, remark, priority, remind, cron, notice, last_time,
+                    next_time, handle, source, nas_id, row_delete, modify_time, sync_time,
+                    sync_handle, sync_result, sync_message, row_status, create_time, update_time
+                ) SELECT
+                    id, 0, title, content,
+                    CASE priority WHEN 3 THEN 1 WHEN 2 THEN 2 WHEN 1 THEN 3 ELSE 4 END,
+                    1, NULL, 0,
+                    0,
+                    CASE WHEN due_date > 0 AND due_date < 10000000000
+                         THEN due_date * 1000 ELSE due_date END,
+                    CASE status WHEN 1 THEN 2 WHEN 2 THEN 3 ELSE 1 END,
+                    'nas', 0, 1, update_time, 0,
+                    1, 0, '', row_status, create_time, update_time
+                FROM gtd_task",
+            )
+            .await?;
+            drop_table(conn, "gtd_task").await;
+        }
+    }
+
+    Ok(())
+}
+
+pub(super) async fn setup_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
+    ensure_version_table(conn).await?;
+
+    let version = read_db_version(conn).await?;
+    let mut upgraded = false;
+    if let Some(version) = version {
+        if version < DB_VER {
+            upgrade_schema(conn, version).await?;
+            upgraded = true;
+        }
+    }
+
+    ensure_schema(conn).await?;
+    // 新库或完成升级后写入版本；版本高于当前程序时不回写，避免覆盖。
+    if version.is_none() || upgraded {
+        write_db_version(conn, DB_VER, DB_VER_DATE).await?;
+    }
+
+    Ok(())
+}
+
+/// 校准当前表结构：创建缺失的表、修复旧字段差异并迁移处理状态。
+async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
+    let backend = conn.get_database_backend();
+    let schema = Schema::new(backend);
+    let stmt = schema.create_table_from_entity(Entity);
+    let folder_stmt = schema.create_table_from_entity(folder::Entity);
+    let folder_map_stmt = schema.create_table_from_entity(folder_map::Entity);
+    let log_file_stmt = schema.create_table_from_entity(log_file::Entity);
+    let res_file_stmt = schema.create_table_from_entity(res_file::Entity);
+    let note_stmt = schema.create_table_from_entity(note::Entity);
+    let gtd_header_stmt = schema.create_table_from_entity(gtd_header::Entity);
+    let gtd_detail_stmt = schema.create_table_from_entity(gtd_detail::Entity);
+
+    // 早期版本建的表与旧库字段不一致，检测到后直接重建（仅本地配置）。
+    if let Ok(columns) = table_columns(conn, "nas_cfg_config").await {
+        if !columns.is_empty() && !columns.iter().any(|name| name == "id") {
+            drop_table(conn, "nas_cfg_config").await;
+        }
+    }
+    if let Ok(columns) = table_columns(conn, "nas_cfg_folder").await {
+        if !columns.is_empty() && !columns.iter().any(|name| name == "remote_node") {
+            drop_table(conn, "nas_cfg_folder").await;
+        }
+    }
+    if let Ok(columns) = table_columns(conn, "nas_log_file").await {
+        if !columns.is_empty() && !columns.iter().any(|name| name == "folder_id") {
+            drop_table(conn, "nas_log_file").await;
+        }
+    }
+    if let Ok(columns) = table_columns(conn, "nas_res_file").await {
+        if !columns.is_empty() && !columns.iter().any(|name| name == "folder_id") {
+            drop_table(conn, "nas_res_file").await;
+        }
+    }
+
+    // 旧版客户端表的 hash 为 NOT NULL 且缺少审计字段，导入后按当前实体重建，
+    // 保留同名字段数据，新字段以 0 填充，避免后续写入空 hash 失败。
+    if let Ok(columns) = table_columns(conn, "nas_res_file").await {
+        if !columns.is_empty() && !columns.iter().any(|name| name == "create_user") {
+            rebuild_legacy_table(conn, "nas_res_file", backend.build(&res_file_stmt)).await?;
+            rebuild_legacy_table(conn, "nas_log_file", backend.build(&log_file_stmt)).await?;
+        }
+    }
+
+    // 表已存在时忽略错误，后续可用迁移工具替代。
+    conn.execute(backend.build(&stmt)).await.ok();
+    conn.execute(backend.build(&folder_stmt)).await.ok();
+    conn.execute(backend.build(&folder_map_stmt)).await.ok();
+    conn.execute(backend.build(&log_file_stmt)).await.ok();
+    conn.execute(backend.build(&res_file_stmt)).await.ok();
+    conn.execute(backend.build(&note_stmt)).await.ok();
+    conn.execute(backend.build(&gtd_header_stmt)).await.ok();
+    conn.execute(backend.build(&gtd_detail_stmt)).await.ok();
+
+    // 早期版本把处理状态写成 10/20/30，按原客户端枚举迁移为 1/3/4。
+    for (from, to) in [
+        (legacy_handle::TODO, handle::PENDING),
+        (legacy_handle::DOING, handle::RUNNING),
+        (legacy_handle::DONE, handle::DONE),
+    ] {
+        conn.execute(Statement::from_sql_and_values(
+            backend,
+            "UPDATE nas_log_file SET handle = ? WHERE handle = ?",
+            [to.into(), from.into()],
+        ))
+        .await
+        .ok();
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    async fn stored_version(conn: &DatabaseConnection) -> (i64, String) {
+        let row = conn
+            .query_one(Statement::from_sql_and_values(
+                conn.get_database_backend(),
+                "SELECT [ver], [date] FROM [scm_ver] WHERE [key] = ?",
+                [DB_KEY.into()],
+            ))
+            .await
+            .expect("query version")
+            .expect("version exists");
+        (
+            row.try_get::<i64>("", "ver").expect("read ver"),
+            row.try_get::<String>("", "date").expect("read date"),
+        )
+    }
+
+    #[tokio::test]
+    async fn creates_version_for_new_database() {
+        let path = std::env::temp_dir().join(format!("nas-ver-new-{}.db", next_id()));
+        let conn = init(&path).await.expect("create database");
+
+        let (ver, date) = stored_version(&conn).await;
+        assert_eq!(ver, DB_VER);
+        assert_eq!(date, DB_VER_DATE);
+
+        conn.close().await.ok();
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[tokio::test]
+    async fn upgrades_version_seven_database() {
+        let path = std::env::temp_dir().join(format!("nas-ver-old-{}.db", next_id()));
+        let conn = init(&path).await.expect("create database");
+
+        // 模拟版本 7：缺少版本 8 新增的字段。
+        conn.execute(Statement::from_string(
+            conn.get_database_backend(),
+            "ALTER TABLE nas_cfg_folder DROP COLUMN keep_days",
+        ))
+        .await
+        .expect("drop keep_days");
+        conn.execute(Statement::from_string(
+            conn.get_database_backend(),
+            "ALTER TABLE nas_cfg_folder DROP COLUMN auto_clean",
+        ))
+        .await
+        .expect("drop auto_clean");
+        conn.execute(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "UPDATE [scm_ver] SET [ver] = ? WHERE [key] = ?",
+            [7i64.into(), DB_KEY.into()],
+        ))
+        .await
+        .expect("set version");
+        conn.close().await.ok();
+
+        let conn = init(&path).await.expect("upgrade database");
+        let columns = table_columns(&conn, "nas_cfg_folder")
+            .await
+            .expect("read folder columns");
+        assert!(columns.iter().any(|name| name == "keep_days"));
+        assert!(columns.iter().any(|name| name == "auto_clean"));
+
+        let (ver, _) = stored_version(&conn).await;
+        assert_eq!(ver, DB_VER);
+
+        conn.close().await.ok();
+        std::fs::remove_file(&path).ok();
+    }
+}
