@@ -2598,8 +2598,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "nas-desktop"
-version = "0.1.0"
+name = "nas-app"
+version = "2.0.1"
 dependencies = [
  "base64 0.22.1",
  "chrono",

@@ -31,7 +31,7 @@ pub fn mac_address() -> String {
 pub fn device_name() -> String {
     std::env::var("COMPUTERNAME")
         .or_else(|_| std::env::var("HOSTNAME"))
-        .unwrap_or_else(|_| "Nas.Desktop".to_string())
+        .unwrap_or_else(|_| "Nas.App".to_string())
 }
 
 /// 操作系统描述，用于服务端展示。

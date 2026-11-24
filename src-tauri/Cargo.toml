@@ -1,8 +1,8 @@
 [package]
-name = "nas-desktop"
-version = "0.1.0"
+name = "nas-app"
+version = "2.0.1"
 description = "Nas.Net cross-platform desktop client"
-authors = ["Nas.Net"]
+authors = ["C-Nas"]
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

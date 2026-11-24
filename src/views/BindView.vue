@@ -29,13 +29,17 @@ const form = reactive({
 const submitting = ref(false);
 const error = ref("");
 const agree = ref(false);
-const version = ref("");
+const info = ref(null);
 const scan = reactive({ visible: false, busy: false, error: "" });
 const doc = reactive({ visible: false, key: TERMS_DOC.key, src: TERMS_DOC.src });
 
 const canSubmit = computed(
   () => form.host.trim() !== "" && form.codes.trim() !== "" && form.pass !== "" && !submitting.value,
 );
+
+const version = computed(() => (info.value ? `${info.value.name} ${info.value.version}` : ""));
+// 扫码只对移动端开放：手机能直接对准二维码，桌面端仍然手工输入。
+const isMobile = computed(() => ["android", "ios"].includes(info.value?.os));
 
 function validate() {
   if (!agree.value) return t("bind.error.agree");
@@ -171,10 +175,10 @@ function onPaste(event) {
 onMounted(() => {
   window.addEventListener("paste", onPaste);
 
-  // 版本号只是页脚信息，取不到就留空，不该干扰绑定。
+  // 应用信息只用于版本号与平台判断，取不到就按桌面端处理，不该干扰绑定。
   getAppInfo()
-    .then((info) => {
-      version.value = `${info.name} ${info.version}`;
+    .then((app) => {
+      info.value = app;
     })
     .catch(() => {});
 });
@@ -190,7 +194,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
           <h1>{{ $t("bind.title") }}</h1>
           <p>{{ $t("bind.subtitle") }}</p>
         </div>
-        <button type="button" class="btn bind-scan" @click="scan.visible = true">
+        <button v-if="isMobile" type="button" class="btn bind-scan" @click="scan.visible = true">
           {{ $t("bind.scan") }}
         </button>
       </div>
