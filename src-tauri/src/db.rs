@@ -1855,6 +1855,89 @@ pub async fn delete_notes(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64,
     Ok(result.rows_affected)
 }
 
+/// 用远端记录覆盖本地便签，保留本地的分类与收藏设置。
+pub async fn upsert_remote_note(
+    conn: &DatabaseConnection,
+    id: i64,
+    types: i32,
+    title: &str,
+    content: &str,
+    update_time: i64,
+    create_time: i64,
+) -> Result<note::Model, DbErr> {
+    let summary = note_summary(content);
+    let update_time = if update_time > 0 {
+        update_time
+    } else {
+        now_millis()
+    };
+    let create_time = if create_time > 0 {
+        create_time
+    } else {
+        update_time
+    };
+
+    if note::Entity::find_by_id(id).one(conn).await?.is_some() {
+        let mut model = note::ActiveModel {
+            id: Set(id),
+            ..Default::default()
+        };
+        model.types = Set(types);
+        model.title = Set(title.to_string());
+        model.summary = Set(summary);
+        model.content = Set(content.to_string());
+        model.update_time = Set(update_time);
+        model.row_status = Set(row_status::ENABLED);
+        model.update(conn).await?;
+    } else {
+        note::ActiveModel {
+            id: Set(id),
+            types: Set(types),
+            title: Set(title.to_string()),
+            summary: Set(summary),
+            content: Set(content.to_string()),
+            cat_id: Set(0),
+            fav: Set(0),
+            ver: Set(DEFAULT_VER_I32),
+            row_status: Set(row_status::ENABLED),
+            update_time: Set(update_time),
+            create_time: Set(create_time),
+        }
+        .insert(conn)
+        .await?;
+    }
+
+    get_note(conn, id)
+        .await?
+        .ok_or_else(|| DbErr::RecordNotFound(format!("笔记 {id} 不存在")))
+}
+
+/// 上传成功后回写远端时间，避免下次同步重复拉取同一条记录。
+pub async fn set_note_sync_time(
+    conn: &DatabaseConnection,
+    id: i64,
+    update_time: i64,
+    create_time: i64,
+) -> Result<(), DbErr> {
+    if update_time <= 0 {
+        return Ok(());
+    }
+
+    if note::Entity::find_by_id(id).one(conn).await?.is_some() {
+        let mut model = note::ActiveModel {
+            id: Set(id),
+            ..Default::default()
+        };
+        model.update_time = Set(update_time);
+        if create_time > 0 {
+            model.create_time = Set(create_time);
+        }
+        model.update(conn).await?;
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod note_tests {
     use super::*;

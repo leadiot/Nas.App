@@ -37,6 +37,14 @@ fn mask_value(value: serde_json::Value) -> serde_json::Value {
                 .map(|(key, value)| {
                     if SECRET_KEYS.iter().any(|secret| key.eq_ignore_ascii_case(secret)) {
                         (key, serde_json::Value::String("***".to_string()))
+                    } else if key.eq_ignore_ascii_case("content") {
+                        // 正文可能很长，日志只保留开头
+                        let text = match value {
+                            serde_json::Value::String(text) => text,
+                            other => other.to_string(),
+                        };
+                        let brief: String = text.chars().take(120).collect();
+                        (key, serde_json::Value::String(brief))
                     } else {
                         (key, mask_value(value))
                     }
@@ -1133,4 +1141,89 @@ pub async fn merge_chunks(
         .map_err(|e| AppError::Http(e.to_string()))?;
 
     response_ok(response).await
+}
+
+// =================== Notes ===================
+
+/// 远端便签摘要（列表接口返回）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct RemoteNoteSummary {
+    #[serde(deserialize_with = "de::i64_or_string")]
+    pub id: i64,
+    pub title: String,
+    #[serde(alias = "sub_title")]
+    pub sub_title: String,
+    #[serde(alias = "modify_time", deserialize_with = "de::i64_or_string")]
+    pub modify_time: i64,
+    #[serde(alias = "update_time", deserialize_with = "de::i64_or_string")]
+    pub update_time: i64,
+    #[serde(alias = "create_time", deserialize_with = "de::i64_or_string")]
+    pub create_time: i64,
+}
+
+/// 远端便签详情（查看接口返回）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct RemoteNote {
+    #[serde(deserialize_with = "de::i64_or_string")]
+    pub id: i64,
+    #[serde(deserialize_with = "de::i64_or_string")]
+    pub types: i64,
+    pub title: String,
+    #[serde(alias = "sub_title")]
+    pub sub_title: String,
+    pub summary: String,
+    pub content: String,
+    #[serde(alias = "update_time", deserialize_with = "de::i64_or_string")]
+    pub update_time: i64,
+    #[serde(alias = "create_time", deserialize_with = "de::i64_or_string")]
+    pub create_time: i64,
+}
+
+/// 上传便签使用的请求体，字段名与服务端实体保持一致。
+#[derive(Debug, Serialize)]
+pub struct NotePush {
+    pub id: i64,
+    pub types: i32,
+    pub title: String,
+    pub sub_title: String,
+    pub cat_id: i64,
+    pub summary: String,
+    pub content: String,
+    pub modify_time: i64,
+    pub ver: i32,
+}
+
+/// 拉取远端便签摘要列表。
+pub async fn note_remote_list(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+) -> AppResult<Vec<RemoteNoteSummary>> {
+    let url = api_url(&info.host, "/ScmSysNotes/List");
+    let data = get_json_value(http, &url, info).await?;
+
+    serde_json::from_value(data).map_err(|e| AppError::Http(format!("便签列表解析失败: {e}")))
+}
+
+/// 拉取远端便签详情（含正文）。服务端 `/View` 返回数据库中的完整 content 字段。
+pub async fn note_remote_get(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    id: i64,
+) -> AppResult<RemoteNote> {
+    let url = api_url(&info.host, &format!("/ScmSysNotes/View/{id}"));
+    let data = get_json_value(http, &url, info).await?;
+
+    serde_json::from_value(data).map_err(|e| AppError::Http(format!("便签详情解析失败: {e}")))
+}
+
+/// 上传单条便签，返回服务端记录的时间信息。
+pub async fn note_remote_save(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    note: &NotePush,
+) -> AppResult<RemoteNote> {
+    let url = api_url(&info.host, "/ScmSysNotes/Save");
+    post_json(http, &url, note, Some(info)).await
 }

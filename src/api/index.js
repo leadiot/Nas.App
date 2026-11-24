@@ -186,6 +186,10 @@ export function noteDelete(ids) {
   return invoke("note_delete", { ids });
 }
 
+export function noteSync() {
+  return invoke("note_sync");
+}
+
 export function textRead(path) {
   return invoke("text_read", { path });
 }

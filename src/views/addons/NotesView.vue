@@ -1,7 +1,10 @@
+/**
+ * 笔记视图
+ */
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
-import { noteDelete, noteGet, noteList, noteSave } from "@/api";
+import { noteDelete, noteGet, noteList, noteSave, noteSync } from "@/api";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
 
@@ -20,6 +23,8 @@ const title = ref("");
 const content = ref("");
 const saveState = ref("");
 const pendingDelete = ref(null);
+const syncing = ref(false);
+const notice = ref("");
 
 let saveTimer = null;
 let saving = false;
@@ -189,6 +194,44 @@ function search() {
   load(current.value?.id ?? "");
 }
 
+/** 手动与远端同步：先上传本地较新便签，再拉取远端较新便签。 */
+async function syncRemote() {
+  if (syncing.value) {
+    return;
+  }
+
+  await flushSave();
+
+  syncing.value = true;
+  error.value = "";
+  notice.value = "";
+
+  try {
+    const result = await noteSync();
+    notice.value = t("tools.notes.syncDone", {
+      upload: result.uploaded,
+      download: result.downloaded,
+      failed: result.failed,
+    });
+
+    const keepId = current.value?.id ?? "";
+    await load(keepId);
+    if (keepId) {
+      const detail = await noteGet(keepId);
+      if (detail) {
+        current.value = detail;
+        title.value = detail.title;
+        content.value = detail.content;
+        saveState.value = "";
+      }
+    }
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    syncing.value = false;
+  }
+}
+
 onMounted(async () => {
   await load();
   if (notes.value.length > 0) {
@@ -211,10 +254,14 @@ onBeforeUnmount(() => {
   <PageShell :title="$t('tools.notes.title')" :description="$t('tools.notes.description')">
     <template #actions>
       <button type="button" class="btn primary" @click="createNote">{{ $t("tools.notes.create") }}</button>
+      <button type="button" class="btn" :disabled="syncing || loading" @click="syncRemote">
+        {{ syncing ? $t("tools.notes.syncing") : $t("tools.notes.sync") }}
+      </button>
       <button type="button" class="btn" :disabled="loading" @click="search">{{ $t("common.refresh") }}</button>
     </template>
 
     <div v-if="error" class="notice">{{ error }}</div>
+    <div v-else-if="notice" class="notice success">{{ notice }}</div>
 
     <div class="note-layout" tabindex="-1" @keydown.ctrl.s.prevent="saveNow" @keydown.ctrl.n.prevent="createNote">
       <aside class="note-list">
@@ -289,6 +336,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.notice.success {
+  color: var(--success, #2e7d32);
+}
+
 .note-layout {
   display: flex;
   gap: 16px;

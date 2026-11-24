@@ -170,6 +170,7 @@ pub fn run() {
             commands::note_get,
             commands::note_save,
             commands::note_delete,
+            commands::note_sync,
             commands::text_read,
             commands::text_write,
             commands::gtd_task_list,

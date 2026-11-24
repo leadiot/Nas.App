@@ -4,6 +4,7 @@ use crate::error::{AppError, AppResult};
 use crate::local_fs::{self, LocalList};
 use crate::session::TerminalInfo;
 use crate::state::AppState;
+use crate::sync::logger;
 use crate::sync::model::{
     boolean, direction, dss, handle, kind, opt, remote_node, result, row_status, sync_mode,
 };
@@ -1370,6 +1371,107 @@ pub async fn note_delete(
     }
 
     Ok(crate::db::delete_notes(&state.db, &ids).await? as u32)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteSyncResult {
+    pub uploaded: u32,
+    pub downloaded: u32,
+    pub failed: u32,
+}
+
+/// 手动与远端同步便签：按更新时间较新者为准，先上传本地较新记录，再拉取远端较新记录。
+#[tauri::command]
+pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncResult> {
+    let info = require_terminal(state.inner())?;
+    let locals = crate::db::list_notes(&state.db, None).await?;
+    let remote = api::note_remote_list(&state.http, &info).await?;
+
+    let mut uploaded = 0u32;
+    let mut downloaded = 0u32;
+    let mut failed = 0u32;
+    let mut pushed = std::collections::HashSet::new();
+
+    for local in &locals {
+        let newer = match remote.iter().find(|item| item.id == local.id) {
+            Some(item) => local.update_time > item.update_time,
+            None => true,
+        };
+        if !newer {
+            continue;
+        }
+
+        let payload = api::NotePush {
+            id: local.id,
+            types: local.types,
+            title: local.title.clone(),
+            sub_title: String::new(),
+            cat_id: local.cat_id,
+            summary: local.summary.clone(),
+            content: local.content.clone(),
+            modify_time: local.update_time,
+            ver: local.ver,
+        };
+
+        match api::note_remote_save(&state.http, &info, &payload).await {
+            Ok(saved) => {
+                crate::db::set_note_sync_time(
+                    &state.db,
+                    local.id,
+                    saved.update_time,
+                    saved.create_time,
+                )
+                .await?;
+                pushed.insert(local.id);
+                uploaded += 1;
+            }
+            Err(e) => {
+                logger::warn(
+                    "便签",
+                    format!("上传便签 {} 失败：{}", local.id, e),
+                );
+                failed += 1;
+            }
+        }
+    }
+
+    for item in &remote {
+        if pushed.contains(&item.id) {
+            continue;
+        }
+        if let Some(local) = locals.iter().find(|note| note.id == item.id) {
+            if local.update_time >= item.update_time {
+                continue;
+            }
+        }
+
+        match api::note_remote_get(&state.http, &info, item.id).await {
+            Ok(note) => {
+                crate::db::upsert_remote_note(
+                    &state.db,
+                    note.id,
+                    note.types as i32,
+                    &note.title,
+                    &note.content,
+                    note.update_time,
+                    note.create_time,
+                )
+                .await?;
+                downloaded += 1;
+            }
+            Err(e) => {
+                logger::warn("便签", format!("拉取便签 {} 失败：{e}", item.id));
+                failed += 1;
+            }
+        }
+    }
+
+    Ok(NoteSyncResult {
+        uploaded,
+        downloaded,
+        failed,
+    })
 }
 
 // =================== Text Editor ===================
