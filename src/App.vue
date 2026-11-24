@@ -3,24 +3,66 @@ import { onMounted, onUnmounted } from "vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import BindView from "@/views/BindView.vue";
 import { openAppDir } from "@/api";
+import { preferences, loadPreferences } from "@/preferences";
 import { bootstrap, session } from "@/session";
 
+/** 浏览器/WebView 自带快捷键（刷新、打印、查看源码、缩放、开发者工具等）。 */
+const BROWSER_KEYS = new Set(["f5", "f7", "f11", "f12"]);
+const BROWSER_CTRL_KEYS = new Set([
+  "r",
+  "p",
+  "u",
+  "j",
+  "h",
+  "o",
+  "s",
+  "f",
+  "g",
+  "t",
+  "n",
+  "w",
+  "+",
+  "-",
+  "=",
+  "0",
+]);
+const BROWSER_CTRL_SHIFT_KEYS = new Set(["i", "j", "c", "n", "w"]);
+
+function isBrowserShortcut(event) {
+  const key = event.key.toLowerCase();
+  if (BROWSER_KEYS.has(key)) {
+    return true;
+  }
+  if (!event.ctrlKey) {
+    return false;
+  }
+  if (BROWSER_CTRL_KEYS.has(key)) {
+    return true;
+  }
+
+  return event.shiftKey && BROWSER_CTRL_SHIFT_KEYS.has(key);
+}
+
 function onKeydown(event) {
-  if (!event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) {
-    return;
+  if (!event.altKey && !event.shiftKey && !event.metaKey && event.ctrlKey) {
+    const kind = event.key === "1" ? "exe" : event.key === "2" ? "data" : "";
+    if (kind) {
+      if (preferences.appShortcuts) {
+        event.preventDefault();
+        openAppDir(kind).catch((error) => console.error(error));
+      }
+      return;
+    }
   }
 
-  const kind = event.key === "1" ? "exe" : event.key === "2" ? "data" : "";
-  if (!kind) {
-    return;
+  if (!preferences.browserShortcuts && isBrowserShortcut(event)) {
+    event.preventDefault();
   }
-
-  event.preventDefault();
-  openAppDir(kind).catch((error) => console.error(error));
 }
 
 onMounted(() => {
   bootstrap();
+  loadPreferences();
   window.addEventListener("keydown", onKeydown);
 });
 

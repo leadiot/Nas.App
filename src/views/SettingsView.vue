@@ -6,6 +6,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
+import { loadPreferences } from "@/preferences";
 import {
   checkForUpdate,
   installUpdate,
@@ -17,7 +18,13 @@ import {
 const form = reactive({
   server: { host: "", port: 8080, use_https: false },
   sync: { concurrency: 4, chunk_size_mb: 4 },
-  ui: { theme: "system", remember_window: true },
+  ui: {
+    theme: "system",
+    remember_window: true,
+    context_menu: false,
+    browser_shortcuts: false,
+    app_shortcuts: true,
+  },
 });
 
 const status = ref("");
@@ -149,6 +156,7 @@ async function save() {
       sync: { ...form.sync },
       ui: { ...form.ui },
     });
+    await loadPreferences();
     status.value = t("settings.saved");
     failed.value = false;
   } catch (e) {
@@ -215,6 +223,22 @@ async function save() {
         <input v-model="form.ui.remember_window" type="checkbox" />
         {{ $t("settings.rememberWindow") }}
       </label>
+
+      <label class="checkbox">
+        <input v-model="form.ui.context_menu" type="checkbox" />
+        {{ $t("settings.contextMenu") }}
+      </label>
+
+      <label class="checkbox">
+        <input v-model="form.ui.browser_shortcuts" type="checkbox" />
+        {{ $t("settings.browserShortcuts") }}
+      </label>
+
+      <label class="checkbox">
+        <input v-model="form.ui.app_shortcuts" type="checkbox" />
+        {{ $t("settings.appShortcuts") }}
+      </label>
+      <p class="form-status">{{ $t("settings.shortcutHint") }}</p>
 
       <label class="checkbox">
         <input v-model="autostart" type="checkbox" @change="toggleAutostart" />

@@ -33,6 +33,12 @@ pub struct SyncConfig {
 pub struct UiConfig {
     pub theme: String,
     pub remember_window: bool,
+    /// 是否启用 WebView 默认右键菜单。
+    pub context_menu: bool,
+    /// 是否启用 WebView 默认快捷键（刷新、开发者工具等）。
+    pub browser_shortcuts: bool,
+    /// 是否启用 Ctrl+1 / Ctrl+2 目录快捷键。
+    pub app_shortcuts: bool,
 }
 
 impl Default for AppConfig {
@@ -69,6 +75,9 @@ impl Default for UiConfig {
         Self {
             theme: "system".to_string(),
             remember_window: true,
+            context_menu: false,
+            browser_shortcuts: false,
+            app_shortcuts: true,
         }
     }
 }
