@@ -18,6 +18,8 @@ import { syncModeText } from "@/utils/sync";
 const POLL_INTERVAL = PAGE.TASK_POLL_MS;
 
 const WATCH_TEXT = {
+  [WATCH.IDLE]: "sync.tasks.state.pending",
+  [WATCH.RUNNING]: "sync.tasks.state.running",
   [WATCH.PAUSED]: "sync.tasks.state.paused",
   [WATCH.STOPPED]: "sync.tasks.state.stopped",
 };
@@ -53,9 +55,6 @@ const exportMenuOpen = ref(false);
 let timer = null;
 
 function statusText(item) {
-  if (item.running) {
-    return t("sync.tasks.state.running");
-  }
   const key = WATCH_TEXT[item.watch];
   return key ? t(key) : t("sync.tasks.state.pending");
 }
@@ -65,7 +64,7 @@ function isBusy(item) {
 }
 
 const TASK_COLUMNS = [
-  { key: "name", label: "common.name", width: 0, value: (row) => row.name || "-" },
+  { key: "name", label: "common.name", width: 120, value: (row) => row.name || "-" },
   {
     key: "localPath",
     label: "sync.folders.localDir",
@@ -111,7 +110,7 @@ const TASK_COLUMNS = [
   {
     key: "error",
     label: "sync.tasks.error",
-    width: 220,
+    width: 0,
     class: "cell-error",
     value: (row) => row.error || "-",
   },
@@ -238,17 +237,20 @@ onBeforeUnmount(() => {
         {{ syncModeText(row.sync) }}
       </template>
       <template #cell-status="{ row }">
-        <span class="state" :class="{ on: row.running }">{{ statusText(row) }}</span>
+        <span class="state" :class="{ on: row.watch === WATCH.RUNNING }">{{ statusText(row) }}</span>
+      </template>
+      <template #cell-lastTime="{ row }">
+        {{ formatTime(row.lastTime) }}
       </template>
       <template #cell-error="{ row }">
         <span :title="row.error">{{ row.error || "-" }}</span>
       </template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <button type="button" class="btn" :disabled="row.running || isBusy(row)" @click="run(row, 'start')">
+          <button type="button" class="btn" :disabled="row.watch === WATCH.RUNNING || isBusy(row)" @click="run(row, 'start')">
             {{ $t("sync.tasks.start") }}
           </button>
-          <button type="button" class="btn" :disabled="!row.running || isBusy(row)" @click="run(row, 'stop')">
+          <button type="button" class="btn" :disabled="row.watch !== WATCH.RUNNING || isBusy(row)" @click="run(row, 'stop')">
             {{ $t("sync.tasks.stop") }}
           </button>
           <button type="button" class="btn" :disabled="isBusy(row)" @click="run(row, 'scan')">

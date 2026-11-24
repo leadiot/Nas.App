@@ -282,9 +282,12 @@ impl SyncEngine {
             return Vec::new();
         };
 
-        let running: Vec<i64> = self.inner.controllers.lock().await.keys().copied().collect();
         let mut result = Vec::new();
         for folder in folders {
+            if folder.row_status != row_status::ENABLED {
+                continue;
+            }
+
             let upload_count = db::folder_pending_count(&self.inner.db, folder.id, direction::UPLOAD)
                 .await
                 .unwrap_or(0);
@@ -298,7 +301,6 @@ impl SyncEngine {
                 local_path: folder.local_path,
                 sync: folder.sync,
                 watch: folder.watch,
-                running: running.contains(&folder.id),
                 pending_upload: upload_count,
                 pending_download: download_count,
                 error: folder.error_message.unwrap_or_default(),

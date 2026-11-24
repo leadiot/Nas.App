@@ -221,7 +221,6 @@ pub struct FolderStatus {
     pub local_path: String,
     pub sync: i32,
     pub watch: i32,
-    pub running: bool,
     pub pending_upload: u64,
     pub pending_download: u64,
     pub error: String,
