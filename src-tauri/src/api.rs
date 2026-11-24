@@ -341,14 +341,9 @@ fn split_scheme(host: &str) -> (&'static str, &str) {
     }
 }
 
-/// 归一化绑定地址：勾选加密但没写协议时补 `https://`，让协议随地址一起落盘。
-pub fn bind_host(host: &str, use_https: bool) -> String {
-    let host = host.trim().trim_end_matches('/');
-    if host.contains("://") || !use_https {
-        return host.to_string();
-    }
-
-    format!("https://{host}")
+/// 归一化绑定地址：保留显式协议，去掉首尾空白与末尾斜杠。
+pub fn bind_host(host: &str) -> String {
+    host.trim().trim_end_matches('/').to_string()
 }
 
 /// 构造 `Authorization: Terminal base64(...)` 请求头。
@@ -472,10 +467,10 @@ mod url_tests {
     }
 
     #[test]
-    fn bind_adds_scheme_only_when_missing() {
-        assert_eq!(bind_host("nas.example.com", true), "https://nas.example.com");
-        assert_eq!(bind_host("nas.example.com:8443", false), "nas.example.com:8443");
-        assert_eq!(bind_host("http://lan", true), "http://lan");
+    fn bind_keeps_explicit_scheme() {
+        assert_eq!(bind_host("nas.example.com"), "nas.example.com");
+        assert_eq!(bind_host(" nas.example.com:8443/ "), "nas.example.com:8443");
+        assert_eq!(bind_host("https://nas.example.com/"), "https://nas.example.com");
     }
 }
 

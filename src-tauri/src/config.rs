@@ -8,17 +8,8 @@ const CONFIG_FILE: &str = "config.json";
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
-    pub server: ServerConfig,
     pub sync: SyncConfig,
     pub ui: UiConfig,
-}
-
-/// 服务端连接偏好：地址与协议以绑定后的 `info.json` 为准，
-/// 这里只保留绑定时默认采用的协议，避免出现第二处可编辑的服务端地址。
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ServerConfig {
-    pub use_https: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,16 +35,9 @@ pub struct UiConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            server: ServerConfig::default(),
             sync: SyncConfig::default(),
             ui: UiConfig::default(),
         }
-    }
-}
-
-impl Default for ServerConfig {
-    fn default() -> Self {
-        Self { use_https: false }
     }
 }
 

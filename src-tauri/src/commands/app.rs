@@ -124,8 +124,7 @@ pub async fn terminal_bind(
     pass: String,
 ) -> AppResult<TerminalInfo> {
     // 协议随地址一起记入 info.json，之后所有请求按它走明文或加密。
-    let use_https = config::load(&state.config_dir).server.use_https;
-    let host = api::bind_host(&host, use_https);
+    let host = api::bind_host(&host);
     let info = api::bind(&state.http, &host, &codes, &pass).await?;
     info.save(&state.data_dir)?;
 

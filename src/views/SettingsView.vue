@@ -16,7 +16,6 @@ import {
 } from "@/update";
 
 const form = reactive({
-  server: { use_https: false },
   sync: { concurrency: 4, chunk_size_mb: 4 },
   ui: {
     theme: "system",
@@ -47,7 +46,6 @@ const updateBusy = computed(
 onMounted(async () => {
   try {
     const config = await getConfig();
-    Object.assign(form.server, config.server);
     Object.assign(form.sync, config.sync);
     Object.assign(form.ui, config.ui);
   } catch (e) {
@@ -152,7 +150,6 @@ async function save() {
 
   try {
     await saveConfig({
-      server: { ...form.server },
       sync: { ...form.sync },
       ui: { ...form.ui },
     });
@@ -170,98 +167,141 @@ async function save() {
 
 <template>
   <PageShell :title="$t('settings.title')" :description="$t('settings.description')">
-    <div class="form">
+    <div class="settings">
+      <section class="settings-section">
+        <h2 class="section-title">{{ $t("settings.section.appearance") }}</h2>
+        <div class="settings-card">
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.theme") }}</span>
+              <span class="setting-desc">{{ $t("settings.themeHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <select v-model="form.ui.theme" class="select">
+                <option value="system">{{ $t("settings.followSystem") }}</option>
+                <option value="light">{{ $t("settings.themeLight") }}</option>
+                <option value="dark">{{ $t("settings.themeDark") }}</option>
+              </select>
+            </div>
+          </div>
 
-      <div class="form-grid">
-        <div class="form-row">
-          <label for="ui-theme">{{ $t("settings.theme") }}</label>
-          <select id="ui-theme" v-model="form.ui.theme" class="select">
-            <option value="system">{{ $t("settings.followSystem") }}</option>
-            <option value="light">{{ $t("settings.themeLight") }}</option>
-            <option value="dark">{{ $t("settings.themeDark") }}</option>
-          </select>
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.language") }}</span>
+              <span class="setting-desc">{{ $t("settings.languageHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <select class="select" :value="localePreference" @change="changeLocale">
+                <option v-for="option in localeOptions" :key="option.value" :value="option.value">
+                  {{ option.label ?? $t(option.labelKey) }}
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.rememberWindow") }}</span>
+              <span class="setting-desc">{{ $t("settings.rememberWindowHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <label class="switch">
+                <input
+                  v-model="form.ui.remember_window"
+                  type="checkbox"
+                  :aria-label="$t('settings.rememberWindow')"
+                />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+          </div>
         </div>
-      </div>
-      
-      <div class="form-grid">
-        <div class="form-row">
-          <label for="ui-locale">{{ $t("settings.language") }}</label>
-          <select id="ui-locale" class="select" :value="localePreference" @change="changeLocale">
-            <option v-for="option in localeOptions" :key="option.value" :value="option.value">
-              {{ option.label ?? $t(option.labelKey) }}
-            </option>
-          </select>
+      </section>
+
+      <section class="settings-section">
+        <h2 class="section-title">{{ $t("settings.section.sync") }}</h2>
+        <div class="settings-card">
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.syncConcurrency") }}</span>
+              <span class="setting-desc">{{ $t("settings.syncConcurrencyHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <input
+                v-model.number="form.sync.concurrency"
+                class="input"
+                type="number"
+                min="1"
+                :aria-label="$t('settings.syncConcurrency')"
+              />
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.chunkSize") }}</span>
+              <span class="setting-desc">{{ $t("settings.chunkSizeHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <input
+                v-model.number="form.sync.chunk_size_mb"
+                class="input"
+                type="number"
+                min="1"
+                :aria-label="$t('settings.chunkSize')"
+              />
+            </div>
+          </div>
         </div>
-      </div>
-      <p class="form-status">{{ $t("settings.languageHint") }}</p>
+      </section>
 
-      <label class="checkbox">
-        <input v-model="form.server.use_https" type="checkbox" />
-        {{ $t("settings.useHttps") }}
-      </label>
-      <p class="form-status">{{ $t("settings.useHttpsHint") }}</p>
+      <section class="settings-section">
+        <h2 class="section-title">{{ $t("settings.section.system") }}</h2>
+        <div class="settings-card">
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.autostart") }}</span>
+              <span class="setting-desc">{{ $t("settings.autostartHint") }}</span>
+              <span v-if="autostartError" class="setting-message error">{{ autostartError }}</span>
+            </div>
+            <div class="setting-control">
+              <label class="switch">
+                <input
+                  v-model="autostart"
+                  type="checkbox"
+                  :aria-label="$t('settings.autostart')"
+                  @change="toggleAutostart"
+                />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+          </div>
 
-      <div class="form-grid">
-        <div class="form-row">
-          <label for="sync-concurrency">{{ $t("settings.syncConcurrency") }}</label>
-          <input id="sync-concurrency" v-model.number="form.sync.concurrency" class="input" type="number" min="1" />
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.updateSection") }}</span>
+              <span class="setting-desc">{{ $t("settings.updateHint") }}</span>
+              <span v-if="updateMessage" class="setting-message" :class="{ error: updateFailed }">
+                {{ updateMessage }}
+              </span>
+            </div>
+            <div class="setting-control">
+              <button type="button" class="btn" :disabled="updateBusy" @click="checkUpdate">
+                {{ updateState === "checking" ? $t("settings.checkingUpdate") : $t("settings.checkUpdate") }}
+              </button>
+              <button v-if="available" type="button" class="btn primary" :disabled="updateBusy" @click="installAvailable">
+                {{
+                  updateState === "downloading"
+                    ? $t("settings.updateDownloading", { percent: updateProgress })
+                    : $t("settings.installUpdate")
+                }}
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="form-grid">
-        <div class="form-row">
-          <label for="sync-chunk">{{ $t("settings.chunkSize") }}</label>
-          <input id="sync-chunk" v-model.number="form.sync.chunk_size_mb" class="input" type="number" min="1" />
-        </div>
-      </div>
+      </section>
 
-      <label class="checkbox">
-        <input v-model="form.ui.remember_window" type="checkbox" />
-        {{ $t("settings.rememberWindow") }}
-      </label>
-
-      <label class="checkbox">
-        <input v-model="form.ui.context_menu" type="checkbox" />
-        {{ $t("settings.contextMenu") }}
-      </label>
-
-      <label class="checkbox">
-        <input v-model="form.ui.browser_shortcuts" type="checkbox" />
-        {{ $t("settings.browserShortcuts") }}
-      </label>
-
-      <label class="checkbox">
-        <input v-model="form.ui.app_shortcuts" type="checkbox" />
-        {{ $t("settings.appShortcuts") }}
-      </label>
-      <p class="form-status">{{ $t("settings.shortcutHint") }}</p>
-
-      <label class="checkbox">
-        <input v-model="autostart" type="checkbox" @change="toggleAutostart" />
-        {{ $t("settings.autostart") }}
-      </label>
-      <p v-if="autostartError" class="form-status error">{{ autostartError }}</p>
-
-      <div class="update-block">
-        <p class="update-title">{{ $t("settings.updateSection") }}</p>
-        <p class="form-status">{{ $t("settings.updateHint") }}</p>
-        <div class="form-actions">
-          <button type="button" class="btn" :disabled="updateBusy" @click="checkUpdate">
-            {{ updateState === "checking" ? $t("settings.checkingUpdate") : $t("settings.checkUpdate") }}
-          </button>
-          <button v-if="available" type="button" class="btn primary" :disabled="updateBusy" @click="installAvailable">
-            {{
-              updateState === "downloading"
-                ? $t("settings.updateDownloading", { percent: updateProgress })
-                : $t("settings.installUpdate")
-            }}
-          </button>
-          <span v-if="updateMessage" class="form-status" :class="{ error: updateFailed }">
-            {{ updateMessage }}
-          </span>
-        </div>
-      </div>
-
-      <div class="form-actions">
+      <div class="settings-actions">
         <button type="button" class="btn primary" :disabled="saving" @click="save">
           {{ saving ? $t("settings.saving") : $t("settings.saveButton") }}
         </button>
@@ -272,17 +312,176 @@ async function save() {
 </template>
 
 <style scoped>
-.update-block {
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+  max-width: 760px;
+}
+
+.settings-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
 }
 
-.update-title {
+.section-title {
+  margin: 0;
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
+}
+
+.settings-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 18px;
+}
+
+.setting-row + .setting-row {
+  border-top: 1px dashed var(--border);
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.setting-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.setting-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+
+.setting-message {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+
+.setting-message.error {
+  color: var(--danger);
+}
+
+.setting-control {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.setting-control .select {
+  min-width: 160px;
+}
+
+.setting-control .input {
+  width: 120px;
+}
+
+.settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 22px;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background-color 0.15s ease;
+}
+
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.switch input:checked + .switch-track {
+  background: var(--accent);
+}
+
+.switch input:checked + .switch-track::after {
+  transform: translateX(18px);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 窄屏 / 移动端：说明与控件改为纵向排列，控件占满整行 */
+@media (max-width: 640px) {
+  .settings {
+    gap: 18px;
+  }
+
+  .setting-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .setting-control {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .setting-control .select,
+  .setting-control .input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .settings-actions {
+    flex-wrap: wrap;
+  }
 }
 </style>
