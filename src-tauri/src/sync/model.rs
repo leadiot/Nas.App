@@ -5,7 +5,6 @@ pub const VIRTUAL_TAG: &str = "nas:/";
 pub const NORMAL_ID: i64 = 1;
 pub const NONE_ID: i64 = 0;
 pub const DEFAULT_VER: i64 = 1;
-pub const DEFAULT_VER_I32: i32 = 1;
 pub const DEFAULT_BATCH: usize = 20;
 pub const DEFAULT_CHUNK: u64 = 5 * 1024 * 1024;
 pub const MAX_RETRY: i32 = 3;
@@ -91,6 +90,18 @@ pub mod row_status {
 pub mod boolean {
     pub const NO: i32 = 1;
     pub const YES: i32 = 2;
+}
+
+/// 删除标记，见 ScmRowDeleteEnum：1 未删除、2 已删除。
+pub mod row_delete {
+    pub const NO: i32 = 1;
+    pub const YES: i32 = 2;
+}
+
+/// 便签同步状态，与旧版 ScmConstats 保持一致：1 待同步、3 已完成。
+pub mod note_handle {
+    pub const TODO: i32 = 1;
+    pub const DONE: i32 = 3;
 }
 
 /// 同步结果，见 ScmResultEnum。

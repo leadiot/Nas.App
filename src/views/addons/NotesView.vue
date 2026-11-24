@@ -21,6 +21,11 @@ const error = ref("");
 const current = ref(null);
 const title = ref("");
 const content = ref("");
+const folder = ref("");
+const priority = ref(0);
+const pinned = ref(false);
+const archived = ref(false);
+const showArchived = ref(false);
 const saveState = ref("");
 const pendingDelete = ref(null);
 const syncing = ref(false);
@@ -29,6 +34,9 @@ const notice = ref("");
 let saveTimer = null;
 let saving = false;
 
+const visibleNotes = computed(() =>
+  showArchived.value ? notes.value : notes.value.filter((note) => !note.archived),
+);
 const charCount = computed(() => content.value.length);
 const lineCount = computed(() => (content.value ? content.value.split("\n").length : 1));
 const dirty = computed(
@@ -51,6 +59,18 @@ function formatTime(value) {
 
 function displayTitle(note) {
   return note.title || t("tools.notes.untitled");
+}
+
+/** 把详情同步到编辑器字段。 */
+function applyDetail(detail) {
+  current.value = detail;
+  title.value = detail.title;
+  content.value = detail.content;
+  folder.value = detail.folder || "";
+  priority.value = detail.priority ?? 0;
+  pinned.value = Boolean(detail.pinned);
+  archived.value = Boolean(detail.archived);
+  saveState.value = "";
 }
 
 async function load(keepId = "") {
@@ -89,10 +109,7 @@ async function selectNote(note) {
       return;
     }
 
-    current.value = detail;
-    title.value = detail.title;
-    content.value = detail.content;
-    saveState.value = "";
+    applyDetail(detail);
     error.value = "";
   } catch (e) {
     error.value = errorText(e);
@@ -105,9 +122,7 @@ async function createNote() {
   try {
     const saved = await noteSave({ title: t("tools.notes.untitled"), content: "" });
     await load(saved.id);
-    current.value = saved;
-    title.value = saved.title;
-    content.value = saved.content;
+    applyDetail(saved);
     saveState.value = SAVE_STATE.saved;
   } catch (e) {
     error.value = errorText(e);
@@ -143,8 +158,10 @@ async function saveNow() {
       id: current.value.id,
       title: title.value,
       content: content.value,
-      catId: current.value.catId ?? 0,
-      fav: current.value.fav ?? 0,
+      folder: folder.value,
+      priority: priority.value,
+      pinned: pinned.value,
+      archived: archived.value,
     });
 
     current.value = { ...current.value, ...saved, title: title.value, content: content.value };
@@ -219,10 +236,7 @@ async function syncRemote() {
     if (keepId) {
       const detail = await noteGet(keepId);
       if (detail) {
-        current.value = detail;
-        title.value = detail.title;
-        content.value = detail.content;
-        saveState.value = "";
+        applyDetail(detail);
       }
     }
   } catch (e) {
@@ -234,8 +248,8 @@ async function syncRemote() {
 
 onMounted(async () => {
   await load();
-  if (notes.value.length > 0) {
-    await selectNote(notes.value[0]);
+  if (visibleNotes.value.length > 0) {
+    await selectNote(visibleNotes.value[0]);
   }
 });
 
@@ -258,6 +272,10 @@ onBeforeUnmount(() => {
         {{ syncing ? $t("tools.notes.syncing") : $t("tools.notes.sync") }}
       </button>
       <button type="button" class="btn" :disabled="loading" @click="search">{{ $t("common.refresh") }}</button>
+      <label class="note-toggle">
+        <input v-model="showArchived" type="checkbox" />
+        {{ $t("tools.notes.showArchived") }}
+      </label>
     </template>
 
     <div v-if="error" class="notice">{{ error }}</div>
@@ -277,10 +295,10 @@ onBeforeUnmount(() => {
 
         <div class="note-items">
           <p v-if="loading" class="note-empty">{{ $t("common.loading") }}</p>
-          <p v-else-if="notes.length === 0" class="note-empty">{{ $t("tools.notes.empty") }}</p>
+          <p v-else-if="visibleNotes.length === 0" class="note-empty">{{ $t("tools.notes.empty") }}</p>
           <template v-else>
             <button
-              v-for="note in notes"
+              v-for="note in visibleNotes"
               :key="note.id"
               type="button"
               class="note-item"
@@ -291,16 +309,42 @@ onBeforeUnmount(() => {
                 <span class="note-item-title">{{ displayTitle(note) }}</span>
                 <span class="note-item-time">{{ formatTime(note.updateTime) }}</span>
               </span>
-              <span class="note-item-summary">{{ note.summary || $t("tools.notes.emptySummary") }}</span>
+              <span class="note-item-summary">
+                <span v-if="note.pinned" class="note-tag">{{ $t("tools.notes.pinned") }}</span>
+                <span v-if="note.archived" class="note-tag">{{ $t("tools.notes.archivedTag") }}</span>
+                <span v-if="note.syncHandle === 1" class="note-tag unsynced">{{ $t("tools.notes.unsynced") }}</span>
+                <span class="note-item-preview">{{ note.preview || $t("tools.notes.emptySummary") }}</span>
+              </span>
               <span class="note-item-delete" :title="$t('common.delete')" @click.stop="requestDelete(note)">×</span>
             </button>
           </template>
         </div>
-        <p class="note-count">{{ $t("tools.notes.count", { count: notes.length }) }}</p>
+        <p class="note-count">{{ $t("tools.notes.count", { count: visibleNotes.length }) }}</p>
       </aside>
 
       <section v-if="current" class="note-editor">
         <input v-model="title" class="note-title" :placeholder="$t('tools.notes.titlePlaceholder')" @input="markDirty" />
+        <div class="note-meta">
+          <input
+            v-model="folder"
+            class="input note-folder"
+            :placeholder="$t('tools.notes.folderPlaceholder')"
+            @input="markDirty"
+          />
+          <select v-model.number="priority" class="input note-priority" @change="markDirty">
+            <option :value="0">{{ $t("tools.notes.priorityNormal") }}</option>
+            <option :value="1">{{ $t("tools.notes.priorityImportant") }}</option>
+            <option :value="2">{{ $t("tools.notes.priorityUrgent") }}</option>
+          </select>
+          <label class="note-check">
+            <input v-model="pinned" type="checkbox" @change="markDirty" />
+            {{ $t("tools.notes.pinned") }}
+          </label>
+          <label class="note-check">
+            <input v-model="archived" type="checkbox" @change="markDirty" />
+            {{ $t("tools.notes.archived") }}
+          </label>
+        </div>
         <textarea
           v-model="content"
           class="note-content"
@@ -428,11 +472,43 @@ onBeforeUnmount(() => {
 }
 
 .note-item-summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   overflow: hidden;
   font-size: 12px;
   color: var(--muted);
+}
+
+.note-item-preview {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.note-tag {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.note-tag.unsynced {
+  background: #f5ecd6;
+  color: #8a6a20;
+}
+
+.note-toggle,
+.note-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
 }
 
 .note-item-delete {
@@ -488,6 +564,22 @@ onBeforeUnmount(() => {
   font-size: 16px;
   font-weight: 600;
   outline: none;
+}
+
+.note-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.note-folder {
+  width: 140px;
+}
+
+.note-priority {
+  width: 96px;
 }
 
 .note-content {

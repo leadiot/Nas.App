@@ -6,7 +6,8 @@ use crate::session::TerminalInfo;
 use crate::state::AppState;
 use crate::sync::logger;
 use crate::sync::model::{
-    boolean, direction, dss, handle, kind, opt, remote_node, result, row_status, sync_mode,
+    boolean, direction, dss, handle, kind, opt, remote_node, result, row_delete, row_status,
+    sync_mode,
 };
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -1269,18 +1270,34 @@ pub async fn sync_scan(
 
 // =================== Notes ===================
 
-/// 笔记视图对象，id 以字符串返回，避免前端精度丢失。
+/// 便签视图对象，id / nasId 以字符串返回，避免前端精度丢失。
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteItem {
     pub id: String,
+    pub nas_id: String,
+    pub res_id: String,
+    pub client: i32,
     pub types: i32,
     pub title: String,
-    pub summary: String,
     pub content: String,
-    pub cat_id: i64,
-    pub fav: i32,
-    pub ver: i32,
+    pub preview: String,
+    pub folder: String,
+    pub source: String,
+    pub color: i32,
+    pub date_created: i64,
+    pub date_modified: i64,
+    pub reminder_time: i64,
+    pub pinned: bool,
+    pub archived: bool,
+    pub priority: i32,
+    pub row_delete: i32,
+    pub modify_time: i64,
+    pub sync_time: i64,
+    pub sync_handle: i32,
+    pub sync_result: i32,
+    pub sync_message: String,
+    pub row_status: i32,
     pub update_time: i64,
     pub create_time: i64,
 }
@@ -1289,13 +1306,29 @@ impl From<crate::db::note::Model> for NoteItem {
     fn from(model: crate::db::note::Model) -> Self {
         Self {
             id: model.id.to_string(),
+            nas_id: model.nas_id.to_string(),
+            res_id: model.res_id,
+            client: model.client,
             types: model.types,
             title: model.title,
-            summary: model.summary,
-            content: model.content,
-            cat_id: model.cat_id,
-            fav: model.fav,
-            ver: model.ver,
+            content: model.content.unwrap_or_default(),
+            preview: model.preview,
+            folder: model.folder,
+            source: model.source.unwrap_or_default(),
+            color: model.color,
+            date_created: model.date_created,
+            date_modified: model.date_modified,
+            reminder_time: model.reminder_time,
+            pinned: model.pinned,
+            archived: model.archived,
+            priority: model.priority,
+            row_delete: model.row_delete,
+            modify_time: model.modify_time,
+            sync_time: model.sync_time,
+            sync_handle: model.sync_handle,
+            sync_result: model.sync_result,
+            sync_message: model.sync_message,
+            row_status: model.row_status,
             update_time: model.update_time,
             create_time: model.create_time,
         }
@@ -1309,9 +1342,21 @@ pub struct NoteInput {
     pub title: String,
     pub content: String,
     #[serde(default)]
-    pub cat_id: i64,
+    pub folder: Option<String>,
     #[serde(default)]
-    pub fav: i32,
+    pub source: Option<String>,
+    #[serde(default)]
+    pub color: i32,
+    #[serde(default)]
+    pub pinned: bool,
+    #[serde(default)]
+    pub archived: bool,
+    #[serde(default)]
+    pub priority: i32,
+    #[serde(default)]
+    pub reminder_time: i64,
+    #[serde(default)]
+    pub res_id: Option<String>,
 }
 
 /// 笔记列表，keyword 为空时返回全部。
@@ -1351,8 +1396,14 @@ pub async fn note_save(
             id,
             title: input.title,
             content: input.content,
-            cat_id: input.cat_id,
-            fav: input.fav,
+            folder: input.folder,
+            source: input.source,
+            color: input.color,
+            pinned: input.pinned,
+            archived: input.archived,
+            priority: input.priority,
+            reminder_time: input.reminder_time,
+            res_id: input.res_id,
         },
     )
     .await?;
@@ -1381,89 +1432,147 @@ pub struct NoteSyncResult {
     pub failed: u32,
 }
 
-/// 手动与远端同步便签：按更新时间较新者为准，先上传本地较新记录，再拉取远端较新记录。
+/// 远端拉取基线时间在 settings 表中的键。
+const NOTES_REMOTE_TIME_KEY: &str = "notes.remote_time";
+/// 每次拉取的条数，与服务端约定一致。
+const NOTES_PULL_LIMIT: u32 = 50;
+
+/// 把服务端记录转换为本地落库结构。
+fn remote_note(dto: &api::SyncNoteDto) -> crate::db::RemoteNote {
+    crate::db::RemoteNote {
+        nas_id: dto.nas_id,
+        client: if dto.client > 0 {
+            dto.client as i32
+        } else {
+            crate::platform::client_type()
+        },
+        types: if dto.types > 0 { dto.types as i32 } else { 1 },
+        title: dto.title.clone(),
+        content: dto.content.clone().unwrap_or_default(),
+        folder: dto.folder.clone().unwrap_or_default(),
+        source: dto.source.clone().unwrap_or_default(),
+        color: dto.color as i32,
+        date_created: dto.date_created,
+        date_modified: dto.date_modified,
+        reminder_time: dto.reminder_time,
+        pinned: dto.pinned,
+        archived: dto.archived,
+        priority: dto.priority as i32,
+        res_id: dto.res_id.clone().unwrap_or_default(),
+        row_delete: if dto.row_delete as i32 == row_delete::YES {
+            row_delete::YES
+        } else {
+            row_delete::NO
+        },
+        modify_time: dto.modify_time,
+        sync_time: dto.sync_time,
+    }
+}
+
+/// 手动同步便签：先上传待同步记录，再按基线时间增量拉取。
 #[tauri::command]
 pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncResult> {
     let info = require_terminal(state.inner())?;
-    let locals = crate::db::list_notes(&state.db, None).await?;
-    let remote = api::note_remote_list(&state.http, &info).await?;
 
     let mut uploaded = 0u32;
     let mut downloaded = 0u32;
     let mut failed = 0u32;
-    let mut pushed = std::collections::HashSet::new();
 
-    for local in &locals {
-        let newer = match remote.iter().find(|item| item.id == local.id) {
-            Some(item) => local.update_time > item.update_time,
-            None => true,
+    for note in crate::db::list_notes_todo(&state.db).await? {
+        let payload = api::NotePushDto {
+            nas_id: note.nas_id,
+            row_delete: note.row_delete,
+            modify_time: note.modify_time,
+            sync_time: note.sync_time,
+            sync_result: note.sync_result,
+            row_status: note.row_status,
+            create_time: note.create_time,
+            update_time: note.update_time,
+            client: note.client,
+            types: note.types,
+            title: note.title.clone(),
+            content: note.content.clone().unwrap_or_default(),
+            folder: note.folder.clone(),
+            source: note.source.clone().unwrap_or_default(),
+            color: note.color,
+            date_created: note.date_created,
+            date_modified: note.date_modified,
+            reminder_time: note.reminder_time,
+            pinned: note.pinned,
+            archived: note.archived,
+            priority: note.priority,
+            res_id: note.res_id.clone(),
         };
-        if !newer {
-            continue;
-        }
 
-        let payload = api::NotePush {
-            id: local.id,
-            types: local.types,
-            title: local.title.clone(),
-            sub_title: String::new(),
-            cat_id: local.cat_id,
-            summary: local.summary.clone(),
-            content: local.content.clone(),
-            modify_time: local.update_time,
-            ver: local.ver,
-        };
+        match api::note_push(&state.http, &info, &payload).await {
+            Ok(result) => {
+                if result.sync_result as i32 == api::note_result::NOT_FOUND {
+                    crate::db::mark_note_sync_failure(
+                        &state.db,
+                        note.id,
+                        "服务端返回找不到数据！",
+                    )
+                    .await?;
+                    failed += 1;
+                    continue;
+                }
 
-        match api::note_remote_save(&state.http, &info, &payload).await {
-            Ok(saved) => {
-                crate::db::set_note_sync_time(
-                    &state.db,
-                    local.id,
-                    saved.update_time,
-                    saved.create_time,
-                )
-                .await?;
-                pushed.insert(local.id);
+                if result.sync_result as i32 == api::note_result::REJECTED {
+                    crate::db::apply_remote_note(&state.db, &remote_note(&result), true).await?;
+                    crate::db::mark_note_sync_done(
+                        &state.db,
+                        note.id,
+                        result.nas_id,
+                        result.sync_time,
+                        "已使用服务端数据！",
+                    )
+                    .await?;
+                } else {
+                    crate::db::mark_note_sync_done(
+                        &state.db,
+                        note.id,
+                        result.nas_id,
+                        result.sync_time,
+                        "数据同步完成！",
+                    )
+                    .await?;
+                }
+
                 uploaded += 1;
             }
             Err(e) => {
-                logger::warn(
-                    "便签",
-                    format!("上传便签 {} 失败：{}", local.id, e),
-                );
+                crate::db::mark_note_sync_failure(&state.db, note.id, &e.to_string()).await?;
+                logger::warn("便签", format!("上传便签 {} 失败：{e}", note.id));
                 failed += 1;
             }
         }
     }
 
-    for item in &remote {
-        if pushed.contains(&item.id) {
-            continue;
+    let mut remote_time = crate::db::get_setting(&state.db, NOTES_REMOTE_TIME_KEY)
+        .await?
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .unwrap_or(0);
+
+    loop {
+        let page = api::note_pull(&state.http, &info, remote_time, 1, NOTES_PULL_LIMIT).await?;
+        let count = page.items.len();
+        if count == 0 {
+            break;
         }
-        if let Some(local) = locals.iter().find(|note| note.id == item.id) {
-            if local.update_time >= item.update_time {
-                continue;
+
+        for item in &page.items {
+            if item.sync_time > remote_time {
+                remote_time = item.sync_time;
+            }
+            if crate::db::apply_remote_note(&state.db, &remote_note(item), false).await? {
+                downloaded += 1;
             }
         }
 
-        match api::note_remote_get(&state.http, &info, item.id).await {
-            Ok(note) => {
-                crate::db::upsert_remote_note(
-                    &state.db,
-                    note.id,
-                    note.types as i32,
-                    &note.title,
-                    &note.content,
-                    note.update_time,
-                    note.create_time,
-                )
-                .await?;
-                downloaded += 1;
-            }
-            Err(e) => {
-                logger::warn("便签", format!("拉取便签 {} 失败：{e}", item.id));
-                failed += 1;
-            }
+        crate::db::set_setting(&state.db, NOTES_REMOTE_TIME_KEY, &remote_time.to_string()).await?;
+
+        if count < NOTES_PULL_LIMIT as usize {
+            break;
         }
     }
 
