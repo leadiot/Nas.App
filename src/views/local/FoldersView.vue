@@ -38,14 +38,14 @@ import { syncModeText } from "@/utils/sync";
 
 const NODES = [
   { value: REMOTE_NODE.DEVICE, label: "sync.node.devices" },
-  { value: REMOTE_NODE.SECRET, label: "sync.node.secret" },
   { value: REMOTE_NODE.PUBLIC, label: "sync.node.public" },
+  { value: REMOTE_NODE.SECRET, label: "sync.node.secret" },
 ];
 
 const SPACES = {
   [REMOTE_NODE.DEVICE]: "devices",
-  [REMOTE_NODE.SECRET]: "secret",
   [REMOTE_NODE.PUBLIC]: "public",
+  [REMOTE_NODE.SECRET]: "secret",
 };
 
 const SYNC_OPTIONS = [
@@ -60,9 +60,16 @@ const INC_OPTIONS = [
 ];
 
 const DSS_OPTIONS = [
-  { value: DELETE_STRATEGY.SKIP, label: "sync.delete.skip" },
+  // { value: DELETE_STRATEGY.SKIP, label: "sync.delete.skip" },
   { value: DELETE_STRATEGY.LOGICAL, label: "sync.delete.logical" },
   { value: DELETE_STRATEGY.PHYSICAL, label: "sync.delete.physical" },
+];
+
+const CSS_OPTIONS = [
+  { value: CONFLICT.SMART, label: "sync.conflict.smart" },
+  { value: CONFLICT.LOCAL_FIRST, label: "sync.conflict.localFirst" },
+  { value: CONFLICT.REMOTE_FIRST, label: "sync.conflict.remoteFirst" },
+  // { value: CONFLICT.TIME_FIRST, label: "sync.conflict.timeFirst" },
 ];
 
 const FEQ_OPTIONS = [
@@ -443,6 +450,12 @@ function validate() {
     !(current.dss >= DELETE_STRATEGY.SKIP && current.dss <= DELETE_STRATEGY.PHYSICAL)
   ) {
     return t("sync.folders.validation.deletePolicy");
+  }
+  if (
+    (current.sync === SYNC_MODE.DOWNLOAD || current.sync === SYNC_MODE.BOTH) &&
+    !(current.css >= CONFLICT.TIME_FIRST && current.css <= CONFLICT.SMART)
+  ) {
+    return t("sync.folders.validation.conflictPolicy");
   }
   if (
     !current.includeAll &&
@@ -861,6 +874,16 @@ onBeforeUnmount(() => {
                 </option>
               </select>
               <span class="hint">{{ $t("sync.folders.deletePolicyHint") }}</span>
+            </div>
+
+            <div class="form-row">
+              <label>{{ $t("sync.folders.conflictPolicy") }}</label>
+              <select v-model.number="editor.css" class="select" :disabled="editor.sync === SYNC_MODE.UPLOAD">
+                <option v-for="item in CSS_OPTIONS" :key="item.value" :value="item.value">
+                  {{ $t(item.label) }}
+                </option>
+              </select>
+              <span class="hint">{{ $t("sync.folders.conflictPolicyHint") }}</span>
             </div>
 
             <div class="form-row">
