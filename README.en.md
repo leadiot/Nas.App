@@ -1,0 +1,118 @@
+# Songguo (Nas.Net) Desktop Client
+
+English | [简体中文](README.md)
+
+Songguo (Nas.Net) is a cross-platform private cloud storage application for individuals, families and small teams. It runs directly on hardware you already own — an idle computer, a NAS, any available machine — turning it into a data sync and backup center that you fully control. All data is transferred and stored over your local network; nothing passes through a third-party cloud.
+
+This repository is the desktop client: it talks to the Nas.Net server and provides remote file browsing, two-way sync, a recycle bin, notes / GTD tasks and media preview.
+
+## Features
+
+- **Device binding**: enter service address, device code and device password manually; on mobile you can scan a QR code (from a screenshot or an image file); a built-in demo account gives a one-click trial; terms of service and privacy policy must be accepted before binding and are readable offline.
+- **Remote spaces**: browse and operate on device, public and private spaces; restore or permanently delete from the recycle bin; search and per-column settings.
+- **Two-way sync**: map several remote directories to local folders, with a background scheduler, local filesystem watching, chunked transfers, retries, sync logs and whole-file checksum verification.
+- **Media and text**: images, audio and video stream straight from the server without downloading; text files open in the built-in viewer; unknown types can be handed to the system default application.
+- **Notes and tasks**: notes and GTD tasks are stored locally and can be synced with the server.
+- **Tabs and tray**: pages open as tabs; minimize to the system tray, start on login, remember the window position.
+- **Interface**: light / dark / follow-system themes, and Simplified Chinese, Traditional Chinese and English.
+- **Auto-update**: the built-in updater checks and installs new versions from your own update source.
+
+## Tech stack
+
+Tauri 2 + Rust (edition 2024) + Vue 3 (`<script setup>` + Composition API) + Vite, with SQLite (SeaORM) for local data.
+
+## Platform support
+
+| Platform | Package | Status |
+| --- | --- | --- |
+| Windows x64 | NSIS `*-setup.exe` | Released, built in CI |
+| Linux x86_64 | `.deb` + `.AppImage` | Built in CI |
+| macOS | `.dmg` | Added to CI once signing and notarization are in place |
+| Android / iOS | APK / IPA | Mobile project not initialized yet (`tauri android init` etc.) |
+
+## Requirements
+
+- Node.js 20.19+ or 22.12+ (required by Vite 8)
+- Rust stable (for the `tauri` 2.12 toolchain)
+- Platform dependencies:
+  - Windows: Microsoft Visual C++ Build Tools, WebView2 runtime (preinstalled on Windows 11)
+  - Linux: `libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
+  - macOS: Xcode Command Line Tools
+
+## Quick start
+
+```powershell
+npm ci
+npm run tauri dev        # development (recommended; restart after changing Rust commands)
+npm run dev              # frontend only - no Tauri APIs in the browser preview
+npm run build            # build the frontend into dist
+```
+
+Backend checks and tests:
+
+```powershell
+cd src-tauri
+cargo check
+cargo test --lib         # the only automated test entry point (unit tests live in #[cfg(test)] modules)
+```
+
+There is no linter or frontend test runner, and `vite build` will not catch undefined variables (a missing `ref` import, for example). Verify view changes in `npm run tauri dev`.
+
+## Building and releasing
+
+```powershell
+npm run build:release          # Windows (src-tauri/tauri.release.conf.json, NSIS)
+npm run build:release:linux    # Linux (deb + AppImage, needs a machine with WebKitGTK)
+```
+
+Pushing a `vX.Y.Z` tag triggers `.github/workflows/release.yml`: Windows and Linux build in parallel (Tauri cannot cross-compile, so one platform needs one machine), `scripts/gen-latest-json.mjs` collects the artifacts and their `.sig` files into `latest.json`, and the installers are attached to a GitHub Release.
+
+Configure `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as repository secrets — one minisign key signs every platform, and its public key is embedded in `tauri.conf.json`. The tag version must match `version` in `src-tauri/tauri.conf.json`.
+
+After a release you still need to upload `latest.json` and the installers to the update source at `http://www.c-nas.net/updates/` before clients see the new version.
+
+## Data directory and multiple instances
+
+The data directory is resolved in this order: `--app-data <path>`, then the `NAS_DATA_DIR` environment variable, then `data` inside the directory you launched from. `nas.db`, `info.json`, `config.json` and `logs/` all live there, and `data/instance.lock` is held exclusively so only one instance can use a given directory. Launching from different directories therefore gives you independent accounts and sync states.
+
+```powershell
+Nas.Net.exe --app-data D:\nas-a
+Nas.Net.exe --app-data D:\nas-b
+```
+
+## Repository layout
+
+```
+src/                    Vue 3 frontend
+  api/index.js          Tauri invoke wrappers (the only way frontend reaches the backend)
+  views/                remote/ local/ viewer/ addons/, plus settings and binding screens
+  components/           PageShell, DataTable, ColumnSettings, MediaView
+  composables/          useTable, useRemoteExplorer, useColumnSettings, useTableExport
+  i18n/                 minimal i18n with flat keys in zh-CN / zh-TW / en
+  styles/main.css       theme variables, global controls, shared list-page skeleton
+src-tauri/src/          Rust backend
+  commands.rs           all #[tauri::command] functions
+  api.rs                Nas.Net HTTP protocol (envelope, tokens, endpoints)
+  db.rs                 SeaORM entities, schema, versioned migrations
+  sync/                 sync engine: scheduler, watcher, upload/download, chunks, paths, filters, logs
+  startup.rs            data directory resolution and the single-instance lock
+docs/spec/              per-phase requirements and task docs (p3 remote file ops ... p9 GTD sync)
+scripts/                release helpers
+```
+
+## Links
+
+- Server and protocol: https://gitee.com/leadiot/nas.net
+- Mirrors of this repository: GitHub `leadiot/Nas.App`, Gitee `leadiot/nas.app`, GitCode `LeadIOT/Nas.App`
+- Online help: http://www.c-nas.net/help.html
+- Update source: http://www.c-nas.net/updates/latest.json
+- Demo account: `demo.c-nas.net` / device code `T10000000010` / password `l8mm0pjmnctft7u2`
+- Discussion: QQ group 423358584
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) before changing anything: directory conventions, keeping all three i18n files in sync, bumping `DB_VER` with a migration block when the schema or data semantics change, millisecond timestamps everywhere, path conversion only through `sync/paths`, and reusing the list-page skeleton in `main.css` instead of copying it into views. Before committing: `npm run build`, `cargo check`, and `cargo test --lib` whenever sync, paths, time or the database are involved.
+
+## License
+
+No LICENSE file has been added to the repository yet.

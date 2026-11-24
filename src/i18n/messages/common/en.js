@@ -160,7 +160,6 @@ export default {
 
   "about.title": "About",
   "about.description": "Nas.Net - your private data hub on every platform!",
-  "about.stack": "Stack: Tauri 2 + Rust + Vue 3 + Vite, with SQLite (SeaORM) for local data.",
   "about.intro":
     "Nas.Net is a cross-platform private cloud storage application, built to give individuals, families and small teams simple, convenient and secure private cloud storage. It runs directly on devices you already own, giving older hardware a new life and solving the data sync and secure backup challenges of the multi-device era.\n\nIn the digital age, data is your most valuable asset. Nas.Net gives you a complete solution built on your own private hardware. It deploys easily on an idle computer, a NAS or any available device, turning the hardware you already have into a powerful, secure data sync center that you fully control. Whether you are an individual who wants to manage files across phone, tablet and computer, or a small team that needs internal collaboration, it handles the job. The app supports Windows, macOS, Android, iOS and HarmonyOS, so your data flows seamlessly between devices with real-time sync and backup. All data is transferred and stored over your local network, eliminating the privacy risks and long-term subscription costs of public cloud services. Secure, private and efficient is its core promise - your data comes back to where it belongs, fully under your control.",
   "about.site": "Website",

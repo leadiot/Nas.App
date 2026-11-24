@@ -25,7 +25,6 @@ async function open(url) {
 <template>
   <PageShell :title="$t('about.title')" :description="$t('about.description')">
     <div class="about">
-      <p class="about-stack">{{ $t("about.stack") }}</p>
       <p class="about-intro">{{ $t("about.intro") }}</p>
 
       <dl class="about-links">
@@ -59,11 +58,6 @@ async function open(url) {
   gap: 10px;
   max-width: 720px;
   color: var(--text-soft);
-}
-
-.about-stack {
-  font-size: 12px;
-  color: var(--muted);
 }
 
 .about-intro {

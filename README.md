@@ -1,0 +1,118 @@
+# 松果（Nas.Net）桌面客户端
+
+[English](README.en.md) | 简体中文
+
+松果（Nas.Net）是一款跨平台的私有云存储软件，为个人、家庭与小团队提供简单、方便、安全的私有云服务。它可以直接运行在你已有的设备上——闲置的电脑、NAS 或任何可用的机器——把现有硬件变成一个完全由自己掌控的数据同步与备份中心。所有数据通过本地网络传输与存储，不经过第三方云端。
+
+本项目是它的桌面客户端：对接 Nas.Net 服务端，提供远端文件浏览、双向同步、回收站、笔记 / 待办、媒体预览等能力。
+
+## 功能
+
+- **设备绑定**：手工输入服务地址 + 设备码 + 设备口令；移动端支持二维码扫码（截图/相册）；内置演示账户可一键体验；绑定前需同意服务协议与隐私条款（离线可读）。
+- **远端空间**：设备空间、公共空间、私密空间浏览与文件操作，回收站还原 / 彻底删除，搜索与列设置。
+- **双向同步**：目录管理（多个远端目录映射到本地），后台常驻调度 + 本地文件监听，分片传输、失败重试、同步日志与断点校验。
+- **媒体与文本**：图片 / 音频 / 视频走服务端流式地址直接预览，不下载到本地；文本内置查看器；未知类型可用系统默认应用打开。
+- **笔记与待办**：笔记（GTD 待办）本地保存并可与服务端同步。
+- **多标签页与托盘**：页面以标签页方式打开，支持最小化到托盘、开机自启、窗口位置记忆。
+- **界面**：浅色 / 深色 / 跟随系统，中文简体 / 繁体 / English 三语。
+- **自动更新**：内置更新器，从自建更新源检查并安装新版本。
+
+## 技术栈
+
+Tauri 2 + Rust（edition 2024）+ Vue 3（`<script setup>` + Composition API）+ Vite，本地数据使用 SQLite（SeaORM）。
+
+## 平台支持
+
+| 平台 | 安装包 | 状态 |
+| --- | --- | --- |
+| Windows x64 | NSIS `*-setup.exe` | 已发布，CI 自动构建 |
+| Linux x86_64 | `.deb` + `.AppImage` | CI 自动构建 |
+| macOS | `.dmg` | 待签名与公证后加入 CI |
+| Android / iOS | APK / IPA | 未初始化移动端工程（`tauri android init` 等） |
+
+## 环境要求
+
+- Node.js 20.19+ 或 22.12+（Vite 8 要求）
+- Rust stable（`tauri` 2.12 工具链）
+- 平台依赖：
+  - Windows：Microsoft Visual C++ Build Tools、WebView2 运行时（Win11 已内置）
+  - Linux：`libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
+  - macOS：Xcode Command Line Tools
+
+## 快速开始
+
+```powershell
+npm ci
+npm run tauri dev        # 开发调试（推荐，改动 Rust 命令后需重启）
+npm run dev              # 仅前端，浏览器预览无 Tauri API
+npm run build            # 构建前端到 dist
+```
+
+后端检查与测试：
+
+```powershell
+cd src-tauri
+cargo check
+cargo test --lib         # 唯一自动化测试入口（单元测试写在 #[cfg(test)] 模块内）
+```
+
+前端没有 lint 与单元测试脚本，`vite build` 不会发现未定义变量，视图改动请在 `npm run tauri dev` 中实际验证。
+
+## 打包与发布
+
+```powershell
+npm run build:release          # Windows（src-tauri/tauri.release.conf.json，NSIS）
+npm run build:release:linux    # Linux（deb + AppImage，需在有 WebKitGTK 的机器上执行）
+```
+
+推送 `vX.Y.Z` 标签会触发 `.github/workflows/release.yml`：Windows 与 Linux 并行打包（Tauri 不能交叉编译，一个平台一台机器），`scripts/gen-latest-json.mjs` 汇总产物与 `.sig` 生成 `latest.json`，并把安装包挂到 GitHub Release。
+
+需要在仓库 Secrets 中配置 `TAURI_SIGNING_PRIVATE_KEY` 与 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`（minisign 私钥，全平台共用一把，公钥写在 `tauri.conf.json`）。tag 的版本号必须与 `src-tauri/tauri.conf.json` 的 `version` 一致。
+
+发布后仍需把 `latest.json` 与各平台安装包上传到更新源 `http://www.c-nas.net/updates/`，客户端才会收到更新。
+
+## 数据目录与多实例
+
+数据目录按 `--app-data <path>` > 环境变量 `NAS_DATA_DIR` > 启动目录下 `data` 的优先级解析，`nas.db`、`info.json`、`config.json`、`logs/` 都在其中；`data/instance.lock` 独占句柄保证同一目录只跑一个实例。因此从不同目录启动，就是互相独立的一套账号与同步状态。
+
+```powershell
+Nas.Net.exe --app-data D:\nas-a
+Nas.Net.exe --app-data D:\nas-b
+```
+
+## 项目结构
+
+```
+src/                    Vue 3 前端
+  api/index.js          Tauri invoke 封装（前端调用后端的唯一入口）
+  views/                remote/ local/ viewer/ addons/ 及设置、绑定等页面
+  components/           PageShell、DataTable、ColumnSettings、MediaView
+  composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport
+  i18n/                 极简 i18n，zh-CN / zh-TW / en 三份扁平文案
+  styles/main.css       主题变量、全局控件与列表页骨架样式
+src-tauri/src/          Rust 后端
+  commands.rs           全部 #[tauri::command]
+  api.rs                Nas.Net HTTP 协议（信封、Token、各接口）
+  db.rs                 SeaORM 实体、表结构、版本迁移
+  sync/                 同步引擎：调度、监听、上/下行、分片、路径、过滤、日志
+  startup.rs            数据目录解析与单实例锁
+docs/spec/              各阶段需求与任务文档（p3 远端文件操作 … p9 GTD 同步）
+scripts/                发布辅助脚本
+```
+
+## 相关链接
+
+- 服务端与协议：https://gitee.com/leadiot/nas.net
+- 本仓库镜像：GitHub `leadiot/Nas.App`、Gitee `leadiot/nas.app`、GitCode `LeadIOT/Nas.App`
+- 在线帮助：http://www.c-nas.net/help.html
+- 更新源：http://www.c-nas.net/updates/latest.json
+- 演示账户：`demo.c-nas.net` / 设备码 `T10000000010` / 口令 `l8mm0pjmnctft7u2`
+- 反馈交流：QQ 群 423358584
+
+## 参与开发
+
+改动前请先读 [AGENTS.md](AGENTS.md)：目录约定、i18n 三语同步、数据库 `DB_VER` 递增规则、时间戳统一毫秒、同步路径只能经 `sync/paths` 转换、列表页复用 `main.css` 骨架样式等。提交前检查：`npm run build`、`cargo check`、涉及同步 / 路径 / 时间 / 数据库时 `cargo test --lib`。
+
+## 许可
+
+仓库暂未包含 LICENSE 文件，许可条款待补充。
