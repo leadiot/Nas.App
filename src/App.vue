@@ -1,10 +1,14 @@
 <script setup>
 import { onMounted, onUnmounted } from "vue";
 import MainLayout from "@/layouts/MainLayout.vue";
+import MobileLayout from "@/layouts/MobileLayout.vue";
 import BindView from "@/views/BindView.vue";
 import { openAppDir } from "@/api";
+import { isMobile } from "@/platform";
 import { preferences, loadPreferences } from "@/preferences";
 import { bootstrap, session } from "@/session";
+
+const mobile = isMobile();
 
 /** 浏览器/WebView 自带快捷键（刷新、打印、查看源码、缩放、开发者工具等）。 */
 const BROWSER_KEYS = new Set(["f5", "f7", "f11", "f12"]);
@@ -79,6 +83,8 @@ onUnmounted(() => {
   </div>
 
   <BindView v-else-if="session.phase === 'bind'" />
+
+  <MobileLayout v-else-if="mobile" />
 
   <MainLayout v-else />
 </template>
