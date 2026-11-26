@@ -4,6 +4,7 @@
 pub const CLIENT_TYPE_WINDOWS: i32 = 20;
 pub const CLIENT_TYPE_LINUX: i32 = 30;
 pub const CLIENT_TYPE_MACOS: i32 = 40;
+pub const CLIENT_TYPE_ANDROID: i32 = 50;
 pub const CLIENT_TYPE_OTHER: i32 = 90;
 
 pub fn client_type() -> i32 {
@@ -13,6 +14,8 @@ pub fn client_type() -> i32 {
         CLIENT_TYPE_LINUX
     } else if cfg!(target_os = "macos") {
         CLIENT_TYPE_MACOS
+    } else if cfg!(target_os = "android") {
+        CLIENT_TYPE_ANDROID
     } else {
         CLIENT_TYPE_OTHER
     }

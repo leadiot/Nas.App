@@ -3,6 +3,7 @@ use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
 use crate::state::AppState;
 use serde::Serialize;
+#[cfg(desktop)]
 use tokio::io::AsyncWriteExt;
 
 use super::{normalize_name, parse_i64, parse_ids, require_terminal};
@@ -189,6 +190,7 @@ pub async fn remote_text(state: tauri::State<'_, AppState>, id: String) -> AppRe
 }
 
 /// 去掉名称中的路径与非法字符，用于临时目录中的文件名。
+#[cfg(desktop)]
 fn temp_name(name: &str) -> String {
     let name = name.rsplit(['/', '\\']).next().unwrap_or_default().trim();
     let name: String = name
@@ -210,6 +212,7 @@ fn temp_name(name: &str) -> String {
 }
 
 /// 将远端文件流式写入本地路径。
+#[cfg(desktop)]
 async fn save_remote_file(
     state: &AppState,
     info: &TerminalInfo,
@@ -260,6 +263,7 @@ async fn save_remote_file(
 }
 
 /// 下载远端文件到临时目录，并使用系统默认应用打开。
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn remote_open(
     state: tauri::State<'_, AppState>,
@@ -284,8 +288,7 @@ pub async fn remote_open(
         save_remote_file(state.inner(), &info, id, &target).await?;
     }
 
-    tauri_plugin_opener::open_path(&target, None::<&str>)
-        .map_err(|e| AppError::Api(e.to_string()))
+    tauri_plugin_opener::open_path(&target, None::<&str>).map_err(|e| AppError::Api(e.to_string()))
 }
 
 /// 查询私密空间口令状态。
@@ -308,10 +311,7 @@ pub async fn secret_unlock(
 
 /// 从回收站恢复选中记录。
 #[tauri::command]
-pub async fn trash_restore(
-    state: tauri::State<'_, AppState>,
-    ids: Vec<String>,
-) -> AppResult<()> {
+pub async fn trash_restore(state: tauri::State<'_, AppState>, ids: Vec<String>) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
     let ids = parse_ids(&ids)?;
     if ids.is_empty() {
@@ -323,10 +323,7 @@ pub async fn trash_restore(
 
 /// 清空回收站，未选择时表示清空全部。
 #[tauri::command]
-pub async fn trash_clear(
-    state: tauri::State<'_, AppState>,
-    ids: Vec<String>,
-) -> AppResult<()> {
+pub async fn trash_clear(state: tauri::State<'_, AppState>, ids: Vec<String>) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
     let ids = parse_ids(&ids)?;
 

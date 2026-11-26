@@ -5,7 +5,9 @@ use crate::session::TerminalInfo;
 use crate::state::AppState;
 use serde::Serialize;
 use tauri::AppHandle;
+#[cfg(desktop)]
 use tauri::Manager;
+#[cfg(desktop)]
 use tauri_plugin_autostart::ManagerExt;
 
 #[derive(Debug, Serialize)]
@@ -43,6 +45,7 @@ pub fn app_info(app: AppHandle, state: tauri::State<'_, AppState>) -> AppInfo {
 }
 
 /// 打开程序目录或应用数据目录。
+#[cfg(desktop)]
 #[tauri::command]
 pub fn open_app_dir(state: tauri::State<'_, AppState>, kind: String) -> AppResult<()> {
     let path = match kind.as_str() {
@@ -55,8 +58,7 @@ pub fn open_app_dir(state: tauri::State<'_, AppState>, kind: String) -> AppResul
         _ => return Err(AppError::Api("无效的目录类型".to_string())),
     };
 
-    tauri_plugin_opener::open_path(&path, None::<&str>)
-        .map_err(|e| AppError::Api(e.to_string()))
+    tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| AppError::Api(e.to_string()))
 }
 
 #[tauri::command]
@@ -78,6 +80,11 @@ pub struct UpdateConfigInfo {
 
 #[tauri::command]
 pub fn update_config(app: AppHandle) -> UpdateConfigInfo {
+    // 移动端不注册 updater，启动页据此跳过桌面更新检查。
+    if cfg!(mobile) {
+        return UpdateConfigInfo { endpoints: 0 };
+    }
+
     let endpoints = app
         .config()
         .plugins
@@ -155,6 +162,7 @@ pub fn terminal_logout(state: tauri::State<'_, AppState>) -> AppResult<()> {
 }
 
 /// 读取开机自启状态。
+#[cfg(desktop)]
 #[tauri::command]
 pub fn autostart_get(app: AppHandle) -> AppResult<bool> {
     app.autolaunch()
@@ -163,6 +171,7 @@ pub fn autostart_get(app: AppHandle) -> AppResult<bool> {
 }
 
 /// 设置开机自启。
+#[cfg(desktop)]
 #[tauri::command]
 pub fn autostart_set(app: AppHandle, enabled: bool) -> AppResult<()> {
     let manager = app.autolaunch();
@@ -198,6 +207,7 @@ fn browser_url(input: &str) -> AppResult<tauri::Url> {
 /// 在内嵌浏览窗口中打开网址，已有窗口时复用。
 /// 必须是 async 命令：同步命令在主线程执行，此时创建窗口会在 Windows 上死锁（wry#583），
 /// 表现为窗口空白且标题栏无响应。
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn browser_open(app: AppHandle, url: String) -> AppResult<()> {
     let url = browser_url(&url)?;

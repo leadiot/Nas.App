@@ -53,15 +53,19 @@ pub fn claim() -> AppResult<(PathBuf, Instance)> {
     let env_dir = std::env::var(ENV_DATA_DIR).ok();
     let cwd = std::env::current_dir()?;
     let root = resolve(&args, env_dir.as_deref(), &cwd);
+    claim_at(&root)
+}
 
-    std::fs::create_dir_all(&root).map_err(|error| {
+/// 认领调用方已经确定的数据目录，移动端用它接收应用沙箱路径。
+pub fn claim_at(root: &Path) -> AppResult<(PathBuf, Instance)> {
+    std::fs::create_dir_all(root).map_err(|error| {
         AppError::Startup(format!(
             "无法创建数据目录 {}\n{error}\n可用 {ARG_DATA_DIR} <path> 或 {ENV_DATA_DIR} 指定位置",
             root.display()
         ))
     })?;
 
-    Ok((root.clone(), claim_dir(&root)?))
+    Ok((root.to_path_buf(), claim_dir(root)?))
 }
 
 /// 数据目录优先级：`--app-data` > `NAS_DATA_DIR` > 启动目录下的 `data`。
@@ -75,7 +79,11 @@ fn resolve(args: &[String], env_dir: Option<&str>, cwd: &Path) -> PathBuf {
         Some(value) => {
             let path = PathBuf::from(value);
             // 相对路径按启动目录展开，保证写法与工作目录的关系唯一。
-            if path.is_absolute() { path } else { cwd.join(path) }
+            if path.is_absolute() {
+                path
+            } else {
+                cwd.join(path)
+            }
         }
         None => cwd.join(DATA_DIR_NAME),
     }
@@ -166,7 +174,11 @@ mod tests {
         let second = absolute("data-b");
 
         assert_eq!(
-            resolve(&args(&["nas.exe", "--app-data", &first]), Some(&absolute("env")), cwd),
+            resolve(
+                &args(&["nas.exe", "--app-data", &first]),
+                Some(&absolute("env")),
+                cwd
+            ),
             Path::new(&first)
         );
         assert_eq!(
@@ -181,7 +193,10 @@ mod tests {
             resolve(&args(&["nas.exe"]), Some(&second), cwd),
             Path::new(&second)
         );
-        assert_eq!(resolve(&args(&["nas.exe"]), None, cwd), cwd.join(DATA_DIR_NAME));
+        assert_eq!(
+            resolve(&args(&["nas.exe"]), None, cwd),
+            cwd.join(DATA_DIR_NAME)
+        );
     }
 
     #[test]
@@ -205,7 +220,10 @@ mod tests {
             resolve(&args(&["nas.exe", "--app-data", "  "]), None, cwd),
             cwd.join(DATA_DIR_NAME)
         );
-        assert_eq!(resolve(&args(&["nas.exe"]), Some("   "), cwd), cwd.join(DATA_DIR_NAME));
+        assert_eq!(
+            resolve(&args(&["nas.exe"]), Some("   "), cwd),
+            cwd.join(DATA_DIR_NAME)
+        );
     }
 
     #[test]

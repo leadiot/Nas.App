@@ -14,11 +14,14 @@ mod state;
 mod sync;
 
 use state::AppState;
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
+#[cfg(desktop)]
+use tauri::menu::{Menu, MenuItem};
+#[cfg(desktop)]
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
 /// 显示并聚焦主窗口，供托盘复用。
+#[cfg(desktop)]
 fn show_main(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -28,6 +31,7 @@ fn show_main(app: &tauri::AppHandle) {
 }
 
 /// 创建系统托盘图标与菜单。
+#[cfg(desktop)]
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "显示主界面", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
@@ -64,8 +68,9 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // 数据目录先于一切解析并认领：它决定这一套库、令牌与日志的位置，也是多实例的边界。
-    // 占用句柄必须活到进程结束，所以留在函数作用域而不是 setup 里。
+    // 桌面端沿用启动目录规则；移动端没有可靠的工作目录，在 setup 中改用应用沙箱。
+    // 桌面占用句柄留在 run 作用域，移动端实例则由 Tauri 状态持有到进程结束。
+    #[cfg(desktop)]
     let (data_dir, _instance) = match startup::claim() {
         Ok(claimed) => claimed,
         Err(error) => {
@@ -73,7 +78,10 @@ pub fn run() {
             return;
         }
     };
-    tauri::Builder::default()
+
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder
         // 开机自启由系统拉起，工作目录不可预期，因此把本次的数据目录写进启动参数。
         .plugin(
             tauri_plugin_autostart::Builder::new()
@@ -84,15 +92,31 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // 自动更新与更新后重启；更新源由配置页提供，未配置时不发起检查。
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_process::init());
+
+    builder
         .setup(move |app| {
+            #[cfg(mobile)]
+            let data_dir = {
+                let root = app.path().app_data_dir()?;
+                let (root, instance) = startup::claim_at(&root).map_err(|error| {
+                    startup::report(&error);
+                    error
+                })?;
+                app.manage(instance);
+                root
+            };
+
             // 配置与数据同目录，一个目录就是一整套独立状态。
             // 数据库不存在时由 db::init 直接创建表结构，结构升级失败会整体回滚。
             let config_dir = data_dir.clone();
             let db_path = data_dir.join("nas.db");
             let db = tauri::async_runtime::block_on(db::init(&db_path)).unwrap_or_else(|error| {
                 // 迁移失败已在数据库日志里写明回滚与备份位置，这里只保证不带着半迁移的库继续跑。
-                panic!("本地数据库初始化失败：{error}（库文件 {}）", db_path.display())
+                panic!(
+                    "本地数据库初始化失败：{error}（库文件 {}）",
+                    db_path.display()
+                )
             });
 
             let http = reqwest::Client::builder()
@@ -110,17 +134,12 @@ pub fn run() {
             });
 
             // 同步引擎在后台常驻，未被手动停止的启用目录会自动进入调度。
-            let engine = sync::SyncEngine::new(
-                db,
-                http,
-                data_dir,
-                app.handle().clone(),
-                5 * 1024 * 1024,
-                4,
-            );
+            let engine =
+                sync::SyncEngine::new(db, http, data_dir, app.handle().clone(), 5 * 1024 * 1024, 4);
             engine.bootstrap();
             app.manage(engine);
 
+            #[cfg(desktop)]
             setup_tray(app)?;
 
             Ok(())
@@ -128,6 +147,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::ping,
             commands::app_info,
+            #[cfg(desktop)]
             commands::open_app_dir,
             commands::config_get,
             commands::config_set,
@@ -146,6 +166,7 @@ pub fn run() {
             commands::remote_delete,
             commands::remote_media_url,
             commands::remote_text,
+            #[cfg(desktop)]
             commands::remote_open,
             commands::secret_status,
             commands::secret_unlock,
@@ -181,8 +202,11 @@ pub fn run() {
             commands::gtd_detail_list,
             commands::gtd_detail_save,
             commands::gtd_detail_delete,
+            #[cfg(desktop)]
             commands::autostart_get,
+            #[cfg(desktop)]
             commands::autostart_set,
+            #[cfg(desktop)]
             commands::browser_open,
         ])
         .run(tauri::generate_context!())

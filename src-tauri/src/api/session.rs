@@ -97,6 +97,7 @@ pub async fn init_folders(
     let response = http
         .post(url)
         .header(TOKEN_NAME, build_authorization(info))
+        .header(reqwest::header::CONTENT_LENGTH, "0")
         .form(&std::collections::HashMap::<String, String>::new())
         .send()
         .await
