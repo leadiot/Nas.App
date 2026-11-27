@@ -6,6 +6,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
+import { isMobile } from "@/platform";
 import { loadPreferences } from "@/preferences";
 import {
   checkForUpdate,
@@ -25,6 +26,9 @@ const form = reactive({
     app_shortcuts: true,
   },
 });
+
+// 移动端没有窗口与开机自启概念，相关设置项直接隐藏
+const mobile = isMobile();
 
 const status = ref("");
 const failed = ref(false);
@@ -199,7 +203,7 @@ async function save() {
             </div>
           </div>
 
-          <div class="setting-row">
+          <div v-if="!mobile" class="setting-row">
             <div class="setting-text">
               <span class="setting-label">{{ $t("settings.rememberWindow") }}</span>
               <span class="setting-desc">{{ $t("settings.rememberWindowHint") }}</span>
@@ -258,7 +262,7 @@ async function save() {
       <section class="settings-section">
         <h2 class="section-title">{{ $t("settings.section.system") }}</h2>
         <div class="settings-card">
-          <div class="setting-row">
+          <div v-if="!mobile" class="setting-row">
             <div class="setting-text">
               <span class="setting-label">{{ $t("settings.autostart") }}</span>
               <span class="setting-desc">{{ $t("settings.autostartHint") }}</span>

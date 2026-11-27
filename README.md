@@ -28,7 +28,8 @@ Tauri 2 + Rust（edition 2024）+ Vue 3（`<script setup>` + Composition API）+
 | Windows x64 | NSIS `*-setup.exe` | 已发布，CI 自动构建 |
 | Linux x86_64 | `.deb` + `.AppImage` | CI 自动构建 |
 | macOS | `.dmg` | 待签名与公证后加入 CI |
-| Android / iOS | APK / IPA | 未初始化移动端工程（`tauri android init` 等） |
+| Android | Debug APK | 调试可用（`scripts/build-android-debug.ps1`），发布包待接入 |
+| iOS | IPA | 暂不支持 |
 
 ## 环境要求
 
@@ -38,6 +39,7 @@ Tauri 2 + Rust（edition 2024）+ Vue 3（`<script setup>` + Composition API）+
   - Windows：Microsoft Visual C++ Build Tools、WebView2 运行时（Win11 已内置）
   - Linux：`libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
   - macOS：Xcode Command Line Tools
+  - Android：Android SDK（含 NDK）与 JDK（Android Studio 自带 JBR 即可）
 
 ## 快速开始
 
@@ -57,6 +59,28 @@ cargo test --lib         # 唯一自动化测试入口（单元测试写在 #[cf
 ```
 
 前端没有 lint 与单元测试脚本，`vite build` 不会发现未定义变量，视图改动请在 `npm run tauri dev` 中实际验证。
+
+## Android 调试
+
+Android 工程位于 `src-tauri/gen/android`，使用手工打包脚本，不走 Tauri CLI：
+
+```powershell
+# 终端 A：前端 dev server（调试包 WebView 加载 devUrl，不启动会白屏）
+npm run dev -- --host 127.0.0.1 --port 1420 --strictPort
+
+# 终端 B：真机（arm64-v8a）或模拟器（x86_64）
+powershell -ExecutionPolicy Bypass -File scripts\build-android-debug.ps1 -Abi arm64-v8a
+```
+
+脚本会编译 Rust 动态库并复制到 `jniLibs`，调用 Gradle 打包，然后 `adb reverse tcp:1420`、安装并启动。`-Serial` 指定设备，`-SkipInstall` 只打包，`-Strip` 去除调试符号，Gradle 依赖拉取慢时用 `-GradleInitScript`。绑定设备时使用 Android 类型（types=50）的终端码。
+
+需要 Android SDK、NDK 与 JDK，以及 `aarch64-linux-android` / `x86_64-linux-android` 两个 Rust target。`tauri.settings.gradle`、`app/tauri.properties`、`app/tauri.build.gradle.kts` 是 gitignore 的生成物，新克隆后先执行一次 `npm run tauri android init` 生成。
+
+调试方式：
+
+- **WebView / 前端**：debug 构建开启 WebView 远程调试，桌面 Chrome 打开 `chrome://inspect/#devices`（Edge 为 `edge://inspect`），选择 `com.nas.app` 的 WebView 检查；前端改动由 Vite 热更新生效。
+- **Rust 日志**：`adb logcat -s RustStdoutStderr Tauri`；同步日志同时写入应用沙箱，`adb shell run-as com.nas.app cat files/logs/nas-YYYY-MM-DD.log` 可读。
+- **Rust 改动**：重新执行打包脚本（重编 `.so`、重装并重启），改动 Rust command 后必须重启进程。
 
 ## 打包与发布
 
@@ -97,7 +121,7 @@ src-tauri/src/          Rust 后端
   sync/                 同步引擎：调度、监听、上/下行、分片、路径、过滤、日志
   startup.rs            数据目录解析与单实例锁
 docs/spec/              各阶段需求与任务文档（p3 远端文件操作 … p9 GTD 同步）
-scripts/                发布辅助脚本
+scripts/                发布与 Android 构建辅助脚本
 ```
 
 ## 相关链接

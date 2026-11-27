@@ -5,8 +5,7 @@
 import { onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { getAppInfo, ping } from "@/api";
-import { findMenu } from "@/menu";
-import { openTab } from "@/tabs";
+import { goTo } from "@/navigate";
 
 const info = ref(null);
 const error = ref("");
@@ -60,22 +59,22 @@ async function check() {
 
     <div class="quick">
       <span class="quick-label">{{ $t("home.quick") }}</span>
-      <button type="button" class="btn" @click="openTab(findMenu('local'))">
+      <button type="button" class="btn" @click="goTo('local')">
         {{ $t("menu.local") }}
       </button>
-      <button type="button" class="btn" @click="openTab(findMenu('devices'))">
+      <button type="button" class="btn" @click="goTo('devices')">
         {{ $t("menu.devices") }}
       </button>
-      <button type="button" class="btn" @click="openTab(findMenu('public'))">
+      <button type="button" class="btn" @click="goTo('public')">
         {{ $t("menu.public") }}
       </button>
-      <button type="button" class="btn" @click="openTab(findMenu('secret'))">
+      <button type="button" class="btn" @click="goTo('secret')">
         {{ $t("menu.secret") }}
       </button>
-      <button type="button" class="btn" @click="openTab(findMenu('trash'))">
+      <button type="button" class="btn" @click="goTo('trash')">
         {{ $t("menu.trash") }}
       </button>
-      <button type="button" class="btn" @click="openTab(findMenu('logs'))">
+      <button type="button" class="btn" @click="goTo('logs')">
         {{ $t("menu.logs") }}
       </button>
       <button type="button" class="btn" :disabled="!info" @click="check">

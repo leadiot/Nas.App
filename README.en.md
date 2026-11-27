@@ -28,7 +28,8 @@ Tauri 2 + Rust (edition 2024) + Vue 3 (`<script setup>` + Composition API) + Vit
 | Windows x64 | NSIS `*-setup.exe` | Released, built in CI |
 | Linux x86_64 | `.deb` + `.AppImage` | Built in CI |
 | macOS | `.dmg` | Added to CI once signing and notarization are in place |
-| Android / iOS | APK / IPA | Mobile project not initialized yet (`tauri android init` etc.) |
+| Android | Debug APK | Debug builds work via `scripts/build-android-debug.ps1`; release packaging is not wired up yet |
+| iOS | IPA | Not supported yet |
 
 ## Requirements
 
@@ -38,6 +39,7 @@ Tauri 2 + Rust (edition 2024) + Vue 3 (`<script setup>` + Composition API) + Vit
   - Windows: Microsoft Visual C++ Build Tools, WebView2 runtime (preinstalled on Windows 11)
   - Linux: `libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
   - macOS: Xcode Command Line Tools
+  - Android: Android SDK (with NDK) and a JDK (Android Studio's bundled JBR works)
 
 ## Quick start
 
@@ -57,6 +59,28 @@ cargo test --lib         # the only automated test entry point (unit tests live 
 ```
 
 There is no linter or frontend test runner, and `vite build` will not catch undefined variables (a missing `ref` import, for example). Verify view changes in `npm run tauri dev`.
+
+## Android debugging
+
+The Android project lives in `src-tauri/gen/android` and is built with a manual packaging script instead of the Tauri CLI:
+
+```powershell
+# terminal A: frontend dev server (the debug build loads devUrl, so skipping this leaves the app blank)
+npm run dev -- --host 127.0.0.1 --port 1420 --strictPort
+
+# terminal B: physical device (arm64-v8a) or emulator (x86_64)
+powershell -ExecutionPolicy Bypass -File scripts\build-android-debug.ps1 -Abi arm64-v8a
+```
+
+The script compiles the Rust library into `jniLibs`, runs Gradle, then `adb reverse tcp:1420`, installs and launches the APK. Use `-Serial` to pick a device, `-SkipInstall` to build only, `-Strip` to strip debug symbols, and `-GradleInitScript` when Gradle dependency downloads are slow. Bind with an Android terminal code (types=50).
+
+This needs the Android SDK, NDK, a JDK, and the `aarch64-linux-android` / `x86_64-linux-android` Rust targets. `tauri.settings.gradle`, `app/tauri.properties` and `app/tauri.build.gradle.kts` are generated and gitignored; run `npm run tauri android init` once after a fresh clone.
+
+Debugging:
+
+- **WebView / frontend**: debug builds enable WebView remote debugging — open `chrome://inspect/#devices` (or `edge://inspect`) on the desktop and inspect the `com.nas.app` WebView. Frontend changes hot-reload through Vite.
+- **Rust logs**: `adb logcat -s RustStdoutStderr Tauri`; sync logs are also written inside the app sandbox and can be read with `adb shell run-as com.nas.app cat files/logs/nas-YYYY-MM-DD.log`.
+- **Rust changes**: rerun the packaging script (rebuilds the `.so`, reinstalls and relaunches); restart the process after changing a Rust command.
 
 ## Building and releasing
 
@@ -97,7 +121,7 @@ src-tauri/src/          Rust backend
   sync/                 sync engine: scheduler, watcher, upload/download, chunks, paths, filters, logs
   startup.rs            data directory resolution and the single-instance lock
 docs/spec/              per-phase requirements and task docs (p3 remote file ops ... p9 GTD sync)
-scripts/                release helpers
+scripts/                release and Android build helpers
 ```
 
 ## Links

@@ -1,29 +1,17 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { getAppInfo } from "@/api";
-import { findMenu } from "@/menu";
+import {
+  currentPage,
+  currentSection,
+  mobileNav,
+  mobileSections,
+  selectPage,
+  selectSection,
+} from "@/mobileNav";
 import { logout, session } from "@/session";
 
-/** 移动端分区：底部导航为一级分区，分区内页面用顶部分段切换。 */
-const sections = [
-  { key: "home", titleKey: "menu.home", pages: ["home"] },
-  { key: "files", titleKey: "menu.group.remote", pages: ["public", "devices", "secret", "trash"] },
-  { key: "sync", titleKey: "menu.group.sync", pages: ["folders", "sync", "logs"] },
-  { key: "tools", titleKey: "menu.group.tools", pages: ["notes", "gtd"] },
-  { key: "system", titleKey: "menu.group.system", pages: ["settings", "about"] },
-];
-
 const info = ref(null);
-const activeSection = ref(sections[0]);
-const activePageKey = ref(sections[0].pages[0]);
-
-const pages = computed(() => activeSection.value.pages.map(findMenu).filter(Boolean));
-const activePage = computed(() => findMenu(activePageKey.value) || pages.value[0]);
-
-function selectSection(section) {
-  activeSection.value = section;
-  activePageKey.value = section.pages[0];
-}
 
 async function handleLogout() {
   try {
@@ -43,11 +31,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="shell">
+  <div class="shell mobile">
     <header class="appbar">
       <div class="appbar-title">
         <span class="brand-mark">N</span>
-        <span class="title">{{ $t(activePage.titleKey) }}</span>
+        <span class="title">{{ $t(currentPage.titleKey) }}</span>
       </div>
       <div class="appbar-actions">
         <span v-if="session.info" class="user">
@@ -59,22 +47,22 @@ onMounted(async () => {
       </div>
     </header>
 
-    <nav v-if="pages.length > 1" class="segments">
+    <nav v-if="currentSection.items.length > 1" class="segments">
       <button
-        v-for="page in pages"
-        :key="page.key"
+        v-for="item in currentSection.items"
+        :key="item.key"
         type="button"
         class="segment"
-        :class="{ active: page.key === activePage.key }"
-        @click="activePageKey = page.key"
+        :class="{ active: item.key === mobileNav.pageKey }"
+        @click="selectPage(item.key)"
       >
-        {{ $t(page.titleKey) }}
+        {{ $t(item.titleKey) }}
       </button>
     </nav>
 
     <main class="view">
       <KeepAlive>
-        <component :is="activePage.component" :key="activePage.key" />
+        <component :is="currentPage.component" :key="currentPage.key" />
       </KeepAlive>
     </main>
 
@@ -87,11 +75,11 @@ onMounted(async () => {
 
     <nav class="tabbar">
       <button
-        v-for="section in sections"
+        v-for="section in mobileSections"
         :key="section.key"
         type="button"
         class="tab"
-        :class="{ active: section.key === activeSection.key }"
+        :class="{ active: section.key === currentSection.key }"
         @click="selectSection(section)"
       >
         {{ $t(section.titleKey) }}
