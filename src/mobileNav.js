@@ -10,14 +10,15 @@ import { findMenu } from "@/menu";
 /**
  * 移动端导航：底部固定 4 个入口，入口内页面用顶部分段切换。
  *
- * “同步目录”只保留列表：同步视图由点击列表项压栈打开，同步日志从“详情”压栈打开，
- * 两者都不占分段，作为二级页显示页面标题与返回按钮
+ * “同步目录”只保留列表：「同步文件」由点击列表项压栈打开，用于浏览该目录的本地文件，
+ * 「同步日志」从“详情”压栈打开，两者都不占分段，作为二级页显示页面标题与返回按钮
  * （对齐原生 ResLocalActivity / LogFileActivity）。
  * “远端文件”同理只保留入口列表，设备 / 公共 / 私密 / 回收站作为二级页打开。
  *
  * 分区与桌面菜单分组不同（“工具 / 系统”在移动端合并为“我的”），因此单独声明，
- * 页面键与标题复用 menu.js，组件则替换为移动端独立实现（远端空间页、
- * 同步视图、日志视图各有专属移动版）。menu.js 会经菜单页间接反向引用本模块
+ * 页面键复用 menu.js，组件与部分标题替换为移动端独立实现（远端空间页、
+ * 同步文件、日志视图各有专属移动版；sync 在桌面是「同步任务」，在移动端
+ * 是「同步文件」——浏览同步目录的本地文件）。menu.js 会经菜单页间接反向引用本模块
  * （menu → 页面 → navigate → mobileNav），所以分区必须惰性构建，
  * 不能在模块顶层读取菜单。
  */
@@ -46,7 +47,7 @@ const SECTION_DEFS = [
   },
 ];
 
-// 部分页面桌面与移动端实现不同：键与标题仍取自 menu.js，组件换成移动端页面
+// 部分页面桌面与移动端实现不同：键取自 menu.js，组件换成移动端页面
 const MOBILE_COMPONENTS = {
   devices: DeviceMobileView,
   public: PublicMobileView,
@@ -56,6 +57,12 @@ const MOBILE_COMPONENTS = {
   logs: LogsMobileView,
 };
 
+// 桌面 menu.sync 是「同步任务」列表，移动端改为浏览目录文件，标题单独覆盖。
+// 桌面菜单仍显示原标题，二级页顶栏与无障碍标签则用移动端标题。
+const MOBILE_TITLES = {
+  sync: "menu.syncFiles",
+};
+
 function resolvePage(key) {
   const item = findMenu(key);
   if (!item) {
@@ -63,7 +70,16 @@ function resolvePage(key) {
   }
 
   const component = MOBILE_COMPONENTS[key];
-  return component ? { ...item, component } : item;
+  const titleKey = MOBILE_TITLES[key];
+  if (!component && !titleKey) {
+    return item;
+  }
+
+  return {
+    ...item,
+    ...(component ? { component } : {}),
+    ...(titleKey ? { titleKey } : {}),
+  };
 }
 
 let sections;

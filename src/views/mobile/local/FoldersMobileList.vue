@@ -1,5 +1,5 @@
 <!--
- * 同步目录移动端列表：点击整行默认打开同步视图，左滑或点击更多按钮露出
+ * 同步目录移动端列表：点击整行默认打开同步文件，左滑或点击更多按钮露出
  * 「详情（同步日志）/ 编辑（映射配置）」，右侧播放暂停当前同步。
  -->
 <script setup>
@@ -109,7 +109,7 @@ function rowMeta(row) {
 }
 
 function rowAriaLabel(row) {
-  return `${t("common.open")} ${row.name} ${t("menu.sync")}`;
+  return `${t("common.open")} ${row.name} ${t("menu.syncFiles")}`;
 }
 
 function rowOffset(row) {
@@ -182,7 +182,7 @@ function onCreate() {
   emit("create");
 }
 
-// 整行默认动作：打开该目录的同步视图（对齐原生列表项进入目录视图）
+// 整行默认动作：打开该目录的同步文件（对齐原生列表项进入目录视图）
 function openView(row) {
   openRowId.value = null;
   emit("view", row);
@@ -231,7 +231,7 @@ function onMoreClick(row) {
 }
 
 function onRowKeydown(event, row) {
-  // 内部按钮自行处理回车/空格，只有焦点落在行本身时才打开同步视图
+  // 内部按钮自行处理回车/空格，只有焦点落在行本身时才打开同步文件
   if (event.target !== event.currentTarget) {
     return;
   }

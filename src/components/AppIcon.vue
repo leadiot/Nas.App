@@ -56,6 +56,10 @@ const ICONS = {
     ],
   },
   file: { paths: ["M6 2h7l5 5v15H6z", "M13 2v5h5"] },
+  refresh: { paths: ["M20 12a8 8 0 1 1-2.34-5.66", "M20 4v6h-6"] },
+  "arrow-up": { paths: ["M12 19V5", "M6 11l6-6 6 6"] },
+  "arrow-down": { paths: ["M12 5v14", "M6 13l6 6 6-6"] },
+  circle: { paths: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"] },
   device: { paths: ["M3 5h18v11H3z", "M9 20h6", "M12 16v4"] },
   globe: {
     paths: [

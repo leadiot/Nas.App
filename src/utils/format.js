@@ -17,6 +17,30 @@ export function formatTime(value, empty = "—") {
   return new Date(time).toLocaleString();
 }
 
+/** 移动端列表用的紧凑时间：今天只显示时刻，同年显示月日，跨年显示年月日。 */
+export function formatShortTime(value, empty = "—") {
+  const time = Number(value ?? 0);
+  if (!time) {
+    return empty;
+  }
+
+  const date = new Date(time);
+  const now = new Date();
+  const clock = date.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
+  if (date.toDateString() === now.toDateString()) {
+    return clock;
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return `${date.getMonth() + 1}/${date.getDate()} ${clock}`;
+  }
+  return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
+}
+
 /** 字节数格式化为 B/KB/MB/GB/TB；空值返回占位符。 */
 export function formatSize(size, empty = "—") {
   const value = Number(size ?? 0);

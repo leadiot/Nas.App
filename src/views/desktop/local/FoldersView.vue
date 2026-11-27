@@ -29,6 +29,7 @@ import { usePageToast } from "@/composables/useToast";
 import { PAGE, REMOTE_NODE, WATCH } from "@/enums";
 import { errorText } from "@/utils/format";
 import { syncModeText } from "@/utils/sync";
+import { openFolderFiles } from "@/views/common/folderFiles";
 import { filterLogsByFolder } from "@/views/common/logFilter";
 
 const NODES = [
@@ -253,8 +254,10 @@ function openFolderLogs(row) {
   goTo("logs");
 }
 
-// 整行点击默认打开同步视图（对齐原生列表项进入目录视图的行为）
-function openFolderSync() {
+// 整行点击默认打开该目录的同步文件（对齐原生列表项进入 ResLocalActivity）。
+// goTo 不携带参数，先把目录信息写入跨端单例，移动端 sync 页激活时再读取。
+function openFolderSync(row) {
+  openFolderFiles(row);
   goTo("sync");
 }
 

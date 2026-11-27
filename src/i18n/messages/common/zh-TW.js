@@ -52,6 +52,7 @@ export default {
   "menu.trash": "回收筒",
   "menu.folders": "目錄管理",
   "menu.sync": "同步任務",
+  "menu.syncFiles": "同步檔案",
   "menu.logs": "同步日誌",
   "menu.notes": "筆記",
   "menu.textpad": "文字編輯器",

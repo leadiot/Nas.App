@@ -52,6 +52,7 @@ export default {
   "menu.trash": "Recycle Bin",
   "menu.folders": "Folder Settings",
   "menu.sync": "Sync Tasks",
+  "menu.syncFiles": "Sync Files",
   "menu.logs": "Sync Logs",
   "menu.notes": "Notes",
   "menu.textpad": "Text Editor",

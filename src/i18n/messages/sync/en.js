@@ -132,6 +132,10 @@ export default {
   "sync.taskNotice": "{name}: {message}",
 
   "sync.logs.description": "Review events and errors recorded during sync.",
+  "sync.logs.select": "Select",
+  "sync.logs.selectHint": "Tap an item to toggle selection",
+  "sync.logs.pullHint": "Pull down to refresh",
+  "sync.logs.releaseHint": "Release to refresh",
   "sync.logs.clear": "Clean up",
   "sync.logs.folder": "Sync folder",
   "sync.logs.folderFilter": "Showing logs for \"{name}\"",

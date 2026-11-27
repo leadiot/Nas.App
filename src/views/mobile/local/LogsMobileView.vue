@@ -1,13 +1,13 @@
-/**
- * 移动版日志视图：与桌面版（views/desktop/local/LogsView.vue）拆分独立，
- * 便于后续按移动端交互单独扩展；提示统一走全局 Toast。
- */
+<!--
+ * 移动版日志视图：布局参照 Nas.Android 的 LogFileActivity ——
+ * SafeSwipeRefreshLayout 下拉刷新 + 全屏 RecyclerView；列表项对齐 item_log_file
+ * （圆形文件图标、文件名、方向小图标 + 时间、描述、右侧箭头、1dp 分隔线），
+ * 点击整行进入详情（原生 LogInfoActivity），触底加载更多 + foot item。
+ * 与桌面版 views/desktop/local/LogsView.vue 拆分独立；提示统一走全局 Toast。
+ -->
 <script setup>
-import { onActivated, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
-import ColumnSettings from "@/components/ColumnSettings.vue";
-import DataTable from "@/components/DataTable.vue";
-import PageShell from "@/components/PageShell.vue";
 import {
   syncFolderList,
   syncLogClear,
@@ -15,14 +15,16 @@ import {
   syncLogList,
   syncLogRetry,
 } from "@/api";
-import { useColumnSettings } from "@/composables/useColumnSettings";
+import { useLoadMore } from "@/composables/useLoadMore";
 import { useTable } from "@/composables/useTable";
-import { useTableExport } from "@/composables/useTableExport";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { DIRECTION, FILE_TYPE, HANDLE, OPT, PAGE, RESULT } from "@/enums";
-import { errorText, formatSize, formatTime } from "@/utils/format";
+import { errorText, formatShortTime, formatSize } from "@/utils/format";
 import { logFilter } from "@/views/common/logFilter";
+
+const PULL_THRESHOLD = 64;
+const MAX_PULL = 96;
 
 const folders = ref([]);
 const busy = ref(false);
@@ -31,6 +33,8 @@ const detail = ref(null);
 const dialog = ref(null);
 const clearDays = ref("30");
 const advancedOpen = ref(false);
+const active = ref(false);
+const selectMode = ref(false);
 
 const filters = reactive({
   folderId: "",
@@ -43,26 +47,27 @@ const filters = reactive({
 
 const {
   items,
-  total,
-  totalPages,
   page,
-  canPrev,
   canNext,
   loading,
   error,
   selectedIds,
   load,
-  changePage,
-  toggle,
+  loadMore,
   search: reloadFirstPage,
+  toggle,
 } = useTable({
   fetcher: (params) => syncLogList(params),
   params: buildParams,
   pageSize: PAGE.SIZE,
+  append: true,
 });
 
 // 移动端 error / notice 统一由全局 Toast 展示，不渲染内联提示
 usePageToast({ error, notice });
+
+// 触底追加下一页，对齐原生 ScmScrollAdapter + foot_item_res_file
+const sentinel = useLoadMore(loadMore, () => !loading.value && canNext.value);
 
 const dirOptions = [
   { value: DIRECTION.UPLOAD, label: "common.upload" },
@@ -127,8 +132,8 @@ function buildParams() {
 
 async function loadFolders() {
   try {
-    const page = await syncFolderList();
-    folders.value = page.items ?? [];
+    const result = await syncFolderList();
+    folders.value = result.items ?? [];
   } catch {
     folders.value = [];
   }
@@ -158,7 +163,7 @@ function clearFolderFilter() {
   search();
 }
 
-// 从同步目录页跳转过来时，只看该目录的日志
+// 从同步目录页 / 同步视图跳转过来时，只看该目录的日志
 let appliedLogToken = 0;
 
 function applyLogFilter() {
@@ -176,163 +181,8 @@ function applyLogFilter() {
   search();
 }
 
-const LOG_COLUMNS = [
-  {
-    key: "type",
-    label: "common.type",
-    width: 60,
-    class: "col-mark",
-    value: (row) => (row.type === FILE_TYPE.DIR ? t("files.folder") : t("files.file")),
-  },
-  {
-    key: "dir",
-    label: "sync.col.direction",
-    width: 60,
-    class: "col-mark",
-    value: (row) => dirText(row.dir),
-  },
-  {
-    key: "opt",
-    label: "common.actions",
-    width: 80,
-    class: "col-opt",
-    value: (row) => optText(row.opt),
-  },
-  {
-    key: "name",
-    label: "sync.logs.fileName",
-    width: 0,
-    class: "cell-name",
-    value: (row) => row.name,
-  },
-  {
-    key: "message",
-    label: "sync.logs.syncMessage",
-    width: 0,
-    class: "cell-message",
-    value: (row) => row.message ?? "",
-  },
-  {
-    key: "handle",
-    label: "sync.logs.syncStatus",
-    width: 90,
-    class: "col-state",
-    value: (row) => handleText(row.handle),
-  },
-  {
-    key: "result",
-    label: "sync.logs.syncResult",
-    width: 90,
-    class: "col-state",
-    cellClass: (row) => (row.result === RESULT.FAILURE ? "failed" : ""),
-    value: (row) => resultText(row.result),
-  },
-  {
-    key: "updateTime",
-    label: "sync.logs.updatedAt",
-    width: 160,
-    class: "col-time",
-    value: (row) => formatTime(row.updateTime),
-  },
-  {
-    key: "createTime",
-    label: "sync.logs.createdAt",
-    width: 160,
-    class: "col-time",
-    value: (row) => formatTime(row.createTime),
-  },
-];
-
-const {
-  columns,
-  visibleColumns,
-  load: loadColumns,
-  toggle: toggleColumn,
-  move: moveColumn,
-  setWidth: setColumnWidth,
-  reset: resetColumns,
-} = useColumnSettings("logs.columns", LOG_COLUMNS);
-
-const columnPanelOpen = ref(false);
-const exportMenuOpen = ref(false);
-
-function toggleExportMenu() {
-  exportMenuOpen.value = !exportMenuOpen.value;
-  columnPanelOpen.value = false;
-}
-
-function pickExport(format) {
-  exportMenuOpen.value = false;
-  exportList(format);
-}
-
-function closeMenusOnOutsideClick(event) {
-  if (!event.target.closest(".footer-tools")) {
-    exportMenuOpen.value = false;
-    columnPanelOpen.value = false;
-  }
-}
-
-const { exporting, exportList: runExport } = useTableExport({
-  rows: items,
-  columns: visibleColumns,
-  prefix: "logs",
-});
-
-async function exportList(format) {
-  if (exporting.value || items.value.length === 0) {
-    return;
-  }
-
-  error.value = "";
-  notice.value = "";
-
-  try {
-    const path = await runExport(format);
-    if (path) {
-      notice.value = t("files.table.exported", { path });
-    }
-  } catch (e) {
-    error.value = errorText(e);
-  }
-}
-
 function openDetail(row) {
   detail.value = row;
-}
-
-function typeText(item) {
-  return item.type === FILE_TYPE.DIR ? "D" : "F";
-}
-
-function typeColor(item) {
-  if (item.type === FILE_TYPE.DIR) {
-    return "#ffb300";
-  }
-  if (item.type === FILE_TYPE.DOC) {
-    return "#66bb6a";
-  }
-  return "#e0e0e0";
-}
-
-function dirMark(item) {
-  if (item.dir === DIRECTION.UPLOAD) {
-    return "↑";
-  }
-  if (item.dir === DIRECTION.DOWNLOAD) {
-    return "↓";
-  }
-  return "↕";
-}
-
-function dirColor(item) {
-  if (item.dir === DIRECTION.UPLOAD) {
-    return "#f4511e";
-  }
-  if (item.dir === DIRECTION.DOWNLOAD) {
-    return "#1e88e5";
-  }
-  return "#e0e0e0";
 }
 
 function dirText(value) {
@@ -353,6 +203,136 @@ function handleText(value) {
 function resultText(value) {
   const key = RESULT_TEXT[value];
   return key ? t(key) : "—";
+}
+
+// 列表项三段信息，对齐原生 NasLogFileDvo.getDesc()：操作名 + 状态/消息
+function rowDesc(row) {
+  const parts = [optText(row.opt), row.message || handleText(row.handle)];
+  return parts.join(" · ");
+}
+
+function rowIconName(row) {
+  return row.type === FILE_TYPE.DIR ? "folder" : "file";
+}
+
+function dirIconName(row) {
+  if (row.dir === DIRECTION.UPLOAD) {
+    return "arrow-up";
+  }
+  if (row.dir === DIRECTION.DOWNLOAD) {
+    return "arrow-down";
+  }
+  return "circle";
+}
+
+function dirColor(row) {
+  if (row.dir === DIRECTION.UPLOAD) {
+    return "var(--danger)";
+  }
+  if (row.dir === DIRECTION.DOWNLOAD) {
+    return "var(--accent)";
+  }
+  return "var(--muted)";
+}
+
+function isFailed(row) {
+  return row.result === RESULT.FAILURE;
+}
+
+// 顶栏「多选」开关：默认态完全对齐原生列表（点击行进详情），
+// 开启后点击行切换勾选，底部出现批量操作栏。
+function toggleSelectMode() {
+  selectMode.value = !selectMode.value;
+  if (!selectMode.value) {
+    selectedIds.value = [];
+  }
+}
+
+function isSelected(row) {
+  return selectedIds.value.includes(row.id);
+}
+
+function onRowClick(row) {
+  if (selectMode.value) {
+    toggle(row);
+    return;
+  }
+  openDetail(row);
+}
+
+function onRowKeydown(event, row) {
+  if (event.target !== event.currentTarget) {
+    return;
+  }
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    onRowClick(row);
+  }
+}
+
+// ===== 下拉刷新（对齐原生 SafeSwipeRefreshLayout）=====
+const root = ref(null);
+const pullDistance = ref(0);
+const releaseReady = ref(false);
+let pullStartY = 0;
+let pullActive = false;
+
+function onPullStart(event) {
+  const view = root.value?.closest(".view");
+  const touch = event.touches[0];
+  // 弹窗 / 抽屉打开时不要响应下拉，避免遮罩上的手势误触发刷新
+  if (
+    !view ||
+    !touch ||
+    view.scrollTop > 0 ||
+    loading.value ||
+    dialog.value ||
+    detail.value ||
+    advancedOpen.value
+  ) {
+    return;
+  }
+  pullStartY = touch.clientY;
+  pullActive = true;
+}
+
+function onPullMove(event) {
+  if (!pullActive) {
+    return;
+  }
+
+  const touch = event.touches[0];
+  const view = root.value?.closest(".view");
+  if (!touch) {
+    return;
+  }
+
+  const delta = touch.clientY - pullStartY;
+  if (delta <= 0 || (view && view.scrollTop > 0)) {
+    pullActive = false;
+    pullDistance.value = 0;
+    releaseReady.value = false;
+    return;
+  }
+
+  event.preventDefault();
+  pullDistance.value = Math.min(MAX_PULL, delta * 0.6);
+  releaseReady.value = delta >= PULL_THRESHOLD;
+}
+
+function onPullEnd() {
+  if (!pullActive) {
+    return;
+  }
+
+  pullActive = false;
+  const shouldRefresh = releaseReady.value;
+  pullDistance.value = 0;
+  releaseReady.value = false;
+  if (shouldRefresh) {
+    notice.value = "";
+    load();
+  }
 }
 
 async function retrySelected() {
@@ -441,8 +421,7 @@ async function confirmDialog() {
 let activatedOnce = false;
 
 onMounted(async () => {
-  document.addEventListener("click", closeMenusOnOutsideClick);
-  await loadColumns();
+  active.value = true;
   await loadFolders();
   await load();
   applyLogFilter();
@@ -450,147 +429,157 @@ onMounted(async () => {
 });
 
 onActivated(() => {
+  active.value = true;
   // 首次挂载由 onMounted 处理，避免与初始化加载并发覆盖
   if (activatedOnce) {
     applyLogFilter();
   }
 });
 
+onDeactivated(() => {
+  active.value = false;
+});
+
 onBeforeUnmount(() => {
-  document.removeEventListener("click", closeMenusOnOutsideClick);
+  active.value = false;
 });
 </script>
 
 <template>
-  <PageShell
-    fill
-    :title="$t('menu.logs')"
-    :description="$t('sync.logs.description')"
+  <div
+    ref="root"
+    class="ml-page"
+    @touchstart.passive="onPullStart"
+    @touchmove="onPullMove"
+    @touchend="onPullEnd"
+    @touchcancel="onPullEnd"
   >
-    <div class="toolbar">
-      <div class="toolbar-group">
-        <button type="button" class="btn" :disabled="loading" @click="load">
-          {{ $t("common.refresh") }}
-        </button>
-        <button
-          type="button"
-          class="btn"
-          :disabled="busy || selectedIds.length === 0"
-          @click="retrySelected"
-        >
-          {{ $t("sync.logs.retry") }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-danger"
-          :disabled="busy || selectedIds.length === 0"
-          @click="openDelete"
-        >
-          {{ $t("common.delete") }}
-        </button>
-        <button type="button" class="btn" :disabled="busy" @click="openClear">
-          {{ $t("sync.logs.clear") }}
-        </button>
-      </div>
-      <div class="toolbar-group">
-        <div class="search-group">
-          <input
-            v-model="filters.keyword"
-            class="input search-input"
-            type="search"
-            :placeholder="$t('sync.logs.keywordPlaceholder')"
-            @keyup.enter="search"
-          />
-          <button type="button" class="btn search-btn" :disabled="loading" @click="search">
-            {{ $t("common.search") }}
-          </button>
-        </div>
-        <button type="button" class="btn" @click="advancedOpen = true">
-          {{ $t("sync.logs.advanced") }}
-        </button>
-      </div>
+    <Teleport v-if="active" to="#mobile-appbar-actions">
+      <button
+        type="button"
+        class="appbar-select"
+        :class="{ active: selectMode }"
+        :title="$t('sync.logs.select')"
+        :aria-label="$t('sync.logs.select')"
+        :aria-pressed="selectMode"
+        @click="toggleSelectMode"
+      >
+        <AppIcon name="check" />
+      </button>
+    </Teleport>
+
+    <div class="ml-pull" :style="{ height: `${pullDistance}px` }">
+      <span v-if="pullDistance > 0">
+        {{ releaseReady ? $t("sync.logs.releaseHint") : $t("sync.logs.pullHint") }}
+      </span>
     </div>
 
-    <div v-if="filters.folderId" class="folder-filter">
+    <div class="ml-tools">
+      <div class="ml-search">
+        <input
+          v-model="filters.keyword"
+          class="input"
+          type="search"
+          :placeholder="$t('sync.logs.keywordPlaceholder')"
+          @keyup.enter="search"
+        />
+        <button type="button" class="btn" :disabled="loading" @click="search">
+          {{ $t("common.search") }}
+        </button>
+      </div>
+      <button type="button" class="btn ml-advanced" @click="advancedOpen = true">
+        {{ $t("sync.logs.advanced") }}
+      </button>
+    </div>
+
+    <div v-if="filters.folderId" class="ml-folder-filter">
       <span>{{ $t("sync.logs.folderFilter", { name: folderName(filters.folderId) }) }}</span>
       <button type="button" class="link-btn" @click="clearFolderFilter">
         {{ $t("common.all") }}
       </button>
     </div>
 
-    <DataTable
-      v-model="selectedIds"
-      class="table-body"
-      clickable
-      :columns="visibleColumns"
-      :rows="items"
-      :loading="loading"
-      :empty-text="$t('sync.logs.empty')"
-      @row-click="toggle"
-      @row-dblclick="openDetail"
-    >
-      <template #cell-type="{ row }">
-        <span class="mark" :style="{ color: typeColor(row) }">
-          {{ typeText(row) }}
-        </span>
-      </template>
-      <template #cell-dir="{ row }">
-        <span class="mark" :style="{ color: dirColor(row) }">
-          {{ dirMark(row) }}
-        </span>
-      </template>
-      <template #cell-opt="{ row }">{{ optText(row.opt) }}</template>
-      <template #cell-name="{ row }">
-        <span class="file-name">{{ row.name }}</span>
-      </template>
-      <template #cell-message="{ row }">{{ row.message || "—" }}</template>
-      <template #cell-handle="{ row }">{{ handleText(row.handle) }}</template>
-      <template #cell-result="{ row }">{{ resultText(row.result) }}</template>
-      <template #cell-updateTime="{ row }">
-        {{ formatTime(row.updateTime) }}
-      </template>
-      <template #cell-createTime="{ row }">
-        {{ formatTime(row.createTime) }}
-      </template>
-    </DataTable>
+    <div v-if="selectMode" class="ml-select-hint">{{ $t("sync.logs.selectHint") }}</div>
 
-    <div class="toolbar table-footer">
-      <div class="toolbar-group">
-        <span class="toolbar-text">
-          {{ $t("files.table.summary", { total, selected: selectedIds.length }) }}
+    <p v-if="loading && items.length === 0" class="ml-empty">
+      {{ $t("common.loading") }}
+    </p>
+    <p v-else-if="items.length === 0" class="ml-empty">{{ $t("sync.logs.empty") }}</p>
+    <ul v-else class="ml-list">
+      <li
+        v-for="row in items"
+        :key="row.id"
+        class="ml-row"
+        :class="{ selected: selectMode && isSelected(row) }"
+        role="button"
+        tabindex="0"
+        :aria-label="row.name"
+        @click="onRowClick(row)"
+        @keydown="onRowKeydown($event, row)"
+      >
+        <span v-if="selectMode" class="ml-check" :class="{ on: isSelected(row) }" aria-hidden="true">
+          <AppIcon :name="isSelected(row) ? 'check' : 'circle'" />
         </span>
-        <div class="pager">
-          <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">
-            {{ $t("files.prevPage") }}
-          </button>
-          <span class="pager-text">
-            {{ $t("files.table.pageInfo", { page, pages: totalPages }) }}
+
+        <span
+          class="ml-icon"
+          :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'"
+          aria-hidden="true"
+        >
+          <AppIcon :name="rowIconName(row)" />
+        </span>
+
+        <div class="ml-texts">
+          <span class="ml-name" :title="row.name">{{ row.name }}</span>
+          <span class="ml-sub">
+            <span class="ml-dir" :style="{ color: dirColor(row) }">
+              <AppIcon :name="dirIconName(row)" />
+            </span>
+            <span class="ml-time">{{ formatShortTime(row.updateTime) }}</span>
+            <span v-if="isFailed(row)" class="ml-result failed">
+              {{ resultText(row.result) }}
+            </span>
+            <span v-else-if="row.result === RESULT.SUCCESS" class="ml-result success">
+              {{ resultText(row.result) }}
+            </span>
           </span>
-          <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">
-            {{ $t("files.nextPage") }}
-          </button>
+          <span class="ml-desc" :class="{ failed: isFailed(row) }" :title="rowDesc(row)">
+            {{ rowDesc(row) }}
+          </span>
         </div>
-      </div>
-      <div class="footer-tools">
-        <span class="footer-hint">{{ $t("sync.logs.tableHint") }}</span>
-        <div class="tool-menu">
-          <button type="button" class="icon-btn" :title="$t('files.table.export')"
-            :aria-label="$t('files.table.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
-            <AppIcon name="download" />
-          </button>
-          <div v-if="exportMenuOpen" class="tool-popover export-menu">
-            <button type="button" class="menu-item" @click="pickExport('csv')">
-              {{ $t("files.table.exportCsv") }}
-            </button>
-            <button type="button" class="menu-item" @click="pickExport('json')">
-              {{ $t("files.table.exportJson") }}
-            </button>
-          </div>
-        </div>
-        <ColumnSettings v-model:open="columnPanelOpen" :columns="columns" :visible-count="visibleColumns.length"
-          :title="$t('files.table.columns')" :auto-label="$t('files.table.columnAuto')"
-          :reset-label="$t('files.table.columnReset')" @toggle="toggleColumn" @move="moveColumn"
-          @width="setColumnWidth" @reset="resetColumns" />
+
+        <AppIcon class="ml-chevron" name="chevron-right" />
+      </li>
+    </ul>
+
+    <!-- 对齐原生 foot_item_res_file：加载中 / 没有更多数据了 -->
+    <div ref="sentinel" class="ml-more-tip">
+      <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
+      <span v-else-if="items.length && !canNext">{{ $t("common.noMore") }}</span>
+    </div>
+
+    <div v-if="selectMode" class="ml-footer">
+      <span class="ml-selected">{{ $t("common.selected", { count: selectedIds.length }) }}</span>
+      <div class="ml-footer-actions">
+        <button
+          type="button"
+          class="ml-act"
+          :disabled="busy || selectedIds.length === 0"
+          @click="retrySelected"
+        >
+          {{ $t("common.retry") }}
+        </button>
+        <button
+          type="button"
+          class="ml-act danger"
+          :disabled="busy || selectedIds.length === 0"
+          @click="openDelete"
+        >
+          {{ $t("common.delete") }}
+        </button>
+        <button type="button" class="ml-act" :disabled="busy" @click="openClear">
+          {{ $t("sync.logs.clear") }}
+        </button>
       </div>
     </div>
 
@@ -642,11 +631,11 @@ onBeforeUnmount(() => {
           <dt>{{ $t("sync.logs.detail.message") }}</dt>
           <dd>{{ detail.message || "—" }}</dd>
           <dt>{{ $t("sync.logs.detail.modifyTime") }}</dt>
-          <dd>{{ formatTime(detail.modifyTime) }}</dd>
+          <dd>{{ formatShortTime(detail.modifyTime) }}</dd>
           <dt>{{ $t("sync.logs.updatedAt") }}</dt>
-          <dd>{{ formatTime(detail.updateTime) }}</dd>
+          <dd>{{ formatShortTime(detail.updateTime) }}</dd>
           <dt>{{ $t("sync.logs.createdAt") }}</dt>
-          <dd>{{ formatTime(detail.createTime) }}</dd>
+          <dd>{{ formatShortTime(detail.createTime) }}</dd>
         </dl>
         <div class="dialog-actions">
           <button type="button" class="btn" @click="detail = null">
@@ -655,11 +644,17 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+
     <div v-if="advancedOpen" class="drawer-mask" @click.self="advancedOpen = false">
       <aside class="drawer">
         <header class="drawer-head">
           <h3 class="drawer-title">{{ $t("sync.logs.advancedTitle") }}</h3>
-          <button type="button" class="icon-btn" :aria-label="$t('common.close')" @click="advancedOpen = false">
+          <button
+            type="button"
+            class="icon-btn"
+            :aria-label="$t('common.close')"
+            @click="advancedOpen = false"
+          >
             <AppIcon name="close" />
           </button>
         </header>
@@ -722,21 +717,303 @@ onBeforeUnmount(() => {
         </footer>
       </aside>
     </div>
-  </PageShell>
+  </div>
 </template>
 
 <style scoped>
-
-.folder-filter {
+.ml-page {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-soft);
+  flex-direction: column;
+  min-height: 100%;
 }
 
-.search-input {
-  width: 160px;
+.appbar-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #ffffff;
+}
+
+.appbar-select svg {
+  width: 20px;
+  height: 20px;
+}
+
+.appbar-select.active {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.ml-pull {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  transition: height 0.12s ease;
+}
+
+.ml-tools {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 10px 14px 12px;
+}
+
+.ml-search {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ml-search .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ml-advanced {
+  flex: none;
+}
+
+.ml-folder-filter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 10px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.ml-select-hint {
+  flex: none;
+  padding: 0 14px 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ml-empty {
+  padding: 36px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.ml-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--row-bg);
+}
+
+.ml-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--row-bg);
+  touch-action: pan-y;
+}
+
+.ml-row:last-child {
+  border-bottom: 0;
+}
+
+.ml-row:active {
+  background: var(--panel-alt);
+}
+
+.ml-row.selected {
+  background: var(--brand-soft);
+}
+
+.ml-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ml-check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.ml-check svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ml-check.on {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.ml-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.ml-icon.dir {
+  color: #ffb300;
+}
+
+.ml-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ml-texts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ml-name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ml-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ml-dir {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.ml-dir svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ml-time {
+  flex: none;
+}
+
+.ml-result {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+}
+
+.ml-result.failed {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.ml-result.success {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.ml-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ml-desc.failed {
+  color: var(--danger);
+}
+
+.ml-chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.ml-more-tip {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: 12px 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ml-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding: 10px 14px calc(10px + var(--inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.ml-selected {
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.ml-footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ml-act {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.ml-act.danger {
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+.ml-act:disabled {
+  opacity: 0.45;
 }
 
 .field {
@@ -759,10 +1036,9 @@ onBeforeUnmount(() => {
 .drawer {
   display: flex;
   flex-direction: column;
-  width: 340px;
-  max-width: 100vw;
+  width: min(340px, 88vw);
   height: 100%;
-  background: var(--panel, #fff);
+  background: var(--panel);
   box-shadow: -8px 0 24px rgba(0, 0, 0, 0.16);
 }
 
@@ -780,12 +1056,12 @@ onBeforeUnmount(() => {
 }
 
 .drawer-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
   padding: 16px;
 }
 
@@ -797,61 +1073,10 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--border);
 }
 
-.table-body :deep(.col-check) {
-  width: 36px;
-  text-align: center;
-}
-
-.table-body :deep(.col-mark) {
-  width: 52px;
-  text-align: center;
-}
-
-.table-body :deep(.col-opt) {
-  width: 76px;
-}
-
-.table-body :deep(.col-state) {
-  width: 84px;
-}
-
-.table-body :deep(.col-time) {
-  width: 160px;
-  white-space: nowrap;
-}
-
-.mark {
-  font-weight: 700;
-}
-
-.table-body :deep(.cell-name) {
-  flex-direction: column;
-  gap: 2px;
-}
-
-.file-sub {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.table-body :deep(.cell-message) {
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.table-body :deep(.failed) {
-  color: var(--danger, #d92d20);
-}
-
-.footer-hint {
-  font-size: 12px;
-  color: var(--muted);
-}
-
 .dialog-wide {
-  width: 520px;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
 }
 
 .dialog-field {
@@ -864,10 +1089,10 @@ onBeforeUnmount(() => {
 
 .detail-list {
   display: grid;
-  grid-template-columns: 88px 1fr;
+  grid-template-columns: 84px 1fr;
   gap: 8px 12px;
   margin: 0;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .detail-list dt {

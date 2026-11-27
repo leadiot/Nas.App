@@ -111,6 +111,44 @@ export function useTable(options = {}) {
     return requestPage(page.value, options);
   }
 
+  // 追加模式下静默刷新「已加载的全部页」（轮询用），避免 load() 把列表退回第一页。
+  // silent 语义与 requestPage 一致：不切换 loading/error，失败也保留现有列表。
+  async function refreshAll() {
+    if (!append) {
+      return load({ silent: true });
+    }
+
+    const lastPage = page.value;
+    const seq = ++requestSeq;
+    try {
+      const collected = [];
+      for (let current = 1; current <= lastPage; current += 1) {
+        const result = await fetcher({
+          ...params(),
+          page: current,
+          limit: size.value,
+        });
+        // 期间发起了新请求，丢弃这次过期结果
+        if (seq !== requestSeq) {
+          return false;
+        }
+
+        const data = normalize(result);
+        collected.push(...(data.items ?? []));
+        if (current === lastPage) {
+          total.value = Number(data.total ?? 0);
+        }
+      }
+
+      items.value = collected;
+      const ids = new Set(items.value.map((item) => item[rowKey]));
+      selectedIds.value = selectedIds.value.filter((id) => ids.has(id));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // 触底追加下一页；仅追加模式可用
   async function loadMore() {
     if (!append || loading.value) {
@@ -190,6 +228,7 @@ export function useTable(options = {}) {
     // 动作
     load,
     loadMore,
+    refreshAll,
     search,
     changePage,
     setPage,
