@@ -17,7 +17,7 @@ import AboutView from "@/views/about/AboutView.vue";
 import GtdView from "@/views/addons/GtdView.vue";
 import NotesView from "@/views/addons/NotesView.vue";
 import TextpadView from "@/views/addons/TextpadView.vue";
-import MineView from "@/views/MineView.vue";
+import ProfilesView from "@/views/profiles/ProfilesView.vue";
 
 export const menuGroups = [
   {
@@ -69,7 +69,7 @@ export const defaultMenu = menuGroups[0].items[0];
 // 移动端专属页面（远端文件入口、我的），不进桌面侧边菜单
 export const mobileMenuItems = [
   { key: "remote", titleKey: "mobile.nav.remote", component: RemoteMobileView },
-  { key: "mine", titleKey: "mine.title", component: MineView },
+  { key: "mine", titleKey: "mine.title", component: ProfilesView },
 ];
 
 export function findMenu(key) {
