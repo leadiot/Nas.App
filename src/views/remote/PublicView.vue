@@ -10,11 +10,14 @@ import AudioPlayerView from "@/views/viewer/AudioPlayerView.vue";
 import ImagePlayerView from "@/views/viewer/ImagePlayerView.vue";
 import VideoPlayerView from "@/views/viewer/VideoPlayerView.vue";
 import TextViewerView from "@/views/viewer/TextViewerView.vue";
+import RemoteSpaceView from "@/views/remote/RemoteSpaceView.vue";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
+import { isMobile } from "@/platform";
 import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
 import { errorText } from "@/utils/format";
+import { mediaKind } from "@/utils/media";
 
 const {
   crumbs,
@@ -58,17 +61,8 @@ const {
   formatTime,
 } = useRemoteExplorer({ space: "public" });
 
+const mobile = isMobile();
 const columnPanelOpen = ref(false);
-
-const IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"];
-const AUDIO_EXT = ["mp3", "wav", "flac", "aac", "ogg", "m4a", "wma"];
-const VIDEO_EXT = ["mp4", "mkv", "webm", "mov", "avi", "flv", "wmv", "m4v"];
-const TEXT_EXT = [
-  "txt", "md", "markdown", "json", "js", "mjs", "cjs", "ts", "tsx", "jsx",
-  "css", "scss", "less", "html", "htm", "xml", "yml", "yaml", "ini", "conf",
-  "log", "csv", "tsv", "py", "rs", "go", "java", "kt", "c", "h", "cpp", "hpp",
-  "cs", "sh", "bash", "ps1", "bat", "sql", "toml", "env", "properties", "vue",
-];
 
 // 预览地址由服务端流式返回，无需下载到本地
 const mediaUrls = reactive(new Map());
@@ -83,23 +77,6 @@ const textLoading = ref(false);
 // 未知类型文件：提示改用系统应用打开
 const unknown = ref(null);
 const unknownBusy = ref(false);
-
-function mediaKind(name) {
-  const ext = String(name ?? "").split(".").pop()?.toLowerCase() ?? "";
-  if (IMAGE_EXT.includes(ext)) {
-    return "image";
-  }
-  if (AUDIO_EXT.includes(ext)) {
-    return "audio";
-  }
-  if (VIDEO_EXT.includes(ext)) {
-    return "video";
-  }
-  if (TEXT_EXT.includes(ext)) {
-    return "text";
-  }
-  return "";
-}
 
 async function ensureUrl(row) {
   if (mediaUrls.has(row.id)) {
@@ -224,6 +201,10 @@ function rowClass(row) {
 }
 
 onMounted(async () => {
+  if (mobile) {
+    return;
+  }
+
   document.addEventListener("keydown", onKeydown);
   await loadColumns();
   await load();
@@ -235,7 +216,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PageShell fill :title="$t('files.remote.public')" :description="$t('files.remote.description')">
+  <RemoteSpaceView v-if="mobile" space="public" />
+
+  <PageShell v-else fill :title="$t('files.remote.public')" :description="$t('files.remote.description')">
     <div class="crumbs">
       <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
         <span v-if="index > 0" class="crumb-sep">/</span>

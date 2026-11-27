@@ -1,24 +1,21 @@
 /**
- * 私密空间视图
+ * 私密空间视图：桌面端为表格，移动端渲染原生列表（RemoteSpaceView）。
+ * 口令卡片两端共用 SecretLockCard。
  */
 <script setup>
 import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
-import { secretStatus, secretUnlock } from "@/api";
+import RemoteSpaceView from "@/views/remote/RemoteSpaceView.vue";
+import SecretLockCard from "@/views/remote/SecretLockCard.vue";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
-import { t } from "@/i18n";
+import { isMobile } from "@/platform";
 import { FILE_TYPE } from "@/enums";
-import { errorText } from "@/utils/format";
 
+const mobile = isMobile();
 const locked = ref(true);
-const needSetup = ref(false);
-const passcode = ref("");
-const confirmText = ref("");
 const token = ref("");
-const message = ref("");
-const unlocking = ref(false);
 
 const {
   crumbs,
@@ -73,89 +70,33 @@ function rowClass(row) {
 }
 
 onMounted(async () => {
-  await loadColumns();
-
-  try {
-    const status = await secretStatus();
-    needSetup.value = !status.hasPasscode;
-    message.value = needSetup.value ? t("files.private.setupHint") : "";
-  } catch (e) {
-    message.value = errorText(e);
+  if (!mobile) {
+    await loadColumns();
   }
 });
 
-async function unlock() {
-  message.value = "";
-
-  if (!passcode.value) {
-    message.value = t("files.private.enterPasscode");
-    return;
-  }
-  if (needSetup.value) {
-    if (passcode.value.length < 4 || passcode.value.length > 32) {
-      message.value = t("files.private.lengthHint");
-      return;
-    }
-    if (passcode.value !== confirmText.value) {
-      message.value = t("files.private.mismatch");
-      return;
-    }
-  }
-
-  unlocking.value = true;
-  try {
-    const auth = await secretUnlock(passcode.value, needSetup.value);
-    if (!auth.token) {
-      message.value = t("files.private.unlockFailed");
-      return;
-    }
-
-    token.value = auth.token;
-    needSetup.value = false;
-    locked.value = false;
-    passcode.value = "";
-    confirmText.value = "";
-    await reset();
-  } catch (e) {
-    message.value = errorText(e);
-  } finally {
-    unlocking.value = false;
+function onUnlocked(value) {
+  token.value = value;
+  locked.value = false;
+  if (!mobile) {
+    reset();
   }
 }
 
 function lock() {
   token.value = "";
   locked.value = true;
-  message.value = needSetup.value ? t("files.private.setupHint") : "";
 }
 </script>
 
 <template>
-  <PageShell fill :title="$t('files.private.title')" :description="$t('files.private.description')">
-    <div v-if="locked" class="lock-card">
-      <p class="lock-tip">
-        {{ needSetup ? $t("files.private.setupTip") : $t("files.private.enterTip") }}
-      </p>
+  <template v-if="mobile">
+    <SecretLockCard v-if="locked" @unlocked="onUnlocked" />
+    <RemoteSpaceView v-else space="secret" :secret="token" @unauthorized="lock" @lock="lock" />
+  </template>
 
-      <div class="form-row">
-        <label for="secret-pass">{{ $t("files.private.passcode") }}</label>
-        <input id="secret-pass" v-model="passcode" class="input" type="password" autocomplete="off"
-          @keyup.enter="unlock" />
-      </div>
-
-      <div v-if="needSetup" class="form-row">
-        <label for="secret-confirm">{{ $t("files.private.confirmPasscode") }}</label>
-        <input id="secret-confirm" v-model="confirmText" class="input" type="password" autocomplete="off"
-          @keyup.enter="unlock" />
-      </div>
-
-      <div class="form-actions">
-        <button type="button" class="btn primary" :disabled="unlocking" @click="unlock">
-          {{ needSetup ? $t("files.private.setupUnlock") : $t("files.private.unlock") }}
-        </button>
-        <span v-if="message" class="form-status error">{{ message }}</span>
-      </div>
-    </div>
+  <PageShell v-else fill :title="$t('files.private.title')" :description="$t('files.private.description')">
+    <SecretLockCard v-if="locked" @unlocked="onUnlocked" />
 
     <template v-else>
       <div class="crumbs">
@@ -266,22 +207,3 @@ function lock() {
     </template>
   </PageShell>
 </template>
-
-<style scoped>
-.lock-card {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 420px;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel-alt);
-}
-
-.lock-tip {
-  font-size: 14px;
-  color: var(--text-soft);
-}
-
-</style>

@@ -25,9 +25,10 @@ const COLUMN_DEFAULTS = [
  * @param {string} options.space 远端空间标识：devices / public / secret
  * @param {() => string} [options.secret] 私密空间令牌读取函数
  * @param {() => void} [options.onUnauthorized] 收到 401 时的回调（如重新锁定）
+ * @param {boolean} [options.append] 追加模式：移动端触底加载，不分页
  */
 export function useRemoteExplorer(options = {}) {
-  const { space, secret = () => "", onUnauthorized } = options;
+  const { space, secret = () => "", onUnauthorized, append = false } = options;
 
   const stack = ref([{ id: "", name: "" }]);
   const keyword = ref("");
@@ -44,6 +45,7 @@ export function useRemoteExplorer(options = {}) {
       remoteList(space, dirId, page, limit, secret(), searchKey),
     params: () => ({ dirId: current.value.id, key: key.value }),
     pageSize: PAGE.SIZE,
+    append,
   });
 
   const selectedItems = computed(() =>
@@ -261,6 +263,7 @@ export function useRemoteExplorer(options = {}) {
     resetColumns: columnConfig.reset,
     // 动作
     load,
+    loadMore: table.loadMore,
     reset,
     enter,
     goTo,

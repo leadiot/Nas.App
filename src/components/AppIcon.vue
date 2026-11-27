@@ -14,6 +14,20 @@ const ICONS = {
   pause: { fill: true, paths: ["M7 5h4v14H7zM13 5h4v14h-4z"] },
   "chevron-right": { paths: ["M9 6l6 6-6 6"] },
   "chevron-left": { paths: ["M15 5l-7 7 7 7"] },
+  file: { paths: ["M6 2h7l5 5v15H6z", "M13 2v5h5"] },
+  device: { paths: ["M3 5h18v11H3z", "M9 20h6", "M12 16v4"] },
+  globe: {
+    paths: [
+      "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+      "M3 12h18",
+      "M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z",
+    ],
+  },
+  lock: {
+    paths: ["M8 10V7a4 4 0 0 1 8 0v3"],
+    rects: [{ x: 4, y: 10, width: 16, height: 10, rx: 2 }],
+  },
+  check: { size: 16, paths: ["M3 8.5 6.5 12 13 4.5"] },
   download: { size: 16, paths: ["M8 2v8", "M4.5 6.5 8 10l3.5-3.5", "M3 13h10"] },
   close: { size: 16, paths: ["M4 4l8 8M12 4l-8 8"] },
   trash: { paths: ["M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"] },
@@ -35,12 +49,12 @@ const shape = computed(() =>
   icon.value.fill
     ? { fill: "currentColor" }
     : {
-        fill: "none",
-        stroke: "currentColor",
-        "stroke-width": size.value === 16 ? 1.5 : 2,
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-      },
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": size.value === 16 ? 1.5 : 2,
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+    },
 );
 </script>
 

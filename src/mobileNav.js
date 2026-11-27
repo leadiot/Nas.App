@@ -6,6 +6,7 @@ import { findMenu } from "@/menu";
  *
  * “同步目录”只保留列表：同步日志不占分段，作为二级页从列表“详情”压栈打开，
  * 顶栏显示页面标题与返回按钮（对齐原生 LogFileActivity）。
+ * “远端文件”同理只保留入口列表，设备 / 公共 / 私密 / 回收站作为二级页打开。
  *
  * 分区与桌面菜单分组不同（“工具 / 系统”在移动端合并为“我的”），因此单独声明，
  * 只复用 menu.js 里的页面注册。menu.js 会经菜单页间接反向引用本模块
@@ -23,7 +24,8 @@ const SECTION_DEFS = [
   {
     key: "remote",
     titleKey: "mobile.nav.remote",
-    pages: ["devices", "public", "secret", "trash"],
+    pages: ["remote"],
+    extras: ["devices", "public", "secret", "trash"],
   },
   {
     key: "mine",

@@ -1,0 +1,109 @@
+<!--
+ * 私密空间口令卡片：首次设置或解锁，成功后返回访问令牌。
+ -->
+<script setup>
+import { onMounted, ref } from "vue";
+import { secretStatus, secretUnlock } from "@/api";
+import { t } from "@/i18n";
+import { errorText } from "@/utils/format";
+
+const emit = defineEmits(["unlocked"]);
+
+const needSetup = ref(false);
+const passcode = ref("");
+const confirmText = ref("");
+const message = ref("");
+const unlocking = ref(false);
+
+onMounted(async () => {
+  try {
+    const status = await secretStatus();
+    needSetup.value = !status.hasPasscode;
+    message.value = needSetup.value ? t("files.private.setupHint") : "";
+  } catch (e) {
+    message.value = errorText(e);
+  }
+});
+
+async function unlock() {
+  message.value = "";
+
+  if (!passcode.value) {
+    message.value = t("files.private.enterPasscode");
+    return;
+  }
+  if (needSetup.value) {
+    if (passcode.value.length < 4 || passcode.value.length > 32) {
+      message.value = t("files.private.lengthHint");
+      return;
+    }
+    if (passcode.value !== confirmText.value) {
+      message.value = t("files.private.mismatch");
+      return;
+    }
+  }
+
+  unlocking.value = true;
+  try {
+    const auth = await secretUnlock(passcode.value, needSetup.value);
+    if (!auth.token) {
+      message.value = t("files.private.unlockFailed");
+      return;
+    }
+
+    needSetup.value = false;
+    passcode.value = "";
+    confirmText.value = "";
+    emit("unlocked", auth.token);
+  } catch (e) {
+    message.value = errorText(e);
+  } finally {
+    unlocking.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="lock-card">
+    <p class="lock-tip">
+      {{ needSetup ? $t("files.private.setupTip") : $t("files.private.enterTip") }}
+    </p>
+
+    <div class="form-row">
+      <label for="secret-pass">{{ $t("files.private.passcode") }}</label>
+      <input id="secret-pass" v-model="passcode" class="input" type="password" autocomplete="off"
+        @keyup.enter="unlock" />
+    </div>
+
+    <div v-if="needSetup" class="form-row">
+      <label for="secret-confirm">{{ $t("files.private.confirmPasscode") }}</label>
+      <input id="secret-confirm" v-model="confirmText" class="input" type="password" autocomplete="off"
+        @keyup.enter="unlock" />
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn primary" :disabled="unlocking" @click="unlock">
+        {{ needSetup ? $t("files.private.setupUnlock") : $t("files.private.unlock") }}
+      </button>
+      <span v-if="message" class="form-status error">{{ message }}</span>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.lock-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 420px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-alt);
+}
+
+.lock-tip {
+  font-size: 14px;
+  color: var(--text-soft);
+}
+</style>

@@ -11,6 +11,7 @@ export default {
   "common.refresh": "Refresh",
   "common.search": "Search",
   "common.loading": "Loading...",
+  "common.noMore": "No more data",
   "common.empty": "No data",
   "common.actions": "Actions",
   "common.name": "Name",

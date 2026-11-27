@@ -1,4 +1,5 @@
 import HomeView from "@/views/home/HomeView.vue";
+import RemoteMobileView from "@/views/remote/RemoteMobileView.vue";
 import DeviceView from "@/views/remote/DeviceView.vue";
 import PublicView from "@/views/remote/PublicView.vue";
 import SecretView from "@/views/remote/SecretView.vue";
@@ -65,8 +66,9 @@ export const menuGroups = [
 
 export const defaultMenu = menuGroups[0].items[0];
 
-// 只用于移动端“我的”的页面，不进桌面侧边菜单
+// 移动端专属页面（远端文件入口、我的），不进桌面侧边菜单
 export const mobileMenuItems = [
+  { key: "remote", titleKey: "mobile.nav.remote", component: RemoteMobileView },
   { key: "mine", titleKey: "mine.title", component: MineView },
 ];
 

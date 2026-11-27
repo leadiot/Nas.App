@@ -21,6 +21,7 @@ function defaultNormalize(result) {
  * @param {number} [options.pageSize]
  * @param {string} [options.rowKey] 选择集使用的唯一键，默认 id
  * @param {(result: any) => { items: any[], total: number }} [options.normalize]
+ * @param {boolean} [options.append] 追加模式：load 回到第一页并替换，loadMore 追加下一页（移动端触底加载）
  */
 export function useTable(options = {}) {
   const {
@@ -29,6 +30,7 @@ export function useTable(options = {}) {
     pageSize = 50,
     rowKey = "id",
     normalize = defaultNormalize,
+    append = false,
   } = options;
 
   if (typeof fetcher !== "function") {
@@ -42,6 +44,8 @@ export function useTable(options = {}) {
   const loading = ref(false);
   const error = ref("");
   const selectedIds = ref([]);
+  // 请求序号：后发起的请求生效，过期响应直接丢弃
+  let requestSeq = 0;
 
   const totalPages = computed(() =>
     Math.max(1, Math.ceil(total.value / size.value)),
@@ -55,28 +59,44 @@ export function useTable(options = {}) {
   );
 
   // silent 为 true 时不切换加载态、失败也不清空列表，用于轮询刷新
-  async function load(options = {}) {
-    const silent = options?.silent === true;
+  // merge 为 true 时把结果追加到现有列表，用于触底加载
+  async function requestPage(targetPage, { silent = false, merge = false } = {}) {
+    const seq = ++requestSeq;
+
     if (!silent) {
       loading.value = true;
       error.value = "";
     }
 
     try {
-      const result = await fetcher({ ...params(), page: page.value, limit: size.value });
+      const result = await fetcher({ ...params(), page: targetPage, limit: size.value });
+      // 期间又发起了新请求，丢弃过期响应，避免旧页覆盖或混入新列表
+      if (seq !== requestSeq) {
+        return false;
+      }
+
       const data = normalize(result);
-      items.value = data.items ?? [];
+      const next = data.items ?? [];
+      items.value = merge ? [...items.value, ...next] : next;
       total.value = Number(data.total ?? 0);
 
       const ids = new Set(items.value.map((item) => item[rowKey]));
       selectedIds.value = selectedIds.value.filter((id) => ids.has(id));
+      return true;
     } catch (e) {
+      if (seq !== requestSeq) {
+        return false;
+      }
+
       if (!silent) {
         error.value = e instanceof Error ? e.message : String(e);
-        items.value = [];
-        total.value = 0;
-        selectedIds.value = [];
+        if (!merge) {
+          items.value = [];
+          total.value = 0;
+          selectedIds.value = [];
+        }
       }
+      return false;
     } finally {
       if (!silent) {
         loading.value = false;
@@ -84,10 +104,33 @@ export function useTable(options = {}) {
     }
   }
 
+  async function load(options = {}) {
+    if (append) {
+      page.value = 1;
+    }
+    return requestPage(page.value, options);
+  }
+
+  // 触底追加下一页；仅追加模式可用
+  async function loadMore() {
+    if (!append || loading.value) {
+      return;
+    }
+    if (page.value >= totalPages.value) {
+      return;
+    }
+
+    const next = page.value + 1;
+    const ok = await requestPage(next, { merge: true });
+    if (ok) {
+      page.value = next;
+    }
+  }
+
   // 条件变更后回到第一页
   function search() {
     page.value = 1;
-    return load();
+    return requestPage(1);
   }
 
   function changePage(offset) {
@@ -97,12 +140,12 @@ export function useTable(options = {}) {
     }
 
     page.value = next;
-    return load();
+    return requestPage(next);
   }
 
   function setPage(number) {
     page.value = Math.min(Math.max(1, number), totalPages.value);
-    return load();
+    return requestPage(page.value);
   }
 
   function toggle(item) {
@@ -146,6 +189,7 @@ export function useTable(options = {}) {
     clearSelection,
     // 动作
     load,
+    loadMore,
     search,
     changePage,
     setPage,

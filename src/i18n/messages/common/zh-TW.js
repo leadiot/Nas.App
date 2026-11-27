@@ -11,6 +11,7 @@ export default {
   "common.refresh": "重新整理",
   "common.search": "搜尋",
   "common.loading": "載入中...",
+  "common.noMore": "沒有更多資料了",
   "common.empty": "暫無資料",
   "common.actions": "操作",
   "common.name": "名稱",

@@ -18,6 +18,8 @@ export default {
   "files.remote.folderCreated": "Folder created",
   "files.remote.renameSuccess": "Renamed successfully",
   "files.remote.deleteSuccess": "Selected items deleted",
+  "files.remote.detail": "Details",
+  "files.remote.goUp": "Up one level",
 
   "files.table.summary": "{total} items, {selected} selected",
   "files.table.pageInfo": "Page {page} / {pages}",

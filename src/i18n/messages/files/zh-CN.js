@@ -18,6 +18,8 @@ export default {
   "files.remote.folderCreated": "文件夹已创建",
   "files.remote.renameSuccess": "重命名成功",
   "files.remote.deleteSuccess": "已删除选中项",
+  "files.remote.detail": "详情",
+  "files.remote.goUp": "返回上层",
 
   "files.table.summary": "共 {total} 项，已选 {selected} 项",
   "files.table.pageInfo": "第 {page} / {pages} 页",

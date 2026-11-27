@@ -11,6 +11,7 @@ export default {
   "common.refresh": "刷新",
   "common.search": "搜索",
   "common.loading": "加载中...",
+  "common.noMore": "没有更多数据了",
   "common.empty": "暂无数据",
   "common.actions": "操作",
   "common.name": "名称",
