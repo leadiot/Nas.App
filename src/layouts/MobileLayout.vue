@@ -81,8 +81,8 @@ const titleKey = computed(() =>
   display: flex;
   align-items: center;
   flex: none;
-  height: calc(56px + env(safe-area-inset-top, 0px));
-  padding: env(safe-area-inset-top, 0px) 16px 0;
+  height: calc(56px + var(--inset-top));
+  padding: var(--inset-top) 16px 0;
   background: var(--brand);
 }
 
@@ -175,8 +175,8 @@ const titleKey = computed(() =>
 .tabbar {
   display: flex;
   flex: none;
-  height: calc(56px + env(safe-area-inset-bottom, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  height: calc(56px + var(--inset-bottom));
+  padding-bottom: var(--inset-bottom);
   border-top: 1px solid var(--border);
   background: var(--panel);
 }

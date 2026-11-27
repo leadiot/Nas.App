@@ -772,7 +772,7 @@ function onRowClick(row) {
   z-index: 60;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  padding: var(--inset-top) 0 var(--inset-bottom);
   background: #171a20;
 }
 

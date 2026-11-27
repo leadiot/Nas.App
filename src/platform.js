@@ -12,3 +12,17 @@ export function isMobile() {
 
   return mobile;
 }
+
+/**
+ * 旧版 Android WebView 不提供 CSS env() 安全区，读取原生注入的系统栏高度兜底。
+ */
+export function applyNativeInsets() {
+  const bridge = window.__nasInsets;
+  if (!bridge) {
+    return;
+  }
+
+  const root = document.documentElement;
+  root.style.setProperty("--safe-top", `${bridge.top()}px`);
+  root.style.setProperty("--safe-bottom", `${bridge.bottom()}px`);
+}

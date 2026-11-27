@@ -1,6 +1,7 @@
 import { createApp } from "vue";
 import App from "./App.vue";
 import { t } from "./i18n";
+import { applyNativeInsets } from "./platform";
 import { preferences } from "./preferences";
 import { applyTheme } from "./theme";
 import "./styles/main.css";
@@ -30,3 +31,5 @@ window.addEventListener("contextmenu", (event) => {
 });
 
 app.mount("#app");
+// 移动端首屏读取一次系统栏高度，后续变化由原生监听实时写入
+applyNativeInsets();

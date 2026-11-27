@@ -1,4 +1,4 @@
-﻿/**
+﻿﻿/**
  * 文件夹视图：桌面端为表格，移动端渲染原生列表（FoldersMobileList），
  * 编辑页统一复用 SyncFolderEditor。
  */

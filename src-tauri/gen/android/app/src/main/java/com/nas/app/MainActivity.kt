@@ -8,13 +8,54 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  // 旧版 WebView 不会把系统栏高度交给 CSS env()，按 CSS 像素缓存后注入页面
+  @Volatile private var insetTop = 0f
+  @Volatile private var insetBottom = 0f
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     ensureStorageAccess()
+  }
+
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    webView.addJavascriptInterface(InsetsBridge(), "__nasInsets")
+    ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
+      val bars = insets.getInsets(
+        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+      )
+      val density = view.resources.displayMetrics.density
+      insetTop = bars.top / density
+      insetBottom = bars.bottom / density
+      applyInsets(webView)
+      insets
+    }
+  }
+
+  /** 把系统栏高度写成 CSS 变量，旋转或导航模式变化时同步刷新。 */
+  private fun applyInsets(webView: WebView) {
+    webView.evaluateJavascript(
+      "document.documentElement.style.setProperty('--safe-top','${insetTop}px');" +
+        "document.documentElement.style.setProperty('--safe-bottom','${insetBottom}px');",
+      null,
+    )
+  }
+
+  /** 页面启动时主动读取一次，避免首次注入落在 about:blank 而丢失。 */
+  inner class InsetsBridge {
+    @JavascriptInterface
+    fun top(): Float = insetTop
+
+    @JavascriptInterface
+    fun bottom(): Float = insetBottom
   }
 
   /**

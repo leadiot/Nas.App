@@ -63,8 +63,8 @@ watch(
   display: flex;
   flex: none;
   align-items: center;
-  height: calc(56px + env(safe-area-inset-top, 0px));
-  padding: env(safe-area-inset-top, 0px) 16px 0;
+  height: calc(56px + var(--inset-top));
+  padding: var(--inset-top) 16px 0;
   background: var(--brand);
 }
 

@@ -1210,7 +1210,7 @@ function chooseRemotePath() {
   max-width: none;
   max-height: none;
   padding: 0;
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--inset-top);
   border-radius: 0;
   background: var(--bg);
 }
@@ -1307,7 +1307,7 @@ function chooseRemotePath() {
   flex: none;
   gap: 8px;
   margin-top: 0;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 12px calc(10px + var(--inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--panel);
 }

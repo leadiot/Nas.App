@@ -26,6 +26,11 @@
   --bg-glow-1: #eaf1fe;
   --bg-glow-2: #eef3f9;
   --radius: 8px;
+  /* 移动端安全区：优先 CSS env()，旧版 WebView 由 Android 原生写入 --safe-* */
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+  --inset-top: max(env(safe-area-inset-top, 0px), var(--safe-top));
+  --inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-bottom));
   color-scheme: light;
 
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
