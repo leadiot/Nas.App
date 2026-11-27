@@ -96,10 +96,12 @@ async function unlock() {
   flex-direction: column;
   gap: 16px;
   max-width: 420px;
+  /* 页面无四周边衬，卡片自行居中留白 */
+  margin: 14px auto;
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--panel-alt);
+  background: var(--row-bg);
 }
 
 .lock-tip {

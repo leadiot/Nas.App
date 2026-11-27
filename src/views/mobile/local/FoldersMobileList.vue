@@ -355,14 +355,9 @@ function onRowKeydown(event, row) {
 
 <style scoped>
 .mobile-folders {
-  /* 数据项默认纯白；深色主题下沿用面板色，避免白底配浅色文字导致不可读 */
-  --mf-row-bg: #ffffff;
   display: flex;
   flex-direction: column;
-}
-
-:root[data-theme="dark"] .mobile-folders {
-  --mf-row-bg: var(--panel);
+  gap: 10px;
 }
 
 .appbar-add {
@@ -459,13 +454,13 @@ function onRowKeydown(event, row) {
   overflow: hidden;
   list-style: none;
   border-bottom: 1px solid var(--border);
-  background: var(--mf-row-bg);
+  background: var(--row-bg);
 }
 
 .mf-row {
   position: relative;
   overflow: hidden;
-  background: var(--mf-row-bg);
+  background: var(--row-bg);
 }
 
 .mf-swipe {
@@ -506,7 +501,7 @@ function onRowKeydown(event, row) {
   gap: 12px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
-  background: var(--mf-row-bg);
+  background: var(--row-bg);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;

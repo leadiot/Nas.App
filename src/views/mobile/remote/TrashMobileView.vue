@@ -279,6 +279,8 @@ async function confirmClear() {
   display: flex;
   flex: none;
   gap: 8px;
+  /* 页面无四周边衬，工具区自行保留水平留白 */
+  padding: 12px 14px 0;
 }
 
 .mt-search .input {
@@ -297,8 +299,8 @@ async function confirmClear() {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  background: var(--row-bg);
 }
 
 .mt-row {
@@ -307,10 +309,15 @@ async function confirmClear() {
   gap: 12px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
+  background: var(--row-bg);
 }
 
 .mt-row:last-child {
   border-bottom: 0;
+}
+
+.mt-row:active {
+  background: var(--panel-alt);
 }
 
 .mt-row.selected {
@@ -393,7 +400,7 @@ async function confirmClear() {
   display: flex;
   flex: none;
   justify-content: center;
-  padding: 4px 0 2px;
+  padding: 12px 0 16px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -404,8 +411,8 @@ async function confirmClear() {
   z-index: 2;
   display: flex;
   margin-top: auto;
-  padding: 8px 0 2px;
-  background: var(--panel);
+  padding: 8px 14px 12px;
+  background: var(--row-bg);
 }
 
 .mt-actions .btn {

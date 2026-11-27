@@ -18,8 +18,15 @@ const titleKey = computed(() =>
   isChildPage.value ? currentPage.value.titleKey : currentSection.value.titleKey,
 );
 
-// 需要满宽贴边的页面：同步目录列表使用原生满宽列表，去掉页面四周留白
-const FLUSH_PAGES = new Set(["folders"]);
+// 需要满宽贴边的列表页：同步目录与远端各页去掉四周边衬，白色数据区直接贴边
+const FLUSH_PAGES = new Set([
+  "folders",
+  "remote",
+  "devices",
+  "public",
+  "secret",
+  "trash",
+]);
 const flushView = computed(() => FLUSH_PAGES.has(currentPage.value.key));
 </script>
 

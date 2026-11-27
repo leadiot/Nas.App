@@ -388,14 +388,34 @@ function onRowClick(row) {
     </p>
     <ul v-else class="mr-list">
       <li v-for="row in items" :key="row.id" class="mr-row">
-        <div class="mr-swipe">
-          <button type="button" class="mr-swipe-btn mr-detail" @click.stop="openDetail(row)">
+        <div
+          class="mr-swipe"
+          :class="{ dragging: swipe.active && swipe.id === row.id }"
+          :style="{ transform: `translateX(${SWIPE_WIDTH + rowOffset(row)}px)` }"
+          :aria-hidden="rowOffset(row) === 0"
+        >
+          <button
+            type="button"
+            class="mr-swipe-btn mr-detail"
+            :tabindex="rowOffset(row) === 0 ? -1 : 0"
+            @click.stop="openDetail(row)"
+          >
             {{ $t("files.remote.detail") }}
           </button>
-          <button type="button" class="mr-swipe-btn mr-rename" @click.stop="openRenameFor(row)">
+          <button
+            type="button"
+            class="mr-swipe-btn mr-rename"
+            :tabindex="rowOffset(row) === 0 ? -1 : 0"
+            @click.stop="openRenameFor(row)"
+          >
             {{ $t("common.rename") }}
           </button>
-          <button type="button" class="mr-swipe-btn mr-delete" @click.stop="openDeleteFor(row)">
+          <button
+            type="button"
+            class="mr-swipe-btn mr-delete"
+            :tabindex="rowOffset(row) === 0 ? -1 : 0"
+            @click.stop="openDeleteFor(row)"
+          >
             {{ $t("common.delete") }}
           </button>
         </div>
@@ -568,6 +588,8 @@ function onRowClick(row) {
   display: flex;
   flex: none;
   gap: 8px;
+  /* 页面无四周边衬，工具区自行保留水平留白 */
+  padding: 12px 14px 0;
 }
 
 .mr-search .input {
@@ -579,6 +601,7 @@ function onRowClick(row) {
   flex: none;
   flex-wrap: nowrap;
   overflow-x: auto;
+  padding: 0 14px;
 }
 
 .mr-crumbs::-webkit-scrollbar {
@@ -601,14 +624,14 @@ function onRowClick(row) {
   padding: 0;
   overflow: hidden;
   list-style: none;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  background: var(--row-bg);
 }
 
 .mr-row {
   position: relative;
   overflow: hidden;
-  background: var(--panel);
+  background: var(--row-bg);
 }
 
 .mr-swipe {
@@ -617,6 +640,13 @@ function onRowClick(row) {
   right: 0;
   bottom: 0;
   display: flex;
+  /* 关闭时整体移出可视区，避免 transform 合成层取整导致底部漏出 1px 按钮色 */
+  transition: transform 0.15s ease;
+  will-change: transform;
+}
+
+.mr-swipe.dragging {
+  transition: none;
 }
 
 .mr-swipe-btn {
@@ -646,7 +676,7 @@ function onRowClick(row) {
   gap: 12px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--row-bg);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -656,6 +686,10 @@ function onRowClick(row) {
 
 .mr-foreground.dragging {
   transition: none;
+}
+
+.mr-foreground:active {
+  background: var(--panel-alt);
 }
 
 .mr-row:last-child .mr-foreground {
@@ -723,7 +757,7 @@ function onRowClick(row) {
   display: flex;
   flex: none;
   justify-content: center;
-  padding: 4px 0 2px;
+  padding: 12px 0 16px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -734,8 +768,8 @@ function onRowClick(row) {
   z-index: 2;
   display: flex;
   margin-top: auto;
-  padding: 8px 0 2px;
-  background: var(--panel);
+  padding: 8px 14px 12px;
+  background: var(--row-bg);
 }
 
 .mr-up .btn {

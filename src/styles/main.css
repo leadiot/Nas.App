@@ -2,6 +2,8 @@
   --bg: #f3f5f8;
   --panel: #ffffff;
   --panel-alt: #f8f9fb;
+  /* 移动端列表数据项背景：默认纯白，深色主题下回落面板色 */
+  --row-bg: #ffffff;
   --border: #e3e7ed;
   --text: #1f2430;
   --text-soft: #5c6472;
@@ -49,6 +51,7 @@
   --bg: #12161b;
   --panel: #1a1f26;
   --panel-alt: #212730;
+  --row-bg: var(--panel);
   --border: #2e3540;
   --text: #e7eaf0;
   --text-soft: #b0b8c4;

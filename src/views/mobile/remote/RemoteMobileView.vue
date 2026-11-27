@@ -39,8 +39,8 @@ function open(key) {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  background: var(--row-bg);
 }
 
 .remote-entry {
@@ -51,7 +51,7 @@ function open(key) {
   padding: 12px 14px;
   border: 0;
   border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--row-bg);
   color: var(--text);
   font-size: 15px;
   font-weight: 500;
