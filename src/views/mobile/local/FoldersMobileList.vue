@@ -1,5 +1,6 @@
 <!--
- * 同步目录移动端列表：原生行样式，左滑或点击更多按钮露出「详情 / 编辑」，右侧播放暂停当前同步。
+ * 同步目录移动端列表：点击整行默认打开同步视图，左滑或点击更多按钮露出
+ * 「详情（同步日志）/ 编辑（映射配置）」，右侧播放暂停当前同步。
  -->
 <script setup>
 import { ref } from "vue";
@@ -14,7 +15,7 @@ defineProps({
   active: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["create", "edit", "logs", "toggle"]);
+const emit = defineEmits(["create", "view", "edit", "logs", "toggle"]);
 
 const WATCH_TEXT = {
   [WATCH.IDLE]: "sync.tasks.state.pending",
@@ -108,7 +109,7 @@ function rowMeta(row) {
 }
 
 function rowAriaLabel(row) {
-  return `${t("common.edit")} ${row.name}`;
+  return `${t("common.open")} ${row.name} ${t("menu.sync")}`;
 }
 
 function rowOffset(row) {
@@ -181,6 +182,12 @@ function onCreate() {
   emit("create");
 }
 
+// 整行默认动作：打开该目录的同步视图（对齐原生列表项进入目录视图）
+function openView(row) {
+  openRowId.value = null;
+  emit("view", row);
+}
+
 function openEdit(row) {
   openRowId.value = null;
   emit("edit", row);
@@ -202,7 +209,7 @@ function onRowClick(row) {
     return;
   }
 
-  openEdit(row);
+  openView(row);
 }
 
 function onWatchClick(row) {
@@ -224,7 +231,7 @@ function onMoreClick(row) {
 }
 
 function onRowKeydown(event, row) {
-  // 内部按钮自行处理回车/空格，只有焦点落在行本身时才触发编辑
+  // 内部按钮自行处理回车/空格，只有焦点落在行本身时才打开同步视图
   if (event.target !== event.currentTarget) {
     return;
   }

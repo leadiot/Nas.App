@@ -3,19 +3,23 @@ import DeviceMobileView from "@/views/mobile/remote/DeviceMobileView.vue";
 import PublicMobileView from "@/views/mobile/remote/PublicMobileView.vue";
 import SecretMobileView from "@/views/mobile/remote/SecretMobileView.vue";
 import TrashMobileView from "@/views/mobile/remote/TrashMobileView.vue";
+import SyncMobileView from "@/views/mobile/local/SyncMobileView.vue";
+import LogsMobileView from "@/views/mobile/local/LogsMobileView.vue";
 import { findMenu } from "@/menu";
 
 /**
  * 移动端导航：底部固定 4 个入口，入口内页面用顶部分段切换。
  *
- * “同步目录”只保留列表：同步日志不占分段，作为二级页从列表“详情”压栈打开，
- * 顶栏显示页面标题与返回按钮（对齐原生 LogFileActivity）。
+ * “同步目录”只保留列表：同步视图由点击列表项压栈打开，同步日志从“详情”压栈打开，
+ * 两者都不占分段，作为二级页显示页面标题与返回按钮
+ * （对齐原生 ResLocalActivity / LogFileActivity）。
  * “远端文件”同理只保留入口列表，设备 / 公共 / 私密 / 回收站作为二级页打开。
  *
  * 分区与桌面菜单分组不同（“工具 / 系统”在移动端合并为“我的”），因此单独声明，
- * 页面键与标题复用 menu.js，空间页则替换为移动端实现。menu.js 会经菜单页
- * 间接反向引用本模块（menu → 页面 → navigate → mobileNav），所以分区必须
- * 惰性构建，不能在模块顶层读取菜单。
+ * 页面键与标题复用 menu.js，组件则替换为移动端独立实现（远端空间页、
+ * 同步视图、日志视图各有专属移动版）。menu.js 会经菜单页间接反向引用本模块
+ * （menu → 页面 → navigate → mobileNav），所以分区必须惰性构建，
+ * 不能在模块顶层读取菜单。
  */
 const SECTION_DEFS = [
   { key: "home", titleKey: "menu.home", icon: "nav-home", pages: ["home"] },
@@ -24,7 +28,7 @@ const SECTION_DEFS = [
     titleKey: "mobile.nav.folders",
     icon: "nav-folders",
     pages: ["folders"],
-    extras: ["logs"],
+    extras: ["sync", "logs"],
   },
   {
     key: "remote",
@@ -42,12 +46,14 @@ const SECTION_DEFS = [
   },
 ];
 
-// 空间页桌面与移动端实现不同：键仍取自 menu.js，组件换成移动端页面
+// 部分页面桌面与移动端实现不同：键与标题仍取自 menu.js，组件换成移动端页面
 const MOBILE_COMPONENTS = {
   devices: DeviceMobileView,
   public: PublicMobileView,
   secret: SecretMobileView,
   trash: TrashMobileView,
+  sync: SyncMobileView,
+  logs: LogsMobileView,
 };
 
 function resolvePage(key) {

@@ -29,7 +29,7 @@ import { usePageToast } from "@/composables/useToast";
 import { PAGE, REMOTE_NODE, WATCH } from "@/enums";
 import { errorText } from "@/utils/format";
 import { syncModeText } from "@/utils/sync";
-import { filterLogsByFolder } from "@/views/desktop/local/logFilter";
+import { filterLogsByFolder } from "@/views/common/logFilter";
 
 const NODES = [
   { value: REMOTE_NODE.DEVICE, label: "sync.node.devices" },
@@ -253,6 +253,11 @@ function openFolderLogs(row) {
   goTo("logs");
 }
 
+// 整行点击默认打开同步视图（对齐原生列表项进入目录视图的行为）
+function openFolderSync() {
+  goTo("sync");
+}
+
 function openCreate() {
   notice.value = "";
   editorItem.value = null;
@@ -458,6 +463,7 @@ onBeforeUnmount(() => {
     :busy="busy"
     :active="mobileActive"
     @create="openCreate"
+    @view="openFolderSync"
     @edit="openEdit"
     @logs="openFolderLogs"
     @toggle="toggleWatch"

@@ -1,8 +1,9 @@
 /**
- * 同步视图
+ * 桌面版同步视图：移动版见 views/mobile/local/SyncMobileView.vue，
+ * 两端各自独立，便于分别扩展；桌面端 error / notice 用内联提示。
  */
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
@@ -54,6 +55,21 @@ const columnPanelOpen = ref(false);
 const exportMenuOpen = ref(false);
 
 let timer = null;
+let skipFirstActivate = true;
+
+function startTimer() {
+  if (timer) {
+    return;
+  }
+  timer = setInterval(() => load({ silent: true }), POLL_INTERVAL);
+}
+
+function stopTimer() {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+}
 
 function statusText(item) {
   const key = WATCH_TEXT[item.watch];
@@ -207,15 +223,25 @@ onMounted(async () => {
   document.addEventListener("click", closeMenusOnOutsideClick);
   await loadColumns();
   await load();
-  timer = setInterval(() => load({ silent: true }), POLL_INTERVAL);
+  startTimer();
 });
+
+// KeepAlive 缓存下切走时停轮询，切回时恢复并静默刷新；
+// 首次挂载紧跟的 onActivated 由 onMounted 负责，跳过以免重复请求。
+onActivated(() => {
+  if (skipFirstActivate) {
+    skipFirstActivate = false;
+    return;
+  }
+  startTimer();
+  load({ silent: true });
+});
+
+onDeactivated(stopTimer);
 
 onBeforeUnmount(() => {
   document.removeEventListener("click", closeMenusOnOutsideClick);
-  if (timer) {
-    clearInterval(timer);
-    timer = null;
-  }
+  stopTimer();
 });
 </script>
 
