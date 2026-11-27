@@ -6,7 +6,7 @@ import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
-import SecretLockCard from "@/views/remote/SecretLockCard.vue";
+import SecretLockCard from "@/views/common/SecretLockCard.vue";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { FILE_TYPE } from "@/enums";
 

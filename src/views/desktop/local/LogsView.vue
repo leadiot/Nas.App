@@ -17,10 +17,11 @@ import {
 import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
+import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { DIRECTION, FILE_TYPE, HANDLE, OPT, PAGE, RESULT } from "@/enums";
 import { errorText, formatSize, formatTime } from "@/utils/format";
-import { logFilter } from "@/views/local/logFilter";
+import { logFilter } from "@/views/desktop/local/logFilter";
 
 const folders = ref([]);
 const busy = ref(false);
@@ -58,6 +59,8 @@ const {
   params: buildParams,
   pageSize: PAGE.SIZE,
 });
+
+const toastMode = usePageToast({ error, notice });
 
 const dirOptions = [
   { value: DIRECTION.UPLOAD, label: "common.upload" },
@@ -506,8 +509,8 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice success">{{ notice }}</div>
+    <div v-if="!toastMode && error" class="notice">{{ error }}</div>
+    <div v-else-if="!toastMode && notice" class="notice success">{{ notice }}</div>
 
     <div v-if="filters.folderId" class="folder-filter">
       <span>{{ $t("sync.logs.folderFilter", { name: folderName(filters.folderId) }) }}</span>

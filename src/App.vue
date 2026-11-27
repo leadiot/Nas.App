@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted } from "vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import MobileLayout from "@/layouts/MobileLayout.vue";
-import BindView from "@/views/BindView.vue";
+import BindView from "@/views/desktop/BindView.vue";
 import { openAppDir } from "@/api";
 import { isMobile } from "@/platform";
 import { preferences, loadPreferences } from "@/preferences";

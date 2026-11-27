@@ -27,6 +27,7 @@ import {
   SYNC_MODE,
   WATCH,
 } from "@/enums";
+import { usePageToast } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 
 const props = defineProps({
@@ -127,6 +128,8 @@ const remoteSpace = ref("devices");
 const remoteItems = ref([]);
 const remoteSelected = ref(null);
 const remoteStack = ref([{ id: "", name: "", path: "" }]);
+
+usePageToast({ editorError, pickerError, remoteError });
 
 const form = ref(props.folder ? folderToForm(props.folder) : emptyEditor());
 
@@ -569,8 +572,8 @@ function chooseRemotePath() {
       </div>
 
       <div class="dialog-body">
-        <div v-if="editorError" class="notice">{{ editorError }}</div>
-        <div v-else-if="running" class="notice">
+        <div v-if="!mobile && editorError" class="notice">{{ editorError }}</div>
+        <div v-if="running && (mobile || !editorError)" class="notice">
           {{ $t("sync.folders.runningLocked") }}
         </div>
 
@@ -917,7 +920,7 @@ function chooseRemotePath() {
       </div>
 
       <p class="path" :title="picker.path">{{ picker.path || "—" }}</p>
-      <div v-if="pickerError" class="notice">{{ pickerError }}</div>
+      <div v-if="!mobile && pickerError" class="notice">{{ pickerError }}</div>
 
       <div class="picker-list">
         <p v-if="pickerLoading" class="picker-empty">{{ $t("common.loading") }}</p>
@@ -967,7 +970,7 @@ function chooseRemotePath() {
       </div>
 
       <p class="path" :title="remoteCurrentPath">{{ remoteCurrentPath || "/" }}</p>
-      <div v-if="remoteError" class="notice">{{ remoteError }}</div>
+      <div v-if="!mobile && remoteError" class="notice">{{ remoteError }}</div>
 
       <div class="picker-list">
         <p v-if="remoteLoading" class="picker-empty">{{ $t("common.loading") }}</p>

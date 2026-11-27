@@ -7,6 +7,7 @@ import AppIcon from "@/components/AppIcon.vue";
 import { remoteList, trashClear, trashRestore } from "@/api";
 import { useLoadMore } from "@/composables/useLoadMore";
 import { useTable } from "@/composables/useTable";
+import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { FILE_TYPE, PAGE } from "@/enums";
 import { errorText } from "@/utils/format";
@@ -28,6 +29,8 @@ const {
   pageSize: PAGE.SIZE,
   append: true,
 });
+
+usePageToast({ error });
 
 const keyword = ref("");
 const key = ref("");
@@ -159,8 +162,6 @@ async function confirmClear() {
         <AppIcon name="trash" />
       </button>
     </Teleport>
-
-    <div v-if="error" class="notice">{{ error }}</div>
 
     <div class="mt-search">
       <input

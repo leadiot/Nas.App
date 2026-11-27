@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import ToastHost from "@/components/ToastHost.vue";
 import {
   currentPage,
   currentSection,
@@ -16,6 +17,10 @@ const isChildPage = computed(() => Boolean(mobileNav.backKey));
 const titleKey = computed(() =>
   isChildPage.value ? currentPage.value.titleKey : currentSection.value.titleKey,
 );
+
+// 需要满宽贴边的页面：同步目录列表使用原生满宽列表，去掉页面四周留白
+const FLUSH_PAGES = new Set(["folders"]);
+const flushView = computed(() => FLUSH_PAGES.has(currentPage.value.key));
 </script>
 
 <template>
@@ -47,7 +52,7 @@ const titleKey = computed(() =>
       </button>
     </nav>
 
-    <main class="view">
+    <main class="view" :class="{ flush: flushView }">
       <KeepAlive>
         <component :is="currentPage.component" :key="currentPage.key" />
       </KeepAlive>
@@ -66,6 +71,8 @@ const titleKey = computed(() =>
         <span class="tab-label">{{ $t(section.titleKey) }}</span>
       </button>
     </nav>
+
+    <ToastHost />
   </div>
 </template>
 
@@ -170,6 +177,12 @@ const titleKey = computed(() =>
   -webkit-overflow-scrolling: touch;
   padding: 12px 14px 16px;
   background: var(--panel);
+}
+
+/* 满宽列表页：去掉四周边衬，让白色数据区直接贴边；浅灰页面底色用于衬托白色行 */
+.view.flush {
+  padding: 0;
+  background: var(--bg);
 }
 
 .tabbar {

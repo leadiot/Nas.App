@@ -14,6 +14,7 @@ import {
   gtdTaskSync,
   gtdTaskToggle,
 } from "@/api";
+import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { GTD_HANDLE, GTD_NOTICE, GTD_PRIORITY, GTD_REMIND } from "@/enums";
 import { errorText } from "@/utils/format";
@@ -88,6 +89,8 @@ const form = reactive({
 const details = ref([]);
 const detailTitle = ref("");
 const detailError = ref("");
+
+const toastMode = usePageToast({ error, notice, formError, detailError });
 
 const pendingDelete = ref(null);
 
@@ -382,8 +385,8 @@ onMounted(() => load());
       </button>
     </div>
 
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="gtd-notice">{{ notice }}</div>
+    <div v-if="!toastMode && error" class="notice">{{ error }}</div>
+    <div v-else-if="!toastMode && notice" class="gtd-notice">{{ notice }}</div>
 
     <div class="gtd-list">
       <p v-if="loading" class="gtd-empty">{{ $t("common.loading") }}</p>
@@ -492,7 +495,7 @@ onMounted(() => load());
             <span class="gtd-details-count">{{ details.length }}</span>
           </div>
 
-          <p v-if="detailError" class="form-status error">{{ detailError }}</p>
+          <p v-if="!toastMode && detailError" class="form-status error">{{ detailError }}</p>
 
           <div v-if="details.length" class="gtd-detail-list">
             <div v-for="detail in details" :key="detail.id" class="gtd-detail">
@@ -517,7 +520,7 @@ onMounted(() => load());
           </div>
         </div>
 
-        <p v-if="formError" class="form-status error">{{ formError }}</p>
+        <p v-if="!toastMode && formError" class="form-status error">{{ formError }}</p>
 
         <div class="dialog-actions">
           <button type="button" class="btn" @click="closeDialog">{{ $t("common.cancel") }}</button>

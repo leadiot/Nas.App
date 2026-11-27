@@ -13,6 +13,14 @@ const ICONS = {
   play: { fill: true, paths: ["M8 5v14l11-7z"] },
   pause: { fill: true, paths: ["M7 5h4v14H7zM13 5h4v14h-4z"] },
   "chevron-right": { paths: ["M9 6l6 6-6 6"] },
+  more: {
+    fill: true,
+    rects: [
+      { x: 4, y: 10, width: 4, height: 4, rx: 2 },
+      { x: 10, y: 10, width: 4, height: 4, rx: 2 },
+      { x: 16, y: 10, width: 4, height: 4, rx: 2 },
+    ],
+  },
   "arrow-back": {
     fill: true,
     paths: ["M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"],

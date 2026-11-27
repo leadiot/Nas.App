@@ -110,6 +110,7 @@ export default {
   "sync.folders.validation.includeType": "Please select included file types",
   "sync.folders.detail": "Details",
   "sync.folders.runningLocked": "Sync is running. Pause it in the list before saving or deleting.",
+  "sync.folders.moreActions": "More actions",
 
   "sync.tasks.description": "Manage sync tasks between local and remote folders.",
   "sync.tasks.summary": "{count} sync folders, refreshed every 5 seconds",

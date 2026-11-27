@@ -8,8 +8,8 @@ import AppIcon from "@/components/AppIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
-import FoldersMobileList from "@/views/local/FoldersMobileList.vue";
-import SyncFolderEditor from "@/views/local/SyncFolderEditor.vue";
+import FoldersMobileList from "@/views/mobile/local/FoldersMobileList.vue";
+import SyncFolderEditor from "@/views/common/SyncFolderEditor.vue";
 import {
   syncFolderDelete,
   syncFolderList,
@@ -25,10 +25,11 @@ import { isMobile } from "@/platform";
 import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
+import { usePageToast } from "@/composables/useToast";
 import { PAGE, REMOTE_NODE, WATCH } from "@/enums";
 import { errorText } from "@/utils/format";
 import { syncModeText } from "@/utils/sync";
-import { filterLogsByFolder } from "@/views/local/logFilter";
+import { filterLogsByFolder } from "@/views/desktop/local/logFilter";
 
 const NODES = [
   { value: REMOTE_NODE.DEVICE, label: "sync.node.devices" },
@@ -67,6 +68,8 @@ const mobileRows = computed(() =>
 
 const busy = ref(false);
 const notice = ref("");
+
+usePageToast({ error, notice });
 const editorOpen = ref(false);
 const editorItem = ref(null);
 const deleting = ref(null);
@@ -453,8 +456,6 @@ onBeforeUnmount(() => {
     :rows="mobileRows"
     :loading="mobileLoading"
     :busy="busy"
-    :error="error"
-    :notice="notice"
     :active="mobileActive"
     @create="openCreate"
     @edit="openEdit"

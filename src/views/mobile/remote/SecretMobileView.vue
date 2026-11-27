@@ -3,8 +3,8 @@
  */
 <script setup>
 import { ref } from "vue";
-import RemoteSpaceView from "@/views/remote/RemoteSpaceView.vue";
-import SecretLockCard from "@/views/remote/SecretLockCard.vue";
+import RemoteSpaceView from "@/views/mobile/remote/RemoteSpaceView.vue";
+import SecretLockCard from "@/views/common/SecretLockCard.vue";
 
 const locked = ref(true);
 const token = ref("");

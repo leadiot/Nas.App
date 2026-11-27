@@ -1,19 +1,16 @@
 <!--
- * 同步目录移动端列表：原生行样式，左滑露出「详情 / 编辑」，右侧播放暂停当前同步。
+ * 同步目录移动端列表：原生行样式，左滑或点击更多按钮露出「详情 / 编辑」，右侧播放暂停当前同步。
  -->
 <script setup>
 import { ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import { t } from "@/i18n";
 import { WATCH } from "@/enums";
-import { formatTime } from "@/utils/format";
 
 defineProps({
   rows: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
-  error: { type: String, default: "" },
-  notice: { type: String, default: "" },
   active: { type: Boolean, default: false },
 });
 
@@ -38,11 +35,36 @@ function statusText(status) {
   return key ? t(key) : t("sync.tasks.state.pending");
 }
 
+// 移动端行宽有限，时间只保留必要精度，避免「最近同步 2026/11/27 2…」这种截断。
+function formatRowTime(value) {
+  const time = Number(value ?? 0);
+  if (!time) {
+    return "";
+  }
+
+  const date = new Date(time);
+  const now = new Date();
+  const clock = date.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
+  if (date.toDateString() === now.toDateString()) {
+    return clock;
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return `${date.getMonth() + 1}/${date.getDate()} ${clock}`;
+  }
+  return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
+}
+
 function isRunning(row) {
   return row.status?.watch === WATCH.RUNNING;
 }
 
-function rowDesc(row) {
+// 主状态单独一行；错误文案可能较长，允许折到第二行。
+function rowState(row) {
   if (!row.enabled) {
     return t("common.disabled");
   }
@@ -54,24 +76,39 @@ function rowDesc(row) {
   if (status.error) {
     return status.error;
   }
+  return statusText(status);
+}
 
-  const parts = [statusText(status)];
-  if (status.watch === WATCH.RUNNING) {
-    if (status.pendingUpload > 0) {
-      parts.push(`${t("sync.tasks.pendingUpload")} ${status.pendingUpload}`);
-    }
-    if (status.pendingDownload > 0) {
-      parts.push(`${t("sync.tasks.pendingDownload")} ${status.pendingDownload}`);
-    }
-    if (
-      status.pendingUpload === 0 &&
-      status.pendingDownload === 0 &&
-      status.lastTime
-    ) {
-      parts.push(`${t("sync.tasks.lastSync")} ${formatTime(status.lastTime)}`);
-    }
+// 次要信息另起一行，避免待上传/待下载/最近同步挤在主状态后被截断。
+function rowMeta(row) {
+  if (!row.enabled) {
+    return "";
+  }
+
+  const status = row.status;
+  if (!status || status.error || status.watch !== WATCH.RUNNING) {
+    return "";
+  }
+
+  const parts = [];
+  if (status.pendingUpload > 0) {
+    parts.push(`${t("sync.tasks.pendingUpload")} ${status.pendingUpload}`);
+  }
+  if (status.pendingDownload > 0) {
+    parts.push(`${t("sync.tasks.pendingDownload")} ${status.pendingDownload}`);
+  }
+  if (
+    status.pendingUpload === 0 &&
+    status.pendingDownload === 0 &&
+    status.lastTime
+  ) {
+    parts.push(`${t("sync.tasks.lastSync")} ${formatRowTime(status.lastTime)}`);
   }
   return parts.join(" · ");
+}
+
+function rowAriaLabel(row) {
+  return `${t("common.edit")} ${row.name}`;
 }
 
 function rowOffset(row) {
@@ -177,6 +214,25 @@ function onWatchClick(row) {
   openRowId.value = null;
   emit("toggle", row);
 }
+
+function onMoreClick(row) {
+  if (Date.now() - swipedAt < 400) {
+    return;
+  }
+  // 点击右侧更多按钮与左滑等价，供不便使用手势的场景展开操作菜单
+  openRowId.value = openRowId.value === row.id ? null : row.id;
+}
+
+function onRowKeydown(event, row) {
+  // 内部按钮自行处理回车/空格，只有焦点落在行本身时才触发编辑
+  if (event.target !== event.currentTarget) {
+    return;
+  }
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    onRowClick(row);
+  }
+}
 </script>
 
 <template>
@@ -194,26 +250,47 @@ function onWatchClick(row) {
       </button>
     </Teleport>
 
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice success">{{ notice }}</div>
-
     <p v-if="loading && rows.length === 0" class="mf-empty">
       {{ $t("common.loading") }}
     </p>
-    <p v-else-if="rows.length === 0" class="mf-empty">{{ $t("sync.folders.empty") }}</p>
+    <div v-else-if="rows.length === 0" class="mf-empty-card">
+      <span class="mf-empty-icon" aria-hidden="true"><AppIcon name="folder" /></span>
+      <p class="mf-empty-text">{{ $t("sync.folders.empty") }}</p>
+      <button type="button" class="mf-create-btn" :disabled="busy" @click="onCreate">
+        {{ $t("sync.folders.create") }}
+      </button>
+    </div>
     <ul v-else class="mf-list">
       <li v-for="row in rows" :key="row.id" class="mf-row">
-        <div class="mf-swipe">
-          <button type="button" class="mf-swipe-btn mf-detail" @click.stop="openLogs(row)">
+        <div
+          class="mf-swipe"
+          :class="{ dragging: swipe.active && swipe.id === row.id }"
+          :style="{ transform: `translateX(${SWIPE_WIDTH + rowOffset(row)}px)` }"
+          :aria-hidden="rowOffset(row) === 0"
+        >
+          <button
+            type="button"
+            class="mf-swipe-btn mf-detail"
+            :tabindex="rowOffset(row) === 0 ? -1 : 0"
+            @click.stop="openLogs(row)"
+          >
             {{ $t("sync.folders.detail") }}
           </button>
-          <button type="button" class="mf-swipe-btn mf-edit" @click.stop="openEdit(row)">
+          <button
+            type="button"
+            class="mf-swipe-btn mf-edit"
+            :tabindex="rowOffset(row) === 0 ? -1 : 0"
+            @click.stop="openEdit(row)"
+          >
             {{ $t("common.edit") }}
           </button>
         </div>
 
         <div
           class="mf-foreground"
+          role="button"
+          tabindex="0"
+          :aria-label="rowAriaLabel(row)"
           :class="{ dragging: swipe.active && swipe.id === row.id }"
           :style="{ transform: `translateX(${rowOffset(row)}px)` }"
           @touchstart.passive="onTouchStart($event, row)"
@@ -221,6 +298,7 @@ function onWatchClick(row) {
           @touchend="onTouchEnd($event, row)"
           @touchcancel="onTouchEnd($event, row)"
           @click="onRowClick(row)"
+          @keydown="onRowKeydown($event, row)"
         >
           <span class="mf-icon" aria-hidden="true">
             <AppIcon name="folder" />
@@ -228,8 +306,18 @@ function onWatchClick(row) {
 
           <div class="mf-texts">
             <span class="mf-name" :title="row.name">{{ row.name }}</span>
-            <span class="mf-desc" :class="{ danger: row.status?.error }" :title="rowDesc(row)">
-              {{ rowDesc(row) }}
+            <span
+              class="mf-state"
+              :class="{
+                danger: !!row.status?.error,
+                running: row.enabled && isRunning(row) && !row.status?.error,
+              }"
+              :title="rowState(row)"
+            >
+              {{ rowState(row) }}
+            </span>
+            <span v-if="rowMeta(row)" class="mf-meta" :title="rowMeta(row)">
+              {{ rowMeta(row) }}
             </span>
           </div>
 
@@ -245,18 +333,36 @@ function onWatchClick(row) {
             <AppIcon v-else name="play" />
           </button>
 
-          <AppIcon class="mf-chevron" name="chevron-right" />
+          <button
+            type="button"
+            class="mf-more"
+            :aria-label="$t('sync.folders.moreActions')"
+            :aria-expanded="rowOffset(row) !== 0"
+            @click.stop="onMoreClick(row)"
+          >
+            <AppIcon name="more" />
+          </button>
         </div>
       </li>
     </ul>
+
+    <div v-if="rows.length" class="mf-list-end">
+      <span v-if="loading">{{ $t("common.loading") }}</span>
+      <span v-else>{{ $t("common.noMore") }}</span>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .mobile-folders {
+  /* 数据项默认纯白；深色主题下沿用面板色，避免白底配浅色文字导致不可读 */
+  --mf-row-bg: #ffffff;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+}
+
+:root[data-theme="dark"] .mobile-folders {
+  --mf-row-bg: var(--panel);
 }
 
 .appbar-add {
@@ -292,19 +398,74 @@ function onWatchClick(row) {
   text-align: center;
 }
 
+.mf-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.mf-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: #ffd700;
+}
+
+.mf-empty-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.mf-empty-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.mf-create-btn {
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.mf-create-btn:disabled {
+  opacity: 0.5;
+}
+
+/* 与其他移动端列表一致：加载中显示 loading，全部加载完显示「没有更多数据了」 */
+.mf-list-end {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: 12px 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .mf-list {
   margin: 0;
   padding: 0;
   overflow: hidden;
   list-style: none;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  background: var(--mf-row-bg);
 }
 
 .mf-row {
   position: relative;
   overflow: hidden;
-  background: var(--panel);
+  background: var(--mf-row-bg);
 }
 
 .mf-swipe {
@@ -313,6 +474,13 @@ function onWatchClick(row) {
   right: 0;
   bottom: 0;
   display: flex;
+  /* 关闭时整体移出可视区，避免 transform 合成层取整导致底部漏出 1px 按钮色 */
+  transition: transform 0.15s ease;
+  will-change: transform;
+}
+
+.mf-swipe.dragging {
+  transition: none;
 }
 
 .mf-swipe-btn {
@@ -338,7 +506,7 @@ function onWatchClick(row) {
   gap: 12px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--mf-row-bg);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -348,6 +516,15 @@ function onWatchClick(row) {
 
 .mf-foreground.dragging {
   transition: none;
+}
+
+.mf-foreground:active {
+  background: var(--panel-alt);
+}
+
+.mf-foreground:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .mf-row:last-child .mf-foreground {
@@ -388,16 +565,31 @@ function onWatchClick(row) {
   white-space: nowrap;
 }
 
-.mf-desc {
+.mf-state {
+  display: -webkit-box;
   overflow: hidden;
   color: var(--muted);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.mf-desc.danger {
+.mf-state.danger {
   color: var(--danger);
+}
+
+.mf-state.running {
+  color: var(--success);
+}
+
+.mf-meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mf-watch {
@@ -427,10 +619,31 @@ function onWatchClick(row) {
   opacity: 0.5;
 }
 
-.mf-chevron {
+.mf-more {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+
+.mf-more svg {
   width: 18px;
   height: 18px;
-  color: var(--muted);
+}
+
+.mf-more:active {
+  background: var(--hover);
+}
+
+.mf-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 </style>

@@ -1,8 +1,8 @@
 import { computed, reactive } from "vue";
-import DeviceMobileView from "@/views/remote/DeviceMobileView.vue";
-import PublicMobileView from "@/views/remote/PublicMobileView.vue";
-import SecretMobileView from "@/views/remote/SecretMobileView.vue";
-import TrashMobileView from "@/views/remote/TrashMobileView.vue";
+import DeviceMobileView from "@/views/mobile/remote/DeviceMobileView.vue";
+import PublicMobileView from "@/views/mobile/remote/PublicMobileView.vue";
+import SecretMobileView from "@/views/mobile/remote/SecretMobileView.vue";
+import TrashMobileView from "@/views/mobile/remote/TrashMobileView.vue";
 import { findMenu } from "@/menu";
 
 /**

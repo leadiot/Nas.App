@@ -1,6 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+    <!-- 主应用主题：默认固定使用「中国蓝」primary_500，不启用 Material You 动态取色 -->
     <style name="Theme.nas_app" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <item name="colorPrimary">@color/primary_500</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/primary_50</item>
+        <item name="colorOnPrimaryContainer">@color/primary_900</item>
+        <item name="colorSecondary">@color/secondary_500</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorError">@color/error_color</item>
+        <item name="colorOnError">@color/white</item>
+
+        <item name="android:windowBackground">@color/background_primary</item>
+        <item name="android:colorBackground">@color/background_surface</item>
+        <item name="android:statusBarColor">@color/primary_500</item>
+        <!-- 蓝色状态栏用浅色图标；enableEdgeToEdge 会将其透明化，由前端顶栏覆盖 -->
+        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o">true</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:textColorHint">@color/text_hint</item>
     </style>
 </resources>

@@ -5,11 +5,13 @@
 import { onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { getAppInfo, ping } from "@/api";
+import { usePageToast } from "@/composables/useToast";
 import { goTo } from "@/navigate";
 
 const info = ref(null);
 const error = ref("");
 const pong = ref("");
+const toastMode = usePageToast({ error });
 
 onMounted(async () => {
   try {
@@ -32,7 +34,7 @@ async function check() {
 
 <template>
   <PageShell :title="$t('home.title')" :description="$t('home.description')">
-    <div v-if="error" class="notice">{{ error }}</div>
+    <div v-if="!toastMode && error" class="notice">{{ error }}</div>
 
     <div class="cards">
       <div class="card">

@@ -5,13 +5,14 @@
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
-import AudioPlayerView from "@/views/viewer/AudioPlayerView.vue";
-import ImagePlayerView from "@/views/viewer/ImagePlayerView.vue";
-import TextViewerView from "@/views/viewer/TextViewerView.vue";
-import VideoPlayerView from "@/views/viewer/VideoPlayerView.vue";
+import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
+import ImagePlayerView from "@/views/desktop/viewer/ImagePlayerView.vue";
+import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
+import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
 import { remoteMediaUrl, remoteText } from "@/api";
 import { useLoadMore } from "@/composables/useLoadMore";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
+import { usePageToast } from "@/composables/useToast";
 import { FILE_TYPE } from "@/enums";
 import { errorText, formatSize } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
@@ -60,6 +61,8 @@ const {
   onUnauthorized: () => emit("unauthorized"),
   append: true,
 });
+
+usePageToast({ error, notice });
 
 const active = ref(false);
 const root = ref(null);
@@ -354,9 +357,6 @@ function onRowClick(row) {
         <AppIcon name="lock" />
       </button>
     </Teleport>
-
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice success">{{ notice }}</div>
 
     <div class="mr-search">
       <input

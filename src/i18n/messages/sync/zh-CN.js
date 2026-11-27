@@ -110,6 +110,7 @@ export default {
   "sync.folders.validation.includeType": "请选择包含文件类型",
   "sync.folders.detail": "详情",
   "sync.folders.runningLocked": "同步进行中，请先在列表中暂停同步",
+  "sync.folders.moreActions": "更多操作",
 
   "sync.tasks.description": "管理本地目录与远端目录之间的同步任务。",
   "sync.tasks.summary": "共 {count} 个同步目录，每 5 秒自动刷新",

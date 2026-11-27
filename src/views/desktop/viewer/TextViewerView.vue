@@ -6,6 +6,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { textRead } from "@/api";
+import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
 
@@ -39,6 +40,7 @@ const fileSize = ref(0);
 const loading = ref(false);
 const error = ref("");
 const notice = ref("");
+const toastMode = usePageToast({ error, notice });
 const wrap = ref(true);
 const fontSize = ref(13);
 
@@ -188,8 +190,8 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice">{{ notice }}</div>
+    <div v-if="!toastMode && error" class="notice">{{ error }}</div>
+    <div v-else-if="!toastMode && notice" class="notice">{{ notice }}</div>
 
     <div class="viewer">
       <div class="viewer-bar">

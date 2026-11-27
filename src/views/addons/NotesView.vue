@@ -5,6 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { noteDelete, noteGet, noteList, noteSave, noteSync } from "@/api";
+import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
 
@@ -30,6 +31,7 @@ const saveState = ref("");
 const pendingDelete = ref(null);
 const syncing = ref(false);
 const notice = ref("");
+const toastMode = usePageToast({ error, notice });
 
 let saveTimer = null;
 let saving = false;
@@ -278,8 +280,8 @@ onBeforeUnmount(() => {
       </label>
     </template>
 
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice success">{{ notice }}</div>
+    <div v-if="!toastMode && error" class="notice">{{ error }}</div>
+    <div v-else-if="!toastMode && notice" class="notice success">{{ notice }}</div>
 
     <div class="note-layout" tabindex="-1" @keydown.ctrl.s.prevent="saveNow" @keydown.ctrl.n.prevent="createNote">
       <aside class="note-list">

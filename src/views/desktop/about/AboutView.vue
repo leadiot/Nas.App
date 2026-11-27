@@ -5,12 +5,14 @@
 import { ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { browserOpen } from "@/api";
+import { usePageToast } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 
 const SITE_URL = "http://www.c-scm.net";
 const REPO_URL = "https://gitee.com/leadiot/nas.net";
 
 const error = ref("");
+const toastMode = usePageToast({ error });
 
 async function open(url) {
   error.value = "";
@@ -46,7 +48,7 @@ async function open(url) {
         </div>
       </dl>
 
-      <p v-if="error" class="notice">{{ error }}</p>
+      <p v-if="!toastMode && error" class="notice">{{ error }}</p>
     </div>
   </PageShell>
 </template>

@@ -9,6 +9,7 @@ import AppIcon from "@/components/AppIcon.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import { getAppInfo, getConfig, saveConfig } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
+import { usePageToast } from "@/composables/useToast";
 import { openMobilePage } from "@/mobileNav";
 import { logout, session } from "@/session";
 import { applyTheme, themePreference } from "@/theme";
@@ -39,6 +40,8 @@ const updateOpen = ref(false);
 const syncOpen = ref(false);
 const syncSaving = ref(false);
 const syncError = ref("");
+
+usePageToast({ themeError, syncError });
 const syncForm = reactive({ concurrency: 4, chunk_size_mb: 4 });
 
 const displayName = computed(
@@ -278,7 +281,6 @@ async function handleLogout() {
             <AppIcon v-if="themePreference === option.value" class="choice-check" name="check" />
           </button>
         </div>
-        <p v-if="themeError" class="choice-error">{{ themeError }}</p>
         <div class="dialog-actions">
           <button type="button" class="btn" @click="themeOpen = false">
             {{ $t("common.cancel") }}
@@ -351,7 +353,6 @@ async function handleLogout() {
           />
           <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
         </label>
-        <p v-if="syncError" class="config-error">{{ syncError }}</p>
         <div class="dialog-actions">
           <button type="button" class="btn" :disabled="syncSaving" @click="syncOpen = false">
             {{ $t("common.cancel") }}
@@ -520,13 +521,6 @@ async function handleLogout() {
   height: 18px;
 }
 
-.choice-error {
-  margin-top: 10px;
-  color: var(--danger);
-  font-size: 12px;
-  word-break: break-all;
-}
-
 .config-field {
   display: flex;
   flex-direction: column;
@@ -546,13 +540,6 @@ async function handleLogout() {
   font-size: 12px;
   line-height: 1.4;
   color: var(--muted);
-}
-
-.config-error {
-  margin-top: 10px;
-  color: var(--danger);
-  font-size: 12px;
-  word-break: break-all;
 }
 
 .logout {
