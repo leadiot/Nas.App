@@ -70,6 +70,13 @@ export default {
 
   "mine.title": "账户",
   "mine.version": "版本",
+  "mine.group.software": "软件",
+  "mine.sync.none": "暂无同步目录",
+  "mine.sync.stopped": "同步服务已停止",
+  "mine.sync.running": "同步服务运行中 · {running}/{total} 个目录",
+  "mine.help": "使用帮助",
+  "mine.terms": "用户服务协议",
+  "mine.privacy": "隐私政策",
 
   "layout.logout": "退出登录",
   "layout.offline": "未连接 Tauri 运行时",

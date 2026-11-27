@@ -34,7 +34,8 @@ const SECTION_DEFS = [
   {
     key: "mine",
     titleKey: "mobile.nav.mine",
-    pages: ["mine", "notes", "gtd", "settings", "about"],
+    pages: ["mine"],
+    extras: ["notes", "gtd", "settings", "about"],
   },
 ];
 

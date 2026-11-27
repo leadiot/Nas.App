@@ -4,5 +4,5 @@
   "description": "Core capability for the mobile main window",
   "platforms": ["android", "iOS"],
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "opener:default"]
 }

@@ -204,6 +204,18 @@ fn browser_url(input: &str) -> AppResult<tauri::Url> {
     }
 }
 
+/// 移动端没有内嵌浏览窗口，交给系统浏览器打开。
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn browser_open(app: AppHandle, url: String) -> AppResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+
+    let url = browser_url(&url)?;
+    app.opener()
+        .open_url(url.as_str(), None::<&str>)
+        .map_err(|e| AppError::Api(e.to_string()))
+}
+
 /// 在内嵌浏览窗口中打开网址，已有窗口时复用。
 /// 必须是 async 命令：同步命令在主线程执行，此时创建窗口会在 Windows 上死锁（wry#583），
 /// 表现为窗口空白且标题栏无响应。

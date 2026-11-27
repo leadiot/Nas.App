@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 帮助页等内嵌文档仍走 http 站点，仅对 c-nas.net 放行明文；其余域仍按系统默认拦截。 -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">c-nas.net</domain>
+    </domain-config>
+</network-security-config>

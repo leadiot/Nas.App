@@ -70,6 +70,13 @@ export default {
 
   "mine.title": "Account",
   "mine.version": "Version",
+  "mine.group.software": "Software",
+  "mine.sync.none": "No sync folders",
+  "mine.sync.stopped": "Sync service stopped",
+  "mine.sync.running": "Sync service running · {running}/{total} folders",
+  "mine.help": "Help",
+  "mine.terms": "Terms of Service",
+  "mine.privacy": "Privacy Policy",
 
   "layout.logout": "Sign out",
   "layout.offline": "Tauri runtime not connected",

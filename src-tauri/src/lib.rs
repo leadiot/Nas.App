@@ -79,7 +79,8 @@ pub fn run() {
         }
     };
 
-    let builder = tauri::Builder::default();
+    // 桌面端用内嵌浏览窗口，移动端交给系统浏览器，都依赖 opener 插件。
+    let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
     #[cfg(desktop)]
     let builder = builder
         // 开机自启由系统拉起，工作目录不可预期，因此把本次的数据目录写进启动参数。
@@ -88,7 +89,6 @@ pub fn run() {
                 .arg(startup::autostart_arg(&data_dir))
                 .build(),
         )
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         // 自动更新与更新后重启；更新源由配置页提供，未配置时不发起检查。
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -206,7 +206,6 @@ pub fn run() {
             commands::autostart_get,
             #[cfg(desktop)]
             commands::autostart_set,
-            #[cfg(desktop)]
             commands::browser_open,
         ])
         .run(tauri::generate_context!())

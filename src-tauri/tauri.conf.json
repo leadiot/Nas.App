@@ -23,8 +23,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob: http: https:; media-src 'self' asset: http://asset.localhost blob: data: http: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost data: blob: http: https:",
-      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob: http: https:; media-src 'self' asset: http://asset.localhost blob: data: http: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost data: blob: http: https: ws: http://localhost:1420",
+      "csp": "default-src 'self'; script-src 'self'; object-src 'none'; frame-src 'self' http://www.c-nas.net https://www.c-nas.net; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob: http: https:; media-src 'self' asset: http://asset.localhost blob: data: http: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost data: blob: http: https:",
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'self' http://www.c-nas.net https://www.c-nas.net; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob: http: https:; media-src 'self' asset: http://asset.localhost blob: data: http: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost data: blob: http: https: ws: http://localhost:1420",
       "assetProtocol": {
         "enable": true,
         "scope": ["**"]
