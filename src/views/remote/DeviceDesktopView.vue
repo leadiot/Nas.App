@@ -1,17 +1,13 @@
 /**
- * 设备空间视图
+ * 设备空间（桌面端）：表格浏览与新建 / 重命名 / 删除。
  */
 <script setup>
 import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
-import RemoteSpaceView from "@/views/remote/RemoteSpaceView.vue";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
-import { isMobile } from "@/platform";
 import { FILE_TYPE } from "@/enums";
-
-const mobile = isMobile();
 
 const {
   crumbs,
@@ -62,19 +58,13 @@ function rowClass(row) {
 }
 
 onMounted(async () => {
-  if (mobile) {
-    return;
-  }
-
   await loadColumns();
   await load();
 });
 </script>
 
 <template>
-  <RemoteSpaceView v-if="mobile" space="devices" />
-
-  <PageShell v-else fill :title="$t('files.remote.devices')" :description="$t('files.remote.description')">
+  <PageShell fill :title="$t('files.remote.devices')" :description="$t('files.remote.description')">
     <div class="crumbs">
       <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
         <span v-if="index > 0" class="crumb-sep">/</span>
@@ -180,7 +170,3 @@ onMounted(async () => {
     </div>
   </PageShell>
 </template>
-
-<style scoped>
-
-</style>

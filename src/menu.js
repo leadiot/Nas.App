@@ -1,9 +1,9 @@
 import HomeView from "@/views/home/HomeView.vue";
 import RemoteMobileView from "@/views/remote/RemoteMobileView.vue";
-import DeviceView from "@/views/remote/DeviceView.vue";
-import PublicView from "@/views/remote/PublicView.vue";
-import SecretView from "@/views/remote/SecretView.vue";
-import TrashView from "@/views/remote/TrashView.vue";
+import DeviceDesktopView from "@/views/remote/DeviceDesktopView.vue";
+import PublicDesktopView from "@/views/remote/PublicDesktopView.vue";
+import SecretDesktopView from "@/views/remote/SecretDesktopView.vue";
+import TrashDesktopView from "@/views/remote/TrashDesktopView.vue";
 import FoldersView from "@/views/local/FoldersView.vue";
 import SyncView from "@/views/local/SyncView.vue";
 import LogsView from "@/views/local/LogsView.vue";
@@ -36,10 +36,10 @@ export const menuGroups = [
     titleKey: "menu.group.remote",
     items: [
       // { key: "local", titleKey: "menu.local", component: LocalView },
-      { key: "devices", titleKey: "menu.devices", component: DeviceView },
-      { key: "public", titleKey: "menu.public", component: PublicView },
-      { key: "secret", titleKey: "menu.secret", component: SecretView },
-      { key: "trash", titleKey: "menu.trash", component: TrashView },
+      { key: "devices", titleKey: "menu.devices", component: DeviceDesktopView },
+      { key: "public", titleKey: "menu.public", component: PublicDesktopView },
+      { key: "secret", titleKey: "menu.secret", component: SecretDesktopView },
+      { key: "trash", titleKey: "menu.trash", component: TrashDesktopView },
     ],
   },
   {

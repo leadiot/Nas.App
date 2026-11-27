@@ -1,5 +1,5 @@
 <!--
- * 回收站移动端列表：整行多选，底部恢复选中，顶栏清空（确认后执行）。
+ * 回收站（移动端）：整行多选，底部恢复选中，顶栏清空（确认后执行）。
  -->
 <script setup>
 import { onActivated, onDeactivated, onMounted, ref } from "vue";

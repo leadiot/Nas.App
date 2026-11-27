@@ -1,5 +1,5 @@
 /**
- * 回收站视图
+ * 回收站（桌面端）：表格浏览、恢复选中、清空与导出。
  */
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
@@ -7,17 +7,13 @@ import AppIcon from "@/components/AppIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
-import TrashMobileList from "@/views/remote/TrashMobileList.vue";
 import { remoteList, trashClear, trashRestore } from "@/api";
 import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
-import { isMobile } from "@/platform";
 import { t } from "@/i18n";
 import { FILE_TYPE, PAGE } from "@/enums";
 import { errorText, formatSize } from "@/utils/format";
-
-const mobile = isMobile();
 
 const {
   items,
@@ -185,10 +181,6 @@ async function exportList(format) {
 }
 
 onMounted(async () => {
-  if (mobile) {
-    return;
-  }
-
   document.addEventListener("click", closeMenusOnOutsideClick);
   await loadColumns();
   await load();
@@ -200,9 +192,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <TrashMobileList v-if="mobile" />
-
-  <PageShell v-else fill :title="$t('files.trash.title')" :description="$t('files.trash.description')">
+  <PageShell fill :title="$t('files.trash.title')" :description="$t('files.trash.description')">
     <div class="toolbar">
       <div class="toolbar-group">
         <button type="button" class="btn" :disabled="loading" @click="restore">
@@ -290,7 +280,3 @@ onBeforeUnmount(() => {
     </div>
   </PageShell>
 </template>
-
-<style scoped>
-
-</style>

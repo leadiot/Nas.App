@@ -1,19 +1,15 @@
 /**
- * 私密空间视图：桌面端为表格，移动端渲染原生列表（RemoteSpaceView）。
- * 口令卡片两端共用 SecretLockCard。
+ * 私密空间（桌面端）：口令解锁后以表格浏览。
  */
 <script setup>
 import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
-import RemoteSpaceView from "@/views/remote/RemoteSpaceView.vue";
 import SecretLockCard from "@/views/remote/SecretLockCard.vue";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
-import { isMobile } from "@/platform";
 import { FILE_TYPE } from "@/enums";
 
-const mobile = isMobile();
 const locked = ref(true);
 const token = ref("");
 
@@ -70,17 +66,13 @@ function rowClass(row) {
 }
 
 onMounted(async () => {
-  if (!mobile) {
-    await loadColumns();
-  }
+  await loadColumns();
 });
 
 function onUnlocked(value) {
   token.value = value;
   locked.value = false;
-  if (!mobile) {
-    reset();
-  }
+  reset();
 }
 
 function lock() {
@@ -90,12 +82,7 @@ function lock() {
 </script>
 
 <template>
-  <template v-if="mobile">
-    <SecretLockCard v-if="locked" @unlocked="onUnlocked" />
-    <RemoteSpaceView v-else space="secret" :secret="token" @unauthorized="lock" @lock="lock" />
-  </template>
-
-  <PageShell v-else fill :title="$t('files.private.title')" :description="$t('files.private.description')">
+  <PageShell fill :title="$t('files.private.title')" :description="$t('files.private.description')">
     <SecretLockCard v-if="locked" @unlocked="onUnlocked" />
 
     <template v-else>

@@ -1,5 +1,5 @@
 /**
- * 公共空间视图
+ * 公共空间（桌面端）：表格浏览与图片 / 音频 / 视频 / 文本预览。
  */
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
@@ -10,10 +10,8 @@ import AudioPlayerView from "@/views/viewer/AudioPlayerView.vue";
 import ImagePlayerView from "@/views/viewer/ImagePlayerView.vue";
 import VideoPlayerView from "@/views/viewer/VideoPlayerView.vue";
 import TextViewerView from "@/views/viewer/TextViewerView.vue";
-import RemoteSpaceView from "@/views/remote/RemoteSpaceView.vue";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
-import { isMobile } from "@/platform";
 import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
 import { errorText } from "@/utils/format";
@@ -61,7 +59,6 @@ const {
   formatTime,
 } = useRemoteExplorer({ space: "public" });
 
-const mobile = isMobile();
 const columnPanelOpen = ref(false);
 
 // 预览地址由服务端流式返回，无需下载到本地
@@ -201,10 +198,6 @@ function rowClass(row) {
 }
 
 onMounted(async () => {
-  if (mobile) {
-    return;
-  }
-
   document.addEventListener("keydown", onKeydown);
   await loadColumns();
   await load();
@@ -216,9 +209,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <RemoteSpaceView v-if="mobile" space="public" />
-
-  <PageShell v-else fill :title="$t('files.remote.public')" :description="$t('files.remote.description')">
+  <PageShell fill :title="$t('files.remote.public')" :description="$t('files.remote.description')">
     <div class="crumbs">
       <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
         <span v-if="index > 0" class="crumb-sep">/</span>
@@ -367,7 +358,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-
 .viewer-mask {
   position: fixed;
   inset: 0;

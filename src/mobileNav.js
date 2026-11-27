@@ -1,4 +1,8 @@
 import { computed, reactive } from "vue";
+import DeviceMobileView from "@/views/remote/DeviceMobileView.vue";
+import PublicMobileView from "@/views/remote/PublicMobileView.vue";
+import SecretMobileView from "@/views/remote/SecretMobileView.vue";
+import TrashMobileView from "@/views/remote/TrashMobileView.vue";
 import { findMenu } from "@/menu";
 
 /**
@@ -9,9 +13,9 @@ import { findMenu } from "@/menu";
  * “远端文件”同理只保留入口列表，设备 / 公共 / 私密 / 回收站作为二级页打开。
  *
  * 分区与桌面菜单分组不同（“工具 / 系统”在移动端合并为“我的”），因此单独声明，
- * 只复用 menu.js 里的页面注册。menu.js 会经菜单页间接反向引用本模块
- * （menu → 页面 → navigate → mobileNav），所以分区必须惰性构建，
- * 不能在模块顶层读取菜单。
+ * 页面键与标题复用 menu.js，空间页则替换为移动端实现。menu.js 会经菜单页
+ * 间接反向引用本模块（menu → 页面 → navigate → mobileNav），所以分区必须
+ * 惰性构建，不能在模块顶层读取菜单。
  */
 const SECTION_DEFS = [
   { key: "home", titleKey: "menu.home", pages: ["home"] },
@@ -34,6 +38,24 @@ const SECTION_DEFS = [
   },
 ];
 
+// 空间页桌面与移动端实现不同：键仍取自 menu.js，组件换成移动端页面
+const MOBILE_COMPONENTS = {
+  devices: DeviceMobileView,
+  public: PublicMobileView,
+  secret: SecretMobileView,
+  trash: TrashMobileView,
+};
+
+function resolvePage(key) {
+  const item = findMenu(key);
+  if (!item) {
+    return null;
+  }
+
+  const component = MOBILE_COMPONENTS[key];
+  return component ? { ...item, component } : item;
+}
+
 let sections;
 
 function buildSections() {
@@ -41,8 +63,8 @@ function buildSections() {
     sections = SECTION_DEFS.map((section) => ({
       key: section.key,
       titleKey: section.titleKey,
-      items: section.pages.map((key) => findMenu(key)).filter(Boolean),
-      extras: (section.extras ?? []).map((key) => findMenu(key)).filter(Boolean),
+      items: section.pages.map(resolvePage).filter(Boolean),
+      extras: (section.extras ?? []).map(resolvePage).filter(Boolean),
     })).filter((section) => section.items.length > 0);
   }
 
