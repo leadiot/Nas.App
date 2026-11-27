@@ -287,8 +287,8 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
   height: 100%;
   padding: 24px;
   background:
-    radial-gradient(circle at 20% 15%, #eaf1fe 0, transparent 45%),
-    radial-gradient(circle at 85% 85%, #eef3f9 0, transparent 50%), var(--bg);
+    radial-gradient(circle at 20% 15%, var(--bg-glow-1) 0, transparent 45%),
+    radial-gradient(circle at 85% 85%, var(--bg-glow-2) 0, transparent 50%), var(--bg);
 }
 
 .bind-card {
@@ -356,9 +356,9 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
 
 .bind-error {
   padding: 8px 10px;
-  border: 1px solid #f3c9c9;
+  border: 1px solid var(--danger-border);
   border-radius: 6px;
-  background: #fdf1f1;
+  background: var(--danger-soft);
   color: var(--danger);
   font-size: 12px;
   word-break: break-all;

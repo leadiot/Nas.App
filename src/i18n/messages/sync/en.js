@@ -5,6 +5,8 @@ export default {
   "sync.node.public": "Public",
   "sync.node.unknown": "Node {node}",
 
+  "sync.config.title": "Sync settings",
+
   "sync.direction.uploadOnly": "Upload only",
   "sync.direction.downloadOnly": "Download only",
   "sync.direction.twoWay": "Two-way sync",

@@ -1,8 +1,9 @@
 /**
- * 界面偏好：右键菜单与快捷键开关，来源于系统配置 ui 节点。
+ * 界面偏好：右键菜单、快捷键与明暗主题，来源于系统配置 ui 节点。
  */
 import { reactive } from "vue";
 import { getConfig } from "@/api";
+import { applyTheme } from "@/theme";
 
 export const preferences = reactive({
   contextMenu: false,
@@ -18,6 +19,7 @@ export async function loadPreferences() {
     preferences.contextMenu = Boolean(ui.context_menu);
     preferences.browserShortcuts = Boolean(ui.browser_shortcuts);
     preferences.appShortcuts = ui.app_shortcuts !== false;
+    applyTheme(ui.theme);
   } catch {
     // 预览环境或配置不可读时不阻断启动
   }

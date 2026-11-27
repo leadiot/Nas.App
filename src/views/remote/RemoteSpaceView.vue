@@ -684,7 +684,7 @@ function onRowClick(row) {
 
 .mr-icon.doc {
   background: var(--brand-soft);
-  color: var(--brand);
+  color: var(--accent);
 }
 
 .mr-texts {
@@ -716,7 +716,7 @@ function onRowClick(row) {
   flex: none;
   width: 18px;
   height: 18px;
-  color: #525252;
+  color: var(--muted);
 }
 
 .mr-more {

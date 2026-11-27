@@ -538,7 +538,7 @@ function chooseRemotePath() {
           :aria-label="$t('common.back')"
           @click="close"
         >
-          <AppIcon name="chevron-left" />
+          <AppIcon name="arrow-back" />
         </button>
         <h3 class="dialog-title">
           {{ form.id ? $t("sync.folders.editTitle") : $t("sync.folders.createTitle") }}
@@ -1057,7 +1057,7 @@ function chooseRemotePath() {
   display: flex;
   gap: 4px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--line, #e4e7ec);
+  border-bottom: 1px solid var(--border);
 }
 
 .tab {
@@ -1071,7 +1071,7 @@ function chooseRemotePath() {
 }
 
 .tab:hover {
-  background: var(--hover, #f4f6f8);
+  background: var(--hover);
 }
 
 .tab.active {
@@ -1141,7 +1141,7 @@ function chooseRemotePath() {
 .picker-list {
   height: 260px;
   overflow: auto;
-  border: 1px solid var(--line, #e4e7ec);
+  border: 1px solid var(--border);
   border-radius: 6px;
 }
 
@@ -1159,7 +1159,7 @@ function chooseRemotePath() {
 }
 
 .picker-item:hover {
-  background: var(--hover, #f4f6f8);
+  background: var(--hover);
 }
 
 .picker-item.active {

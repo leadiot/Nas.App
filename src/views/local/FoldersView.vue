@@ -503,7 +503,7 @@ onBeforeUnmount(() => {
   margin-right: 6px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: var(--chip-bg, #eef2f7);
+  background: var(--hover);
   color: var(--muted);
   font-size: 12px;
 }
@@ -513,7 +513,7 @@ onBeforeUnmount(() => {
 }
 
 .state.on {
-  color: var(--success, #2e7d32);
+  color: var(--success);
 }
 
 .state.off {

@@ -18,24 +18,27 @@ import { findMenu } from "@/menu";
  * 惰性构建，不能在模块顶层读取菜单。
  */
 const SECTION_DEFS = [
-  { key: "home", titleKey: "menu.home", pages: ["home"] },
+  { key: "home", titleKey: "menu.home", icon: "nav-home", pages: ["home"] },
   {
     key: "folders",
     titleKey: "mobile.nav.folders",
+    icon: "nav-folders",
     pages: ["folders"],
     extras: ["logs"],
   },
   {
     key: "remote",
     titleKey: "mobile.nav.remote",
+    icon: "nav-remote",
     pages: ["remote"],
     extras: ["devices", "public", "secret", "trash"],
   },
   {
     key: "mine",
     titleKey: "mobile.nav.mine",
+    icon: "nav-mine",
     pages: ["mine"],
-    extras: ["notes", "gtd", "settings", "about"],
+    extras: ["notes", "gtd", "about"],
   },
 ];
 
@@ -64,6 +67,7 @@ function buildSections() {
     sections = SECTION_DEFS.map((section) => ({
       key: section.key,
       titleKey: section.titleKey,
+      icon: section.icon,
       items: section.pages.map(resolvePage).filter(Boolean),
       extras: (section.extras ?? []).map(resolvePage).filter(Boolean),
     })).filter((section) => section.items.length > 0);

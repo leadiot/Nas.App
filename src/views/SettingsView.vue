@@ -8,6 +8,7 @@ import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { isMobile } from "@/platform";
 import { loadPreferences } from "@/preferences";
+import { applyTheme, themePreference } from "@/theme";
 import {
   checkForUpdate,
   installUpdate,
@@ -35,6 +36,7 @@ const failed = ref(false);
 const saving = ref(false);
 const autostart = ref(false);
 const autostartError = ref("");
+const themeError = ref("");
 
 const updateState = ref("idle");
 const updateMessage = ref("");
@@ -77,6 +79,27 @@ async function toggleAutostart() {
 
 function changeLocale(event) {
   setLocale(event.target.value);
+}
+
+// 主题即时生效并单独保存，避免整页设置未保存时主题回退
+async function changeTheme(event) {
+  const value = event.target.value;
+  const previous = themePreference.value;
+  themeError.value = "";
+  applyTheme(value);
+  form.ui.theme = value;
+
+  try {
+    const config = await getConfig();
+    await saveConfig({
+      ...config,
+      ui: { ...(config?.ui ?? {}), theme: value },
+    });
+  } catch (e) {
+    applyTheme(previous);
+    form.ui.theme = previous;
+    themeError.value = String(e);
+  }
 }
 
 async function checkUpdate() {
@@ -155,7 +178,7 @@ async function save() {
   try {
     await saveConfig({
       sync: { ...form.sync },
-      ui: { ...form.ui },
+      ui: { ...form.ui, theme: themePreference.value },
     });
     await loadPreferences();
     status.value = t("settings.saved");
@@ -179,9 +202,10 @@ async function save() {
             <div class="setting-text">
               <span class="setting-label">{{ $t("settings.theme") }}</span>
               <span class="setting-desc">{{ $t("settings.themeHint") }}</span>
+              <span v-if="themeError" class="setting-message error">{{ themeError }}</span>
             </div>
             <div class="setting-control">
-              <select v-model="form.ui.theme" class="select">
+              <select class="select" :value="themePreference" @change="changeTheme">
                 <option value="system">{{ $t("settings.followSystem") }}</option>
                 <option value="light">{{ $t("settings.themeLight") }}</option>
                 <option value="dark">{{ $t("settings.themeDark") }}</option>

@@ -418,7 +418,7 @@ onMounted(async () => {
 }
 
 .media-item:hover {
-  background: #eef1f6;
+  background: var(--hover);
 }
 
 .media-item.active {

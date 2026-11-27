@@ -415,7 +415,7 @@ function onWatchClick(row) {
 }
 
 .mf-watch.running {
-  color: var(--brand);
+  color: var(--accent);
 }
 
 .mf-watch svg {
@@ -431,6 +431,6 @@ function onWatchClick(row) {
   flex: none;
   width: 18px;
   height: 18px;
-  color: #525252;
+  color: var(--muted);
 }
 </style>

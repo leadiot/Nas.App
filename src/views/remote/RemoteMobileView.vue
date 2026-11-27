@@ -75,7 +75,7 @@ function open(key) {
   height: 40px;
   border-radius: 50%;
   background: var(--brand-soft);
-  color: var(--brand);
+  color: var(--accent);
 }
 
 .remote-entry-icon svg {
@@ -99,6 +99,6 @@ function open(key) {
   flex: none;
   width: 18px;
   height: 18px;
-  color: #525252;
+  color: var(--muted);
 }
 </style>

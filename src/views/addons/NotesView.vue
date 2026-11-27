@@ -439,7 +439,7 @@ onBeforeUnmount(() => {
 }
 
 .note-item:hover {
-  background: #eef1f6;
+  background: var(--hover);
 }
 
 .note-item.active {
@@ -494,8 +494,8 @@ onBeforeUnmount(() => {
 }
 
 .note-tag.unsynced {
-  background: #f5ecd6;
-  color: #8a6a20;
+  background: var(--notice-bg);
+  color: var(--notice-text);
 }
 
 .note-toggle,
@@ -529,7 +529,7 @@ onBeforeUnmount(() => {
 }
 
 .note-item-delete:hover {
-  background: #f3d4d1;
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -610,7 +610,7 @@ onBeforeUnmount(() => {
 }
 
 .note-status .dirty {
-  color: #8a6a20;
+  color: var(--notice-text);
 }
 
 .note-hint {

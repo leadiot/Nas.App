@@ -8,11 +8,25 @@
   --muted: #8b93a1;
   --accent: #2b6de5;
   --accent-soft: #e9f0ff;
+  --accent-border: #c9d8f5;
+  --accent-strong: #1f5bcb;
   /* 与原生 Android 主题的 primary 对齐，移动端顶栏使用 */
   --brand: #1a68b8;
   --brand-soft: #e0edf8;
   --danger: #d64545;
+  --danger-soft: #fdf1f1;
+  --danger-border: #f3c9c9;
+  --success: #2e7d32;
+  --success-soft: #f1f9f1;
+  --success-border: #cfe3cf;
+  --notice-bg: #fdf6e8;
+  --notice-border: #f0d6a8;
+  --notice-text: #8a6a20;
+  --hover: #eef1f6;
+  --bg-glow-1: #eaf1fe;
+  --bg-glow-2: #eef3f9;
   --radius: 8px;
+  color-scheme: light;
 
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   font-size: 14px;
@@ -23,6 +37,36 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* 深色主题：data-theme 由 src/theme.js 解析 system 后写入 */
+:root[data-theme="dark"] {
+  --bg: #12161b;
+  --panel: #1a1f26;
+  --panel-alt: #212730;
+  --border: #2e3540;
+  --text: #e7eaf0;
+  --text-soft: #b0b8c4;
+  --muted: #7e8794;
+  --accent: #5b8dee;
+  --accent-soft: #1f2b41;
+  --accent-border: #31456b;
+  --accent-strong: #7aa4f2;
+  --brand: #1a68b8;
+  --brand-soft: #1c2f47;
+  --danger: #e27474;
+  --danger-soft: #3a2525;
+  --danger-border: #5a3434;
+  --success: #6fbf73;
+  --success-soft: #1d2f21;
+  --success-border: #2e4a33;
+  --notice-bg: #2a2316;
+  --notice-border: #59451f;
+  --notice-text: #d8bb76;
+  --hover: #232a33;
+  --bg-glow-1: rgba(43, 109, 229, 0.12);
+  --bg-glow-2: rgba(43, 109, 229, 0.06);
+  color-scheme: dark;
 }
 
 * {
@@ -83,7 +127,7 @@ button {
 }
 
 .btn.primary:hover {
-  background: #1f5bcb;
+  background: var(--accent-strong);
   color: #ffffff;
 }
 
@@ -218,10 +262,10 @@ button {
 
 .notice {
   padding: 10px 12px;
-  border: 1px solid #f0d6a8;
+  border: 1px solid var(--notice-border);
   border-radius: 6px;
-  background: #fdf6e8;
-  color: #8a6a20;
+  background: var(--notice-bg);
+  color: var(--notice-text);
   font-size: 13px;
 }
 
@@ -424,7 +468,7 @@ button {
 }
 
 .data-table tbody tr:hover {
-  background: #f6f8fb;
+  background: var(--hover);
 }
 
 .data-table tbody tr.clickable {
@@ -466,13 +510,13 @@ button {
 }
 
 .file-mark.dir {
-  background: #eaf1ff;
-  color: #2b6de5;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .file-mark.doc {
-  background: #f1f3f6;
-  color: #6b7486;
+  background: var(--hover);
+  color: var(--text-soft);
 }
 
 .col-check {
@@ -534,6 +578,8 @@ button {
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
   font-size: 14px;
   box-sizing: border-box;
 }
@@ -669,7 +715,7 @@ button {
 }
 
 .notice.success {
-  color: var(--success, #2e7d32);
+  color: var(--success);
 }
 
 /* =================== 移动端适配 =================== */

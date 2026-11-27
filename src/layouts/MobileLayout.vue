@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from "vue";
+import AppIcon from "@/components/AppIcon.vue";
 import {
   currentPage,
   currentSection,
@@ -27,10 +28,7 @@ const titleKey = computed(() =>
         :aria-label="$t('common.back')"
         @click="goBack"
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M15 5l-7 7 7 7" />
-        </svg>
+        <AppIcon name="arrow-back" />
       </button>
       <h1 class="title">{{ $t(titleKey) }}</h1>
       <div id="mobile-appbar-actions" class="appbar-actions"></div>
@@ -64,7 +62,8 @@ const titleKey = computed(() =>
         :class="{ active: section.key === currentSection.key }"
         @click="selectSection(section)"
       >
-        {{ $t(section.titleKey) }}
+        <AppIcon class="tab-icon" :name="section.icon" />
+        <span class="tab-label">{{ $t(section.titleKey) }}</span>
       </button>
     </nav>
   </div>
@@ -158,9 +157,9 @@ const titleKey = computed(() =>
 }
 
 .segment.active {
-  border-color: var(--brand);
+  border-color: var(--accent);
   background: var(--accent-soft);
-  color: var(--brand);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -176,22 +175,36 @@ const titleKey = computed(() =>
 .tabbar {
   display: flex;
   flex: none;
-  height: calc(54px + env(safe-area-inset-bottom, 0px));
+  height: calc(56px + env(safe-area-inset-bottom, 0px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
   border-top: 1px solid var(--border);
   background: var(--panel);
 }
 
 .tab {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   border: none;
   background: transparent;
   color: var(--muted);
   font-size: 12px;
 }
 
+.tab-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.tab-label {
+  line-height: 1;
+}
+
 .tab.active {
-  color: var(--brand);
+  color: var(--accent);
   font-weight: 600;
 }
 </style>

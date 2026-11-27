@@ -542,10 +542,10 @@ onMounted(() => load());
 <style scoped>
 .gtd-notice {
   padding: 10px 12px;
-  border: 1px solid #cfe3cf;
+  border: 1px solid var(--success-border);
   border-radius: 6px;
-  background: #f1f9f1;
-  color: #3d7a3d;
+  background: var(--success-soft);
+  color: var(--success);
   font-size: 13px;
 }
 
@@ -592,21 +592,21 @@ onMounted(() => load());
 }
 
 .gtd-status.h1 {
-  border-color: #c9d8f5;
-  background: #eef4ff;
-  color: #2b6de5;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .gtd-status.h2 {
-  border-color: #f0d6a8;
-  background: #fdf6e8;
-  color: #8a6a20;
+  border-color: var(--notice-border);
+  background: var(--notice-bg);
+  color: var(--notice-text);
 }
 
 .gtd-status.h3 {
-  border-color: #cfe3cf;
-  background: #f1f9f1;
-  color: #3d7a3d;
+  border-color: var(--success-border);
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .gtd-main {
@@ -648,9 +648,9 @@ onMounted(() => load());
 .gtd-overdue {
   flex: none;
   padding: 0 6px;
-  border: 1px solid #f3d4d1;
+  border: 1px solid var(--danger-border);
   border-radius: 4px;
-  background: #fdf1f0;
+  background: var(--danger-soft);
   color: var(--danger);
   font-size: 11px;
   line-height: 18px;

@@ -1,17 +1,20 @@
 <!--
- * 我的（移动端）：账户信息、同步状态、常用工具与软件信息。
- * 笔记 / 待办 / 配置 / 关于作为二级页打开，顶栏显示返回按钮；
- * 帮助 / 协议 / 隐私在本页全屏内置窗口中打开，不跳出应用。
+ * 我的（移动端）：账户信息、同步配置、外观、关于与内置文档。
+ * 同步配置 / 颜色模式 / 界面语言 / 检测更新在本页弹窗；
+ * 关于 / 帮助 / 协议 / 隐私 / 官网在全屏内置窗口中打开，不跳出应用。
  -->
 <script setup>
-import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
-import { getAppInfo, syncStatus } from "@/api";
-import { WATCH } from "@/enums";
-import { t } from "@/i18n";
+import { getAppInfo, getConfig, saveConfig } from "@/api";
+import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { openMobilePage } from "@/mobileNav";
 import { logout, session } from "@/session";
+import { applyTheme, themePreference } from "@/theme";
+import { errorText } from "@/utils/format";
+
+const SITE_URL = "http://www.c-nas.net";
 
 // 协议与隐私随应用打包（public/），帮助页只有线上地址。
 const DOCS = {
@@ -20,53 +23,39 @@ const DOCS = {
   privacy: { titleKey: "mine.privacy", src: "/privacy.html" },
 };
 
+const THEME_OPTIONS = [
+  { value: "system", titleKey: "settings.followSystem" },
+  { value: "light", titleKey: "settings.themeLight" },
+  { value: "dark", titleKey: "settings.themeDark" },
+];
+
 const version = ref("");
-const folders = ref([]);
-const syncLoading = ref(false);
 const doc = ref(null);
-const active = ref(false);
+const themeOpen = ref(false);
+const themeSaving = ref(false);
+const themeError = ref("");
+const languageOpen = ref(false);
+const updateOpen = ref(false);
+const syncOpen = ref(false);
+const syncSaving = ref(false);
+const syncError = ref("");
+const syncForm = reactive({ concurrency: 4, chunk_size_mb: 4 });
 
 const displayName = computed(
   () => session.info?.user_names || session.info?.terminal_names || "",
 );
-const initial = computed(() => (displayName.value || "N").charAt(0).toUpperCase());
-const runningCount = computed(
-  () => folders.value.filter((item) => item.watch === WATCH.RUNNING).length,
-);
-
-const syncSummary = computed(() => {
-  if (syncLoading.value && folders.value.length === 0) {
-    return t("common.loading");
-  }
-  if (folders.value.length === 0) {
-    return t("mine.sync.none");
-  }
-  if (runningCount.value > 0) {
-    return t("mine.sync.running", {
-      running: runningCount.value,
-      total: folders.value.length,
-    });
-  }
-  return t("mine.sync.stopped");
+const terminalName = computed(() => session.info?.terminal_names || "");
+const terminalCodes = computed(() => session.info?.terminal_codes || "");
+const themeLabel = computed(() => {
+  const option = THEME_OPTIONS.find((item) => item.value === themePreference.value);
+  return t(option?.titleKey ?? "settings.followSystem");
+});
+const languageLabel = computed(() => {
+  const option = localeOptions.find((item) => item.value === localePreference.value);
+  return option ? (option.label ?? t(option.labelKey)) : t("settings.followSystem");
 });
 
-onMounted(() => {
-  active.value = true;
-  loadInfo();
-  loadSync();
-});
-
-onActivated(() => {
-  if (active.value) {
-    return;
-  }
-  active.value = true;
-  loadSync();
-});
-
-onDeactivated(() => {
-  active.value = false;
-});
+onMounted(loadInfo);
 
 async function loadInfo() {
   try {
@@ -77,24 +66,100 @@ async function loadInfo() {
   }
 }
 
-async function loadSync() {
-  syncLoading.value = true;
-  try {
-    const status = await syncStatus(1, 0);
-    folders.value = status?.items ?? [];
-  } catch {
-    // 状态读取失败时保留上次结果，不打断页面
-  } finally {
-    syncLoading.value = false;
-  }
-}
-
 function openPage(key) {
   openMobilePage(key);
 }
 
 function openDoc(key) {
   doc.value = DOCS[key];
+}
+
+// 移动端不支持应用内更新，引导到官网手动下载最新版
+function openSite() {
+  updateOpen.value = false;
+  doc.value = { titleKey: "about.site", src: SITE_URL };
+}
+
+function openTheme() {
+  themeError.value = "";
+  themeOpen.value = true;
+}
+
+async function chooseTheme(value) {
+  if (themeSaving.value) {
+    return;
+  }
+  if (value === themePreference.value) {
+    themeOpen.value = false;
+    return;
+  }
+
+  const previous = themePreference.value;
+  themeError.value = "";
+  applyTheme(value);
+  themeSaving.value = true;
+
+  try {
+    // config_set 会整体覆盖配置，先取回当前配置再只改 ui.theme
+    const config = await getConfig();
+    await saveConfig({
+      ...config,
+      ui: { ...(config?.ui ?? {}), theme: value },
+    });
+    themeOpen.value = false;
+  } catch (error) {
+    applyTheme(previous);
+    themeError.value = errorText(error);
+  } finally {
+    themeSaving.value = false;
+  }
+}
+
+// 界面语言保存在本地（localStorage），切换后立即生效
+function chooseLanguage(value) {
+  setLocale(value);
+  languageOpen.value = false;
+}
+
+// 同步参数：并发数与分片大小，先亮出弹窗再读取当前配置
+async function openSync() {
+  syncError.value = "";
+  syncOpen.value = true;
+
+  try {
+    const config = await getConfig();
+    syncForm.concurrency = config?.sync?.concurrency ?? 4;
+    syncForm.chunk_size_mb = config?.sync?.chunk_size_mb ?? 4;
+  } catch (error) {
+    syncError.value = errorText(error);
+  }
+}
+
+async function saveSync() {
+  if (syncSaving.value) {
+    return;
+  }
+
+  syncSaving.value = true;
+  syncError.value = "";
+
+  try {
+    // config_set 会整体覆盖配置，先取回当前配置再只改同步参数
+    const config = await getConfig();
+    await saveConfig({
+      ...config,
+      sync: {
+        ...(config?.sync ?? {}),
+        concurrency: syncForm.concurrency,
+        chunk_size_mb: syncForm.chunk_size_mb,
+      },
+    });
+    syncOpen.value = false;
+  } catch (error) {
+    syncError.value = errorText(error);
+  } finally {
+    syncSaving.value = false;
+  }
 }
 
 async function handleLogout() {
@@ -109,21 +174,24 @@ async function handleLogout() {
 <template>
   <div class="mine">
     <section class="card profile">
-      <span class="avatar">{{ initial }}</span>
+      <span class="avatar">
+        <AppIcon name="avatar" />
+      </span>
       <div class="profile-text">
         <p class="name">{{ displayName || "—" }}</p>
-        <p class="code">{{ session.info?.terminal_codes || "—" }}</p>
+        <p class="code">{{ terminalCodes || "—" }}</p>
       </div>
     </section>
 
     <section class="card">
-      <button type="button" class="row action" @click="openPage('folders')">
-        <span class="row-texts">
-          <span class="label">{{ $t("mobile.nav.folders") }}</span>
-          <span class="desc">{{ syncSummary }}</span>
-        </span>
-        <AppIcon class="chevron" name="chevron-right" />
-      </button>
+      <div class="row">
+        <span class="label">{{ $t("mine.terminalName") }}</span>
+        <span class="value">{{ terminalName || "—" }}</span>
+      </div>
+      <div class="row">
+        <span class="label">{{ $t("mine.terminalCodes") }}</span>
+        <span class="value">{{ terminalCodes || "—" }}</span>
+      </div>
       <div class="row">
         <span class="label">{{ $t("bind.host") }}</span>
         <span class="value">{{ session.info?.host || "—" }}</span>
@@ -131,25 +199,37 @@ async function handleLogout() {
     </section>
 
     <section class="group">
-      <h2 class="group-title">{{ $t("menu.group.tools") }}</h2>
+      <h2 class="group-title">{{ $t("menu.group.sync") }}</h2>
       <div class="card">
-        <button type="button" class="row action" @click="openPage('notes')">
-          <span class="label">{{ $t("menu.notes") }}</span>
-          <AppIcon class="chevron" name="chevron-right" />
-        </button>
-        <button type="button" class="row action" @click="openPage('gtd')">
-          <span class="label">{{ $t("menu.gtd") }}</span>
-          <AppIcon class="chevron" name="chevron-right" />
-        </button>
-        <button type="button" class="row action" @click="openPage('settings')">
-          <span class="label">{{ $t("menu.settings") }}</span>
+        <button type="button" class="row action" @click="openSync">
+          <span class="label">{{ $t("sync.config.title") }}</span>
           <AppIcon class="chevron" name="chevron-right" />
         </button>
       </div>
     </section>
 
     <section class="group">
-      <h2 class="group-title">{{ $t("mine.group.software") }}</h2>
+      <h2 class="group-title">{{ $t("mine.group.appearance") }}</h2>
+      <div class="card">
+        <button type="button" class="row action" @click="openTheme">
+          <span class="label">{{ $t("mine.colorMode") }}</span>
+          <span class="row-side">
+            <span class="value">{{ themeLabel }}</span>
+            <AppIcon class="chevron" name="chevron-right" />
+          </span>
+        </button>
+        <button type="button" class="row action" @click="languageOpen = true">
+          <span class="label">{{ $t("settings.language") }}</span>
+          <span class="row-side">
+            <span class="value">{{ languageLabel }}</span>
+            <AppIcon class="chevron" name="chevron-right" />
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group-title">{{ $t("menu.about") }}</h2>
       <div class="card">
         <button type="button" class="row action" @click="openPage('about')">
           <span class="label">{{ $t("menu.about") }}</span>
@@ -167,6 +247,10 @@ async function handleLogout() {
           <span class="label">{{ $t("mine.privacy") }}</span>
           <AppIcon class="chevron" name="chevron-right" />
         </button>
+        <button type="button" class="row action" @click="updateOpen = true">
+          <span class="label">{{ $t("mine.checkUpdate") }}</span>
+          <AppIcon class="chevron" name="chevron-right" />
+        </button>
         <div class="row">
           <span class="label">{{ $t("mine.version") }}</span>
           <span class="value">{{ version || "—" }}</span>
@@ -177,6 +261,107 @@ async function handleLogout() {
     <button type="button" class="logout" @click="handleLogout">
       {{ $t("layout.logout") }}
     </button>
+
+    <div v-if="themeOpen" class="dialog-mask" @click.self="themeOpen = false">
+      <div class="dialog">
+        <h3 class="dialog-title">{{ $t("mine.colorMode") }}</h3>
+        <div class="choice-options">
+          <button
+            v-for="option in THEME_OPTIONS"
+            :key="option.value"
+            type="button"
+            class="choice-option"
+            :class="{ active: themePreference === option.value }"
+            @click="chooseTheme(option.value)"
+          >
+            <span>{{ $t(option.titleKey) }}</span>
+            <AppIcon v-if="themePreference === option.value" class="choice-check" name="check" />
+          </button>
+        </div>
+        <p v-if="themeError" class="choice-error">{{ themeError }}</p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" @click="themeOpen = false">
+            {{ $t("common.cancel") }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="languageOpen" class="dialog-mask" @click.self="languageOpen = false">
+      <div class="dialog">
+        <h3 class="dialog-title">{{ $t("settings.language") }}</h3>
+        <div class="choice-options">
+          <button
+            v-for="option in localeOptions"
+            :key="option.value"
+            type="button"
+            class="choice-option"
+            :class="{ active: localePreference === option.value }"
+            @click="chooseLanguage(option.value)"
+          >
+            <span>{{ option.label ?? $t(option.labelKey) }}</span>
+            <AppIcon v-if="localePreference === option.value" class="choice-check" name="check" />
+          </button>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn" @click="languageOpen = false">
+            {{ $t("common.cancel") }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="updateOpen" class="dialog-mask" @click.self="updateOpen = false">
+      <div class="dialog">
+        <h3 class="dialog-title">{{ $t("mine.checkUpdate") }}</h3>
+        <p class="dialog-text">
+          {{ $t("mine.updateHint", { version: version || "—" }) }}
+        </p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" @click="updateOpen = false">
+            {{ $t("common.cancel") }}
+          </button>
+          <button type="button" class="btn primary" @click="openSite">
+            {{ $t("mine.openSite") }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="syncOpen" class="dialog-mask" @click.self="syncOpen = false">
+      <div class="dialog">
+        <h3 class="dialog-title">{{ $t("sync.config.title") }}</h3>
+        <label class="config-field">
+          <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
+          <input
+            v-model.number="syncForm.concurrency"
+            class="dialog-input"
+            type="number"
+            min="1"
+          />
+          <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
+        </label>
+        <label class="config-field">
+          <span class="config-label">{{ $t("settings.chunkSize") }}</span>
+          <input
+            v-model.number="syncForm.chunk_size_mb"
+            class="dialog-input"
+            type="number"
+            min="1"
+          />
+          <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
+        </label>
+        <p v-if="syncError" class="config-error">{{ syncError }}</p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" :disabled="syncSaving" @click="syncOpen = false">
+            {{ $t("common.cancel") }}
+          </button>
+          <button type="button" class="btn primary" :disabled="syncSaving" @click="saveSync">
+            {{ syncSaving ? $t("settings.saving") : $t("common.save") }}
+          </button>
+        </div>
+      </div>
+    </div>
 
     <MobileDocViewer v-if="doc" :title="$t(doc.titleKey)" :src="doc.src" @close="doc = null" />
   </div>
@@ -207,17 +392,10 @@ async function handleLogout() {
 }
 
 .avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
   flex: none;
-  border-radius: 50%;
-  background: var(--brand);
-  color: #ffffff;
-  font-size: 19px;
-  font-weight: 600;
+  width: 48px;
+  height: 48px;
+  color: var(--brand);
 }
 
 .profile-text {
@@ -279,27 +457,11 @@ async function handleLogout() {
   background: var(--brand-soft);
 }
 
-.row-texts {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
 .label {
   flex: none;
   font-size: 15px;
   font-weight: 500;
   color: var(--text);
-}
-
-.desc {
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .value {
@@ -310,11 +472,87 @@ async function handleLogout() {
   text-align: right;
 }
 
+.row-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
 .chevron {
   flex: none;
   width: 18px;
   height: 18px;
-  color: #525252;
+  color: var(--muted);
+}
+
+.choice-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.choice-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+}
+
+.choice-option.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.choice-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.choice-error {
+  margin-top: 10px;
+  color: var(--danger);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.config-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.config-field + .config-field {
+  margin-top: 12px;
+}
+
+.config-label {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.config-hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.config-error {
+  margin-top: 10px;
+  color: var(--danger);
+  font-size: 12px;
+  word-break: break-all;
 }
 
 .logout {
@@ -327,7 +565,7 @@ async function handleLogout() {
 }
 
 .logout:active {
-  background: #fdf0f0;
+  background: var(--danger-soft);
   border-color: var(--danger);
 }
 </style>

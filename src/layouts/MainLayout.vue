@@ -274,7 +274,7 @@ async function handleLogout() {
 }
 
 .nav-item:hover {
-  background: #eef1f6;
+  background: var(--hover);
   color: var(--text);
 }
 
@@ -321,7 +321,7 @@ async function handleLogout() {
 }
 
 .tab:hover {
-  background: #eef1f6;
+  background: var(--hover);
 }
 
 .tab.active {
@@ -343,7 +343,7 @@ async function handleLogout() {
 }
 
 .tab-close:hover {
-  background: #e4e8ef;
+  background: var(--border);
   color: var(--text);
 }
 

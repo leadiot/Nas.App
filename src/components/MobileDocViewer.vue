@@ -31,7 +31,7 @@ watch(
         :aria-label="$t('common.back')"
         @click="$emit('close')"
       >
-        <AppIcon name="chevron-left" />
+        <AppIcon name="arrow-back" />
       </button>
       <h1 class="doc-title">{{ title }}</h1>
     </header>

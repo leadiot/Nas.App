@@ -166,7 +166,7 @@ onMounted(loadRecent);
 }
 
 .browser-item:hover {
-  background: #eef1f6;
+  background: var(--hover);
 }
 
 .browser-link {

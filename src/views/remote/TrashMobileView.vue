@@ -360,7 +360,7 @@ async function confirmClear() {
 
 .mt-icon.doc {
   background: var(--brand-soft);
-  color: var(--brand);
+  color: var(--accent);
 }
 
 .mt-texts {

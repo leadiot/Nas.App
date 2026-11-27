@@ -5,6 +5,8 @@ export default {
   "sync.node.public": "公共",
   "sync.node.unknown": "節點 {node}",
 
+  "sync.config.title": "同步設定",
+
   "sync.direction.uploadOnly": "僅上傳",
   "sync.direction.downloadOnly": "僅下載",
   "sync.direction.twoWay": "雙向同步",
