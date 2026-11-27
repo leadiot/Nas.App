@@ -76,6 +76,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build-android-debug.ps1 -Abi ar
 
 需要 Android SDK、NDK 与 JDK，以及 `aarch64-linux-android` / `x86_64-linux-android` 两个 Rust target。`tauri.settings.gradle`、`app/tauri.properties`、`app/tauri.build.gradle.kts` 是 gitignore 的生成物，新克隆后先执行一次 `npm run tauri android init` 生成。
 
+首次启动会跳转系统设置，需要为本应用开启「所有文件访问权限」（Android 11+；旧系统为存储读写权限），同步与本地目录选择依赖该权限。
+
 调试方式：
 
 - **WebView / 前端**：debug 构建开启 WebView 远程调试，桌面 Chrome 打开 `chrome://inspect/#devices`（Edge 为 `edge://inspect`），选择 `com.nas.app` 的 WebView 检查；前端改动由 Vite 热更新生效。

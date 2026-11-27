@@ -1,22 +1,47 @@
 import { computed, reactive } from "vue";
-import { findMenu, menuGroups } from "@/menu";
+import { findMenu } from "@/menu";
 
 /**
- * 移动端导航状态：底部导航为菜单分组，分组内页面用顶部分段切换。
+ * 移动端导航：底部固定 4 个入口，入口内页面用顶部分段切换。
  *
- * 分区由 menu.js 派生，新增菜单页无需维护第二份清单。menu.js 会经菜单页间接
- * 反向引用本模块（menu → 页面 → navigate → mobileNav），因此分区必须惰性构建，
- * 不能在模块顶层读取 menuGroups。
+ * “同步目录”只保留列表：同步日志不占分段，作为二级页从列表“详情”压栈打开，
+ * 顶栏显示页面标题与返回按钮（对齐原生 LogFileActivity）。
+ *
+ * 分区与桌面菜单分组不同（“工具 / 系统”在移动端合并为“我的”），因此单独声明，
+ * 只复用 menu.js 里的页面注册。menu.js 会经菜单页间接反向引用本模块
+ * （menu → 页面 → navigate → mobileNav），所以分区必须惰性构建，
+ * 不能在模块顶层读取菜单。
  */
+const SECTION_DEFS = [
+  { key: "home", titleKey: "menu.home", pages: ["home"] },
+  {
+    key: "folders",
+    titleKey: "mobile.nav.folders",
+    pages: ["folders"],
+    extras: ["logs"],
+  },
+  {
+    key: "remote",
+    titleKey: "mobile.nav.remote",
+    pages: ["devices", "public", "secret", "trash"],
+  },
+  {
+    key: "mine",
+    titleKey: "mobile.nav.mine",
+    pages: ["mine", "notes", "gtd", "settings", "about"],
+  },
+];
+
 let sections;
 
 function buildSections() {
   if (!sections) {
-    sections = menuGroups.map((group) => ({
-      key: group.items[0].key,
-      titleKey: group.titleKey || group.items[0].titleKey,
-      items: group.items,
-    }));
+    sections = SECTION_DEFS.map((section) => ({
+      key: section.key,
+      titleKey: section.titleKey,
+      items: section.pages.map((key) => findMenu(key)).filter(Boolean),
+      extras: (section.extras ?? []).map((key) => findMenu(key)).filter(Boolean),
+    })).filter((section) => section.items.length > 0);
   }
 
   return sections;
@@ -25,6 +50,7 @@ function buildSections() {
 const state = reactive({
   sectionKey: "",
   pageKey: "",
+  backKey: "",
 });
 
 export const mobileNav = state;
@@ -37,27 +63,54 @@ export const currentSection = computed(() => {
   return list.find((section) => section.key === state.sectionKey) ?? list[0];
 });
 
-export const currentPage = computed(
-  () => findMenu(state.pageKey) ?? currentSection.value.items[0],
-);
+export const currentPage = computed(() => {
+  const section = currentSection.value;
+  const pages = [...section.items, ...section.extras];
+
+  return pages.find((item) => item.key === state.pageKey) ?? section.items[0];
+});
 
 export function selectSection(section) {
   state.sectionKey = section.key;
   state.pageKey = section.items[0].key;
+  state.backKey = "";
 }
 
 export function selectPage(key) {
   state.pageKey = key;
+  state.backKey = "";
 }
 
-/** 跨分区打开页面；Key 不存在时返回 false，便于调用方回退。 */
+/** 从二级页返回入口页。 */
+export function goBack() {
+  if (!state.backKey) {
+    return false;
+  }
+
+  state.pageKey = state.backKey;
+  state.backKey = "";
+  return true;
+}
+
+/** 跨分区打开页面；Key 不存在时返回 false，便于调用方回退。二级页会记录返回目标。 */
 export function openMobilePage(key) {
   const section = buildSections().find((item) =>
-    item.items.some((entry) => entry.key === key),
+    [...item.items, ...item.extras].some((entry) => entry.key === key),
   );
 
   if (!section) {
     return false;
+  }
+
+  const isExtra = section.extras.some((item) => item.key === key);
+  if (!isExtra) {
+    state.backKey = "";
+  } else if (state.pageKey !== key) {
+    const inSection = [...section.items, ...section.extras].some(
+      (item) => item.key === state.pageKey,
+    );
+    // 从分区外（如首页）打开时，返回到该分区的入口页
+    state.backKey = inSection ? state.pageKey : section.items[0].key;
   }
 
   state.sectionKey = section.key;

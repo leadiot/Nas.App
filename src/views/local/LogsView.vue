@@ -2,7 +2,8 @@
  * 日志视图
  */
 <script setup>
-import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { onActivated, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import AppIcon from "@/components/AppIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
@@ -19,6 +20,7 @@ import { useTableExport } from "@/composables/useTableExport";
 import { t } from "@/i18n";
 import { DIRECTION, FILE_TYPE, HANDLE, OPT, PAGE, RESULT } from "@/enums";
 import { errorText, formatSize, formatTime } from "@/utils/format";
+import { logFilter } from "@/views/local/logFilter";
 
 const folders = ref([]);
 const busy = ref(false);
@@ -134,6 +136,33 @@ function search() {
 
 function resetFilters() {
   filters.folderId = "";
+  filters.dir = "";
+  filters.opt = "";
+  filters.handle = "";
+  filters.result = "";
+  filters.keyword = "";
+  search();
+}
+
+function folderName(id) {
+  return folders.value.find((item) => String(item.id) === String(id))?.name ?? "";
+}
+
+function clearFolderFilter() {
+  filters.folderId = "";
+  search();
+}
+
+// 从同步目录页跳转过来时，只看该目录的日志
+let appliedLogToken = 0;
+
+function applyLogFilter() {
+  if (!logFilter.token || logFilter.token === appliedLogToken) {
+    return;
+  }
+
+  appliedLogToken = logFilter.token;
+  filters.folderId = logFilter.folderId;
   filters.dir = "";
   filters.opt = "";
   filters.handle = "";
@@ -404,11 +433,22 @@ async function confirmDialog() {
   }
 }
 
+let activatedOnce = false;
+
 onMounted(async () => {
   document.addEventListener("click", closeMenusOnOutsideClick);
   await loadColumns();
   await loadFolders();
   await load();
+  applyLogFilter();
+  activatedOnce = true;
+});
+
+onActivated(() => {
+  // 首次挂载由 onMounted 处理，避免与初始化加载并发覆盖
+  if (activatedOnce) {
+    applyLogFilter();
+  }
 });
 
 onBeforeUnmount(() => {
@@ -469,6 +509,13 @@ onBeforeUnmount(() => {
     <div v-if="error" class="notice">{{ error }}</div>
     <div v-else-if="notice" class="notice success">{{ notice }}</div>
 
+    <div v-if="filters.folderId" class="folder-filter">
+      <span>{{ $t("sync.logs.folderFilter", { name: folderName(filters.folderId) }) }}</span>
+      <button type="button" class="link-btn" @click="clearFolderFilter">
+        {{ $t("common.all") }}
+      </button>
+    </div>
+
     <DataTable
       v-model="selectedIds"
       class="table-body"
@@ -527,12 +574,7 @@ onBeforeUnmount(() => {
         <div class="tool-menu">
           <button type="button" class="icon-btn" :title="$t('files.table.export')"
             :aria-label="$t('files.table.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
-              stroke-linejoin="round" aria-hidden="true">
-              <path d="M8 2v8" />
-              <path d="M4.5 6.5 8 10l3.5-3.5" />
-              <path d="M3 13h10" />
-            </svg>
+            <AppIcon name="download" />
           </button>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
             <button type="button" class="menu-item" @click="pickExport('csv')">
@@ -616,10 +658,7 @@ onBeforeUnmount(() => {
         <header class="drawer-head">
           <h3 class="drawer-title">{{ $t("sync.logs.advancedTitle") }}</h3>
           <button type="button" class="icon-btn" :aria-label="$t('common.close')" @click="advancedOpen = false">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
-              aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" />
-            </svg>
+            <AppIcon name="close" />
           </button>
         </header>
 
@@ -685,6 +724,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+
+.folder-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-soft);
+}
 
 .search-input {
   width: 160px;

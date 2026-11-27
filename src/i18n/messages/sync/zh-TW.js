@@ -106,6 +106,8 @@ export default {
   "sync.folders.validation.deletePolicy": "請選擇刪除策略",
   "sync.folders.validation.conflictPolicy": "請選擇衝突策略",
   "sync.folders.validation.includeType": "請選擇包含檔案類型",
+  "sync.folders.detail": "詳情",
+  "sync.folders.runningLocked": "同步進行中，請先在清單中暫停同步",
 
   "sync.tasks.description": "管理本機目錄與遠端目錄之間的同步任務。",
   "sync.tasks.summary": "共 {count} 個同步目錄，每 5 秒自動重新整理",
@@ -129,6 +131,7 @@ export default {
   "sync.logs.description": "檢視同步過程中的事件與錯誤記錄。",
   "sync.logs.clear": "清理",
   "sync.logs.folder": "同步目錄",
+  "sync.logs.folderFilter": "僅顯示「{name}」的日誌",
   "sync.logs.syncOperation": "同步操作",
   "sync.logs.keyword": "查詢條件",
   "sync.logs.keywordPlaceholder": "輸入檔案名稱",

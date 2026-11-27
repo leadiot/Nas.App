@@ -8,6 +8,9 @@
   --muted: #8b93a1;
   --accent: #2b6de5;
   --accent-soft: #e9f0ff;
+  /* 与原生 Android 主题的 primary 对齐，移动端顶栏使用 */
+  --brand: #1a68b8;
+  --brand-soft: #e0edf8;
   --danger: #d64545;
   --radius: 8px;
 

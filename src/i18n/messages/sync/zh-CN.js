@@ -106,6 +106,8 @@ export default {
   "sync.folders.validation.deletePolicy": "请选择删除策略",
   "sync.folders.validation.conflictPolicy": "请选择冲突策略",
   "sync.folders.validation.includeType": "请选择包含文件类型",
+  "sync.folders.detail": "详情",
+  "sync.folders.runningLocked": "同步进行中，请先在列表中暂停同步",
 
   "sync.tasks.description": "管理本地目录与远端目录之间的同步任务。",
   "sync.tasks.summary": "共 {count} 个同步目录，每 5 秒自动刷新",
@@ -129,6 +131,7 @@ export default {
   "sync.logs.description": "查看同步过程中的事件与错误记录。",
   "sync.logs.clear": "清理",
   "sync.logs.folder": "同步目录",
+  "sync.logs.folderFilter": "仅显示「{name}」的日志",
   "sync.logs.syncOperation": "同步操作",
   "sync.logs.keyword": "查询条件",
   "sync.logs.keywordPlaceholder": "输入文件名称",

@@ -1,5 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
+import AppIcon from "@/components/AppIcon.vue";
 
 const props = defineProps({
   open: {
@@ -52,19 +53,7 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
       :aria-label="title"
       @click="$emit('update:open', !open)"
     >
-      <svg
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <rect x="2" y="3" width="12" height="10" rx="1.5" />
-        <path d="M6.5 3v10" />
-        <path d="M10 3v10" />
-      </svg>
+      <AppIcon name="columns" />
     </button>
     <div v-if="open" class="tool-popover column-panel">
       <div class="column-panel-head">

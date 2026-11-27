@@ -1,53 +1,42 @@
 <script setup>
-import { onMounted, ref } from "vue";
-import { getAppInfo } from "@/api";
+import { computed } from "vue";
 import {
   currentPage,
   currentSection,
+  goBack,
   mobileNav,
   mobileSections,
   selectPage,
   selectSection,
 } from "@/mobileNav";
-import { logout, session } from "@/session";
 
-const info = ref(null);
-
-async function handleLogout() {
-  try {
-    await logout();
-  } catch {
-    // 本地登出失败不阻塞界面切换
-  }
-}
-
-onMounted(async () => {
-  try {
-    info.value = await getAppInfo();
-  } catch {
-    info.value = null;
-  }
-});
+// 二级页（如从“详情”进入的同步日志）显示页面自己的标题并隐藏分段栏
+const isChildPage = computed(() => Boolean(mobileNav.backKey));
+const titleKey = computed(() =>
+  isChildPage.value ? currentPage.value.titleKey : currentSection.value.titleKey,
+);
 </script>
 
 <template>
   <div class="shell mobile">
     <header class="appbar">
-      <div class="appbar-title">
-        <span class="brand-mark">N</span>
-        <span class="title">{{ $t(currentPage.titleKey) }}</span>
-      </div>
-      <div class="appbar-actions">
-        <span v-if="session.info" class="user">
-          {{ session.info.user_names || session.info.terminal_names }}
-        </span>
-        <button type="button" class="logout" @click="handleLogout">
-          {{ $t("layout.logout") }}
-        </button>
-      </div>
+      <button
+        v-if="isChildPage"
+        type="button"
+        class="appbar-back"
+        :aria-label="$t('common.back')"
+        @click="goBack"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+      </button>
+      <h1 class="title">{{ $t(titleKey) }}</h1>
+      <div id="mobile-appbar-actions" class="appbar-actions"></div>
     </header>
 
-    <nav v-if="currentSection.items.length > 1" class="segments">
+    <nav v-if="!isChildPage && currentSection.items.length > 1" class="segments">
       <button
         v-for="item in currentSection.items"
         :key="item.key"
@@ -65,13 +54,6 @@ onMounted(async () => {
         <component :is="currentPage.component" :key="currentPage.key" />
       </KeepAlive>
     </main>
-
-    <footer class="statusbar">
-      <span class="status-item">
-        {{ info ? `v${info.version}` : $t("layout.initializing") }}
-      </span>
-      <span v-if="session.info" class="status-item status-host">{{ session.info.host }}</span>
-    </footer>
 
     <nav class="tabbar">
       <button
@@ -94,45 +76,48 @@ onMounted(async () => {
   flex-direction: column;
   height: 100%;
   background: var(--bg);
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .appbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   flex: none;
-  height: 52px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  height: calc(56px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 16px 0;
+  background: var(--brand);
 }
 
-.appbar-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.brand-mark {
+.appbar-back {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  flex: none;
-  border-radius: 7px;
-  background: var(--accent);
+  width: 40px;
+  height: 40px;
+  margin-left: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
   color: #ffffff;
-  font-weight: 700;
+}
+
+.appbar-back svg {
+  width: 22px;
+  height: 22px;
+}
+
+.appbar-back:active {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .title {
-  font-size: 16px;
-  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  color: #ffffff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -140,29 +125,11 @@ onMounted(async () => {
 
 .appbar-actions {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.user {
-  max-width: 96px;
-  font-size: 12px;
-  color: var(--text-soft);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.logout {
   flex: none;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--text-soft);
-  font-size: 12px;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding-left: 8px;
 }
 
 .segments {
@@ -191,9 +158,9 @@ onMounted(async () => {
 }
 
 .segment.active {
-  border-color: var(--accent);
+  border-color: var(--brand);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--brand);
   font-weight: 600;
 }
 
@@ -206,33 +173,11 @@ onMounted(async () => {
   background: var(--panel);
 }
 
-.statusbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-  height: 22px;
-  padding: 0 12px;
-  border-top: 1px solid var(--border);
-  background: var(--panel-alt);
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.status-item {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.status-host {
-  margin-left: auto;
-}
-
 .tabbar {
   display: flex;
   flex: none;
-  height: 54px;
+  height: calc(54px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   border-top: 1px solid var(--border);
   background: var(--panel);
 }
@@ -246,7 +191,7 @@ onMounted(async () => {
 }
 
 .tab.active {
-  color: var(--accent);
+  color: var(--brand);
   font-weight: 600;
 }
 </style>

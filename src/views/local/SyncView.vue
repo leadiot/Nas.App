@@ -3,6 +3,7 @@
  */
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import AppIcon from "@/components/AppIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
@@ -279,12 +280,7 @@ onBeforeUnmount(() => {
         <div class="tool-menu">
           <button type="button" class="icon-btn" :title="$t('files.table.export')"
             :aria-label="$t('files.table.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
-              stroke-linejoin="round" aria-hidden="true">
-              <path d="M8 2v8" />
-              <path d="M4.5 6.5 8 10l3.5-3.5" />
-              <path d="M3 13h10" />
-            </svg>
+            <AppIcon name="download" />
           </button>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
             <button type="button" class="menu-item" @click="pickExport('csv')">

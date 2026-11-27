@@ -63,6 +63,13 @@ export default {
   "menu.settings": "Settings",
   "menu.about": "About",
 
+  "mobile.nav.folders": "Sync Folders",
+  "mobile.nav.remote": "Remote Files",
+  "mobile.nav.mine": "Me",
+
+  "mine.title": "Account",
+  "mine.version": "Version",
+
   "layout.logout": "Sign out",
   "layout.offline": "Tauri runtime not connected",
   "layout.initializing": "Initializing...",

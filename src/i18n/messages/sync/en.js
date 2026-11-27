@@ -106,6 +106,8 @@ export default {
   "sync.folders.validation.deletePolicy": "Please select a deletion policy",
   "sync.folders.validation.conflictPolicy": "Please select a conflict policy",
   "sync.folders.validation.includeType": "Please select included file types",
+  "sync.folders.detail": "Details",
+  "sync.folders.runningLocked": "Sync is running. Pause it in the list before saving or deleting.",
 
   "sync.tasks.description": "Manage sync tasks between local and remote folders.",
   "sync.tasks.summary": "{count} sync folders, refreshed every 5 seconds",
@@ -129,6 +131,7 @@ export default {
   "sync.logs.description": "Review events and errors recorded during sync.",
   "sync.logs.clear": "Clean up",
   "sync.logs.folder": "Sync folder",
+  "sync.logs.folderFilter": "Showing logs for \"{name}\"",
   "sync.logs.syncOperation": "Sync action",
   "sync.logs.keyword": "Query",
   "sync.logs.keywordPlaceholder": "Enter a file name",

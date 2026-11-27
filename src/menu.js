@@ -16,6 +16,7 @@ import AboutView from "@/views/about/AboutView.vue";
 import GtdView from "@/views/addons/GtdView.vue";
 import NotesView from "@/views/addons/NotesView.vue";
 import TextpadView from "@/views/addons/TextpadView.vue";
+import MineView from "@/views/MineView.vue";
 
 export const menuGroups = [
   {
@@ -64,6 +65,13 @@ export const menuGroups = [
 
 export const defaultMenu = menuGroups[0].items[0];
 
+// 只用于移动端“我的”的页面，不进桌面侧边菜单
+export const mobileMenuItems = [
+  { key: "mine", titleKey: "mine.title", component: MineView },
+];
+
 export function findMenu(key) {
-  return menuGroups.flatMap((group) => group.items).find((item) => item.key === key);
+  return [...menuGroups.flatMap((group) => group.items), ...mobileMenuItems].find(
+    (item) => item.key === key,
+  );
 }

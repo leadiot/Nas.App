@@ -63,6 +63,13 @@ export default {
   "menu.settings": "設定",
   "menu.about": "關於",
 
+  "mobile.nav.folders": "同步目錄",
+  "mobile.nav.remote": "遠端檔案",
+  "mobile.nav.mine": "我的",
+
+  "mine.title": "帳戶",
+  "mine.version": "版本",
+
   "layout.logout": "登出",
   "layout.offline": "未連線 Tauri 執行環境",
   "layout.initializing": "初始化中...",

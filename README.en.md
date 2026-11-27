@@ -76,6 +76,8 @@ The script compiles the Rust library into `jniLibs`, runs Gradle, then `adb reve
 
 This needs the Android SDK, NDK, a JDK, and the `aarch64-linux-android` / `x86_64-linux-android` Rust targets. `tauri.settings.gradle`, `app/tauri.properties` and `app/tauri.build.gradle.kts` are generated and gitignored; run `npm run tauri android init` once after a fresh clone.
 
+On first launch the app opens the system settings page and asks for "All files access" (Android 11+; storage read/write on older versions). Syncing and the local folder picker require this permission.
+
 Debugging:
 
 - **WebView / frontend**: debug builds enable WebView remote debugging — open `chrome://inspect/#devices` (or `edge://inspect`) on the desktop and inspect the `com.nas.app` WebView. Frontend changes hot-reload through Vite.
