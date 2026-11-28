@@ -154,6 +154,10 @@ export function localList(path = "") {
   return invoke("local_list", { path });
 }
 
+export function localDelete(path) {
+  return invoke("local_delete", { path });
+}
+
 export function syncStatus(page = 1, limit = 0) {
   return invoke("sync_status", { page, limit });
 }

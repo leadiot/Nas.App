@@ -2,24 +2,22 @@
  * 移动版「同步文件」：布局参照 Nas.Android 的 ResLocalActivity ——
  * 浏览某个同步目录（activeFolder.localPath）下的本地文件，目录栈下钻、
  * 全屏原生列表（圆形图标 + 名称 + 描述 + 右箭头）、文件项左滑露出「详情」、
- * 底部固定「返回上层」大按钮。与桌面版 views/desktop/local/SyncView.vue
+ * 底部固定「返回上层」大按钮。点击文件按类型压栈打开 views/mobile/viewer 下的独立查看器，
+ * 列表页由 KeepAlive 保留目录层级。与桌面版 views/desktop/local/SyncView.vue
  * （同步任务列表）拆分独立；提示统一走全局 Toast。
  -->
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
-import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
-import ImagePlayerView from "@/views/desktop/viewer/ImagePlayerView.vue";
-import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
-import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
 import { localList } from "@/api";
 import { showToast, usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
-import { goBack } from "@/mobileNav";
+import { goBack, setMobileTitle } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { errorText, formatShortTime, formatSize, formatTime } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
 import { activeFolder } from "@/views/common/folderFiles";
+import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 
 // 仅文件项可左滑，露出一个「详情」按钮（对齐 ResLocalFileAdapter：目录项不参与滑动）
 const SWIPE_WIDTH = 88;
@@ -34,7 +32,6 @@ const error = ref("");
 usePageToast({ error });
 
 const active = ref(false); // 控制顶栏 Teleport 的刷新按钮
-const viewer = ref(null); // { kind, path, name }
 const detail = ref(null); // 左滑「详情」弹窗的条目
 
 const openRowId = ref(null);
@@ -178,10 +175,7 @@ function goUp() {
   }
 }
 
-function closeViewer() {
-  viewer.value = null;
-}
-
+// 预览改为压栈打开独立页面（对齐原生启动独立 Activity），列表页由 KeepAlive 保留状态
 function openPreview(entry) {
   const kind = mediaKind(entry.name);
   if (!kind) {
@@ -189,8 +183,16 @@ function openPreview(entry) {
     return;
   }
 
-  // 各查看器均支持本地路径：图片/音视频内部 convertFileSrc，文本内部 textRead
-  viewer.value = { kind, path: entry.path, name: entry.name };
+  // 原生图片/音频播放器会重建同目录同类列表并按当前文件定位索引，这里对齐该行为
+  const entries = ["image", "audio"].includes(kind)
+    ? current.value.entries
+        .filter((item) => !item.isDir && mediaKind(item.name) === kind)
+        .map((item) => ({ path: item.path, name: item.name }))
+    : [];
+  openFilePreview({ kind, path: entry.path, name: entry.name }, entries);
+  // 查看器页顶栏显示文件名，返回/切页时由导航统一清空
+  setMobileTitle(entry.name);
+  goTo(VIEWER_PAGE_KEYS[kind]);
 }
 
 function onRowClick(entry) {
@@ -246,7 +248,6 @@ function applyFolder() {
   }
 
   appliedToken = activeFolder.token;
-  viewer.value = null;
   detail.value = null;
   openRowId.value = null;
   resetSwipe();
@@ -277,7 +278,6 @@ onActivated(() => {
 
 onDeactivated(() => {
   active.value = false;
-  viewer.value = null;
 });
 
 onBeforeUnmount(() => {
@@ -384,36 +384,6 @@ onBeforeUnmount(() => {
         <AppIcon name="arrow-up" />
         <span>{{ $t("files.remote.goUp") }}</span>
       </button>
-    </div>
-
-    <!-- 点击文件用内置查看器预览本地文件 -->
-    <div v-if="viewer" class="ms-viewer" @click.self="closeViewer">
-      <div class="ms-viewer-head">
-        <span class="ms-viewer-name" :title="viewer.name">{{ viewer.name }}</span>
-        <button
-          type="button"
-          class="ms-viewer-close"
-          :aria-label="$t('common.close')"
-          @click="closeViewer"
-        >
-          <AppIcon name="close" />
-        </button>
-      </div>
-      <div class="ms-viewer-body">
-        <ImagePlayerView v-if="viewer.kind === 'image'" :images="[viewer.path]" />
-        <TextViewerView
-          v-else-if="viewer.kind === 'text'"
-          :key="viewer.path"
-          :src="viewer.path"
-          :name="viewer.name"
-        />
-        <AudioPlayerView
-          v-else-if="viewer.kind === 'audio'"
-          :src="viewer.path"
-          :name="viewer.name"
-        />
-        <VideoPlayerView v-else :src="viewer.path" :name="viewer.name" />
-      </div>
     </div>
 
     <!-- 左滑「详情」：只读展示文件属性（原生另一项「删除」涉及物理删除，本工程暂不提供） -->
@@ -740,64 +710,5 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--text);
   word-break: break-all;
-}
-
-/* 全屏文件预览层，沿用远端空间页的查看器容器 */
-.ms-viewer {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  padding: var(--inset-top) 0 var(--inset-bottom);
-  background: #171a20;
-}
-
-.ms-viewer-head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 8px 4px 16px;
-}
-
-.ms-viewer-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: #ffffff;
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ms-viewer-close {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #ffffff;
-}
-
-.ms-viewer-close:active {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.ms-viewer-close svg {
-  width: 20px;
-  height: 20px;
-}
-
-.ms-viewer-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  padding: 0 8px 8px;
 }
 </style>

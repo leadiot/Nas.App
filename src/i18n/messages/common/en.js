@@ -53,6 +53,7 @@ export default {
   "menu.folders": "Folder Settings",
   "menu.sync": "Sync Tasks",
   "menu.syncFiles": "Sync Files",
+  "menu.filePreview": "File Preview",
   "menu.logs": "Sync Logs",
   "menu.notes": "Notes",
   "menu.textpad": "Text Editor",

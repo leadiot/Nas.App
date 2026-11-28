@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from "vue";
+import { computed, onBeforeUnmount, onMounted } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import ToastHost from "@/components/ToastHost.vue";
 import {
@@ -11,12 +11,16 @@ import {
   selectPage,
   selectSection,
 } from "@/mobileNav";
+import { t } from "@/i18n";
+import { VIEWER_KEYS } from "@/views/common/filePreview";
 
 // 二级页（如从“详情”进入的同步日志）显示页面自己的标题并隐藏分段栏
 const isChildPage = computed(() => Boolean(mobileNav.backKey));
 const titleKey = computed(() =>
   isChildPage.value ? currentPage.value.titleKey : currentSection.value.titleKey,
 );
+// 预览页等二级页可设动态标题（文件名），优先级高于静态 i18n 标题
+const titleText = computed(() => mobileNav.titleOverride || t(titleKey.value));
 
 // 需要满宽贴边的列表页：同步目录、同步任务/日志与远端各页去掉四周边衬，
 // 白色数据区直接贴边（对齐 Nas.Android 的全屏 RecyclerView 列表）
@@ -29,13 +33,31 @@ const FLUSH_PAGES = new Set([
   "public",
   "secret",
   "trash",
+  ...VIEWER_KEYS,
 ]);
 const flushView = computed(() => FLUSH_PAGES.has(currentPage.value.key));
+
+// 四类查看器页独占全屏（无分段栏与底部标签），对齐原生全屏预览 Activity
+const immersive = computed(() => VIEWER_KEYS.has(currentPage.value.key));
+
+// 分发壳移除后，由布局统一处理沉浸式查看器页的 Esc 返回；
+// 视频播放器全屏时由其自身优先处理（body 上标记），避免同时退出页面。
+function onKeydown(event) {
+  if (event.defaultPrevented || document.body.dataset.viewerFullscreen === "1") {
+    return;
+  }
+  if (event.key === "Escape" && immersive.value && isChildPage.value) {
+    goBack();
+  }
+}
+
+onMounted(() => window.addEventListener("keydown", onKeydown));
+onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 </script>
 
 <template>
   <div class="shell mobile">
-    <header class="appbar">
+    <header v-if="!immersive" class="appbar">
       <button
         v-if="isChildPage"
         type="button"
@@ -45,11 +67,11 @@ const flushView = computed(() => FLUSH_PAGES.has(currentPage.value.key));
       >
         <AppIcon name="arrow-back" />
       </button>
-      <h1 class="title">{{ $t(titleKey) }}</h1>
+      <h1 class="title">{{ titleText }}</h1>
       <div id="mobile-appbar-actions" class="appbar-actions"></div>
     </header>
 
-    <nav v-if="!isChildPage && currentSection.items.length > 1" class="segments">
+    <nav v-if="!isChildPage && !immersive && currentSection.items.length > 1" class="segments">
       <button
         v-for="item in currentSection.items"
         :key="item.key"
@@ -62,13 +84,13 @@ const flushView = computed(() => FLUSH_PAGES.has(currentPage.value.key));
       </button>
     </nav>
 
-    <main class="view" :class="{ flush: flushView }">
+    <main class="view" :class="{ flush: flushView, immersive }">
       <KeepAlive>
         <component :is="currentPage.component" :key="currentPage.key" />
       </KeepAlive>
     </main>
 
-    <nav class="tabbar">
+    <nav v-if="!immersive" class="tabbar">
       <button
         v-for="section in mobileSections"
         :key="section.key"
@@ -193,6 +215,12 @@ const flushView = computed(() => FLUSH_PAGES.has(currentPage.value.key));
 .view.flush {
   padding: 0;
   background: var(--bg);
+}
+
+/* 预览页：深色铺满可用区，隐藏滚动条，内容由查看器自行管理 */
+.view.immersive {
+  overflow: hidden;
+  background: #171a20;
 }
 
 .tabbar {

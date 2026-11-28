@@ -53,6 +53,7 @@ export default {
   "menu.folders": "目录管理",
   "menu.sync": "同步任务",
   "menu.syncFiles": "同步文件",
+  "menu.filePreview": "文件预览",
   "menu.logs": "同步日志",
   "menu.notes": "笔记",
   "menu.textpad": "文本编辑器",

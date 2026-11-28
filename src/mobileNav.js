@@ -5,14 +5,16 @@ import SecretMobileView from "@/views/mobile/remote/SecretMobileView.vue";
 import TrashMobileView from "@/views/mobile/remote/TrashMobileView.vue";
 import SyncMobileView from "@/views/mobile/local/SyncMobileView.vue";
 import LogsMobileView from "@/views/mobile/local/LogsMobileView.vue";
+import { VIEWER_KEYS } from "@/views/common/filePreview";
 import { findMenu } from "@/menu";
 
 /**
  * 移动端导航：底部固定 4 个入口，入口内页面用顶部分段切换。
  *
  * “同步目录”只保留列表：「同步文件」由点击列表项压栈打开，用于浏览该目录的本地文件，
- * 「同步日志」从“详情”压栈打开，两者都不占分段，作为二级页显示页面标题与返回按钮
- * （对齐原生 ResLocalActivity / LogFileActivity）。
+ * 「同步日志」从“详情”压栈打开，图片/文本/音频/视频各自作为独立查看器二级页压栈打开，
+ * 都不占分段，作为二级页显示页面标题与返回按钮（对齐原生 ResLocalActivity /
+ * LogFileActivity / 各类预览 Activity，返回后列表页仍保留目录层级）。
  * “远端文件”同理只保留入口列表，设备 / 公共 / 私密 / 回收站作为二级页打开。
  *
  * 分区与桌面菜单分组不同（“工具 / 系统”在移动端合并为“我的”），因此单独声明，
@@ -29,7 +31,8 @@ const SECTION_DEFS = [
     titleKey: "mobile.nav.folders",
     icon: "nav-folders",
     pages: ["folders"],
-    extras: ["sync", "logs"],
+    // 同步文件点开后按类型压入独立查看器页，返回回到文件列表（对齐原生 Activity 返回栈）
+    extras: ["sync", "logs", ...VIEWER_KEYS],
   },
   {
     key: "remote",
@@ -102,6 +105,8 @@ const state = reactive({
   sectionKey: "",
   pageKey: "",
   backKey: "",
+  // 预览页等二级页的动态标题（文件名），为空时用页面的 titleKey
+  titleOverride: "",
 });
 
 export const mobileNav = state;
@@ -125,11 +130,13 @@ export function selectSection(section) {
   state.sectionKey = section.key;
   state.pageKey = section.items[0].key;
   state.backKey = "";
+  state.titleOverride = "";
 }
 
 export function selectPage(key) {
   state.pageKey = key;
   state.backKey = "";
+  state.titleOverride = "";
 }
 
 /** 从二级页返回入口页。 */
@@ -140,7 +147,13 @@ export function goBack() {
 
   state.pageKey = state.backKey;
   state.backKey = "";
+  state.titleOverride = "";
   return true;
+}
+
+/** 二级页设置顶栏动态标题（如预览文件名），返回/切页时由导航统一清空。 */
+export function setMobileTitle(text) {
+  state.titleOverride = text || "";
 }
 
 /** 跨分区打开页面；Key 不存在时返回 false，便于调用方回退。二级页会记录返回目标。 */

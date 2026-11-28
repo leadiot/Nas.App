@@ -19,6 +19,13 @@ pub fn local_list(path: String) -> AppResult<LocalList> {
     local_fs::list(&path)
 }
 
+/// 删除指定的本机文件（仅文件，不递归删除目录）。
+#[tauri::command]
+pub fn local_delete(path: String) -> AppResult<()> {
+    std::fs::remove_file(path)?;
+    Ok(())
+}
+
 // =================== Text Editor ===================
 
 /// 读取本机文本文件。

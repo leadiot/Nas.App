@@ -18,6 +18,10 @@ import GtdView from "@/views/addons/GtdView.vue";
 import NotesView from "@/views/addons/NotesView.vue";
 import TextpadView from "@/views/addons/TextpadView.vue";
 import ProfilesView from "@/views/mobile/profiles/ProfilesView.vue";
+import ImageViewer from "@/views/mobile/viewer/ImageViewer.vue";
+import TextViewer from "@/views/mobile/viewer/TextViewer.vue";
+import AudioViewer from "@/views/mobile/viewer/AudioViewer.vue";
+import VideoPlayer from "@/views/mobile/viewer/VideoPlayer.vue";
 
 export const menuGroups = [
   {
@@ -70,6 +74,11 @@ export const defaultMenu = menuGroups[0].items[0];
 export const mobileMenuItems = [
   { key: "remote", titleKey: "mobile.nav.remote", component: RemoteMobileView },
   { key: "mine", titleKey: "mine.title", component: ProfilesView },
+  // 同步文件点开后的四类独立查看器，仅作为二级页压栈，不进底部导航
+  { key: "imageViewer", titleKey: "menu.filePreview", component: ImageViewer },
+  { key: "textViewer", titleKey: "menu.filePreview", component: TextViewer },
+  { key: "audioViewer", titleKey: "menu.filePreview", component: AudioViewer },
+  { key: "videoPlayer", titleKey: "menu.filePreview", component: VideoPlayer },
 ];
 
 export function findMenu(key) {

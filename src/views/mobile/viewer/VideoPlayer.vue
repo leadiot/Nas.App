@@ -1,0 +1,551 @@
+<!--
+ * 移动端视频播放器：对齐 Nas.Android VideoPlayerActivity 的交互——
+ * 单文件播放、播放/暂停遮罩、自定义进度条、时长显示、全屏切换；
+ * 单击播放/暂停、全屏下双击切换控件、长按左侧快退/右侧快进、返回先退全屏。
+ * 另外补上原生缺失的屏幕常亮（Wake Lock），播放时保持屏幕点亮。
+-->
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import AppIcon from "@/components/AppIcon.vue";
+import { showToast } from "@/composables/useToast";
+import { t } from "@/i18n";
+import { goBack } from "@/mobileNav";
+import { goTo } from "@/navigate";
+import { previewFile } from "@/views/common/filePreview";
+
+const pageEl = ref(null);
+const videoEl = ref(null);
+const playing = ref(false);
+const currentTime = ref(0);
+const duration = ref(0);
+const seekValue = ref(0);
+const seeking = ref(false);
+const fullscreen = ref(false);
+const controlsVisible = ref(true);
+const hint = ref("");
+
+const src = computed(() => {
+  const path = previewFile.path;
+  if (!path) {
+    return "";
+  }
+  if (/^(https?:|data:|blob:|file:)/i.test(path)) {
+    return path;
+  }
+  if (typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window)) {
+    return path;
+  }
+  try {
+    return convertFileSrc(path);
+  } catch {
+    return path;
+  }
+});
+
+function formatTime(seconds) {
+  const n = Math.max(0, Math.floor(Number(seconds) || 0));
+  return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+}
+
+async function playVideo() {
+  if (!videoEl.value || !src.value) {
+    return;
+  }
+  try {
+    await videoEl.value.play();
+  } catch {
+    showToast(t("videoPlayer.error"));
+  }
+}
+
+function togglePlay() {
+  if (!videoEl.value) {
+    return;
+  }
+  if (videoEl.value.paused) {
+    playVideo();
+  } else {
+    videoEl.value.pause();
+  }
+  showControls();
+}
+
+function onLoadedMetadata() {
+  const value = videoEl.value?.duration;
+  duration.value = Number.isFinite(value) ? value : 0;
+}
+
+function onTimeUpdate() {
+  if (seeking.value || !videoEl.value) {
+    return;
+  }
+  currentTime.value = videoEl.value.currentTime;
+  seekValue.value = currentTime.value;
+}
+
+function onSeekInput() {
+  seeking.value = true;
+  currentTime.value = seekValue.value;
+}
+
+function onSeekChange() {
+  seeking.value = false;
+  if (videoEl.value && duration.value) {
+    videoEl.value.currentTime = seekValue.value;
+  }
+}
+
+// —— 播放时屏幕常亮（原生没有，WebView 侧补强）——
+let wakeLock = null;
+
+async function requestWakeLock() {
+  try {
+    if (navigator.wakeLock && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+    }
+  } catch {
+    // 不支持时静默降级
+  }
+}
+
+async function releaseWakeLock() {
+  try {
+    await wakeLock?.release();
+  } catch {
+    // 释放失败无需提示
+  }
+  wakeLock = null;
+}
+
+// —— 控件显隐 ——
+let hideTimer = null;
+
+function showControls() {
+  controlsVisible.value = true;
+  scheduleHideControls();
+}
+
+function scheduleHideControls() {
+  if (hideTimer) {
+    clearTimeout(hideTimer);
+    hideTimer = null;
+  }
+  // 与原生一致：全屏播放 3 秒后自动隐藏控件，暂停时立即显示
+  if (!fullscreen.value || !playing.value) {
+    return;
+  }
+  hideTimer = setTimeout(() => {
+    if (fullscreen.value && playing.value) {
+      controlsVisible.value = false;
+    }
+    hideTimer = null;
+  }, 3000);
+}
+
+// —— 全屏 ——
+let nativeFullscreen = false;
+
+async function enterFullscreen() {
+  try {
+    await pageEl.value?.requestFullscreen?.();
+    nativeFullscreen = document.fullscreenElement === pageEl.value;
+  } catch {
+    nativeFullscreen = false;
+  }
+  fullscreen.value = true;
+  document.body.dataset.viewerFullscreen = "1";
+  showControls();
+}
+
+async function exitFullscreen() {
+  try {
+    if (nativeFullscreen && document.fullscreenElement) {
+      await document.exitFullscreen();
+    }
+  } catch {
+    // 已经退出时忽略
+  }
+  nativeFullscreen = false;
+  fullscreen.value = false;
+  delete document.body.dataset.viewerFullscreen;
+  controlsVisible.value = true;
+}
+
+function toggleFullscreen() {
+  if (fullscreen.value) {
+    exitFullscreen();
+  } else {
+    enterFullscreen();
+  }
+}
+
+function onFullscreenChange() {
+  if (nativeFullscreen && !document.fullscreenElement && fullscreen.value) {
+    nativeFullscreen = false;
+    fullscreen.value = false;
+    delete document.body.dataset.viewerFullscreen;
+    controlsVisible.value = true;
+  }
+}
+
+// —— 手势：单击播放/暂停、全屏双击切换控件、长按左右快退/快进 ——
+let tapTimer = null;
+let lastTap = 0;
+let holdTimer = null;
+let holdInterval = null;
+let holding = false;
+
+function clearHold() {
+  if (holdTimer) {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+  }
+  if (holdInterval) {
+    clearInterval(holdInterval);
+    holdInterval = null;
+  }
+}
+
+function onTouchStart(event) {
+  if (event.touches.length !== 1 || !videoEl.value) {
+    return;
+  }
+  const side = event.touches[0].clientX < window.innerWidth / 2 ? -1 : 1;
+  holding = false;
+  holdTimer = setTimeout(() => {
+    holding = true;
+    hint.value = side < 0 ? t("videoPlayer.seekBack") : t("videoPlayer.seekForward");
+    const jump = () => {
+      if (!videoEl.value) {
+        return;
+      }
+      const max = duration.value || videoEl.value.duration || 0;
+      const next = videoEl.value.currentTime + side * 3;
+      videoEl.value.currentTime = max ? Math.max(0, Math.min(max, next)) : Math.max(0, next);
+    };
+    jump();
+    holdInterval = setInterval(jump, 180);
+  }, 450);
+}
+
+function onTouchMove() {
+  clearHold();
+}
+
+function onTouchEnd() {
+  clearHold();
+  hint.value = "";
+  if (holding) {
+    holding = false;
+    return;
+  }
+
+  const now = Date.now();
+  if (now - lastTap < 300) {
+    if (tapTimer) {
+      clearTimeout(tapTimer);
+      tapTimer = null;
+    }
+    lastTap = 0;
+    // 原生：全屏下双击仅切换控件显隐，非全屏仍按播放/暂停处理
+    if (fullscreen.value) {
+      controlsVisible.value = !controlsVisible.value;
+      scheduleHideControls();
+    } else {
+      togglePlay();
+    }
+    return;
+  }
+  lastTap = now;
+  tapTimer = setTimeout(() => {
+    togglePlay();
+    lastTap = 0;
+    tapTimer = null;
+  }, 300);
+}
+
+function onKeydown(event) {
+  if (event.key === "Escape" && fullscreen.value) {
+    // 优先退全屏，返回列表由布局层处理；阻止冒泡避免同时退出页面
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    exitFullscreen();
+  }
+}
+
+function close() {
+  if (fullscreen.value) {
+    exitFullscreen();
+    return;
+  }
+  if (!goBack()) {
+    goTo("sync");
+  }
+}
+
+watch(src, () => {
+  currentTime.value = 0;
+  duration.value = 0;
+  seekValue.value = 0;
+  seeking.value = false;
+  videoEl.value?.load();
+});
+
+watch(() => previewFile.token, () => {
+  if (fullscreen.value) {
+    exitFullscreen();
+  }
+  controlsVisible.value = true;
+});
+
+onMounted(() => {
+  window.addEventListener("keydown", onKeydown);
+  document.addEventListener("fullscreenchange", onFullscreenChange);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKeydown);
+  document.removeEventListener("fullscreenchange", onFullscreenChange);
+  if (tapTimer) {
+    clearTimeout(tapTimer);
+  }
+  if (hideTimer) {
+    clearTimeout(hideTimer);
+  }
+  clearHold();
+  delete document.body.dataset.viewerFullscreen;
+  releaseWakeLock();
+});
+</script>
+
+<template>
+  <div ref="pageEl" class="video-page" :class="{ fullscreen }">
+    <video
+      ref="videoEl"
+      class="video"
+      :src="src"
+      playsinline
+      preload="metadata"
+      @loadedmetadata="onLoadedMetadata"
+      @timeupdate="onTimeUpdate"
+      @play="playing = true; requestWakeLock(); showControls()"
+      @pause="playing = false; releaseWakeLock(); showControls()"
+      @ended="playing = false; controlsVisible = true"
+      @error="showToast($t('videoPlayer.error'))"
+      @touchstart="onTouchStart"
+      @touchmove="onTouchMove"
+      @touchend="onTouchEnd"
+      @touchcancel="onTouchEnd"
+    />
+
+    <div v-if="!src" class="empty">{{ $t("files.preview.noFile") }}</div>
+
+    <div class="top-bar" :class="{ hidden: fullscreen && !controlsVisible }">
+      <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
+        <AppIcon name="arrow-back" />
+      </button>
+      <span class="top-title" :title="previewFile.name">{{ previewFile.name }}</span>
+    </div>
+
+    <button
+      v-if="!playing && src"
+      type="button"
+      class="play-overlay"
+      :aria-label="$t('videoPlayer.play')"
+      @click="togglePlay"
+    >
+      <AppIcon name="play" />
+    </button>
+
+    <div v-if="hint" class="hint">{{ hint }}</div>
+
+    <div class="controls-bar" :class="{ hidden: fullscreen && !controlsVisible }">
+      <span class="seek-time">{{ formatTime(currentTime) }}</span>
+      <input
+        v-model.number="seekValue"
+        class="seek"
+        type="range"
+        min="0"
+        :max="duration || 0"
+        step="1"
+        :disabled="!duration"
+        :aria-label="$t('videoPlayer.play')"
+        @input="onSeekInput"
+        @change="onSeekChange"
+      />
+      <span class="seek-time">{{ formatTime(duration) }}</span>
+      <button
+        type="button"
+        class="bar-btn"
+        :aria-label="playing ? $t('videoPlayer.pause') : $t('videoPlayer.play')"
+        @click="togglePlay"
+      >
+        <AppIcon :name="playing ? 'pause' : 'play'" />
+      </button>
+      <button
+        type="button"
+        class="bar-btn"
+        :aria-label="fullscreen ? $t('videoPlayer.exitFullscreen') : $t('videoPlayer.fullscreen')"
+        @click="toggleFullscreen"
+      >
+        <AppIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.video-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000000;
+}
+
+.video-page.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+
+.video {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  background: #000000;
+  object-fit: contain;
+  touch-action: pan-y;
+}
+
+.empty {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  color: #b9c0cc;
+  font-size: 14px;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+.top-bar,
+.controls-bar {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  transition: opacity 0.2s ease;
+}
+
+.top-bar {
+  top: 0;
+  gap: 4px;
+  padding: calc(var(--inset-top) + 4px) 8px 16px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0));
+}
+
+.top-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.controls-bar {
+  bottom: 0;
+  gap: 4px;
+  padding: 16px 8px calc(var(--inset-bottom) + 8px);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.68), rgba(0, 0, 0, 0));
+}
+
+.top-bar.hidden,
+.controls-bar.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bar-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #ffffff;
+}
+
+.bar-btn:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.bar-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
+.seek {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  accent-color: #ffffff;
+}
+
+.seek-time {
+  flex: none;
+  min-width: 38px;
+  color: #ffffff;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  text-align: center;
+}
+
+.play-overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.42);
+  color: #ffffff;
+  transform: translate(-50%, -50%);
+}
+
+.play-overlay svg {
+  width: 36px;
+  height: 36px;
+}
+
+.hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 4;
+  padding: 10px 18px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #ffffff;
+  font-size: 14px;
+  transform: translate(-50%, -50%);
+}
+</style>

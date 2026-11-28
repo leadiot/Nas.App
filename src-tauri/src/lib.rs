@@ -183,6 +183,7 @@ pub fn run() {
             commands::local_roots,
             commands::local_home,
             commands::local_list,
+            commands::local_delete,
             commands::sync_status,
             commands::sync_start,
             commands::sync_stop,
