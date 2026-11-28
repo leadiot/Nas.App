@@ -161,6 +161,7 @@ pub fn run() {
             commands::folder_config_list,
             commands::folder_config_sync,
             commands::remote_list,
+            commands::doc_list,
             commands::remote_create_folder,
             commands::remote_rename,
             commands::remote_delete,

@@ -7,7 +7,7 @@ import { computed } from "vue";
 import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
 import { previewFile } from "@/views/common/filePreview";
 
-const hasFile = computed(() => Boolean(previewFile.path));
+const hasFile = computed(() => Boolean(previewFile.path || previewFile.content));
 </script>
 
 <template>
@@ -15,7 +15,8 @@ const hasFile = computed(() => Boolean(previewFile.path));
     <TextViewerView
       v-if="hasFile"
       :key="previewFile.token"
-      :src="previewFile.path"
+      :src="previewFile.content ? '' : previewFile.path"
+      :text="previewFile.content"
       :name="previewFile.name"
     />
     <p v-else class="viewer-empty">{{ $t("files.preview.noFile") }}</p>

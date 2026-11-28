@@ -20,8 +20,14 @@ import TextpadView from "@/views/addons/TextpadView.vue";
 import ProfilesView from "@/views/mobile/profiles/ProfilesView.vue";
 import ImageViewer from "@/views/mobile/viewer/ImageViewer.vue";
 import TextViewer from "@/views/mobile/viewer/TextViewer.vue";
-import AudioViewer from "@/views/mobile/viewer/AudioViewer.vue";
+import AudioPlayer from "@/views/mobile/viewer/AudioPlayer.vue";
 import VideoPlayer from "@/views/mobile/viewer/VideoPlayer.vue";
+import DocText from "@/views/mobile/doc/text/DocText.vue";
+import DocImage from "@/views/mobile/doc/image/DocImage.vue";
+import DocAudio from "@/views/mobile/doc/audio/DocAudio.vue";
+import DocVideo from "@/views/mobile/doc/video/DocVideo.vue";
+import DocOffice from "@/views/mobile/doc/office/DocOffice.vue";
+import DocArchive from "@/views/mobile/doc/archive/DocArchive.vue";
 
 export const menuGroups = [
   {
@@ -77,8 +83,15 @@ export const mobileMenuItems = [
   // 同步文件点开后的四类独立查看器，仅作为二级页压栈，不进底部导航
   { key: "imageViewer", titleKey: "menu.filePreview", component: ImageViewer },
   { key: "textViewer", titleKey: "menu.filePreview", component: TextViewer },
-  { key: "audioViewer", titleKey: "menu.filePreview", component: AudioViewer },
+  { key: "audioPlayer", titleKey: "menu.filePreview", component: AudioPlayer },
   { key: "videoPlayer", titleKey: "menu.filePreview", component: VideoPlayer },
+  // 文档库六类：对应 Nas.Android views/doc 下的六个 Activity，仅移动端使用
+  { key: "docText", titleKey: "doc.text", component: DocText },
+  { key: "docImage", titleKey: "doc.image", component: DocImage },
+  { key: "docAudio", titleKey: "doc.audio", component: DocAudio },
+  { key: "docVideo", titleKey: "doc.video", component: DocVideo },
+  { key: "docOffice", titleKey: "doc.office", component: DocOffice },
+  { key: "docArchive", titleKey: "doc.archive", component: DocArchive },
 ];
 
 export function findMenu(key) {

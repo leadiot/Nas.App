@@ -23,6 +23,10 @@ export const FREQUENCY_UNIT = { SECOND: 1, MINUTE: 2, HOUR: 3, DAY: 4 };
 
 export const FILE_KIND = {
   NONE: 0,
+  DIR: 10,
+  TEXT: 30,
+  LOGS: 31,
+  CODE: 32,
   IMAGE: 41,
   AUDIO: 42,
   VIDEO: 43,

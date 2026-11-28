@@ -72,6 +72,30 @@ pub async fn remote_list(
     .await
 }
 
+/// 按文件类型分页浏览文档库（文本/图片/音频/视频/办公/归档）。
+#[tauri::command]
+pub async fn doc_list(
+    state: tauri::State<'_, AppState>,
+    kind: i64,
+    dir_id: String,
+    page: u32,
+    limit: u32,
+    key: Option<String>,
+) -> AppResult<api::PageResult<api::FileEntry>> {
+    let info = require_terminal(state.inner())?;
+
+    api::list_doc_files(
+        &state.http,
+        &info,
+        kind,
+        dir_id.trim(),
+        page.max(1),
+        limit.clamp(1, 200),
+        key.as_deref().unwrap_or_default(),
+    )
+    .await
+}
+
 /// 新建远端文件夹。
 #[tauri::command]
 pub async fn remote_create_folder(

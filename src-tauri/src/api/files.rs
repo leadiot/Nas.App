@@ -91,6 +91,35 @@ pub async fn list_files(
     get_query(http, &url, &query, info).await
 }
 
+/// 按文件类型分页浏览文档库（对应服务端 opt=2），用于文本/图片/音频/视频等分类入口。
+/// Android 端 NasSearchFileRequest.OPT_BY_KIND 即该模式；kind 为 FileKind 常量（30 文本、41 图、42 音、43 视、50 办公、60 归档）。
+pub async fn list_doc_files(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    kind: i64,
+    dir_id: &str,
+    page: u32,
+    limit: u32,
+    key: &str,
+) -> AppResult<PageResult<FileEntry>> {
+    let url = api_url(&info.host, "/NasResFile/Pages");
+    let dir_id = dir_id.trim();
+    let mut query = vec![
+        ("opt", "2".to_string()),
+        ("kind", kind.to_string()),
+        ("dir_id", if dir_id.is_empty() { "0" } else { dir_id }.to_string()),
+        ("page", page.to_string()),
+        ("limit", limit.to_string()),
+    ];
+
+    let key = key.trim();
+    if !key.is_empty() {
+        query.push(("key", key.to_string()));
+    }
+
+    get_query(http, &url, &query, info).await
+}
+
 /// 新建目录，服务端只允许创建目录。
 pub async fn create_folder(
     http: &reqwest::Client,

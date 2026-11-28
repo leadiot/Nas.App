@@ -8,7 +8,7 @@ import { reactive } from "vue";
 export const VIEWER_PAGE_KEYS = Object.freeze({
   image: "imageViewer",
   text: "textViewer",
-  audio: "audioViewer",
+  audio: "audioPlayer",
   video: "videoPlayer",
 });
 
@@ -18,6 +18,8 @@ export const previewFile = reactive({
   kind: "",
   path: "",
   name: "",
+  // 远端文本用 Rust 代理取回内容，直接交给文本查看器，避免 WebView 直连的鉴权问题
+  content: "",
   // 图片/音频共用：当前目录下同类文件列表与点击项索引（对齐原生按 resId 反查位置）
   entries: [],
   index: 0,
@@ -28,6 +30,7 @@ export function openFilePreview(file, entries = []) {
   previewFile.kind = file?.kind ?? "";
   previewFile.path = file?.path ?? "";
   previewFile.name = file?.name ?? "";
+  previewFile.content = file?.content ?? "";
   previewFile.entries = Array.isArray(entries) ? entries.map((item) => ({ ...item })) : [];
   previewFile.index = Math.max(
     0,

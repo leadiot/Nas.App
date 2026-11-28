@@ -68,7 +68,19 @@ export default {
 
   "mobile.nav.folders": "Sync Folders",
   "mobile.nav.remote": "Remote Files",
+  "mobile.nav.doc": "Documents",
   "mobile.nav.mine": "Me",
+
+  "doc.text": "Text",
+  "doc.image": "Images",
+  "doc.audio": "Audio",
+  "doc.video": "Video",
+  "doc.office": "Office",
+  "doc.archive": "Archive",
+  "doc.unsupported": "Unsupported document type!",
+  "doc.openFailed": "Failed to open the document",
+  "common.clear": "Clear",
+  "common.folder": "Folder",
 
   "mine.title": "Account",
   "mine.version": "Version",

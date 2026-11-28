@@ -70,6 +70,11 @@ export function remoteList(space, dirId, page = 1, limit = 50, secret = "", key 
   return invoke("remote_list", { space, dirId, page, limit, secret, key });
 }
 
+// 按文件类型分页浏览文档库（文本/图片/音频/视频/办公/归档）。
+export function docList(kind, dirId = "0", page = 1, limit = 50, key = "") {
+  return invoke("doc_list", { kind, dirId, page, limit, key });
+}
+
 export function remoteCreateFolder(space, dirId, name) {
   return invoke("remote_create_folder", { space, dirId, name });
 }

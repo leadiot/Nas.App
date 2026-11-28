@@ -68,7 +68,19 @@ export default {
 
   "mobile.nav.folders": "同步目錄",
   "mobile.nav.remote": "遠端檔案",
+  "mobile.nav.doc": "文件",
   "mobile.nav.mine": "我的",
+
+  "doc.text": "文字",
+  "doc.image": "圖片",
+  "doc.audio": "音訊",
+  "doc.video": "影片",
+  "doc.office": "辦公",
+  "doc.archive": "歸檔",
+  "doc.unsupported": "不支援的文件類型！",
+  "doc.openFailed": "開啟文件失敗",
+  "common.clear": "清除",
+  "common.folder": "資料夾",
 
   "mine.title": "帳戶",
   "mine.version": "版本",

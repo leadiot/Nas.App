@@ -42,6 +42,14 @@ const SECTION_DEFS = [
     extras: ["devices", "public", "secret", "trash"],
   },
   {
+    key: "doc",
+    titleKey: "mobile.nav.doc",
+    icon: "file",
+    pages: ["docText", "docImage", "docAudio", "docVideo", "docOffice", "docArchive"],
+    // 文档库文件点开后压入对应查看器，返回仍回到当前分类页
+    extras: [...VIEWER_KEYS],
+  },
+  {
     key: "mine",
     titleKey: "mobile.nav.mine",
     icon: "nav-mine",
@@ -158,9 +166,18 @@ export function setMobileTitle(text) {
 
 /** 跨分区打开页面；Key 不存在时返回 false，便于调用方回退。二级页会记录返回目标。 */
 export function openMobilePage(key) {
-  const section = buildSections().find((item) =>
-    [...item.items, ...item.extras].some((entry) => entry.key === key),
+  // 查看器等二级页在多个分区都有注册时，优先使用当前分区，保证返回回到来源页
+  const sections = buildSections();
+  const inCurrent = sections.find(
+    (item) =>
+      item.key === state.sectionKey &&
+      [...item.items, ...item.extras].some((entry) => entry.key === key),
   );
+  const section =
+    inCurrent ??
+    sections.find((item) =>
+      [...item.items, ...item.extras].some((entry) => entry.key === key),
+    );
 
   if (!section) {
     return false;
