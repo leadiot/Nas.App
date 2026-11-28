@@ -14,8 +14,10 @@ import {
 import { t } from "@/i18n";
 import { VIEWER_KEYS } from "@/views/common/filePreview";
 
-// 二级页（如从“详情”进入的同步日志）显示页面自己的标题并隐藏分段栏
-const isChildPage = computed(() => Boolean(mobileNav.backKey));
+// 二级页（如从“详情”进入的同步日志、首页进入的文本库与其查看器）
+// 显示页面自己的标题并隐藏分段栏；返回栈非空即视为二级页，避免查看器返回后
+// 文本页因父级被消费而错误回落到分区标题（如「首页」）。
+const isChildPage = computed(() => mobileNav.history.length > 0);
 const titleKey = computed(() =>
   isChildPage.value ? currentPage.value.titleKey : currentSection.value.titleKey,
 );
@@ -41,6 +43,16 @@ const FLUSH_PAGES = new Set([
   "public",
   "secret",
   "trash",
+  "appList",
+  "contacts",
+  "sms",
+  "totp",
+  "calllog",
+  "music",
+  "musicDetail",
+  "photo",
+  "photoImages",
+  "game2048",
   ...VIEWER_KEYS,
 ]);
 const flushView = computed(() => FLUSH_PAGES.has(currentPage.value.key));

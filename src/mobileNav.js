@@ -6,6 +6,8 @@ import TrashMobileView from "@/views/mobile/remote/TrashMobileView.vue";
 import SyncMobileView from "@/views/mobile/local/SyncMobileView.vue";
 import LogsMobileView from "@/views/mobile/local/LogsMobileView.vue";
 import MobileHomeView from "@/views/mobile/home/HomeView.vue";
+import AppNotesView from "@/views/mobile/app/notes/AppNotesView.vue";
+import AppGtdView from "@/views/mobile/app/gtd/AppGtdView.vue";
 import { VIEWER_KEYS } from "@/views/common/filePreview";
 import { findMenu } from "@/menu";
 
@@ -17,6 +19,20 @@ const DOC_KEYS = [
   "docVideo",
   "docOffice",
   "docArchive",
+];
+
+// Nas.Android views/app 包对应页面：均从首页快捷入口/全部应用压栈进入，返回回首页。
+const APP_KEYS = [
+  "appList",
+  "contacts",
+  "sms",
+  "totp",
+  "calllog",
+  "music",
+  "musicDetail",
+  "photo",
+  "photoImages",
+  "game2048",
 ];
 
 /**
@@ -44,7 +60,7 @@ const SECTION_DEFS = [
     icon: "nav-home",
     pages: ["home"],
     // 搜索页、六类文档页与文档内打开的查看器都作为首页二级页压栈，返回回到首页
-    extras: ["search", ...DOC_KEYS, ...VIEWER_KEYS],
+    extras: ["search", ...DOC_KEYS, ...VIEWER_KEYS, "notes", "gtd", ...APP_KEYS],
   },
   {
     key: "folders",
@@ -73,6 +89,8 @@ const SECTION_DEFS = [
 // 部分页面桌面与移动端实现不同：键取自 menu.js，组件换成移动端页面
 const MOBILE_COMPONENTS = {
   home: MobileHomeView,
+  notes: AppNotesView,
+  gtd: AppGtdView,
   devices: DeviceMobileView,
   public: PublicMobileView,
   secret: SecretMobileView,
@@ -125,7 +143,9 @@ function buildSections() {
 const state = reactive({
   sectionKey: "",
   pageKey: "",
-  backKey: "",
+  // 二级页返回栈：每项记录 { key, sectionKey }。单一 backKey 在「首页→文本→查看器」
+  // 这类多层压栈时会被覆盖，导致查看器返回后文本页丢失父级、标题回落到「首页」。
+  history: [],
   // 预览页等二级页的动态标题（文件名），为空时用页面的 titleKey
   titleOverride: "",
 });
@@ -150,24 +170,25 @@ export const currentPage = computed(() => {
 export function selectSection(section) {
   state.sectionKey = section.key;
   state.pageKey = section.items[0].key;
-  state.backKey = "";
+  state.history = [];
   state.titleOverride = "";
 }
 
 export function selectPage(key) {
   state.pageKey = key;
-  state.backKey = "";
+  state.history = [];
   state.titleOverride = "";
 }
 
-/** 从二级页返回入口页。 */
+/** 从二级页返回上一层；支持「首页→文本→查看器」多层返回。 */
 export function goBack() {
-  if (!state.backKey) {
+  const parent = state.history.pop();
+  if (!parent) {
     return false;
   }
 
-  state.pageKey = state.backKey;
-  state.backKey = "";
+  state.pageKey = parent.key;
+  state.sectionKey = parent.sectionKey;
   state.titleOverride = "";
   return true;
 }
@@ -198,13 +219,18 @@ export function openMobilePage(key) {
 
   const isExtra = section.extras.some((item) => item.key === key);
   if (!isExtra) {
-    state.backKey = "";
+    state.history = [];
   } else if (state.pageKey !== key) {
     const inSection = [...section.items, ...section.extras].some(
       (item) => item.key === state.pageKey,
     );
-    // 从分区外（如首页）打开时，返回到该分区的入口页
-    state.backKey = inSection ? state.pageKey : section.items[0].key;
+    // 从分区外（如首页）打开时，返回到该分区的入口页；
+    // 否则压入当前页，保证连续两级返回（查看器→文本页→首页）。
+    state.history.push(
+      inSection
+        ? { key: state.pageKey, sectionKey: state.sectionKey }
+        : { key: section.items[0].key, sectionKey: section.key },
+    );
   }
 
   state.sectionKey = section.key;

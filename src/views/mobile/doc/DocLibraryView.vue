@@ -278,6 +278,8 @@ onDeactivated(() => {
 
 .dl-arrow {
   flex: none;
+  width: 18px;
+  height: 18px;
   color: var(--muted);
 }
 

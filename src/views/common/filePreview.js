@@ -20,6 +20,8 @@ export const previewFile = reactive({
   name: "",
   // 远端文本用 Rust 代理取回内容，直接交给文本查看器，避免 WebView 直连的鉴权问题
   content: "",
+  // 文本查看器用：本地文件可编辑保存，远端文件只读（不依赖 path 是否为空）
+  local: false,
   // 图片/音频共用：当前目录下同类文件列表与点击项索引（对齐原生按 resId 反查位置）
   entries: [],
   index: 0,
@@ -31,6 +33,7 @@ export function openFilePreview(file, entries = []) {
   previewFile.path = file?.path ?? "";
   previewFile.name = file?.name ?? "";
   previewFile.content = file?.content ?? "";
+  previewFile.local = Boolean(file?.local);
   previewFile.entries = Array.isArray(entries) ? entries.map((item) => ({ ...item })) : [];
   previewFile.index = Math.max(
     0,

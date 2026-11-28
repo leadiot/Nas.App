@@ -99,7 +99,7 @@ export async function openHomeFile(item, folders = []) {
   }
 
   setMobileTitle(item.name);
-  openFilePreview({ kind, path, name: item.name, content });
+  openFilePreview({ kind, path, name: item.name, content, local: !isRemote });
   goTo(viewer);
 }
 

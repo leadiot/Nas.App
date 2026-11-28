@@ -198,7 +198,7 @@ function openPreview(entry) {
     path: entry.path,
     realPath: entry.path,
   });
-  openFilePreview({ kind, path: entry.path, name: entry.name }, entries);
+  openFilePreview({ kind, path: entry.path, name: entry.name, local: true }, entries);
   // 查看器页顶栏显示文件名，返回/切页时由导航统一清空
   setMobileTitle(entry.name);
   goTo(VIEWER_PAGE_KEYS[kind]);

@@ -1,0 +1,886 @@
+/* 移动端「应用」包共享样式：对齐 Nas.Android item_app_* 列表与 dialog_input 的紧凑布局。 */
+
+.ap-page {
+  min-height: 100%;
+  padding-bottom: 24px;
+  background: var(--bg);
+}
+
+/* Teleport 到布局顶栏的按钮：全局生效，避免 scoped 样式在传送后丢失。 */
+.dl-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #ffffff;
+}
+
+.dl-action svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ap-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.ap-search {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  outline: none;
+  background: var(--row-bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.ap-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.ap-btn.primary {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+.ap-btn.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.ap-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ap-chips {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.ap-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.ap-chip {
+  flex: none;
+  min-height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ap-chip.active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.ap-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ap-row {
+  border-bottom: 1px solid var(--border);
+}
+
+.ap-row-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 12px;
+  border: 0;
+  background: var(--row-bg);
+  color: var(--text);
+  text-align: left;
+}
+
+.ap-row-btn:active {
+  background: var(--brand-soft);
+}
+
+.ap-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.ap-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ap-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ap-name {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-desc {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-arrow {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.ap-side {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-code {
+  color: var(--brand);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-empty {
+  margin: 0;
+  padding: 44px 16px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.ap-more {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+}
+
+.ap-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  background: var(--border);
+}
+
+.ap-tile {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: 0;
+  background: var(--panel-alt);
+}
+
+.ap-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ap-tile-name {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 4px 6px;
+  overflow: hidden;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
+  color: #fff;
+  font-size: 11px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-dialog-mask {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.ap-dialog {
+  width: 100%;
+  max-height: 86vh;
+  padding: 16px 16px calc(16px + var(--inset-bottom));
+  overflow-y: auto;
+  border-radius: 16px 16px 0 0;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.ap-dialog h3 {
+  margin: 0 0 14px;
+  font-size: 17px;
+}
+
+.ap-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.ap-field > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ap-input,
+.ap-select,
+.ap-textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  background: var(--row-bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.ap-textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+
+.ap-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ap-hint {
+  margin: 0;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* ── 原生对齐补充：顶栏溢出菜单、悬浮按钮、卡片列表、多选与左滑 ── */
+
+.ap-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.ap-menu-pop {
+  position: absolute;
+  z-index: 95;
+  top: 42px;
+  right: 0;
+  min-width: 148px;
+  padding: 4px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+}
+
+.ap-menu-pop button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+}
+
+.ap-menu-pop button:active {
+  background: var(--brand-soft);
+}
+
+.ap-fab {
+  position: fixed;
+  z-index: 60;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(78px + var(--inset-bottom));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+
+.ap-fab svg {
+  width: 26px;
+  height: 26px;
+}
+
+.ap-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 12px 88px;
+}
+
+.ap-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.ap-card-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.ap-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand);
+}
+
+.ap-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.ap-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 16px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 10px;
+}
+
+.ap-priority {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: var(--border);
+}
+
+.ap-priority.high {
+  background: var(--danger);
+}
+
+.ap-priority.normal {
+  background: var(--brand);
+}
+
+.ap-priority.top {
+  background: var(--accent);
+}
+
+.ap-star {
+  flex: none;
+  color: var(--accent);
+  font-size: 16px;
+}
+
+.ap-entry-row .ap-row-btn {
+  min-height: 60px;
+  padding: 12px 12px 0;
+  flex-wrap: nowrap;
+}
+
+.ap-entry-row .ap-body {
+  gap: 0;
+}
+
+.ap-entry-row .ap-name {
+  font-size: 16px;
+}
+
+.ap-entry-divider {
+  height: 1px;
+  margin: 12px 0 0 12px;
+  background: var(--border);
+}
+
+.ap-swipe {
+  position: relative;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.ap-swipe-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+}
+
+.ap-swipe-actions button {
+  width: 80px;
+  border: 0;
+  color: #fff;
+  font-size: 14px;
+}
+
+.ap-swipe-actions button.edit {
+  background: var(--brand);
+}
+
+.ap-swipe-actions button.delete {
+  background: var(--danger);
+}
+
+.ap-swipe-front {
+  position: relative;
+  z-index: 1;
+  background: var(--panel);
+  touch-action: pan-y;
+  transition: transform 0.18s ease;
+}
+
+.ap-swipe-front.dragging {
+  transition: none;
+}
+
+.ap-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: var(--brand);
+}
+
+.ap-tabs button {
+  position: relative;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 14px;
+}
+
+.ap-tabs button.active {
+  color: #fff;
+  font-weight: 600;
+}
+
+.ap-tabs button.active::after {
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  left: 12px;
+  height: 2px;
+  background: #fff;
+  content: "";
+}
+
+.ap-subview {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+/* 二级页顶栏：与 MobileLayout 的 .appbar 一致，顶部留系统栏安全区并铺品牌色，
+   避免标题与系统状态栏重叠（edge-to-edge 下系统栏透明）。 */
+.ap-subbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: calc(56px + var(--inset-top));
+  padding: var(--inset-top) 8px 0;
+  background: var(--brand);
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.ap-subbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #ffffff;
+}
+
+.ap-subbar button:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ap-subbar svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ap-subbar .ap-subtitle {
+  flex: 1;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-subbody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.ap-bottom-actions {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  padding: 12px 16px calc(12px + var(--inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.ap-bottom-actions .ap-btn {
+  flex: 1;
+  min-height: 44px;
+}
+
+.ap-field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ap-field-row .ap-select {
+  width: 96px;
+  flex: none;
+}
+
+.ap-field-row .ap-input {
+  flex: 1;
+}
+
+.ap-field-row .ap-icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.ap-field-row .ap-icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ap-count {
+  align-self: flex-end;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ap-add-circle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+}
+
+.ap-add-circle svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ap-quick-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 16px;
+}
+
+.ap-quick-add input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.ap-task-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.ap-center-dialog {
+  width: min(88vw, 360px);
+  border-radius: 12px;
+}
+
+.ap-center-dialog .ap-dialog-actions {
+  justify-content: stretch;
+}
+
+.ap-center-dialog .ap-dialog-actions .ap-btn {
+  flex: 1;
+  justify-content: center;
+}
+
+.ap-detail-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 16px 16px;
+  text-align: center;
+}
+
+.ap-detail-hero .ap-avatar {
+  width: 72px;
+  height: 72px;
+  font-size: 30px;
+}
+
+.ap-detail-hero .ap-hero-name {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.ap-detail-hero .ap-hero-sub {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ap-section-title {
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ap-detail-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.ap-detail-row svg {
+  width: 18px;
+  height: 18px;
+  color: var(--brand);
+}
+
+.ap-totp-code {
+  margin: 16px 0 4px;
+  color: var(--brand);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-progress {
+  height: 6px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.ap-progress > i {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  transition: width 0.8s linear;
+}
+
+.ap-game {
+  padding: 16px;
+}
+
+.ap-score-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ap-score-card {
+  min-width: 96px;
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  text-align: center;
+}
+
+.ap-score-card span {
+  display: block;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.ap-score-card strong {
+  display: block;
+  min-width: 48px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2.7%;
+  width: 100%;
+  margin-top: 12px;
+  padding: 2.7%;
+  border-radius: 6px;
+  background: #bbada0;
+  touch-action: none;
+}
+
+.ap-board .cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: #cdc1b4;
+  color: #776e65;
+  font-size: clamp(18px, 7vw, 32px);
+  font-weight: 700;
+}
+
+.ap-board .v2 { background: #eee4da; }
+.ap-board .v4 { background: #ede0c8; }
+.ap-board .v8 { background: #f2b179; color: #fff; }
+.ap-board .v16 { background: #f59563; color: #fff; }
+.ap-board .v32 { background: #f67c5f; color: #fff; }
+.ap-board .v64 { background: #f65e3b; color: #fff; }
+.ap-board .v128 { background: #edcf72; color: #fff; }
+.ap-board .v256 { background: #edcc61; color: #fff; }
+.ap-board .v512 { background: #edc850; color: #fff; }
+.ap-board .v1024 { background: #edc53f; color: #fff; }
+.ap-board .v2048,
+.ap-board .vsuper { background: #3c3a32; color: #fff; }

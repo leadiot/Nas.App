@@ -17,23 +17,7 @@ import { goTo } from "@/navigate";
 import { formatShortTime } from "@/utils/format";
 import { openDocSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
-
-// 原生 nas_cfg_entry 的 13 个种子入口；未实现的应用保留入口并提示。
-const QUICK_ENTRIES = [
-  { code: "text", icon: "file", titleKey: "quick.text", page: "docText" },
-  { code: "image", icon: "file", titleKey: "quick.image", page: "docImage" },
-  { code: "audio", icon: "music", titleKey: "quick.audio", page: "docAudio" },
-  { code: "video", icon: "play", titleKey: "quick.video", page: "docVideo" },
-  { code: "office", icon: "file", titleKey: "quick.office", page: "docOffice" },
-  { code: "archive", icon: "folder", titleKey: "quick.archive", page: "docArchive" },
-  { code: "notes", icon: "file", titleKey: "quick.notes", page: "notes" },
-  { code: "contacts", icon: "avatar", titleKey: "quick.contacts" },
-  { code: "sms", icon: "file", titleKey: "quick.sms" },
-  { code: "gtd", icon: "check", titleKey: "quick.gtd", page: "gtd" },
-  { code: "totp", icon: "lock", titleKey: "quick.totp" },
-  { code: "music", icon: "music", titleKey: "quick.music" },
-  { code: "more", icon: "more", titleKey: "quick.more" },
-];
+import { QUICK_ENTRIES } from "@/views/common/quickEntries";
 
 const DEFAULT_TICKER = [
   { key: "home.ticker.welcome", valueKey: "home.ticker.welcomeValue", icon: "nav-home" },

@@ -8,7 +8,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import AppIcon from "@/components/AppIcon.vue";
-import { localDelete } from "@/api";
+import { localDelete, remoteMediaData } from "@/api";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
@@ -22,7 +22,9 @@ const SWIPE_THRESHOLD = 56;
 const DOUBLE_TAP_MS = 300;
 
 const stage = ref(null);
-const loading = ref(false);
+const localLoading = ref(false);
+const remoteLoading = ref(false);
+const remoteSrc = ref("");
 const failed = ref(false);
 const barsVisible = ref(true);
 const confirmOpen = ref(false);
@@ -45,7 +47,33 @@ function clampedIndex() {
   return Math.min(at, Math.max(images.value.length - 1, 0));
 }
 
-const src = computed(() => {
+// 远端预览地址是 http(s) 直链，但 WebView 的 <img> 无法附加鉴权头，
+// 因此由 Rust 代理带 Authorization 取回字节，转成 blob 地址后再渲染。
+function isRemotePath(path) {
+  const value = String(path ?? "");
+  // 同时兼容完整 http(s) 预览地址与服务端相对路径 /Api/NasFile/Vf/{id}。
+  return /^https?:\/\//i.test(value) || /^\/?(?:Api\/)?NasFile\/(?:Vf|Df)\/\d+/i.test(value);
+}
+
+// 预览地址形如 /Api/NasFile/Vf/{id}；解析不到编号时退回直链，不阻断展示。
+function mediaIdFromUrl(path) {
+  const match = String(path ?? "").match(/\/(?:Vf|Df)\/(\d+)(?:[/?#]|$)/i);
+  return match?.[1] ?? "";
+}
+
+function blobUrlOf(data) {
+  const binary = atob(data?.data || "");
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return URL.createObjectURL(new Blob([bytes], { type: data?.mime || "image/jpeg" }));
+}
+
+const isRemote = computed(() => isRemotePath(current.value?.path));
+const loading = computed(() => localLoading.value || remoteLoading.value);
+
+const localSrc = computed(() => {
   const path = current.value?.path;
   if (!path) {
     return "";
@@ -62,20 +90,69 @@ const src = computed(() => {
     return path;
   }
 });
+// 远端图片在代理取回前 src 为空，避免 <img> 先用无鉴权直链触发 401。
+const src = computed(() => (isRemote.value ? remoteSrc.value : localSrc.value));
 
 function onImageLoad() {
-  loading.value = false;
+  localLoading.value = false;
+  remoteLoading.value = false;
   failed.value = false;
 }
 
 function onImageError() {
-  loading.value = false;
+  localLoading.value = false;
+  remoteLoading.value = false;
   failed.value = true;
 }
 
-watch(src, (value) => {
-  loading.value = Boolean(value);
+watch(localSrc, (value) => {
+  if (!isRemote.value) {
+    localLoading.value = Boolean(value);
+    failed.value = false;
+  }
+}, { immediate: true });
+
+const remoteCache = new Map();
+let remoteSeq = 0;
+
+watch(() => current.value?.path, async (path) => {
+  const seq = ++remoteSeq;
+  remoteSrc.value = "";
   failed.value = false;
+  remoteLoading.value = false;
+  if (!isRemotePath(path)) {
+    return;
+  }
+
+  const id = mediaIdFromUrl(path);
+  if (!id) {
+    remoteSrc.value = path;
+    return;
+  }
+  if (remoteCache.has(id)) {
+    remoteSrc.value = remoteCache.get(id);
+    return;
+  }
+
+  remoteLoading.value = true;
+  try {
+    const data = await remoteMediaData(id);
+    const url = blobUrlOf(data);
+    remoteCache.set(id, url);
+    if (seq === remoteSeq) {
+      remoteSrc.value = url;
+    }
+  } catch (error) {
+    if (seq === remoteSeq) {
+      showToast(errorText(error));
+      // 解析/代理失败时仍尝试直链，兼容服务端允许匿名预览的部署。
+      remoteSrc.value = path;
+    }
+  } finally {
+    if (seq === remoteSeq) {
+      remoteLoading.value = false;
+    }
+  }
 }, { immediate: true });
 
 // KeepAlive 缓存下切换文件时重建所有浏览状态（原生每次 bind 都会 setScale(1.0)）
@@ -300,7 +377,8 @@ async function share() {
 }
 
 async function removeCurrent() {
-  if (!current.value || busy.value) {
+  // 远端图片由服务端管理，本地删除命令不适用（按钮也已隐藏）。
+  if (!current.value || busy.value || isRemote.value) {
     return;
   }
   busy.value = true;
@@ -338,6 +416,8 @@ onBeforeUnmount(() => {
     clearTimeout(tapTimer);
     tapTimer = null;
   }
+  remoteCache.forEach((url) => URL.revokeObjectURL(url));
+  remoteCache.clear();
 });
 </script>
 
@@ -401,6 +481,7 @@ onBeforeUnmount(() => {
         <AppIcon name="share" />
       </button>
       <button
+        v-if="!isRemote"
         type="button"
         class="bar-btn danger"
         :aria-label="$t('common.delete')"

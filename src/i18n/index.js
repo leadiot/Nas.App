@@ -12,6 +12,12 @@ import syncEn from "./messages/sync/en.js";
 import toolsZhCN from "./messages/tools/zh-CN.js";
 import toolsZhTW from "./messages/tools/zh-TW.js";
 import toolsEn from "./messages/tools/en.js";
+import appZhCN from "./messages/app/zh-CN.js";
+import appZhTW from "./messages/app/zh-TW.js";
+import appEn from "./messages/app/en.js";
+import viewerZhCN from "./messages/viewer/zh-CN.js";
+import viewerZhTW from "./messages/viewer/zh-TW.js";
+import viewerEn from "./messages/viewer/en.js";
 
 const STORAGE_KEY = "nas.locale";
 const DEFAULT_LOCALE = "zh-CN";
@@ -25,9 +31,9 @@ export const localeOptions = [
 ];
 
 const messages = {
-  "zh-CN": { ...commonZhCN, ...filesZhCN, ...syncZhCN, ...toolsZhCN },
-  "zh-TW": { ...commonZhTW, ...filesZhTW, ...syncZhTW, ...toolsZhTW },
-  en: { ...commonEn, ...filesEn, ...syncEn, ...toolsEn },
+  "zh-CN": { ...commonZhCN, ...filesZhCN, ...syncZhCN, ...toolsZhCN, ...appZhCN, ...viewerZhCN },
+  "zh-TW": { ...commonZhTW, ...filesZhTW, ...syncZhTW, ...toolsZhTW, ...appZhTW, ...viewerZhTW },
+  en: { ...commonEn, ...filesEn, ...syncEn, ...toolsEn, ...appEn, ...viewerEn },
 };
 
 function readStorage() {

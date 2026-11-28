@@ -18,6 +18,36 @@ export function getAppInfo() {
   return invoke("app_info");
 }
 
+/**
+ * 移动端「应用」包通用请求：path 为服务端 /Api 下的相对路径。
+ * 对应 Nas.Android ScmActivity.getDataAsync/postDataAsync/... 的统一入口。
+ */
+export function appRequest(method, path, { query, body } = {}) {
+  return invoke("app_request", {
+    method,
+    path,
+    query: query ?? null,
+    body: body ?? null,
+  });
+}
+
+/** 同步 Pull：time 为上次同步基线，分页拉到不足 limit 为止。 */
+export function syncPull(kind, time = 0, page = 1, limit = 100) {
+  return appRequest("GET", `/NasSync${kind}/Pull`, {
+    query: { time: String(time), page: String(page), limit: String(limit) },
+  });
+}
+
+/** 同步 Push：逐条上传变更记录，返回服务端回写结果。 */
+export function syncPush(kind, record) {
+  return appRequest("POST", `/NasSync${kind}/Push`, { body: record });
+}
+
+/** 服务端文件数据接口（需鉴权），返回 base64 或文本由调用方按需处理。 */
+export function appFileData(id) {
+  return appRequest("GET", `/NasFile/vf/${id}`);
+}
+
 // 首页信息条：Rust 代理远端 JSON 并缓存图片，WebView 只读取本地文件
 export function homeTicker() {
   return invoke("home_ticker");
@@ -125,6 +155,11 @@ export function remoteDelete(space, ids) {
 
 export function remoteMediaUrl(id) {
   return invoke("remote_media_url", { id });
+}
+
+// 带鉴权取回远端文件字节（base64），供移动端查看器创建 blob 地址。
+export function remoteMediaData(id) {
+  return invoke("remote_media_data", { id });
 }
 
 export function remoteText(id) {

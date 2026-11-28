@@ -123,7 +123,7 @@ export function useDocLibrary({ kind, viewer }) {
           path: row.path,
           realPath: row.id,
         });
-        openFilePreview({ kind: "text", path: "", name: row.name, content });
+        openFilePreview({ kind: "text", path: "", name: row.name, content, local: false });
         setMobileTitle(row.name);
         goTo(VIEWER_PAGE_KEYS.text);
         return;

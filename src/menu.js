@@ -29,6 +29,18 @@ import DocVideo from "@/views/mobile/doc/video/DocVideo.vue";
 import DocOffice from "@/views/mobile/doc/office/DocOffice.vue";
 import DocArchive from "@/views/mobile/doc/archive/DocArchive.vue";
 import SearchView from "@/views/mobile/search/SearchView.vue";
+import AppListView from "@/views/mobile/app/AppListView.vue";
+import AppNotesView from "@/views/mobile/app/notes/AppNotesView.vue";
+import AppGtdView from "@/views/mobile/app/gtd/AppGtdView.vue";
+import AppContactsView from "@/views/mobile/app/contacts/AppContactsView.vue";
+import AppSmsView from "@/views/mobile/app/sms/AppSmsView.vue";
+import AppTotpView from "@/views/mobile/app/otp/AppTotpView.vue";
+import AppCallLogView from "@/views/mobile/app/calllog/AppCallLogView.vue";
+import AppMusicHeaderView from "@/views/mobile/app/music/AppMusicHeaderView.vue";
+import AppMusicDetailView from "@/views/mobile/app/music/AppMusicDetailView.vue";
+import AppPhotoAlbumsView from "@/views/mobile/app/photo/AppPhotoAlbumsView.vue";
+import AppPhotoImagesView from "@/views/mobile/app/photo/AppPhotoImagesView.vue";
+import App2048View from "@/views/mobile/app/game2048/App2048View.vue";
 
 export const menuGroups = [
   {
@@ -95,6 +107,17 @@ export const mobileMenuItems = [
   { key: "docVideo", titleKey: "doc.video", component: DocVideo },
   { key: "docOffice", titleKey: "doc.office", component: DocOffice },
   { key: "docArchive", titleKey: "doc.archive", component: DocArchive },
+  // views/app 包迁移：全部应用入口及原生 app 子包对应的移动端页面
+  { key: "appList", titleKey: "app.list", component: AppListView },
+  { key: "contacts", titleKey: "quick.contacts", component: AppContactsView },
+  { key: "sms", titleKey: "quick.sms", component: AppSmsView },
+  { key: "totp", titleKey: "quick.totp", component: AppTotpView },
+  { key: "calllog", titleKey: "app.calllog", component: AppCallLogView },
+  { key: "music", titleKey: "quick.music", component: AppMusicHeaderView },
+  { key: "musicDetail", titleKey: "app.music.songs", component: AppMusicDetailView },
+  { key: "photo", titleKey: "app.photo", component: AppPhotoAlbumsView },
+  { key: "photoImages", titleKey: "app.photo.images", component: AppPhotoImagesView },
+  { key: "game2048", titleKey: "app.game2048", component: App2048View },
 ];
 
 export function findMenu(key) {

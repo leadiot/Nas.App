@@ -1,0 +1,196 @@
+<!-- 播放列表歌曲：对应 Nas.Android AppMusicDetailActivity / AppMusicPickerActivity。 -->
+<script setup>
+import { onActivated, onDeactivated, onMounted, ref, watch } from "vue";
+import AppIcon from "@/components/AppIcon.vue";
+import SwipeRow from "../SwipeRow.vue";
+import { appRequest, docList, remoteMediaUrl } from "@/api";
+import { usePageToast } from "@/composables/useToast";
+import { FILE_KIND } from "@/enums";
+import { t } from "@/i18n";
+import { goTo } from "@/navigate";
+import { setMobileTitle } from "@/mobileNav";
+import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
+import { appDetail } from "@/views/common/appDetail";
+import { errorText } from "@/utils/format";
+import { asArray, pageOf } from "../shared";
+import "../app.css";
+
+const SWIPE_ACTIONS = [{ key: "delete", label: t("common.delete") }];
+
+const rows = ref([]);
+const page = ref(1);
+const totalPages = ref(1);
+const loading = ref(false);
+const active = ref(false);
+const error = ref("");
+const notice = ref("");
+const dialog = ref(null);
+const candidates = ref([]);
+const toastMode = usePageToast({ error, notice });
+
+async function load(reset = false) {
+  if (!appDetail.headerId || loading.value) {
+    return;
+  }
+  if (reset) {
+    page.value = 1;
+    rows.value = [];
+  }
+  loading.value = true;
+  try {
+    const data = await appRequest("GET", "/NasAppMusicDetail/Pages", {
+      query: { headerId: String(appDetail.headerId), page: String(page.value), limit: "50" },
+    });
+    const result = pageOf(data);
+    rows.value = reset ? result.items : [...rows.value, ...result.items];
+    totalPages.value = result.totalPages;
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadMore() {
+  if (loading.value || page.value >= totalPages.value) {
+    return;
+  }
+  page.value += 1;
+  await load();
+}
+
+async function openPicker() {
+  dialog.value = "picker";
+  candidates.value = [];
+  try {
+    const result = await docList(FILE_KIND.AUDIO, "0", 1, 100, "");
+    candidates.value = asArray(result);
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+async function addSong(row) {
+  try {
+    await appRequest("POST", "/NasAppMusicDetail", {
+      body: {
+        headerId: Number(appDetail.headerId),
+        resId: Number(row.id),
+        namec: row.name,
+      },
+    });
+    dialog.value = null;
+    notice.value = t("app.saved");
+    await load(true);
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+function requestDelete(row) {
+  dialog.value = row;
+}
+
+async function confirmDelete() {
+  const row = dialog.value;
+  try {
+    await appRequest("DELETE", "/NasAppMusicDetail", { query: { ids: String(row.id) } });
+    dialog.value = null;
+    await load(true);
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+async function play(index) {
+  try {
+    const urls = await Promise.all(rows.value.map((row) => remoteMediaUrl(row.resId)));
+    const entries = rows.value.map((row, at) => ({
+      path: urls[at],
+      name: row.namec || t("app.music.songs"),
+    }));
+    setMobileTitle(entries[index].name);
+    openFilePreview({ kind: "audio", ...entries[index] }, entries);
+    goTo(VIEWER_PAGE_KEYS.audio);
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+watch(
+  () => appDetail.token,
+  () => {
+    setMobileTitle(appDetail.name || t("app.music.songs"));
+    load(true);
+  },
+);
+
+onMounted(() => {
+  active.value = true;
+  setMobileTitle(appDetail.name || t("app.music.songs"));
+  load(true);
+});
+onActivated(() => load(true));
+onDeactivated(() => {
+  active.value = false;
+});
+</script>
+
+<template>
+  <div class="ap-page">
+    <Teleport v-if="active" to="#mobile-appbar-actions">
+      <button type="button" class="dl-action" :aria-label="$t('app.music.addSong')" @click="openPicker">
+        <AppIcon name="plus" />
+      </button>
+    </Teleport>
+
+    <p v-if="loading && !rows.length" class="ap-empty">{{ $t("common.loading") }}</p>
+    <p v-else-if="!rows.length" class="ap-empty">{{ $t("app.music.songEmpty") }}</p>
+    <ul v-else class="ap-list">
+      <li v-for="(row, index) in rows" :key="row.id" class="ap-row">
+        <SwipeRow :actions="SWIPE_ACTIONS" @action="requestDelete(row)" @click="play(index)">
+          <div class="ap-row-btn">
+            <span class="ap-icon"><AppIcon name="play" /></span>
+            <span class="ap-body">
+              <span class="ap-name">{{ row.namec || "—" }}</span>
+            </span>
+            <AppIcon class="ap-arrow" name="chevron-right" />
+          </div>
+        </SwipeRow>
+      </li>
+    </ul>
+    <div class="ap-more">
+      <button v-if="page < totalPages" type="button" class="ap-btn" @click="loadMore">{{ $t("common.loading") }}</button>
+      <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
+    </div>
+
+    <div v-if="dialog === 'picker'" class="ap-dialog-mask" @click.self="dialog = null">
+      <div class="ap-dialog">
+        <h3>{{ $t("app.music.addSong") }}</h3>
+        <p v-if="!candidates.length" class="ap-empty">{{ $t("common.empty") }}</p>
+        <ul v-else class="ap-list">
+          <li v-for="row in candidates" :key="row.id" class="ap-row">
+            <button type="button" class="ap-row-btn" @click="addSong(row)">
+              <span class="ap-icon"><AppIcon name="music" /></span>
+              <span class="ap-body"><span class="ap-name">{{ row.name }}</span><span class="ap-desc">{{ row.path || "—" }}</span></span>
+            </button>
+          </li>
+        </ul>
+        <div class="ap-dialog-actions">
+          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-else-if="dialog && typeof dialog === 'object'" class="ap-dialog-mask" @click.self="dialog = null">
+      <div class="ap-dialog ap-center-dialog">
+        <h3>{{ $t("common.delete") }}</h3>
+        <p class="ap-hint">{{ $t("app.music.deleteConfirm", { name: dialog.namec }) }}</p>
+        <div class="ap-dialog-actions">
+          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <button type="button" class="ap-btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

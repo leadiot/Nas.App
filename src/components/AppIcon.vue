@@ -90,6 +90,34 @@ const ICONS = {
   "arrow-up": { paths: ["M12 19V5", "M6 11l6-6 6 6"] },
   "arrow-down": { paths: ["M12 5v14", "M6 13l6 6 6-6"] },
   circle: { paths: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"] },
+  phone: {
+    paths: ["M6.6 3h3l1.5 4.5-2 1.4a15 15 0 0 0 6 6l1.4-2L21 14.4v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.6 5.2 2 2 0 0 1 6.6 3z"],
+  },
+  chat: { paths: ["M4 4h16v12H8l-4 4z"] },
+  calendar: {
+    paths: ["M4 6h16v15H4z", "M8 3v6", "M16 3v6", "M4 11h16"],
+  },
+  label: { paths: ["M3 5h12l6 7-6 7H3z"] },
+  users: {
+    paths: [
+      "M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+      "M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2z",
+      "M17 4a4 4 0 0 1 0 8",
+      "M18 14a5 5 0 0 1 4 5v2h-3",
+    ],
+  },
+  game: {
+    paths: [
+      "M7 8h10a5 5 0 0 1 5 5v2a3 3 0 0 1-5 2l-1-1H8l-1 1a3 3 0 0 1-5-2v-2a5 5 0 0 1 5-5z",
+      "M8 12v4",
+      "M6 14h4",
+      "M16 13h.01",
+      "M18 15h.01",
+    ],
+  },
+  trophy: {
+    paths: ["M7 4h10v5a5 5 0 0 1-10 0z", "M7 6H4v2a3 3 0 0 0 3 3", "M17 6h3v2a3 3 0 0 1-3 3", "M12 14v4", "M8 20h8"],
+  },
   device: { paths: ["M3 5h18v11H3z", "M9 20h6", "M12 16v4"] },
   globe: {
     paths: [
@@ -116,6 +144,8 @@ const ICONS = {
   },
   close: { size: 16, paths: ["M4 4l8 8M12 4l-8 8"] },
   trash: { paths: ["M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"] },
+  edit: { paths: ["M4 20h4l10-10-4-4L4 16v4z", "M14 6l4 4"] },
+  mail: { paths: ["M3 6h18v12H3z", "M3 7l9 6 9-6"] },
   columns: {
     size: 16,
     rects: [{ x: 2, y: 3, width: 12, height: 10, rx: 1.5 }],
