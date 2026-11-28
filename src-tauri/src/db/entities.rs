@@ -333,3 +333,52 @@ pub mod nas_gtd_detail {
 
     impl ActiveModelBehavior for ActiveModel {}
 }
+
+pub mod nas_access_history {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 首页「最近看过」：记录用户实际打开过的文件（对齐旧客户端 nas_access_history）。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_access_history")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        /// 0=本地文件，1=远端文件
+        pub res_type: i32,
+        /// 远端资源编号（本地文件为空）
+        pub res_id: String,
+        pub kind: i32,
+        pub name: String,
+        /// 展示用相对路径
+        pub path: String,
+        /// 可打开的真实路径或远端标识
+        pub real_path: String,
+        pub create_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod nas_search_history {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 首页搜索页的历史关键字（最多保留 20 条）。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_search_history")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        pub keyword: String,
+        pub create_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}

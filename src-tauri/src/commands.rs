@@ -4,17 +4,21 @@ use crate::state::AppState;
 
 mod app;
 mod gtd;
+mod home;
 mod local;
 mod notes;
 mod remote;
 mod sync;
+mod ticker;
 
 pub use app::*;
 pub use gtd::*;
+pub use home::*;
 pub use local::*;
 pub use notes::*;
 pub use remote::*;
 pub use sync::*;
+pub use ticker::*;
 
 /// 读取已绑定终端，未绑定或已过期时返回未授权错误。
 fn require_terminal(state: &AppState) -> AppResult<TerminalInfo> {

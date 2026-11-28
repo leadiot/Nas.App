@@ -25,6 +25,8 @@ const titleText = computed(() => mobileNav.titleOverride || t(titleKey.value));
 // 需要满宽贴边的列表页：同步目录、同步任务/日志与远端各页去掉四周边衬，
 // 白色数据区直接贴边（对齐 Nas.Android 的全屏 RecyclerView 列表）
 const FLUSH_PAGES = new Set([
+  "home",
+  "search",
   "folders",
   "sync",
   "logs",

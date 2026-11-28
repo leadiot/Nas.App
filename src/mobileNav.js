@@ -5,6 +5,7 @@ import SecretMobileView from "@/views/mobile/remote/SecretMobileView.vue";
 import TrashMobileView from "@/views/mobile/remote/TrashMobileView.vue";
 import SyncMobileView from "@/views/mobile/local/SyncMobileView.vue";
 import LogsMobileView from "@/views/mobile/local/LogsMobileView.vue";
+import MobileHomeView from "@/views/mobile/home/HomeView.vue";
 import { VIEWER_KEYS } from "@/views/common/filePreview";
 import { findMenu } from "@/menu";
 
@@ -25,7 +26,14 @@ import { findMenu } from "@/menu";
  * 不能在模块顶层读取菜单。
  */
 const SECTION_DEFS = [
-  { key: "home", titleKey: "menu.home", icon: "nav-home", pages: ["home"] },
+  {
+    key: "home",
+    titleKey: "menu.home",
+    icon: "nav-home",
+    pages: ["home"],
+    // 搜索页作为首页二级页压栈，返回回到首页
+    extras: ["search"],
+  },
   {
     key: "folders",
     titleKey: "mobile.nav.folders",
@@ -60,6 +68,7 @@ const SECTION_DEFS = [
 
 // 部分页面桌面与移动端实现不同：键取自 menu.js，组件换成移动端页面
 const MOBILE_COMPONENTS = {
+  home: MobileHomeView,
   devices: DeviceMobileView,
   public: PublicMobileView,
   secret: SecretMobileView,

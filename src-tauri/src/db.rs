@@ -1,6 +1,7 @@
 mod entities;
 mod folders;
 mod gtd;
+mod home;
 mod notes;
 mod schema;
 mod settings;
@@ -9,6 +10,7 @@ mod sync_log;
 pub use entities::*;
 pub use folders::*;
 pub use gtd::*;
+pub use home::*;
 pub use notes::*;
 pub use schema::*;
 pub use settings::*;

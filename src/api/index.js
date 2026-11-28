@@ -18,6 +18,42 @@ export function getAppInfo() {
   return invoke("app_info");
 }
 
+// 首页信息条：Rust 代理远端 JSON 并缓存图片，WebView 只读取本地文件
+export function homeTicker() {
+  return invoke("home_ticker");
+}
+
+// 搜索页本地结果（nas_res_file 模糊匹配）
+export function localSearch(keyword, limit = 50) {
+  return invoke("local_search", { keyword, limit });
+}
+
+// 首页「最近看过」：本地记录用户实际打开的文件
+export function accessHistoryAdd(input) {
+  return invoke("access_history_add", { input });
+}
+
+export function accessHistoryList(limit = 30) {
+  return invoke("access_history_list", { limit });
+}
+
+export function accessHistoryClear() {
+  return invoke("access_history_clear");
+}
+
+// 首页搜索历史
+export function searchHistoryAdd(keyword) {
+  return invoke("search_history_add", { keyword });
+}
+
+export function searchHistoryList(limit = 20) {
+  return invoke("search_history_list", { limit });
+}
+
+export function searchHistoryClear() {
+  return invoke("search_history_clear");
+}
+
 export function openAppDir(kind) {
   return invoke("open_app_dir", { kind });
 }

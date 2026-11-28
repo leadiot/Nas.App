@@ -18,6 +18,7 @@ import { errorText, formatShortTime, formatSize, formatTime } from "@/utils/form
 import { mediaKind } from "@/utils/media";
 import { activeFolder } from "@/views/common/folderFiles";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
+import { recordAccess } from "@/views/common/openFile";
 
 // 仅文件项可左滑，露出一个「详情」按钮（对齐 ResLocalFileAdapter：目录项不参与滑动）
 const SWIPE_WIDTH = 88;
@@ -189,6 +190,14 @@ function openPreview(entry) {
         .filter((item) => !item.isDir && mediaKind(item.name) === kind)
         .map((item) => ({ path: item.path, name: item.name }))
     : [];
+  recordAccess({
+    resType: 0,
+    resId: "",
+    kind: 0,
+    name: entry.name,
+    path: entry.path,
+    realPath: entry.path,
+  });
   openFilePreview({ kind, path: entry.path, name: entry.name }, entries);
   // 查看器页顶栏显示文件名，返回/切页时由导航统一清空
   setMobileTitle(entry.name);

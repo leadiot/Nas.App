@@ -147,6 +147,14 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::ping,
             commands::app_info,
+            commands::home_ticker,
+            commands::local_search,
+            commands::access_history_add,
+            commands::access_history_list,
+            commands::access_history_clear,
+            commands::search_history_add,
+            commands::search_history_list,
+            commands::search_history_clear,
             #[cfg(desktop)]
             commands::open_app_dir,
             commands::config_get,

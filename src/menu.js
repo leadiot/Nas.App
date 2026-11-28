@@ -28,6 +28,7 @@ import DocAudio from "@/views/mobile/doc/audio/DocAudio.vue";
 import DocVideo from "@/views/mobile/doc/video/DocVideo.vue";
 import DocOffice from "@/views/mobile/doc/office/DocOffice.vue";
 import DocArchive from "@/views/mobile/doc/archive/DocArchive.vue";
+import SearchView from "@/views/mobile/search/SearchView.vue";
 
 export const menuGroups = [
   {
@@ -78,6 +79,8 @@ export const defaultMenu = menuGroups[0].items[0];
 
 // 移动端专属页面（远端文件入口、我的），不进桌面侧边菜单
 export const mobileMenuItems = [
+  // 首页搜索栏压栈打开的独立搜索页，不进底部导航
+  { key: "search", titleKey: "search.title", component: SearchView },
   { key: "remote", titleKey: "mobile.nav.remote", component: RemoteMobileView },
   { key: "mine", titleKey: "mine.title", component: ProfilesView },
   // 同步文件点开后的四类独立查看器，仅作为二级页压栈，不进底部导航

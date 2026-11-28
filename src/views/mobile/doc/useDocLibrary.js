@@ -9,6 +9,7 @@ import { t } from "@/i18n";
 import { setMobileTitle } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
+import { recordAccess } from "@/views/common/openFile";
 
 /**
  * @param {Object} options
@@ -114,6 +115,14 @@ export function useDocLibrary({ kind, viewer }) {
     try {
       if (viewer === "text") {
         const content = await remoteText(row.id);
+        recordAccess({
+          resType: 1,
+          resId: row.id,
+          kind: kind,
+          name: row.name,
+          path: row.path,
+          realPath: row.id,
+        });
         openFilePreview({ kind: "text", path: "", name: row.name, content });
         setMobileTitle(row.name);
         goTo(VIEWER_PAGE_KEYS.text);
@@ -130,6 +139,14 @@ export function useDocLibrary({ kind, viewer }) {
         })),
       );
       const at = Math.max(0, rows.findIndex((item) => item.id === row.id));
+      recordAccess({
+        resType: 1,
+        resId: row.id,
+        kind: kind,
+        name: row.name,
+        path: row.path,
+        realPath: row.id,
+      });
       openFilePreview({ kind: viewer, path: entries[at].path, name: row.name }, entries);
       setMobileTitle(row.name);
       goTo(VIEWER_PAGE_KEYS[viewer]);
