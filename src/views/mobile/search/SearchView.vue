@@ -3,7 +3,7 @@
  * 本地结果查询 nas_res_file，远端结果复用 docList(key)，关键字写入搜索历史。
  -->
 <script setup>
-import { onActivated, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import {
   docList,
@@ -13,8 +13,10 @@ import {
   searchHistoryList,
 } from "@/api";
 import { usePageToast } from "@/composables/useToast";
+import { FILE_KIND } from "@/enums";
 import { t } from "@/i18n";
 import { formatShortTime } from "@/utils/format";
+import { docSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
 
 const keyword = ref("");
@@ -27,7 +29,22 @@ const loading = ref(false);
 const error = ref("");
 const searched = ref(false);
 
+// 从文档分类页进入时按该分类过滤（原生 SearchActivity 接收 kind 参数）
+const kind = computed(() => docSearch.kind);
+const kindTitle = computed(() => {
+  const key = Object.entries(FILE_KIND).find(([, value]) => value === kind.value)?.[0];
+  return key && key !== "NONE" ? t(`doc.${key.toLowerCase()}`) : "";
+});
+
 usePageToast({ error });
+
+// KeepAlive 缓存下切换入口分类时，清空上一次的结果，避免展示其它分类的搜索内容
+watch(kind, () => {
+  keyword.value = "";
+  submitted.value = "";
+  searched.value = false;
+  results.value = [];
+});
 
 async function loadHistory() {
   try {
@@ -64,7 +81,7 @@ async function performSearch(value = keyword.value) {
     history.value = (await searchHistoryList(20)) ?? [];
 
     if (tab.value === "local") {
-      const rows = (await localSearch(text, 50)) ?? [];
+      const rows = (await localSearch(text, 50, kind.value)) ?? [];
       results.value = rows.map((row) => ({
         key: `local-${row.id}`,
         resType: 0,
@@ -77,7 +94,7 @@ async function performSearch(value = keyword.value) {
         meta: row.path,
       }));
     } else {
-      const page = await docList(0, "0", 1, 50, text);
+      const page = await docList(kind.value, "0", 1, 50, text);
       results.value = (page?.items ?? []).map((row) => ({
         key: `remote-${row.id}`,
         resType: 1,
@@ -152,6 +169,8 @@ onActivated(() => {
       <button type="submit" class="search-button">{{ $t("common.search") }}</button>
     </form>
 
+    <p v-if="kindTitle" class="kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>
+
     <template v-if="!searched">
       <section v-if="history.length" class="panel history">
         <div class="panel-head">
@@ -224,6 +243,12 @@ onActivated(() => {
   min-height: 100%;
   padding: 12px 14px 20px;
   background: var(--bg);
+}
+
+.kind-hint {
+  margin: 10px 0 0;
+  color: var(--accent);
+  font-size: 12px;
 }
 
 .search-form {

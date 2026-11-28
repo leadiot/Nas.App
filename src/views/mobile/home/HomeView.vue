@@ -15,6 +15,7 @@ import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { formatShortTime } from "@/utils/format";
+import { openDocSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
 
 // 原生 nas_cfg_entry 的 13 个种子入口；未实现的应用保留入口并提示。
@@ -59,6 +60,12 @@ const cards = computed(() =>
         icon: item.icon,
       })),
 );
+
+// 首页搜索不限制分类（原生搜索页默认全部）
+function openSearch() {
+  openDocSearch(0);
+  goTo("search");
+}
 
 function openQuick(entry) {
   if (entry.page) {
@@ -155,7 +162,7 @@ onActivated(loadRecent);
 
 <template>
   <div class="home">
-    <button type="button" class="search-bar" @click="goTo('search')">
+    <button type="button" class="search-bar" @click="openSearch">
       <AppIcon name="file" class="search-icon" />
       <span class="search-hint">{{ $t("home.searchHint") }}</span>
     </button>

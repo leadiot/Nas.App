@@ -228,4 +228,5 @@ export default {
   "search.local": "Local",
   "search.remote": "Remote",
   "search.empty": "No matching files found",
+  "search.inCategory": "Search within {name} only",
 };

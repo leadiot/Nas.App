@@ -31,6 +31,9 @@ pub struct FileEntry {
     pub update_time: i64,
     #[serde(alias = "update_times")]
     pub update_times: String,
+    /// 创建时间：原生文档列表副标题展示该字段，服务端未返回时为 0。
+    #[serde(alias = "create_time", deserialize_with = "super::de::i64_or_string")]
+    pub create_time: i64,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]

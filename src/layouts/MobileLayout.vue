@@ -27,6 +27,12 @@ const titleText = computed(() => mobileNav.titleOverride || t(titleKey.value));
 const FLUSH_PAGES = new Set([
   "home",
   "search",
+  "docText",
+  "docImage",
+  "docAudio",
+  "docVideo",
+  "docOffice",
+  "docArchive",
   "folders",
   "sync",
   "logs",

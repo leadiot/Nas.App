@@ -228,4 +228,5 @@ export default {
   "search.local": "本地",
   "search.remote": "远端",
   "search.empty": "没有找到相关文件",
+  "search.inCategory": "仅在「{name}」中搜索",
 };

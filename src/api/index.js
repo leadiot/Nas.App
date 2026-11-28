@@ -23,9 +23,9 @@ export function homeTicker() {
   return invoke("home_ticker");
 }
 
-// 搜索页本地结果（nas_res_file 模糊匹配）
-export function localSearch(keyword, limit = 50) {
-  return invoke("local_search", { keyword, limit });
+// 搜索页本地结果（nas_res_file 模糊匹配，可按文档分类过滤）
+export function localSearch(keyword, limit = 50, kind = 0) {
+  return invoke("local_search", { keyword, limit, kind });
 }
 
 // 首页「最近看过」：本地记录用户实际打开的文件

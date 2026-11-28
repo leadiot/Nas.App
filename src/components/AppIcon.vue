@@ -70,7 +70,23 @@ const ICONS = {
     ],
   },
   file: { paths: ["M6 2h7l5 5v15H6z", "M13 2v5h5"] },
+  "doc-text": {
+    paths: ["M6 2h7l5 5v15H6z", "M13 2v5h5", "M9 12h6", "M9 16h6"],
+  },
+  image: {
+    paths: ["M3 5h18v14H3z", "M3 16l5-5 4 4 3-3 6 6"],
+    rects: [{ x: 15, y: 8, width: 2, height: 2, rx: 1 }],
+  },
+  office: {
+    paths: ["M5 3h14v18H5z", "M9 7h6", "M9 11h6", "M9 15h3"],
+  },
+  archive: {
+    paths: ["M3 4h18v4H3z", "M5 8v13h14V8", "M10 12h4"],
+  },
   refresh: { paths: ["M20 12a8 8 0 1 1-2.34-5.66", "M20 4v6h-6"] },
+  search: {
+    paths: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M20.5 20.5 16 16"],
+  },
   "arrow-up": { paths: ["M12 19V5", "M6 11l6-6 6 6"] },
   "arrow-down": { paths: ["M12 5v14", "M6 13l6 6 6-6"] },
   circle: { paths: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"] },

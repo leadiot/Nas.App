@@ -27,15 +27,20 @@ pub async fn local_search(
     state: tauri::State<'_, AppState>,
     keyword: String,
     limit: Option<u64>,
+    kind: Option<i32>,
 ) -> AppResult<Vec<LocalSearchItem>> {
     let keyword = keyword.trim();
     if keyword.is_empty() {
         return Ok(Vec::new());
     }
     let pattern = format!("%{keyword}%");
-    let rows = crate::db::nas_res_file::Entity::find()
+    let mut query = crate::db::nas_res_file::Entity::find()
         .filter(crate::db::nas_res_file::Column::Name.like(&pattern))
-        .filter(crate::db::nas_res_file::Column::RowStatus.ne(-1))
+        .filter(crate::db::nas_res_file::Column::RowStatus.ne(-1));
+    if let Some(kind) = kind.filter(|value| *value > 0) {
+        query = query.filter(crate::db::nas_res_file::Column::Kind.eq(kind));
+    }
+    let rows = query
         .order_by_desc(crate::db::nas_res_file::Column::ModifyTime)
         .limit(limit.unwrap_or(50).clamp(1, 200))
         .all(&state.db)

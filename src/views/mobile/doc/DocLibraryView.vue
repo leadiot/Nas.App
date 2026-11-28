@@ -1,6 +1,6 @@
 <!--
  * 文档库共享列表：对齐 Nas.Android DocXxxActivity 的全屏 RecyclerView。
- * 搜索 + 面包屑 + 目录/文件列表 + 触底加载，无左滑操作（原生 doc 页的详情/删除回调为空）。
+ * 原生页内无搜索框，搜索走顶栏菜单跳独立页；副标题显示创建时间，图标按六类细分。
  * 六个分类页面只传入 kind 与查看器类型，布局与交互在此统一维护。
 -->
 <script setup>
@@ -8,7 +8,9 @@ import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import { useLoadMore } from "@/composables/useLoadMore";
 import { FILE_TYPE } from "@/enums";
-import { formatSize, formatShortTime } from "@/utils/format";
+import { formatShortTime } from "@/utils/format";
+import { goTo } from "@/navigate";
+import { openDocSearch } from "@/views/common/docSearch";
 import { useDocLibrary } from "./useDocLibrary";
 
 const props = defineProps({
@@ -17,10 +19,7 @@ const props = defineProps({
 });
 
 const {
-  keyword,
-  key,
   crumbs,
-  canGoUp,
   items,
   loading,
   canNext,
@@ -28,8 +27,6 @@ const {
   loadMore,
   goUp,
   jumpTo,
-  applySearch,
-  clearSearch,
   open,
 } = useDocLibrary({ kind: props.kind, viewer: props.viewer });
 
@@ -37,18 +34,23 @@ const active = ref(false);
 const root = ref(null);
 const sentinel = useLoadMore(loadMore, () => !loading.value && canNext.value);
 
+// 原生按 kind 细分图标：目录 folder，其余对应四类文档与办公/归档
+const KIND_ICON = {
+  30: "doc-text",
+  31: "doc-text",
+  32: "doc-text",
+  41: "image",
+  42: "music",
+  43: "play",
+  50: "office",
+  60: "archive",
+};
+const rowIcon = computed(() => (row) =>
+  row.type === FILE_TYPE.DIR ? "folder" : KIND_ICON[Number(row.kind)] || "file",
+);
+
 function scrollToTop() {
   root.value?.scrollIntoView({ block: "start" });
-}
-
-function submitSearch() {
-  applySearch();
-  scrollToTop();
-}
-
-function resetSearch() {
-  clearSearch();
-  scrollToTop();
 }
 
 function onCrumb(index) {
@@ -61,14 +63,15 @@ function onGoUp() {
   scrollToTop();
 }
 
+function openSearch() {
+  openDocSearch(props.kind);
+  goTo("search");
+}
+
 async function onRowClick(row) {
   await open(row);
   scrollToTop();
 }
-
-const rowIcon = computed(() => (row) =>
-  row.type === FILE_TYPE.DIR ? "folder" : "file",
-);
 
 onMounted(() => {
   active.value = true;
@@ -80,7 +83,7 @@ onActivated(() => {
     return;
   }
   active.value = true;
-  // KeepAlive 返回时保留目录层级与搜索条件，不重复请求
+  // KeepAlive 返回时保留目录层级，不重复请求
 });
 
 onDeactivated(() => {
@@ -91,26 +94,13 @@ onDeactivated(() => {
 <template>
   <div ref="root" class="dl">
     <Teleport v-if="active" to="#mobile-appbar-actions">
+      <button type="button" class="dl-action" :aria-label="$t('common.search')" @click="openSearch">
+        <AppIcon name="search" />
+      </button>
       <button type="button" class="dl-action" :aria-label="$t('common.refresh')" @click="load">
         <AppIcon name="refresh" />
       </button>
     </Teleport>
-
-    <div class="dl-search">
-      <input
-        v-model="keyword"
-        class="dl-input"
-        type="search"
-        :placeholder="$t('files.table.searchPlaceholder')"
-        @keyup.enter="submitSearch"
-      />
-      <button type="button" class="dl-search-btn" :disabled="loading" @click="submitSearch">
-        {{ $t("common.search") }}
-      </button>
-      <button v-if="key" type="button" class="dl-clear" @click="resetSearch">
-        {{ $t("common.clear") }}
-      </button>
-    </div>
 
     <nav v-if="crumbs.length > 1" class="dl-crumbs" :aria-label="$t('common.path')">
       <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
@@ -129,9 +119,7 @@ onDeactivated(() => {
     </nav>
 
     <p v-if="loading && items.length === 0" class="dl-empty">{{ $t("common.loading") }}</p>
-    <p v-else-if="items.length === 0" class="dl-empty">
-      {{ key ? $t("files.table.emptyFiltered") : $t("files.currentEmpty") }}
-    </p>
+    <p v-else-if="items.length === 0" class="dl-empty">{{ $t("common.noMore") }}</p>
     <ul v-else class="dl-list">
       <li v-for="row in items" :key="row.id" class="dl-row">
         <button type="button" class="dl-item" @click="onRowClick(row)">
@@ -140,12 +128,7 @@ onDeactivated(() => {
           </span>
           <span class="dl-body">
             <span class="dl-name">{{ row.name }}</span>
-            <span class="dl-desc">
-              <template v-if="row.type === FILE_TYPE.DIR">{{ $t("common.folder") }}</template>
-              <template v-else>
-                {{ formatSize(row.size) }} · {{ formatShortTime(row.updateTime) }}
-              </template>
-            </span>
+            <span class="dl-desc">{{ formatShortTime(row.createTime || row.updateTime) }}</span>
           </span>
           <AppIcon class="dl-arrow" name="chevron-right" />
         </button>
@@ -185,46 +168,15 @@ onDeactivated(() => {
   height: 20px;
 }
 
-.dl-search {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 14px;
-}
-
-.dl-input {
-  flex: 1;
-  min-width: 0;
-  height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--panel);
-  color: var(--text);
-  font-size: 14px;
-}
-
-.dl-search-btn,
-.dl-clear {
-  flex: none;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 16px;
-  background: var(--brand-soft);
-  color: var(--brand);
-  font-size: 13px;
-}
-
 .dl-crumbs {
   display: flex;
   flex: none;
   align-items: center;
   gap: 4px;
-  padding: 0 14px 8px;
+  padding: 10px 14px;
   overflow-x: auto;
   white-space: nowrap;
+  border-bottom: 1px solid var(--border);
 }
 
 .dl-sep {
@@ -268,8 +220,8 @@ onDeactivated(() => {
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 64px;
-  padding: 10px 14px;
+  min-height: 65px;
+  padding: 12px;
   border: 0;
   background: var(--row-bg);
   color: var(--text);
@@ -285,21 +237,22 @@ onDeactivated(() => {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
+  padding: 6px;
   border-radius: 50%;
   background: var(--brand-soft);
   color: var(--brand);
 }
 
 .dl-icon.dir {
-  background: var(--panel);
+  background: var(--panel-alt);
   color: var(--text-soft);
 }
 
 .dl-icon svg {
-  width: 20px;
-  height: 20px;
+  width: 100%;
+  height: 100%;
 }
 
 .dl-body {
@@ -312,6 +265,7 @@ onDeactivated(() => {
 
 .dl-name {
   overflow: hidden;
+  color: var(--text);
   font-size: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;

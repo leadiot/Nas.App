@@ -9,6 +9,16 @@ import MobileHomeView from "@/views/mobile/home/HomeView.vue";
 import { VIEWER_KEYS } from "@/views/common/filePreview";
 import { findMenu } from "@/menu";
 
+// 六类文档页：不占底部导航，从首页快捷入口压栈进入（对齐原生 DocXxxActivity 独立页面）
+const DOC_KEYS = [
+  "docText",
+  "docImage",
+  "docAudio",
+  "docVideo",
+  "docOffice",
+  "docArchive",
+];
+
 /**
  * 移动端导航：底部固定 4 个入口，入口内页面用顶部分段切换。
  *
@@ -17,6 +27,8 @@ import { findMenu } from "@/menu";
  * 都不占分段，作为二级页显示页面标题与返回按钮（对齐原生 ResLocalActivity /
  * LogFileActivity / 各类预览 Activity，返回后列表页仍保留目录层级）。
  * “远端文件”同理只保留入口列表，设备 / 公共 / 私密 / 回收站作为二级页打开。
+ * “文档”不占底部导航：六类文档页从首页快捷入口压栈进入，文件再压入对应查看器，
+ * 返回依次回到分类列表与首页（对齐原生每个 DocXxxActivity 作为独立页面）。
  *
  * 分区与桌面菜单分组不同（“工具 / 系统”在移动端合并为“我的”），因此单独声明，
  * 页面键复用 menu.js，组件与部分标题替换为移动端独立实现（远端空间页、
@@ -31,8 +43,8 @@ const SECTION_DEFS = [
     titleKey: "menu.home",
     icon: "nav-home",
     pages: ["home"],
-    // 搜索页作为首页二级页压栈，返回回到首页
-    extras: ["search"],
+    // 搜索页、六类文档页与文档内打开的查看器都作为首页二级页压栈，返回回到首页
+    extras: ["search", ...DOC_KEYS, ...VIEWER_KEYS],
   },
   {
     key: "folders",
@@ -48,14 +60,6 @@ const SECTION_DEFS = [
     icon: "nav-remote",
     pages: ["remote"],
     extras: ["devices", "public", "secret", "trash"],
-  },
-  {
-    key: "doc",
-    titleKey: "mobile.nav.doc",
-    icon: "file",
-    pages: ["docText", "docImage", "docAudio", "docVideo", "docOffice", "docArchive"],
-    // 文档库文件点开后压入对应查看器，返回仍回到当前分类页
-    extras: [...VIEWER_KEYS],
   },
   {
     key: "mine",
