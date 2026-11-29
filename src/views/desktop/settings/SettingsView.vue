@@ -220,12 +220,12 @@ async function save() {
   <PageShell :title="$t('settings.title')" :description="$t('settings.description')">
     <div class="settings">
       <section class="settings-section">
-        <h2 class="section-title">{{ $t("settings.section.appearance") }}</h2>
+        <h2 class="section-title">{{ $t("settings.section.general") }}</h2>
         <div class="settings-card">
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.colorMode") }}</span>
-              <span class="setting-desc">{{ $t("settings.colorModeHint") }}</span>
+              <span class="setting-label">{{ $t("settings.appearance") }}</span>
+              <span class="setting-desc">{{ $t("settings.appearanceHint") }}</span>
               <span v-if="themeError" class="setting-message error">{{ themeError }}</span>
             </div>
             <div class="setting-control">
@@ -239,8 +239,8 @@ async function save() {
 
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.palette") }}</span>
-              <span class="setting-desc">{{ $t("settings.paletteHint") }}</span>
+              <span class="setting-label">{{ $t("settings.accentColor") }}</span>
+              <span class="setting-desc">{{ $t("settings.accentColorHint") }}</span>
               <span v-if="paletteError" class="setting-message error">{{ paletteError }}</span>
             </div>
             <div class="setting-control">

@@ -12,9 +12,9 @@ const STORAGE_KEY = "nas.palette";
 export const DEFAULT_PALETTE = "china";
 
 export const paletteOptions = [
-  { value: "china", labelKey: "settings.paletteChina" },
-  { value: "red", labelKey: "settings.paletteRed" },
-  { value: "purple", labelKey: "settings.palettePurple" },
+  { value: "china", labelKey: "settings.accentColorChinaBlue" },
+  { value: "red", labelKey: "settings.accentColorChinaRed" },
+  { value: "purple", labelKey: "settings.accentColorChinaPurple" },
 ];
 
 const VALID = new Set(paletteOptions.map((item) => item.value));
@@ -52,5 +52,5 @@ export function applyPalette(value = palettePreference.value) {
 /** 色板展示名，供设置项复用。 */
 export function paletteLabel(value) {
   const option = paletteOptions.find((item) => item.value === value);
-  return option?.labelKey ?? "settings.paletteChina";
+  return option?.labelKey ?? "settings.accentColorChinaBlue";
 }

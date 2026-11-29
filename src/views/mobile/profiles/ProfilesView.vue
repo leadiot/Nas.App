@@ -59,7 +59,7 @@ const themeLabel = computed(() => {
 });
 const paletteLabel = computed(() => {
   const option = paletteOptions.find((item) => item.value === palettePreference.value);
-  return t(option?.labelKey ?? "settings.paletteChina");
+  return t(option?.labelKey ?? "settings.accentColorChinaBlue");
 });
 const languageLabel = computed(() => {
   const option = localeOptions.find((item) => item.value === localePreference.value);
@@ -255,17 +255,17 @@ async function handleLogout() {
     </section>
 
     <section class="group">
-      <h2 class="group-title">{{ $t("mine.group.appearance") }}</h2>
+      <h2 class="group-title">{{ $t("mine.group.general") }}</h2>
       <div class="card">
         <button type="button" class="row action" @click="openTheme">
-          <span class="label">{{ $t("mine.colorMode") }}</span>
+          <span class="label">{{ $t("mine.appearance") }}</span>
           <span class="row-side">
             <span class="value">{{ themeLabel }}</span>
             <AppIcon class="chevron" name="chevron-right" />
           </span>
         </button>
         <button type="button" class="row action" @click="openPalette">
-          <span class="label">{{ $t("settings.palette") }}</span>
+          <span class="label">{{ $t("settings.accentColor") }}</span>
           <span class="row-side">
             <span class="value">{{ paletteLabel }}</span>
             <AppIcon class="chevron" name="chevron-right" />
@@ -317,7 +317,7 @@ async function handleLogout() {
 
     <div v-if="themeOpen" class="dialog-mask" @click.self="themeOpen = false">
       <div class="dialog">
-        <h3 class="dialog-title">{{ $t("mine.colorMode") }}</h3>
+        <h3 class="dialog-title">{{ $t("mine.appearance") }}</h3>
         <div class="choice-options">
           <button
             v-for="option in THEME_OPTIONS"
@@ -341,7 +341,7 @@ async function handleLogout() {
 
     <div v-if="paletteOpen" class="dialog-mask" @click.self="paletteOpen = false">
       <div class="dialog">
-        <h3 class="dialog-title">{{ $t("settings.palette") }}</h3>
+        <h3 class="dialog-title">{{ $t("settings.accentColor") }}</h3>
         <div class="choice-options">
           <button
             v-for="option in paletteOptions"
