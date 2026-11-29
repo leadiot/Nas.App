@@ -262,6 +262,12 @@ function applyFolder() {
   resetSwipe();
 
   const path = activeFolder.localPath;
+  // 相册数据源没有可浏览的本地目录，文件列表保持为空而不是报路径错误。
+  if (String(path ?? "").trim().startsWith("media://")) {
+    stack.value = [];
+    current.value = { path: "", parent: "", entries: [] };
+    return;
+  }
   stack.value = path ? [{ path, name: activeFolder.name || folderName.value }] : [];
   current.value = { path: "", parent: "", entries: [] };
 

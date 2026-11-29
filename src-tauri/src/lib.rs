@@ -6,6 +6,7 @@ mod config;
 mod db;
 mod error;
 mod local_fs;
+mod media_plugin;
 mod platform;
 mod secret;
 mod session;
@@ -80,7 +81,10 @@ pub fn run() {
     };
 
     // 桌面端用内嵌浏览窗口，移动端交给系统浏览器，都依赖 opener 插件。
-    let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        // 相册备份桥：Android 注册 MediaStore 插件，其他平台仅保留接口。
+        .plugin(media_plugin::init());
     #[cfg(desktop)]
     let builder = builder
         // 开机自启由系统拉起，工作目录不可预期，因此把本次的数据目录写进启动参数。
@@ -195,6 +199,8 @@ pub fn run() {
             commands::local_list,
             commands::local_delete,
             commands::sync_status,
+            commands::media_access_status,
+            commands::media_request_access,
             commands::sync_start,
             commands::sync_stop,
             commands::sync_scan,

@@ -301,7 +301,9 @@ pub async fn sync_folder_save(
     if local_path.is_empty() {
         return Err(AppError::Api("请选择本地目录".to_string()));
     }
-    if !Path::new(&local_path).is_dir() {
+    // 相册数据源以 media:// 标识，指向 MediaStore 而不是文件目录。
+    let media_source = crate::sync::media::is_media_path(&local_path);
+    if !media_source && !Path::new(&local_path).is_dir() {
         return Err(AppError::Api(format!("本地目录不存在: {local_path}")));
     }
 
@@ -310,6 +312,9 @@ pub async fn sync_folder_save(
     }
     if !(sync_mode::UPLOAD..=sync_mode::BOTH).contains(&input.sync) {
         return Err(AppError::Api("请选择同步方向".to_string()));
+    }
+    if media_source && input.sync != sync_mode::UPLOAD {
+        return Err(AppError::Api("相册备份仅支持上传方向".to_string()));
     }
     if !(boolean::NO..=boolean::YES).contains(&input.inc) {
         return Err(AppError::Api("请选择同步策略".to_string()));
@@ -321,6 +326,9 @@ pub async fn sync_folder_save(
     }
 
     let mut name = input.name.trim().to_string();
+    if name.is_empty() && media_source {
+        name = "系统相册".to_string();
+    }
     if name.is_empty() {
         name = Path::new(&local_path)
             .file_name()
@@ -703,6 +711,24 @@ pub async fn sync_status(
         .await;
 
     Ok(SyncStatusPage { items, total })
+}
+
+/// 读取相册授权范围，未授权时由前端引导用户开启。
+#[tauri::command]
+pub async fn media_access_status(
+    app: tauri::AppHandle,
+) -> AppResult<crate::media_plugin::MediaAccess> {
+    crate::media_plugin::MediaBridge::new(&app).access_state().await
+}
+
+/// 弹出系统相册授权对话框，返回授权后的范围。
+#[tauri::command]
+pub async fn media_request_access(
+    app: tauri::AppHandle,
+) -> AppResult<crate::media_plugin::MediaAccess> {
+    crate::media_plugin::MediaBridge::new(&app)
+        .request_access()
+        .await
 }
 
 /// 启动指定同步目录。

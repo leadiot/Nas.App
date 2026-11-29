@@ -88,7 +88,7 @@ const FOLDER_COLUMNS = [
     label: "sync.folders.localDir",
     width: 220,
     class: "cell-path",
-    value: (row) => row.localPath,
+    value: (row) => localPathText(row.localPath),
   },
   {
     key: "remotePath",
@@ -330,6 +330,13 @@ function nodeLabel(node) {
   return item ? t(item.label) : t("sync.node.unknown", { node });
 }
 
+/** 相册数据源没有真实路径，列表里显示为可读名称。 */
+function localPathText(path) {
+  return String(path ?? "").trim().startsWith("media://")
+    ? t("sync.folders.albumName")
+    : path;
+}
+
 async function loadTerminalCodes() {
   try {
     const info = await terminalStatus();
@@ -394,6 +401,9 @@ onBeforeUnmount(() => {
       :loading="loading"
       :empty-text="$t('sync.folders.empty')"
     >
+      <template #cell-localPath="{ row }">
+        <span :title="row.localPath">{{ localPathText(row.localPath) }}</span>
+      </template>
       <template #cell-remotePath="{ row }">
         <span class="tag">{{ nodeLabel(row.remoteNode) }}</span>
         <span :title="row.remotePath">{{ row.remotePath }}</span>

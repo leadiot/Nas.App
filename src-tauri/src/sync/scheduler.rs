@@ -10,7 +10,7 @@ use crate::sync::model::{
 };
 use crate::sync::remote;
 use crate::sync::transfer::Transfer;
-use crate::sync::{download, logger, paths, upload, watcher};
+use crate::sync::{download, logger, media, paths, upload, watcher};
 use sea_orm::DatabaseConnection;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -372,6 +372,12 @@ impl SyncEngine {
         let root_nas =
             remote::resolve_root(&self.inner.db, &self.inner.http, &info, &mut folder).await?;
         let root = db::ensure_root_res(&self.inner.db, folder.id, &folder.name, root_nas).await?;
+        // 相册的手动扫描同样走媒体流水线：校准 MediaStore、导出原图再上传。
+        if media::is_media_folder(&folder) {
+            self.tick_media(&folder, &root, &info, db::now()).await?;
+            let _ = self.inner.app.emit("sync://status", self.status().await);
+            return Ok(());
+        }
         let filter = Filter::from_folder(&folder);
 
         local::full_scan(&self.inner.db, &folder, &root, &filter).await?;
@@ -540,6 +546,19 @@ impl SyncEngine {
         let root_nas =
             remote::resolve_root(&self.inner.db, &self.inner.http, &info, &mut folder).await?;
         let root = db::ensure_root_res(&self.inner.db, folder.id, &folder.name, root_nas).await?;
+
+        // 相册数据源扫描 MediaStore 而不是文件树：只上传、不建目录监听、不跑下载流程。
+        if media::is_media_folder(&folder) {
+            if !crate::media_plugin::MediaBridge::new(&self.inner.app).supported() {
+                let message = "相册备份仅支持 Android 客户端";
+                db::set_folder_error(&self.inner.db, folder.id, 1, Some(message)).await?;
+                logger::warn("相册", format!("{}：{message}", folder.name));
+                // 不支持的平台直接结束目录循环，避免每秒重试刷错误。
+                return Err(AppError::Api(STOP_MARK.to_string()));
+            }
+            return self.tick_media(&folder, &root, &info, now).await;
+        }
+
         let filter = Filter::from_folder(&folder);
         let day = now / MILLIS_PER_DAY;
         let watch_root = paths::native_root(&folder.local_path);
@@ -682,6 +701,41 @@ impl SyncEngine {
 
         db::set_folder_error(&self.inner.db, folder.id, 0, None).await?;
         let next = next_time(&folder, now);
+        db::set_folder_times(&self.inner.db, folder.id, now, next).await?;
+
+        Ok(())
+    }
+
+    /// 相册备份的一次调度：扫描 MediaStore、导出原图，再走通用上传队列。
+    async fn tick_media(
+        &self,
+        folder: &nas_cfg_folder::Model,
+        root: &db::nas_res_file::Model,
+        info: &TerminalInfo,
+        now: i64,
+    ) -> AppResult<()> {
+        let backend = crate::media_plugin::MediaBridge::new(&self.inner.app);
+        backend.watch().await?;
+        // 事件只是加速手段，generation 与水位线才是完整性保证。
+        let _ = backend.take_dirty().await.unwrap_or(false);
+        media::tick(&self.inner.db, folder, root, &backend).await?;
+
+        let cache = media::cache_root(&self.inner.data_dir);
+        media::materialize(&self.inner.db, folder, &backend, &cache, BATCH).await?;
+        upload::process(
+            &self.inner.db,
+            &self.inner.http,
+            info,
+            folder,
+            root,
+            &self.inner.transfer,
+            BATCH,
+        )
+        .await?;
+        media::cleanup_cache(&cache, folder.id);
+
+        db::set_folder_error(&self.inner.db, folder.id, 0, None).await?;
+        let next = next_time(folder, now);
         db::set_folder_times(&self.inner.db, folder.id, now, next).await?;
 
         Ok(())

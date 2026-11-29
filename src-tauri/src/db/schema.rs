@@ -4,7 +4,7 @@ use sea_orm::{
 use crate::sync::model::{handle, legacy_handle};
 use std::path::{Path, PathBuf};
 
-use super::entities::{nas_access_history, nas_cfg_config, nas_cfg_folder, nas_gtd_detail, nas_gtd_header, nas_log_file, nas_app_notes, nas_res_file, nas_search_history};
+use super::entities::{nas_access_history, nas_cfg_config, nas_cfg_folder, nas_gtd_detail, nas_gtd_header, nas_log_file, nas_app_notes, nas_media_cursor, nas_media_item, nas_res_file, nas_search_history};
 use super::entities::scm_config::Entity;
 use super::next_id;
 
@@ -509,7 +509,7 @@ where
 }
 
 /// 同步热路径的索引，全部以 folder_id 开头，与新库表结构保持一致。
-const INDEX_SQL: [&str; 7] = [
+const INDEX_SQL: [&str; 9] = [
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_path ON nas_res_file (folder_id, path)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_dir_name \
      ON nas_res_file (folder_id, dir_id, name)",
@@ -519,6 +519,10 @@ const INDEX_SQL: [&str; 7] = [
      ON nas_log_file (folder_id, dir, handle)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_log_file_folder_res ON nas_log_file (folder_id, res_id)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_log_file_create_time ON nas_log_file (create_time)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS IDX_nas_media_item_folder_media \
+     ON nas_media_item (folder_id, media_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_media_item_folder_seen \
+     ON nas_media_item (folder_id, seen_generation)",
 ];
 
 async fn ensure_indexes<C>(conn: &C) -> Result<(), DbErr>
@@ -623,6 +627,8 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     let gtd_detail_stmt = schema.create_table_from_entity(nas_gtd_detail::Entity);
     let access_history_stmt = schema.create_table_from_entity(nas_access_history::Entity);
     let search_history_stmt = schema.create_table_from_entity(nas_search_history::Entity);
+    let media_cursor_stmt = schema.create_table_from_entity(nas_media_cursor::Entity);
+    let media_item_stmt = schema.create_table_from_entity(nas_media_item::Entity);
 
     // 早期版本建的表与旧库字段不一致，检测到后直接重建（仅本地配置）。
     if let Ok(columns) = table_columns(conn, "nas_cfg_config").await {
@@ -666,6 +672,9 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     conn.execute(backend.build(&gtd_detail_stmt)).await.ok();
     conn.execute(backend.build(&access_history_stmt)).await.ok();
     conn.execute(backend.build(&search_history_stmt)).await.ok();
+    // 相册备份为纯本地新增表，旧库在这里直接补齐，无需递增版本做整库迁移。
+    conn.execute(backend.build(&media_cursor_stmt)).await.ok();
+    conn.execute(backend.build(&media_item_stmt)).await.ok();
 
     // 早期版本把处理状态写成 10/20/30，按原客户端枚举迁移为 1/3/4。
     for (from, to) in [

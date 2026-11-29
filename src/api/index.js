@@ -250,6 +250,15 @@ export function syncScan(folderId) {
   return invoke("sync_scan", { folderId });
 }
 
+/** 相册备份授权范围：granted 为可备份，partial 表示只授权了部分照片。 */
+export function mediaAccessStatus() {
+  return invoke("media_access_status");
+}
+
+export function mediaRequestAccess() {
+  return invoke("media_request_access");
+}
+
 export function noteList(keyword = "") {
   return invoke("note_list", { keyword: keyword || undefined });
 }

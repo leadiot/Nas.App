@@ -2,12 +2,14 @@
  * 同步目录编辑页：桌面端以对话框展示，移动端为全屏页面（对齐原生 CfgFolderActivity）。
  -->
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import {
   localHome,
   localList,
   localRoots,
+  mediaAccessStatus,
+  mediaRequestAccess,
   remoteList,
   syncFolderDelete,
   syncFolderSave,
@@ -110,10 +112,14 @@ const TABS = [
 
 const mobile = isMobile();
 
+/** 相册数据源标识，与 Rust 侧 media::MEDIA_SCHEME 保持一致。 */
+const MEDIA_PATH = "media://external_primary";
+
 const busy = ref(false);
 const editorError = ref("");
 const activeTab = ref("basic");
 const deleting = ref(null);
+const albumAccess = ref(null);
 
 const pickerOpen = ref(false);
 const pickerLoading = ref(false);
@@ -141,6 +147,62 @@ const keepDaysEnabled = computed(
 
 // 与原生一致：同步运行中不允许保存或删除
 const running = computed(() => props.status?.watch === WATCH.RUNNING);
+
+/** 相册数据源以 media:// 标识，指向系统媒体库而不是文件目录。 */
+const mediaSource = computed(() =>
+  String(form.value.localPath ?? "").trim().startsWith("media://"),
+);
+
+/** 相册备份只能单向上传，方向与删除策略不参与配置。 */
+const albumHint = computed(() => {
+  if (!mediaSource.value) {
+    return "";
+  }
+  if (albumAccess.value?.partial) {
+    return t("sync.folders.albumPartial");
+  }
+  return t("sync.folders.albumHint");
+});
+
+onMounted(async () => {
+  if (!mediaSource.value || !mobile) {
+    return;
+  }
+  try {
+    albumAccess.value = await mediaAccessStatus();
+  } catch {
+    albumAccess.value = null;
+  }
+});
+
+/** 切换为相册备份：先申请授权，再套用"仅上传 + 增量"的固定策略。 */
+async function chooseAlbum() {
+  if (busy.value) {
+    return;
+  }
+
+  busy.value = true;
+  editorError.value = "";
+
+  try {
+    albumAccess.value = await mediaRequestAccess();
+    if (!albumAccess.value?.granted) {
+      editorError.value = t("sync.folders.albumDenied");
+      return;
+    }
+    form.value.localPath = MEDIA_PATH;
+    form.value.sync = SYNC_MODE.UPLOAD;
+    form.value.inc = BOOLEAN.YES;
+    if (!form.value.name.trim()) {
+      form.value.name = t("sync.folders.albumName");
+    }
+    suggestRemotePath(true);
+  } catch (e) {
+    editorError.value = errorText(e);
+  } finally {
+    busy.value = false;
+  }
+}
 
 const remoteCurrentPath = computed(
   () => remoteStack.value[remoteStack.value.length - 1]?.path || "",
@@ -269,7 +331,10 @@ function suggestRemotePath(force = false) {
     return;
   }
 
-  const name = folderName(current.localPath);
+  // 相册数据源没有目录名，用配置名生成远端路径。
+  const name = current.localPath.trim().startsWith("media://")
+    ? current.name.trim()
+    : folderName(current.localPath);
   if (!name) {
     return;
   }
@@ -310,6 +375,9 @@ function validate() {
   }
   if (!(current.inc >= BOOLEAN.NO && current.inc <= BOOLEAN.YES)) {
     return t("sync.folders.validation.policy");
+  }
+  if (mediaSource.value && current.sync !== SYNC_MODE.UPLOAD) {
+    return t("sync.folders.albumUploadOnly");
   }
   if (
     (current.sync === SYNC_MODE.DOWNLOAD || current.sync === SYNC_MODE.BOTH) &&
@@ -596,10 +664,22 @@ function chooseRemotePath() {
                 :placeholder="$t('sync.folders.localPathPlaceholder')"
                 @blur="suggestRemotePath()"
               />
-              <button type="button" class="btn" :disabled="busy" @click="openPicker">
+              <button
+                v-if="!mediaSource"
+                type="button"
+                class="btn"
+                :disabled="busy"
+                @click="openPicker"
+              >
                 {{ $t("sync.folders.choose") }}
               </button>
             </div>
+            <div v-if="mobile && !mediaSource" class="album-row">
+              <button type="button" class="btn" :disabled="busy" @click="chooseAlbum">
+                {{ $t("sync.folders.useAlbum") }}
+              </button>
+            </div>
+            <span v-if="mediaSource" class="hint">{{ albumHint }}</span>
           </div>
 
           <div class="form-row">
@@ -637,11 +717,12 @@ function chooseRemotePath() {
         <template v-else-if="activeTab === 'policy'">
           <div class="form-row">
             <label>{{ $t("sync.folders.syncDirection") }}</label>
-            <select v-model.number="form.sync" class="select">
+            <select v-model.number="form.sync" class="select" :disabled="mediaSource">
               <option v-for="item in SYNC_OPTIONS" :key="item.value" :value="item.value">
                 {{ $t(item.label) }}
               </option>
             </select>
+            <span v-if="mediaSource" class="hint">{{ $t("sync.folders.albumUploadOnly") }}</span>
           </div>
 
           <div class="form-row">
@@ -1029,6 +1110,10 @@ function chooseRemotePath() {
 .hint {
   font-size: 12px;
   color: var(--muted);
+}
+
+.album-row {
+  margin-top: 8px;
 }
 
 .seg {

@@ -104,6 +104,71 @@ pub mod nas_cfg_folder {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
+pub mod nas_media_cursor {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 相册备份水位线，仅存在于本地，记录 MediaStore 的增量与校准进度。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_media_cursor")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub folder_id: i64,
+        /// MediaStore volume，目前固定 external_primary。
+        pub volume: String,
+        /// 上次校准时的 MediaStore.getGeneration()，0 表示尚未校准。
+        pub generation: i64,
+        /// 增量查询见过的最大 _id。
+        pub max_id: i64,
+        /// 增量查询见过的最大 DATE_MODIFIED，单位为秒，与 MediaStore 一致。
+        pub max_date_modified: i64,
+        pub last_reconcile: i64,
+        /// Android 14 部分照片授权：1 表示只能看到用户选中的媒体。
+        pub partial_access: i32,
+        pub update_time: i64,
+        pub create_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod nas_media_item {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 相册媒体索引：键为 MediaStore._id，用于幂等判定与删除检测。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_media_item")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        pub folder_id: i64,
+        pub media_id: i64,
+        pub uri: String,
+        pub name: String,
+        /// 远端映射键，等于 RELATIVE_PATH + DISPLAY_NAME 的虚拟路径。
+        pub virtual_path: String,
+        pub size: i64,
+        /// 秒级，与 MediaStore.DATE_MODIFIED 对齐。
+        pub date_modified: i64,
+        /// 1 图片 / 2 视频。
+        pub media_type: i32,
+        /// 标记-清除法的批次号：小于当前 generation 的行即为消失的行。
+        pub seen_generation: i64,
+        pub res_id: i64,
+        pub update_time: i64,
+        pub create_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
 pub mod nas_log_file {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};

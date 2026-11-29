@@ -894,7 +894,8 @@ async fn apply_rename(
     Ok(())
 }
 
-async fn enqueue_one(
+/// 入队去重后写入上传日志，目录同步与相册备份共用。
+pub(crate) async fn enqueue_one(
     conn: &DatabaseConnection,
     folder: &nas_cfg_folder::Model,
     model: &nas_res_file::Model,
