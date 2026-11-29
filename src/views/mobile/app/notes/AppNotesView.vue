@@ -1,12 +1,13 @@
 <!-- 便签：对应 Nas.Android AppNotesActivity / AppNotesEditActivity。 -->
 <script setup>
-import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { noteDelete, noteList, noteSave, noteSync } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText, formatShortTime } from "@/utils/format";
+import { markdownToPlainText, prefixLines, renderMarkdown, wrapSelection } from "@/utils/markdown";
 import { downloadText, readJsonFile } from "../shared";
 import "../app.css";
 
@@ -25,6 +26,38 @@ const active = ref(false);
 const fileInput = ref(null);
 const form = ref({ id: "", title: "", content: "", folder: "", source: "", priority: 0, pinned: false });
 const original = ref("");
+// 正文按 Markdown 源码保存，预览只读渲染，不改变存储格式
+const previewMode = ref(false);
+const contentEl = ref(null);
+const renderedContent = computed(() => renderMarkdown(form.value.content));
+
+function applyEdit(result) {
+  form.value.content = result.value;
+  nextTick(() => {
+    const el = contentEl.value;
+    if (!el) {
+      return;
+    }
+    el.focus();
+    el.setSelectionRange(result.start, result.end);
+  });
+}
+
+function wrapInline(before, after) {
+  const el = contentEl.value;
+  if (!el) {
+    return;
+  }
+  applyEdit(wrapSelection(form.value.content, el.selectionStart, el.selectionEnd, before, after));
+}
+
+function prefixLine(prefix) {
+  const el = contentEl.value;
+  if (!el) {
+    return;
+  }
+  applyEdit(prefixLines(form.value.content, el.selectionStart, el.selectionEnd, prefix));
+}
 const toastMode = usePageToast({ error, notice });
 
 const visible = computed(() => {
@@ -259,7 +292,7 @@ onDeactivated(() => {
                 <span class="ap-name" style="font-weight: 700">{{ row.title || $t("app.notes.untitled") }}</span>
                 <span v-if="row.pinned" class="ap-star">★</span>
               </div>
-              <span class="ap-desc">{{ row.content || "—" }}</span>
+              <span class="ap-desc">{{ markdownToPlainText(row.content) || "—" }}</span>
               <span style="display: flex; align-items: center; gap: 8px; margin-top: 6px">
                 <span style="color: var(--muted); font-size: 11px">{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
                 <span v-if="row.source" class="ap-tag">{{ row.source }}</span>
@@ -292,7 +325,29 @@ onDeactivated(() => {
           <input v-model="form.title" class="ap-input" style="border: 0; background: transparent; min-height: 48px" :placeholder="$t('app.notes.titleLabel')" />
         </div>
         <div class="ap-card" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 16px; min-height: calc(100vh - 220px)">
-          <textarea v-model="form.content" style="flex: 1; width: 100%; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font-size: 15px; line-height: 1.6" :placeholder="$t('app.notes.content')"></textarea>
+          <div class="ap-md-toolbar">
+            <button type="button" :title="$t('tools.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
+            <button type="button" :title="$t('tools.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
+            <button type="button" :title="$t('tools.notes.mdStrike')" @click="wrapInline('~~', '~~')"><del>S</del></button>
+            <button type="button" :title="$t('tools.notes.mdHeading')" @click="prefixLine('# ')">H</button>
+            <button type="button" :title="$t('tools.notes.mdList')" @click="prefixLine('- ')">•</button>
+            <button type="button" :title="$t('tools.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
+            <button type="button" :title="$t('tools.notes.mdQuote')" @click="prefixLine('> ')">❝</button>
+            <button type="button" :title="$t('tools.notes.mdCode')" @click="wrapInline('`', '`')">&lt;/&gt;</button>
+            <button type="button" :title="$t('tools.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
+            <span class="ap-md-spacer"></span>
+            <button type="button" class="ap-md-toggle" @click="previewMode = !previewMode">
+              {{ previewMode ? $t("tools.notes.mdEdit") : $t("tools.notes.mdPreview") }}
+            </button>
+          </div>
+          <textarea
+            v-if="!previewMode"
+            ref="contentEl"
+            v-model="form.content"
+            style="flex: 1; width: 100%; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font-size: 15px; line-height: 1.6"
+            :placeholder="$t('app.notes.content')"
+          ></textarea>
+          <div v-else class="md-body ap-md-preview" v-html="renderedContent"></div>
           <span class="ap-count">{{ form.content.length }} {{ $t("app.notes.content") }}</span>
         </div>
       </div>
@@ -331,3 +386,42 @@ onDeactivated(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.ap-md-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ap-md-toolbar button {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.ap-md-toolbar button:active {
+  background: var(--hover);
+}
+
+.ap-md-spacer {
+  flex: 1;
+}
+
+.ap-md-toggle {
+  color: var(--accent);
+}
+
+.ap-md-preview {
+  flex: 1;
+  overflow-y: auto;
+}
+</style>

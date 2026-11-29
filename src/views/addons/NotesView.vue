@@ -2,12 +2,13 @@
  * 笔记视图
  */
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { noteDelete, noteGet, noteList, noteSave, noteSync } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
+import { prefixLines, renderMarkdown, wrapSelection } from "@/utils/markdown";
 
 const SAVE_STATE = {
   saved: "tools.notes.saved",
@@ -29,6 +30,39 @@ const archived = ref(false);
 const showArchived = ref(false);
 const saveState = ref("");
 const pendingDelete = ref(null);
+// 正文以 Markdown 源码保存，预览只读渲染，不改变存储格式
+const previewMode = ref(false);
+const contentEl = ref(null);
+const renderedContent = computed(() => renderMarkdown(content.value));
+
+function applyEdit(result) {
+  content.value = result.value;
+  markDirty();
+  nextTick(() => {
+    const el = contentEl.value;
+    if (!el) {
+      return;
+    }
+    el.focus();
+    el.setSelectionRange(result.start, result.end);
+  });
+}
+
+function wrapInline(before, after) {
+  const el = contentEl.value;
+  if (!el) {
+    return;
+  }
+  applyEdit(wrapSelection(content.value, el.selectionStart, el.selectionEnd, before, after));
+}
+
+function prefixLine(prefix) {
+  const el = contentEl.value;
+  if (!el) {
+    return;
+  }
+  applyEdit(prefixLines(content.value, el.selectionStart, el.selectionEnd, prefix));
+}
 const syncing = ref(false);
 const notice = ref("");
 const toastMode = usePageToast({ error, notice });
@@ -347,13 +381,31 @@ onBeforeUnmount(() => {
             {{ $t("tools.notes.archived") }}
           </label>
         </div>
+        <div class="note-toolbar">
+          <button type="button" class="md-btn" :title="$t('tools.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
+          <button type="button" class="md-btn" :title="$t('tools.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
+          <button type="button" class="md-btn" :title="$t('tools.notes.mdStrike')" @click="wrapInline('~~', '~~')"><del>S</del></button>
+          <button type="button" class="md-btn" :title="$t('tools.notes.mdHeading')" @click="prefixLine('# ')">H</button>
+          <button type="button" class="md-btn" :title="$t('tools.notes.mdList')" @click="prefixLine('- ')">•</button>
+          <button type="button" class="md-btn" :title="$t('tools.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
+          <button type="button" class="md-btn" :title="$t('tools.notes.mdQuote')" @click="prefixLine('> ')">❝</button>
+          <button type="button" class="md-btn" :title="$t('tools.notes.mdCode')" @click="wrapInline('`', '`')">&lt;/&gt;</button>
+          <button type="button" class="md-btn" :title="$t('tools.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
+          <span class="md-spacer"></span>
+          <button type="button" class="md-btn" @click="previewMode = !previewMode">
+            {{ previewMode ? $t("tools.notes.mdEdit") : $t("tools.notes.mdPreview") }}
+          </button>
+        </div>
         <textarea
+          v-if="!previewMode"
+          ref="contentEl"
           v-model="content"
           class="note-content"
           :placeholder="$t('tools.notes.contentPlaceholder')"
           spellcheck="false"
           @input="markDirty"
         />
+        <div v-else class="md-body note-preview" v-html="renderedContent"></div>
         <div class="note-status">
           <span>{{ $t("tools.notes.stats", { chars: charCount, lines: lineCount }) }}</span>
           <span class="note-status-right">
@@ -641,5 +693,42 @@ onBeforeUnmount(() => {
   color: #fff;
   background: #d92d20;
   border-color: #d92d20;
+}
+.note-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-alt);
+}
+
+.md-btn {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.md-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.md-spacer {
+  flex: 1;
+}
+
+.note-preview {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
 }
 </style>

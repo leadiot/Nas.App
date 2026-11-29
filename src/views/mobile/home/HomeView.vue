@@ -280,15 +280,17 @@ onActivated(loadRecent);
 
 <style scoped>
 .home {
-  --home-bg: #f7f7f7;
-  --home-surface: #ffffff;
-  --home-text: #525252;
-  --home-secondary: #838383;
-  --home-border: #e5e5e5;
-  --home-primary: #1a68b8;
-  --home-primary-50: #e0edf8;
-  --home-primary-100: #b3d1ec;
-  --home-pressed: rgba(26, 104, 184, 0.08);
+  /* 统一映射到全局主题变量：切换界面主题色板时图标、渐变、按钮会一起跟随。
+     强调色用 --accent 而不是 --brand，深色下 --accent 会提亮，保证图标可读。 */
+  --home-bg: var(--bg);
+  --home-surface: var(--panel);
+  --home-text: var(--text);
+  --home-secondary: var(--text-soft);
+  --home-border: var(--border);
+  --home-primary: var(--accent);
+  --home-primary-50: var(--accent-soft);
+  --home-primary-100: var(--accent-border);
+  --home-pressed: var(--hover);
   --home-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   min-height: 100%;
   padding: 16px 16px 40px;
@@ -296,15 +298,8 @@ onActivated(loadRecent);
   color: var(--home-text);
 }
 
-/* 必须把整条选择器放进 :global，否则 scoped 编译会丢掉 .home，
-   深色变量会落到 :root 上，被 .home 自身的浅色声明覆盖。 */
+/* 深色下只需加深阴影，其余取值由全局变量按主题解析 */
 :global(:root[data-theme="dark"] .home) {
-  --home-bg: #121212;
-  --home-surface: #1e1e1e;
-  --home-text: #e5e5e5;
-  --home-secondary: #a3a3a3;
-  --home-border: #404040;
-  --home-pressed: rgba(255, 255, 255, 0.08);
   --home-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
 }
 
