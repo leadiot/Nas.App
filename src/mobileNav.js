@@ -103,6 +103,7 @@ const MOBILE_COMPONENTS = {
 // 桌面菜单仍显示原标题，二级页顶栏与无障碍标签则用移动端标题。
 const MOBILE_TITLES = {
   sync: "menu.syncFiles",
+  notes: "app.notes.title",
 };
 
 function resolvePage(key) {

@@ -193,10 +193,10 @@ fn remote_note(dto: &api::SyncNoteDto) -> crate::db::RemoteNote {
         color: dto.color as i32,
         date_created: dto.date_created,
         date_modified: dto.date_modified,
-        reminder_time: dto.reminder_time,
-        pinned: dto.pinned,
-        archived: dto.archived,
-        priority: dto.priority as i32,
+        reminder_time: dto.effective_i64("reminderTime", dto.reminder_time),
+        pinned: dto.effective_bool("pinned", dto.pinned),
+        archived: dto.effective_bool("archived", dto.archived),
+        priority: dto.effective_i64("priority", dto.priority) as i32,
         res_id: dto.res_id.clone().unwrap_or_default(),
         row_delete: if dto.row_delete as i32 == row_delete::YES {
             row_delete::YES
@@ -219,6 +219,7 @@ pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncR
 
     for note in crate::db::list_notes_todo(&state.db).await? {
         let payload = api::NotePushDto {
+            id: note.id,
             nas_id: note.nas_id,
             row_delete: note.row_delete,
             modify_time: note.modify_time,
@@ -241,12 +242,18 @@ pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncR
             archived: note.archived,
             priority: note.priority,
             res_id: note.res_id.clone(),
+            os_params: api::NoteOsParams {
+                reminder_time: note.reminder_time.to_string(),
+                archived: note.archived.to_string(),
+                pinned: note.pinned.to_string(),
+                priority: note.priority.to_string(),
+            },
         };
 
         match api::note_push(&state.http, &info, &payload).await {
             Ok(result) => {
                 if result.sync_result as i32 == api::note_result::NOT_FOUND {
-                    crate::db::mark_note_sync_failure(
+                    crate::db::mark_note_sync_terminal_failure(
                         &state.db,
                         note.id,
                         "服务端返回找不到数据！",
@@ -266,7 +273,11 @@ pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncR
                         "已使用服务端数据！",
                     )
                     .await?;
-                } else {
+                    uploaded += 1;
+                    continue;
+                }
+
+                if result.sync_result as i32 == api::note_result::ACCEPTED {
                     crate::db::mark_note_sync_done(
                         &state.db,
                         note.id,
@@ -275,9 +286,18 @@ pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncR
                         "数据同步完成！",
                     )
                     .await?;
+                    uploaded += 1;
+                    continue;
                 }
 
-                uploaded += 1;
+                logger::warn(
+                    "便签",
+                    format!(
+                        "上传便签 {} 返回未知同步结果 {}",
+                        note.id, result.sync_result
+                    ),
+                );
+                failed += 1;
             }
             Err(e) => {
                 crate::db::mark_note_sync_failure(&state.db, note.id, &e.to_string()).await?;

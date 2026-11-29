@@ -23,8 +23,9 @@ const notice = ref("");
 const dialog = ref(null);
 const editor = ref(false);
 const active = ref(false);
+const syncing = ref(false);
 const fileInput = ref(null);
-const form = ref({ id: "", title: "", content: "", folder: "", source: "", priority: 0, pinned: false });
+const form = ref({ id: "", title: "", content: "", folder: "", source: "", color: 0, resId: "", reminderTime: 0, priority: 0, pinned: false, archived: false });
 const original = ref("");
 // 正文按 Markdown 源码保存，预览只读渲染，不改变存储格式
 const previewMode = ref(false);
@@ -68,9 +69,17 @@ const visible = computed(() => {
   return list.slice(0, limit.value);
 });
 
+function previewText(content) {
+  const firstLine = markdownToPlainText(content).replace(/\r/g, "").split("\n")[0];
+  const chars = Array.from(firstLine);
+  return chars.length > 35 ? `${chars.slice(0, 35).join("")}…` : firstLine;
+}
+
 const menuItems = computed(() => {
+  // 与原生端一致：同步在正常模式和选择模式下都可用。
   if (selectMode.value) {
     return [
+      { key: "sync", label: t("app.sync") },
       { key: "selectAll", label: t("app.selectAll") },
       { key: "invert", label: t("app.invertSelection") },
       { key: "exit", label: t("app.exitSelect") },
@@ -99,12 +108,13 @@ function loadMore() {
 }
 
 function blankForm() {
-  form.value = { id: "", title: "", content: "", folder: "", source: "", priority: 0, pinned: false };
+  form.value = { id: "", title: "", content: "", folder: "", source: "", color: 0, resId: "", reminderTime: 0, priority: 0, pinned: false, archived: false };
   original.value = "";
 }
 
 function openCreate() {
   blankForm();
+  previewMode.value = false;
   editor.value = true;
 }
 
@@ -115,27 +125,35 @@ function openEdit(row) {
     content: row.content || "",
     folder: row.folder || "",
     source: row.source || "",
+    color: Number(row.color ?? 0),
+    resId: row.resId || "",
+    reminderTime: Number(row.reminderTime ?? 0),
     priority: Number(row.priority ?? 0),
     pinned: Boolean(row.pinned),
+    archived: Boolean(row.archived),
   };
   original.value = JSON.stringify(form.value);
+  previewMode.value = false;
   editor.value = true;
 }
 
 async function save() {
-  if (!form.value.title.trim() && !form.value.content.trim()) {
-    error.value = t("app.notes.untitled");
+  const title = form.value.title.trim();
+  const content = form.value.content.trim();
+  if (!title && !content) {
+    error.value = t("app.notes.emptyContent");
     return;
   }
   try {
-    const saved = await noteSave({
+    const saved = await noteSave({ ...form.value, title, content });
+    form.value = {
       ...form.value,
-      title: form.value.title.trim() || t("app.notes.untitled"),
-    });
-    if (saved?.id) {
-      form.value.id = saved.id;
-    }
-    editor.value = false;
+      id: saved?.id || form.value.id,
+      title: saved?.title ?? title,
+      content: saved?.content ?? content,
+    };
+    // 原生编辑页保存后停留在当前页，更新基线后再返回就不再提示未保存。
+    original.value = JSON.stringify(form.value);
     notice.value = t("app.saved");
     await load();
   } catch (e) {
@@ -168,12 +186,18 @@ async function confirmDelete() {
 }
 
 async function sync() {
+  if (syncing.value) {
+    return;
+  }
+  syncing.value = true;
   try {
     await noteSync();
     notice.value = t("app.syncDone");
     await load();
   } catch (e) {
     error.value = errorText(e);
+  } finally {
+    syncing.value = false;
   }
 }
 
@@ -200,24 +224,122 @@ function exitSelect() {
   selected.value = [];
 }
 
+function twoDigits(value) {
+  return String(value).padStart(2, "0");
+}
+
+function exportDate(value) {
+  const time = Number(value);
+  if (!time) {
+    return "";
+  }
+  const date = new Date(time);
+  return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())} ${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}:${twoDigits(date.getSeconds())}`;
+}
+
+function exportStamp() {
+  const date = new Date();
+  return `${date.getFullYear()}${twoDigits(date.getMonth() + 1)}${twoDigits(date.getDate())}_${twoDigits(date.getHours())}${twoDigits(date.getMinutes())}${twoDigits(date.getSeconds())}`;
+}
+
+/** 与 Nas.Android NasAppNotesDvo.toJsonLine 对应的导出结构。 */
+function exportJsonNote(row) {
+  const result = {
+    id: row.resId || String(row.id),
+    title: row.title || "",
+    content: row.content || "",
+    folder: row.folder || "",
+    priority: Number(row.priority ?? 0),
+    pinned: Boolean(row.pinned),
+    archived: Boolean(row.archived),
+    hasAttachment: false,
+    tags: [],
+    createdDate: exportDate(row.dateCreated),
+    modifiedDate: exportDate(row.dateModified),
+  };
+  if (Number(row.reminderTime) > 0) {
+    result.reminderDate = exportDate(row.reminderTime);
+  }
+  if (row.source) {
+    result.sourceApp = row.source;
+  }
+  return result;
+}
+
+function exportMarkdown(row) {
+  let body = row.title ? `# ${row.title}\n\n` : "";
+  body += "---\n";
+  body += `**${t("app.notes.created")}:** ${exportDate(row.dateCreated)}\n\n`;
+  body += `**${t("app.notes.modified")}:** ${exportDate(row.dateModified)}\n\n`;
+  if (row.folder) {
+    body += `**${t("app.notes.folder")}:** ${row.folder}\n\n`;
+  }
+  if (Number(row.priority) > 0) {
+    const label = t(Number(row.priority) === 1 ? "app.notes.important" : "app.notes.urgent");
+    body += `**${t("app.notes.priority")}:** ${label}\n\n`;
+  }
+  if (row.pinned) {
+    body += `**${t("app.notes.pinned")}:** ${t("app.notes.yes")}\n\n`;
+  }
+  if (row.source) {
+    body += `**${t("app.notes.source")}:** ${row.source}\n\n`;
+  }
+  return `${body}---\n\n${row.content || ""}`;
+}
+
+function exportPlainText(row) {
+  let body = row.title ? `${row.title}\n\n` : "";
+  body += "================\n";
+  body += `${t("app.notes.created")}: ${exportDate(row.dateCreated)}\n`;
+  body += `${t("app.notes.modified")}: ${exportDate(row.dateModified)}\n`;
+  if (row.folder) {
+    body += `${t("app.notes.folder")}: ${row.folder}\n`;
+  }
+  return `${body}================\n\n${row.content || ""}`;
+}
+
+function importResId(item) {
+  const explicit = String(item.resId ?? item.id ?? "").trim();
+  if (explicit) {
+    return explicit;
+  }
+  // 与原生 String.hashCode 相同的稳定 ID，用于无原始 ID 的导入去重。
+  const text = `${item.title ?? ""}\n${item.content ?? ""}`;
+  let hash = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    hash = (Math.imul(hash, 31) + text.charCodeAt(index)) | 0;
+  }
+  return `local_${hash}`;
+}
+
 async function importFile(event) {
   try {
     const list = await readJsonFile(event.target.files?.[0]);
     let count = 0;
     for (const item of list) {
+      const source = String(item.sourceApp ?? item.source ?? "");
+      const resId = importResId(item);
+      const duplicated = rows.value.some(
+        (row) => row.resId === resId && (row.source || "nas") === (source || "nas"),
+      );
+      if (duplicated) {
+        continue;
+      }
       const saved = await noteSave({
-        title: item.title || t("app.notes.untitled"),
-        content: item.content || "",
+        title: String(item.title ?? ""),
+        content: String(item.content ?? ""),
         folder: item.folder || "",
-        source: item.source || "导入",
+        source,
+        resId,
         priority: Number(item.priority ?? 0),
         pinned: Boolean(item.pinned),
+        archived: Boolean(item.archived),
       });
       if (saved) {
         count += 1;
       }
     }
-    notice.value = t("app.import") + ` ${count}`;
+    notice.value = t("app.notes.importResult", { count });
     await load();
   } catch (e) {
     error.value = errorText(e);
@@ -227,23 +349,29 @@ async function importFile(event) {
 }
 
 function exportRows(format) {
-  const chosen = selectMode.value
-    ? rows.value.filter((row) => selected.value.includes(row.id))
-    : rows.value;
+  const selectedRows = rows.value.filter((row) => selected.value.includes(row.id));
+  // 原生行为：选择模式下没有勾选项时导出全部。
+  const chosen = selectMode.value && selectedRows.length ? selectedRows : rows.value;
   if (!chosen.length) {
+    dialog.value = null;
+    error.value = t("app.notes.exportEmpty");
     return;
   }
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const name = `notes_${exportStamp()}.${format}`;
   if (format === "json") {
-    downloadText(`notes_${stamp}.json`, JSON.stringify(chosen, null, 2), "application/json");
+    downloadText(name, JSON.stringify(chosen.map(exportJsonNote), null, 2), "application/json");
+  } else if (format === "md") {
+    const body = chosen.map(exportMarkdown).join("\n\n---\n\n") + "\n\n---\n\n";
+    downloadText(name, body, "text/markdown");
   } else {
-    const body = chosen
-      .map((row) => `# ${row.title || t("app.notes.untitled")}\n\n${row.content || ""}`)
-      .join("\n\n---\n\n");
-    downloadText(`notes_${stamp}.${format}`, body, format === "md" ? "text/markdown" : "text/plain");
+    const body = chosen.map(exportPlainText).join("\n\n==========\n\n") + "\n\n==========\n\n";
+    downloadText(name, body, "text/plain");
   }
   dialog.value = null;
-  notice.value = t("app.export") + ` ${chosen.length}`;
+  if (selectMode.value) {
+    exitSelect();
+  }
+  notice.value = t("app.notes.exportResult", { count: chosen.length });
 }
 
 function onMenu(key) {
@@ -267,14 +395,14 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="ap-page">
+  <div class="ap-page notes-page" :class="{ 'notes-home': !editor }">
     <Teleport v-if="active && !editor" to="#mobile-appbar-actions">
       <AppBarMenu :items="menuItems" @action="onMenu" />
     </Teleport>
 
     <template v-if="!editor">
-      <div class="ap-card-list" style="padding-top: 4px">
-        <div v-for="row in visible" :key="row.id" class="ap-card">
+      <div class="ap-card-list notes-list">
+        <div v-for="row in visible" :key="row.id" class="ap-card notes-card">
           <span
             class="ap-priority"
             :class="row.pinned ? 'top' : Number(row.priority) >= 2 ? 'high' : Number(row.priority) === 1 ? 'normal' : ''"
@@ -288,25 +416,26 @@ onDeactivated(() => {
               @click.stop="toggleSelect(row)"
             />
             <div class="ap-body">
-              <div style="display: flex; align-items: center; gap: 6px">
-                <span class="ap-name" style="font-weight: 700">{{ row.title || $t("app.notes.untitled") }}</span>
+              <div class="notes-title">
+                <span class="ap-name">{{ row.title || $t("app.notes.untitled") }}</span>
                 <span v-if="row.pinned" class="ap-star">★</span>
               </div>
-              <span class="ap-desc">{{ markdownToPlainText(row.content) || "—" }}</span>
-              <span style="display: flex; align-items: center; gap: 8px; margin-top: 6px">
-                <span style="color: var(--muted); font-size: 11px">{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
-                <span v-if="row.source" class="ap-tag">{{ row.source }}</span>
+              <span class="ap-desc notes-desc">{{ previewText(row.content) || "—" }}</span>
+              <span class="notes-meta">
+                <span class="notes-date">{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
+                <span v-if="row.source" class="ap-tag notes-source">{{ row.source }}</span>
               </span>
             </div>
           </div>
         </div>
-        <p v-if="!visible.length" class="ap-empty">{{ $t("app.notes.empty") }}</p>
         <div v-if="rows.length > limit" class="ap-more">
-          <button type="button" class="ap-btn" @click="loadMore">{{ $t("common.loading") }}</button>
+          <button type="button" class="ap-btn" @click="loadMore">{{ $t("common.loadMore") }}</button>
         </div>
+        <p v-else-if="visible.length" class="ap-empty notes-footer">{{ $t("common.noMore") }}</p>
       </div>
+      <p v-if="!visible.length" class="ap-empty notes-empty" @click="fileInput?.click()">{{ $t("app.notes.empty") }}</p>
 
-      <button type="button" class="ap-fab" :aria-label="$t('app.notes.new')" @click="openCreate">
+      <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.notes.new')" @click="openCreate">
         <AppIcon name="plus" />
       </button>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
@@ -317,7 +446,7 @@ onDeactivated(() => {
         <button type="button" :aria-label="$t('common.close')" @click="requestCloseEditor">
           <AppIcon name="arrow-back" />
         </button>
-        <span class="ap-subtitle">{{ form.id ? $t("common.edit") : $t("app.notes.new") }}</span>
+        <span class="ap-subtitle">{{ form.id ? $t("app.notes.edit") : $t("app.notes.new") }}</span>
         <button type="button" style="width: auto; padding: 0 12px" @click="save">{{ $t("common.save") }}</button>
       </div>
       <div class="ap-subbody">
@@ -348,7 +477,7 @@ onDeactivated(() => {
             :placeholder="$t('app.notes.content')"
           ></textarea>
           <div v-else class="md-body ap-md-preview" v-html="renderedContent"></div>
-          <span class="ap-count">{{ form.content.length }} {{ $t("app.notes.content") }}</span>
+          <span class="ap-count">{{ $t("app.notes.charCount", { count: form.content.length }) }}</span>
         </div>
       </div>
     </div>
@@ -370,6 +499,7 @@ onDeactivated(() => {
         <div class="ap-dialog-actions">
           <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
           <button type="button" class="ap-btn danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</button>
+          <button type="button" class="ap-btn" @click="dialog = null; save()">{{ $t("common.save") }}</button>
         </div>
       </div>
     </div>
@@ -388,6 +518,101 @@ onDeactivated(() => {
 </template>
 
 <style scoped>
+.notes-home {
+  position: relative;
+  padding-bottom: 0;
+}
+
+.notes-list {
+  gap: 0;
+  padding: 4px 0 80px;
+}
+
+.notes-card {
+  margin: 4px 12px;
+  border: 0.5px solid var(--border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.notes-card .ap-card-btn {
+  min-height: 0;
+  padding: 12px;
+}
+
+.notes-card .ap-body {
+  gap: 0;
+}
+
+.notes-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notes-title .ap-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.notes-title .ap-star {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.notes-desc {
+  margin-top: 4px;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.notes-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.notes-date {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.notes-source {
+  min-height: 0;
+  padding: 2px 6px;
+  line-height: 1.2;
+}
+
+.notes-footer {
+  padding: 12px;
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.notes-home .ap-fab {
+  bottom: calc(72px + var(--inset-bottom));
+}
+
+.notes-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  color: var(--brand);
+  font-size: 16px;
+}
+
 .ap-md-toolbar {
   display: flex;
   align-items: center;

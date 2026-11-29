@@ -12,6 +12,7 @@ export default {
   "common.search": "Search",
   "common.loading": "Loading...",
   "common.noMore": "No more data",
+  "common.loadMore": "Load more",
   "common.empty": "No data",
   "common.actions": "Actions",
   "common.name": "Name",

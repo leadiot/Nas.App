@@ -48,7 +48,21 @@ export function readJsonFile(file) {
     reader.onload = () => {
       try {
         const data = JSON.parse(String(reader.result));
-        resolve(Array.isArray(data) ? data : asArray(data));
+        if (Array.isArray(data)) {
+          resolve(data);
+          return;
+        }
+        if (data && typeof data === "object") {
+          const keys = ["items", "records", "list", "rows", "data"];
+          if (keys.some((key) => Array.isArray(data[key]))) {
+            resolve(asArray(data));
+          } else {
+            // 原生便签导入同时支持数组和单个 JSON 对象。
+            resolve([data]);
+          }
+          return;
+        }
+        resolve([]);
       } catch (error) {
         reject(error);
       }

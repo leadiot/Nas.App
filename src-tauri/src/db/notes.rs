@@ -79,12 +79,8 @@ fn note_source(value: Option<&str>) -> String {
 }
 
 fn note_title(value: &str) -> String {
-    let text = value.trim();
-    if text.is_empty() {
-        "无标题笔记".to_string()
-    } else {
-        text.to_string()
-    }
+    // 原生端允许空标题，列表展示时再显示“未命名便签”。
+    value.trim().to_string()
 }
 
 pub async fn list_notes(
@@ -242,6 +238,25 @@ pub async fn mark_note_sync_failure(
     Ok(())
 }
 
+/// 服务端明确拒绝且不应重试的失败（如 NOT_FOUND），与原生端一样结束待同步状态。
+pub async fn mark_note_sync_terminal_failure(
+    conn: &DatabaseConnection,
+    id: i64,
+    message: &str,
+) -> Result<(), DbErr> {
+    let Some(existing) = nas_app_notes::Entity::find_by_id(id).one(conn).await? else {
+        return Ok(());
+    };
+
+    let mut model: nas_app_notes::ActiveModel = existing.into();
+    model.sync_handle = Set(note_handle::DONE);
+    model.sync_result = Set(result::FAILURE);
+    model.sync_message = Set(message.to_string());
+    model.update(conn).await?;
+
+    Ok(())
+}
+
 pub async fn mark_note_sync_done(
     conn: &DatabaseConnection,
     id: i64,
@@ -316,7 +331,7 @@ pub async fn apply_remote_note(
         return Ok(true);
     };
 
-    if remote.sync_time == local.sync_time {
+    if !force && remote.sync_time == local.sync_time {
         return Ok(false);
     }
     if remote.sync_time < local.sync_time
@@ -448,7 +463,7 @@ mod note_tests {
         )
         .await
         .expect("update note");
-        assert_eq!(updated.title, "无标题笔记");
+        assert_eq!(updated.title, "");
         assert_eq!(updated.folder, "工作");
         assert!(updated.pinned);
         assert!(updated.archived);
@@ -490,6 +505,30 @@ mod note_tests {
         assert_eq!(row.row_delete, row_delete::YES);
         assert_eq!(row.sync_handle, note_handle::TODO);
         assert!(list_notes(&conn, None).await.expect("list").is_empty());
+
+        conn.close().await.ok();
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[tokio::test]
+    async fn terminal_sync_failure_finishes_todo_state() {
+        let path = std::env::temp_dir().join(format!("nas-note-failure-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+
+        let saved = save_note(&conn, note_input("待同步", "内容"))
+            .await
+            .expect("insert note");
+        mark_note_sync_terminal_failure(&conn, saved.id, "服务端返回找不到数据！")
+            .await
+            .expect("mark terminal failure");
+
+        let row = get_note(&conn, saved.id)
+            .await
+            .expect("read")
+            .expect("kept");
+        assert_eq!(row.sync_handle, note_handle::DONE);
+        assert_eq!(row.sync_result, result::FAILURE);
+        assert!(list_notes_todo(&conn).await.expect("todo").is_empty());
 
         conn.close().await.ok();
         std::fs::remove_file(&path).ok();
@@ -548,6 +587,15 @@ mod note_tests {
         assert_eq!(
             get_note(&conn, local.id).await.expect("read").expect("kept").title,
             "服务端"
+        );
+
+        // REJECTED 使用 force；即使 sync_time 相同也必须采用服务端内容。
+        assert!(apply_remote_note(&conn, &remote_note(9001, 1500, "同时间服务端", "同时间内容"), true)
+            .await
+            .expect("force same sync time"));
+        assert_eq!(
+            get_note(&conn, local.id).await.expect("read").expect("kept").title,
+            "同时间服务端"
         );
 
         conn.close().await.ok();

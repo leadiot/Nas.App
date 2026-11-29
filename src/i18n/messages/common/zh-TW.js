@@ -12,6 +12,7 @@ export default {
   "common.search": "搜尋",
   "common.loading": "載入中...",
   "common.noMore": "沒有更多資料了",
+  "common.loadMore": "載入更多",
   "common.empty": "暫無資料",
   "common.actions": "操作",
   "common.name": "名稱",

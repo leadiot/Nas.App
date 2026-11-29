@@ -10,9 +10,21 @@ pub mod note_result {
     pub const NOT_FOUND: i32 = 3;
 }
 
+/// Android 端同时把扩展字段放在 os_params 中；保留顶层字段供服务端跨设备同步，
+/// 附加这份字典以兼容原生客户端的读写方式。
+#[derive(Debug, Serialize)]
+pub struct NoteOsParams {
+    #[serde(rename = "reminderTime")]
+    pub reminder_time: String,
+    pub archived: String,
+    pub pinned: String,
+    pub priority: String,
+}
+
 /// 上传便签使用的请求体，字段名与服务端 SyncAppNotesDto 保持一致（snake_case）。
 #[derive(Debug, Serialize)]
 pub struct NotePushDto {
+    pub id: i64,
     pub nas_id: i64,
     pub row_delete: i32,
     pub modify_time: i64,
@@ -35,6 +47,7 @@ pub struct NotePushDto {
     pub archived: bool,
     pub priority: i32,
     pub res_id: String,
+    pub os_params: NoteOsParams,
 }
 
 /// 服务端返回的便签，同时兼容 snake_case 与 camelCase 命名。
@@ -91,6 +104,34 @@ pub struct SyncNoteDto {
     pub os_params: serde_json::Value,
 }
 
+impl SyncNoteDto {
+    fn os_param(&self, key: &str) -> Option<&serde_json::Value> {
+        self.os_params.as_object()?.get(key)
+    }
+
+    /// 原生端把扩展字段放在 os_params；存在时优先采用，否则使用服务端顶层字段。
+    pub fn effective_bool(&self, key: &str, fallback: bool) -> bool {
+        match self.os_param(key) {
+            Some(serde_json::Value::Bool(value)) => *value,
+            Some(serde_json::Value::String(value)) => {
+                matches!(value.trim().to_ascii_lowercase().as_str(), "true" | "1")
+            }
+            Some(serde_json::Value::Number(value)) => value.as_i64().unwrap_or(0) != 0,
+            _ => fallback,
+        }
+    }
+
+    pub fn effective_i64(&self, key: &str, fallback: i64) -> i64 {
+        match self.os_param(key) {
+            Some(serde_json::Value::Number(value)) => value.as_i64().unwrap_or(fallback),
+            Some(serde_json::Value::String(value)) => {
+                value.trim().parse::<i64>().unwrap_or(fallback)
+            }
+            _ => fallback,
+        }
+    }
+}
+
 /// 增量拉取便签：GET /NasSyncNotes/Pull。
 pub async fn note_pull(
     http: &reqwest::Client,
@@ -117,4 +158,47 @@ pub async fn note_push(
 ) -> AppResult<SyncNoteDto> {
     let url = api_url(&info.host, "/NasSyncNotes/Push");
     post_json(http, &url, note, Some(info)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SyncNoteDto;
+
+    #[test]
+    fn native_os_params_override_top_level_fields() {
+        let dto: SyncNoteDto = serde_json::from_str(
+            r#"{
+                "nas_id": 7,
+                "title": "原生便签",
+                "pinned": false,
+                "archived": false,
+                "priority": 0,
+                "reminder_time": 0,
+                "os_params": {
+                    "pinned": "true",
+                    "archived": "1",
+                    "priority": "2",
+                    "reminderTime": "123456"
+                }
+            }"#,
+        )
+        .expect("deserialize native note");
+
+        assert!(dto.effective_bool("pinned", dto.pinned));
+        assert!(dto.effective_bool("archived", dto.archived));
+        assert_eq!(dto.effective_i64("priority", dto.priority), 2);
+        assert_eq!(dto.effective_i64("reminderTime", dto.reminder_time), 123456);
+    }
+
+    #[test]
+    fn top_level_fields_are_used_without_os_params() {
+        let dto: SyncNoteDto = serde_json::from_str(
+            r#"{"title":"服务端便签","pinned":true,"priority":1}"#,
+        )
+        .expect("deserialize server note");
+
+        assert!(dto.effective_bool("pinned", dto.pinned));
+        assert!(!dto.effective_bool("archived", dto.archived));
+        assert_eq!(dto.effective_i64("priority", dto.priority), 1);
+    }
 }
