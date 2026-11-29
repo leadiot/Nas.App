@@ -14,7 +14,7 @@ import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { errorText } from "@/utils/format";
-import { previewFile } from "@/views/common/filePreview";
+import { previewFile, removePreviewEntry, setPreviewIndex } from "@/views/common/filePreview";
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 8;
@@ -152,7 +152,7 @@ function step(delta) {
     return;
   }
   index.value = next;
-  previewFile.index = next;
+  setPreviewIndex(next);
   resetTransform();
 }
 
@@ -333,20 +333,15 @@ async function removeCurrent() {
     showToast(t("imageViewer.deleted"));
 
     const at = index.value;
-    if (previewFile.entries.length) {
-      previewFile.entries.splice(at, 1);
-      const anglesCopy = { ...angles.value };
-      delete anglesCopy[path];
-      angles.value = anglesCopy;
-    }
-    if (!previewFile.entries.length) {
+    const hasMore = removePreviewEntry(at);
+    const anglesCopy = { ...angles.value };
+    delete anglesCopy[path];
+    angles.value = anglesCopy;
+    if (!hasMore) {
       close();
       return;
     }
-    index.value = Math.min(at, previewFile.entries.length - 1);
-    previewFile.index = index.value;
-    previewFile.path = previewFile.entries[index.value].path;
-    previewFile.name = previewFile.entries[index.value].name;
+    index.value = Math.min(at, images.value.length - 1);
     resetTransform();
   } catch (error) {
     showToast(errorText(error));

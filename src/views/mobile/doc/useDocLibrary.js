@@ -1,7 +1,7 @@
 // 文档库共享逻辑：按 kind 分页列举远端文件、目录栈、搜索，以及按类型打开查看器。
 // 对应 Nas.Android DocXxxActivity 的 loadAction / selectItem，六个页面只传入配置。
 import { computed, ref } from "vue";
-import { docList, remoteDownloadUrl, remoteMediaUrl, remoteText } from "@/api";
+import { docList, remoteDownloadUrl, remoteMediaUrl } from "@/api";
 import { useTable } from "@/composables/useTable";
 import { usePageToast } from "@/composables/useToast";
 import { FILE_TYPE, PAGE } from "@/enums";
@@ -114,7 +114,7 @@ export function useDocLibrary({ kind, viewer }) {
     opening.value = true;
     try {
       if (viewer === "text") {
-        const content = await remoteText(row.id);
+        // 文本内容不在此预取，交给 TextViewer 激活时按 resId 经 Rust 代理懒加载。
         recordAccess({
           resType: 1,
           resId: row.id,
@@ -123,7 +123,7 @@ export function useDocLibrary({ kind, viewer }) {
           path: row.path,
           realPath: row.id,
         });
-        openFilePreview({ kind: "text", path: "", name: row.name, content, local: false });
+        openFilePreview({ kind: "text", path: "", name: row.name, resId: row.id, local: false });
         setMobileTitle(row.name);
         goTo(VIEWER_PAGE_KEYS.text);
         return;

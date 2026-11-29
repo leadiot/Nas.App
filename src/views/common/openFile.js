@@ -1,4 +1,4 @@
-import { accessHistoryAdd, remoteDownloadUrl, remoteMediaUrl, remoteText, syncFolderList, textRead } from "@/api";
+import { accessHistoryAdd, remoteDownloadUrl, remoteMediaUrl, syncFolderList } from "@/api";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { setMobileTitle } from "@/mobileNav";
@@ -62,21 +62,17 @@ export async function openHomeFile(item, folders = []) {
   const realPath = String(item.realPath ?? "");
   const relativePath = String(item.path ?? "");
   let path = realPath || relativePath;
-  let content = "";
 
   if (viewer) {
+    // 远端媒体取流式地址；文本内容不在此预取，统一交给查看器激活时按 local/resId 懒加载。
     try {
-      if (isRemote && item.resId) {
-        if (kind === "text") {
-          content = (await remoteText(String(item.resId))) || "";
-        } else if (kind === "image") {
+      if (isRemote && item.resId && kind !== "text") {
+        if (kind === "image") {
           path = await remoteMediaUrl(String(item.resId));
         } else {
           // 音视频与原生一致使用 Df 下载地址，Vf 只用于图片预览。
           path = await remoteDownloadUrl(String(item.resId));
         }
-      } else if (kind === "text" && path) {
-        content = (await textRead(path)) || "";
       }
     } catch (error) {
       showToast(String(error), "error");
@@ -102,7 +98,7 @@ export async function openHomeFile(item, folders = []) {
   }
 
   setMobileTitle(item.name);
-  openFilePreview({ kind, path, name: item.name, content, local: !isRemote });
+  openFilePreview({ kind, path, name: item.name, resId: isRemote ? String(item.resId ?? "") : "", local: !isRemote });
   goTo(viewer);
 }
 

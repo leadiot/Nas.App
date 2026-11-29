@@ -4,14 +4,14 @@
  * 打开参数仅来自 common/filePreview 单例，不导入任何 desktop 组件。
 -->
 <script setup>
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
-import { textRead, textWrite } from "@/api";
+import { remoteText, textRead, textWrite } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
 import { errorText } from "@/utils/format";
-import { previewFile } from "@/views/common/filePreview";
+import { previewRequest } from "@/views/common/filePreview";
 
 const loading = ref(false);
 const editing = ref(false);
@@ -25,10 +25,14 @@ const input = ref(null);
 
 usePageToast({ error, notice });
 
+// 激活时的请求快照：KeepAlive 失活期间其它查看器会改写全局预览请求，
+// 直接读全局对象会把图片/音频地址当文本加载。
+const source = ref({ kind: "", path: "", name: "", resId: "", local: false, token: -1 });
+
 // 原生用 currentPath 区分本地/远端；这里由打开方显式给出，避免远端 path 非空时误判可编辑。
-const isLocal = computed(() => Boolean(previewFile.local) && Boolean(previewFile.path));
+const isLocal = computed(() => source.value.local && Boolean(source.value.path));
 const title = computed(() => {
-  const name = previewFile.name || t("menu.textviewer");
+  const name = source.value.name || t("menu.textviewer");
   return editing.value ? `${t("viewer.editMode")} - ${name}` : name;
 });
 
@@ -62,11 +66,11 @@ async function load() {
   error.value = "";
   loading.value = false;
 
-  if (previewFile.content) {
-    applyContent(previewFile.content);
-    return;
-  }
-  if (!previewFile.path) {
+  const current = source.value;
+  // 本地文本读路径，远端文本经 Rust 代理按 resId 取内容（WebView 直连有鉴权问题）。
+  const localFile = current.local && Boolean(current.path);
+  const resId = String(current.resId ?? "");
+  if (!localFile && !resId) {
     applyContent("");
     error.value = t("viewer.pathEmpty");
     return;
@@ -74,13 +78,30 @@ async function load() {
 
   loading.value = true;
   try {
-    const file = await textRead(previewFile.path);
-    applyContent(file?.content ?? "");
+    let value = "";
+    if (localFile) {
+      const file = await textRead(current.path);
+      if (source.value.token !== current.token) {
+        return;
+      }
+      value = file?.content ?? "";
+    } else {
+      value = (await remoteText(resId)) || "";
+      if (source.value.token !== current.token) {
+        return;
+      }
+    }
+    applyContent(value);
   } catch (e) {
+    if (source.value.token !== current.token) {
+      return;
+    }
     applyContent("");
-    error.value = `${t("viewer.readFailed", { path: previewFile.path })}（${errorText(e)}）`;
+    error.value = `${t("viewer.readFailed", { path: current.name || current.path || resId })}（${errorText(e)}）`;
   } finally {
-    loading.value = false;
+    if (source.value.token === current.token) {
+      loading.value = false;
+    }
   }
 }
 
@@ -88,11 +109,11 @@ async function startEdit() {
   if (editing.value || busy.value) {
     return;
   }
-  if (!previewFile.local) {
+  if (!source.value.local) {
     error.value = t("viewer.remoteNotEditable");
     return;
   }
-  if (!previewFile.path) {
+  if (!source.value.path) {
     error.value = t("viewer.fileReadonly");
     return;
   }
@@ -119,7 +140,7 @@ async function saveEdit() {
   busy.value = true;
   try {
     const next = draft.value;
-    await textWrite(previewFile.path, next);
+    await textWrite(source.value.path, next);
     text.value = next;
     original.value = next;
     editing.value = false;
@@ -149,8 +170,21 @@ function onKeydown(event) {
   }
 }
 
-watch(() => previewFile.token, load, { immediate: true });
-onActivated(() => window.addEventListener("keydown", onKeydown, true));
+let lastToken = -1;
+
+onActivated(() => {
+  window.addEventListener("keydown", onKeydown, true);
+
+  // 只有新打开的文本才重新加载：图片/音频等查看器同样会递增 token，
+  // 无条件跟随会把它们的地址当文本读取。
+  const request = previewRequest();
+  if (request.kind !== "text" || request.token === lastToken) {
+    return;
+  }
+  lastToken = request.token;
+  source.value = request;
+  load();
+});
 onDeactivated(() => window.removeEventListener("keydown", onKeydown, true));
 onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
 </script>

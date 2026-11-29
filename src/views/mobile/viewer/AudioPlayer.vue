@@ -4,14 +4,14 @@
  * 上滑展开播放队列、定时关闭。页面由 KeepAlive 缓存，返回文件列表后继续播放（等价原生后台 Service）。
 -->
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onBeforeUnmount, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import AppIcon from "@/components/AppIcon.vue";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
-import { previewFile } from "@/views/common/filePreview";
+import { previewRequest } from "@/views/common/filePreview";
 
 const PLAY_MODES = [
   { key: "audioPlayer.mode.sequential", icon: "list" },
@@ -40,15 +40,14 @@ const timerMode = ref(""); // "" 无定时 / current 播完当前 / "30" "60" "9
 const timerRemaining = ref(0);
 const autoPlayNext = ref(true);
 
-const entries = computed(() => {
-  if (previewFile.entries?.length) {
-    return previewFile.entries;
-  }
-  return previewFile.path ? [{ path: previewFile.path, name: previewFile.name }] : [];
-});
-const total = computed(() => entries.value.length);
-const index = ref(clampedIndex());
-const current = computed(() => entries.value[index.value] ?? null);
+// 本地队列快照：KeepAlive 缓存的播放器失活后，全局 previewFile 会被随后打开的
+// 图片/文本等查看器改写。若继续直接订阅全局对象，<audio> 会被塞入非音频地址并
+// 触发 error，误报「音频播放失败」。因此只在激活时从 previewFile 同步一次。
+const queue = ref([]);
+const entries = computed(() => queue.value);
+const total = computed(() => queue.value.length);
+const index = ref(0);
+const current = computed(() => queue.value[index.value] ?? null);
 const mode = computed(() => PLAY_MODES[playMode.value]);
 const timerText = computed(() => {
   if (timerMode.value === "current") {
@@ -60,9 +59,19 @@ const timerText = computed(() => {
   return "";
 });
 
-function clampedIndex() {
-  const at = Math.max(0, previewFile.index || 0);
-  return Math.min(at, Math.max(entries.value.length - 1, 0));
+function clampedIndex(at) {
+  const value = Math.max(0, Number(at) || 0);
+  return Math.min(value, Math.max(queue.value.length - 1, 0));
+}
+
+// 仅在播放器激活时调用：把全局预览请求复制到本地队列，避免失活后被其它查看器污染。
+function syncQueue(request) {
+  queue.value = request.entries.length
+    ? request.entries.map((item) => ({ ...item }))
+    : request.path
+      ? [{ path: request.path, name: request.name }]
+      : [];
+  index.value = clampedIndex(request.index);
 }
 
 const src = computed(() => {
@@ -131,7 +140,6 @@ function switchTo(at, autoplay = null) {
   }
   autoPlayNext.value = autoplay === null ? playing.value : autoplay;
   index.value = next;
-  previewFile.index = next;
 }
 
 function prev() {
@@ -260,22 +268,20 @@ function onPanelTouchEnd(event) {
 }
 
 function removeAt(at) {
-  if (!previewFile.entries.length) {
+  if (!queue.value.length) {
     return;
   }
   const wasPlaying = !audioEl.value?.paused;
-  previewFile.entries.splice(at, 1);
-  if (!previewFile.entries.length) {
+  queue.value.splice(at, 1);
+  if (!queue.value.length) {
     audioEl.value?.pause();
     return;
   }
   if (at === index.value) {
-    index.value = Math.min(at, previewFile.entries.length - 1);
-    previewFile.index = index.value;
+    index.value = Math.min(at, queue.value.length - 1);
     autoPlayNext.value = wasPlaying;
   } else if (at < index.value) {
     index.value -= 1;
-    previewFile.index = index.value;
   }
 }
 
@@ -285,7 +291,17 @@ function close() {
   }
 }
 
+// 不再 watch 全局 token：KeepAlive 失活时该 watcher 仍会触发，打开图片等查看器
+// 改写 token 会让已缓存的播放器误加载非音频地址并报错。改为激活时按请求快照判断。
+let lastToken = -1;
+
+// src 只来自本地队列，失活期间其它查看器改写 previewFile 不会触发这里。
+// 后台播放切歌（onEnded → switchTo）也会走到这里，因此不能用 active 守卫跳过，
+// 否则返回列表后队列无法继续播放。autoPlayNext 决定加载后是否自动播放。
 watch(src, async () => {
+  if (!src.value) {
+    return;
+  }
   resetProgress();
   await nextTick();
   audioEl.value?.load();
@@ -293,17 +309,19 @@ watch(src, async () => {
     autoPlayNext.value = false;
     playAudio(true);
   }
-}, { immediate: true });
+});
 
-// KeepAlive 缓存下换文件时重置队列位置并自动播放；进度条与定时器不随页面切换丢失
-watch(() => previewFile.token, () => {
-  index.value = clampedIndex();
+onActivated(() => {
+  const request = previewRequest();
+  // 只有新打开的音频才替换队列：其它查看器同样会递增 token，只比较 token
+  // 会在切回播放器时把图片/文本地址当成音频加载。
+  if (request.kind !== "audio" || request.token === lastToken) {
+    return;
+  }
+  lastToken = request.token;
+  syncQueue(request);
   playlistVisible.value = false;
   autoPlayNext.value = true;
-  nextTick(() => {
-    audioEl.value?.load();
-    playAudio(true);
-  });
 });
 
 onBeforeUnmount(clearTimer);

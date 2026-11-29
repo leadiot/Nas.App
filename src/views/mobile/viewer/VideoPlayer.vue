@@ -5,14 +5,14 @@
  * 另外补上原生缺失的屏幕常亮（Wake Lock），播放时保持屏幕点亮。
 -->
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import AppIcon from "@/components/AppIcon.vue";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
-import { previewFile } from "@/views/common/filePreview";
+import { previewRequest } from "@/views/common/filePreview";
 
 const pageEl = ref(null);
 const videoEl = ref(null);
@@ -25,8 +25,18 @@ const fullscreen = ref(false);
 const controlsVisible = ref(true);
 const hint = ref("");
 
+// 本地路径快照：与音频播放器同理，失活期间 previewFile 会被其它查看器改写，
+// 若 src 直接依赖全局 path，缓存的视频会被 load 成非视频地址并误报播放失败。
+const sourcePath = ref("");
+const sourceName = ref("");
+
+function syncSource(request) {
+  sourcePath.value = request.path || "";
+  sourceName.value = request.name || "";
+}
+
 const src = computed(() => {
-  const path = previewFile.path;
+  const path = sourcePath.value;
   if (!path) {
     return "";
   }
@@ -284,7 +294,13 @@ function close() {
   }
 }
 
+let lastToken = -1;
+
+// src 来自本地快照，失活时其它查看器改写 previewFile 不会触发这里。
 watch(src, () => {
+  if (!src.value) {
+    return;
+  }
   currentTime.value = 0;
   duration.value = 0;
   seekValue.value = 0;
@@ -292,7 +308,16 @@ watch(src, () => {
   videoEl.value?.load();
 });
 
-watch(() => previewFile.token, () => {
+// 不再监听全局 token；改为激活时按请求快照判断是否需要同步新文件。
+onActivated(() => {
+  const request = previewRequest();
+  // 只有新打开的视频才替换源：图片/文本等查看器同样会递增 token，
+  // 只比较 token 会在切回播放器时把非视频地址当成视频加载。
+  if (request.kind !== "video" || request.token === lastToken) {
+    return;
+  }
+  lastToken = request.token;
+  syncSource(request);
   if (fullscreen.value) {
     exitFullscreen();
   }
@@ -345,7 +370,7 @@ onBeforeUnmount(() => {
       <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
         <AppIcon name="arrow-back" />
       </button>
-      <span class="top-title" :title="previewFile.name">{{ previewFile.name }}</span>
+      <span class="top-title" :title="sourceName">{{ sourceName }}</span>
     </div>
 
     <button
