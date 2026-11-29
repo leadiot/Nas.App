@@ -194,6 +194,16 @@ export function syncFolderSave(input) {
   return invoke("sync_folder_save", { input });
 }
 
+/** 可一键添加的常用目录（设备上存在且尚未配置同步）。 */
+export function syncCommonFolderCandidates() {
+  return invoke("sync_common_folder_candidates");
+}
+
+/** 从服务端恢复本机同步目录配置，返回 { restored, skipped }。 */
+export function syncFolderRestore() {
+  return invoke("sync_folder_restore");
+}
+
 export function syncFolderSetEnabled(id, enabled) {
   return invoke("sync_folder_set_enabled", { id, enabled });
 }

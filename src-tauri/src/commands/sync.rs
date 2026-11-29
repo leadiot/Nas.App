@@ -491,10 +491,170 @@ pub async fn sync_folder_save(
     Ok(saved.to_string())
 }
 
+/// 常用目录候选：名称用于展示与远端路径，path 为设备上真实存在的目录。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommonFolderCandidate {
+    pub name: String,
+    pub path: String,
+}
+
+/// 常用目录及其在设备上可能的目录名，顺序与原生客户端一致。
+const COMMON_DIR_ALIASES: [(&str, &[&str]); 8] = [
+    ("DCIM", &["DCIM"]),
+    ("Documents", &["Documents"]),
+    ("Videos", &["Movies", "Videos"]),
+    ("Music", &["Music"]),
+    ("Pictures", &["Pictures"]),
+    ("Sounds", &["Sounds"]),
+    ("Recording", &["Recordings", "Recording"]),
+    ("Download", &["Download", "Downloads"]),
+];
+
+fn dir_key(path: &str) -> String {
+    path.trim()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_lowercase()
+}
+
+/// 列出可一键添加的常用目录：仅包含真实存在且尚未配置同步的目录。
+#[tauri::command]
+pub async fn sync_common_folder_candidates(
+    state: tauri::State<'_, AppState>,
+) -> AppResult<Vec<CommonFolderCandidate>> {
+    let info = require_terminal(state.inner())?;
+    let existing = crate::db::list_sync_folders(&state.db, info.terminal_id).await?;
+    let configured: std::collections::HashSet<String> = existing
+        .iter()
+        .map(|row| dir_key(&row.local_path))
+        .collect();
+
+    let home = crate::local_fs::home();
+    let mut candidates = Vec::new();
+    for (name, aliases) in COMMON_DIR_ALIASES {
+        let path = aliases
+            .iter()
+            .map(|alias| Path::new(&home).join(alias))
+            .find(|path| path.is_dir());
+        let Some(path) = path else {
+            continue;
+        };
+
+        let path = path.to_string_lossy().to_string();
+        if configured.contains(&dir_key(&path)) {
+            continue;
+        }
+        candidates.push(CommonFolderCandidate {
+            name: name.to_string(),
+            path,
+        });
+    }
+
+    Ok(candidates)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncRestoreResult {
+    pub restored: usize,
+    pub skipped: usize,
+}
+
+/// 恢复时的远端节点：优先用服务端返回值，缺失时按远端路径前缀推断。
+fn restore_node(config: &api::SyncFolderConfig) -> i32 {
+    if matches!(config.remote_node, 4 | 6 | 7) {
+        return config.remote_node as i32;
+    }
+
+    let path = config.remote_path.trim();
+    if path.starts_with("/Public") {
+        7
+    } else if path.starts_with("/Secret") {
+        6
+    } else {
+        4
+    }
+}
+
+/// 从服务端恢复本机同步目录配置。
+///
+/// 与原生一致：跳过字段不完整和本机已存在的配置，恢复后保持未运行状态，
+/// 由用户逐项确认方向后再启动，避免恢复即触发上传或下载。
+#[tauri::command]
+pub async fn sync_folder_restore(
+    state: tauri::State<'_, AppState>,
+) -> AppResult<SyncRestoreResult> {
+    let info = require_terminal(state.inner())?;
+    let configs = api::list_sync_folder_configs(&state.http, &info).await?;
+    if configs.is_empty() {
+        return Err(AppError::Api("服务端没有可恢复的同步目录".to_string()));
+    }
+
+    let local = crate::db::list_sync_folders(&state.db, info.terminal_id).await?;
+    let existing: std::collections::HashSet<i64> = local.iter().map(|row| row.id).collect();
+
+    let mut restored = 0;
+    let mut skipped = 0;
+    for config in configs {
+        if config.name.trim().is_empty()
+            || config.local_path.trim().is_empty()
+            || config.remote_path.trim().is_empty()
+            || existing.contains(&config.id)
+        {
+            skipped += 1;
+            continue;
+        }
+
+        // 先算节点：下面的字面量会按字段移动 config，不能再整体借用。
+        let remote_node = restore_node(&config);
+        crate::db::save_sync_folder(
+            &state.db,
+            info.terminal_id,
+            crate::db::SyncFolderInput {
+                id: Some(config.id),
+                res_id: config.res_id,
+                name: config.name,
+                local_path: config.local_path,
+                remote_node,
+                remote_path: config.remote_path,
+                // 服务端未返回方向时按备份场景默认仅上传。
+                sync: if (1..=3).contains(&config.sync) {
+                    config.sync as i32
+                } else {
+                    crate::sync::model::sync_mode::UPLOAD
+                },
+                inc: if config.inc == 1 { 1 } else { 2 },
+                css: crate::sync::model::css::SMART,
+                dss: crate::sync::model::dss::SKIP,
+                feq: crate::sync::model::feq::REALTIME,
+                feq_qty: 0,
+                feq_uom: 0,
+                auto_clean: crate::sync::model::boolean::NO,
+                keep_days: 0,
+                include_all: crate::sync::model::boolean::YES,
+                include_cats: None,
+                include_exts: None,
+                include_docs: None,
+                include_dirs: None,
+                exclude_cats: None,
+                exclude_exts: None,
+                exclude_docs: None,
+                exclude_dirs: None,
+                min_size: 0,
+                max_size: 0,
+            },
+        )
+        .await?;
+        restored += 1;
+    }
+
+    Ok(SyncRestoreResult { restored, skipped })
+}
+
 /// 启用或停用目录映射，并同步调整调度状态。
 #[tauri::command]
-pub async fn sync_folder_set_enabled(
-    state: tauri::State<'_, AppState>,
+pub async fn sync_folder_set_enabled(    state: tauri::State<'_, AppState>,
     engine: tauri::State<'_, crate::sync::SyncEngine>,
     id: String,
     enabled: bool,

@@ -3,10 +3,12 @@
  * 「详情（同步日志）/ 编辑（映射配置）」，右侧播放暂停当前同步。
  -->
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import { syncCommonFolderCandidates } from "@/api";
 import { t } from "@/i18n";
 import { WATCH } from "@/enums";
+import { errorText } from "@/utils/format";
 
 defineProps({
   rows: { type: Array, default: () => [] },
@@ -15,7 +17,7 @@ defineProps({
   active: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["create", "view", "edit", "logs", "toggle"]);
+const emit = defineEmits(["create", "view", "edit", "logs", "toggle", "add-common", "restore"]);
 
 const WATCH_TEXT = {
   [WATCH.IDLE]: "sync.tasks.state.pending",
@@ -182,6 +184,63 @@ function onCreate() {
   emit("create");
 }
 
+// 「更多」菜单与常用目录对话框：候选由 Rust 扫描设备目录并过滤已配置项。
+const menuOpen = ref(false);
+const commonOpen = ref(false);
+const commonLoading = ref(false);
+const commonError = ref("");
+const candidates = ref([]);
+const selected = ref({});
+
+const selectedItems = computed(() =>
+  candidates.value.filter((item) => selected.value[item.path]),
+);
+
+function toggleMenu() {
+  menuOpen.value = !menuOpen.value;
+}
+
+async function openCommon() {
+  menuOpen.value = false;
+  commonOpen.value = true;
+  commonLoading.value = true;
+  commonError.value = "";
+  candidates.value = [];
+  selected.value = {};
+
+  try {
+    candidates.value = (await syncCommonFolderCandidates()) ?? [];
+    // 默认全选，与原生一键添加常用目录的行为对齐，用户可再逐项取消。
+    const map = {};
+    for (const item of candidates.value) {
+      map[item.path] = true;
+    }
+    selected.value = map;
+  } catch (e) {
+    commonError.value = errorText(e);
+  } finally {
+    commonLoading.value = false;
+  }
+}
+
+function toggleCandidate(path) {
+  selected.value = { ...selected.value, [path]: !selected.value[path] };
+}
+
+function confirmCommon() {
+  if (selectedItems.value.length === 0) {
+    return;
+  }
+
+  commonOpen.value = false;
+  emit("add-common", selectedItems.value);
+}
+
+function onRestore() {
+  menuOpen.value = false;
+  emit("restore");
+}
+
 // 整行默认动作：打开该目录的同步文件（对齐原生列表项进入目录视图）
 function openView(row) {
   openRowId.value = null;
@@ -255,7 +314,71 @@ function onRowKeydown(event, row) {
       >
         <AppIcon name="plus" />
       </button>
+      <button
+        type="button"
+        class="appbar-add"
+        :disabled="busy"
+        :title="$t('sync.folders.more')"
+        :aria-label="$t('sync.folders.more')"
+        :aria-expanded="menuOpen"
+        @click.stop="toggleMenu"
+      >
+        <AppIcon name="more" />
+      </button>
     </Teleport>
+
+    <div v-if="menuOpen" class="mf-menu-mask" @click="menuOpen = false"></div>
+    <div v-if="menuOpen" class="mf-menu" role="menu">
+      <button type="button" class="mf-menu-item" role="menuitem" @click="openCommon">
+        {{ $t("sync.folders.addCommon") }}
+      </button>
+      <button
+        type="button"
+        class="mf-menu-item"
+        role="menuitem"
+        :disabled="busy"
+        @click="onRestore"
+      >
+        {{ $t("sync.folders.restoreFromServer") }}
+      </button>
+    </div>
+
+    <div v-if="commonOpen" class="mf-dialog-mask" @click.self="commonOpen = false">
+      <div class="mf-dialog" role="dialog" :aria-label="$t('sync.folders.commonDialogTitle')">
+        <h3 class="mf-dialog-title">{{ $t("sync.folders.commonDialogTitle") }}</h3>
+        <p v-if="commonLoading" class="mf-dialog-tip">{{ $t("common.loading") }}</p>
+        <p v-else-if="commonError" class="mf-dialog-tip danger">{{ commonError }}</p>
+        <p v-else-if="candidates.length === 0" class="mf-dialog-tip">
+          {{ $t("sync.folders.commonEmpty") }}
+        </p>
+        <div v-else class="mf-dialog-list">
+          <label v-for="item in candidates" :key="item.path" class="mf-dialog-item">
+            <input
+              type="checkbox"
+              :checked="!!selected[item.path]"
+              @change="toggleCandidate(item.path)"
+            />
+            <span class="mf-dialog-texts">
+              <span class="mf-dialog-name">{{ item.name }}</span>
+              <span class="mf-dialog-path">{{ item.path }}</span>
+            </span>
+          </label>
+        </div>
+        <div class="mf-dialog-actions">
+          <button type="button" class="mf-btn" @click="commonOpen = false">
+            {{ $t("common.cancel") }}
+          </button>
+          <button
+            type="button"
+            class="mf-btn primary"
+            :disabled="selectedItems.length === 0 || busy"
+            @click="confirmCommon"
+          >
+            {{ $t("common.confirm") }}
+          </button>
+        </div>
+      </div>
+    </div>
 
     <p v-if="loading && rows.length === 0" class="mf-empty">
       {{ $t("common.loading") }}
@@ -647,5 +770,143 @@ function onRowKeydown(event, row) {
 .mf-more:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+/* 「更多」菜单：固定在顶栏下方，遮罩点击关闭 */
+.mf-menu-mask {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+}
+
+.mf-menu {
+  position: fixed;
+  z-index: 41;
+  top: 52px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--row-bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.mf-menu-item {
+  padding: 13px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+}
+
+.mf-menu-item:active {
+  background: var(--hover);
+}
+
+.mf-menu-item:disabled {
+  opacity: 0.5;
+}
+
+.mf-dialog-mask {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.mf-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+  max-height: 76vh;
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--row-bg);
+}
+
+.mf-dialog-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.mf-dialog-tip {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.mf-dialog-tip.danger {
+  color: var(--danger);
+}
+
+.mf-dialog-list {
+  overflow-y: auto;
+}
+
+.mf-dialog-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.mf-dialog-item:last-child {
+  border-bottom: 0;
+}
+
+.mf-dialog-texts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mf-dialog-name {
+  font-size: 14px;
+}
+
+.mf-dialog-path {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mf-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.mf-btn {
+  padding: 8px 18px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.mf-btn.primary {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.mf-btn:disabled {
+  opacity: 0.5;
 }
 </style>

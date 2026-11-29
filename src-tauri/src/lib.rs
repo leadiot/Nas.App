@@ -188,6 +188,8 @@ pub fn run() {
             commands::trash_clear,
             commands::sync_folder_list,
             commands::sync_folder_save,
+            commands::sync_common_folder_candidates,
+            commands::sync_folder_restore,
             commands::sync_folder_set_enabled,
             commands::sync_folder_delete,
             commands::sync_log_list,

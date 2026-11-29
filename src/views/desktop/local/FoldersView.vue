@@ -13,6 +13,8 @@ import SyncFolderEditor from "@/views/common/SyncFolderEditor.vue";
 import {
   syncFolderDelete,
   syncFolderList,
+  syncFolderRestore,
+  syncFolderSave,
   syncFolderSetEnabled,
   syncStart,
   syncStatus,
@@ -25,8 +27,17 @@ import { isMobile } from "@/platform";
 import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
-import { usePageToast } from "@/composables/useToast";
-import { PAGE, REMOTE_NODE, WATCH } from "@/enums";
+import { usePageToast, showToast } from "@/composables/useToast";
+import {
+  BOOLEAN,
+  CONFLICT,
+  DELETE_STRATEGY,
+  FREQUENCY,
+  PAGE,
+  REMOTE_NODE,
+  SYNC_MODE,
+  WATCH,
+} from "@/enums";
 import { errorText } from "@/utils/format";
 import { syncModeText } from "@/utils/sync";
 import { openFolderFiles } from "@/views/common/folderFiles";
@@ -240,6 +251,102 @@ async function toggleWatch(row) {
     } else {
       // 停用的映射不能直接启动，启用时会同时拉起同步引擎
       await syncFolderSetEnabled(row.id, true);
+    }
+    await refresh();
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    busy.value = false;
+  }
+}
+
+/**
+ * 批量添加常用目录：策略对齐原生客户端——仅上传、增量、包含全部文件、
+ * 排除应用缓存目录，远端放在 Devices/<终端标识>/<目录名> 下。
+ */
+async function addCommonFolders(items) {
+  if (busy.value || !items?.length) {
+    return;
+  }
+
+  busy.value = true;
+  error.value = "";
+  notice.value = "";
+  const created = [];
+
+  try {
+    for (const item of items) {
+      const remotePath = terminalCodes.value
+        ? `/Devices/${terminalCodes.value}/${item.name}`
+        : `/Devices/${item.name}`;
+      const id = await syncFolderSave({
+        id: null,
+        name: item.name,
+        localPath: item.path,
+        remoteNode: REMOTE_NODE.DEVICE,
+        remotePath,
+        sync: SYNC_MODE.UPLOAD,
+        inc: BOOLEAN.YES,
+        css: CONFLICT.SMART,
+        dss: DELETE_STRATEGY.SKIP,
+        feq: FREQUENCY.REALTIME,
+        feqQty: 0,
+        feqUom: 0,
+        autoClean: BOOLEAN.NO,
+        keepDays: 0,
+        includeAll: BOOLEAN.YES,
+        includeCats: [],
+        includeExts: [],
+        includeDocs: [],
+        includeDirs: [],
+        excludeCats: [],
+        excludeExts: [],
+        excludeDocs: [],
+        excludeDirs: [".nas", "cache"],
+        minSize: 0,
+        maxSize: 0,
+      });
+      created.push(id);
+    }
+
+    // 与原生一致：添加后立即启动同步，启动失败的目录留在列表里手动处理。
+    for (const id of created) {
+      await syncStart(id).catch(() => {});
+    }
+
+    const text = t("sync.folders.commonAdded", { count: created.length });
+    notice.value = text;
+    if (mobile) {
+      showToast(text);
+    }
+    await refresh();
+  } catch (e) {
+    error.value = errorText(e);
+    await refresh();
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** 从服务端恢复目录配置：只恢复配置，不自动启动同步。 */
+async function restoreFolders() {
+  if (busy.value) {
+    return;
+  }
+
+  busy.value = true;
+  error.value = "";
+  notice.value = "";
+
+  try {
+    const result = await syncFolderRestore();
+    const text =
+      result?.restored > 0
+        ? t("sync.folders.restored", { count: result.restored })
+        : t("sync.folders.restoreNone");
+    notice.value = text;
+    if (mobile) {
+      showToast(text);
     }
     await refresh();
   } catch (e) {
@@ -480,6 +587,8 @@ onBeforeUnmount(() => {
     @edit="openEdit"
     @logs="openFolderLogs"
     @toggle="toggleWatch"
+    @add-common="addCommonFolders"
+    @restore="restoreFolders"
   />
 
   <SyncFolderEditor

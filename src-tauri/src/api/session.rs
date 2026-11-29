@@ -123,6 +123,14 @@ pub struct SyncFolderConfig {
     pub name: String,
     pub local_path: String,
     pub remote_path: String,
+    /// 以下为服务端完整配置中的可选字段，旧接口只返回基础字段时按 0 处理，
+    /// 恢复目录时据此推断节点与同步方向。
+    #[serde(default, deserialize_with = "super::de::i64_or_string")]
+    pub remote_node: i64,
+    #[serde(default, deserialize_with = "super::de::i64_or_string")]
+    pub sync: i64,
+    #[serde(default, deserialize_with = "super::de::i64_or_string")]
+    pub inc: i64,
 }
 
 /// 查询当前终端已登记的同步目录：GET /NasFolder/Folder
