@@ -1,4 +1,8 @@
-<!-- 待办：对应 Nas.Android AppGtdActivity / AppGtdEditActivity。 -->
+<!--
+ * 待办：布局与风格对齐 Nas.Android activity_app_gtd / activity_app_gtd_edit / item_app_gtd_task。
+ * 顶部快速添加卡片 + 药丸筛选 + 卡片列表（勾选 / 标题 / 时间 / 删除），空态按筛选切换文案；
+ * 编辑弹窗拆为「标题/优先级/状态」与「备注」两张卡片，优先级显示语义标签。
+-->
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
@@ -32,9 +36,30 @@ const menuItems = computed(() => [
   { key: "clear", label: t("app.gtd.clearDone") },
 ]);
 
+// 对齐原生：先按 handle 升序，同状态内按创建时间升序。
 const visible = computed(() =>
-  [...rows.value].sort((a, b) => (a.handle ?? 0) - (b.handle ?? 0)),
+  [...rows.value].sort((a, b) => {
+    const t = (a.handle ?? 0) - (b.handle ?? 0);
+    if (t !== 0) {
+      return t;
+    }
+    return (a.createTime ?? 0) - (b.createTime ?? 0);
+  }),
 );
+
+// 空态文案随筛选切换（对齐原生 getEmptyText）。
+const emptyText = computed(() => {
+  if (filter.value === GTD_HANDLE.TODO) {
+    return t("app.gtd.emptyTodo");
+  }
+  if (filter.value === GTD_HANDLE.DOING) {
+    return t("app.gtd.emptyDoing");
+  }
+  if (filter.value === GTD_HANDLE.DONE) {
+    return t("app.gtd.emptyDone");
+  }
+  return t("app.gtd.empty");
+});
 
 async function load() {
   try {
@@ -87,7 +112,7 @@ function openEdit(row) {
 
 async function save() {
   if (!form.value.title.trim()) {
-    error.value = t("app.gtd.add");
+    error.value = t("app.gtd.titleRequired");
     return;
   }
   try {
@@ -172,84 +197,110 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="ap-page">
+  <div class="ap-page gtd-page">
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <AppBarMenu :items="menuItems" @action="onMenu" />
     </Teleport>
 
-    <div style="padding: 12px 12px 0">
-      <div class="ap-card ap-quick-add">
-        <input v-model="draft" :placeholder="$t('app.gtd.add')" @keyup.enter="quickAdd" />
-        <button type="button" class="ap-add-circle" :aria-label="$t('app.add')" @click="quickAdd">
-          <AppIcon name="plus" />
-        </button>
-      </div>
+    <!-- 快速添加：MaterialCardView + EditText + 圆形主色按钮 -->
+    <div class="gtd-quick-add">
+      <input
+        v-model="draft"
+        class="gtd-quick-input"
+        :placeholder="$t('app.gtd.addPlaceholder')"
+        @keyup.enter="quickAdd"
+      />
+      <button type="button" class="gtd-add-btn" :aria-label="$t('app.add')" @click="quickAdd">
+        <AppIcon name="plus" />
+      </button>
+    </div>
 
-      <div class="ap-chips" style="padding: 12px 0 0">
+    <!-- 筛选标签：药丸 Chip，选中仅文字与描边变主题色（底色保持白） -->
+    <div class="gtd-chips">
+      <button
+        v-for="item in FILTERS"
+        :key="item.value ?? 'all'"
+        type="button"
+        class="gtd-chip"
+        :class="{ active: filter === item.value }"
+        @click="selectFilter(item.value)"
+      >
+        {{ $t(item.label) }}
+      </button>
+    </div>
+
+    <!-- 任务列表 -->
+    <div v-if="visible.length" class="gtd-list">
+      <div
+        v-for="row in visible"
+        :key="row.id"
+        class="gtd-task"
+        :class="{ done: row.handle === GTD_HANDLE.DONE }"
+      >
         <button
-          v-for="item in FILTERS"
-          :key="item.value ?? 'all'"
           type="button"
-          class="ap-chip"
-          :class="{ active: filter === item.value }"
-          @click="selectFilter(item.value)"
+          class="gtd-check"
+          :class="{ checked: row.handle === GTD_HANDLE.DONE }"
+          :aria-label="$t('app.gtd.done')"
+          @click="toggle(row)"
         >
-          {{ $t(item.label) }}
+          <span class="gtd-check-box">
+            <AppIcon v-if="row.handle === GTD_HANDLE.DONE" name="check" />
+          </span>
+        </button>
+
+        <button type="button" class="gtd-task-main" @click="openEdit(row)">
+          <span class="gtd-task-title">{{ row.title }}</span>
+          <span class="gtd-task-time">{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
+        </button>
+
+        <button type="button" class="gtd-del" :aria-label="$t('common.delete')" @click="requestDelete(row)">
+          <AppIcon name="trash" />
         </button>
       </div>
     </div>
 
-    <p v-if="!visible.length" class="ap-empty">{{ $t("app.gtd.empty") }}</p>
-    <div v-else class="ap-card-list">
-      <div v-for="row in visible" :key="row.id" class="ap-card">
-        <div class="ap-card-btn">
-          <button
-            type="button"
-            class="ap-icon-btn"
-            style="width: 24px; height: 24px"
-            :aria-label="$t('app.gtd.done')"
-            @click="toggle(row)"
-          >
-            <AppIcon :name="row.handle === GTD_HANDLE.DONE ? 'check' : 'circle'" />
-          </button>
-          <button type="button" class="ap-task-title" @click="openEdit(row)">
-            <span class="ap-name" :style="row.handle === GTD_HANDLE.DONE ? { textDecoration: 'line-through', opacity: 0.6 } : null">
-              {{ row.title }}
-            </span>
-            <span class="ap-desc">{{ row.remark || "—" }} · {{ formatShortTime(row.createTime) }}</span>
-          </button>
-          <button type="button" class="ap-icon-btn" :aria-label="$t('common.delete')" @click="requestDelete(row)">
-            <AppIcon name="trash" />
-          </button>
-        </div>
+    <!-- 空态：居中圆形图标 + 提示文案 -->
+    <div v-else class="gtd-empty">
+      <div class="gtd-empty-icon">
+        <AppIcon name="doc-text" />
       </div>
+      <p>{{ emptyText }}</p>
     </div>
 
+    <!-- 编辑弹窗：对齐 activity_app_gtd_edit 的双卡片结构 -->
     <div v-if="dialog === 'edit'" class="ap-dialog-mask" @click.self="dialog = null">
-      <div class="ap-dialog">
+      <div class="ap-dialog gtd-edit-dialog">
         <h3>{{ form.id ? $t("common.edit") : $t("app.gtd.add") }}</h3>
-        <label class="ap-field">
-          <span>{{ $t("app.gtd.add") }}</span>
-          <input v-model="form.title" class="ap-input" />
-        </label>
-        <label class="ap-field">
-          <span>{{ $t("app.gtd.remark") }}</span>
-          <textarea v-model="form.remark" class="ap-textarea" />
-        </label>
-        <label class="ap-field">
-          <span>{{ $t("app.gtd.priority") }}</span>
-          <select v-model.number="form.priority" class="ap-select">
-            <option v-for="n in 4" :key="n" :value="n">{{ n }}</option>
-          </select>
-        </label>
-        <label class="ap-field">
-          <span>{{ $t("app.gtd.status") }}</span>
-          <select v-model.number="form.handle" class="ap-select">
-            <option :value="GTD_HANDLE.TODO">{{ $t("app.gtd.pending") }}</option>
-            <option :value="GTD_HANDLE.DOING">{{ $t("app.gtd.doing") }}</option>
-            <option :value="GTD_HANDLE.DONE">{{ $t("app.gtd.done") }}</option>
-          </select>
-        </label>
+
+        <div class="gtd-card">
+          <label class="gtd-field">
+            <span>{{ $t("app.gtd.titleLabel") }}</span>
+            <input v-model="form.title" class="ap-input" :placeholder="$t('app.gtd.addPlaceholder')" />
+          </label>
+          <label class="gtd-field">
+            <span>{{ $t("app.gtd.priority") }}</span>
+            <select v-model.number="form.priority" class="ap-select">
+              <option v-for="n in 4" :key="n" :value="n">{{ $t(`app.gtd.priority.level${n}`) }}</option>
+            </select>
+          </label>
+          <label class="gtd-field">
+            <span>{{ $t("app.gtd.status") }}</span>
+            <select v-model.number="form.handle" class="ap-select">
+              <option :value="GTD_HANDLE.TODO">{{ $t("app.gtd.pending") }}</option>
+              <option :value="GTD_HANDLE.DOING">{{ $t("app.gtd.doing") }}</option>
+              <option :value="GTD_HANDLE.DONE">{{ $t("app.gtd.done") }}</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="gtd-card">
+          <label class="gtd-field">
+            <span>{{ $t("app.gtd.remark") }}</span>
+            <textarea v-model="form.remark" class="ap-textarea" :placeholder="$t('app.gtd.remark')" />
+          </label>
+        </div>
+
         <div class="ap-dialog-actions">
           <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
           <button type="button" class="ap-btn primary" @click="save">{{ $t("common.save") }}</button>
@@ -269,3 +320,257 @@ onDeactivated(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 页面：四周 16px 内边距，底部为底部 tabbar 留安全区 */
+.gtd-page {
+  padding: 16px 16px calc(24px + var(--inset-bottom));
+}
+
+/* ── 快速添加卡片（12dp 圆角 + 1dp 描边，elevation 0） ── */
+.gtd-quick-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.gtd-quick-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.gtd-quick-input::placeholder {
+  color: var(--muted);
+}
+
+.gtd-add-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.gtd-add-btn:active {
+  opacity: 0.85;
+}
+
+.gtd-add-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ── 筛选药丸标签（corner_radius_round 全圆角，选中文字+描边变主题色） ── */
+.gtd-chips {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.gtd-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.gtd-chip {
+  flex: none;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.gtd-chip.active {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+/* ── 任务卡片列表 ── */
+.gtd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.gtd-task {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.gtd-task.done {
+  opacity: 0.65;
+}
+
+/* 勾选：44dp 触摸区内 22dp 圆形选择器 */
+.gtd-check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -12px 0 -12px -16px;
+  border: 0;
+  background: transparent;
+}
+
+.gtd-check-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  color: #ffffff;
+}
+
+.gtd-check.checked .gtd-check-box {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+
+.gtd-check-box svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 标题 + 时间 */
+.gtd-task-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.gtd-task-title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gtd-task.done .gtd-task-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.gtd-task-time {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 删除按钮 */
+.gtd-del {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -12px -16px -12px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.gtd-del svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ── 空态 ── */
+.gtd-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 56px 24px 24px;
+  text-align: center;
+}
+
+.gtd-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.gtd-empty-icon svg {
+  width: 36px;
+  height: 36px;
+}
+
+.gtd-empty p {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+/* ── 编辑弹窗：双卡片 ── */
+.gtd-edit-dialog .gtd-card {
+  margin-bottom: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.gtd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.gtd-field:last-child {
+  margin-bottom: 0;
+}
+
+.gtd-field > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.gtd-edit-dialog .ap-textarea {
+  min-height: 96px;
+}
+</style>
