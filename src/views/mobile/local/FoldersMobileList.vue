@@ -336,8 +336,8 @@ function onRowKeydown(event, row) {
             :aria-label="isRunning(row) ? $t('sync.tasks.stop') : $t('sync.tasks.start')"
             @click.stop="onWatchClick(row)"
           >
-            <AppIcon v-if="isRunning(row)" name="pause" />
-            <AppIcon v-else name="play" />
+            <AppIcon v-if="isRunning(row)" name="watch-pause" />
+            <AppIcon v-else name="watch-play" />
           </button>
 
           <button

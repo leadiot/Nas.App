@@ -39,9 +39,9 @@ const KIND_ICON = {
   30: "doc-text",
   31: "doc-text",
   32: "doc-text",
-  41: "image",
-  42: "music",
-  43: "play",
+  41: "doc-image",
+  42: "doc-audio",
+  43: "doc-video",
   50: "office",
   60: "archive",
 };

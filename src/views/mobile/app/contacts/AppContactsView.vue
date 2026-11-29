@@ -15,7 +15,7 @@ const CACHE_KEY = "app.contacts.cache";
 const FIELD_GROUPS = [
   { key: "phones", label: "app.contacts.phone", icon: "phone", prefix: "tel:", types: ["手机", "工作", "住宅", "其他"] },
   { key: "emails", label: "app.contacts.email", icon: "mail", prefix: "mailto:", types: ["工作", "个人", "其他"] },
-  { key: "addresses", label: "app.contacts.address", icon: "device", prefix: "geo:0,0?q=", types: ["工作", "住宅", "其他"] },
+  { key: "addresses", label: "app.contacts.address", icon: "location", prefix: "geo:0,0?q=", types: ["工作", "住宅", "其他"] },
   { key: "websites", label: "app.contacts.website", icon: "globe", prefix: "https://", types: ["工作", "个人", "其他"] },
 ];
 

@@ -217,12 +217,12 @@ function rowIconName(row) {
 
 function dirIconName(row) {
   if (row.dir === DIRECTION.UPLOAD) {
-    return "arrow-up";
+    return "dir-upload";
   }
   if (row.dir === DIRECTION.DOWNLOAD) {
-    return "arrow-down";
+    return "dir-download";
   }
-  return "circle";
+  return "dir-none";
 }
 
 function dirColor(row) {

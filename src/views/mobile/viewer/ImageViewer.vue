@@ -5,7 +5,7 @@
  * 同目录图片列表由 common/filePreview 单例提供，返回后列表页由 KeepAlive 保留目录层级。
 -->
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import AppIcon from "@/components/AppIcon.vue";
 import { localDelete } from "@/api";
@@ -22,11 +22,13 @@ const SWIPE_THRESHOLD = 56;
 const DOUBLE_TAP_MS = 300;
 
 const stage = ref(null);
+const pageEl = ref(null);
 const loading = ref(false);
 const failed = ref(false);
 // 点击重试时给图片地址追加时间戳，强制 WebView 重新请求（不改动当前路径本身）。
 const reloadToken = ref(0);
 const barsVisible = ref(true);
+const fullscreen = ref(false);
 const confirmOpen = ref(false);
 const busy = ref(false);
 
@@ -166,7 +168,65 @@ function rotate() {
   resetTransform();
 }
 
+// —— 全屏：优先使用系统全屏，WebView 不支持时保留页面级全屏 ——
+let nativeFullscreen = false;
+
+async function enterFullscreen() {
+  try {
+    await pageEl.value?.requestFullscreen?.();
+    nativeFullscreen = document.fullscreenElement === pageEl.value;
+  } catch {
+    nativeFullscreen = false;
+  }
+  fullscreen.value = true;
+  barsVisible.value = true;
+  document.body.dataset.viewerFullscreen = "1";
+}
+
+async function exitFullscreen() {
+  try {
+    if (nativeFullscreen && document.fullscreenElement) {
+      await document.exitFullscreen();
+    }
+  } catch {
+    // 已经退出时忽略
+  }
+  nativeFullscreen = false;
+  fullscreen.value = false;
+  barsVisible.value = true;
+  delete document.body.dataset.viewerFullscreen;
+}
+
+function toggleFullscreen() {
+  if (fullscreen.value) {
+    exitFullscreen();
+  } else {
+    enterFullscreen();
+  }
+}
+
+function onFullscreenChange() {
+  if (nativeFullscreen && !document.fullscreenElement && fullscreen.value) {
+    nativeFullscreen = false;
+    fullscreen.value = false;
+    barsVisible.value = true;
+    delete document.body.dataset.viewerFullscreen;
+  }
+}
+
+function onKeydown(event) {
+  if (event.key === "Escape" && fullscreen.value) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    exitFullscreen();
+  }
+}
+
 function close() {
+  if (fullscreen.value) {
+    exitFullscreen();
+    return;
+  }
   if (!goBack()) {
     goTo("sync");
   }
@@ -350,7 +410,18 @@ async function removeCurrent() {
   }
 }
 
+onMounted(() => {
+  window.addEventListener("keydown", onKeydown);
+  document.addEventListener("fullscreenchange", onFullscreenChange);
+});
+
 onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKeydown);
+  document.removeEventListener("fullscreenchange", onFullscreenChange);
+  if (fullscreen.value) {
+    exitFullscreen();
+  }
+  delete document.body.dataset.viewerFullscreen;
   if (tapTimer) {
     clearTimeout(tapTimer);
     tapTimer = null;
@@ -359,7 +430,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="image-viewer" :class="{ 'bars-hidden': !barsVisible }">
+  <div
+    ref="pageEl"
+    class="image-viewer"
+    :class="{ fullscreen, 'bars-hidden': !barsVisible }"
+  >
     <div
       ref="stage"
       class="stage"
@@ -404,7 +479,7 @@ onBeforeUnmount(() => {
         :disabled="index <= 0"
         @click="step(-1)"
       >
-        <AppIcon name="chevron-left" />
+        <AppIcon name="skip-previous" />
       </button>
       <button
         type="button"
@@ -413,10 +488,18 @@ onBeforeUnmount(() => {
         :disabled="index >= total - 1"
         @click="step(1)"
       >
-        <AppIcon name="chevron-right" />
+        <AppIcon name="skip-next" />
       </button>
       <button type="button" class="bar-btn" :aria-label="$t('imageViewer.rotate')" @click="rotate">
         <AppIcon name="rotate" />
+      </button>
+      <button
+        type="button"
+        class="bar-btn"
+        :aria-label="fullscreen ? $t('tools.media.exitFullscreen') : $t('tools.media.fullscreen')"
+        @click="toggleFullscreen"
+      >
+        <AppIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
       </button>
       <button type="button" class="bar-btn" :aria-label="$t('imageViewer.share')" @click="share">
         <AppIcon name="share" />
@@ -457,6 +540,13 @@ onBeforeUnmount(() => {
   height: 100%;
   overflow: hidden;
   background: #000000;
+}
+
+.image-viewer.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  height: auto;
 }
 
 .stage {

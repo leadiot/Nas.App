@@ -16,7 +16,7 @@ import { previewRequest } from "@/views/common/filePreview";
 const PLAY_MODES = [
   { key: "audioPlayer.mode.sequential", icon: "list" },
   { key: "audioPlayer.mode.repeatAll", icon: "repeat" },
-  { key: "audioPlayer.mode.repeatOne", icon: "repeat" },
+  { key: "audioPlayer.mode.repeatOne", icon: "repeat-one" },
   { key: "audioPlayer.mode.shuffle", icon: "shuffle" },
 ];
 const TIMER_OPTIONS = [

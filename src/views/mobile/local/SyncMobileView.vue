@@ -390,7 +390,7 @@ onBeforeUnmount(() => {
     <!-- 对齐原生 activity_res_local 底部固定的「返回上层」大按钮 -->
     <div class="ms-footer">
       <button type="button" class="ms-up-btn" @click="goUp">
-        <AppIcon name="arrow-up" />
+        <AppIcon name="go-up" />
         <span>{{ $t("files.remote.goUp") }}</span>
       </button>
     </div>
