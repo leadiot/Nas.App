@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 帮助页等内嵌文档仍走 http 站点，仅对 c-nas.net 放行明文；其余域仍按系统默认拦截。 -->
+<!--
+    参照 Nas.Android：网络安全配置是编译期静态资源，无法写入运行时绑定的远端地址。
+    因此 base-config 放行明文（c-nas.net、帮助页以及用户绑定时输入的任意主机/IP 均可用），
+    实际可访问的服务仍由业务层决定；HTTPS 证书继续由系统 CA 校验。
+-->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">c-nas.net</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>

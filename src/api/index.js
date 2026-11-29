@@ -157,9 +157,9 @@ export function remoteMediaUrl(id) {
   return invoke("remote_media_url", { id });
 }
 
-// 带鉴权取回远端文件字节（base64），供移动端查看器创建 blob 地址。
-export function remoteMediaData(id) {
-  return invoke("remote_media_data", { id });
+// 音视频播放使用 Df 下载地址；原生播放器也是这个地址，Vf 仅用于图片预览。
+export function remoteDownloadUrl(id) {
+  return invoke("remote_download_url", { id });
 }
 
 export function remoteText(id) {

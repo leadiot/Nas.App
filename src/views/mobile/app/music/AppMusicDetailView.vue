@@ -3,7 +3,7 @@
 import { onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import SwipeRow from "../SwipeRow.vue";
-import { appRequest, docList, remoteMediaUrl } from "@/api";
+import { appRequest, docList, remoteDownloadUrl } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { FILE_KIND } from "@/enums";
 import { t } from "@/i18n";
@@ -104,7 +104,7 @@ async function confirmDelete() {
 
 async function play(index) {
   try {
-    const urls = await Promise.all(rows.value.map((row) => remoteMediaUrl(row.resId)));
+    const urls = await Promise.all(rows.value.map((row) => remoteDownloadUrl(row.resId)));
     const entries = rows.value.map((row, at) => ({
       path: urls[at],
       name: row.namec || t("app.music.songs"),

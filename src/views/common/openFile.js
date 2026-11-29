@@ -1,4 +1,4 @@
-import { accessHistoryAdd, remoteMediaUrl, remoteText, syncFolderList, textRead } from "@/api";
+import { accessHistoryAdd, remoteDownloadUrl, remoteMediaUrl, remoteText, syncFolderList, textRead } from "@/api";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { setMobileTitle } from "@/mobileNav";
@@ -69,8 +69,11 @@ export async function openHomeFile(item, folders = []) {
       if (isRemote && item.resId) {
         if (kind === "text") {
           content = (await remoteText(String(item.resId))) || "";
-        } else {
+        } else if (kind === "image") {
           path = await remoteMediaUrl(String(item.resId));
+        } else {
+          // 音视频与原生一致使用 Df 下载地址，Vf 只用于图片预览。
+          path = await remoteDownloadUrl(String(item.resId));
         }
       } else if (kind === "text" && path) {
         content = (await textRead(path)) || "";

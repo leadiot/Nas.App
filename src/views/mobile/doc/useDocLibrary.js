@@ -1,7 +1,7 @@
 // 文档库共享逻辑：按 kind 分页列举远端文件、目录栈、搜索，以及按类型打开查看器。
 // 对应 Nas.Android DocXxxActivity 的 loadAction / selectItem，六个页面只传入配置。
 import { computed, ref } from "vue";
-import { docList, remoteMediaUrl, remoteText } from "@/api";
+import { docList, remoteDownloadUrl, remoteMediaUrl, remoteText } from "@/api";
 import { useTable } from "@/composables/useTable";
 import { usePageToast } from "@/composables/useToast";
 import { FILE_TYPE, PAGE } from "@/enums";
@@ -132,9 +132,10 @@ export function useDocLibrary({ kind, viewer }) {
       // 媒体文件：整目录同类文件取预览地址，交给对应查看器翻页（对齐原生按 id 定位）
       const siblings = table.items.value.filter((item) => item.type !== FILE_TYPE.DIR);
       const rows = siblings.length ? siblings : [row];
+      const urlOf = viewer === "image" ? remoteMediaUrl : remoteDownloadUrl;
       const entries = await Promise.all(
         rows.map(async (item) => ({
-          path: await remoteMediaUrl(item.id),
+          path: await urlOf(item.id),
           name: item.name,
         })),
       );

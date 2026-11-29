@@ -9,7 +9,7 @@ import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
 import ImagePlayerView from "@/views/desktop/viewer/ImagePlayerView.vue";
 import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
 import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
-import { remoteMediaUrl, remoteText } from "@/api";
+import { remoteDownloadUrl, remoteMediaUrl, remoteText } from "@/api";
 import { useLoadMore } from "@/composables/useLoadMore";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { usePageToast } from "@/composables/useToast";
@@ -237,13 +237,21 @@ const textName = ref("");
 const textLoading = ref(false);
 const unknownRow = ref(null);
 
-async function ensureUrl(row) {
-  if (mediaUrls.has(row.id)) {
-    return mediaUrls.get(row.id);
+// Vf 只用于图片预览；音视频用 Df 下载地址，与原生播放器一致。
+function mediaCacheKey(row, kind) {
+  return `${kind === "image" ? "vf" : "df"}:${row.id}`;
+}
+
+async function ensureUrl(row, kind) {
+  const key = mediaCacheKey(row, kind);
+  if (mediaUrls.has(key)) {
+    return mediaUrls.get(key);
   }
 
-  const url = await remoteMediaUrl(row.id);
-  mediaUrls.set(row.id, url);
+  const url = kind === "image"
+    ? await remoteMediaUrl(row.id)
+    : await remoteDownloadUrl(row.id);
+  mediaUrls.set(key, url);
   return url;
 }
 
@@ -254,7 +262,7 @@ const viewerImages = computed(() => {
 
   return viewer.value.rows.map((row) => ({
     name: row.name,
-    url: mediaUrls.get(row.id) || "",
+    url: mediaUrls.get(mediaCacheKey(row, "image")) || "",
   }));
 });
 
@@ -262,7 +270,11 @@ const viewerRow = computed(() => viewer.value?.rows[viewer.value?.index] ?? null
 
 const viewerSrc = computed(() => {
   const row = viewerRow.value;
-  return row ? mediaUrls.get(row.id) || "" : "";
+  if (!row) {
+    return "";
+  }
+  const kind = viewer.value?.kind === "image" ? "image" : "download";
+  return mediaUrls.get(mediaCacheKey(row, kind)) || "";
 });
 
 async function openPreview(row) {
@@ -293,7 +305,7 @@ async function openPreview(row) {
       (item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind,
     );
     const rows = siblings.length ? siblings : [row];
-    await Promise.all(rows.map(ensureUrl));
+    await Promise.all(rows.map((row) => ensureUrl(row, kind)));
     const index = Math.max(0, rows.findIndex((item) => item.id === row.id));
     viewer.value = { kind, rows, index };
   } catch (e) {

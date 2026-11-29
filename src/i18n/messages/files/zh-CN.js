@@ -91,6 +91,7 @@ export default {
   "imageViewer.deleted": "已删除",
   "imageViewer.shareUnsupported": "当前环境不支持分享图片",
   "imageViewer.shareFailed": "分享失败",
+  "imageViewer.loadFailed": "图片加载失败，请检查网络后重试",
 
   "audioPlayer.unknownArtist": "未知艺术家",
   "audioPlayer.playlist": "播放列表",

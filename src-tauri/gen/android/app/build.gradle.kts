@@ -18,7 +18,8 @@ android {
     compileSdk = 37
     namespace = "com.nas.app"
     defaultConfig {
-        manifestPlaceholders["usesCleartextTraffic"] = "false"
+        // 与 network_security_config.xml 保持一致：放行明文，供绑定的远端主机/IP 使用。
+        manifestPlaceholders["usesCleartextTraffic"] = "true"
         applicationId = "com.nas.app"
         minSdk = 24
         targetSdk = 37

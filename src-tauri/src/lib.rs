@@ -174,6 +174,7 @@ pub fn run() {
             commands::remote_rename,
             commands::remote_delete,
             commands::remote_media_url,
+            commands::remote_download_url,
             commands::remote_text,
             #[cfg(desktop)]
             commands::remote_open,

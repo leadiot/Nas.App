@@ -168,7 +168,7 @@ pub async fn remote_delete(
     api::delete_items(&state.http, &info, space, &ids).await
 }
 
-/// 返回远端文件的预览地址，前端直接交给图片/音视频控件播放，不落地缓存。
+/// 返回远端文件的预览地址（Vf），用于图片显示，不落地缓存。
 #[tauri::command]
 pub fn remote_media_url(state: tauri::State<'_, AppState>, id: String) -> AppResult<String> {
     let info = require_terminal(state.inner())?;
@@ -176,6 +176,17 @@ pub fn remote_media_url(state: tauri::State<'_, AppState>, id: String) -> AppRes
     parse_i64(id, "文件编号")?;
 
     Ok(api::preview_url(&info, id))
+}
+
+/// 返回远端文件的下载地址（Df）。原生音视频播放器使用 Df 地址，
+/// WebView 媒体标签同样应加载此地址，Vf 仅用于图片预览。
+#[tauri::command]
+pub fn remote_download_url(state: tauri::State<'_, AppState>, id: String) -> AppResult<String> {
+    let info = require_terminal(state.inner())?;
+    let id = id.trim();
+    parse_i64(id, "文件编号")?;
+
+    Ok(api::download_url(&info, id))
 }
 
 /// 读取远端文本文件内容，超过 5 MB 或非 UTF-8 时返回错误。
