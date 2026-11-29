@@ -7,6 +7,34 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>Nas.Net</title>
+    <!-- 首屏兜底：样式表与脚本加载完成前先按缓存点亮，避免深色模式下闪白 -->
+    <style>
+      html {
+        background: #f3f5f8;
+        color-scheme: light;
+      }
+      html[data-theme="dark"] {
+        background: #12161b;
+        color-scheme: dark;
+      }
+    </style>
+    <script>
+      // 仅复制 src/theme.js 与 src/palettes.js 的缓存读取逻辑，用于首帧，不做其它判断
+      (function () {
+        try {
+          var root = document.documentElement;
+          var theme = localStorage.getItem("nas.theme");
+          if (theme !== "light" && theme !== "dark") {
+            theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          }
+          root.dataset.theme = theme;
+          var palette = localStorage.getItem("nas.palette");
+          if (palette) root.dataset.palette = palette;
+        } catch (e) {
+          /* 隐私模式等场景下读不到缓存，保持默认浅色 */
+        }
+      })();
+    </script>
   </head>
 
   <body>

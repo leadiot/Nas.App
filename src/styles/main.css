@@ -8,13 +8,7 @@
   --text: #1f2430;
   --text-soft: #5c6472;
   --muted: #8b93a1;
-  --accent: #2b6de5;
-  --accent-soft: #e9f0ff;
-  --accent-border: #c9d8f5;
-  --accent-strong: #1f5bcb;
-  /* 与原生 Android 主题的 primary 对齐，移动端顶栏使用 */
-  --brand: #1a68b8;
-  --brand-soft: #e0edf8;
+  /* 品牌与强调色由下方「界面主题色板」统一提供 */
   --danger: #d64545;
   --danger-soft: #fdf1f1;
   --danger-border: #f3c9c9;
@@ -25,8 +19,6 @@
   --notice-border: #f0d6a8;
   --notice-text: #8a6a20;
   --hover: #eef1f6;
-  --bg-glow-1: #eaf1fe;
-  --bg-glow-2: #eef3f9;
   --radius: 8px;
   /* 移动端安全区：优先 CSS env()，旧版 WebView 由 Android 原生写入 --safe-* */
   --safe-top: 0px;
@@ -56,12 +48,6 @@
   --text: #e7eaf0;
   --text-soft: #b0b8c4;
   --muted: #7e8794;
-  --accent: #5b8dee;
-  --accent-soft: #1f2b41;
-  --accent-border: #31456b;
-  --accent-strong: #7aa4f2;
-  --brand: #1a68b8;
-  --brand-soft: #1c2f47;
   --danger: #e27474;
   --danger-soft: #3a2525;
   --danger-border: #5a3434;
@@ -72,9 +58,87 @@
   --notice-border: #59451f;
   --notice-text: #d8bb76;
   --hover: #232a33;
+  color-scheme: dark;
+}
+
+/*
+ * ===== 界面主题色板 =====
+ * 色板只负责品牌色与强调色，中性色与明暗结构由上面的 :root / 深色块决定。
+ * 新增色板：在 src/palettes.js 登记一项，并在本区块追加两个变量块：
+ *   :root[data-palette="x"]                    浅色取值（放在深色色板之前）
+ *   :root[data-palette="x"][data-theme="dark"] 深色取值（放在最后，靠更高优先级覆盖）
+ * 中国蓝为默认色板，同时充当未设置 data-palette 时的回退值。
+ */
+:root,
+:root[data-palette="china"] {
+  --accent: #2b6de5;
+  --accent-soft: #e9f0ff;
+  --accent-border: #c9d8f5;
+  --accent-strong: #1f5bcb;
+  /* 与原生 Android 主题的 primary 对齐，移动端顶栏使用 */
+  --brand: #1a68b8;
+  --brand-soft: #e0edf8;
+  --bg-glow-1: #eaf1fe;
+  --bg-glow-2: #eef3f9;
+}
+
+:root[data-theme="dark"],
+:root[data-palette="china"][data-theme="dark"] {
+  --accent: #5b8dee;
+  --accent-soft: #1f2b41;
+  --accent-border: #31456b;
+  --accent-strong: #7aa4f2;
+  --brand: #1a68b8;
+  --brand-soft: #1c2f47;
   --bg-glow-1: rgba(43, 109, 229, 0.12);
   --bg-glow-2: rgba(43, 109, 229, 0.06);
-  color-scheme: dark;
+}
+
+/* 中国红 */
+:root[data-palette="red"] {
+  --accent: #c62828;
+  --accent-soft: #fdecec;
+  --accent-border: #f2c8c8;
+  --accent-strong: #9e1b1b;
+  --brand: #c62828;
+  --brand-soft: #fbe6e6;
+  --bg-glow-1: #fdeeee;
+  --bg-glow-2: #fdf4f1;
+}
+
+/* 中国紫 */
+:root[data-palette="purple"] {
+  --accent: #6e3aa8;
+  --accent-soft: #f3ecfb;
+  --accent-border: #ddcbf0;
+  --accent-strong: #582c87;
+  --brand: #6a3c8e;
+  --brand-soft: #f0e9f7;
+  --bg-glow-1: #f1eaf9;
+  --bg-glow-2: #f5f0fa;
+}
+
+/* 深色取值统一排在浅色色板之后，靠 [data-palette][data-theme] 的更高优先级覆盖 */
+:root[data-palette="red"][data-theme="dark"] {
+  --accent: #f07f7a;
+  --accent-soft: #3a1e20;
+  --accent-border: #5c2b2e;
+  --accent-strong: #f6a09c;
+  --brand: #c62828;
+  --brand-soft: #3a1b1e;
+  --bg-glow-1: rgba(198, 40, 40, 0.14);
+  --bg-glow-2: rgba(198, 40, 40, 0.06);
+}
+
+:root[data-palette="purple"][data-theme="dark"] {
+  --accent: #b48ce8;
+  --accent-soft: #2b2138;
+  --accent-border: #453257;
+  --accent-strong: #c9a9f0;
+  --brand: #6a3c8e;
+  --brand-soft: #2b1f38;
+  --bg-glow-1: rgba(106, 60, 142, 0.16);
+  --bg-glow-2: rgba(106, 60, 142, 0.07);
 }
 
 * {

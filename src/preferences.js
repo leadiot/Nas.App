@@ -3,6 +3,7 @@
  */
 import { reactive } from "vue";
 import { getConfig } from "@/api";
+import { applyPalette } from "@/palettes";
 import { applyTheme } from "@/theme";
 
 export const preferences = reactive({
@@ -20,6 +21,7 @@ export async function loadPreferences() {
     preferences.browserShortcuts = Boolean(ui.browser_shortcuts);
     preferences.appShortcuts = ui.app_shortcuts !== false;
     applyTheme(ui.theme);
+    applyPalette(ui.palette);
   } catch {
     // 预览环境或配置不可读时不阻断启动
   }

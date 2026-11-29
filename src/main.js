@@ -3,11 +3,13 @@ import App from "./App.vue";
 import { t } from "./i18n";
 import { applyNativeInsets } from "./platform";
 import { preferences } from "./preferences";
+import { applyPalette } from "./palettes";
 import { applyTheme } from "./theme";
 import "./styles/main.css";
 
 // 先按缓存主题点亮页面，配置读取成功后 preferences 会再次校准
 applyTheme();
+applyPalette();
 
 const app = createApp(App);
 // 模板中统一使用 $t("key")，切换语言时依赖 locale 的响应式读取自动刷新

@@ -7,6 +7,7 @@ import PageShell from "@/components/PageShell.vue";
 import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { isMobile } from "@/platform";
+import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
 import { loadPreferences } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
 import {
@@ -21,6 +22,7 @@ const form = reactive({
   sync: { concurrency: 4, chunk_size_mb: 4 },
   ui: {
     theme: "system",
+    palette: "china",
     remember_window: true,
     context_menu: false,
     browser_shortcuts: false,
@@ -37,6 +39,7 @@ const saving = ref(false);
 const autostart = ref(false);
 const autostartError = ref("");
 const themeError = ref("");
+const paletteError = ref("");
 
 const updateState = ref("idle");
 const updateMessage = ref("");
@@ -81,7 +84,7 @@ function changeLocale(event) {
   setLocale(event.target.value);
 }
 
-// 主题即时生效并单独保存，避免整页设置未保存时主题回退
+// 颜色模式即时生效并单独保存，避免整页设置未保存时主题回退
 async function changeTheme(event) {
   const value = event.target.value;
   const previous = themePreference.value;
@@ -99,6 +102,27 @@ async function changeTheme(event) {
     applyTheme(previous);
     form.ui.theme = previous;
     themeError.value = String(e);
+  }
+}
+
+// 界面主题同样即时生效：切换后立即保存，失败时回滚到原色板
+async function changePalette(event) {
+  const value = event.target.value;
+  const previous = palettePreference.value;
+  paletteError.value = "";
+  applyPalette(value);
+  form.ui.palette = value;
+
+  try {
+    const config = await getConfig();
+    await saveConfig({
+      ...config,
+      ui: { ...(config?.ui ?? {}), palette: value },
+    });
+  } catch (e) {
+    applyPalette(previous);
+    form.ui.palette = previous;
+    paletteError.value = String(e);
   }
 }
 
@@ -178,7 +202,7 @@ async function save() {
   try {
     await saveConfig({
       sync: { ...form.sync },
-      ui: { ...form.ui, theme: themePreference.value },
+      ui: { ...form.ui, theme: themePreference.value, palette: palettePreference.value },
     });
     await loadPreferences();
     status.value = t("settings.saved");
@@ -200,8 +224,8 @@ async function save() {
         <div class="settings-card">
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.theme") }}</span>
-              <span class="setting-desc">{{ $t("settings.themeHint") }}</span>
+              <span class="setting-label">{{ $t("settings.colorMode") }}</span>
+              <span class="setting-desc">{{ $t("settings.colorModeHint") }}</span>
               <span v-if="themeError" class="setting-message error">{{ themeError }}</span>
             </div>
             <div class="setting-control">
@@ -209,6 +233,21 @@ async function save() {
                 <option value="system">{{ $t("settings.followSystem") }}</option>
                 <option value="light">{{ $t("settings.themeLight") }}</option>
                 <option value="dark">{{ $t("settings.themeDark") }}</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.palette") }}</span>
+              <span class="setting-desc">{{ $t("settings.paletteHint") }}</span>
+              <span v-if="paletteError" class="setting-message error">{{ paletteError }}</span>
+            </div>
+            <div class="setting-control">
+              <select class="select" :value="palettePreference" @change="changePalette">
+                <option v-for="option in paletteOptions" :key="option.value" :value="option.value">
+                  {{ $t(option.labelKey) }}
+                </option>
               </select>
             </div>
           </div>

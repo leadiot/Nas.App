@@ -12,6 +12,7 @@ import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { usePageToast } from "@/composables/useToast";
 import { openMobilePage } from "@/mobileNav";
 import { logout, session } from "@/session";
+import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
 import { applyTheme, themePreference } from "@/theme";
 import { errorText } from "@/utils/format";
 
@@ -35,13 +36,16 @@ const doc = ref(null);
 const themeOpen = ref(false);
 const themeSaving = ref(false);
 const themeError = ref("");
+const paletteOpen = ref(false);
+const paletteSaving = ref(false);
+const paletteError = ref("");
 const languageOpen = ref(false);
 const updateOpen = ref(false);
 const syncOpen = ref(false);
 const syncSaving = ref(false);
 const syncError = ref("");
 
-usePageToast({ themeError, syncError });
+usePageToast({ themeError, paletteError, syncError });
 const syncForm = reactive({ concurrency: 4, chunk_size_mb: 4 });
 
 const displayName = computed(
@@ -52,6 +56,10 @@ const terminalCodes = computed(() => session.info?.terminal_codes || "");
 const themeLabel = computed(() => {
   const option = THEME_OPTIONS.find((item) => item.value === themePreference.value);
   return t(option?.titleKey ?? "settings.followSystem");
+});
+const paletteLabel = computed(() => {
+  const option = paletteOptions.find((item) => item.value === palettePreference.value);
+  return t(option?.labelKey ?? "settings.paletteChina");
 });
 const languageLabel = computed(() => {
   const option = localeOptions.find((item) => item.value === localePreference.value);
@@ -81,6 +89,41 @@ function openDoc(key) {
 function openSite() {
   updateOpen.value = false;
   doc.value = { titleKey: "about.site", src: SITE_URL };
+}
+
+function openPalette() {
+  paletteError.value = "";
+  paletteOpen.value = true;
+}
+
+async function choosePalette(value) {
+  if (paletteSaving.value) {
+    return;
+  }
+  if (value === palettePreference.value) {
+    paletteOpen.value = false;
+    return;
+  }
+
+  const previous = palettePreference.value;
+  paletteError.value = "";
+  applyPalette(value);
+  paletteSaving.value = true;
+
+  try {
+    // 与颜色模式一致：先取回完整配置，再只覆盖 ui.palette
+    const config = await getConfig();
+    await saveConfig({
+      ...config,
+      ui: { ...(config?.ui ?? {}), palette: value },
+    });
+    paletteOpen.value = false;
+  } catch (error) {
+    applyPalette(previous);
+    paletteError.value = errorText(error);
+  } finally {
+    paletteSaving.value = false;
+  }
 }
 
 function openTheme() {
@@ -221,6 +264,13 @@ async function handleLogout() {
             <AppIcon class="chevron" name="chevron-right" />
           </span>
         </button>
+        <button type="button" class="row action" @click="openPalette">
+          <span class="label">{{ $t("settings.palette") }}</span>
+          <span class="row-side">
+            <span class="value">{{ paletteLabel }}</span>
+            <AppIcon class="chevron" name="chevron-right" />
+          </span>
+        </button>
         <button type="button" class="row action" @click="languageOpen = true">
           <span class="label">{{ $t("settings.language") }}</span>
           <span class="row-side">
@@ -283,6 +333,30 @@ async function handleLogout() {
         </div>
         <div class="dialog-actions">
           <button type="button" class="btn" @click="themeOpen = false">
+            {{ $t("common.cancel") }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="paletteOpen" class="dialog-mask" @click.self="paletteOpen = false">
+      <div class="dialog">
+        <h3 class="dialog-title">{{ $t("settings.palette") }}</h3>
+        <div class="choice-options">
+          <button
+            v-for="option in paletteOptions"
+            :key="option.value"
+            type="button"
+            class="choice-option"
+            :class="{ active: palettePreference === option.value }"
+            @click="choosePalette(option.value)"
+          >
+            <span>{{ $t(option.labelKey) }}</span>
+            <AppIcon v-if="palettePreference === option.value" class="choice-check" name="check" />
+          </button>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn" @click="paletteOpen = false">
             {{ $t("common.cancel") }}
           </button>
         </div>

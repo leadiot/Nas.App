@@ -22,7 +22,10 @@ pub struct SyncConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UiConfig {
+    /// 明暗模式：system / light / dark。
     pub theme: String,
+    /// 界面主题色板，如 china；取值与前端 palettes.js 一致。
+    pub palette: String,
     pub remember_window: bool,
     /// 是否启用 WebView 默认右键菜单。
     pub context_menu: bool,
@@ -54,6 +57,7 @@ impl Default for UiConfig {
     fn default() -> Self {
         Self {
             theme: "system".to_string(),
+            palette: "china".to_string(),
             remember_window: true,
             context_menu: false,
             browser_shortcuts: false,

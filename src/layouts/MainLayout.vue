@@ -155,8 +155,8 @@ async function handleLogout() {
   justify-content: space-between;
   height: 48px;
   padding: 0 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.14);
+  background: var(--brand);
   flex: none;
 }
 
@@ -173,7 +173,7 @@ async function handleLogout() {
   width: 26px;
   height: 26px;
   border-radius: 7px;
-  background: var(--accent);
+  background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
   font-weight: 700;
 }
@@ -182,6 +182,7 @@ async function handleLogout() {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.2px;
+  color: #ffffff;
 }
 
 .topbar-info {
@@ -189,38 +190,40 @@ async function handleLogout() {
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .topbar-version {
   padding: 1px 8px;
   border-radius: 10px;
-  background: var(--panel-alt);
-  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.24);
 }
 
 .topbar-user {
-  color: var(--text-soft);
+  color: rgba(255, 255, 255, 0.92);
 }
 
 .topbar-logout {
   height: 26px;
   padding: 0 10px;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: 6px;
-  background: var(--panel);
-  color: var(--text-soft);
+  background: transparent;
+  color: #ffffff;
   font-size: 12px;
   cursor: pointer;
 }
 
 .topbar-logout:hover {
-  border-color: var(--danger);
-  color: var(--danger);
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 
+/* 顶栏为品牌色底，danger 需要浅色版本才够对比 */
 .danger {
-  color: var(--danger);
+  color: #ffd9d9;
 }
 
 .body {
