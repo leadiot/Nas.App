@@ -236,7 +236,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: #ffffff;
+  background: var(--panel);
 }
 
 .tv-bar {
@@ -318,7 +318,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  background: #ffffff;
+  background: var(--panel);
 }
 
 .tv-content,
@@ -330,8 +330,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
   padding: 16px;
   border: 0;
   outline: none;
-  background: #ffffff;
-  color: #000000;
+  background: var(--panel);
+  color: var(--text);
   font-family: inherit;
   font-size: 16px;
   line-height: 1.2;

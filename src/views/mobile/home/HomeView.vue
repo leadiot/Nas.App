@@ -296,7 +296,9 @@ onActivated(loadRecent);
   color: var(--home-text);
 }
 
-:global(:root[data-theme="dark"]) .home {
+/* 必须把整条选择器放进 :global，否则 scoped 编译会丢掉 .home，
+   深色变量会落到 :root 上，被 .home 自身的浅色声明覆盖。 */
+:global(:root[data-theme="dark"] .home) {
   --home-bg: #121212;
   --home-surface: #1e1e1e;
   --home-text: #e5e5e5;

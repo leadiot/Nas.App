@@ -308,7 +308,8 @@ function typeColor(item) {
   if (item.type === FILE_TYPE.DOC) {
     return "#66bb6a";
   }
-  return "#e0e0e0";
+  // 未知类型的兜底色不能写死浅灰，浅色主题下会与白底几乎重合。
+  return "var(--muted)";
 }
 
 function dirMark(item) {
@@ -328,7 +329,8 @@ function dirColor(item) {
   if (item.dir === DIRECTION.DOWNLOAD) {
     return "#1e88e5";
   }
-  return "#e0e0e0";
+  // 与 typeColor 一致：兜底色跟随主题，避免浅色下不可见。
+  return "var(--muted)";
 }
 
 function dirText(value) {
