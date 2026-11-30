@@ -22,12 +22,20 @@ pub fn client_type() -> i32 {
 }
 
 /// 第一块网卡 MAC 地址，取不到时返回空字符串。
+///
+/// 仅在设备绑定（POST /Terminal/Bind）时使用；进程内只读取一次并缓存结果，
+/// 后续绑定重试直接复用，避免反复读取网卡信息触发应用市场的隐私合规检测。
 pub fn mac_address() -> String {
-    mac_address::get_mac_address()
-        .ok()
-        .flatten()
-        .map(|mac| mac.to_string())
-        .unwrap_or_default()
+    static MAC: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+    MAC.get_or_init(|| {
+        mac_address::get_mac_address()
+            .ok()
+            .flatten()
+            .map(|mac| mac.to_string())
+            .unwrap_or_default()
+    })
+    .clone()
 }
 
 /// 设备名称，优先取系统环境变量。
