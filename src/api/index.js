@@ -273,6 +273,16 @@ export function mediaRequestAccess() {
   return invoke("media_request_access");
 }
 
+/** 文件访问权限状态（Android）：granted 为真即可读写共享存储；其他平台恒为真。 */
+export function storagePermissionCheck() {
+  return invoke("storage_permission_check");
+}
+
+/** 引导用户开启文件访问权限，返回当前状态。 */
+export function storagePermissionRequest() {
+  return invoke("storage_permission_request");
+}
+
 export function noteList(keyword = "") {
   return invoke("note_list", { keyword: keyword || undefined });
 }

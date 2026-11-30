@@ -6,21 +6,22 @@
 <script setup>
 import { onBeforeUnmount, reactive, ref } from "vue";
 import jsQR from "jsqr";
+import AppIcon from "@/components/AppIcon.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import { browserOpen, getAppInfo } from "@/api";
 import { bind, session } from "@/session";
+import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
 
 // 演示账户指向公共只读服务，走的是和手工输入完全一样的绑定流程。
-const DEMO = { host: "demo.c-nas.net", codes: "T10000000010", pass: "l8mm0pjmnctft7u2" };
+const DEMO = { host: "demo.c-nas.net", codes: "T50000000050", pass: "4qx350rijmxsrxhg" };
 const HELP_URL = "http://www.c-nas.net/help.html";
 const TERMS_DOC = { key: "bind.termsTitle", src: "/terms.html" };
 const PRIVACY_DOC = { key: "bind.privacyTitle", src: "/privacy.html" };
 
 const form = reactive({ host: "", codes: "", pass: "" });
 const submitting = ref(false);
-const localError = ref("");
 const agree = ref(false);
 const version = ref("");
 const doc = ref(null);
@@ -49,12 +50,11 @@ function validate() {
 }
 
 async function doBind(input) {
-  localError.value = "";
   submitting.value = true;
   try {
     await bind(input);
   } catch (e) {
-    localError.value = errorText(e);
+    showToast(errorText(e));
   } finally {
     submitting.value = false;
   }
@@ -63,18 +63,15 @@ async function doBind(input) {
 async function submit() {
   const message = validate();
   if (message) {
-    localError.value = message;
+    showToast(message);
     return;
   }
   await doBind({ host: form.host.trim(), codes: form.codes.trim(), pass: form.pass });
 }
 
-async function useDemo() {
-  if (!agree.value) {
-    localError.value = t("bind.error.agree");
-    return;
-  }
-  await doBind(DEMO);
+function useDemo() {
+  // 仅填充演示账户到输入框，由用户勾选协议后点击绑定按钮提交
+  Object.assign(form, DEMO);
 }
 
 function openDoc(target) {
@@ -85,7 +82,7 @@ async function openHelp() {
   try {
     await browserOpen(HELP_URL);
   } catch (e) {
-    localError.value = errorText(e);
+    showToast(errorText(e));
   }
 }
 
@@ -135,7 +132,8 @@ function scanFrame() {
       if (parsed) {
         Object.assign(form, parsed);
         closeScan();
-        localError.value = "";
+        // 原生 scanResult：解析校验通过后直接调用 bindAction
+        doBind(parsed);
         return;
       }
     }
@@ -146,6 +144,11 @@ function scanFrame() {
 }
 
 async function openScan() {
+  // 原生 scanAction：启动相机前先校验协议勾选
+  if (!agree.value) {
+    showToast(t("bind.error.agree"));
+    return;
+  }
   scan.visible = true;
   scan.preparing = true;
   scan.error = "";
@@ -207,7 +210,7 @@ onBeforeUnmount(() => {
   <div class="bind-page">
     <div class="bind-scroll">
       <div class="bind-inner">
-        <span class="bind-logo">N</span>
+        <img class="bind-logo" src="/logo.png" :alt="$t('app.name', $t('bind.title'))" />
         <h1 class="bind-app-name">{{ $t("app.name", $t("bind.title")) }}</h1>
 
         <label class="bind-field">
@@ -233,20 +236,16 @@ onBeforeUnmount(() => {
           </span>
         </label>
 
-        <p v-if="localError || session.error" class="bind-error">
-          {{ localError || session.error }}
-        </p>
-
         <button type="button" class="bind-btn" :disabled="!canSubmit()" @click="submit">
           {{ submitting ? $t("bind.submitting") : $t("bind.submit") }}
         </button>
 
-        <div class="bind-links">
-          <button type="button" class="bind-link" :disabled="submitting" @click="openScan">
-            {{ $t("bind.scan") }}
+        <div class="bind-actions">
+          <button type="button" class="bind-scan" :disabled="submitting" @click="openScan">
+            <AppIcon name="scan" class="bind-scan-icon" />
+            <span>{{ $t("bind.scan") }}</span>
           </button>
-          <span class="bind-split">|</span>
-          <button type="button" class="bind-link" :disabled="submitting" @click="useDemo">
+          <button type="button" class="bind-demo" :disabled="submitting" @click="useDemo">
             {{ $t("bind.demo") }}
           </button>
         </div>
@@ -254,7 +253,8 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="bind-bottom">
-      <button type="button" class="bind-link" @click="openHelp">{{ $t("bind.help") }}</button>
+      <button type="button" class="bind-help" @click="openHelp">{{ $t("bind.help") }}</button>
+      <div class="bind-divider"></div>
       <span v-if="version" class="bind-version">{{ version }}</span>
     </div>
 
@@ -277,7 +277,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 对应原生 activity_bind.xml：ScrollView + 全屏无顶栏，左右 padding_xxxlarge=24dp */
+/* 对应原生 activity_bind.xml：ScrollView + 全屏无顶栏，左右 padding_xxxlarge=32dp */
 .bind-page {
   position: absolute;
   inset: 0;
@@ -296,7 +296,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   max-width: 360px;
   margin: 0 auto;
-  padding: 40px 24px 24px;
+  /* 原生：marginTop 40dp（logo），左右 32dp */
+  padding: 40px 32px 24px;
 }
 
 .bind-logo {
@@ -304,17 +305,12 @@ onBeforeUnmount(() => {
   height: 72px;
   align-self: center;
   border-radius: 16px;
-  background: var(--brand);
-  color: #fff;
-  font-size: 36px;
-  font-weight: 700;
-  line-height: 72px;
-  text-align: center;
+  object-fit: contain;
 }
 
-/* 原生 TextAppearance.App.Headline：20sp 粗体 */
+/* 原生 TextAppearance.App.Headline：20sp 粗体；logo→name=spacing_large 12dp，name→host=24dp */
 .bind-app-name {
-  margin: 16px 0 24px;
+  margin: 12px 0 24px;
   color: var(--text);
   font-size: 20px;
   font-weight: 700;
@@ -410,22 +406,10 @@ onBeforeUnmount(() => {
   text-decoration: none;
 }
 
-.bind-error {
-  margin: 8px 0 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--danger-border);
-  border-radius: 8px;
-  background: var(--danger-soft);
-  color: var(--danger);
-  font-size: 12px;
-  line-height: 1.5;
-  word-break: break-all;
-}
-
-/* 原生 button_height_large = 48dp，主按钮 text_size_title */
+/* 原生 button_height_large = 56dp，主按钮 text_size_title；et_pass→bt_bind marginTop 20dp */
 .bind-btn {
   height: 48px;
-  margin-top: 12px;
+  margin-top: 20px;
   border: 0;
   border-radius: 8px;
   background: var(--brand);
@@ -438,45 +422,71 @@ onBeforeUnmount(() => {
   opacity: 0.5;
 }
 
-/* 原生 bt_bind 下方 tv_scan + tv_demo 左右分布 */
-.bind-links {
+/* 原生 bt_bind 下方：tv_scan 左对齐（drawableStart + text_link），tv_demo 右对齐（text_secondary） */
+.bind-actions {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
-/* 原生 text_link / text_secondary；text_size_body=14sp */
-.bind-link {
+.bind-scan,
+.bind-demo {
   border: 0;
   background: transparent;
-  color: var(--text-soft);
   font-size: 14px;
-  padding: 4px 8px;
+  padding: 4px 0;
 }
 
-.bind-link:active {
+.bind-scan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--brand);
 }
 
-.bind-split {
-  color: var(--border);
+.bind-scan-icon {
+  width: 16px;
+  height: 16px;
+  color: currentColor;
 }
 
-/* 底部帮助 + 版本号；原生 DividerStyle 在 ll_links 上方 */
+.bind-demo {
+  color: var(--muted);
+}
+
+.bind-scan:active,
+.bind-demo:active {
+  opacity: 0.7;
+}
+
+/* 底部：tv_install（帮助）居中 → DividerStyle → tv_version 居中；原生 marginBottom 10dp */
 .bind-bottom {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 12px 16px calc(12px + var(--inset-bottom));
-  border-top: 1px solid var(--border);
+  padding: 12px 32px calc(10px + var(--inset-bottom));
+}
+
+.bind-help {
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-size: 14px;
+  padding: 4px 0;
+}
+
+.bind-divider {
+  width: 100%;
+  height: 1px;
+  margin: 12px 0;
+  background: var(--border);
 }
 
 .bind-version {
-  color: var(--text-soft);
+  color: var(--muted);
   font-size: 12px;
+  text-align: center;
 }
 
 /* ===== 相机直扫 ===== */

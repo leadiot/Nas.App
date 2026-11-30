@@ -7,6 +7,7 @@ import { computed, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import { syncCommonFolderCandidates } from "@/api";
 import { t } from "@/i18n";
+import { ensureStoragePermission } from "@/composables/useStoragePermission";
 import { WATCH } from "@/enums";
 import { errorText } from "@/utils/format";
 
@@ -201,6 +202,7 @@ function toggleMenu() {
 }
 
 async function openCommon() {
+  if (!(await ensureStoragePermission())) return;
   menuOpen.value = false;
   commonOpen.value = true;
   commonLoading.value = true;

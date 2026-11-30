@@ -534,6 +534,26 @@ function enterDir(entry) {
   }
 }
 
+/** 去掉末尾分隔符，便于和存储根比较（保留 "/" 这类单字符根）。 */
+function normalizePath(path) {
+  return path.length > 1 ? path.replace(/[\\/]+$/, "") : path;
+}
+
+/** 已处于存储根（内部存储、外置卡或磁盘根）时禁止再向上。 */
+const canGoUp = computed(() => {
+  const path = normalizePath(picker.value.path ?? "");
+  if (!path) {
+    return false;
+  }
+  return !roots.value.some((root) => normalizePath(root) === path);
+});
+
+function goUp() {
+  if (canGoUp.value) {
+    openDir(picker.value.parent);
+  }
+}
+
 function chooseDir() {
   if (picker.value.path) {
     form.value.localPath = picker.value.path;
@@ -983,7 +1003,8 @@ function chooseRemotePath() {
     <div class="dialog picker-dialog">
       <h3 class="dialog-title">{{ $t("sync.folders.pickLocalTitle") }}</h3>
 
-      <div class="picker-toolbar">
+      <!-- 桌面端保留磁盘切换；移动端只显示当前路径，根目录下不再允许向上 -->
+      <div v-if="!mobile" class="picker-toolbar">
         <div class="drive-list">
           <button
             v-for="root in roots"
@@ -994,13 +1015,20 @@ function chooseRemotePath() {
           >
             {{ root }}
           </button>
-          <button type="button" class="chip" @click="openDir(picker.parent)">
-            {{ $t("common.up") }}
-          </button>
         </div>
       </div>
 
-      <p class="path" :title="picker.path">{{ picker.path || "—" }}</p>
+      <div class="picker-pathbar">
+        <p class="path" :title="picker.path">{{ picker.path || "—" }}</p>
+        <button
+          type="button"
+          class="chip picker-up"
+          :disabled="!canGoUp"
+          @click="goUp"
+        >
+          {{ $t("common.up") }}
+        </button>
+      </div>
       <div v-if="!mobile && pickerError" class="notice">{{ pickerError }}</div>
 
       <div class="picker-list">
@@ -1217,6 +1245,32 @@ function chooseRemotePath() {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+/* 当前路径与「上级」同行，路径占满剩余宽度，按钮靠右 */
+.picker-pathbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.picker-pathbar .path {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-up {
+  flex: none;
+}
+
+.picker-up:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.picker-up:disabled:hover {
+  border-color: var(--border);
+  color: var(--text-soft);
 }
 
 .path {

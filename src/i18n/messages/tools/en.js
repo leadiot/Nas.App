@@ -147,14 +147,4 @@ export default {
   "tools.media.exitFullscreen": "Exit fullscreen",
   "tools.media.loop": "Loop",
 
-  "tools.browser.title": "Browser",
-  "tools.browser.description": "Enter a URL and open it in a separate browsing window.",
-  "tools.browser.urlPlaceholder": "Enter a URL, e.g. https://example.com",
-  "tools.browser.opening": "Opening...",
-  "tools.browser.recent": "Recent visits",
-  "tools.browser.clear": "Clear",
-  "tools.browser.emptyRecent": "No recent visits",
-  "tools.browser.removeTitle": "Remove record",
-  "tools.browser.tip": "The browsing window uses the system WebView and only supports http/https URLs. Whether a site displays properly depends on the network and the site's own policies.",
-  "tools.browser.urlRequired": "Please enter a URL",
 };

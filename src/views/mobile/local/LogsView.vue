@@ -464,7 +464,7 @@ onBeforeUnmount(() => {
         :aria-pressed="selectMode"
         @click="toggleSelectMode"
       >
-        <AppIcon name="check" />
+        {{ $t("sync.logs.select") }}
       </button>
     </Teleport>
 
@@ -731,18 +731,13 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
+  height: 32px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 16px;
   background: transparent;
   color: #ffffff;
-}
-
-.appbar-select svg {
-  width: 20px;
-  height: 20px;
+  font-size: 14px;
 }
 
 .appbar-select.active {

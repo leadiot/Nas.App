@@ -25,6 +25,7 @@ import { BOOLEAN, CONFLICT, DELETE_STRATEGY, FREQUENCY, REMOTE_NODE, SYNC_MODE, 
 import { errorText } from "@/utils/format";
 import { openFolderFiles } from "@/views/common/folderFiles";
 import { filterLogsByFolder } from "@/views/common/logFilter";
+import { ensureStoragePermission } from "@/composables/useStoragePermission";
 
 const rows = ref([]);
 const loading = ref(false);
@@ -109,6 +110,7 @@ async function toggleWatch(row) {
 
 async function addCommonFolders(items) {
   if (busy.value || !items?.length) return;
+  if (!(await ensureStoragePermission())) return;
   busy.value = true;
   error.value = "";
   notice.value = "";
@@ -164,6 +166,7 @@ async function addCommonFolders(items) {
 
 async function restoreFolders() {
   if (busy.value) return;
+  if (!(await ensureStoragePermission())) return;
   busy.value = true;
   error.value = "";
   notice.value = "";
@@ -193,7 +196,8 @@ function openFolderSync(row) {
   goTo("sync");
 }
 
-function openCreate() {
+async function openCreate() {
+  if (!(await ensureStoragePermission())) return;
   notice.value = "";
   editorItem.value = null;
   editorOpen.value = true;

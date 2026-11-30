@@ -147,14 +147,4 @@ export default {
   "tools.media.exitFullscreen": "退出全屏",
   "tools.media.loop": "循环播放",
 
-  "tools.browser.title": "浏览器",
-  "tools.browser.description": "输入网址后在独立浏览窗口中打开。",
-  "tools.browser.urlPlaceholder": "输入网址，例如 https://example.com",
-  "tools.browser.opening": "打开中...",
-  "tools.browser.recent": "最近访问",
-  "tools.browser.clear": "清空",
-  "tools.browser.emptyRecent": "暂无访问记录",
-  "tools.browser.removeTitle": "删除记录",
-  "tools.browser.tip": "浏览窗口使用系统 WebView，仅支持 http/https 网址；站点能否正常显示取决于网络与站点自身策略。",
-  "tools.browser.urlRequired": "请输入网址",
 };

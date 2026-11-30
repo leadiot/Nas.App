@@ -1,9 +1,5 @@
 // 檔案域文案：本機、遠端、私密、回收筒、檔案瀏覽共用詞
 export default {
-  "files.local.title": "本機目錄",
-  "files.local.description": "瀏覽本機磁碟中的檔案與資料夾。",
-  "files.local.userDir": "使用者目錄",
-  "files.local.hint": "雙擊資料夾進入下一層目錄",
 
   "files.remote.description": "瀏覽 NAS 伺服器上的檔案與資料夾。",
   "files.remote.public": "公共空間",
@@ -14,7 +10,6 @@ export default {
   "files.remote.openWithSystem": "使用系統應用程式開啟",
   "files.remote.opening": "正在準備檔案...",
   "files.remote.devices": "裝置空間",
-  "files.remote.hint": "單擊勾選，雙擊資料夾進入下一層目錄",
   "files.remote.deleteConfirm": "確定刪除選取的 {count} 項嗎？此操作無法復原。",
   "files.remote.folderCreated": "資料夾已建立",
   "files.remote.renameSuccess": "重新命名成功",
@@ -47,7 +42,6 @@ export default {
   "files.private.confirmPasscode": "確認口令",
   "files.private.setupUnlock": "設定並解鎖",
   "files.private.unlock": "解鎖",
-  "files.private.unlocked": "私密空間已解鎖",
   "files.private.lock": "鎖定",
 
   "files.trash.title": "回收筒",

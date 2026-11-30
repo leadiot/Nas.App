@@ -12,6 +12,7 @@ mod platform;
 mod secret;
 mod session;
 mod sms_plugin;
+mod storage_plugin;
 mod startup;
 mod state;
 mod sync;
@@ -90,7 +91,9 @@ pub fn run() {
         // 系统通讯录桥：导入与写回均在用户授权后执行。
         .plugin(contacts_plugin::init())
         // 系统短信桥：读取与写回系统短信库。
-        .plugin(sms_plugin::init());
+        .plugin(sms_plugin::init())
+        // 文件访问权限桥：添加映射 / 恢复目录前预检 Android 存储权限。
+        .plugin(storage_plugin::init());
     #[cfg(desktop)]
     let builder = builder
         // 开机自启由系统拉起，工作目录不可预期，因此把本次的数据目录写进启动参数。
@@ -210,6 +213,8 @@ pub fn run() {
             commands::sync_status,
             commands::media_access_status,
             commands::media_request_access,
+            commands::storage_permission_check,
+            commands::storage_permission_request,
             commands::sync_start,
             commands::sync_stop,
             commands::sync_scan,

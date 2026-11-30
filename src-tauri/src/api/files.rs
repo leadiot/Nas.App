@@ -124,6 +124,7 @@ pub async fn list_doc_files(
 }
 
 /// 新建目录，服务端只允许创建目录。
+/// 动态 WebApi 会把 `Add` 前缀当作 POST 动词，动作名为空，实际路由为 `POST {base}`。
 pub async fn create_folder(
     http: &reqwest::Client,
     info: &TerminalInfo,
@@ -131,7 +132,7 @@ pub async fn create_folder(
     dir_id: i64,
     name: &str,
 ) -> AppResult<()> {
-    let url = api_url(&info.host, &format!("{}/Add", space.base_path()));
+    let url = api_url(&info.host, space.base_path());
     let body = serde_json::json!({ "dir_id": dir_id, "name": name });
 
     post_json_ok(http, &url, &body, info).await
@@ -157,7 +158,8 @@ pub async fn rename_item(
         serde_json::Value::String(name.to_string()),
     );
 
-    let url = api_url(&info.host, &format!("{base}/Update"));
+    // Update 同样被识别为 PUT 动词，动作名为空，路由为 `PUT {base}`。
+    let url = api_url(&info.host, base);
     put_json_ok(http, &url, &model, info).await
 }
 

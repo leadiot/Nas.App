@@ -1,9 +1,5 @@
 // 文件域文案：本地、远端、私密、回收站、文件浏览公共词
 export default {
-  "files.local.title": "本地目录",
-  "files.local.description": "浏览本机磁盘中的文件与文件夹。",
-  "files.local.userDir": "用户目录",
-  "files.local.hint": "双击文件夹进入下一级目录",
 
   "files.remote.description": "浏览 NAS 服务端上的文件与文件夹。",
   "files.remote.public": "公共空间",
@@ -14,7 +10,6 @@ export default {
   "files.remote.openWithSystem": "使用系统应用打开",
   "files.remote.opening": "正在准备文件...",
   "files.remote.devices": "设备空间",
-  "files.remote.hint": "单击勾选，双击文件夹进入下一级目录",
   "files.remote.deleteConfirm": "确定删除选中的 {count} 项吗？该操作不可撤销。",
   "files.remote.folderCreated": "文件夹已创建",
   "files.remote.renameSuccess": "重命名成功",
@@ -47,7 +42,6 @@ export default {
   "files.private.confirmPasscode": "确认口令",
   "files.private.setupUnlock": "设置并解锁",
   "files.private.unlock": "解锁",
-  "files.private.unlocked": "私密空间已解锁",
   "files.private.lock": "锁定",
 
   "files.trash.title": "回收站",

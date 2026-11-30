@@ -5,6 +5,7 @@ import MobileLayout from "@/layouts/MobileLayout.vue";
 import BindView from "@/views/desktop/login/BindView.vue";
 import MobileBindView from "@/views/mobile/login/BindView.vue";
 import PrivacyConsentDialog from "@/components/PrivacyConsentDialog.vue";
+import ToastHost from "@/components/ToastHost.vue";
 import { openAppDir } from "@/api";
 import { isMobile } from "@/platform";
 import { preferences, loadPreferences } from "@/preferences";
@@ -115,6 +116,8 @@ onUnmounted(() => {
   />
 
   <template v-else>
+    <ToastHost v-if="mobile && session.phase === 'bind'" />
+
     <div v-if="session.phase === 'loading'" class="boot">
       <span class="boot-mark">N</span>
       <p class="boot-text">{{ $t("boot.loading") }}</p>

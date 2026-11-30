@@ -1,9 +1,5 @@
 // Files domain messages: local, remote, private, recycle bin, shared file browser terms
 export default {
-  "files.local.title": "Local Directory",
-  "files.local.description": "Browse files and folders on this computer.",
-  "files.local.userDir": "User directory",
-  "files.local.hint": "Double-click a folder to open it",
 
   "files.remote.description": "Browse files and folders on the NAS server.",
   "files.remote.public": "Public space",
@@ -14,7 +10,6 @@ export default {
   "files.remote.openWithSystem": "Open with system app",
   "files.remote.opening": "Preparing file...",
   "files.remote.devices": "Device space",
-  "files.remote.hint": "Click to select; double-click a folder to open it",
   "files.remote.deleteConfirm": "Delete the {count} selected items? This cannot be undone.",
   "files.remote.folderCreated": "Folder created",
   "files.remote.renameSuccess": "Renamed successfully",
@@ -47,7 +42,6 @@ export default {
   "files.private.confirmPasscode": "Confirm code",
   "files.private.setupUnlock": "Set and unlock",
   "files.private.unlock": "Unlock",
-  "files.private.unlocked": "Private space unlocked",
   "files.private.lock": "Lock",
 
   "files.trash.title": "Recycle Bin",

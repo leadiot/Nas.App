@@ -147,14 +147,4 @@ export default {
   "tools.media.exitFullscreen": "結束全螢幕",
   "tools.media.loop": "循環播放",
 
-  "tools.browser.title": "瀏覽器",
-  "tools.browser.description": "輸入網址後在獨立瀏覽視窗中開啟。",
-  "tools.browser.urlPlaceholder": "輸入網址，例如 https://example.com",
-  "tools.browser.opening": "開啟中...",
-  "tools.browser.recent": "最近造訪",
-  "tools.browser.clear": "清空",
-  "tools.browser.emptyRecent": "暫無造訪記錄",
-  "tools.browser.removeTitle": "刪除記錄",
-  "tools.browser.tip": "瀏覽視窗使用系統 WebView，僅支援 http/https 網址；站點能否正常顯示取決於網路與站點自身策略。",
-  "tools.browser.urlRequired": "請輸入網址",
 };

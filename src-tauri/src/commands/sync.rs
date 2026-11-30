@@ -891,6 +891,24 @@ pub async fn media_request_access(
         .await
 }
 
+/// 检查文件访问权限（Android 所有文件访问 / 旧版读写），其他平台恒为已授权。
+#[tauri::command]
+pub async fn storage_permission_check(
+    app: tauri::AppHandle,
+) -> AppResult<crate::storage_plugin::StoragePermission> {
+    crate::storage_plugin::StorageBridge::new(&app).check().await
+}
+
+/// 引导用户开启文件访问权限，返回当前授权状态。
+#[tauri::command]
+pub async fn storage_permission_request(
+    app: tauri::AppHandle,
+) -> AppResult<crate::storage_plugin::StoragePermission> {
+    crate::storage_plugin::StorageBridge::new(&app)
+        .request()
+        .await
+}
+
 /// 启动指定同步目录。
 #[tauri::command]
 pub async fn sync_start(
