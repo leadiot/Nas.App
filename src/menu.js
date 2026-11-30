@@ -1,5 +1,5 @@
 import HomeView from "@/views/desktop/home/HomeView.vue";
-import RemoteMobileView from "@/views/mobile/remote/RemoteMobileView.vue";
+import RemoteView from "@/views/mobile/remote/RemoteView.vue";
 import DeviceDesktopView from "@/views/desktop/remote/DeviceView.vue";
 import PublicDesktopView from "@/views/desktop/remote/PublicView.vue";
 import SecretDesktopView from "@/views/desktop/remote/SecretView.vue";
@@ -95,7 +95,7 @@ export const mobileMenuItems = [
   { key: "bind", titleKey: "bind.title", closable: false },
   // 首页搜索栏压栈打开的独立搜索页，不进底部导航
   { key: "search", titleKey: "search.title", component: SearchView },
-  { key: "remote", titleKey: "mobile.nav.remote", component: RemoteMobileView },
+  { key: "remote", titleKey: "mobile.nav.remote", component: RemoteView },
   { key: "mine", titleKey: "mine.title", component: ProfilesView },
   // 同步文件点开后的四类独立查看器，仅作为二级页压栈，不进底部导航
   { key: "imageViewer", titleKey: "menu.filePreview", component: ImageViewer },

@@ -1,5 +1,5 @@
 /**
- * 桌面版同步视图：移动版见 views/mobile/local/SyncMobileView.vue，
+ * 桌面版同步视图：移动版见 views/mobile/local/SyncView.vue，
  * 两端各自独立，便于分别扩展；桌面端 error / notice 用内联提示。
  */
 <script setup>

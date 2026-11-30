@@ -1,5 +1,5 @@
 /**
- * 桌面版日志视图：移动版见 views/mobile/local/LogsMobileView.vue，
+ * 桌面版日志视图：移动版见 views/mobile/local/LogsView.vue，
  * 两端各自独立，便于分别扩展；目录筛选状态共用 views/common/logFilter。
  */
 <script setup>

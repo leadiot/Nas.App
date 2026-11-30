@@ -1,11 +1,12 @@
 import { computed, reactive } from "vue";
 import MobileBindView from "@/views/mobile/login/BindView.vue";
-import DeviceMobileView from "@/views/mobile/remote/DeviceMobileView.vue";
-import PublicMobileView from "@/views/mobile/remote/PublicMobileView.vue";
-import SecretMobileView from "@/views/mobile/remote/SecretMobileView.vue";
-import TrashMobileView from "@/views/mobile/remote/TrashMobileView.vue";
-import SyncMobileView from "@/views/mobile/local/SyncMobileView.vue";
-import LogsMobileView from "@/views/mobile/local/LogsMobileView.vue";
+import DeviceView from "@/views/mobile/remote/DeviceView.vue";
+import PublicView from "@/views/mobile/remote/PublicView.vue";
+import SecretView from "@/views/mobile/remote/SecretView.vue";
+import TrashView from "@/views/mobile/remote/TrashView.vue";
+import SyncView from "@/views/mobile/local/SyncView.vue";
+import LogsView from "@/views/mobile/local/LogsView.vue";
+import FoldersView from "@/views/mobile/local/FoldersView.vue";
 import MobileHomeView from "@/views/mobile/home/HomeView.vue";
 import AppNotesView from "@/views/mobile/app/notes/AppNotesView.vue";
 import AppGtdView from "@/views/mobile/app/gtd/AppGtdView.vue";
@@ -91,14 +92,15 @@ const SECTION_DEFS = [
 const MOBILE_COMPONENTS = {
   bind: MobileBindView,
   home: MobileHomeView,
+  folders: FoldersView,
   notes: AppNotesView,
   gtd: AppGtdView,
-  devices: DeviceMobileView,
-  public: PublicMobileView,
-  secret: SecretMobileView,
-  trash: TrashMobileView,
-  sync: SyncMobileView,
-  logs: LogsMobileView,
+  devices: DeviceView,
+  public: PublicView,
+  secret: SecretView,
+  trash: TrashView,
+  sync: SyncView,
+  logs: LogsView,
 };
 
 // 桌面 menu.sync 是「同步任务」列表，移动端改为浏览目录文件，标题单独覆盖。
