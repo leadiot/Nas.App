@@ -11,7 +11,6 @@ import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
 import ImagePlayerView from "@/views/desktop/viewer/ImagePlayerView.vue";
 import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
 import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
-import BrowserView from "@/views/BrowserView.vue";
 import SettingsView from "@/views/desktop/settings/SettingsView.vue";
 import AboutView from "@/views/desktop/about/AboutView.vue";
 import GtdView from "@/views/addons/GtdView.vue";
@@ -58,7 +57,6 @@ export const menuGroups = [
   {
     titleKey: "menu.group.remote",
     items: [
-      // { key: "local", titleKey: "menu.local", component: LocalView },
       { key: "devices", titleKey: "menu.devices", component: DeviceDesktopView },
       { key: "public", titleKey: "menu.public", component: PublicDesktopView },
       { key: "secret", titleKey: "menu.secret", component: SecretDesktopView },
@@ -75,7 +73,6 @@ export const menuGroups = [
       // { key: "image", titleKey: "menu.image", component: ImagePlayerView },
       // { key: "audio", titleKey: "menu.audio", component: AudioPlayerView },
       // { key: "video", titleKey: "menu.video", component: VideoPlayerView },
-      // { key: "browser", titleKey: "menu.browser", component: BrowserView },
     ],
   },
   {
