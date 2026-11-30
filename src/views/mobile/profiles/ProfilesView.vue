@@ -242,6 +242,15 @@ async function handleLogout() {
         <span class="label">{{ $t("bind.host") }}</span>
         <span class="value">{{ session.info?.host || "—" }}</span>
       </div>
+      <button
+        v-if="!session.info?.terminalCodes"
+        type="button"
+        class="row action row-bind"
+        @click="openPage('bind')"
+      >
+        <span class="label">{{ $t("bind.title") }}</span>
+        <AppIcon class="chevron" name="chevron-right" />
+      </button>
     </section>
 
     <section class="group">

@@ -108,6 +108,10 @@ export function setSetting(key, value) {
   return invoke("setting_set", { key, value });
 }
 
+export function appExit() {
+  return invoke("app_exit");
+}
+
 export function terminalStatus() {
   return invoke("terminal_status");
 }

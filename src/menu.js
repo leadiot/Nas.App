@@ -91,6 +91,8 @@ export const defaultMenu = menuGroups[0].items[0];
 
 // 移动端专属页面（远端文件入口、我的），不进桌面侧边菜单
 export const mobileMenuItems = [
+  // 绑定页：未绑定时可从「我的」进入；原生 BindActivity 是启动页
+  { key: "bind", titleKey: "bind.title", closable: false },
   // 首页搜索栏压栈打开的独立搜索页，不进底部导航
   { key: "search", titleKey: "search.title", component: SearchView },
   { key: "remote", titleKey: "mobile.nav.remote", component: RemoteMobileView },

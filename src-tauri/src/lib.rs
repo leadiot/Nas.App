@@ -172,6 +172,7 @@ pub fn run() {
             commands::update_config,
             commands::setting_get,
             commands::setting_set,
+            commands::app_exit,
             commands::terminal_status,
             commands::terminal_bind,
             commands::terminal_refresh,

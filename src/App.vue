@@ -1,14 +1,18 @@
 <script setup>
-import { onMounted, onUnmounted } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import MainLayout from "@/layouts/MainLayout.vue";
 import MobileLayout from "@/layouts/MobileLayout.vue";
-import BindView from "@/views/desktop/BindView.vue";
+import BindView from "@/views/desktop/login/BindView.vue";
+import MobileBindView from "@/views/mobile/login/BindView.vue";
+import PrivacyConsentDialog from "@/components/PrivacyConsentDialog.vue";
 import { openAppDir } from "@/api";
 import { isMobile } from "@/platform";
 import { preferences, loadPreferences } from "@/preferences";
 import { bootstrap, session } from "@/session";
+import { isAgreed, markAgreed, quitApp } from "@/privacy";
 
 const mobile = isMobile();
+const showPrivacy = ref(false);
 
 /** 浏览器/WebView 自带快捷键（刷新、打印、查看源码、缩放、开发者工具等）。 */
 const BROWSER_KEYS = new Set(["f5", "f7", "f11", "f12"]);
@@ -64,7 +68,35 @@ function onKeydown(event) {
   }
 }
 
-onMounted(() => {
+async function onPrivacyAgree() {
+  try {
+    await markAgreed();
+  } catch {
+    // 写入失败仍然允许继续（下次启动还会再弹）
+  }
+  showPrivacy.value = false;
+  bootstrap();
+}
+
+async function onPrivacyDisagree() {
+  showPrivacy.value = false;
+  await quitApp();
+}
+
+onMounted(async () => {
+  // 首次启动隐私同意：未同意则拦截启动主流程
+  try {
+    const agreed = await isAgreed();
+    if (!agreed) {
+      showPrivacy.value = true;
+      loadPreferences();
+      window.addEventListener("keydown", onKeydown);
+      return;
+    }
+  } catch {
+    // 读取失败退化为直接启动
+  }
+
   bootstrap();
   loadPreferences();
   window.addEventListener("keydown", onKeydown);
@@ -76,17 +108,26 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="session.phase === 'loading'" class="boot">
-    <span class="boot-mark">N</span>
-    <p class="boot-text">{{ $t("boot.loading") }}</p>
-    <p v-if="session.error" class="boot-error">{{ session.error }}</p>
-  </div>
+  <PrivacyConsentDialog
+    v-if="showPrivacy"
+    @agree="onPrivacyAgree"
+    @disagree="onPrivacyDisagree"
+  />
 
-  <BindView v-else-if="session.phase === 'bind'" />
+  <template v-else>
+    <div v-if="session.phase === 'loading'" class="boot">
+      <span class="boot-mark">N</span>
+      <p class="boot-text">{{ $t("boot.loading") }}</p>
+      <p v-if="session.error" class="boot-error">{{ session.error }}</p>
+    </div>
 
-  <MobileLayout v-else-if="mobile" />
+    <MobileBindView v-else-if="session.phase === 'bind' && mobile" />
+    <DesktopBindView v-else-if="session.phase === 'bind'" />
 
-  <MainLayout v-else />
+    <MobileLayout v-else-if="mobile" />
+
+    <MainLayout v-else />
+  </template>
 </template>
 
 <style scoped>

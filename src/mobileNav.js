@@ -1,4 +1,5 @@
 import { computed, reactive } from "vue";
+import MobileBindView from "@/views/mobile/login/BindView.vue";
 import DeviceMobileView from "@/views/mobile/remote/DeviceMobileView.vue";
 import PublicMobileView from "@/views/mobile/remote/PublicMobileView.vue";
 import SecretMobileView from "@/views/mobile/remote/SecretMobileView.vue";
@@ -82,12 +83,13 @@ const SECTION_DEFS = [
     titleKey: "mobile.nav.mine",
     icon: "nav-mine",
     pages: ["mine"],
-    extras: ["notes", "gtd", "about"],
+    extras: ["notes", "gtd", "about", "bind"],
   },
 ];
 
 // 部分页面桌面与移动端实现不同：键取自 menu.js，组件换成移动端页面
 const MOBILE_COMPONENTS = {
+  bind: MobileBindView,
   home: MobileHomeView,
   notes: AppNotesView,
   gtd: AppGtdView,
@@ -102,6 +104,7 @@ const MOBILE_COMPONENTS = {
 // 桌面 menu.sync 是「同步任务」列表，移动端改为浏览目录文件，标题单独覆盖。
 // 桌面菜单仍显示原标题，二级页顶栏与无障碍标签则用移动端标题。
 const MOBILE_TITLES = {
+  bind: "bind.title",
   sync: "menu.syncFiles",
   notes: "app.notes.title",
 };

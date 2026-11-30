@@ -116,6 +116,13 @@ pub async fn setting_set(
     Ok(())
 }
 
+/// 请求 App 整体退出（桌面端退出进程，移动端退出当前 Activity 栈）。
+/// 供前端"不同意隐私政策"等强制退出场景使用。
+#[tauri::command]
+pub fn app_exit(app: AppHandle) {
+    app.exit(0);
+}
+
 /// 读取本地会话，未绑定时返回 null。
 #[tauri::command]
 pub fn terminal_status(state: tauri::State<'_, AppState>) -> Option<TerminalInfo> {
