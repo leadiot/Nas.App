@@ -147,7 +147,7 @@ onDeactivated(() => {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  background: var(--row-bg);
+  background: var(--bg);
 }
 
 .dl-action {
@@ -208,11 +208,18 @@ onDeactivated(() => {
 .dl-list {
   margin: 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--row-bg);
 }
 
 .dl-row {
   border-bottom: 1px solid var(--border);
+}
+
+.dl-row:last-child {
+  border-bottom: 0;
 }
 
 .dl-item {

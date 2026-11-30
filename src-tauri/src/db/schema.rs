@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::entities::scm_config::Entity;
 use super::entities::{
-    nas_access_history, nas_app_contacts, nas_app_notes, nas_app_sms, nas_cfg_config,
+    nas_access_history, nas_app_contacts, nas_app_notes, nas_app_otp, nas_app_sms, nas_cfg_config,
     nas_cfg_folder, nas_gtd_detail, nas_gtd_header, nas_log_file, nas_media_cursor, nas_media_item,
     nas_res_file, nas_search_history,
 };
@@ -129,9 +129,9 @@ async fn rebuild_legacy_table(
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 17;
+const DB_VER: i64 = 18;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
-const DB_VER_DATE: &str = "2026-12-01";
+const DB_VER_DATE: &str = "2026-12-02";
 
 pub(super) async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
 where
@@ -526,6 +526,16 @@ where
         }
     }
 
+    if from < 18 {
+        // 新增本地令牌表，字段对齐 NasAppOtpDao。
+        if !has_table(conn, "nas_app_otp").await? {
+            let backend = conn.get_database_backend();
+            let schema = Schema::new(backend);
+            let stmt = schema.create_table_from_entity(nas_app_otp::Entity);
+            conn.execute(backend.build(&stmt)).await?;
+        }
+    }
+
     Ok(())
 }
 
@@ -646,6 +656,7 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     let note_stmt = schema.create_table_from_entity(nas_app_notes::Entity);
     let contact_stmt = schema.create_table_from_entity(nas_app_contacts::Entity);
     let sms_stmt = schema.create_table_from_entity(nas_app_sms::Entity);
+    let otp_stmt = schema.create_table_from_entity(nas_app_otp::Entity);
     let gtd_header_stmt = schema.create_table_from_entity(nas_gtd_header::Entity);
     let gtd_detail_stmt = schema.create_table_from_entity(nas_gtd_detail::Entity);
     let access_history_stmt = schema.create_table_from_entity(nas_access_history::Entity);
@@ -693,6 +704,7 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     conn.execute(backend.build(&note_stmt)).await.ok();
     conn.execute(backend.build(&contact_stmt)).await.ok();
     conn.execute(backend.build(&sms_stmt)).await.ok();
+    conn.execute(backend.build(&otp_stmt)).await.ok();
     conn.execute(backend.build(&gtd_header_stmt)).await.ok();
     conn.execute(backend.build(&gtd_detail_stmt)).await.ok();
     conn.execute(backend.build(&access_history_stmt)).await.ok();
@@ -900,6 +912,53 @@ mod version_tests {
             "thread_id",
             "locked_as",
             "source",
+            "nas_id",
+            "sync_handle",
+        ] {
+            assert!(
+                columns.iter().any(|name| name == column),
+                "缺少字段 {column}"
+            );
+        }
+
+        let (ver, date) = stored_version(&conn).await;
+        assert_eq!(ver, DB_VER);
+        assert_eq!(date, DB_VER_DATE);
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn upgrades_database_by_creating_otp_table() {
+        let path = std::env::temp_dir().join(format!("nas-ver-otp-{}.db", next_id()));
+        let conn = init(&path).await.expect("create database");
+
+        // 模拟版本 17：还没有令牌表。
+        drop_table(&conn, "nas_app_otp").await;
+        conn.execute(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "UPDATE [scm_ver] SET [ver] = ? WHERE [key] = ?",
+            [17i64.into(), DB_KEY.into()],
+        ))
+        .await
+        .expect("set version");
+        conn.close().await.ok();
+
+        let conn = init(&path).await.expect("upgrade database");
+        assert!(has_table(&conn, "nas_app_otp").await.expect("check otp"));
+
+        let columns = table_columns(&conn, "nas_app_otp")
+            .await
+            .expect("read otp columns");
+        for column in [
+            "issuer",
+            "account",
+            "secret",
+            "secret_alg",
+            "algorithm",
+            "digits",
+            "period",
             "nas_id",
             "sync_handle",
         ] {

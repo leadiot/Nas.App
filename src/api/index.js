@@ -353,6 +353,31 @@ export function smsSystemExport(ids) {
   return invoke("sms_system_export", { ids });
 }
 
+export function otpList() {
+  return invoke("otp_list");
+}
+
+export function otpGet(id) {
+  return invoke("otp_get", { id });
+}
+
+export function otpSave(input) {
+  return invoke("otp_save", { input });
+}
+
+export function otpDelete(ids) {
+  return invoke("otp_delete", { ids });
+}
+
+/** 导入旧版设置里缓存的令牌（app.totp.entries）。 */
+export function otpImport(inputs) {
+  return invoke("otp_import", { inputs });
+}
+
+export function otpSync() {
+  return invoke("otp_sync");
+}
+
 export function textRead(path) {
   return invoke("text_read", { path });
 }

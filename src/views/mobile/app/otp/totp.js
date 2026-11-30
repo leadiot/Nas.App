@@ -39,26 +39,60 @@ function algorithmName(algorithm) {
   return "SHA-1";
 }
 
+/** 密钥校验：仅允许 A-Z 与 2-7，且解出的字节不能为空（对齐原生 save 的校验）。 */
+export function isValidSecret(input) {
+  const text = String(input ?? "")
+    .toUpperCase()
+    .replace(/\s/g, "")
+    .replace(/=+$/, "");
+  if (!/^[A-Z2-7]+$/.test(text)) {
+    return false;
+  }
+  try {
+    return base32Decode(text).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** 原生 TotpUtils.formatCode：长度不小于 4 时在中间插一个空格。 */
+export function formatCode(code) {
+  const text = String(code ?? "");
+  if (text.length < 4) {
+    return text;
+  }
+  const half = Math.floor(text.length / 2);
+  return `${text.slice(0, half)} ${text.slice(half)}`;
+}
+
 export function parseOtpAuthUri(uri) {
   try {
-    const url = new URL(String(uri ?? ""));
+    const url = new URL(String(uri ?? "").trim());
     if (url.protocol !== "otpauth:") {
       return null;
     }
-    const secret = url.searchParams.get("secret");
+    // 原生只接受 totp 类型，hotp 等其它 host 直接判为无法识别。
+    const host = url.hostname.toLowerCase();
+    if (host && host !== "totp") {
+      return null;
+    }
+    const secret = (url.searchParams.get("secret") || "").toUpperCase().replace(/\s/g, "");
     if (!secret) {
       return null;
     }
-    const label = decodeURIComponent(url.hostname === "totp" ? "" : url.pathname.slice(1));
+    const label = decodeURIComponent(url.pathname.replace(/^\//, ""));
     const [issuerFromLabel, account] = label.includes(":") ? label.split(/:(.*)/s) : ["", label];
     const params = url.searchParams;
+    const algorithmText = String(params.get("algorithm") || "SHA1").toUpperCase();
+    const digitsParam = Number(params.get("digits") || 6);
+    const periodParam = Number(params.get("period") || 30);
     return {
-      issuer: params.get("issuer") || issuerFromLabel || "",
-      account: account || "",
-      secret: secret.trim(),
-      algorithm: String(params.get("algorithm") || "SHA1").toUpperCase() === "SHA256" ? 2 : String(params.get("algorithm") || "SHA1").toUpperCase() === "SHA512" ? 3 : 1,
-      digits: Number(params.get("digits") || 6),
-      period: Number(params.get("period") || 30),
+      issuer: (params.get("issuer") || issuerFromLabel || "").trim(),
+      account: (account || "").trim(),
+      secret,
+      algorithm: algorithmText === "SHA256" ? 2 : algorithmText === "SHA512" ? 3 : 1,
+      digits: digitsParam === 6 || digitsParam === 8 ? digitsParam : 6,
+      period: periodParam >= 1 ? periodParam : 30,
     };
   } catch {
     return null;
@@ -67,7 +101,12 @@ export function parseOtpAuthUri(uri) {
 
 /** 生成 6/8 位 TOTP；时间戳按毫秒传入，默认取当前时间。 */
 export async function generateCode(item, now = Date.now()) {
-  const secret = base32Decode(item.secret);
+  let secret;
+  try {
+    secret = base32Decode(item.secret);
+  } catch {
+    return "------";
+  }
   if (!secret.length) {
     return "------";
   }

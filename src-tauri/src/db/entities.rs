@@ -435,6 +435,50 @@ pub mod nas_app_sms {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
+pub mod nas_app_otp {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 本地 TOTP 令牌，字段与旧版 NasAppOtpDao（nas_app_otp）保持一致。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_app_otp")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        /// 发行方（如 Google、GitHub），允许为空。
+        pub issuer: Option<String>,
+        /// 账号。
+        pub account: String,
+        /// 密钥，Base32 编码。
+        pub secret: String,
+        /// 密钥存储算法：1 表示明文，见 NasAppOtpDao.SECRET_ALG_PLAIN。
+        pub secret_alg: i32,
+        /// 算法：1=SHA1 2=SHA256 3=SHA512。
+        pub algorithm: i32,
+        /// 验证码位数：4 / 6 / 8。
+        pub digits: i32,
+        /// 周期（秒）。
+        pub period: i32,
+        /// 远端记录编号，0 表示尚未上传。
+        pub nas_id: i64,
+        pub modify_time: i64,
+        pub row_delete: i32,
+        pub sync_time: i64,
+        /// 同步状态：1 待同步 / 3 已完成。
+        pub sync_handle: i32,
+        pub sync_result: i32,
+        pub sync_message: String,
+        pub row_status: i32,
+        pub create_time: i64,
+        pub update_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
 pub mod nas_gtd_header {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};

@@ -3,85 +3,151 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import AppBarMenu from "../AppBarMenu.vue";
-import { getSetting, setSetting, syncPull, syncPush } from "@/api";
+import { getSetting, otpDelete, otpGet, otpImport, otpList, otpSave, otpSync, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
-import { asArray } from "../shared";
-import { generateCode, parseOtpAuthUri, remainingSeconds } from "./totp";
+import { formatCode, generateCode, isValidSecret, parseOtpAuthUri, remainingSeconds } from "./totp";
 import "../app.css";
 
-const STORAGE_KEY = "app.totp.entries";
-const SYNC_KEY = "app.totp.syncTime";
+const LEGACY_KEY = "app.totp.entries";
+const MIGRATED_KEY = "app.totp.migrated";
 
 const rows = ref([]);
-const codes = ref({});
+const view = ref("list");
+const current = ref(null);
+const code = ref("");
 const now = ref(Date.now());
-const detail = ref(null);
 const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
-const editor = ref(false);
-const active = ref(false);
 const uriText = ref("");
-const form = ref({ id: "", issuer: "", account: "", secret: "", algorithm: 1, digits: 6, period: 30 });
-const original = ref("");
+const uriError = ref("");
+const formError = ref({ account: "", secret: "" });
+const syncing = ref(false);
+const active = ref(false);
+const form = ref(blankForm());
 const toastMode = usePageToast({ error, notice });
 
 let timer = null;
-let seq = 0;
 let refreshToken = 0;
 let longPressTimer = null;
 let suppressClick = false;
+let legacyTried = false;
 
-const menuItems = computed(() => [{ key: "sync", label: t("app.sync") }]);
+const menuItems = computed(() => [{ key: "sync", label: t("app.totp.sync") }]);
 
-function nextId() {
-  seq += 1;
-  return `otp-${Date.now()}-${seq}`;
-}
-
-async function persist() {
-  await setSetting(STORAGE_KEY, JSON.stringify(rows.value));
-}
+const barTitle = computed(() => displayTitle(current.value) || t("app.totp.title"));
+const remaining = computed(() => remainingSeconds(current.value, now.value));
+const progress = computed(() => {
+  const period = Number(current.value?.period || 30);
+  return Math.min(100, Math.round((remaining.value / period) * 100));
+});
+const displayCode = computed(() => formatCode(code.value || ""));
 
 function blankForm() {
-  form.value = { id: "", issuer: "", account: "", secret: "", algorithm: 1, digits: 6, period: 30 };
-  original.value = "";
+  return { id: "", issuer: "", account: "", secret: "", algorithm: 1, digits: 6, period: 30 };
+}
+
+/** 原生 NasAppOtpDvo.getDisplayTitle：发行方 (账号)，缺省用账号。 */
+function displayTitle(row) {
+  const issuer = String(row?.issuer ?? "").trim();
+  const account = String(row?.account ?? "").trim();
+  if (issuer) {
+    return account ? `${issuer} (${account})` : issuer;
+  }
+  return account;
+}
+
+/** 原生 NasAppOtpDvo.getInitial：发行方或账号首字母，缺失显示 #。 */
+function initial(row) {
+  const source = String(row?.issuer ?? "").trim() || String(row?.account ?? "").trim();
+  return source ? source.charAt(0).toUpperCase() : "#";
+}
+
+function legacyInput(entry) {
+  return {
+    nasId: String(entry?.nasId ?? ""),
+    syncTime: Number(entry?.syncTime ?? 0) || 0,
+    issuer: String(entry?.issuer ?? ""),
+    account: String(entry?.account ?? ""),
+    secret: String(entry?.secret ?? ""),
+    algorithm: Number(entry?.algorithm ?? 1) || 1,
+    digits: Number(entry?.digits ?? 6) || 6,
+    period: Number(entry?.period ?? 30) || 30,
+  };
+}
+
+/** 旧版把令牌存在 settings 的 app.totp.entries，首次进入时一次性导入本地表。 */
+async function migrateLegacy() {
+  if (legacyTried) {
+    return;
+  }
+  legacyTried = true;
+
+  try {
+    if (await getSetting(MIGRATED_KEY)) {
+      return;
+    }
+  } catch {
+    return;
+  }
+
+  let entries = [];
+  try {
+    const text = await getSetting(LEGACY_KEY);
+    entries = text ? JSON.parse(text) : [];
+  } catch {
+    entries = [];
+  }
+
+  try {
+    if (Array.isArray(entries) && entries.length) {
+      await otpImport(entries.map(legacyInput));
+    }
+    await setSetting(MIGRATED_KEY, "1");
+  } catch (e) {
+    error.value = errorText(e);
+  }
 }
 
 async function load() {
   try {
-    const text = await getSetting(STORAGE_KEY);
-    rows.value = text ? JSON.parse(text) : [];
+    await migrateLegacy();
+    rows.value = (await otpList()) ?? [];
   } catch (e) {
     error.value = errorText(e);
     rows.value = [];
   }
-  await refreshCodes();
 }
 
-async function refreshCodes() {
-  now.value = Date.now();
+async function refreshCode() {
+  const item = current.value;
+  if (!item) {
+    return;
+  }
   const token = ++refreshToken;
-  const values = {};
-  await Promise.all(
-    rows.value.map(async (row) => {
-      values[row.id] = await generateCode(row, now.value);
-    }),
-  );
+  const value = await generateCode(item, now.value);
   if (token === refreshToken) {
-    codes.value = values;
+    code.value = value;
   }
 }
 
-function progress(row) {
-  const period = Number(row?.period || 30);
-  return Math.round(((remainingSeconds(row, now.value) / period) * 100));
+function syncClock() {
+  now.value = Date.now();
+  refreshCode();
 }
 
-function avatar(row) {
-  return String(row?.issuer || row?.account || "?").trim().charAt(0).toUpperCase();
+function startTimer() {
+  stopTimer();
+  timer = setInterval(syncClock, 1000);
+}
+
+function stopTimer() {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
 }
 
 function onRowDown(row) {
@@ -96,344 +162,784 @@ function onRowUp() {
   clearTimeout(longPressTimer);
 }
 
-function openRow(row) {
+function openInfo(row) {
   if (suppressClick) {
     suppressClick = false;
     return;
   }
-  detail.value = row;
+  openDetail(row);
 }
 
-function openCreate() {
+/** 详情页每次打开都重新取库，避免展示已被同步覆盖的旧值。 */
+async function openDetail(row) {
+  let item = row;
+  try {
+    item = (await otpGet(row.id)) ?? null;
+  } catch (e) {
+    error.value = errorText(e);
+  }
+  if (!item) {
+    error.value = t("app.totp.notFound");
+    await load();
+    return;
+  }
+  current.value = item;
+  now.value = Date.now();
+  view.value = "info";
+  syncClock();
+  startTimer();
+}
+
+function backToList() {
+  stopTimer();
+  current.value = null;
+  code.value = "";
+  view.value = "list";
+  load();
+}
+
+function openChoice() {
   dialog.value = "choice";
 }
 
+function scan() {
+  dialog.value = null;
+  error.value = t("app.totp.scanUnsupported");
+}
+
 function openUri() {
-  blankForm();
-  navigator.clipboard?.readText?.().then((text) => {
-    uriText.value = text || "";
-  }).catch(() => {
-    uriText.value = "";
-  });
-  dialog.value = "uri";
+  dialog.value = null;
+  uriText.value = "";
+  uriError.value = "";
+  navigator.clipboard
+    ?.readText?.()
+    .then((text) => {
+      // 原生只在剪贴板内容可解析时预填。
+      if (text && parseOtpAuthUri(text)) {
+        uriText.value = text;
+      }
+    })
+    .catch(() => {});
+  view.value = "uri";
 }
 
 function openManual() {
-  blankForm();
   dialog.value = null;
-  editor.value = true;
+  form.value = blankForm();
+  formError.value = { account: "", secret: "" };
+  view.value = "edit";
 }
 
-function addFromUri() {
-  const parsed = parseOtpAuthUri(uriText.value);
-  if (!parsed) {
-    error.value = t("app.totp.invalidUri");
-    return;
-  }
-  if (rows.value.some((row) => row.secret === parsed.secret)) {
-    error.value = t("app.totp.duplicate");
-    return;
-  }
-  rows.value.unshift({ ...parsed, id: nextId(), modifyTime: Date.now() });
-  persist().then(refreshCodes);
-  dialog.value = null;
-  notice.value = t("app.saved");
-}
-
-function openEdit(row = detail.value) {
+function openEditor(row) {
   if (!row) {
     return;
   }
-  form.value = { ...row };
-  original.value = JSON.stringify(form.value);
-  dialog.value = null;
-  editor.value = true;
-}
-
-async function save() {
-  const secret = form.value.secret.replace(/\s/g, "").toUpperCase();
-  if (!secret) {
-    error.value = t("app.totp.secret");
-    return;
-  }
-  if (rows.value.some((row) => row.secret === secret && row.id !== form.value.id)) {
-    error.value = t("app.totp.duplicate");
-    return;
-  }
-
-  const record = {
-    ...form.value,
-    id: form.value.id || nextId(),
-    secret,
-    algorithm: Number(form.value.algorithm),
-    digits: Number(form.value.digits),
-    period: Number(form.value.period),
-    modifyTime: Date.now(),
+  stopTimer();
+  form.value = {
+    id: String(row.id ?? ""),
+    issuer: row.issuer || "",
+    account: row.account || "",
+    secret: row.secret || "",
+    algorithm: Number(row.algorithm) || 1,
+    digits: Number(row.digits) || 6,
+    period: Number(row.period) || 30,
   };
-  const index = rows.value.findIndex((row) => row.id === record.id);
-  if (index >= 0) {
-    rows.value.splice(index, 1, record);
-  } else {
-    rows.value.unshift(record);
-  }
-  await persist();
-  await refreshCodes();
-  if (detail.value?.id === record.id) {
-    detail.value = record;
-  }
-  editor.value = false;
-  notice.value = t("app.saved");
+  formError.value = { account: "", secret: "" };
+  view.value = "edit";
 }
 
-function requestCloseEditor() {
-  if (JSON.stringify(form.value) !== original.value) {
-    dialog.value = "discard";
+/** 编辑页返回：从详情进来的回详情（原生 finish 后回到详情页），否则回列表。 */
+function closeEditor() {
+  if (form.value.id && current.value) {
+    view.value = "info";
+    syncClock();
+    startTimer();
     return;
   }
-  editor.value = false;
+  backToList();
 }
 
-async function copyCode(row = detail.value) {
-  const code = codes.value[row?.id];
-  if (!code || !navigator.clipboard) {
+function normalizeSecret(value) {
+  return String(value ?? "")
+    .replace(/\s/g, "")
+    .toUpperCase();
+}
+
+/** 原生 AppTotpEditActivity.parsePeriod：非整数、小于 1 或达到 1000 时按 30 处理。 */
+function parsePeriod(value) {
+  const text = String(value ?? "").trim();
+  if (!/^\d+$/.test(text)) {
+    return 30;
+  }
+  const period = Number(text);
+  return period < 1 || period >= 1000 ? 30 : period;
+}
+
+function accountExists(secret, selfId) {
+  return rows.value.some(
+    (row) => normalizeSecret(row.secret) === secret && String(row.id) !== String(selfId ?? ""),
+  );
+}
+
+/** 对应原生 save：账号必填、密钥非空且 Base32 合法，新增按密钥去重。 */
+async function save() {
+  formError.value = { account: "", secret: "" };
+  const account = String(form.value.account ?? "").trim();
+  const secret = normalizeSecret(form.value.secret);
+  const editing = Boolean(form.value.id);
+
+  if (!account) {
+    formError.value = { ...formError.value, account: t("app.totp.accountRequired") };
+    return;
+  }
+  if (!secret) {
+    formError.value = { ...formError.value, secret: t("app.totp.secretRequired") };
+    return;
+  }
+  if (!isValidSecret(secret)) {
+    formError.value = { ...formError.value, secret: t("app.totp.secretInvalid") };
+    return;
+  }
+  if (!editing && accountExists(secret, null)) {
+    formError.value = { ...formError.value, secret: t("app.totp.duplicate") };
+    return;
+  }
+
+  const input = {
+    issuer: String(form.value.issuer ?? "").trim(),
+    account,
+    secret,
+    algorithm: Number(form.value.algorithm) || 1,
+    digits: Number(form.value.digits) || 6,
+    period: parsePeriod(form.value.period),
+  };
+  if (editing) {
+    input.id = form.value.id;
+  }
+
+  try {
+    const saved = await otpSave(input);
+    notice.value = editing ? t("app.totp.saved") : t("app.totp.added");
+    await load();
+    if (editing) {
+      current.value = saved ?? (await otpGet(form.value.id));
+      if (current.value) {
+        view.value = "info";
+        syncClock();
+        startTimer();
+        return;
+      }
+    }
+    view.value = "list";
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+async function addFromUri() {
+  uriError.value = "";
+  const parsed = parseOtpAuthUri(uriText.value);
+  if (!parsed) {
+    uriError.value = t("app.totp.invalidUri");
+    return;
+  }
+  if (accountExists(parsed.secret, null)) {
+    uriError.value = t("app.totp.duplicate");
     return;
   }
   try {
-    await navigator.clipboard.writeText(code);
+    await otpSave(parsed);
+    notice.value = t("app.totp.added");
+    view.value = "list";
+    await load();
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+async function copyCode() {
+  if (!current.value) {
+    return;
+  }
+  const value = await generateCode(current.value, Date.now());
+  if (!value || value.includes("-")) {
+    error.value = t("app.totp.codeError");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(value);
     notice.value = t("app.totp.copied");
   } catch (e) {
     error.value = errorText(e);
   }
 }
 
-function requestDelete(row = detail.value) {
-  form.value = { ...row };
+function requestDelete(row) {
+  if (!row) {
+    return;
+  }
+  current.value = { ...row };
   dialog.value = "delete";
 }
 
 async function confirmDelete() {
-  rows.value = rows.value.filter((row) => row.id !== form.value.id);
-  await persist();
-  await refreshCodes();
-  if (detail.value?.id === form.value.id) {
-    detail.value = null;
-  }
+  const row = current.value;
   dialog.value = null;
+  if (!row) {
+    return;
+  }
+  try {
+    await otpDelete([String(row.id)]);
+    if (view.value === "info") {
+      stopTimer();
+      current.value = null;
+      code.value = "";
+      view.value = "list";
+    }
+    await load();
+  } catch (e) {
+    error.value = errorText(e);
+  }
 }
 
 async function sync() {
-  try {
-    const last = Number((await getSetting(SYNC_KEY)) ?? 0);
-    const result = await syncPull("Otp", last, 1, 100);
-    const incoming = asArray(result);
-    for (const record of incoming) {
-      const id = String(record.nasId ?? record.id ?? nextId());
-      const index = rows.value.findIndex((row) => row.id === id || row.secret === record.secret);
-      const item = {
-        ...record,
-        id,
-        secret: String(record.secret ?? ""),
-        algorithm: Number(record.algorithm || 1),
-        digits: Number(record.digits || 6),
-        period: Number(record.period || 30),
-      };
-      if (index >= 0) {
-        rows.value.splice(index, 1, item);
-      } else {
-        rows.value.unshift(item);
-      }
-    }
-    await setSetting(SYNC_KEY, String(Date.now()));
-    await persist();
-    await refreshCodes();
-    notice.value = t("app.syncDone");
-  } catch (e) {
-    error.value = errorText(e);
+  if (syncing.value) {
+    return;
   }
-}
-
-async function push(row) {
+  syncing.value = true;
   try {
-    await syncPush("Otp", {
-      issuer: row.issuer,
-      account: row.account,
-      secret: row.secret,
-      secretAlg: 1,
-      algorithm: row.algorithm,
-      digits: row.digits,
-      period: row.period,
-    });
-    notice.value = t("app.syncDone");
+    await otpSync();
+    notice.value = t("app.totp.syncDone");
+    await load();
   } catch (e) {
-    error.value = errorText(e);
+    // 未绑定设备时给原生同款提示，其余错误保留服务端原文便于排查。
+    const message = errorText(e);
+    error.value = /未绑定|绑定设备/.test(message) ? t("app.totp.syncUnbound") : message;
+  } finally {
+    syncing.value = false;
   }
 }
 
 function onMenu(key) {
   if (key === "sync") {
     sync();
-  } else if (key === "push") {
-    push(detail.value);
-  }
-}
-
-function startTimer() {
-  if (!timer) {
-    timer = setInterval(refreshCodes, 1000);
   }
 }
 
 onMounted(() => {
   active.value = true;
   load();
-  startTimer();
 });
 onActivated(() => {
-  load();
-  startTimer();
+  active.value = true;
+  if (view.value === "list") {
+    load();
+  }
 });
 onDeactivated(() => {
   active.value = false;
+  stopTimer();
 });
 onBeforeUnmount(() => {
-  if (timer) {
-    clearInterval(timer);
-    timer = null;
-  }
+  active.value = false;
+  stopTimer();
   clearTimeout(longPressTimer);
 });
 </script>
 
 <template>
-  <div class="ap-page">
-    <Teleport v-if="active && !editor && !detail" to="#mobile-appbar-actions">
+  <div class="ap-page totp-page">
+    <Teleport v-if="active && view === 'list'" to="#mobile-appbar-actions">
       <AppBarMenu :items="menuItems" @action="onMenu" />
     </Teleport>
 
-    <template v-if="!editor && !detail">
-      <div class="ap-card-list">
-        <div v-for="row in rows" :key="row.id" class="ap-card">
+    <!-- 列表：对应 activity_app_totp + item_app_totp -->
+    <template v-if="view === 'list'">
+      <div class="ap-card-list totp-list">
+        <div v-for="row in rows" :key="row.id" class="ap-card totp-card">
           <button
             type="button"
-            class="ap-card-btn"
-            @click="openRow(row)"
+            class="ap-card-btn totp-row"
+            @click="openInfo(row)"
             @touchstart.passive="onRowDown(row)"
             @touchend="onRowUp"
             @touchcancel="onRowUp"
+            @contextmenu.prevent="requestDelete(row)"
           >
-            <span class="ap-avatar">{{ avatar(row) }}</span>
+            <span class="ap-avatar totp-avatar">{{ initial(row) }}</span>
             <span class="ap-body">
-              <span class="ap-name" style="font-weight: 700">{{ row.issuer || $t("app.totp.title") }}</span>
-              <span class="ap-desc">{{ row.account || "—" }}</span>
+              <span class="totp-issuer">{{ row.issuer || $t("app.totp.untitled") }}</span>
+              <span class="totp-account">{{ row.account }}</span>
             </span>
             <AppIcon class="ap-arrow" name="chevron-right" />
           </button>
         </div>
-        <p v-if="!rows.length" class="ap-empty">{{ $t("app.totp.empty") }}</p>
       </div>
-      <button type="button" class="ap-fab" :aria-label="$t('app.totp.add')" @click="openCreate">
+      <button v-if="!rows.length" type="button" class="totp-empty" @click="openChoice">
+        {{ $t("app.totp.empty") }}
+      </button>
+      <button type="button" class="ap-fab" :aria-label="$t('app.totp.addTitle')" @click="openChoice">
         <AppIcon name="plus" />
       </button>
     </template>
 
-    <div v-else-if="detail && !editor" class="ap-subview">
+    <!-- 详情：对应 activity_app_totp_info -->
+    <div v-else-if="view === 'info'" class="ap-subview">
       <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.close')" @click="detail = null"><AppIcon name="arrow-back" /></button>
-        <span class="ap-subtitle">{{ $t("app.totp.detail") }}</span>
-        <button type="button" :aria-label="$t('common.edit')" @click="openEdit(detail)"><AppIcon name="edit" /></button>
+        <button type="button" :aria-label="$t('common.close')" @click="backToList">
+          <AppIcon name="arrow-back" />
+        </button>
+        <span class="ap-subtitle">{{ barTitle }}</span>
+        <button type="button" :aria-label="$t('common.edit')" @click="openEditor(current)">
+          <AppIcon name="edit" />
+        </button>
       </div>
-      <div class="ap-subbody">
-        <div class="ap-card">
-          <div class="ap-detail-hero">
-            <span class="ap-avatar">{{ avatar(detail) }}</span>
-            <span class="ap-hero-name">{{ detail.issuer || $t("app.totp.title") }}</span>
-            <span class="ap-hero-sub">{{ detail.account || "—" }}</span>
-            <span class="ap-totp-code">{{ codes[detail.id] || "------" }}</span>
-            <span class="ap-desc">{{ $t("app.totp.remaining", { count: remainingSeconds(detail, now) }) }}</span>
-            <div class="ap-progress" style="width: 100%"><i :style="{ width: `${progress(detail)}%` }"></i></div>
-          </div>
+      <div class="ap-subbody totp-info-body">
+        <div class="totp-info-card">
+          <span class="ap-avatar totp-hero-avatar">{{ initial(current) }}</span>
+          <span class="totp-hero-issuer">{{ current?.issuer || $t("app.totp.untitled") }}</span>
+          <span class="totp-hero-account">{{ current?.account }}</span>
+          <span class="totp-code">{{ displayCode }}</span>
+          <span class="totp-countdown">{{ $t("app.totp.remaining", { count: remaining }) }}</span>
+          <div class="totp-progress"><i :style="{ width: `${progress}%` }"></i></div>
         </div>
+        <p class="totp-tip">{{ $t("app.totp.detailTip") }}</p>
       </div>
-      <div class="ap-bottom-actions">
-        <button type="button" class="ap-btn" @click="copyCode(detail)">{{ $t("app.totp.copy") }}</button>
-        <button type="button" class="ap-btn danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</button>
+      <div class="totp-actions">
+        <button type="button" class="ap-btn totp-action fill" @click="copyCode">
+          {{ $t("app.totp.copy") }}
+        </button>
+        <button type="button" class="ap-btn totp-action fill danger" @click="requestDelete(current)">
+          {{ $t("common.delete") }}
+        </button>
       </div>
     </div>
 
-    <div v-else class="ap-subview">
+    <!-- 手动添加/编辑：对应 activity_app_totp_edit -->
+    <div v-else-if="view === 'edit'" class="ap-subview">
       <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.close')" @click="requestCloseEditor"><AppIcon name="arrow-back" /></button>
-        <span class="ap-subtitle">{{ form.id ? $t("common.edit") : $t("app.totp.add") }}</span>
-        <button type="button" style="width: auto; padding: 0 12px" @click="save">{{ $t("common.save") }}</button>
+        <button type="button" :aria-label="$t('common.close')" @click="closeEditor">
+          <AppIcon name="arrow-back" />
+        </button>
+        <span class="ap-subtitle">
+          {{ form.id ? $t("app.totp.editTitle") : $t("app.totp.addTitle") }}
+        </span>
+        <span class="totp-bar-gap"></span>
       </div>
-      <div class="ap-subbody">
-        <label class="ap-field"><span>{{ $t("app.totp.issuer") }}</span><input v-model="form.issuer" class="ap-input" /></label>
-        <label class="ap-field"><span>{{ $t("app.totp.account") }}</span><input v-model="form.account" class="ap-input" /></label>
-        <label class="ap-field"><span>{{ $t("app.totp.secret") }}</span><input v-model="form.secret" class="ap-input" /></label>
-        <label class="ap-field">
-          <span>{{ $t("app.totp.algorithm") }}</span>
-          <select v-model.number="form.algorithm" class="ap-select">
+      <div class="totp-form">
+        <label class="totp-field">
+          <span class="totp-label">{{ $t("app.totp.issuer") }}</span>
+          <input v-model="form.issuer" class="totp-input" :placeholder="$t('app.totp.issuerHint')" maxlength="64" />
+        </label>
+        <label class="totp-field">
+          <span class="totp-label">{{ $t("app.totp.account") }}</span>
+          <input v-model="form.account" class="totp-input" :placeholder="$t('app.totp.accountHint')" maxlength="128" />
+          <span v-if="formError.account" class="totp-error">{{ formError.account }}</span>
+        </label>
+        <label class="totp-field">
+          <span class="totp-label danger">{{ $t("app.totp.secret") }}</span>
+          <input
+            v-model="form.secret"
+            class="totp-input totp-secret"
+            :placeholder="$t('app.totp.secretHint')"
+            maxlength="128"
+            autocapitalize="characters"
+            spellcheck="false"
+          />
+          <span v-if="formError.secret" class="totp-error">{{ formError.secret }}</span>
+          <span class="totp-helper">{{ $t("app.totp.secretHelper") }}</span>
+        </label>
+        <label class="totp-field">
+          <span class="totp-label">{{ $t("app.totp.algorithm") }}</span>
+          <select v-model.number="form.algorithm" class="totp-input">
             <option :value="1">SHA1</option>
             <option :value="2">SHA256</option>
             <option :value="3">SHA512</option>
           </select>
         </label>
-        <label class="ap-field">
-          <span>{{ $t("app.totp.digits") }}</span>
-          <select v-model.number="form.digits" class="ap-select">
+        <label class="totp-field">
+          <span class="totp-label">{{ $t("app.totp.digits") }}</span>
+          <select v-model.number="form.digits" class="totp-input">
+            <option :value="4">4</option>
             <option :value="6">6</option>
             <option :value="8">8</option>
           </select>
         </label>
-        <label class="ap-field"><span>{{ $t("app.totp.period") }}</span><input v-model.number="form.period" class="ap-input" type="number" /></label>
-      </div>
-    </div>
-
-    <div v-if="dialog === 'choice'" class="ap-dialog-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("app.totp.addChoice") }}</h3>
-        <p class="ap-hint">{{ $t("app.scanUnsupported") }}</p>
-        <div class="ap-dialog-actions" style="flex-wrap: wrap">
-          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="ap-btn" @click="openUri">{{ $t("app.totp.uri") }}</button>
-          <button type="button" class="ap-btn primary" @click="openManual">{{ $t("app.totp.manual") }}</button>
-        </div>
-      </div>
-    </div>
-
-    <div v-else-if="dialog === 'uri'" class="ap-dialog-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("app.totp.uri") }}</h3>
-        <label class="ap-field">
-          <span>otpauth://</span>
-          <textarea v-model="uriText" class="ap-textarea" />
+        <label class="totp-field">
+          <span class="totp-label">{{ $t("app.totp.period") }}</span>
+          <input
+            v-model="form.period"
+            class="totp-input"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="999"
+            maxlength="3"
+            :placeholder="$t('app.totp.periodHint')"
+          />
         </label>
-        <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="ap-btn primary" @click="addFromUri">{{ $t("app.add") }}</button>
+      </div>
+      <div class="totp-footer">
+        <button type="button" class="totp-save" @click="save">{{ $t("common.save") }}</button>
+      </div>
+    </div>
+
+    <!-- 链接添加：对应 activity_app_totp_uri -->
+    <div v-else class="ap-subview">
+      <div class="ap-subbar">
+        <button type="button" :aria-label="$t('common.close')" @click="backToList">
+          <AppIcon name="arrow-back" />
+        </button>
+        <span class="ap-subtitle">{{ $t("app.totp.addTitle") }}</span>
+        <span class="totp-bar-gap"></span>
+      </div>
+      <div class="totp-form">
+        <label class="totp-field">
+          <span class="totp-label">{{ $t("app.totp.uriLabel") }}</span>
+          <textarea
+            v-model="uriText"
+            class="totp-input totp-uri"
+            rows="4"
+            :placeholder="$t('app.totp.uriHint')"
+            spellcheck="false"
+          ></textarea>
+          <span v-if="uriError" class="totp-error">{{ uriError }}</span>
+          <span class="totp-helper">{{ $t("app.totp.uriHelper") }}</span>
+        </label>
+      </div>
+      <div class="totp-footer">
+        <button type="button" class="totp-save" @click="addFromUri">{{ $t("app.totp.add") }}</button>
+      </div>
+    </div>
+
+    <!-- 添加方式：原生 AlertDialog.setItems 的三项列表 -->
+    <div v-if="dialog === 'choice'" class="ap-dialog-mask totp-mask" @click.self="dialog = null">
+      <div class="ap-dialog ap-center-dialog totp-chooser">
+        <h3>{{ $t("app.totp.addTitle") }}</h3>
+        <div class="totp-chooser-list">
+          <button type="button" @click="scan">{{ $t("app.totp.scan") }}</button>
+          <button type="button" @click="openUri">{{ $t("app.totp.uri") }}</button>
+          <button type="button" @click="openManual">{{ $t("app.totp.manual") }}</button>
         </div>
       </div>
     </div>
 
-    <div v-else-if="dialog === 'delete'" class="ap-dialog-mask" @click.self="dialog = null">
+    <div v-else-if="dialog === 'delete'" class="ap-dialog-mask totp-mask" @click.self="dialog = null">
       <div class="ap-dialog ap-center-dialog">
         <h3>{{ $t("common.delete") }}</h3>
-        <p class="ap-hint">{{ $t("app.totp.deleteConfirm") }}</p>
+        <p class="ap-hint">{{ $t("app.totp.deleteConfirm", { title: displayTitle(current) }) }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
           <button type="button" class="ap-btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
         </div>
       </div>
     </div>
-
-    <div v-else-if="dialog === 'discard'" class="ap-dialog-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
-        <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="ap-btn danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</button>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
+
+<style scoped>
+.totp-page {
+  position: relative;
+}
+
+/* 列表：RecyclerView paddingTop 4 / paddingBottom 80，item margin 12×4 */
+.totp-list {
+  gap: 0;
+  padding: 4px 0 80px;
+}
+
+.totp-card {
+  margin: 4px 12px;
+  border: 0.5px solid var(--border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.totp-row {
+  min-height: 0;
+  padding: 12px;
+  gap: 12px;
+}
+
+.totp-row:active {
+  background: var(--hover);
+}
+
+.totp-avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+}
+
+.totp-issuer {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.totp-account {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.totp-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-size: 16px;
+}
+
+/* 详情：卡片 margin 16，内边距 20×24 */
+.totp-info-body {
+  padding: 0;
+}
+
+.totp-info-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 16px 16px 0;
+  padding: 24px 20px;
+  border: 0.5px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  text-align: center;
+}
+
+.totp-hero-avatar {
+  width: 80px;
+  height: 80px;
+  font-size: 36px;
+}
+
+.totp-hero-issuer {
+  margin-top: 12px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.totp-hero-account {
+  margin-top: 2px;
+  color: var(--text-hint, var(--muted));
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.totp-code {
+  margin-top: 20px;
+  color: var(--brand-strong, var(--brand));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.totp-countdown {
+  margin-top: 8px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.totp-progress {
+  width: 100%;
+  height: 6px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.totp-progress > i {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  transition: width 0.9s linear;
+}
+
+.totp-tip {
+  margin: 24px 24px 0;
+  color: var(--text-hint, var(--muted));
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* 底部操作栏：白底，padding 16×8，按钮高 48 */
+.totp-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 8px 16px calc(8px + var(--inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.totp-action {
+  flex: 1;
+  min-height: 48px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.totp-action.fill {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+.totp-action.fill.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+}
+
+/* 编辑 / 链接：整页表单 + 底部通栏按钮 */
+.totp-form {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.totp-field {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+}
+
+.totp-label {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.totp-label.danger {
+  color: var(--danger);
+}
+
+.totp-input {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.totp-input:focus {
+  border-color: var(--brand);
+}
+
+.totp-secret {
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.totp-uri {
+  min-height: 96px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.totp-error {
+  margin-top: 4px;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.totp-helper {
+  margin-top: 4px;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.totp-footer {
+  flex: none;
+  padding: 8px 16px calc(8px + var(--inset-bottom));
+  background: var(--bg);
+}
+
+.totp-save {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.totp-bar-gap {
+  width: 40px;
+  height: 40px;
+}
+
+/* 添加方式：原生 setItems 列表，行高 48、文字 16sp、左右 24、分割线 */
+.totp-mask {
+  align-items: center;
+  padding: 24px;
+}
+
+.totp-chooser {
+  max-height: 70vh;
+  padding: 24px 0 8px;
+}
+
+.totp-chooser h3 {
+  margin: 0;
+  padding: 0 24px 16px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.totp-chooser-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.totp-chooser-list button {
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  text-align: left;
+}
+
+.totp-chooser-list button:last-child {
+  border-bottom: 0;
+}
+
+.totp-chooser-list button:active {
+  background: var(--hover);
+}
+</style>
