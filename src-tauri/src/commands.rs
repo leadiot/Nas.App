@@ -3,6 +3,7 @@ use crate::session::TerminalInfo;
 use crate::state::AppState;
 
 mod app;
+mod contacts;
 mod gtd;
 mod home;
 mod local;
@@ -12,6 +13,7 @@ mod sync;
 mod ticker;
 
 pub use app::*;
+pub use contacts::*;
 pub use gtd::*;
 pub use home::*;
 pub use local::*;

@@ -1,3 +1,4 @@
+mod contacts;
 mod entities;
 mod folders;
 mod gtd;
@@ -8,6 +9,7 @@ mod schema;
 mod settings;
 mod sync_log;
 
+pub use contacts::*;
 pub use entities::*;
 pub use folders::*;
 pub use gtd::*;

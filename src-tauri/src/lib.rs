@@ -3,6 +3,7 @@
 mod api;
 mod commands;
 mod config;
+mod contacts_plugin;
 mod db;
 mod error;
 mod local_fs;
@@ -84,7 +85,9 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         // 相册备份桥：Android 注册 MediaStore 插件，其他平台仅保留接口。
-        .plugin(media_plugin::init());
+        .plugin(media_plugin::init())
+        // 系统通讯录桥：导入与写回均在用户授权后执行。
+        .plugin(contacts_plugin::init());
     #[cfg(desktop)]
     let builder = builder
         // 开机自启由系统拉起，工作目录不可预期，因此把本次的数据目录写进启动参数。
@@ -211,6 +214,14 @@ pub fn run() {
             commands::note_save,
             commands::note_delete,
             commands::note_sync,
+            commands::contact_list,
+            commands::contact_get,
+            commands::contact_save,
+            commands::contact_delete,
+            commands::contact_import,
+            commands::contact_sync,
+            commands::contact_system_import,
+            commands::contact_system_export,
             commands::text_read,
             commands::text_write,
             commands::gtd_task_list,

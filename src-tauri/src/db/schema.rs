@@ -1,11 +1,15 @@
+use crate::sync::model::{handle, legacy_handle};
 use sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbErr, Schema, Statement, TransactionTrait,
 };
-use crate::sync::model::{handle, legacy_handle};
 use std::path::{Path, PathBuf};
 
-use super::entities::{nas_access_history, nas_cfg_config, nas_cfg_folder, nas_gtd_detail, nas_gtd_header, nas_log_file, nas_app_notes, nas_media_cursor, nas_media_item, nas_res_file, nas_search_history};
 use super::entities::scm_config::Entity;
+use super::entities::{
+    nas_access_history, nas_app_contacts, nas_app_notes, nas_cfg_config, nas_cfg_folder,
+    nas_gtd_detail, nas_gtd_header, nas_log_file, nas_media_cursor, nas_media_item, nas_res_file,
+    nas_search_history,
+};
 use super::next_id;
 
 // =================== Connection ===================
@@ -37,7 +41,10 @@ async fn enable_wal(conn: &DatabaseConnection) -> Result<(), DbErr> {
         .ok_or_else(|| DbErr::Custom("读取 journal_mode 失败".to_string()))?;
     let mode: String = row.try_get("", "journal_mode").unwrap_or_default();
     if !mode.eq_ignore_ascii_case("wal") {
-        crate::sync::logger::warn("数据库", format!("WAL 未生效（当前为 {mode}），并发写入可能互相阻塞"));
+        crate::sync::logger::warn(
+            "数据库",
+            format!("WAL 未生效（当前为 {mode}），并发写入可能互相阻塞"),
+        );
     }
 
     Ok(())
@@ -122,16 +129,15 @@ async fn rebuild_legacy_table(
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 15;
+const DB_VER: i64 = 16;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
-const DB_VER_DATE: &str = "2026-11-24";
+const DB_VER_DATE: &str = "2026-11-30";
 
 pub(super) async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
 where
     C: ConnectionTrait,
 {
-    let sql =
-        format!("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '{table}'");
+    let sql = format!("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '{table}'");
     Ok(conn
         .query_one(Statement::from_string(conn.get_database_backend(), sql))
         .await?
@@ -185,12 +191,7 @@ where
     Ok(())
 }
 
-async fn add_column<C>(
-    conn: &C,
-    table: &str,
-    column: &str,
-    definition: &str,
-) -> Result<(), DbErr>
+async fn add_column<C>(conn: &C, table: &str, column: &str, definition: &str) -> Result<(), DbErr>
 where
     C: ConnectionTrait,
 {
@@ -505,6 +506,16 @@ where
         exec_sql(conn, "DROP INDEX IF EXISTS IDX_nas_res_file_dir_id_name").await?;
     }
 
+    if from < 16 {
+        // 新增本地联系人表，字段对齐 NasAppContactsDao。
+        if !has_table(conn, "nas_app_contacts").await? {
+            let backend = conn.get_database_backend();
+            let schema = Schema::new(backend);
+            let stmt = schema.create_table_from_entity(nas_app_contacts::Entity);
+            conn.execute(backend.build(&stmt)).await?;
+        }
+    }
+
     Ok(())
 }
 
@@ -623,6 +634,7 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     let log_file_stmt = schema.create_table_from_entity(nas_log_file::Entity);
     let res_file_stmt = schema.create_table_from_entity(nas_res_file::Entity);
     let note_stmt = schema.create_table_from_entity(nas_app_notes::Entity);
+    let contact_stmt = schema.create_table_from_entity(nas_app_contacts::Entity);
     let gtd_header_stmt = schema.create_table_from_entity(nas_gtd_header::Entity);
     let gtd_detail_stmt = schema.create_table_from_entity(nas_gtd_detail::Entity);
     let access_history_stmt = schema.create_table_from_entity(nas_access_history::Entity);
@@ -668,6 +680,7 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     conn.execute(backend.build(&log_file_stmt)).await.ok();
     conn.execute(backend.build(&res_file_stmt)).await.ok();
     conn.execute(backend.build(&note_stmt)).await.ok();
+    conn.execute(backend.build(&contact_stmt)).await.ok();
     conn.execute(backend.build(&gtd_header_stmt)).await.ok();
     conn.execute(backend.build(&gtd_detail_stmt)).await.ok();
     conn.execute(backend.build(&access_history_stmt)).await.ok();
@@ -722,7 +735,8 @@ mod version_tests {
         let rows = conn
             .query_all(Statement::from_string(
                 conn.get_database_backend(),
-                "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'IDX_%'".to_string(),
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'IDX_%'"
+                    .to_string(),
             ))
             .await
             .expect("query indexes");
@@ -769,7 +783,12 @@ mod version_tests {
             .await
             .expect("read busy timeout")
             .expect("busy timeout row");
-        assert!(timeout.try_get::<i64>("", "timeout").expect("timeout value") > 0);
+        assert!(
+            timeout
+                .try_get::<i64>("", "timeout")
+                .expect("timeout value")
+                > 0
+        );
 
         conn.close().await.ok();
         remove_test_database(&path);
@@ -781,10 +800,16 @@ mod version_tests {
         let conn = init(&path).await.expect("create database");
 
         let names = index_names(&conn).await;
-        assert!(names.iter().any(|name| name == "IDX_nas_res_file_folder_path"));
-        assert!(names
-            .iter()
-            .any(|name| name == "IDX_nas_log_file_folder_dir_handle"));
+        assert!(
+            names
+                .iter()
+                .any(|name| name == "IDX_nas_res_file_folder_path")
+        );
+        assert!(
+            names
+                .iter()
+                .any(|name| name == "IDX_nas_log_file_folder_dir_handle")
+        );
         assert!(!names.iter().any(|name| name == "IDX_nas_res_file_path"));
 
         conn.close().await.ok();
@@ -797,9 +822,12 @@ mod version_tests {
         let conn = init(&path).await.expect("create database");
 
         // 模拟版本 14：仍带着两条早期建立的冗余索引。
-        exec_sql(&conn, "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_path ON nas_res_file (path)")
-            .await
-            .expect("create legacy index");
+        exec_sql(
+            &conn,
+            "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_path ON nas_res_file (path)",
+        )
+        .await
+        .expect("create legacy index");
         conn.execute(Statement::from_sql_and_values(
             conn.get_database_backend(),
             "UPDATE [scm_ver] SET [ver] = ? WHERE [key] = ?",
@@ -813,7 +841,11 @@ mod version_tests {
 
         let names = index_names(&conn).await;
         assert!(!names.iter().any(|name| name == "IDX_nas_res_file_path"));
-        assert!(names.iter().any(|name| name == "IDX_nas_res_file_folder_path"));
+        assert!(
+            names
+                .iter()
+                .any(|name| name == "IDX_nas_res_file_folder_path")
+        );
 
         let backup = path.with_file_name(format!(
             "{}.bak-14-{}.db",

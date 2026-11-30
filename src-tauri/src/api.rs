@@ -4,6 +4,7 @@ use crate::sync::logger;
 use base64::Engine;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
+mod contacts;
 mod files;
 mod gtd;
 mod notes;
@@ -11,6 +12,7 @@ mod session;
 mod sync;
 mod transfer;
 
+pub use contacts::*;
 pub use files::*;
 pub use gtd::*;
 pub use notes::*;
@@ -74,7 +76,10 @@ fn mask_value(value: serde_json::Value) -> serde_json::Value {
             object
                 .into_iter()
                 .map(|(key, value)| {
-                    if SECRET_KEYS.iter().any(|secret| key.eq_ignore_ascii_case(secret)) {
+                    if SECRET_KEYS
+                        .iter()
+                        .any(|secret| key.eq_ignore_ascii_case(secret))
+                    {
                         (key, serde_json::Value::String("***".to_string()))
                     } else if key.eq_ignore_ascii_case("content") {
                         // 正文可能很长，日志只保留开头
@@ -102,7 +107,10 @@ fn log_query(query: &[(&str, String)]) -> String {
     query
         .iter()
         .map(|(key, value)| {
-            if SECRET_KEYS.iter().any(|secret| key.eq_ignore_ascii_case(secret)) {
+            if SECRET_KEYS
+                .iter()
+                .any(|secret| key.eq_ignore_ascii_case(secret))
+            {
                 format!("{key}=***")
             } else {
                 format!("{key}={value}")
@@ -461,16 +469,28 @@ mod url_tests {
 
     #[test]
     fn keeps_https_only_when_host_states_it() {
-        assert_eq!(api_url("nas.example.com", "/X"), "http://nas.example.com/Api/X");
-        assert_eq!(api_url("http://1.2.3.4:8080/", "/X"), "http://1.2.3.4:8080/Api/X");
-        assert_eq!(api_url("https://nas.example.com", "/X"), "https://nas.example.com/Api/X");
+        assert_eq!(
+            api_url("nas.example.com", "/X"),
+            "http://nas.example.com/Api/X"
+        );
+        assert_eq!(
+            api_url("http://1.2.3.4:8080/", "/X"),
+            "http://1.2.3.4:8080/Api/X"
+        );
+        assert_eq!(
+            api_url("https://nas.example.com", "/X"),
+            "https://nas.example.com/Api/X"
+        );
     }
 
     #[test]
     fn bind_keeps_explicit_scheme() {
         assert_eq!(bind_host("nas.example.com"), "nas.example.com");
         assert_eq!(bind_host(" nas.example.com:8443/ "), "nas.example.com:8443");
-        assert_eq!(bind_host("https://nas.example.com/"), "https://nas.example.com");
+        assert_eq!(
+            bind_host("https://nas.example.com/"),
+            "https://nas.example.com"
+        );
     }
 }
 
@@ -484,7 +504,10 @@ mod auth_tests {
             auth_error(CODE_UNAUTHORIZED),
             Some(AppError::Unauthorized(_))
         ));
-        assert!(matches!(auth_error(CODE_FORBIDDEN), Some(AppError::Unauthorized(_))));
+        assert!(matches!(
+            auth_error(CODE_FORBIDDEN),
+            Some(AppError::Unauthorized(_))
+        ));
         assert!(auth_error(500).is_none());
 
         assert!(matches!(
@@ -499,9 +522,6 @@ mod auth_tests {
             envelope_error(CODE_FORBIDDEN, Some("无权限".to_string())),
             AppError::Unauthorized(_)
         ));
-        assert!(matches!(
-            envelope_error(500, None),
-            AppError::Api(_)
-        ));
+        assert!(matches!(envelope_error(500, None), AppError::Api(_)));
     }
 }

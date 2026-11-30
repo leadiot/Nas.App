@@ -312,6 +312,59 @@ pub mod nas_app_notes {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
+pub mod nas_app_contacts {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 本地联系人，字段与旧版 NasAppContactsDao（nas_app_contacts）保持一致。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_app_contacts")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        /// 来源应用中的资源编号，配合 source 去重。
+        pub res_id: String,
+        pub name: String,
+        pub first_name: String,
+        pub middle_name: String,
+        pub last_name: String,
+        pub name_prefix: String,
+        pub name_suffix: String,
+        pub nickname: String,
+        pub company: String,
+        pub title: String,
+        pub department: String,
+        pub website: String,
+        pub note: String,
+        pub photo_uri: String,
+        pub photo_thumb_uri: String,
+        /// List<Map<String, String>> 的 JSON 字符串。
+        pub phones: String,
+        pub emails: String,
+        pub addresses: String,
+        pub im_addresses: String,
+        pub dates: String,
+        pub source: Option<String>,
+        /// 远端记录编号，0 表示尚未上传。
+        pub nas_id: i64,
+        pub modify_time: i64,
+        pub row_delete: i32,
+        pub sync_time: i64,
+        /// 同步状态：1 待同步 / 3 已完成。
+        pub sync_handle: i32,
+        pub sync_result: i32,
+        pub sync_message: String,
+        pub row_status: i32,
+        pub create_time: i64,
+        pub update_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
 pub mod nas_gtd_header {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};

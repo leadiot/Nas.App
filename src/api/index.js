@@ -289,6 +289,38 @@ export function noteSync() {
   return invoke("note_sync");
 }
 
+export function contactList() {
+  return invoke("contact_list");
+}
+
+export function contactGet(id) {
+  return invoke("contact_get", { id });
+}
+
+export function contactSave(input) {
+  return invoke("contact_save", { input });
+}
+
+export function contactDelete(ids) {
+  return invoke("contact_delete", { ids });
+}
+
+export function contactImport(inputs) {
+  return invoke("contact_import", { inputs });
+}
+
+export function contactSync() {
+  return invoke("contact_sync");
+}
+
+export function contactSystemImport() {
+  return invoke("contact_system_import");
+}
+
+export function contactSystemExport(ids) {
+  return invoke("contact_system_export", { ids });
+}
+
 export function textRead(path) {
   return invoke("text_read", { path });
 }
