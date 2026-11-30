@@ -112,7 +112,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
       </KeepAlive>
     </main>
 
-    <nav v-if="!immersive" class="tabbar">
+    <!-- 底部标签只在四个分区首页显示；快捷入口/二级页作为独立页面，返回即可，不占导航 -->
+    <nav v-if="!isChildPage && !immersive" class="tabbar">
       <button
         v-for="section in mobileSections"
         :key="section.key"

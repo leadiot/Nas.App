@@ -637,7 +637,7 @@ const staticSections = computed(() => {
       key: "company",
       title: t("app.contacts.organization"),
       rows: [
-        { icon: "office", label: t("app.contacts.company"), value: row.company },
+        { icon: "doc-office", label: t("app.contacts.company"), value: row.company },
         { icon: "doc-text", label: t("app.contacts.jobTitle"), value: row.title },
         { icon: "users", label: t("app.contacts.department"), value: row.department },
       ],

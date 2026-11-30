@@ -42,8 +42,8 @@ const KIND_ICON = {
   41: "doc-image",
   42: "doc-audio",
   43: "doc-video",
-  50: "office",
-  60: "archive",
+  50: "doc-office",
+  60: "doc-archive",
 };
 const rowIcon = computed(() => (row) =>
   row.type === FILE_TYPE.DIR ? "folder" : KIND_ICON[Number(row.kind)] || "file",
