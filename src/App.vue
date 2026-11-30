@@ -85,17 +85,19 @@ async function onPrivacyDisagree() {
 }
 
 onMounted(async () => {
-  // 首次启动隐私同意：未同意则拦截启动主流程
-  try {
-    const agreed = await isAgreed();
-    if (!agreed) {
-      showPrivacy.value = true;
-      loadPreferences();
-      window.addEventListener("keydown", onKeydown);
-      return;
+  // 隐私同意仅在移动端拦截（应用商店合规要求），桌面端直接启动主流程
+  if (mobile) {
+    try {
+      const agreed = await isAgreed();
+      if (!agreed) {
+        showPrivacy.value = true;
+        loadPreferences();
+        window.addEventListener("keydown", onKeydown);
+        return;
+      }
+    } catch {
+      // 读取失败退化为直接启动
     }
-  } catch {
-    // 读取失败退化为直接启动
   }
 
   bootstrap();
@@ -109,11 +111,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <PrivacyConsentDialog
-    v-if="showPrivacy"
-    @agree="onPrivacyAgree"
-    @disagree="onPrivacyDisagree"
-  />
+  <PrivacyConsentDialog v-if="showPrivacy" @agree="onPrivacyAgree" @disagree="onPrivacyDisagree" />
 
   <template v-else>
     <ToastHost v-if="mobile && session.phase === 'bind'" />
@@ -173,11 +171,13 @@ onUnmounted(() => {
 }
 
 @keyframes pulse {
+
   0%,
   100% {
     transform: scale(1);
     opacity: 1;
   }
+
   50% {
     transform: scale(0.94);
     opacity: 0.75;

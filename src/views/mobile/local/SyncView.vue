@@ -9,12 +9,12 @@
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
-import { localList } from "@/api";
+import { useLocalBrowser } from "@/composables/useLocalBrowser";
 import { showToast, usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack, setMobileTitle } from "@/mobileNav";
 import { goTo } from "@/navigate";
-import { errorText, formatShortTime, formatSize, formatTime } from "@/utils/format";
+import { formatShortTime, formatSize, formatTime } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
 import { activeFolder } from "@/views/common/folderFiles";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
@@ -25,9 +25,20 @@ const SWIPE_WIDTH = 88;
 
 const root = ref(null);
 const stack = ref([]); // [{ path, name }]，首项为该同步目录的根
-const current = ref({ path: "", parent: "", entries: [] });
-const loading = ref(false);
-const error = ref("");
+const {
+  path: browserPath,
+  parent: browserParent,
+  entries: browserEntries,
+  loading,
+  error,
+  open: openDir,
+  reset: resetBrowser,
+} = useLocalBrowser();
+const current = computed(() => ({
+  path: browserPath.value,
+  parent: browserParent.value,
+  entries: browserEntries.value,
+}));
 
 // 移动端统一用全局 Toast 展示错误，不渲染内联提示
 usePageToast({ error });
@@ -125,17 +136,7 @@ function rowAriaLabel(entry) {
 }
 
 async function loadDir(path) {
-  loading.value = true;
-  error.value = "";
-
-  try {
-    current.value = await localList(path);
-  } catch (e) {
-    error.value = errorText(e);
-    current.value = { path, parent: "", entries: [] };
-  } finally {
-    loading.value = false;
-  }
+  await openDir(path);
 }
 
 function scrollToTop() {
@@ -265,11 +266,11 @@ function applyFolder() {
   // 相册数据源没有可浏览的本地目录，文件列表保持为空而不是报路径错误。
   if (String(path ?? "").trim().startsWith("media://")) {
     stack.value = [];
-    current.value = { path: "", parent: "", entries: [] };
+    resetBrowser();
     return;
   }
   stack.value = path ? [{ path, name: activeFolder.name || folderName.value }] : [];
-  current.value = { path: "", parent: "", entries: [] };
+  resetBrowser();
 
   if (path) {
     loadDir(path);

@@ -5,15 +5,13 @@
 import { computed, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import {
-  localHome,
-  localList,
-  localRoots,
   mediaAccessStatus,
   mediaRequestAccess,
   remoteList,
   syncFolderDelete,
   syncFolderSave,
 } from "@/api";
+import { useLocalBrowser } from "@/composables/useLocalBrowser";
 import { t } from "@/i18n";
 import { isMobile } from "@/platform";
 import {
@@ -122,10 +120,26 @@ const deleting = ref(null);
 const albumAccess = ref(null);
 
 const pickerOpen = ref(false);
-const pickerLoading = ref(false);
-const pickerError = ref("");
-const roots = ref([]);
-const picker = ref({ path: "", parent: "", entries: [] });
+const {
+  path: pickerPath,
+  entries: pickerEntries,
+  roots,
+  loading: pickerLoading,
+  error: pickerError,
+  canGoUp,
+  loadRoots,
+  open: openDir,
+  enter: enterDir,
+  up: goUp,
+} = useLocalBrowser();
+
+// 目录选择器只展示用户目录：点开头的隐藏项与系统生成目录一律过滤
+const SYSTEM_DIRS = new Set(["$RECYCLE.BIN", "System Volume Information", "LOST.DIR", "lost+dir"]);
+const pickerDirs = computed(() =>
+  pickerEntries.value.filter(
+    (entry) => entry.isDir && !entry.name.startsWith(".") && !SYSTEM_DIRS.has(entry.name),
+  ),
+);
 
 const remoteOpen = ref(false);
 const remoteLoading = ref(false);
@@ -492,71 +506,14 @@ function askDelete() {
 
 async function openPicker() {
   pickerOpen.value = true;
-  pickerError.value = "";
-
-  try {
-    if (roots.value.length === 0) {
-      roots.value = (await localRoots()) ?? [];
-    }
-  } catch (e) {
-    pickerError.value = errorText(e);
-  }
-
-  let start = form.value.localPath.trim();
-  if (!start) {
-    try {
-      start = await localHome();
-    } catch (e) {
-      pickerError.value = errorText(e);
-      return;
-    }
-  }
-
-  await openDir(start);
-}
-
-async function openDir(path) {
-  pickerLoading.value = true;
-  pickerError.value = "";
-
-  try {
-    picker.value = await localList(path);
-  } catch (e) {
-    pickerError.value = errorText(e);
-  } finally {
-    pickerLoading.value = false;
-  }
-}
-
-function enterDir(entry) {
-  if (entry.isDir) {
-    openDir(entry.path);
-  }
-}
-
-/** 去掉末尾分隔符，便于和存储根比较（保留 "/" 这类单字符根）。 */
-function normalizePath(path) {
-  return path.length > 1 ? path.replace(/[\\/]+$/, "") : path;
-}
-
-/** 已处于存储根（内部存储、外置卡或磁盘根）时禁止再向上。 */
-const canGoUp = computed(() => {
-  const path = normalizePath(picker.value.path ?? "");
-  if (!path) {
-    return false;
-  }
-  return !roots.value.some((root) => normalizePath(root) === path);
-});
-
-function goUp() {
-  if (canGoUp.value) {
-    openDir(picker.value.parent);
-  }
+  await loadRoots();
+  // 未填写本地路径时，open("") 由后端回落到用户主目录（Android 为 /storage/emulated/0）
+  await openDir(form.value.localPath.trim());
 }
 
 function chooseDir() {
-  if (picker.value.path) {
-    form.value.localPath = picker.value.path;
+  if (pickerPath.value) {
+    form.value.localPath = pickerPath.value;
     suggestRemotePath();
   }
   pickerOpen.value = false;
@@ -1019,7 +976,7 @@ function chooseRemotePath() {
       </div>
 
       <div class="picker-pathbar">
-        <p class="path" :title="picker.path">{{ picker.path || "—" }}</p>
+        <p class="path" :title="pickerPath">{{ pickerPath || "—" }}</p>
         <button
           type="button"
           class="chip picker-up"
@@ -1033,11 +990,11 @@ function chooseRemotePath() {
 
       <div class="picker-list">
         <p v-if="pickerLoading" class="picker-empty">{{ $t("common.loading") }}</p>
-        <p v-else-if="picker.entries.filter((entry) => entry.isDir).length === 0" class="picker-empty">
+        <p v-else-if="pickerDirs.length === 0" class="picker-empty">
           {{ $t("sync.folders.noSubdirs") }}
         </p>
         <button
-          v-for="entry in picker.entries.filter((item) => item.isDir)"
+          v-for="entry in pickerDirs"
           :key="entry.path"
           type="button"
           class="picker-item"
@@ -1053,7 +1010,7 @@ function chooseRemotePath() {
         <button type="button" class="btn" @click="pickerOpen = false">
           {{ $t("common.cancel") }}
         </button>
-        <button type="button" class="btn primary" :disabled="!picker.path" @click="chooseDir">
+        <button type="button" class="btn primary" :disabled="!pickerPath" @click="chooseDir">
           {{ $t("sync.folders.chooseThis") }}
         </button>
       </div>

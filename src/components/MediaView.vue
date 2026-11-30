@@ -2,8 +2,8 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import PageShell from "@/components/PageShell.vue";
-import { localHome, localList } from "@/api";
-import { errorText } from "@/utils/format";
+import { localHome } from "@/api";
+import { useLocalBrowser } from "@/composables/useLocalBrowser";
 
 const props = defineProps({
   kind: {
@@ -38,12 +38,15 @@ const KINDS = {
 
 const meta = computed(() => KINDS[props.kind] ?? KINDS.image);
 
-const dir = ref("");
-const parent = ref("");
-const entries = ref([]);
+const {
+  path: dir,
+  parent,
+  entries,
+  loading,
+  error,
+  open: openDir,
+} = useLocalBrowser();
 const pathInput = ref("");
-const loading = ref(false);
-const error = ref("");
 const selected = ref(null);
 
 const scale = ref(1);
@@ -119,26 +122,17 @@ function resetTransform() {
 }
 
 async function loadDir(path = "") {
-  loading.value = true;
-  error.value = "";
   selected.value = null;
   resetTransform();
 
-  try {
-    const result = await localList(path);
-    dir.value = result.path;
-    parent.value = result.parent;
-    pathInput.value = result.path;
-    entries.value = result.entries ?? [];
+  await openDir(path);
+  if (error.value) {
+    return;
+  }
 
-    if (props.kind === "image" && mediaFiles.value.length > 0) {
-      openMedia(mediaFiles.value[0]);
-    }
-  } catch (e) {
-    error.value = errorText(e);
-    entries.value = [];
-  } finally {
-    loading.value = false;
+  pathInput.value = dir.value;
+  if (props.kind === "image" && mediaFiles.value.length > 0) {
+    openMedia(mediaFiles.value[0]);
   }
 }
 
