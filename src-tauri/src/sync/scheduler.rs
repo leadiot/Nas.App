@@ -549,7 +549,7 @@ impl SyncEngine {
 
         // 相册数据源扫描 MediaStore 而不是文件树：只上传、不建目录监听、不跑下载流程。
         if media::is_media_folder(&folder) {
-            if !crate::media_plugin::MediaBridge::new(&self.inner.app).supported() {
+            if !crate::plugins::media_plugin::MediaBridge::new(&self.inner.app).supported() {
                 let message = "相册备份仅支持 Android 客户端";
                 db::set_folder_error(&self.inner.db, folder.id, 1, Some(message)).await?;
                 logger::warn("相册", format!("{}：{message}", folder.name));
@@ -714,7 +714,7 @@ impl SyncEngine {
         info: &TerminalInfo,
         now: i64,
     ) -> AppResult<()> {
-        let backend = crate::media_plugin::MediaBridge::new(&self.inner.app);
+        let backend = crate::plugins::media_plugin::MediaBridge::new(&self.inner.app);
         backend.watch().await?;
         // 事件只是加速手段，generation 与水位线才是完整性保证。
         let _ = backend.take_dirty().await.unwrap_or(false);

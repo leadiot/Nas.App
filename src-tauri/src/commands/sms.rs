@@ -227,7 +227,7 @@ pub async fn sms_system_import(
     app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> AppResult<u32> {
-    let inputs = crate::sms_plugin::import_messages(&app)
+    let inputs = crate::plugins::sms_plugin::import_messages(&app)
         .await?
         .into_iter()
         .map(|value| {
@@ -259,7 +259,7 @@ pub async fn sms_system_export(
         }
     }
     let items = serde_json::to_value(items)?;
-    crate::sms_plugin::export_messages(&app, &items).await
+    crate::plugins::sms_plugin::export_messages(&app, &items).await
 }
 
 #[derive(Debug, Serialize)]

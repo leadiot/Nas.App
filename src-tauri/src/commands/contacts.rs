@@ -215,7 +215,7 @@ pub async fn contact_system_import(
     app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> AppResult<u32> {
-    let inputs = crate::contacts_plugin::import_contacts(&app)
+    let inputs = crate::plugins::contacts_plugin::import_contacts(&app)
         .await?
         .into_iter()
         .map(|value| {
@@ -247,7 +247,7 @@ pub async fn contact_system_export(
         }
     }
     let items = serde_json::to_value(items)?;
-    crate::contacts_plugin::export_contacts(&app, &items).await
+    crate::plugins::contacts_plugin::export_contacts(&app, &items).await
 }
 
 #[derive(Debug, Serialize)]

@@ -877,16 +877,16 @@ pub async fn sync_status(
 #[tauri::command]
 pub async fn media_access_status(
     app: tauri::AppHandle,
-) -> AppResult<crate::media_plugin::MediaAccess> {
-    crate::media_plugin::MediaBridge::new(&app).access_state().await
+) -> AppResult<crate::plugins::media_plugin::MediaAccess> {
+    crate::plugins::media_plugin::MediaBridge::new(&app).access_state().await
 }
 
 /// 弹出系统相册授权对话框，返回授权后的范围。
 #[tauri::command]
 pub async fn media_request_access(
     app: tauri::AppHandle,
-) -> AppResult<crate::media_plugin::MediaAccess> {
-    crate::media_plugin::MediaBridge::new(&app)
+) -> AppResult<crate::plugins::media_plugin::MediaAccess> {
+    crate::plugins::media_plugin::MediaBridge::new(&app)
         .request_access()
         .await
 }
@@ -895,16 +895,16 @@ pub async fn media_request_access(
 #[tauri::command]
 pub async fn storage_permission_check(
     app: tauri::AppHandle,
-) -> AppResult<crate::storage_plugin::StoragePermission> {
-    crate::storage_plugin::StorageBridge::new(&app).check().await
+) -> AppResult<crate::plugins::storage_plugin::StoragePermission> {
+    crate::plugins::storage_plugin::StorageBridge::new(&app).check().await
 }
 
 /// 引导用户开启文件访问权限，返回当前授权状态。
 #[tauri::command]
 pub async fn storage_permission_request(
     app: tauri::AppHandle,
-) -> AppResult<crate::storage_plugin::StoragePermission> {
-    crate::storage_plugin::StorageBridge::new(&app)
+) -> AppResult<crate::plugins::storage_plugin::StoragePermission> {
+    crate::plugins::storage_plugin::StorageBridge::new(&app)
         .request()
         .await
 }

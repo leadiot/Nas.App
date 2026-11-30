@@ -3,16 +3,13 @@
 mod api;
 mod commands;
 mod config;
-mod contacts_plugin;
 mod db;
 mod error;
 mod local_fs;
-mod media_plugin;
 mod platform;
+mod plugins;
 mod secret;
 mod session;
-mod sms_plugin;
-mod storage_plugin;
 mod startup;
 mod state;
 mod sync;
@@ -87,13 +84,13 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         // 相册备份桥：Android 注册 MediaStore 插件，其他平台仅保留接口。
-        .plugin(media_plugin::init())
+        .plugin(plugins::media_plugin::init())
         // 系统通讯录桥：导入与写回均在用户授权后执行。
-        .plugin(contacts_plugin::init())
+        .plugin(plugins::contacts_plugin::init())
         // 系统短信桥：读取与写回系统短信库。
-        .plugin(sms_plugin::init())
+        .plugin(plugins::sms_plugin::init())
         // 文件访问权限桥：添加映射 / 恢复目录前预检 Android 存储权限。
-        .plugin(storage_plugin::init());
+        .plugin(plugins::storage_plugin::init());
     #[cfg(desktop)]
     let builder = builder
         // 开机自启由系统拉起，工作目录不可预期，因此把本次的数据目录写进启动参数。
