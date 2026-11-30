@@ -11,7 +11,7 @@ import { gtdTaskDelete, gtdTaskList, gtdTaskSave, gtdTaskSync, gtdTaskToggle } f
 import { usePageToast } from "@/composables/useToast";
 import { GTD_HANDLE, GTD_PRIORITY } from "@/enums";
 import { t } from "@/i18n";
-import { errorText, formatShortTime } from "@/utils/format";
+import { errorText } from "@/utils/format";
 import "../app.css";
 
 const FILTERS = [
@@ -28,11 +28,11 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const active = ref(false);
-const form = ref({ id: "", title: "", remark: "", priority: GTD_PRIORITY.LEVEL_3, handle: GTD_HANDLE.TODO });
+const form = ref({ id: "", title: "", remark: "", priority: GTD_PRIORITY.LEVEL_1, handle: GTD_HANDLE.TODO });
 const toastMode = usePageToast({ error, notice });
 
 const menuItems = computed(() => [
-  { key: "sync", label: t("app.sync") },
+  { key: "sync", label: t("app.gtd.sync") },
   { key: "clear", label: t("app.gtd.clearDone") },
 ]);
 
@@ -61,6 +61,17 @@ const emptyText = computed(() => {
   return t("app.gtd.empty");
 });
 
+// 对齐原生 TimeUtils.formatV2：yyyy-MM-dd HH:mm:ss，空值返回空串。
+function taskTime(value) {
+  const time = Number(value ?? 0);
+  if (!time) {
+    return "";
+  }
+  const date = new Date(time);
+  const pad = (part) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
 async function load() {
   try {
     rows.value = (await gtdTaskList(filter.value)) ?? [];
@@ -84,7 +95,7 @@ async function quickAdd() {
     await gtdTaskSave({
       title,
       remark: "",
-      priority: GTD_PRIORITY.LEVEL_3,
+      priority: GTD_PRIORITY.LEVEL_4,
       handle: GTD_HANDLE.TODO,
     });
     draft.value = "";
@@ -95,7 +106,7 @@ async function quickAdd() {
 }
 
 function openCreate() {
-  form.value = { id: "", title: draft.value.trim(), remark: "", priority: GTD_PRIORITY.LEVEL_3, handle: GTD_HANDLE.TODO };
+  form.value = { id: "", title: draft.value.trim(), remark: "", priority: GTD_PRIORITY.LEVEL_1, handle: GTD_HANDLE.TODO };
   dialog.value = "edit";
 }
 
@@ -251,7 +262,7 @@ onDeactivated(() => {
 
         <button type="button" class="gtd-task-main" @click="openEdit(row)">
           <span class="gtd-task-title">{{ row.title }}</span>
-          <span class="gtd-task-time">{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
+          <span class="gtd-task-time">{{ taskTime(row.modifyTime || row.createTime) }}</span>
         </button>
 
         <button type="button" class="gtd-del" :aria-label="$t('common.delete')" @click="requestDelete(row)">
@@ -322,17 +333,22 @@ onDeactivated(() => {
 </template>
 
 <style scoped>
-/* 页面：四周 16px 内边距，底部为底部 tabbar 留安全区 */
+/* 页面：原生 activity_app_gtd 为灰底 + 四周 16dp 内边距，内容纵向铺满 */
 .gtd-page {
-  padding: 16px 16px calc(24px + var(--inset-bottom));
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 16px;
+  background: var(--bg);
 }
 
 /* ── 快速添加卡片（12dp 圆角 + 1dp 描边，elevation 0） ── */
 .gtd-quick-add {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  padding: 4px 6px 4px 16px;
+  padding: 8px 8px 8px 16px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--panel);
@@ -378,6 +394,7 @@ onDeactivated(() => {
 /* ── 筛选药丸标签（corner_radius_round 全圆角，选中文字+描边变主题色） ── */
 .gtd-chips {
   display: flex;
+  flex: none;
   gap: 8px;
   margin-top: 12px;
   overflow-x: auto;
@@ -405,12 +422,14 @@ onDeactivated(() => {
   color: var(--brand);
 }
 
-/* ── 任务卡片列表 ── */
+/* ── 任务卡片列表：RecyclerView paddingTop 2dp + paddingBottom 8dp ── */
 .gtd-list {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 6px;
   margin-top: 8px;
+  padding: 2px 0 8px;
 }
 
 .gtd-task {
@@ -422,19 +441,23 @@ onDeactivated(() => {
   background: var(--panel);
 }
 
+.gtd-task:active {
+  background: var(--hover);
+}
+
 .gtd-task.done {
   opacity: 0.65;
 }
 
-/* 勾选：44dp 触摸区内 22dp 圆形选择器 */
+/* 勾选：44dp 触摸区内 18dp 方形选择器（Material CheckBox 左对齐） */
 .gtd-check {
   display: inline-flex;
   flex: none;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   width: 44px;
   height: 44px;
-  margin: -12px 0 -12px -16px;
+  padding: 0;
   border: 0;
   background: transparent;
 }
@@ -443,10 +466,10 @@ onDeactivated(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   border: 2px solid var(--muted);
-  border-radius: 50%;
+  border-radius: 2px;
   color: #ffffff;
 }
 
@@ -456,8 +479,8 @@ onDeactivated(() => {
 }
 
 .gtd-check-box svg {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
 }
 
 /* 标题 + 时间 */
@@ -495,15 +518,15 @@ onDeactivated(() => {
   white-space: nowrap;
 }
 
-/* 删除按钮 */
+/* 删除按钮：原生 list_item_menu_size 20dp */
 .gtd-del {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  margin: -12px -16px -12px 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--muted);
@@ -514,12 +537,14 @@ onDeactivated(() => {
   height: 20px;
 }
 
-/* ── 空态 ── */
+/* ── 空态：占满剩余高度并居中 ── */
 .gtd-empty {
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
-  padding: 56px 24px 24px;
+  justify-content: center;
+  padding: 24px;
   text-align: center;
 }
 

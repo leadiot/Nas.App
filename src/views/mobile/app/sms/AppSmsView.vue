@@ -906,7 +906,7 @@ onDeactivated(() => {
 }
 
 .sms-bottom-actions .ap-btn {
-  min-height: 48px;
+  height: 32px;
   margin: 0;
 }
 

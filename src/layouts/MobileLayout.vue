@@ -45,6 +45,7 @@ const FLUSH_PAGES = new Set([
   "trash",
   "appList",
   "notes",
+  "gtd",
   "contacts",
   "sms",
   "totp",
