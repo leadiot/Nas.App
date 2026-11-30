@@ -9,6 +9,7 @@ mod files;
 mod gtd;
 mod notes;
 mod session;
+mod sms;
 mod sync;
 mod transfer;
 
@@ -17,6 +18,7 @@ pub use files::*;
 pub use gtd::*;
 pub use notes::*;
 pub use session::*;
+pub use sms::*;
 pub use sync::*;
 pub use transfer::*;
 

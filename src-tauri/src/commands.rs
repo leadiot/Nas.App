@@ -9,6 +9,7 @@ mod home;
 mod local;
 mod notes;
 mod remote;
+mod sms;
 mod sync;
 mod ticker;
 
@@ -19,6 +20,7 @@ pub use home::*;
 pub use local::*;
 pub use notes::*;
 pub use remote::*;
+pub use sms::*;
 pub use sync::*;
 pub use ticker::*;
 

@@ -7,6 +7,7 @@ mod media;
 mod notes;
 mod schema;
 mod settings;
+mod sms;
 mod sync_log;
 
 pub use contacts::*;
@@ -18,6 +19,7 @@ pub use media::*;
 pub use notes::*;
 pub use schema::*;
 pub use settings::*;
+pub use sms::*;
 pub use sync_log::*;
 
 /// 与旧库一致的雪花风格编号，保证 id > 1000。

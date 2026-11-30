@@ -11,6 +11,7 @@ mod media_plugin;
 mod platform;
 mod secret;
 mod session;
+mod sms_plugin;
 mod startup;
 mod state;
 mod sync;
@@ -87,7 +88,9 @@ pub fn run() {
         // 相册备份桥：Android 注册 MediaStore 插件，其他平台仅保留接口。
         .plugin(media_plugin::init())
         // 系统通讯录桥：导入与写回均在用户授权后执行。
-        .plugin(contacts_plugin::init());
+        .plugin(contacts_plugin::init())
+        // 系统短信桥：读取与写回系统短信库。
+        .plugin(sms_plugin::init());
     #[cfg(desktop)]
     let builder = builder
         // 开机自启由系统拉起，工作目录不可预期，因此把本次的数据目录写进启动参数。
@@ -222,6 +225,14 @@ pub fn run() {
             commands::contact_sync,
             commands::contact_system_import,
             commands::contact_system_export,
+            commands::sms_list,
+            commands::sms_get,
+            commands::sms_save,
+            commands::sms_delete,
+            commands::sms_import,
+            commands::sms_sync,
+            commands::sms_system_import,
+            commands::sms_system_export,
             commands::text_read,
             commands::text_write,
             commands::gtd_task_list,

@@ -321,6 +321,38 @@ export function contactSystemExport(ids) {
   return invoke("contact_system_export", { ids });
 }
 
+export function smsList() {
+  return invoke("sms_list");
+}
+
+export function smsGet(id) {
+  return invoke("sms_get", { id });
+}
+
+export function smsSave(input) {
+  return invoke("sms_save", { input });
+}
+
+export function smsDelete(ids) {
+  return invoke("sms_delete", { ids });
+}
+
+export function smsImport(inputs) {
+  return invoke("sms_import", { inputs });
+}
+
+export function smsSync() {
+  return invoke("sms_sync");
+}
+
+export function smsSystemImport() {
+  return invoke("sms_system_import");
+}
+
+export function smsSystemExport(ids) {
+  return invoke("sms_system_export", { ids });
+}
+
 export function textRead(path) {
   return invoke("text_read", { path });
 }

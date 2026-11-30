@@ -365,6 +365,76 @@ pub mod nas_app_contacts {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
+pub mod nas_app_sms {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 本地短信，字段与旧版 NasAppSmsDao（nas_app_sms）保持一致。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_app_sms")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        /// 来源应用中的资源编号（如系统短信 _ID），配合 source 去重。
+        pub res_id: String,
+        /// 对方号码。
+        pub address: String,
+        /// 短信正文。
+        pub body: String,
+        /// 接收/发送时间戳（毫秒）。
+        pub date: i64,
+        /// 短信类型：1 收件箱 2 已发送 3 草稿 4 发件箱 5 发送失败 6 待发送。
+        #[sea_orm(column_name = "type")]
+        pub sms_type: i32,
+        /// 联系人编号（系统通讯录 raw contact id）。
+        pub person: String,
+        /// 会话编号。
+        pub thread_id: String,
+        /// 协议：0 SMS 1 MMS。
+        pub protocol: i32,
+        /// 是否已读：0 未读 1 已读。
+        pub read: i32,
+        /// 状态：-1 接收 0 完整 2 待发送 3 队列 5 发送中 6 待发送。
+        pub status: i32,
+        /// 用户是否已查看：0 未查看 1 已查看。
+        pub seen: i32,
+        pub subject: String,
+        /// 短信服务中心。
+        pub service_center: String,
+        /// 是否锁定：0 否 1 是。
+        pub locked: i32,
+        pub error_code: i32,
+        /// 发送时间戳（毫秒）。
+        pub date_sent: i64,
+        pub creator: String,
+        pub priority: i32,
+        pub reply_path_present: String,
+        /// 送达日期（毫秒）。
+        pub delivery_date: i64,
+        /// 锁定状态。
+        pub locked_as: i32,
+        /// 来源应用，新建固定为 nas。
+        pub source: Option<String>,
+        /// 远端记录编号，0 表示尚未上传。
+        pub nas_id: i64,
+        pub modify_time: i64,
+        pub row_delete: i32,
+        pub sync_time: i64,
+        /// 同步状态：1 待同步 / 3 已完成。
+        pub sync_handle: i32,
+        pub sync_result: i32,
+        pub sync_message: String,
+        pub row_status: i32,
+        pub create_time: i64,
+        pub update_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
 pub mod nas_gtd_header {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};

@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use super::entities::scm_config::Entity;
 use super::entities::{
-    nas_access_history, nas_app_contacts, nas_app_notes, nas_cfg_config, nas_cfg_folder,
-    nas_gtd_detail, nas_gtd_header, nas_log_file, nas_media_cursor, nas_media_item, nas_res_file,
-    nas_search_history,
+    nas_access_history, nas_app_contacts, nas_app_notes, nas_app_sms, nas_cfg_config,
+    nas_cfg_folder, nas_gtd_detail, nas_gtd_header, nas_log_file, nas_media_cursor, nas_media_item,
+    nas_res_file, nas_search_history,
 };
 use super::next_id;
 
@@ -129,9 +129,9 @@ async fn rebuild_legacy_table(
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 16;
+const DB_VER: i64 = 17;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
-const DB_VER_DATE: &str = "2026-11-30";
+const DB_VER_DATE: &str = "2026-12-01";
 
 pub(super) async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
 where
@@ -516,6 +516,16 @@ where
         }
     }
 
+    if from < 17 {
+        // 新增本地短信表，字段对齐 NasAppSmsDao。
+        if !has_table(conn, "nas_app_sms").await? {
+            let backend = conn.get_database_backend();
+            let schema = Schema::new(backend);
+            let stmt = schema.create_table_from_entity(nas_app_sms::Entity);
+            conn.execute(backend.build(&stmt)).await?;
+        }
+    }
+
     Ok(())
 }
 
@@ -635,6 +645,7 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     let res_file_stmt = schema.create_table_from_entity(nas_res_file::Entity);
     let note_stmt = schema.create_table_from_entity(nas_app_notes::Entity);
     let contact_stmt = schema.create_table_from_entity(nas_app_contacts::Entity);
+    let sms_stmt = schema.create_table_from_entity(nas_app_sms::Entity);
     let gtd_header_stmt = schema.create_table_from_entity(nas_gtd_header::Entity);
     let gtd_detail_stmt = schema.create_table_from_entity(nas_gtd_detail::Entity);
     let access_history_stmt = schema.create_table_from_entity(nas_access_history::Entity);
@@ -681,6 +692,7 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     conn.execute(backend.build(&res_file_stmt)).await.ok();
     conn.execute(backend.build(&note_stmt)).await.ok();
     conn.execute(backend.build(&contact_stmt)).await.ok();
+    conn.execute(backend.build(&sms_stmt)).await.ok();
     conn.execute(backend.build(&gtd_header_stmt)).await.ok();
     conn.execute(backend.build(&gtd_detail_stmt)).await.ok();
     conn.execute(backend.build(&access_history_stmt)).await.ok();
@@ -853,6 +865,53 @@ mod version_tests {
             DB_VER
         ));
         assert!(backup.is_file(), "迁移前应留下备份文件");
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn upgrades_database_by_creating_sms_table() {
+        let path = std::env::temp_dir().join(format!("nas-ver-sms-{}.db", next_id()));
+        let conn = init(&path).await.expect("create database");
+
+        // 模拟版本 16：还没有短信表。
+        drop_table(&conn, "nas_app_sms").await;
+        conn.execute(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "UPDATE [scm_ver] SET [ver] = ? WHERE [key] = ?",
+            [16i64.into(), DB_KEY.into()],
+        ))
+        .await
+        .expect("set version");
+        conn.close().await.ok();
+
+        let conn = init(&path).await.expect("upgrade database");
+        assert!(has_table(&conn, "nas_app_sms").await.expect("check sms"));
+
+        let columns = table_columns(&conn, "nas_app_sms")
+            .await
+            .expect("read sms columns");
+        for column in [
+            "res_id",
+            "address",
+            "body",
+            "type",
+            "thread_id",
+            "locked_as",
+            "source",
+            "nas_id",
+            "sync_handle",
+        ] {
+            assert!(
+                columns.iter().any(|name| name == column),
+                "缺少字段 {column}"
+            );
+        }
+
+        let (ver, date) = stored_version(&conn).await;
+        assert_eq!(ver, DB_VER);
+        assert_eq!(date, DB_VER_DATE);
 
         conn.close().await.ok();
         remove_test_database(&path);
