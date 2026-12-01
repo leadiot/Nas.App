@@ -56,6 +56,20 @@ fn envelope_error(code: i32, message: Option<String>) -> AppError {
 
 /// 日志中需要脱敏的请求参数字段。
 const SECRET_KEYS: [&str; 5] = ["pass", "passcode", "password", "pwd", "secret"];
+/// 语义匹配的敏感字段片段：令牌、手机号、短信/便签正文等都不能写进日志。
+const PRIVATE_KEY_PARTS: [&str; 8] = [
+    "token", "secret", "pass", "pwd", "phone", "mobile", "address", "content",
+];
+
+fn is_private_key(key: &str) -> bool {
+    let key = key.to_ascii_lowercase();
+    SECRET_KEYS
+        .iter()
+        .any(|secret| key.eq_ignore_ascii_case(secret))
+        || PRIVATE_KEY_PARTS
+            .iter()
+            .any(|part| key.contains(part))
+}
 
 /// 输出网络请求日志：方法、地址与参数（敏感字段脱敏，文件内容不输出）。
 fn log_request(method: &str, url: &str, params: &str) {
@@ -80,19 +94,8 @@ fn mask_value(value: serde_json::Value) -> serde_json::Value {
             object
                 .into_iter()
                 .map(|(key, value)| {
-                    if SECRET_KEYS
-                        .iter()
-                        .any(|secret| key.eq_ignore_ascii_case(secret))
-                    {
+                    if is_private_key(&key) {
                         (key, serde_json::Value::String("***".to_string()))
-                    } else if key.eq_ignore_ascii_case("content") {
-                        // 正文可能很长，日志只保留开头
-                        let text = match value {
-                            serde_json::Value::String(text) => text,
-                            other => other.to_string(),
-                        };
-                        let brief: String = text.chars().take(120).collect();
-                        (key, serde_json::Value::String(brief))
                     } else {
                         (key, mask_value(value))
                     }
@@ -111,10 +114,7 @@ fn log_query(query: &[(&str, String)]) -> String {
     query
         .iter()
         .map(|(key, value)| {
-            if SECRET_KEYS
-                .iter()
-                .any(|secret| key.eq_ignore_ascii_case(secret))
-            {
+            if is_private_key(key) {
                 format!("{key}=***")
             } else {
                 format!("{key}={value}")
@@ -336,7 +336,8 @@ async fn get_json_value(
 }
 
 /// 拼接 API 地址，host 形如 `nas.example.com:5000`。
-/// host 自带 `https://` 时走加密协议，其余情况沿用明文（与旧客户端一致）。
+/// 显式协议优先；未写协议时默认 http（NAS 服务端默认监听明文 HTTP，
+/// HTTPS 通常由用户显式开启）。
 pub fn api_url(host: &str, path: &str) -> String {
     let host = host.trim().trim_end_matches('/');
     let (scheme, authority) = split_scheme(host);
@@ -344,7 +345,7 @@ pub fn api_url(host: &str, path: &str) -> String {
     format!("{scheme}://{authority}/Api{path}")
 }
 
-/// host 的协议与地址：未写协议时按明文处理。
+/// host 的协议与地址：显式协议优先，未写协议时默认 http。
 fn split_scheme(host: &str) -> (&'static str, &str) {
     match host.split_once("://") {
         Some((scheme, rest)) if scheme.eq_ignore_ascii_case("https") => ("https", rest),
@@ -472,18 +473,38 @@ mod url_tests {
     use super::*;
 
     #[test]
-    fn keeps_https_only_when_host_states_it() {
+    fn defaults_to_https_for_public_hosts() {
         assert_eq!(
             api_url("nas.example.com", "/X"),
-            "http://nas.example.com/Api/X"
-        );
-        assert_eq!(
-            api_url("http://1.2.3.4:8080/", "/X"),
-            "http://1.2.3.4:8080/Api/X"
+            "https://nas.example.com/Api/X"
         );
         assert_eq!(
             api_url("https://nas.example.com", "/X"),
             "https://nas.example.com/Api/X"
+        );
+        assert_eq!(
+            api_url("http://nas.example.com/", "/X"),
+            "http://nas.example.com/Api/X"
+        );
+    }
+
+    #[test]
+    fn keeps_http_for_local_hosts() {
+        assert_eq!(
+            api_url("192.168.1.10:8080", "/X"),
+            "http://192.168.1.10:8080/Api/X"
+        );
+        assert_eq!(
+            api_url("localhost:5000", "/X"),
+            "http://localhost:5000/Api/X"
+        );
+        assert_eq!(
+            api_url("nas.local", "/X"),
+            "http://nas.local/Api/X"
+        );
+        assert_eq!(
+            api_url("[::1]:5000", "/X"),
+            "http://[::1]:5000/Api/X"
         );
     }
 
@@ -501,6 +522,32 @@ mod url_tests {
 #[cfg(test)]
 mod auth_tests {
     use super::*;
+
+    #[test]
+    fn masks_tokens_phones_and_message_bodies() {
+        let body = serde_json::json!({
+            "accessToken": "secret-token",
+            "refresh_token": "secret-refresh",
+            "phoneNumber": "13800138000",
+            "address": "13800138000",
+            "content": "短信正文或便签内容",
+            "name": "普通文件名.txt"
+        });
+        let masked = mask_value(body);
+        assert_eq!(masked["accessToken"], "***");
+        assert_eq!(masked["refresh_token"], "***");
+        assert_eq!(masked["phoneNumber"], "***");
+        assert_eq!(masked["address"], "***");
+        assert_eq!(masked["content"], "***");
+        assert_eq!(masked["name"], "普通文件名.txt");
+
+        let query = log_query(&[
+            ("accessToken", "secret".to_string()),
+            ("keyword", "abc".to_string()),
+        ]);
+        assert!(query.contains("accessToken=***"));
+        assert!(query.contains("keyword=abc"));
+    }
 
     #[test]
     fn classifies_auth_failures() {

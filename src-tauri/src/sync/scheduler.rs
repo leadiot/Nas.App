@@ -6,7 +6,7 @@ use crate::sync::filter::Filter;
 use crate::sync::local::{self, Snapshot};
 use crate::sync::model::{
     allows_download, allows_upload, direction, feq, feq_uom, row_status, watch, FolderStatus,
-    DEFAULT_BATCH,
+    DEFAULT_BATCH, MAX_FEQ_QTY,
 };
 use crate::sync::remote;
 use crate::sync::transfer::Transfer;
@@ -133,6 +133,15 @@ impl SyncEngine {
                 next_renew: AtomicI64::new(0),
             }),
         }
+    }
+
+    /// 设置页改动同步参数后立即更新传输器，不必重启引擎。
+    pub fn apply_transfer_config(&self, chunk_size: u64, concurrency: usize) {
+        self.inner.transfer.update_limits(chunk_size, concurrency);
+        logger::info(
+            "引擎",
+            format!("同步参数已更新：分片 {chunk_size} 字节，并发 {concurrency}"),
+        );
     }
 
     /// 取目录级互斥锁，锁本身常驻，成本只是一个空 Mutex。
@@ -601,6 +610,8 @@ impl SyncEngine {
             state.initialized = true;
             state.day = day;
             state.last_scan = Some(Instant::now());
+            // 跨天清理一次回收站，删除超过保留期的覆盖备份，避免无限增长。
+            download::clean_trash(&paths::native_root(&folder.local_path)).await;
         } else {
             if allows_download(folder.sync) {
                 remote::poll_logs(&self.inner.db, &self.inner.http, &info, &folder).await?;
@@ -750,21 +761,31 @@ fn bound_info(data_dir: &Path) -> AppResult<TerminalInfo> {
 }
 
 fn is_due(folder: &nas_cfg_folder::Model, now: i64) -> bool {
-    match folder.feq {
-        feq::INTERVAL | feq::AT => folder.next_time <= now,
+    is_due_kind(folder.feq, folder.next_time, now)
+}
+
+fn is_due_kind(freq: i32, scheduled: i64, now: i64) -> bool {
+    match freq {
+        feq::INTERVAL | feq::AT => scheduled <= now,
+        feq::REALTIME => true,
         feq::MANUAL => false,
-        _ => true,
+        // 未知频率不能当成「每次都到期」，否则 uncontrolled 数据会让调度每秒全扫。
+        _ => false,
     }
 }
 
 fn next_time(folder: &nas_cfg_folder::Model, now: i64) -> i64 {
     match folder.feq {
-        feq::INTERVAL | feq::AT => {
-            // 时间统一使用毫秒，单位换算结果需再乘 1000。
-            now + (folder.feq_qty.max(1) as i64) * feq_uom::seconds(folder.feq_uom) * 1000
-        }
+        feq::INTERVAL | feq::AT => now.saturating_add(interval_millis(folder.feq_qty, folder.feq_uom)),
         _ => now,
     }
+}
+
+/// 周期数量与单位都设上界，并用饱和乘法兜底，避免超大配置溢出成负数后恒到期。
+fn interval_millis(qty: i32, uom: i32) -> i64 {
+    let qty = (qty.max(1) as i64).min(MAX_FEQ_QTY as i64);
+    let seconds = feq_uom::seconds(uom).max(1);
+    qty.saturating_mul(seconds).saturating_mul(1000)
 }
 
 /// 确保实时目录已建立文件侦听；失败后按指数退避重试，避免永久退化为轮询。
@@ -867,5 +888,27 @@ mod tests {
         assert_eq!(retry_delay(3), 120);
         assert_eq!(retry_delay(4), 300);
         assert_eq!(retry_delay(100), 300);
+    }
+
+    #[test]
+    fn clamps_interval_quantity() {
+        let now = 1_800_000_000_000_i64;
+        let small = interval_millis(5, feq_uom::MINUTE);
+        assert_eq!(small, 300_000);
+        assert!(interval_millis(i32::MAX, feq_uom::YEAR) > 0);
+        assert_eq!(
+            interval_millis(i32::MAX, feq_uom::YEAR),
+            interval_millis(MAX_FEQ_QTY, feq_uom::YEAR)
+        );
+        assert!(now.saturating_add(interval_millis(i32::MAX, feq_uom::YEAR)) > now);
+    }
+
+    #[test]
+    fn unknown_frequency_is_not_always_due() {
+        assert!(is_due_kind(feq::INTERVAL, 100, 101));
+        assert!(!is_due_kind(feq::INTERVAL, 101, 100));
+        assert!(is_due_kind(feq::REALTIME, 100, 0));
+        assert!(!is_due_kind(feq::MANUAL, 100, 999));
+        assert!(!is_due_kind(-1, 100, 999));
     }
 }

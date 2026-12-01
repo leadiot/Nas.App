@@ -22,6 +22,7 @@ function defaultNormalize(result) {
  * @param {string} [options.rowKey] 选择集使用的唯一键，默认 id
  * @param {(result: any) => { items: any[], total: number }} [options.normalize]
  * @param {boolean} [options.append] 追加模式：load 回到第一页并替换，loadMore 追加下一页（移动端触底加载）
+ * @param {number} [options.maxPages] 追加模式最多加载页数，避免无限触底把内存撑爆
  */
 export function useTable(options = {}) {
   const {
@@ -31,6 +32,7 @@ export function useTable(options = {}) {
     rowKey = "id",
     normalize = defaultNormalize,
     append = false,
+    maxPages = 20,
   } = options;
 
   if (typeof fetcher !== "function") {
@@ -52,6 +54,10 @@ export function useTable(options = {}) {
   );
   const canPrev = computed(() => page.value > 1);
   const canNext = computed(() => page.value < totalPages.value);
+  // 触底加载在总量很大时按页数封顶，后续让用户用搜索缩小范围。
+  const canLoadMore = computed(
+    () => append && page.value < Math.min(totalPages.value, maxPages),
+  );
   const allSelected = computed(
     () =>
       items.value.length > 0 &&
@@ -118,7 +124,7 @@ export function useTable(options = {}) {
       return load({ silent: true });
     }
 
-    const lastPage = page.value;
+    const lastPage = Math.min(page.value, maxPages);
     const seq = ++requestSeq;
     try {
       const collected = [];
@@ -151,10 +157,7 @@ export function useTable(options = {}) {
 
   // 触底追加下一页；仅追加模式可用
   async function loadMore() {
-    if (!append || loading.value) {
-      return;
-    }
-    if (page.value >= totalPages.value) {
+    if (!canLoadMore.value || loading.value) {
       return;
     }
 
@@ -216,6 +219,7 @@ export function useTable(options = {}) {
     pageSize: size,
     canPrev,
     canNext,
+    canLoadMore,
     // 状态
     loading,
     error,

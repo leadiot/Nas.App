@@ -19,6 +19,7 @@ import { usePageToast } from "@/composables/useToast";
 import { FILE_KIND } from "@/enums";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 import { formatShortTime } from "@/utils/format";
 import { openDocSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
@@ -51,7 +52,7 @@ const cards = computed(() => ticker.value.length ? ticker.value : DEFAULT_TICKER
 // 首页搜索不限制分类（原生搜索页默认全部）
 function openSearch() {
   openDocSearch(0);
-  goTo("search");
+  goTo(PAGE_KEYS.search);
 }
 
 function openQuick(entry) {

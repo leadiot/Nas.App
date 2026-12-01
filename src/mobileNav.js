@@ -10,32 +10,12 @@ import FoldersView from "@/views/mobile/local/FoldersView.vue";
 import MobileHomeView from "@/views/mobile/home/HomeView.vue";
 import AppNotesView from "@/views/mobile/app/notes/AppNotesView.vue";
 import AppGtdView from "@/views/mobile/app/gtd/AppGtdView.vue";
-import { VIEWER_KEYS } from "@/views/common/filePreview";
+import { APP_PAGE_KEYS, DOC_PAGE_KEYS, PAGE_KEYS, VIEWER_KEYS } from "@/pageKeys";
 import { findMenu } from "@/menu";
 
-// 六类文档页：不占底部导航，从首页快捷入口压栈进入（对齐原生 DocXxxActivity 独立页面）
-const DOC_KEYS = [
-  "docText",
-  "docImage",
-  "docAudio",
-  "docVideo",
-  "docOffice",
-  "docArchive",
-];
-
-// Nas.Android views/app 包对应页面：均从首页快捷入口/全部应用压栈进入，返回回首页。
-const APP_KEYS = [
-  "appList",
-  "contacts",
-  "sms",
-  "totp",
-  "calllog",
-  "music",
-  "musicDetail",
-  "photo",
-  "photoImages",
-  "game2048",
-];
+// 六类文档页与 app 包页面统一取自 pageKeys，避免多个文件各写一遍。
+const DOC_KEYS = DOC_PAGE_KEYS;
+const APP_KEYS = APP_PAGE_KEYS;
 
 /**
  * 移动端导航：底部固定 4 个入口，入口内页面用顶部分段切换。
@@ -57,58 +37,65 @@ const APP_KEYS = [
  */
 const SECTION_DEFS = [
   {
-    key: "home",
+    key: PAGE_KEYS.home,
     titleKey: "menu.home",
     icon: "nav-home",
-    pages: ["home"],
+    pages: [PAGE_KEYS.home],
     // 搜索页、六类文档页与文档内打开的查看器都作为首页二级页压栈，返回回到首页
-    extras: ["search", ...DOC_KEYS, ...VIEWER_KEYS, "notes", "gtd", ...APP_KEYS],
+    extras: [
+      PAGE_KEYS.search,
+      ...DOC_KEYS,
+      ...VIEWER_KEYS,
+      PAGE_KEYS.notes,
+      PAGE_KEYS.gtd,
+      ...APP_KEYS,
+    ],
   },
   {
-    key: "folders",
+    key: PAGE_KEYS.folders,
     titleKey: "mobile.nav.folders",
     icon: "nav-folders",
-    pages: ["folders"],
+    pages: [PAGE_KEYS.folders],
     // 同步文件点开后按类型压入独立查看器页，返回回到文件列表（对齐原生 Activity 返回栈）
-    extras: ["sync", "logs", ...VIEWER_KEYS],
+    extras: [PAGE_KEYS.sync, PAGE_KEYS.logs, ...VIEWER_KEYS],
   },
   {
-    key: "remote",
+    key: PAGE_KEYS.remote,
     titleKey: "mobile.nav.remote",
     icon: "nav-remote",
-    pages: ["remote"],
-    extras: ["devices", "public", "secret", "trash"],
+    pages: [PAGE_KEYS.remote],
+    extras: [PAGE_KEYS.devices, PAGE_KEYS.public, PAGE_KEYS.secret, PAGE_KEYS.trash],
   },
   {
-    key: "mine",
+    key: PAGE_KEYS.mine,
     titleKey: "mobile.nav.mine",
     icon: "nav-mine",
-    pages: ["mine"],
-    extras: ["notes", "gtd", "about", "bind"],
+    pages: [PAGE_KEYS.mine],
+    extras: [PAGE_KEYS.notes, PAGE_KEYS.gtd, PAGE_KEYS.about, PAGE_KEYS.bind],
   },
 ];
 
 // 部分页面桌面与移动端实现不同：键取自 menu.js，组件换成移动端页面
 const MOBILE_COMPONENTS = {
-  bind: MobileBindView,
-  home: MobileHomeView,
-  folders: FoldersView,
-  notes: AppNotesView,
-  gtd: AppGtdView,
-  devices: DeviceView,
-  public: PublicView,
-  secret: SecretView,
-  trash: TrashView,
-  sync: SyncView,
-  logs: LogsView,
+  [PAGE_KEYS.bind]: MobileBindView,
+  [PAGE_KEYS.home]: MobileHomeView,
+  [PAGE_KEYS.folders]: FoldersView,
+  [PAGE_KEYS.notes]: AppNotesView,
+  [PAGE_KEYS.gtd]: AppGtdView,
+  [PAGE_KEYS.devices]: DeviceView,
+  [PAGE_KEYS.public]: PublicView,
+  [PAGE_KEYS.secret]: SecretView,
+  [PAGE_KEYS.trash]: TrashView,
+  [PAGE_KEYS.sync]: SyncView,
+  [PAGE_KEYS.logs]: LogsView,
 };
 
 // 桌面 menu.sync 是「同步任务」列表，移动端改为浏览目录文件，标题单独覆盖。
 // 桌面菜单仍显示原标题，二级页顶栏与无障碍标签则用移动端标题。
 const MOBILE_TITLES = {
-  bind: "bind.title",
-  sync: "menu.syncFiles",
-  notes: "app.notes.title",
+  [PAGE_KEYS.bind]: "bind.title",
+  [PAGE_KEYS.sync]: "menu.syncFiles",
+  [PAGE_KEYS.notes]: "app.notes.title",
 };
 
 function resolvePage(key) {

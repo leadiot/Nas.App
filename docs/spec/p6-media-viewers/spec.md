@@ -2,7 +2,7 @@
 
 ## 目标
 
-将旧版 `Nas.Net/Image`、`Nas.Net/Audio`、`Nas.Net/Video` 的本地媒体浏览与播放能力迁移到 `Nas.Desktop`（Tauri 2 + Vue 3），媒体渲染优先使用 WebView 原生 HTML5 能力。
+将旧版 `Nas.Net/Image`、`Nas.Net/Audio`、`Nas.Net/Video` 的本地媒体浏览与播放能力迁移到 `Nas.App`（Tauri 2 + Vue 3），媒体渲染优先使用 WebView 原生 HTML5 能力。
 
 ## 范围
 

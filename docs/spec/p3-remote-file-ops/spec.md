@@ -127,8 +127,8 @@ remote_download(id: String, name: String, size: i64) -> AppResult<String>
 
 ## 5. 验收
 
-1. `cargo check` 在 `Nas.Desktop/src-tauri` 通过，无新增警告。
-2. `npm run build` 在 `Nas.Desktop` 通过。
+1. `cargo check` 在 `Nas.App/src-tauri` 通过，无新增警告。
+2. `npm run build` 在 `Nas.App` 通过。
 3. 真实服务端手工冒烟：
    - 公共空间分页正常加载（GET 生效），翻页与进入子目录正常。
    - 新建文件夹后当前页可见；重名时报服务端错误。

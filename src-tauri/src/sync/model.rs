@@ -7,9 +7,40 @@ pub const NONE_ID: i64 = 0;
 pub const DEFAULT_VER: i64 = 1;
 pub const DEFAULT_BATCH: usize = 20;
 pub const DEFAULT_CHUNK: u64 = 5 * 1024 * 1024;
-pub const MAX_RETRY: i32 = 3;
+/// 失败重试次数上限；配合指数退避，短暂断网不会在几秒内被判死。
+pub const MAX_RETRY: i32 = 8;
+/// 失败重试的基础退避（毫秒）：第 n 次为 base × 3^(n-1)，封顶 5 分钟。
+pub const RETRY_BACKOFF_BASE: i64 = 5_000;
+pub const RETRY_BACKOFF_MAX: i64 = 5 * 60 * 1000;
+/// 定时周期的数量上限，防止超大值相乘溢出后变成「每次调度都到期」。
+pub const MAX_FEQ_QTY: i32 = 366;
 /// RUNNING 日志的领取超时（毫秒），超过即视为上次执行被中断，可重新领取。
 pub const STALE_LOG_MILLIS: i64 = 10 * 60 * 1000;
+
+/// 指数退避 + 按日志 id 的固定抖动，避免同一批失败日志同时重试打爆服务端。
+pub fn retry_backoff_millis(retry: i32, id: i64) -> i64 {
+    let step = (retry.max(1) - 1).clamp(0, 10) as u32;
+    let base = RETRY_BACKOFF_BASE.saturating_mul(3i64.saturating_pow(step));
+    let jitter = id.abs() % 997;
+    base.min(RETRY_BACKOFF_MAX).saturating_add(jitter)
+}
+
+/// 是否为可重试的临时故障。
+///
+/// 默认可重试，只把明确的协议/内容级永久错误直接判死；令牌失效、权限、磁盘、
+/// 网络超时等都可能自行恢复，一律保留重试机会，避免误丢弃任务。
+pub fn is_transient_error(message: &str) -> bool {
+    const PERMANENT: [&str; 6] = [
+        "摘要校验失败",
+        "校验失败",
+        "参数错误",
+        "格式错误",
+        "不支持",
+        "越界",
+    ];
+    let text = message.to_lowercase();
+    !PERMANENT.iter().any(|key| text.contains(key))
+}
 
 /// 时间戳统一为毫秒：秒级时间戳自动乘以 1000。
 pub fn normalize_time(value: i64) -> i64 {
@@ -22,13 +53,36 @@ pub fn normalize_time(value: i64) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_time;
+    use super::{is_transient_error, normalize_time, retry_backoff_millis, RETRY_BACKOFF_MAX};
 
     #[test]
     fn normalizes_timestamps_to_millis() {
         assert_eq!(normalize_time(1_782_483_305_710), 1_782_483_305_710);
         assert_eq!(normalize_time(1_795_353_254), 1_795_353_254_000);
         assert_eq!(normalize_time(0), 0);
+    }
+
+    #[test]
+    fn retry_backoff_grows_exponentially_and_caps() {
+        let first = retry_backoff_millis(1, 0);
+        let second = retry_backoff_millis(2, 0);
+        let third = retry_backoff_millis(3, 0);
+        assert!(first >= 5_000 && first < 6_000);
+        assert!(second > first * 2);
+        assert!(third > second * 2);
+        assert!(retry_backoff_millis(100, 0) <= RETRY_BACKOFF_MAX + 997);
+        // 抖动按 id 分散，但不超过 1 秒
+        assert!(retry_backoff_millis(2, 7) - second < 1_000);
+    }
+
+    #[test]
+    fn classifies_only_permanent_errors_as_final() {
+        assert!(is_transient_error("网络错误: 连接超时"));
+        assert!(is_transient_error("未授权: 令牌已过期"));
+        assert!(is_transient_error("IO 错误: 权限不足"));
+        assert!(is_transient_error("接口错误: 503 Service Unavailable"));
+        assert!(!is_transient_error("分片下载摘要校验失败：hash 不匹配"));
+        assert!(!is_transient_error("接口错误: 参数错误"));
     }
 }
 

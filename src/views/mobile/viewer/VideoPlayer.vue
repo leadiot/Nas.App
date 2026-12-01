@@ -5,13 +5,22 @@
  * 另外补上原生缺失的屏幕常亮（Wake Lock），播放时保持屏幕点亮。
 -->
 <script setup>
-import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import AppIcon from "@/components/AppIcon.vue";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 import { previewRequest } from "@/views/common/filePreview";
 
 const pageEl = ref(null);
@@ -126,6 +135,11 @@ async function releaseWakeLock() {
     // 释放失败无需提示
   }
   wakeLock = null;
+}
+
+function stopPlayback() {
+  videoEl.value?.pause();
+  releaseWakeLock();
 }
 
 // —— 控件显隐 ——
@@ -289,8 +303,9 @@ function close() {
     exitFullscreen();
     return;
   }
+  stopPlayback();
   if (!goBack()) {
-    goTo("sync");
+    goTo(PAGE_KEYS.sync);
   }
 }
 
@@ -324,6 +339,23 @@ onActivated(() => {
   controlsVisible.value = true;
 });
 
+// KeepAlive 缓存的播放器切到后台时必须停播并释放常亮锁，否则返回后仍会在后台播放。
+onDeactivated(() => {
+  stopPlayback();
+  if (fullscreen.value) {
+    exitFullscreen();
+  }
+  if (tapTimer) {
+    clearTimeout(tapTimer);
+    tapTimer = null;
+  }
+  if (hideTimer) {
+    clearTimeout(hideTimer);
+    hideTimer = null;
+  }
+  clearHold();
+});
+
 onMounted(() => {
   window.addEventListener("keydown", onKeydown);
   document.addEventListener("fullscreenchange", onFullscreenChange);
@@ -332,6 +364,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
   document.removeEventListener("fullscreenchange", onFullscreenChange);
+  stopPlayback();
   if (tapTimer) {
     clearTimeout(tapTimer);
   }
@@ -340,7 +373,6 @@ onBeforeUnmount(() => {
   }
   clearHold();
   delete document.body.dataset.viewerFullscreen;
-  releaseWakeLock();
 });
 </script>
 
@@ -356,7 +388,7 @@ onBeforeUnmount(() => {
       @timeupdate="onTimeUpdate"
       @play="playing = true; requestWakeLock(); showControls()"
       @pause="playing = false; releaseWakeLock(); showControls()"
-      @ended="playing = false; controlsVisible = true"
+      @ended="playing = false; controlsVisible = true; releaseWakeLock()"
       @error="showToast($t('videoPlayer.error'))"
       @touchstart="onTouchStart"
       @touchmove="onTouchMove"

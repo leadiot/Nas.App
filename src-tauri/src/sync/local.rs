@@ -176,6 +176,13 @@ fn modified(metadata: &std::fs::Metadata) -> i64 {
         .unwrap_or(0)
 }
 
+/// 删除比例熔断：至少 10 条记录被判删，且占有效记录数的一半以上才触发。
+///
+/// 小目录整体删除（例如只有 3 个文件）不应被拦；大目录被误判清空才需要保护。
+fn excessive_deletes(deleted: u64, total: u64) -> bool {
+    deleted >= 10 && total >= 10 && deleted.saturating_mul(2) >= total
+}
+
 /// 本地全量扫描：以 nas_res_file 为基线，标记新增/修改/删除，并生成上传日志。
 pub async fn full_scan(
     conn: &DatabaseConnection,
@@ -343,11 +350,26 @@ pub async fn full_scan(
         tokio::task::yield_now().await;
     }
 
-    db::todo_to_delete(conn, folder.id).await?;
+    let deleted = db::todo_to_delete(conn, folder.id).await?;
+    let total = db::count_res_by_folder(conn, folder.id).await?;
+    // 删除比例熔断：目录被临时卸载、权限异常或过滤规则改错时，read_dir 可能
+    // 成功返回空列表，导致大量历史记录被判为「本地已删除」并上传到云端。
+    // 过半记录被判删且达到一定规模时，本轮不上传任何删除操作，宁可漏删不可误删。
+    let too_many_deletes = excessive_deletes(deleted, total);
+    if too_many_deletes {
+        logger::error(
+            "扫描",
+            format!(
+                "目录「{}」本轮 {}/{} 条记录被判为删除，超过半数，已中止删除同步；请检查目录挂载与过滤规则",
+                folder.name, deleted, total
+            ),
+        );
+        db::reset_scan_state(conn, folder.id, scan::DELETE, scan::NORMAL).await?;
+    }
     enqueue_scanned(conn, folder, &root, scan::CREATE, opt::CREATE).await?;
     enqueue_scanned(conn, folder, &root, scan::CHANGE, opt::CHANGE).await?;
 
-    if allows_upload(folder.sync) && folder.inc != boolean::YES {
+    if allows_upload(folder.sync) && folder.inc != boolean::YES && !too_many_deletes {
         enqueue_scanned(conn, folder, &root, scan::DELETE, opt::DELETE).await?;
     } else {
         for model in db::list_res_by_scan(conn, folder.id, scan::DELETE).await? {
@@ -1046,6 +1068,20 @@ mod tests {
             .map(|(path, _)| path.as_str())
             .collect();
         assert_eq!(paths, vec!["nas:/a", "nas:/a/b.txt"]);
+    }
+
+    #[test]
+    fn guards_against_mass_deletion_but_allows_small_folders() {
+        // 小目录整体删除不拦截
+        assert!(!excessive_deletes(3, 3));
+        assert!(!excessive_deletes(9, 20));
+        // 大目录过半被判删时熔断
+        assert!(excessive_deletes(10, 20));
+        assert!(excessive_deletes(80, 100));
+        // 正常少量删除不拦截
+        assert!(!excessive_deletes(2, 100));
+        // 无记录时不触发
+        assert!(!excessive_deletes(0, 0));
     }
 }
 

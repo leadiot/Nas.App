@@ -11,6 +11,7 @@ import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 import { previewRequest } from "@/views/common/filePreview";
 
 const PLAY_MODES = [
@@ -287,7 +288,7 @@ function removeAt(at) {
 
 function close() {
   if (!goBack()) {
-    goTo("sync");
+    goTo(PAGE_KEYS.sync);
   }
 }
 

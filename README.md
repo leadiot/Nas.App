@@ -91,7 +91,7 @@ npm run build:release          # Windows（src-tauri/tauri.release.conf.json，N
 npm run build:release:linux    # Linux（deb + AppImage，需在有 WebKitGTK 的机器上执行）
 ```
 
-推送 `vX.Y.Z` 标签会触发 `.github/workflows/release.yml`：Windows 与 Linux 并行打包（Tauri 不能交叉编译，一个平台一台机器），`scripts/gen-latest-json.mjs` 汇总产物与 `.sig` 生成 `latest.json`，并把安装包挂到 GitHub Release。
+向 `master` 提 PR 会触发 `.github/workflows/release.yml` 的前端构建与 Rust 单元测试（不打包、不发布）；推送 `vX.Y.Z` 标签会额外并行打包 Windows 与 Linux（Tauri 不能交叉编译，一个平台一台机器），`scripts/gen-latest-json.mjs` 汇总产物与 `.sig` 生成 `latest.json`，并把安装包挂到 GitHub Release。
 
 需要在仓库 Secrets 中配置 `TAURI_SIGNING_PRIVATE_KEY` 与 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`（minisign 私钥，全平台共用一把，公钥写在 `tauri.conf.json`）。tag 的版本号必须与 `src-tauri/tauri.conf.json` 的 `version` 一致。
 
@@ -110,18 +110,26 @@ Nas.Net.exe --app-data D:\nas-b
 
 ```
 src/                    Vue 3 前端
-  api/index.js          Tauri invoke 封装（前端调用后端的唯一入口）
-  views/                remote/ local/ viewer/ addons/ 及设置、绑定等页面
-  components/           PageShell、DataTable、ColumnSettings、MediaView
-  composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport
-  i18n/                 极简 i18n，zh-CN / zh-TW / en 三份扁平文案
+  api/                  按业务拆分的 Tauri invoke 封装（index.js 统一导出）
+  views/desktop/        桌面多标签页：home/ local/ remote/ viewer/ settings/ about/ login/
+  views/mobile/         移动端：home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/
+  views/common/         filePreview、appDetail、quickEntries 等跨端共享状态与入口
+  components/           PageShell、DataTable、ColumnSettings、MediaView、ToastHost
+  composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast
+  layouts/              MainLayout（桌面）、MobileLayout（移动端）
+  i18n/messages/        按命名空间拆分的 zh-CN / zh-TW / en 三语扁平文案
+  menu.js               桌面菜单与移动端专属页注册表
+  pageKeys.js           所有页面 key 的单一来源
+  navigate.js/mobileNav.js  桌面页签与移动端返回栈导航
   styles/main.css       主题变量、全局控件与列表页骨架样式
 src-tauri/src/          Rust 后端
-  commands.rs           全部 #[tauri::command]
-  api.rs                Nas.Net HTTP 协议（信封、Token、各接口）
-  db.rs                 SeaORM 实体、表结构、版本迁移
+  commands/             按业务拆分的 #[tauri::command]
+  api/                  按业务拆分的 Nas.Net HTTP 协议（信封、Token、各接口）
+  db/                   SeaORM 实体、表结构、版本迁移
   sync/                 同步引擎：调度、监听、上/下行、分片、路径、过滤、日志
+  plugins/              Android 媒体与存储桥接
   startup.rs            数据目录解析与单实例锁
+  state.rs/config.rs/session.rs/local_fs.rs/logger.rs/error.rs  基础设施
 docs/spec/              各阶段需求与任务文档（p3 远端文件操作 … p9 GTD 同步）
 scripts/                发布与 Android 构建辅助脚本
 ```
@@ -132,7 +140,7 @@ scripts/                发布与 Android 构建辅助脚本
 - 本仓库镜像：GitHub `leadiot/Nas.App`、Gitee `leadiot/nas.app`、GitCode `LeadIOT/Nas.App`
 - 在线帮助：http://www.c-nas.net/help.html
 - 更新源：http://www.c-nas.net/updates/latest.json
-- 演示账户：`demo.c-nas.net` / 设备码 `T10000000010` / 口令 `l8mm0pjmnctft7u2`
+- 演示账户：`http://demo.c-nas.net` / 设备码 `T10000000010` / 口令 `l8mm0pjmnctft7u2`
 - 反馈交流：QQ 群 423358584
 
 ## 参与开发
@@ -141,4 +149,4 @@ scripts/                发布与 Android 构建辅助脚本
 
 ## 许可
 
-仓库暂未包含 LICENSE 文件，许可条款待补充。
+本项目采用 LGPL-3.0 许可，详见仓库根目录的 [LICENSE](LICENSE)。

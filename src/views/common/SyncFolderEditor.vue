@@ -743,7 +743,8 @@ function chooseRemotePath() {
                 v-model.number="form.feqQty"
                 class="input size-input"
                 type="number"
-                min="0"
+                min="1"
+                max="366"
                 :disabled="form.feq !== FREQUENCY.INTERVAL && form.feq !== FREQUENCY.AT"
               />
               <select

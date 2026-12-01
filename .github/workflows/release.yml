@@ -1,13 +1,16 @@
 name: 发布
 
 on:
+  pull_request:
+    branches:
+      - master
   push:
     tags:
       - "v*"
   workflow_dispatch:
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -42,6 +45,9 @@ jobs:
 
       - run: npm ci
 
+      - name: 前端构建
+        run: npm run build
+
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: swatinem/rust-cache@v2
@@ -61,12 +67,14 @@ jobs:
         run: cargo test --lib
 
       - name: 打包
+        if: github.event_name != 'pull_request'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri -- build --config ${{ matrix.config }}
 
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: bundle-${{ matrix.id }}
           path: src-tauri/target/release/bundle/**
@@ -75,6 +83,7 @@ jobs:
   publish:
     name: 合并 latest.json
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write

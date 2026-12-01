@@ -8,18 +8,18 @@
 
 ### [x] 任务 1：`gtd_task` 实体与建表
 
-- 文件：`Nas.Desktop/src-tauri/src/db.rs`
+- 文件：`Nas.App/src-tauri/src/db.rs`
 - 新增 `gtd_task` 实体，字段见 `spec.md`；在 `setup_schema` 中建表，旧表已存在时不 DROP。
 
 ### [x] 任务 2：GTD DB 层
 
-- 文件：`Nas.Desktop/src-tauri/src/db.rs`
+- 文件：`Nas.App/src-tauri/src/db.rs`
 - 实现 `list_gtd_tasks`、`save_gtd_task`、`delete_gtd_tasks`、`toggle_gtd_status`。
 - 排序 `priority DESC, due_date ASC`；筛选仅取有效记录。
 
 ### [x] 任务 3：GTD 命令与注册
 
-- 文件：`Nas.Desktop/src-tauri/src/commands.rs`、`lib.rs`
+- 文件：`Nas.App/src-tauri/src/commands.rs`、`lib.rs`
 - 新增 `gtd_task_list`、`gtd_task_save`、`gtd_task_delete`、`gtd_task_toggle` 并注册。
 - 返回结构使用 camelCase，id 以字符串返回。
 
@@ -27,12 +27,12 @@
 
 ### [x] 任务 4：待办页面
 
-- 文件：`Nas.Desktop/src/views/GtdView.vue`
+- 文件：`Nas.App/src/views/GtdView.vue`
 - 状态筛选、任务列表、新增/编辑对话框、删除、状态切换、过期高亮。
 
 ### [x] 任务 5：菜单与 API
 
-- 文件：`Nas.Desktop/src/menu.js`、`src/api/index.js`
+- 文件：`Nas.App/src/menu.js`、`src/api/index.js`
 - 「工具」分组增加「待办」，新增接口封装。
 
 ## [x] 任务 6：构建验证

@@ -2,7 +2,7 @@
 
 ## 目标
 
-将旧版 `Nas.Net/Notes` 与 `Nas.Net/Textpad` 的能力迁移到 `Nas.Desktop`（Tauri 2 + Rust + Vue 3）：
+将旧版 `Nas.Net/Notes` 与 `Nas.Net/Textpad` 的能力迁移到 `Nas.App`（Tauri 2 + Rust + Vue 3）：
 
 - 笔记：本地 SQLite 持久化，列表 + 编辑器，支持搜索、新建、删除、自动保存、字数统计。
 - 文本编辑器：打开本机文本文件、编辑、保存/另存为，带大小限制。

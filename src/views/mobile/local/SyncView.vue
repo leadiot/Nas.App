@@ -14,6 +14,7 @@ import { showToast, usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack, setMobileTitle } from "@/mobileNav";
 import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 import { formatShortTime, formatSize, formatTime } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
 import { activeFolder } from "@/views/common/folderFiles";
@@ -173,7 +174,7 @@ function goUp() {
   }
 
   if (!goBack()) {
-    goTo("folders");
+    goTo(PAGE_KEYS.folders);
   }
 }
 

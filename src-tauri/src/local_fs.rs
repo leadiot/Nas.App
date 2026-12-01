@@ -1,7 +1,8 @@
 use crate::error::{AppError, AppResult};
 use serde::Serialize;
+use std::ffi::OsString;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 /// 本地文件或目录。
@@ -40,6 +41,80 @@ pub fn home() -> String {
 
 /// 文本编辑器允许读取的最大文件大小。
 const MAX_TEXT_SIZE: u64 = 5 * 1024 * 1024;
+
+/// 本地文件命令的统一路径校验。
+///
+/// 前端只负责选择路径，Rust 侧拒绝相对路径、`..` 回溯、NUL 以及解析后落在
+/// 可见存储根之外的路径；符号链接也按最终目标判断，不能借链接越界读写。
+/// `must_exist` 为真时目标必须已经存在（读取/删除），为假时允许写入新文件。
+pub fn checked_path(raw: &str, must_exist: bool) -> AppResult<PathBuf> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') {
+        return Err(AppError::Api("文件路径无效".to_string()));
+    }
+
+    let target = Path::new(trimmed);
+    if !target.is_absolute() {
+        return Err(AppError::Api("文件路径必须为绝对路径".to_string()));
+    }
+    if target.components().any(|part| {
+        matches!(part, Component::CurDir | Component::ParentDir)
+            || matches!(part, Component::Normal(name) if name.to_string_lossy().contains('\0'))
+    }) {
+        return Err(AppError::Api("文件路径不允许包含相对跳转".to_string()));
+    }
+
+    let resolved = if must_exist || fs::symlink_metadata(target).is_ok() {
+        fs::canonicalize(target)
+            .map_err(|e| AppError::Io(format!("{}: {e}", target.display())))?
+    } else {
+        let (ancestor, tail) = nearest_existing_ancestor(target)?;
+        let base = fs::canonicalize(&ancestor)
+            .map_err(|e| AppError::Io(format!("{}: {e}", ancestor.display())))?;
+        tail.into_iter().fold(base, |path, name| path.join(name))
+    };
+
+    let inside_root = roots().iter().any(|root| {
+        fs::canonicalize(root)
+            .map(|root| resolved.starts_with(root))
+            .unwrap_or(false)
+    });
+    if !inside_root {
+        return Err(AppError::Api("文件路径超出允许的本机目录".to_string()));
+    }
+
+    Ok(resolved)
+}
+
+/// 找到最接近目标且已经存在的祖先，返回其路径与需要补回的尾部名称。
+fn nearest_existing_ancestor(path: &Path) -> AppResult<(PathBuf, Vec<OsString>)> {
+    let mut current = path;
+    let mut tail = Vec::new();
+    loop {
+        if let Ok(metadata) = fs::symlink_metadata(current) {
+            // 损坏的符号链接：不能借它把新文件写到链接目标之外。
+            if metadata.file_type().is_symlink() && fs::canonicalize(current).is_err() {
+                return Err(AppError::Io(format!(
+                    "{}: 符号链接目标无效",
+                    current.display()
+                )));
+            }
+            tail.reverse();
+            return Ok((current.to_path_buf(), tail));
+        }
+
+        let name = current
+            .file_name()
+            .ok_or_else(|| AppError::Api("文件路径无效".to_string()))?;
+        tail.push(name.to_os_string());
+        current = current
+            .parent()
+            .ok_or_else(|| AppError::Api("文件路径无效".to_string()))?;
+        if current.as_os_str().is_empty() {
+            return Err(AppError::Api("文件路径无效".to_string()));
+        }
+    }
+}
 
 /// 文本文件内容。
 #[derive(Debug, Serialize)]
@@ -249,4 +324,27 @@ pub fn list(path: &str) -> AppResult<LocalList> {
             .unwrap_or_default(),
         entries,
     })
+}
+
+#[cfg(test)]
+mod command_path_tests {
+    use super::checked_path;
+
+    #[test]
+    fn rejects_relative_and_traversal_paths() {
+        assert!(checked_path("notes.txt", false).is_err());
+        assert!(checked_path("C:/Users/../Windows/System32", true).is_err());
+        assert!(checked_path("", false).is_err());
+    }
+
+    #[test]
+    fn accepts_absolute_path_under_visible_root() {
+        let file = std::env::temp_dir().join("nas_app_checked_path_test.txt");
+        std::fs::write(&file, b"ok").expect("写临时文件失败");
+        let raw = file.to_string_lossy().to_string();
+        let checked = checked_path(&raw, true).expect("绝对路径应通过校验");
+        assert!(checked.ends_with("nas_app_checked_path_test.txt"));
+        assert!(checked.is_file());
+        std::fs::remove_file(checked).expect("清理临时文件失败");
+    }
 }

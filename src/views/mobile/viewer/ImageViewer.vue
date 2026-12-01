@@ -13,6 +13,7 @@ import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 import { errorText } from "@/utils/format";
 import { previewFile, removePreviewEntry, setPreviewIndex } from "@/views/common/filePreview";
 
@@ -228,7 +229,7 @@ function close() {
     return;
   }
   if (!goBack()) {
-    goTo("sync");
+    goTo(PAGE_KEYS.sync);
   }
 }
 

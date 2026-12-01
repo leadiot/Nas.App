@@ -61,8 +61,8 @@ async function check() {
 
     <div class="quick">
       <span class="quick-label">{{ $t("home.quick") }}</span>
-      <button type="button" class="btn" @click="goTo('local')">
-        {{ $t("menu.local") }}
+      <button type="button" class="btn" @click="goTo('folders')">
+        {{ $t("menu.folders") }}
       </button>
       <button type="button" class="btn" @click="goTo('devices')">
         {{ $t("menu.devices") }}

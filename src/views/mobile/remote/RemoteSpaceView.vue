@@ -30,7 +30,7 @@ const {
   crumbs,
   canGoUp,
   items,
-  canNext,
+  canLoadMore,
   loading,
   error,
   selectedIds,
@@ -66,7 +66,7 @@ usePageToast({ error, notice });
 
 const active = ref(false);
 const root = ref(null);
-const sentinel = useLoadMore(loadMore, () => !loading.value && canNext.value);
+const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
 
 function scrollToTop() {
   root.value?.scrollIntoView({ block: "start" });
@@ -458,7 +458,7 @@ function onRowClick(row) {
 
     <div ref="sentinel" class="mr-more">
       <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
-      <span v-else-if="items.length && !canNext">{{ $t("common.noMore") }}</span>
+      <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
     </div>
 
     <div v-if="canGoUp" class="mr-up">
@@ -644,6 +644,9 @@ function onRowClick(row) {
   position: relative;
   overflow: hidden;
   background: var(--row-bg);
+  /* 长列表由浏览器跳过屏幕外行的布局与绘制，配合 useTable 的页数上限使用 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
 }
 
 .mr-swipe {

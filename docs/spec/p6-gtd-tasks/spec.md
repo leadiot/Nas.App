@@ -2,7 +2,7 @@
 
 ## 目标
 
-将旧版 `Nas.Net/Gtd` 的能力迁移到 `Nas.Desktop`（Tauri 2 + Rust + Vue 3）：
+将旧版 `Nas.Net/Gtd` 的能力迁移到 `Nas.App`（Tauri 2 + Rust + Vue 3）：
 
 - 待办任务的新增、编辑、删除、状态切换。
 - 按状态筛选；按优先级倒序、截止日期正序排列。

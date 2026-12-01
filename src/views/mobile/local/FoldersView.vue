@@ -20,6 +20,7 @@ import {
 } from "@/api";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 import { usePageToast, showToast } from "@/composables/useToast";
 import { BOOLEAN, CONFLICT, DELETE_STRATEGY, FREQUENCY, REMOTE_NODE, SYNC_MODE, WATCH } from "@/enums";
 import { errorText } from "@/utils/format";
@@ -188,12 +189,12 @@ async function restoreFolders() {
 
 function openFolderLogs(row) {
   filterLogsByFolder(row);
-  goTo("logs");
+  goTo(PAGE_KEYS.logs);
 }
 
 function openFolderSync(row) {
   openFolderFiles(row);
-  goTo("sync");
+  goTo(PAGE_KEYS.sync);
 }
 
 async function openCreate() {

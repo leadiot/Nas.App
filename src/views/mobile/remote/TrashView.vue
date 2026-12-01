@@ -14,7 +14,7 @@ import { errorText } from "@/utils/format";
 
 const {
   items,
-  canNext,
+  canLoadMore,
   loading,
   error,
   selectedIds,
@@ -38,7 +38,7 @@ const busy = ref(false);
 const confirmOpen = ref(false);
 const active = ref(false);
 const root = ref(null);
-const sentinel = useLoadMore(loadMore, () => !loading.value && canNext.value);
+const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
 
 function scrollToTop() {
   root.value?.scrollIntoView({ block: "start" });
@@ -204,7 +204,7 @@ async function confirmClear() {
 
     <div ref="sentinel" class="mt-more">
       <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
-      <span v-else-if="items.length && !canNext">{{ $t("common.noMore") }}</span>
+      <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
     </div>
 
     <div class="mt-actions">
@@ -310,6 +310,9 @@ async function confirmClear() {
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
   background: var(--row-bg);
+  /* 长列表由浏览器跳过屏幕外行的布局与绘制，配合 useTable 的页数上限使用 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
 }
 
 .mt-row:last-child {

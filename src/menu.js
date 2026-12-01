@@ -40,46 +40,47 @@ import AppMusicDetailView from "@/views/mobile/app/music/AppMusicDetailView.vue"
 import AppPhotoAlbumsView from "@/views/mobile/app/photo/AppPhotoAlbumsView.vue";
 import AppPhotoImagesView from "@/views/mobile/app/photo/AppPhotoImagesView.vue";
 import App2048View from "@/views/mobile/app/game2048/App2048View.vue";
+import { PAGE_KEYS } from "@/pageKeys";
 
 export const menuGroups = [
   {
     titleKey: "",
-    items: [{ key: "home", titleKey: "menu.home", component: HomeView, closable: false }],
+    items: [{ key: PAGE_KEYS.home, titleKey: "menu.home", component: HomeView, closable: false }],
   },
   {
     titleKey: "menu.group.sync",
     items: [
-      { key: "folders", titleKey: "menu.folders", component: FoldersView },
-      { key: "sync", titleKey: "menu.sync", component: SyncView },
-      { key: "logs", titleKey: "menu.logs", component: LogsView },
+      { key: PAGE_KEYS.folders, titleKey: "menu.folders", component: FoldersView },
+      { key: PAGE_KEYS.sync, titleKey: "menu.sync", component: SyncView },
+      { key: PAGE_KEYS.logs, titleKey: "menu.logs", component: LogsView },
     ],
   },
   {
     titleKey: "menu.group.remote",
     items: [
-      { key: "devices", titleKey: "menu.devices", component: DeviceDesktopView },
-      { key: "public", titleKey: "menu.public", component: PublicDesktopView },
-      { key: "secret", titleKey: "menu.secret", component: SecretDesktopView },
-      { key: "trash", titleKey: "menu.trash", component: TrashDesktopView },
+      { key: PAGE_KEYS.devices, titleKey: "menu.devices", component: DeviceDesktopView },
+      { key: PAGE_KEYS.public, titleKey: "menu.public", component: PublicDesktopView },
+      { key: PAGE_KEYS.secret, titleKey: "menu.secret", component: SecretDesktopView },
+      { key: PAGE_KEYS.trash, titleKey: "menu.trash", component: TrashDesktopView },
     ],
   },
   {
     titleKey: "menu.group.tools",
     items: [
-      { key: "notes", titleKey: "menu.notes", component: NotesView },
-      { key: "gtd", titleKey: "menu.gtd", component: GtdView },
-      // { key: "textpad", titleKey: "menu.textpad", component: TextpadView },
-      // { key: "textviewer", titleKey: "menu.textviewer", component: TextViewerView },
-      // { key: "image", titleKey: "menu.image", component: ImagePlayerView },
-      // { key: "audio", titleKey: "menu.audio", component: AudioPlayerView },
-      // { key: "video", titleKey: "menu.video", component: VideoPlayerView },
+      { key: PAGE_KEYS.notes, titleKey: "menu.notes", component: NotesView },
+      { key: PAGE_KEYS.gtd, titleKey: "menu.gtd", component: GtdView },
+      // { key: PAGE_KEYS.textpad, titleKey: "menu.textpad", component: TextpadView },
+      // { key: PAGE_KEYS.textviewer, titleKey: "menu.textviewer", component: TextViewerView },
+      // { key: PAGE_KEYS.image, titleKey: "menu.image", component: ImagePlayerView },
+      // { key: PAGE_KEYS.audio, titleKey: "menu.audio", component: AudioPlayerView },
+      // { key: PAGE_KEYS.video, titleKey: "menu.video", component: VideoPlayerView },
     ],
   },
   {
     titleKey: "menu.group.system",
     items: [
-      { key: "settings", titleKey: "menu.settings", component: SettingsView },
-      { key: "about", titleKey: "menu.about", component: AboutView },
+      { key: PAGE_KEYS.settings, titleKey: "menu.settings", component: SettingsView },
+      { key: PAGE_KEYS.about, titleKey: "menu.about", component: AboutView },
     ],
   },
 ];
@@ -89,34 +90,34 @@ export const defaultMenu = menuGroups[0].items[0];
 // 移动端专属页面（远端文件入口、我的），不进桌面侧边菜单
 export const mobileMenuItems = [
   // 绑定页：未绑定时可从「我的」进入；原生 BindActivity 是启动页
-  { key: "bind", titleKey: "bind.title", closable: false },
+  { key: PAGE_KEYS.bind, titleKey: "bind.title", closable: false },
   // 首页搜索栏压栈打开的独立搜索页，不进底部导航
-  { key: "search", titleKey: "search.title", component: SearchView },
-  { key: "remote", titleKey: "mobile.nav.remote", component: RemoteView },
-  { key: "mine", titleKey: "mine.title", component: ProfilesView },
+  { key: PAGE_KEYS.search, titleKey: "search.title", component: SearchView },
+  { key: PAGE_KEYS.remote, titleKey: "mobile.nav.remote", component: RemoteView },
+  { key: PAGE_KEYS.mine, titleKey: "mine.title", component: ProfilesView },
   // 同步文件点开后的四类独立查看器，仅作为二级页压栈，不进底部导航
-  { key: "imageViewer", titleKey: "menu.filePreview", component: ImageViewer },
-  { key: "textViewer", titleKey: "menu.filePreview", component: TextViewer },
-  { key: "audioPlayer", titleKey: "menu.filePreview", component: AudioPlayer },
-  { key: "videoPlayer", titleKey: "menu.filePreview", component: VideoPlayer },
+  { key: PAGE_KEYS.imageViewer, titleKey: "menu.filePreview", component: ImageViewer },
+  { key: PAGE_KEYS.textViewer, titleKey: "menu.filePreview", component: TextViewer },
+  { key: PAGE_KEYS.audioPlayer, titleKey: "menu.filePreview", component: AudioPlayer },
+  { key: PAGE_KEYS.videoPlayer, titleKey: "menu.filePreview", component: VideoPlayer },
   // 文档库六类：对应 Nas.Android views/doc 下的六个 Activity，仅移动端使用
-  { key: "docText", titleKey: "doc.text", component: DocText },
-  { key: "docImage", titleKey: "doc.image", component: DocImage },
-  { key: "docAudio", titleKey: "doc.audio", component: DocAudio },
-  { key: "docVideo", titleKey: "doc.video", component: DocVideo },
-  { key: "docOffice", titleKey: "doc.office", component: DocOffice },
-  { key: "docArchive", titleKey: "doc.archive", component: DocArchive },
+  { key: PAGE_KEYS.docText, titleKey: "doc.text", component: DocText },
+  { key: PAGE_KEYS.docImage, titleKey: "doc.image", component: DocImage },
+  { key: PAGE_KEYS.docAudio, titleKey: "doc.audio", component: DocAudio },
+  { key: PAGE_KEYS.docVideo, titleKey: "doc.video", component: DocVideo },
+  { key: PAGE_KEYS.docOffice, titleKey: "doc.office", component: DocOffice },
+  { key: PAGE_KEYS.docArchive, titleKey: "doc.archive", component: DocArchive },
   // views/app 包迁移：全部应用入口及原生 app 子包对应的移动端页面
-  { key: "appList", titleKey: "app.list", component: AppListView },
-  { key: "contacts", titleKey: "quick.contacts", component: AppContactsView },
-  { key: "sms", titleKey: "quick.sms", component: AppSmsView },
-  { key: "totp", titleKey: "quick.totp", component: AppTotpView },
-  { key: "calllog", titleKey: "app.calllog", component: AppCallLogView },
-  { key: "music", titleKey: "quick.music", component: AppMusicHeaderView },
-  { key: "musicDetail", titleKey: "app.music.songs", component: AppMusicDetailView },
-  { key: "photo", titleKey: "app.photo", component: AppPhotoAlbumsView },
-  { key: "photoImages", titleKey: "app.photo.images", component: AppPhotoImagesView },
-  { key: "game2048", titleKey: "app.game2048", component: App2048View },
+  { key: PAGE_KEYS.appList, titleKey: "app.list", component: AppListView },
+  { key: PAGE_KEYS.contacts, titleKey: "quick.contacts", component: AppContactsView },
+  { key: PAGE_KEYS.sms, titleKey: "quick.sms", component: AppSmsView },
+  { key: PAGE_KEYS.totp, titleKey: "quick.totp", component: AppTotpView },
+  { key: PAGE_KEYS.calllog, titleKey: "app.calllog", component: AppCallLogView },
+  { key: PAGE_KEYS.music, titleKey: "quick.music", component: AppMusicHeaderView },
+  { key: PAGE_KEYS.musicDetail, titleKey: "app.music.songs", component: AppMusicDetailView },
+  { key: PAGE_KEYS.photo, titleKey: "app.photo", component: AppPhotoAlbumsView },
+  { key: PAGE_KEYS.photoImages, titleKey: "app.photo.images", component: AppPhotoImagesView },
+  { key: PAGE_KEYS.game2048, titleKey: "app.game2048", component: App2048View },
 ];
 
 export function findMenu(key) {

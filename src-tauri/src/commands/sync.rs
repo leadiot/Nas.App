@@ -3,7 +3,8 @@ use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
 use crate::state::AppState;
 use crate::sync::model::{
-    boolean, direction, dss, handle, kind, opt, remote_node, result, row_status, sync_mode,
+    boolean, direction, dss, feq, feq_uom, handle, kind, opt, remote_node, result, row_status,
+    sync_mode, MAX_FEQ_QTY,
 };
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -53,6 +54,37 @@ fn encode_json_list<T: Serialize>(items: &[T]) -> Option<String> {
         None
     } else {
         serde_json::to_string(items).ok()
+    }
+}
+
+/// 去掉目录结尾的分隔符，但保留盘符根 `D:\` 与 Unix 根 `/`。
+fn normalize_local_path(raw: &str) -> String {
+    let path = raw.trim();
+    let trimmed = path.trim_end_matches(['\\', '/']);
+    if trimmed.is_empty() {
+        return if path.starts_with('/') {
+            "/".to_string()
+        } else {
+            path.to_string()
+        };
+    }
+    if cfg!(windows)
+        && trimmed.len() == 2
+        && trimmed.as_bytes()[0].is_ascii_alphabetic()
+        && trimmed.as_bytes()[1] == b':'
+    {
+        return format!("{trimmed}\\");
+    }
+    trimmed.to_string()
+}
+
+/// 目录包含关系比较用的统一键，避免 `D:\` 被截成 `D:` 后误判。
+fn local_path_key(path: &str) -> String {
+    let normalized = normalize_local_path(path).to_lowercase();
+    if normalized.ends_with('\\') || normalized.ends_with('/') {
+        normalized
+    } else {
+        format!("{normalized}{}", std::path::MAIN_SEPARATOR)
     }
 }
 
@@ -293,11 +325,7 @@ pub async fn sync_folder_save(
 ) -> AppResult<String> {
     let info = require_terminal(state.inner())?;
 
-    let local_path = input
-        .local_path
-        .trim()
-        .trim_end_matches('\\')
-        .to_string();
+    let local_path = normalize_local_path(&input.local_path);
     if local_path.is_empty() {
         return Err(AppError::Api("请选择本地目录".to_string()));
     }
@@ -315,6 +343,22 @@ pub async fn sync_folder_save(
     }
     if media_source && input.sync != sync_mode::UPLOAD {
         return Err(AppError::Api("相册备份仅支持上传方向".to_string()));
+    }
+    if !matches!(
+        input.feq,
+        feq::REALTIME | feq::INTERVAL | feq::AT | feq::MANUAL
+    ) {
+        return Err(AppError::Api("不支持的周期类型".to_string()));
+    }
+    if matches!(input.feq, feq::INTERVAL | feq::AT) {
+        if input.feq_qty < 1 || input.feq_qty > MAX_FEQ_QTY {
+            return Err(AppError::Api(format!(
+                "周期数量需在 1 到 {MAX_FEQ_QTY} 之间"
+            )));
+        }
+        if !(feq_uom::SECOND..=feq_uom::YEAR).contains(&input.feq_uom) {
+            return Err(AppError::Api("请选择周期单位".to_string()));
+        }
     }
     if !(boolean::NO..=boolean::YES).contains(&input.inc) {
         return Err(AppError::Api("请选择同步策略".to_string()));
@@ -341,12 +385,12 @@ pub async fn sync_folder_save(
     let rows = crate::db::list_sync_folders(&state.db, info.terminal_id).await?;
 
     // 本地目录不能相互包含，避免同一批文件被重复同步。
-    let current = format!("{}\\", local_path.to_lowercase().trim_end_matches('\\'));
+    let current = local_path_key(&local_path);
     for row in &rows {
         if Some(row.id) == id {
             continue;
         }
-        let other = format!("{}\\", row.local_path.to_lowercase().trim_end_matches('\\'));
+        let other = local_path_key(&row.local_path);
         if current.starts_with(&other) || other.starts_with(&current) {
             return Err(AppError::Api("已存在相同的本地路径".to_string()));
         }
@@ -418,7 +462,7 @@ pub async fn sync_folder_save(
         "css": input.css,
         "dss": input.dss,
         "feq_type": input.feq,
-        "feq_qty": input.feq_qty.max(0),
+        "feq_qty": input.feq_qty.clamp(0, MAX_FEQ_QTY),
         "feqUnit": input.feq_uom,
         "include_all": include_all,
         "include_cats": include_cats,
@@ -469,7 +513,7 @@ pub async fn sync_folder_save(
             css: input.css,
             dss: input.dss,
             feq: input.feq,
-            feq_qty: input.feq_qty.max(0),
+            feq_qty: input.feq_qty.clamp(0, MAX_FEQ_QTY),
             feq_uom: input.feq_uom,
             auto_clean: normalize_bool(input.auto_clean),
             keep_days: input.keep_days.clamp(0, 365),
@@ -934,4 +978,30 @@ pub async fn sync_scan(
     folder_id: String,
 ) -> AppResult<()> {
     engine.scan_now(parse_id(&folder_id)?).await
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::{local_path_key, normalize_local_path};
+
+    #[test]
+    fn preserves_drive_root_when_trimming_separators() {
+        let raw = format!("D:{}", std::path::MAIN_SEPARATOR);
+        let expected = if cfg!(windows) {
+            raw.clone()
+        } else {
+            "D:".to_string()
+        };
+        assert_eq!(normalize_local_path(&format!(" {raw} ")), expected);
+        assert_eq!(normalize_local_path("D:/Photos/"), "D:/Photos");
+        assert_eq!(normalize_local_path("/"), "/");
+    }
+
+    #[test]
+    fn path_key_keeps_drive_root_separator() {
+        let raw = format!("D:{}", std::path::MAIN_SEPARATOR);
+        let key = local_path_key(&raw);
+        assert!(key.ends_with(std::path::MAIN_SEPARATOR));
+        assert_eq!(key, format!("d:{}", std::path::MAIN_SEPARATOR));
+    }
 }

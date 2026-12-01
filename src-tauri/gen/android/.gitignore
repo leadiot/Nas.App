@@ -19,3 +19,7 @@ keystore.properties
 /.tauri
 /tauri.settings.gradle
 /app/src/main/jniLibs
+
+# Kotlin/Gradle 增量编译缓存与失败日志（Daemon compilation failed 等），
+# 属于本机构建产物，不应进入版本库，也避免被误判为项目编译错误。
+.kotlin/

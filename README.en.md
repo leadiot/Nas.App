@@ -91,7 +91,7 @@ npm run build:release          # Windows (src-tauri/tauri.release.conf.json, NSI
 npm run build:release:linux    # Linux (deb + AppImage, needs a machine with WebKitGTK)
 ```
 
-Pushing a `vX.Y.Z` tag triggers `.github/workflows/release.yml`: Windows and Linux build in parallel (Tauri cannot cross-compile, so one platform needs one machine), `scripts/gen-latest-json.mjs` collects the artifacts and their `.sig` files into `latest.json`, and the installers are attached to a GitHub Release.
+A pull request against `master` triggers `.github/workflows/release.yml` for the frontend build and Rust unit tests (no packaging or publishing). Pushing a `vX.Y.Z` tag additionally builds Windows and Linux in parallel (Tauri cannot cross-compile, so one platform needs one machine), `scripts/gen-latest-json.mjs` collects the artifacts and their `.sig` files into `latest.json`, and the installers are attached to a GitHub Release.
 
 Configure `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as repository secrets — one minisign key signs every platform, and its public key is embedded in `tauri.conf.json`. The tag version must match `version` in `src-tauri/tauri.conf.json`.
 
@@ -110,18 +110,26 @@ Nas.Net.exe --app-data D:\nas-b
 
 ```
 src/                    Vue 3 frontend
-  api/index.js          Tauri invoke wrappers (the only way frontend reaches the backend)
-  views/                remote/ local/ viewer/ addons/, plus settings and binding screens
-  components/           PageShell, DataTable, ColumnSettings, MediaView
-  composables/          useTable, useRemoteExplorer, useColumnSettings, useTableExport
-  i18n/                 minimal i18n with flat keys in zh-CN / zh-TW / en
+  api/                  Tauri invoke wrappers grouped by feature (index.js re-exports all)
+  views/desktop/        desktop tabs: home/ local/ remote/ viewer/ settings/ about/ login/
+  views/mobile/         mobile pages: home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/
+  views/common/         shared preview state, app detail, quick entries
+  components/           PageShell, DataTable, ColumnSettings, MediaView, ToastHost
+  composables/          useTable, useRemoteExplorer, useColumnSettings, useTableExport, useToast
+  layouts/              MainLayout (desktop), MobileLayout (mobile)
+  i18n/messages/        flat zh-CN / zh-TW / en keys grouped by namespace
+  menu.js               desktop menu and mobile-only page registry
+  pageKeys.js           single source of truth for all page keys
+  navigate.js/mobileNav.js  desktop tabs and mobile back-stack navigation
   styles/main.css       theme variables, global controls, shared list-page skeleton
 src-tauri/src/          Rust backend
-  commands.rs           all #[tauri::command] functions
-  api.rs                Nas.Net HTTP protocol (envelope, tokens, endpoints)
-  db.rs                 SeaORM entities, schema, versioned migrations
+  commands/             #[tauri::command] functions grouped by feature
+  api/                  Nas.Net HTTP protocol (envelope, tokens, endpoints) grouped by feature
+  db/                   SeaORM entities, schema, versioned migrations
   sync/                 sync engine: scheduler, watcher, upload/download, chunks, paths, filters, logs
+  plugins/              Android media and storage bridges
   startup.rs            data directory resolution and the single-instance lock
+  state.rs/config.rs/session.rs/local_fs.rs/logger.rs/error.rs  infrastructure
 docs/spec/              per-phase requirements and task docs (p3 remote file ops ... p9 GTD sync)
 scripts/                release and Android build helpers
 ```
@@ -132,7 +140,7 @@ scripts/                release and Android build helpers
 - Mirrors of this repository: GitHub `leadiot/Nas.App`, Gitee `leadiot/nas.app`, GitCode `LeadIOT/Nas.App`
 - Online help: http://www.c-nas.net/help.html
 - Update source: http://www.c-nas.net/updates/latest.json
-- Demo account: `demo.c-nas.net` / device code `T10000000010` / password `l8mm0pjmnctft7u2`
+- Demo account: `http://demo.c-nas.net` / device code `T10000000010` / password `l8mm0pjmnctft7u2`
 - Discussion: QQ group 423358584
 
 ## Contributing
@@ -141,4 +149,4 @@ Read [AGENTS.md](AGENTS.md) before changing anything: directory conventions, kee
 
 ## License
 
-No LICENSE file has been added to the repository yet.
+This project is licensed under LGPL-3.0. See [LICENSE](LICENSE) for details.

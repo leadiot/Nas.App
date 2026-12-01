@@ -8,12 +8,12 @@
 
 ### [x] 任务 1：插件依赖
 
-- 文件：`Nas.Desktop/src-tauri/Cargo.toml`
+- 文件：`Nas.App/src-tauri/Cargo.toml`
 - `tauri` 增加 `tray-icon` 特性；引入 `tauri-plugin-single-instance`、`tauri-plugin-autostart`。
 
 ### [x] 任务 2：托盘与单实例
 
-- 文件：`Nas.Desktop/src-tauri/src/lib.rs`
+- 文件：`Nas.App/src-tauri/src/lib.rs`
 - 单实例插件优先注册；托盘菜单「显示主界面」「退出」，左键点击恢复窗口。
 
 ### [x] 任务 3：开机自启

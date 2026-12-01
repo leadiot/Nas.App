@@ -9,6 +9,7 @@ import { t } from "@/i18n";
 import { setMobileTitle } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
+import { resolveMediaEntries } from "@/views/common/mediaEntries";
 import { recordAccess } from "@/views/common/openFile";
 
 /**
@@ -129,17 +130,13 @@ export function useDocLibrary({ kind, viewer }) {
         return;
       }
 
-      // 媒体文件：整目录同类文件取预览地址，交给对应查看器翻页（对齐原生按 id 定位）
+      // 媒体文件：只预取当前项附近的少量邻居，并小批量解析下载地址；
+      // 不再一次并发请求整目录 50 个地址（打开单文件会被无关请求拖慢）。
       const siblings = table.items.value.filter((item) => item.type !== FILE_TYPE.DIR);
       const rows = siblings.length ? siblings : [row];
-      const urlOf = viewer === "image" ? remoteMediaUrl : remoteDownloadUrl;
-      const entries = await Promise.all(
-        rows.map(async (item) => ({
-          path: await urlOf(item.id),
-          name: item.name,
-        })),
-      );
       const at = Math.max(0, rows.findIndex((item) => item.id === row.id));
+      const urlOf = viewer === "image" ? remoteMediaUrl : remoteDownloadUrl;
+      const resolved = await resolveMediaEntries(rows, urlOf, at);
       recordAccess({
         resType: 1,
         resId: row.id,
@@ -148,7 +145,10 @@ export function useDocLibrary({ kind, viewer }) {
         path: row.path,
         realPath: row.id,
       });
-      openFilePreview({ kind: viewer, path: entries[at].path, name: row.name }, entries);
+      openFilePreview(
+        { kind: viewer, path: resolved.entries[resolved.index].path, name: row.name },
+        resolved.entries,
+      );
       setMobileTitle(row.name);
       goTo(VIEWER_PAGE_KEYS[viewer]);
     } catch {
@@ -171,6 +171,7 @@ export function useDocLibrary({ kind, viewer }) {
     loading: table.loading,
     error: table.error,
     canNext: table.canNext,
+    canLoadMore: table.canLoadMore,
     load,
     loadMore: table.loadMore,
     enter,

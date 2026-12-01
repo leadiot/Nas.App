@@ -17,49 +17,53 @@ cargo check
 cargo test --lib       # 唯一自动化测试入口（单元测试在 #[cfg(test)] 模块内）
 ```
 
-- 发布：推 `vX.Y.Z` 标签触发 `.github/workflows/release.yml`，Windows 与 Linux（ubuntu-22.04）并行打包，`scripts/gen-latest-json.mjs` 按产物文件名与 `.sig` 合成 `release/latest.json`。**Tauri 不能交叉编译，一个平台必须一台机器。** tag 版本号必须等于 `tauri.conf.json` 的 `version`，否则 workflow 第一步就失败。
+- CI：向 `master` 提 PR 触发 `.github/workflows/release.yml` 的前端构建与 Rust 单元测试，不打包也不发布；推 `vX.Y.Z` 标签才额外打包。Windows 与 Linux（ubuntu-22.04）并行构建，`scripts/gen-latest-json.mjs` 按产物文件名与 `.sig` 合成 `release/latest.json`。**Tauri 不能交叉编译，一个平台必须一台机器。** tag 版本号必须等于 `tauri.conf.json` 的 `version`，否则 workflow 第一步就失败。
 - 每个平台的 `bundle.targets` 写在各自的 release 配置里，不要用 `all`（Linux 上会多打一份没人用的 rpm）。新增平台时同步在 `release.yml` 的 matrix 加一项、在 `gen-latest-json.mjs` 的 `KINDS` 加一条后缀规则。
 - Actions 只把产物挂到 GitHub Release，`www.c-nas.net/updates/` 的分发仍是手工上传：需要上传 `latest.json` + 各平台的 `*-setup.exe` / `*.AppImage.tar.gz`（`.deb` 只给手工安装的用户）。
 
 - 前端没有 lint / 单元测试脚本；`vite build` 只做打包，**不会**发现未定义变量（例如漏掉 `ref` 导入），改动视图后应在 `npm run tauri dev` 中实际验证。
 - 新增或修改 Rust command 后必须重启 `npm run tauri dev` 才生效。
-- 涉及数据库结构或数据语义变化时，必须递增 `db.rs` 中的 `DB_VER` 并在 `upgrade_schema` 增加对应迁移块。
+- 涉及数据库结构或数据语义变化时，必须递增 `db/` 中的 `DB_VER` 并在 `upgrade_schema` 增加对应迁移块。
 
 ## 目录结构
 
 ```
 src/
-  api/index.js          Tauri invoke 封装，所有前端调用后端的唯一入口
+  api/                  按业务拆分的 Tauri invoke 封装，index.js 统一导出
   enums.js              前后端共享的枚举常量（同步方向、状态、分页参数等）
-  menu.js               菜单 / 标签页注册表（新增页面必须在此注册）
+  pageKeys.js           所有页面 key 的单一来源（menu / mobileNav / 布局都从这里取）
+  menu.js               桌面菜单 + 移动端专属页注册表（新增页面必须在此注册）
+  navigate.js           goTo：桌面开页签，移动端转 openMobilePage
+  mobileNav.js          移动端分区、二级页返回栈与动态标题
   tabs.js / session.js  标签页与登录会话状态
-  layouts/              MainLayout（顶栏 + 侧边菜单 + 标签页）
-  components/           PageShell / DataTable / ColumnSettings / MediaView
-  composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport
+  layouts/              MainLayout（顶栏 + 侧边菜单 + 标签页）、MobileLayout
+  components/           PageShell / DataTable / ColumnSettings / MediaView / ToastHost
+  composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast
   views/
-    remote/             DeviceView、PublicView、SecretView、TrashView
-    local/              FoldersView、SyncView、LogsView
-    viewer/             ImagePlayerView、AudioPlayerView、VideoPlayerView、TextViewerView
-    addons/ about/ home/ 及 SettingsView、BindView、BrowserView
-  i18n/                 极简 i18n，messages/{common,files,sync,tools}/{zh-CN,zh-TW,en}.js
+    desktop/            home/ local/ remote/ viewer/ settings/ about/ login/
+    mobile/             home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/
+    common/             filePreview.js、appDetail.js、quickEntries.js 等跨端共享状态
+    addons/             GtdView、NotesView、TextpadView
+  i18n/messages/        按命名空间拆分的 {common,files,sync,notes,gtd,viewer,...}/{zh-CN,zh-TW,en}.js
   styles/main.css       主题变量与全局控件样式
 
 src-tauri/src/
   lib.rs                插件、托盘、单实例、初始化与 invoke_handler 注册
-  commands.rs           全部 #[tauri::command]
-  api.rs                Nas.Net HTTP 协议（信封、Token、各接口）
-  db.rs                 sea-orm 实体、表结构、版本迁移、设置读写
-  local_fs.rs           本机目录/文本文件读写
-  session.rs / config.rs / state.rs / error.rs / platform.rs
+  commands/             按业务拆分的 #[tauri::command]
+  api/                  按业务拆分的 Nas.Net HTTP 协议（信封、Token、各接口）
+  db/                   sea-orm 实体、表结构、版本迁移、设置读写
+  local_fs.rs           本机目录/文本文件读写与命令路径校验
+  session.rs / config.rs / state.rs / error.rs / platform.rs / logger.rs
+  plugins/              Android 媒体与存储桥接
   sync/                 同步引擎：scheduler、watcher、local、remote、download、upload、transfer、paths、model、filter、logger
 
-docs/spec/p3..p7/       各阶段需求与任务文档
+docs/spec/p3..p9/       各阶段需求与任务文档
 ```
 
 ## 前端约定
 
 - 统一 `<script setup>` + Composition API，`@/` 指向 `src/`；不使用 Element Plus 等 UI 框架，复用 `components/` 与 `styles/main.css` 的全局类（`.btn`、`.btn-danger`、`.icon-btn`、`.input`、`.toolbar`、`.dialog-mask`、`.dialog` 等）。
-- 页面注册：在 `src/menu.js` 添加菜单项（`key`、`titleKey`、`component`），同步在三套 `menu.*` 文案中补齐。路由 key 已有约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
+- 页面注册：先在 `src/pageKeys.js` 定义 key，再在 `src/menu.js` 添加菜单项（`key`、`titleKey`、`component`），同步在三套 `menu.*` 文案中补齐。`mobileNav.js`、`MobileLayout.vue` 等只从 `pageKeys.js` 取值，不要再写死页面 key。约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
 - 列表型页面（远端空间、回收站、同步日志、同步管理、同步任务）沿用统一布局：
   - 骨架样式（`.toolbar-group`、`.table-body`、`.table-footer`、`.footer-tools`、`.search-group/.search-input/.search-btn`、`.export-menu/.menu-item`、`.row-actions`、`.path-row/.path-input`、`.link-btn`、`.notice.success`）已提取到 `styles/main.css` 末尾的"列表页骨架"，视图内不要再抄一份 scoped 副本；只在需要差异（如更宽的搜索框）时写局部覆盖。
   - `PageShell fill` → 顶部工具栏（左侧操作按钮、右侧搜索）→ `DataTable` 撑满剩余高度 → 底部工具栏（左侧汇总 + 分页，右侧导出 / 列设置图标）。
@@ -71,14 +75,14 @@ docs/spec/p3..p7/       各阶段需求与任务文档
   - `ImagePlayerView` 接 `images`（字符串或 `{ path, name }`）与 `default-index`；音频/视频查看器接 `src`/`name`，不传 `src` 时退回 `MediaView` 的目录浏览模式。
 - 绑定页协议/条款：`public/terms.html`、`public/privacy.html` 是这两份文档的唯一来源，随 `dist` 打进安装包，绑定页用 `.dialog` + 同源 `iframe` 弹层展示（离线可读，不走 BrowserView）；网站部署也应从这里取。只有帮助中心走 `browserOpen`。
 - 绑定页扫码：二维码内容为 `服务地址;设备码;设备密码`（与网页端 `Scm.Vue` 设备页生成的格式一致），前端用 `jsqr` 在 canvas 上解码后只回填表单、不自动提交。服务端没有二维码下发与轮询接口，不要改成在线校验。
-- 文案：所有界面文案必须走 i18n，`files.*`、`sync.*`、`tools.*`、`common.*` 为扁平 key，支持 `{name}` 插值；新增 key 必须同时补 zh-CN / zh-TW / en 三份。后端返回的错误文案为中文，可直接展示。
+- 文案：所有界面文案必须走 i18n，`messages/` 下按命名空间拆成扁平 key，支持 `{name}` 插值；新增 key 必须同时补 zh-CN / zh-TW / en 三份。后端返回的错误文案为中文，可直接展示。
 - 对外文档：`README.md`（中文）与 `README.en.md`（英文）内容一一对应，改动功能、命令、平台支持或链接时两份一起更新；界面里新增的对外信息（官网、更新源、演示账户、群号）要在两份 README 体现。
 - 后端返回结构为 camelCase（Rust 侧 `serde(rename_all = "camelCase")`），前端按 camelCase 使用。
 - `src/api/index.js` 在非 Tauri 环境会直接 reject（`api.previewOnly`），不要在视图里绕过它直接 `invoke`。
 
 ## 后端约定
 
-- 新命令：写在 `commands.rs`（`#[tauri::command] pub async fn`，返回 `AppResult<T>`），在 `lib.rs` 的 `invoke_handler` 注册，并在 `src/api/index.js` 添加同名封装。跨进程一律传字符串 id，Rust 内用 `parse_i64` 校验。
+- 新命令：写在 `commands/` 对应业务模块（`#[tauri::command] pub async fn`，返回 `AppResult<T>`），在 `lib.rs` 的 `invoke_handler` 注册，并在 `src/api/` 添加封装后由 `index.js` 导出。跨进程一律传字符串 id，Rust 内用 `parse_i64` 校验。
 - 创建窗口（`WebviewWindowBuilder`）的命令必须是 `async`：同步命令在主线程执行，在 Windows 上会因 wry#583 死锁，窗口空白且标题栏无响应。内嵌浏览窗口 label 为 `browser`，不在 capabilities 的 `windows` 里，远端页面因此拿不到任何 Tauri 能力。
 - HTTP：仅 `api.rs` 发请求；服务端统一信封 `{ code, message, data }`，成功码 `CODE_OK = 200`，鉴权头 `Authorization`。服务端可能把 Long 序列化成字符串或雪花 id，反序列化需兼容（见 `api.rs` 的 `de` 模块）。
 - 数据目录与多实例：默认使用启动目录下的 `data`（`--app-data <path>` 或 `NAS_DATA_DIR` 可覆盖，见 `startup.rs`），`nas.db`、`info.json`、`config.json`、`logs/` 全在其中，因此从不同目录启动即得到互相独立的一套状态；`data/instance.lock` 独占句柄保证同一目录只跑一个实例。已移除 `single-instance` 插件，不要再引入全局单实例限制。

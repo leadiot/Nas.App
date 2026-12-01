@@ -135,6 +135,11 @@ pub fn run() {
                 .build()
                 .expect("Failed to create HTTP client");
 
+            // 同步引擎使用用户配置的分片大小与并发数，不再写死 5 MB / 4。
+            let sync_config = config::load(&config_dir).sync;
+            let chunk_size = (sync_config.chunk_size_mb.max(1) as u64) * 1024 * 1024;
+            let concurrency = sync_config.concurrency.max(1) as usize;
+
             app.manage(AppState {
                 data_dir: data_dir.clone(),
                 config_dir,
@@ -145,7 +150,7 @@ pub fn run() {
 
             // 同步引擎在后台常驻，未被手动停止的启用目录会自动进入调度。
             let engine =
-                sync::SyncEngine::new(db, http, data_dir, app.handle().clone(), 5 * 1024 * 1024, 4);
+                sync::SyncEngine::new(db, http, data_dir, app.handle().clone(), chunk_size, concurrency);
             engine.bootstrap();
             app.manage(engine);
 

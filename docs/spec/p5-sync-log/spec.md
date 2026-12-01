@@ -2,7 +2,7 @@
 
 ## 目标
 
-将旧版 WPF 客户端「同步日志」页面完整迁移到 `Nas.Desktop`（Tauri 2 + Rust + Vue 3）：
+将旧版 WPF 客户端「同步日志」页面完整迁移到 `Nas.App`（Tauri 2 + Rust + Vue 3）：
 
 - 读取本地 SQLite 表 `nas_log_file`，支持分页与筛选。
 - 支持将选中日志重置为待处理（重新同步的触发开关，实际同步由后续 P4 同步引擎消费）。
@@ -136,8 +136,8 @@ pub struct SyncLogPage {
 
 ## 验收与验证
 
-1. `src-tauri` 下 `cargo build` 通过（构建前结束 `nas-desktop.exe`）。
-2. `Nas.Desktop` 下 `npm run build` 通过。
+1. `src-tauri` 下 `cargo build` 通过（构建前结束 `Nas.Net.exe`）。
+2. `Nas.App` 下 `npm run build` 通过。
 3. 启动应用后：
    - `nas_log_file` 表存在且列与上文一致（可用 `PRAGMA table_info(nas_log_file)` 校验）。
    - 日志页可加载（无数据时显示空态）。

@@ -2,7 +2,7 @@
 
 ## 1. 目标
 
-将旧版 WPF 客户端（`NasFolderSync` / `NasLocalSync` / `NasRemoteSync` / `NasWatcher` / `NasUploader` / `NasDownloader`）的目录同步能力迁移到 `Nas.Desktop`：
+将旧版 WPF 客户端（`NasFolderSync` / `NasLocalSync` / `NasRemoteSync` / `NasWatcher` / `NasUploader` / `NasDownloader`）的目录同步能力迁移到 `Nas.App`：
 
 - 复用旧协议、旧本地库表结构与既有 `nas_cfg_folder` 配置，不修改原 WPF 工程。
 - 支持仅上传、仅下载、双向同步，全量与增量两种模式。

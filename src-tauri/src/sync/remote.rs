@@ -507,3 +507,25 @@ pub async fn poll_logs(
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{item_name, relative_dir};
+    use crate::api::SyncEntry;
+
+    #[test]
+    fn item_name_prefers_trimmed_server_name() {
+        let item: SyncEntry = serde_json::from_value(serde_json::json!({
+            "name": "  文档.txt  ",
+            "path": "/Public/other.txt"
+        }))
+        .expect("构造同步条目失败");
+        assert_eq!(item_name(&item), "文档.txt");
+    }
+
+    #[test]
+    fn relative_dir_strips_virtual_prefix() {
+        assert_eq!(relative_dir("nas:/照片/2026/a.jpg"), "照片/2026");
+        assert_eq!(relative_dir("nas:/a.jpg"), "");
+    }
+}

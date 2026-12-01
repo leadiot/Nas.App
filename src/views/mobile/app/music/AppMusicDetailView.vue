@@ -10,6 +10,7 @@ import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { setMobileTitle } from "@/mobileNav";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
+import { resolveMediaEntries } from "@/views/common/mediaEntries";
 import { appDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
 import { asArray, pageOf } from "../shared";
@@ -104,22 +105,33 @@ async function confirmDelete() {
 
 async function play(index) {
   try {
-    const urls = await Promise.all(rows.value.map((row) => remoteDownloadUrl(row.resId)));
-    const entries = rows.value.map((row, at) => ({
-      path: urls[at],
-      name: row.namec || t("app.music.songs"),
-    }));
-    setMobileTitle(entries[index].name);
-    openFilePreview({ kind: "audio", ...entries[index] }, entries);
+    const resolved = await resolveMediaEntries(
+      rows.value.map((row) => ({
+        id: row.resId,
+        name: row.namec || t("app.music.songs"),
+      })),
+      (id) => remoteDownloadUrl(id),
+      index,
+    );
+    const current = resolved.entries[resolved.index];
+    setMobileTitle(current.name);
+    openFilePreview({ kind: "audio", ...current }, resolved.entries);
     goTo(VIEWER_PAGE_KEYS.audio);
   } catch (e) {
     error.value = errorText(e);
   }
 }
 
+// appDetail 是全局单例：失活的缓存页也会被 token 变化触发。只处理当前激活、
+// 且确实属于本页的详情，避免打开相册详情时音乐页改标题或发错请求。
+let lastToken = appDetail.token;
 watch(
   () => appDetail.token,
-  () => {
+  (token) => {
+    if (!active.value || appDetail.kind !== "music" || token === lastToken) {
+      return;
+    }
+    lastToken = token;
     setMobileTitle(appDetail.name || t("app.music.songs"));
     load(true);
   },
@@ -127,10 +139,16 @@ watch(
 
 onMounted(() => {
   active.value = true;
+  lastToken = appDetail.token;
   setMobileTitle(appDetail.name || t("app.music.songs"));
   load(true);
 });
-onActivated(() => load(true));
+onActivated(() => {
+  active.value = true;
+  lastToken = appDetail.token;
+  setMobileTitle(appDetail.name || t("app.music.songs"));
+  load(true);
+});
 onDeactivated(() => {
   active.value = false;
 });

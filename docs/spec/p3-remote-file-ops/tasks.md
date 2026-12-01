@@ -5,7 +5,7 @@
 
 ## [x] T1 修正远端分页为 GET
 
-- 文件：`Nas.Desktop/src-tauri/src/api.rs`
+- 文件：`Nas.App/src-tauri/src/api.rs`
 - 改动：
   - 新增 `get_query<T>` 辅助函数（GET + `.query(...)` + 鉴权头 + 信封校验）。
   - `list_files` 改为构造查询参数并调用 `get_query`；回收站不带 `opt/dir_id`，私密空间带 `secret`。
@@ -13,7 +13,7 @@
 
 ## [x] T2 补充远端目录操作 API
 
-- 文件：`Nas.Desktop/src-tauri/src/api.rs`
+- 文件：`Nas.App/src-tauri/src/api.rs`
 - 改动：
   - `Space::base_path()` 返回 `/NasResPublic`、`/NasResDevices`、`/NasResSecret`、`/NasResTrash`。
   - `create_folder`：`POST {base}/Add`，JSON `{ dir_id, name }`。
@@ -24,7 +24,7 @@
 
 ## [x] T3 新增 Tauri 命令
 
-- 文件：`Nas.Desktop/src-tauri/src/commands.rs`、`Nas.Desktop/src-tauri/src/lib.rs`
+- 文件：`Nas.App/src-tauri/src/commands.rs`、`Nas.App/src-tauri/src/lib.rs`
 - 改动：
   - 命令 `remote_create_folder`、`remote_rename`、`remote_delete`，内部统一 `require_terminal` 并校验名称（非空、不含 `/\`）。
   - 命令 `remote_download`：选择 `Ds/Dl` 地址，流式写入 Downloads（重名追加序号），返回保存路径。
@@ -33,13 +33,13 @@
 
 ## [x] T4 前端 API 封装
 
-- 文件：`Nas.Desktop/src/api/index.js`
+- 文件：`Nas.App/src/api/index.js`
 - 改动：导出 `remoteCreateFolder`、`remoteRename`、`remoteDelete`、`remoteDownload`。
 - 验收：`npm run build` 通过。
 
 ## [x] T5 远端浏览页操作栏与弹窗
 
-- 文件：`Nas.Desktop/src/components/RemoteBrowser.vue`
+- 文件：`Nas.App/src/components/RemoteBrowser.vue`
 - 改动：
   - `selectedId` 改为 `selectedIds`，增加复选框列；单击切换选中，双击目录进入。
   - 工具栏新增：新建文件夹、重命名（单选）、删除（多选）、下载（单选文件）。
@@ -50,9 +50,9 @@
 
 ## [x] T6 构建与冒烟验证
 
-- 后端：`cd Nas.Desktop/src-tauri; cargo check`
-- 前端：`cd Nas.Desktop; npm run build`
-- 手工（真实服务端，需先退出正在运行的 `nas-desktop.exe`）：
+- 后端：`cd Nas.App/src-tauri; cargo check`
+- 前端：`cd Nas.App; npm run build`
+- 手工（真实服务端，需先退出正在运行的 `Nas.Net.exe`）：
   1. 公共空间分页、翻页、进入子目录。
   2. 新建文件夹 → 刷新可见；重名报错。
   3. 重命名 → 名称变化，类型/大小/时间不变。

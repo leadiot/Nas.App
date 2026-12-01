@@ -10,6 +10,7 @@ import { useLoadMore } from "@/composables/useLoadMore";
 import { FILE_TYPE } from "@/enums";
 import { formatShortTime } from "@/utils/format";
 import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 import { openDocSearch } from "@/views/common/docSearch";
 import { useDocLibrary } from "./useDocLibrary";
 
@@ -22,7 +23,7 @@ const {
   crumbs,
   items,
   loading,
-  canNext,
+  canLoadMore,
   load,
   loadMore,
   goUp,
@@ -32,7 +33,7 @@ const {
 
 const active = ref(false);
 const root = ref(null);
-const sentinel = useLoadMore(loadMore, () => !loading.value && canNext.value);
+const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
 
 // 原生按 kind 细分图标：目录 folder，其余对应四类文档与办公/归档
 const KIND_ICON = {
@@ -65,7 +66,7 @@ function onGoUp() {
 
 function openSearch() {
   openDocSearch(props.kind);
-  goTo("search");
+  goTo(PAGE_KEYS.search);
 }
 
 async function onRowClick(row) {
@@ -137,7 +138,7 @@ onDeactivated(() => {
 
     <div ref="sentinel" class="dl-more">
       <span v-if="loading && items.length > 0">{{ $t("common.loading") }}</span>
-      <span v-else-if="!canNext && items.length > 0">{{ $t("common.noMore") }}</span>
+      <span v-else-if="!canLoadMore && items.length > 0">{{ $t("common.noMore") }}</span>
     </div>
   </div>
 </template>

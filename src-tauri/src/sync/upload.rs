@@ -368,3 +368,68 @@ async fn parent_nas(
 
     Ok(root_res.nas_id)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::remote_src;
+    use crate::sync::model::{
+        boolean, css, dss, feq, row_status, sync_mode, watch,
+    };
+    use crate::db::nas_cfg_folder;
+
+    fn folder() -> nas_cfg_folder::Model {
+        nas_cfg_folder::Model {
+            id: 1,
+            terminal_id: 1,
+            name: "测试目录".to_string(),
+            local_path: "D:/nas".to_string(),
+            remote_node: 7,
+            remote_path: "/Public".to_string(),
+            sync: sync_mode::UPLOAD,
+            inc: boolean::YES,
+            css: css::SMART,
+            dss: dss::SKIP,
+            feq: feq::REALTIME,
+            feq_qty: 0,
+            feq_uom: 0,
+            last_time: 0,
+            next_time: 0,
+            auto_clean: boolean::NO,
+            keep_days: 0,
+            include_all: boolean::YES,
+            include_cats: None,
+            include_exts: None,
+            include_docs: None,
+            include_dirs: None,
+            exclude_cats: None,
+            exclude_exts: None,
+            exclude_docs: None,
+            exclude_dirs: None,
+            min_size: 0,
+            max_size: 0,
+            watch: watch::IDLE,
+            res_id: 0,
+            log_id: 0,
+            error_code: 0,
+            error_message: None,
+            row_status: row_status::ENABLED,
+            update_time: 0,
+            create_time: 0,
+        }
+    }
+
+    #[test]
+    fn converts_virtual_and_absolute_sources_to_remote() {
+        let folder = folder();
+        assert_eq!(remote_src(&folder, None), "");
+        assert_eq!(
+            remote_src(&folder, Some("nas:/照片/a.txt")),
+            "/Public/照片/a.txt"
+        );
+        assert_eq!(
+            remote_src(&folder, Some("D:/nas/照片/a.txt")),
+            "/Public/照片/a.txt"
+        );
+        assert_eq!(remote_src(&folder, Some("E:/outside/a.txt")), "E:/outside/a.txt");
+    }
+}

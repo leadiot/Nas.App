@@ -42,23 +42,27 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue", "row-click", "row-dblclick"]);
 
+// 选中态用 Set 判定：长列表下 every/includes 会退化成 O(n×m)。
+const selectedSet = computed(() => new Set(props.modelValue));
+
 const allSelected = computed(
   () =>
     props.rows.length > 0 &&
-    props.rows.every((row) => props.modelValue.includes(row[props.rowKey])),
+    props.rows.every((row) => selectedSet.value.has(row[props.rowKey])),
 );
 
 function isSelected(row) {
-  return props.modelValue.includes(row[props.rowKey]);
+  return selectedSet.value.has(row[props.rowKey]);
 }
 
 function toggleAll() {
   const ids = props.rows.map((row) => row[props.rowKey]);
 
   if (allSelected.value) {
+    const idSet = new Set(ids);
     emit(
       "update:modelValue",
-      props.modelValue.filter((id) => !ids.includes(id)),
+      props.modelValue.filter((id) => !idSet.has(id)),
     );
     return;
   }

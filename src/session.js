@@ -20,7 +20,8 @@ export const session = reactive({
 });
 
 function isAlive(info) {
-  return Boolean(info?.access_token) && info.expired_time * 1000 > Date.now();
+  // 后端只返回 bound 标志，令牌不再跨 Rust↔JS 边界传递。
+  return Boolean(info?.bound) && info.expired_time * 1000 > Date.now();
 }
 
 function isTauri() {

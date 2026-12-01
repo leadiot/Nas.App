@@ -8,13 +8,13 @@
 
 ### [x] 任务 1：后端命令
 
-- 文件：`Nas.Desktop/src-tauri/src/commands.rs`、`lib.rs`
+- 文件：`Nas.App/src-tauri/src/commands.rs`、`lib.rs`
 - 新增 `browser_open(url)`：校验 http/https、复用 `browser` 窗口或新建窗口。
 - 新增地址规范化单元测试。
 
 ### [x] 任务 2：前端页面
 
-- 文件：`Nas.Desktop/src/views/BrowserView.vue`、`src/api/index.js`、`src/menu.js`
+- 文件：`Nas.App/src/views/BrowserView.vue`、`src/api/index.js`、`src/menu.js`
 - 地址栏、最近访问记录、错误提示、菜单入口。
 
 ## [x] 任务 3：构建验证

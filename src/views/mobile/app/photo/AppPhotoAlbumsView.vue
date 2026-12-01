@@ -7,6 +7,7 @@ import { appRequest } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 import { setMobileTitle } from "@/mobileNav";
 import { openAppDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
@@ -83,7 +84,7 @@ function displayName(row) {
 function openImages(row) {
   setMobileTitle(displayName(row));
   openAppDetail("photo", { headerId: row.id, name: displayName(row), url: current().images });
-  goTo("photoImages");
+  goTo(PAGE_KEYS.photoImages);
 }
 
 function openCreate() {

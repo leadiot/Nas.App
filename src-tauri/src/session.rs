@@ -36,6 +36,44 @@ pub struct TerminalInfo {
     pub expired_time: i64,
 }
 
+/// 返回给前端的终端信息视图。
+///
+/// 访问令牌、刷新令牌与用户编码只留在 Rust 侧的 `info.json`，不跨 WebView 边界传给 JS；
+/// 前端用 `bound` 判断登录态，用其余字段做展示与目录归属判断。
+/// 字段名保持 snake_case，与旧版 `TerminalInfo` 序列化结果一致，前端无需改动读取路径。
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct TerminalStatusView {
+    pub id: i64,
+    pub host: String,
+    pub user_id: i64,
+    pub user_names: String,
+    pub avatar: String,
+    pub terminal_id: i64,
+    pub terminal_codes: String,
+    pub terminal_names: String,
+    pub expires_time: i64,
+    pub expired_time: i64,
+    pub bound: bool,
+}
+
+impl From<&TerminalInfo> for TerminalStatusView {
+    fn from(info: &TerminalInfo) -> Self {
+        Self {
+            id: info.id,
+            host: info.host.clone(),
+            user_id: info.user_id,
+            user_names: info.user_names.clone(),
+            avatar: info.avatar.clone(),
+            terminal_id: info.terminal_id,
+            terminal_codes: info.terminal_codes.clone(),
+            terminal_names: info.terminal_names.clone(),
+            expires_time: info.expires_time,
+            expired_time: info.expired_time,
+            bound: info.is_bound(),
+        }
+    }
+}
+
 impl TerminalInfo {
     pub fn load(dir: &Path) -> Option<Self> {
         let text = fs::read_to_string(dir.join(INFO_FILE)).ok()?;
@@ -254,5 +292,49 @@ mod tests {
         info.expired_time = chrono::Utc::now().timestamp() - 1;
         assert!(info.is_expired(), "有效期耗尽后不再算已绑定");
         assert!(!info.is_bound());
+    }
+
+    #[test]
+    fn status_view_never_exposes_tokens() {
+        let info = TerminalInfo {
+            host: "nas.example.com:5000".to_string(),
+            user_codes: "secret-user-code".to_string(),
+            user_names: "张三".to_string(),
+            terminal_codes: "T10000000010".to_string(),
+            terminal_names: "我的手机".to_string(),
+            access_token: "access-secret".to_string(),
+            refresh_token: "refresh-secret".to_string(),
+            expired_time: chrono::Utc::now().timestamp() + 3600,
+            ..Default::default()
+        };
+
+        let json = serde_json::to_string(&TerminalStatusView::from(&info))
+            .expect("序列化终端视图失败");
+        assert!(!json.contains("access-secret"), "不应包含访问令牌");
+        assert!(!json.contains("refresh-secret"), "不应包含刷新令牌");
+        assert!(!json.contains("secret-user-code"), "不应包含用户编码");
+        assert!(!json.contains("access_token"), "不应出现令牌字段名");
+        assert!(!json.contains("refresh_token"), "不应出现刷新令牌字段名");
+        assert!(json.contains("\"bound\":true"), "应给出已绑定标志");
+        assert!(json.contains("\"user_names\":\"张三\""), "保留展示字段");
+        assert!(
+            json.contains("\"terminal_codes\":\"T10000000010\""),
+            "保留终端编码供目录归属判断"
+        );
+        assert!(json.contains("\"host\":\"nas.example.com:5000\""));
+    }
+
+    #[test]
+    fn status_view_reports_unbound_after_logout() {
+        let mut info = TerminalInfo {
+            access_token: "access".to_string(),
+            refresh_token: "refresh".to_string(),
+            ..Default::default()
+        };
+        info.apply_expires(3600);
+        assert!(TerminalStatusView::from(&info).bound);
+
+        info.clear_token();
+        assert!(!TerminalStatusView::from(&info).bound);
     }
 }

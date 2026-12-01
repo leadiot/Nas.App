@@ -242,6 +242,7 @@ export function useRemoteExplorer(options = {}) {
     page: table.page,
     canPrev: table.canPrev,
     canNext: table.canNext,
+    canLoadMore: table.canLoadMore,
     loading: table.loading,
     error: table.error,
     selectedIds: table.selectedIds,

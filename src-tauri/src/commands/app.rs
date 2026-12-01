@@ -1,8 +1,9 @@
 use crate::api;
 use crate::config::{self, AppConfig};
 use crate::error::{AppError, AppResult};
-use crate::session::TerminalInfo;
+use crate::session::{TerminalInfo, TerminalStatusView};
 use crate::state::AppState;
+use crate::sync::SyncEngine;
 use serde::Serialize;
 use tauri::AppHandle;
 #[cfg(desktop)]
@@ -67,8 +68,16 @@ pub fn config_get(state: tauri::State<'_, AppState>) -> AppConfig {
 }
 
 #[tauri::command]
-pub fn config_set(state: tauri::State<'_, AppState>, config: AppConfig) -> AppResult<()> {
-    config::save(&state.config_dir, &config)
+pub fn config_set(
+    state: tauri::State<'_, AppState>,
+    config: AppConfig,
+    engine: tauri::State<'_, SyncEngine>,
+) -> AppResult<()> {
+    config::save(&state.config_dir, &config)?;
+    let chunk_size = (config.sync.chunk_size_mb.max(1) as u64) * 1024 * 1024;
+    let concurrency = config.sync.concurrency.max(1) as usize;
+    engine.apply_transfer_config(chunk_size, concurrency);
+    Ok(())
 }
 
 #[derive(Debug, Serialize)]
@@ -124,9 +133,12 @@ pub fn app_exit(app: AppHandle) {
 }
 
 /// 读取本地会话，未绑定时返回 null。
+/// 只返回展示所需字段与 bound 标志，令牌不跨 Rust↔JS 边界。
 #[tauri::command]
-pub fn terminal_status(state: tauri::State<'_, AppState>) -> Option<TerminalInfo> {
+pub fn terminal_status(state: tauri::State<'_, AppState>) -> Option<TerminalStatusView> {
     TerminalInfo::load(&state.data_dir)
+        .as_ref()
+        .map(TerminalStatusView::from)
 }
 
 /// 设备绑定，成功后写入 info.json。
@@ -136,25 +148,27 @@ pub async fn terminal_bind(
     host: String,
     codes: String,
     pass: String,
-) -> AppResult<TerminalInfo> {
+) -> AppResult<TerminalStatusView> {
     // 协议随地址一起记入 info.json，之后所有请求按它走明文或加密。
     let host = api::bind_host(&host);
     let info = api::bind(&state.http, &host, &codes, &pass).await?;
     info.save(&state.data_dir)?;
 
-    Ok(info)
+    Ok(TerminalStatusView::from(&info))
 }
 
 /// 刷新访问令牌。
 #[tauri::command]
-pub async fn terminal_refresh(state: tauri::State<'_, AppState>) -> AppResult<TerminalInfo> {
+pub async fn terminal_refresh(
+    state: tauri::State<'_, AppState>,
+) -> AppResult<TerminalStatusView> {
     let current = TerminalInfo::load(&state.data_dir)
         .ok_or_else(|| AppError::Unauthorized("尚未绑定设备".to_string()))?;
 
     let next = api::refresh(&state.http, &current).await?;
     next.save(&state.data_dir)?;
 
-    Ok(next)
+    Ok(TerminalStatusView::from(&next))
 }
 
 /// 退出登录，保留主机地址。

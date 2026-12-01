@@ -39,12 +39,18 @@ pub async fn process(
             logger::info(TAG, format!("忽略 .nas 目录：{}", log.path));
             continue;
         }
-        // 删除属于纯本地操作：不请求网络，直接标记完成并执行物理或逻辑删除。
+        // 删除属于纯本地操作：先执行删除，成功后再标记完成。
+        // 失败要保留日志走重试，否则先标记成功会让删除失败永不重试。
         if log.opt == opt::DELETE {
-            db::success_log_file(conn, log.id).await?;
             match delete_local(conn, folder, &log).await {
-                Ok(()) => logger::info(TAG, format!("删除完成：{}", log.name)),
-                Err(error) => logger::error(TAG, format!("删除失败：{}，原因：{error}", log.name)),
+                Ok(()) => {
+                    db::success_log_file(conn, log.id).await?;
+                    logger::info(TAG, format!("删除完成：{}", log.name));
+                }
+                Err(error) => {
+                    logger::error(TAG, format!("删除失败：{}，原因：{error}", log.name));
+                    db::failure_log_file(conn, log.id, TAG, &error.to_string()).await?;
+                }
             }
             continue;
         }
@@ -95,8 +101,11 @@ async fn apply(
         match operation {
             opt::RENAME | opt::MOVE => {
                 if let Some(source) = source.filter(|path| path.exists()) {
+                    // 目标已存在时 move_path 会直接删除它，覆盖前先备份。
+                    stash_before_overwrite(&root, &target, log).await?;
                     move_path(&source, &target).await?;
                 } else {
+                    stash_before_overwrite(&root, &target, log).await?;
                     tokio::fs::create_dir_all(&target)
                         .await
                         .map_err(|e| AppError::Io(e.to_string()))?;
@@ -115,6 +124,7 @@ async fn apply(
         match operation {
             opt::RENAME | opt::MOVE => {
                 if let Some(source) = source.filter(|path| path.is_file()) {
+                    stash_before_overwrite(&root, &target, log).await?;
                     move_path(&source, &target).await?;
                     let old_path = log.src.as_deref().unwrap_or_default();
                     if let Some(model) = db::find_res_by_path(conn, folder.id, old_path).await? {
@@ -131,6 +141,7 @@ async fn apply(
             }
             opt::COPY => {
                 if let Some(source) = source.filter(|path| path.is_file()) {
+                    stash_before_overwrite(&root, &target, log).await?;
                     transfer::copy_local(&source, &target).await?;
                     upsert_doc(conn, folder, root_res, log, &target).await
                 } else {
@@ -172,12 +183,16 @@ async fn download_doc(
                     .file_name()
                     .and_then(|item| item.to_str())
                     .unwrap_or(&log.name);
-                let conflict = paths::conflict_name(name, 1);
+                // 循环避让已存在的副本名：同一秒内多次冲突靠序号区分，避免覆盖前一个副本。
+                let conflict = unique_conflict_name(&target, name);
                 let conflict_path = target.with_file_name(conflict);
                 let _conflict_guard = watcher::suppress(&conflict_path);
                 move_path(&target, &conflict_path).await?;
             }
-            Decision::Download => {}
+            Decision::Download => {
+                // 被判定覆盖的本地文件先移入回收目录保底，误判时仍可找回。
+                stash_before_overwrite(root, &target, log).await?;
+            }
         }
     }
 
@@ -239,12 +254,8 @@ async fn decide(css_mode: i32, target: &Path, log: &nas_log_file::Model) -> Deci
 async fn decide_smart(target: &Path, log: &nas_log_file::Model) -> Decision {
     let remote_time = normalize_time(log.modify_time);
     if remote_time <= 0 {
-        // 增量日志不带文件修改时间，改用摘要判断，避免把本地文件误判为更新。
-        return if hash_matches(target, log).await {
-            Decision::Skip
-        } else {
-            Decision::Download
-        };
+        // 增量日志不带文件修改时间，摘要不同无法判断谁更新，保留双方避免覆盖本地未同步编辑。
+        return decide_by_order(TimeOrder::Same, hash_matches(target, log).await, false);
     }
 
     let Ok(metadata) = tokio::fs::metadata(target).await else {
@@ -257,18 +268,23 @@ async fn decide_smart(target: &Path, log: &nas_log_file::Model) -> Decision {
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0);
 
-    match time_order(local_time, remote_time) {
-        // 本地更旧：直接覆盖。
+    decide_by_order(time_order(local_time, remote_time), hash_matches(target, log).await, true)
+}
+
+/// 根据时间先后与摘要是否一致决定冲突处理，抽成纯函数便于测试策略边界。
+/// `has_time` 为 false 表示增量日志没有修改时间，此时无法判断新旧，摘要不同一律保留双方。
+fn decide_by_order(order: TimeOrder, hash_same: bool, has_time: bool) -> Decision {
+    if !has_time {
+        return if hash_same { Decision::Skip } else { Decision::KeepBoth };
+    }
+    match order {
+        // 本地更旧：远端内容更新，直接覆盖。
         TimeOrder::Older => Decision::Download,
         // 本地更新：冲突重命名后再覆盖。
         TimeOrder::Newer => Decision::KeepBoth,
-        // 时间相同：摘要一致则跳过，否则覆盖。
+        // 时间相同：摘要一致则跳过；摘要不同说明两端内容分叉，保留双方而非静默覆盖。
         TimeOrder::Same => {
-            if hash_matches(target, log).await {
-                Decision::Skip
-            } else {
-                Decision::Download
-            }
+            if hash_same { Decision::Skip } else { Decision::KeepBoth }
         }
     }
 }
@@ -327,6 +343,35 @@ enum Decision {
     KeepLocal,
 }
 
+/// 回收副本保留天数，超过后由每日扫描清理，避免 `.nas/trash` 无限增长。
+const TRASH_RETAIN_DAYS: i64 = 30;
+
+/// 清理回收站中超过保留期的备份副本。由调度器在跨天全量扫描时调用一次。
+pub async fn clean_trash(root: &Path) {
+    let Ok(mut entries) = tokio::fs::read_dir(paths::trash_dir(root)).await else {
+        return;
+    };
+    let cutoff = chrono::Utc::now().timestamp() - TRASH_RETAIN_DAYS * 24 * 3600;
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        let Ok(meta) = entry.metadata().await else { continue; };
+        let Ok(modified) = meta.modified() else { continue; };
+        let Ok(elapsed) = modified.duration_since(std::time::UNIX_EPOCH) else { continue; };
+        if elapsed.as_secs() as i64 >= cutoff {
+            continue;
+        }
+        let path = entry.path();
+        let result = if meta.is_dir() {
+            tokio::fs::remove_dir_all(&path).await
+        } else {
+            tokio::fs::remove_file(&path).await
+        };
+        match result {
+            Ok(()) => logger::info(TAG, format!("清理过期回收副本：{}", path.display())),
+            Err(error) => logger::warn(TAG, format!("清理回收副本失败：{}：{error}", path.display())),
+        }
+    }
+}
+
 /// 日志路径是否指向 `.nas` 目录。
 fn is_nas_log(log: &nas_log_file::Model) -> bool {
     paths::is_nas_text(&log.path)
@@ -373,8 +418,10 @@ async fn delete_doc(
                 .and_then(|e| e.to_str())
                 .map(|e| format!(".{e}"))
                 .unwrap_or_default();
-            let dest = trash.join(format!("{log_id}{ext}"));
+            let dest = unique_path(&trash, &format!("{log_id}{ext}"));
+            let _guard = watcher::suppress(&dest);
             move_path(target, &dest).await?;
+            refresh_mtime(&dest)?;
         } else {
             tokio::fs::remove_file(target)
                 .await
@@ -406,8 +453,10 @@ async fn delete_dir(
             tokio::fs::create_dir_all(&trash)
                 .await
                 .map_err(|e| AppError::Io(e.to_string()))?;
-            let dest = trash.join(format!("{log_id}"));
+            let dest = unique_path(&trash, &log_id.to_string());
+            let _guard = watcher::suppress(&dest);
             move_path(target, &dest).await?;
+            refresh_mtime(&dest)?;
         } else {
             tokio::fs::remove_dir_all(target)
                 .await
@@ -423,6 +472,76 @@ async fn delete_dir(
     }
 
     Ok(())
+}
+
+/// 覆盖前把本地目标移入 `.nas/trash/{log_id}/` 保底。
+/// 用日志 id 建子目录保证唯一、可溯源；同一日志重试时用序号避让，不覆盖前一次备份。
+/// 目标不存在时是空操作，返回是否真的做了备份。
+async fn stash_before_overwrite(
+    root: &Path,
+    target: &Path,
+    log: &nas_log_file::Model,
+) -> AppResult<bool> {
+    if !target.exists() {
+        return Ok(false);
+    }
+    let trash = paths::trash_dir(root).join(log.id.to_string());
+    tokio::fs::create_dir_all(&trash)
+        .await
+        .map_err(|e| AppError::Io(e.to_string()))?;
+    let name = target
+        .file_name()
+        .and_then(|item| item.to_str())
+        .unwrap_or(&log.name);
+    let dest = unique_path(&trash, name);
+    let _guard = watcher::suppress(&dest);
+    move_path(target, &dest).await?;
+    // rename 会保留原文件的修改时间，若不刷新，刚备份进去的旧文件会被每日清理立即删掉。
+    refresh_mtime(&dest)?;
+    logger::info(
+        TAG,
+        format!("覆盖前备份本地文件：{} -> {}", log.path, dest.display()),
+    );
+    Ok(true)
+}
+
+/// 把路径的修改时间刷新为当前时间，内容保持不变。
+/// 目录通过写入内部标记文件刷新，文件通过写入一字节再截断实现。
+fn refresh_mtime(path: &Path) -> AppResult<()> {
+    if path.is_dir() {
+        // 目录内写入标记文件即可刷新目录的修改时间。
+        std::fs::write(path.join(".stashed"), b"")
+            .map_err(|e| AppError::Io(e.to_string()))?;
+        return Ok(());
+    }
+    // 读出原内容再写回，内容不变但修改时间刷新为当前时刻。
+    // 用 write 而非 append/truncate，兼容受限的文件访问环境。
+    let bytes = std::fs::read(path).map_err(|e| AppError::Io(e.to_string()))?;
+    std::fs::write(path, bytes).map_err(|e| AppError::Io(e.to_string()))?;
+    Ok(())
+}
+
+/// 在目录下生成不冲突的路径，用于回收站副本避让。
+fn unique_path(dir: &Path, name: &str) -> PathBuf {
+    let mut target = dir.join(name);
+    let mut index = 1;
+    while target.exists() {
+        target = dir.join(format!("{name}-{index}"));
+        index += 1;
+    }
+
+    target
+}
+
+/// 生成尚不存在的冲突副本名，避免同秒多次冲突互相覆盖。
+fn unique_conflict_name(target: &Path, name: &str) -> String {
+    for index in 1..u32::MAX {
+        let candidate = paths::conflict_name(name, index);
+        if !target.with_file_name(&candidate).exists() {
+            return candidate;
+        }
+    }
+    paths::conflict_name(name, u32::MAX)
 }
 
 async fn move_path(source: &Path, target: &Path) -> AppResult<()> {
@@ -600,5 +719,155 @@ mod tests {
     #[test]
     fn renames_when_local_newer() {
         assert_eq!(time_order(200, 100), TimeOrder::Newer);
+    }
+
+    #[test]
+    fn same_time_different_hash_keeps_both() {
+        // 时间相同但摘要不同：两端内容分叉，保留双方而不是静默覆盖本地未同步编辑。
+        assert_eq!(
+            decide_by_order(TimeOrder::Same, false, true),
+            Decision::KeepBoth
+        );
+        assert_eq!(
+            decide_by_order(TimeOrder::Same, true, true),
+            Decision::Skip
+        );
+    }
+
+    #[test]
+    fn no_time_different_hash_keeps_both() {
+        // 增量日志无修改时间：摘要不同无法判断新旧，保留双方。
+        assert_eq!(
+            decide_by_order(TimeOrder::Same, false, false),
+            Decision::KeepBoth
+        );
+        assert_eq!(
+            decide_by_order(TimeOrder::Same, true, false),
+            Decision::Skip
+        );
+    }
+
+    #[test]
+    fn older_only_downloads_when_time_known() {
+        // 仅本地确定更旧时才覆盖，且必须有修改时间依据。
+        assert_eq!(
+            decide_by_order(TimeOrder::Older, false, true),
+            Decision::Download
+        );
+        assert_eq!(
+            decide_by_order(TimeOrder::Newer, false, true),
+            Decision::KeepBoth
+        );
+    }
+
+    #[test]
+    fn conflict_name_skips_existing_copies() {
+        let base = std::env::temp_dir().join(format!(
+            "nas-conflict-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let target = base.join("a.txt");
+        let _ = std::fs::create_dir_all(&base);
+
+        let first = unique_conflict_name(&target, "a.txt");
+        let first_path = target.with_file_name(&first);
+        let _ = std::fs::write(&first_path, b"first");
+
+        let second = unique_conflict_name(&target, "a.txt");
+        assert_ne!(first, second, "第二个副本不能复用第一个副本的名字");
+        assert!(!target.with_file_name(&second).exists());
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn refresh_mtime_preserves_content() {
+        let base = std::env::temp_dir().join(format!(
+            "nas-mtime-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::create_dir_all(&base);
+        let file = base.join("data.bin");
+        let content = b"keep my bytes";
+        std::fs::write(&file, content).unwrap();
+
+        refresh_mtime(&file).unwrap();
+
+        assert_eq!(std::fs::read(&file).unwrap(), content);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn stash_moves_file_into_log_dir() {
+        let base = std::env::temp_dir().join(format!(
+            "nas-stash-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::create_dir_all(&base);
+        let target = base.join("report.txt");
+        std::fs::write(&target, b"local edit").unwrap();
+
+        // 构造日志模型；stash 只用到 id/name/path，其余填中性值。
+        let log = nas_log_file::Model {
+            id: 42,
+            folder_id: 0,
+            dir_id: 0,
+            res_id: 0,
+            name: "report.txt".to_string(),
+            path: "nas:/report.txt".to_string(),
+            hash: None,
+            size: 0,
+            modify_time: 0,
+            file_type: 20,
+            kind: 0,
+            opt: 0,
+            dir: 0,
+            src: None,
+            handle: 0,
+            result: 0,
+            chunk_qty: 0,
+            retry_qty: 0,
+            message: None,
+            ver: 0,
+            row_status: 0,
+            update_time: 0,
+            create_time: 0,
+        };
+        let stashed = stash_before_overwrite(&base, &target, &log).await.unwrap();
+        assert!(stashed);
+        assert!(!target.exists(), "原路径应被移走，供远端版本写入");
+        let backup = base.join(".nas").join("trash").join("42").join("report.txt");
+        assert_eq!(std::fs::read(&backup).unwrap(), b"local edit");
+        // 目标不存在时应是空操作。
+        assert!(!stash_before_overwrite(&base, &target, &log).await.unwrap());
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn unique_path_avoids_existing_entries() {
+        let base = std::env::temp_dir().join(format!(
+            "nas-unique-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::create_dir_all(&base);
+
+        // 目录为空时直接用原名；每占用一次就递增序号避让。
+        let first = unique_path(&base, "note.txt");
+        assert_eq!(first, base.join("note.txt"));
+        let _ = std::fs::write(&first, b"a");
+
+        let second = unique_path(&base, "note.txt");
+        assert_eq!(second, base.join("note.txt-1"));
+        let _ = std::fs::write(&second, b"b");
+
+        let third = unique_path(&base, "note.txt");
+        assert_eq!(third, base.join("note.txt-2"));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

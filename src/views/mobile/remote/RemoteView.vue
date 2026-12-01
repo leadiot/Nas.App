@@ -5,12 +5,13 @@
 <script setup>
 import AppIcon from "@/components/AppIcon.vue";
 import { openMobilePage } from "@/mobileNav";
+import { PAGE_KEYS } from "@/pageKeys";
 
 const entries = [
-  { key: "devices", titleKey: "menu.devices", icon: "device" },
-  { key: "public", titleKey: "menu.public", icon: "globe" },
-  { key: "secret", titleKey: "menu.secret", icon: "lock" },
-  { key: "trash", titleKey: "menu.trash", icon: "trash" },
+  { key: PAGE_KEYS.devices, titleKey: "menu.devices", icon: "device" },
+  { key: PAGE_KEYS.public, titleKey: "menu.public", icon: "globe" },
+  { key: PAGE_KEYS.secret, titleKey: "menu.secret", icon: "lock" },
+  { key: PAGE_KEYS.trash, titleKey: "menu.trash", icon: "trash" },
 ];
 
 function open(key) {

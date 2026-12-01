@@ -147,9 +147,16 @@ async function confirmDelete() {
   }
 }
 
+// appDetail 是全局单例：失活的缓存页也会被 token 变化触发。只处理当前激活、
+// 且确实属于本页的详情，避免打开音乐详情时相册页改标题或发错请求。
+let lastToken = appDetail.token;
 watch(
   () => appDetail.token,
-  () => {
+  (token) => {
+    if (!active.value || appDetail.kind !== "photo" || token === lastToken) {
+      return;
+    }
+    lastToken = token;
     setMobileTitle(appDetail.name || t("app.photo.images"));
     load(true);
   },
@@ -157,10 +164,16 @@ watch(
 
 onMounted(() => {
   active.value = true;
+  lastToken = appDetail.token;
   setMobileTitle(appDetail.name || t("app.photo.images"));
   load(true);
 });
-onActivated(() => load(true));
+onActivated(() => {
+  active.value = true;
+  lastToken = appDetail.token;
+  setMobileTitle(appDetail.name || t("app.photo.images"));
+  load(true);
+});
 onDeactivated(() => {
   active.value = false;
 });

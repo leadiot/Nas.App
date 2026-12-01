@@ -8,18 +8,18 @@
 
 ### [x] 任务 1：`nas_note` 实体与建表
 
-- 文件：`Nas.Desktop/src-tauri/src/db.rs`
+- 文件：`Nas.App/src-tauri/src/db.rs`
 - 新增 `note` 实体，字段见 `spec.md`；在 `setup_schema` 中建表，不改动版本 9 已有表。
 
 ### [x] 任务 2：笔记 DB 层
 
-- 文件：`Nas.Desktop/src-tauri/src/db.rs`
+- 文件：`Nas.App/src-tauri/src/db.rs`
 - 实现 `list_notes`、`get_note`、`save_note`、`delete_notes`。
 - 保存时生成摘要、更新时间、版本递增。
 
 ### [x] 任务 3：笔记命令与注册
 
-- 文件：`Nas.Desktop/src-tauri/src/commands.rs`、`lib.rs`
+- 文件：`Nas.App/src-tauri/src/commands.rs`、`lib.rs`
 - 新增 `note_list`、`note_get`、`note_save`、`note_delete` 并注册。
 - 返回结构使用 camelCase，id 以字符串返回。
 
@@ -27,7 +27,7 @@
 
 ### [x] 任务 4：文本读写
 
-- 文件：`Nas.Desktop/src-tauri/src/local_fs.rs` 或新增模块
+- 文件：`Nas.App/src-tauri/src/local_fs.rs` 或新增模块
 - 实现 `read_text`、`write_text`，限制 5 MiB，UTF-8 容错读取。
 - 命令 `text_read`、`text_write` 注册。
 
@@ -35,17 +35,17 @@
 
 ### [x] 任务 5：笔记页面
 
-- 文件：`Nas.Desktop/src/views/NotesView.vue`
+- 文件：`Nas.App/src/views/NotesView.vue`
 - 列表 + 编辑器 + 搜索 + 新建/删除 + 防抖自动保存 + 快捷键。
 
 ### [x] 任务 6：文本编辑器页面
 
-- 文件：`Nas.Desktop/src/views/TextpadView.vue`
+- 文件：`Nas.App/src/views/TextpadView.vue`
 - 路径输入、打开、保存、另存为、自动换行。
 
 ### [x] 任务 7：菜单与 API
 
-- 文件：`Nas.Desktop/src/menu.js`、`src/api/index.js`
+- 文件：`Nas.App/src/menu.js`、`src/api/index.js`
 - 新增「工具」分组与接口封装。
 
 ## [x] 任务 8：构建验证

@@ -12,7 +12,7 @@ import {
   selectSection,
 } from "@/mobileNav";
 import { t } from "@/i18n";
-import { VIEWER_KEYS } from "@/views/common/filePreview";
+import { FLUSH_PAGE_KEYS, VIEWER_KEYS } from "@/pageKeys";
 
 // 二级页（如从“详情”进入的同步日志、首页进入的文本库与其查看器）
 // 显示页面自己的标题并隐藏分段栏；返回栈非空即视为二级页，避免查看器返回后
@@ -26,38 +26,7 @@ const titleText = computed(() => mobileNav.titleOverride || t(titleKey.value));
 
 // 需要满宽贴边的列表页：同步目录、同步任务/日志与远端各页去掉四周边衬，
 // 白色数据区直接贴边（对齐 Nas.Android 的全屏 RecyclerView 列表）
-const FLUSH_PAGES = new Set([
-  "home",
-  "search",
-  "docText",
-  "docImage",
-  "docAudio",
-  "docVideo",
-  "docOffice",
-  "docArchive",
-  "folders",
-  "sync",
-  "logs",
-  "remote",
-  "devices",
-  "public",
-  "secret",
-  "trash",
-  "appList",
-  "notes",
-  "gtd",
-  "contacts",
-  "sms",
-  "totp",
-  "calllog",
-  "music",
-  "musicDetail",
-  "photo",
-  "photoImages",
-  "game2048",
-  ...VIEWER_KEYS,
-]);
-const flushView = computed(() => FLUSH_PAGES.has(currentPage.value.key));
+const flushView = computed(() => FLUSH_PAGE_KEYS.has(currentPage.value.key));
 
 // 四类查看器页独占全屏（无分段栏与底部标签），对齐原生全屏预览 Activity
 const immersive = computed(() => VIEWER_KEYS.has(currentPage.value.key));

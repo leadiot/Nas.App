@@ -8,12 +8,12 @@
 
 ### [x] 任务 1：资源协议配置
 
-- 文件：`Nas.Desktop/src-tauri/tauri.conf.json`、`Cargo.toml`
+- 文件：`Nas.App/src-tauri/tauri.conf.json`、`Cargo.toml`
 - 启用 `app.security.assetProtocol` 并添加 tauri `protocol-asset` 特性，供 `convertFileSrc` 读取本地媒体。
 
 ### [x] 任务 2：共享媒体组件
 
-- 文件：`Nas.Desktop/src/components/MediaView.vue`
+- 文件：`Nas.App/src/components/MediaView.vue`
 - 目录浏览：路径输入、上级、刷新、文件夹导航、按扩展名过滤。
 - 图片：缩放、平移、旋转、复位、上一张/下一张、全屏。
 - 音频/视频：HTML5 播放器、当前文件、同目录播放列表、音频循环。

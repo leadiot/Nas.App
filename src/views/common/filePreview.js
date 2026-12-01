@@ -4,16 +4,8 @@ import { reactive, readonly } from "vue";
 // 与 folderFiles / logFilter 同放 common，避免移动端页面互相直接依赖；
 // token 用于 KeepAlive 缓存下区分「打开了另一个文件」与「切回同一个文件」。
 
-// mediaKind → 移动端查看器页面键；查看器各自作为独立二级页压栈，不再经过分发壳。
-export const VIEWER_PAGE_KEYS = Object.freeze({
-  image: "imageViewer",
-  text: "textViewer",
-  audio: "audioPlayer",
-  video: "videoPlayer",
-});
-
-// 供导航层识别「查看器」二级页（沉浸布局 / 返回行为）。
-export const VIEWER_KEYS = new Set(Object.values(VIEWER_PAGE_KEYS));
+// mediaKind → 移动端查看器页面键；统一在 pageKeys.js 声明，此处保留导出兼容调用方。
+export { VIEWER_PAGE_KEYS, VIEWER_KEYS } from "@/pageKeys";
 
 const state = reactive({
   kind: "",

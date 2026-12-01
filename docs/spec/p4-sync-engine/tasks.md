@@ -9,13 +9,13 @@
 
 ### [x] 任务 1：`nas_res_file` 实体与建表
 
-- 文件：`Nas.Desktop/src-tauri/src/db.rs`
+- 文件：`Nas.App/src-tauri/src/db.rs`
 - 新增 `pub mod res_file`，字段与旧版 `NasResFileDao` 完全一致（含 `folder_id`、`nas_id`、`scan`、`handle`、`is_conflict`）。
 - `setup_schema` 创建表；已存在但缺少 `folder_id` 时 DROP 重建。
 
 ### [x] 任务 2：资源与队列的 DB 访问层
 
-- 文件：`Nas.Desktop/src-tauri/src/db.rs`
+- 文件：`Nas.App/src-tauri/src/db.rs`
 - 根目录：按 `folder_id + path = "nas:/"` 查询/创建。
 - 目录/文档：按父目录列表、按名称查询、按 hash 查询。
 - 记录更新：`update_res_file`（ver+1）、`set_scan`、`set_handle`、`set_hash`、`set_nas_id`、`success_res_file`、`set_deleted`、批量更新。
@@ -25,14 +25,14 @@
 
 ### [x] 任务 3：同步协议 API
 
-- 文件：`Nas.Desktop/src-tauri/src/api.rs`
+- 文件：`Nas.App/src-tauri/src/api.rs`
 - 新增：`sync_latest_log_id`、`sync_logs`、`sync_remote_dirs`、`sync_remote_docs`、`sync_by_file`、`sync_by_hash`。
 - 文件：新增 `src-tauri/src/sync/model.rs`（或 `api.rs` 内）定义 DTO：`SyncResDto`、`SyncLogDto`、`SyncResult`。
 - 分页解析兼容 `items/total_items/total_pages` 与 `Items/TotalItems/TotalPages`。
 
 ### [x] 任务 4：文件传输 API
 
-- 文件：`Nas.Desktop/src-tauri/src/api.rs`
+- 文件：`Nas.App/src-tauri/src/api.rs`
 - 新增：`file_info`、`download_range`、`upload_small_file`、`check_chunks`、`upload_chunk`、`merge_chunks`。
 - 沿用 `build_authorization`、`TOKEN_NAME`；Range 请求使用 `reqwest` 流式读取。
 
@@ -45,8 +45,8 @@
 
 ### [x] 任务 6：P4.1 构建验证
 
-- 结束 `nas-desktop.exe`，在 `Nas.Desktop/src-tauri` 执行 `cargo build`。
-- 在 `Nas.Desktop` 执行 `npm run build`。
+- 结束 `Nas.Net.exe`，在 `Nas.App/src-tauri` 执行 `cargo build`。
+- 在 `Nas.App` 执行 `npm run build`。
 - 启动应用确认 `nas_res_file` 建表成功、`sync_status` 可调用。
 
 ## P4.2 本地扫描与监听
@@ -113,9 +113,9 @@
 
 ### [x] 任务 17：前端同步页
 
-- 文件：`Nas.Desktop/src/views/SyncView.vue`。
+- 文件：`Nas.App/src/views/SyncView.vue`。
 - 展示目录状态、待处理数、错误；支持启动/停止/立即扫描。
-- 文件：`Nas.Desktop/src/api/index.js` 增加 `syncStatus`、`syncStart`、`syncStop`、`syncScan`。
+- 文件：`Nas.App/src/api/index.js` 增加 `syncStatus`、`syncStart`、`syncStop`、`syncScan`。
 
 ### [x] 任务 18：构建与静态冒烟
 

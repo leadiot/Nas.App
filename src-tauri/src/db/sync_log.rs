@@ -3,8 +3,8 @@ use sea_orm::{
     PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set,
 };
 use crate::sync::model::{
-    file_type, handle, kind, result, row_status, scan, DEFAULT_VER, MAX_RETRY, NORMAL_ID,
-    STALE_LOG_MILLIS, VIRTUAL_TAG,
+    file_type, handle, is_transient_error, kind, result, retry_backoff_millis, row_status, scan,
+    DEFAULT_VER, MAX_RETRY, NORMAL_ID, STALE_LOG_MILLIS, VIRTUAL_TAG,
 };
 
 use super::entities::{nas_cfg_folder, nas_log_file, nas_res_file};
@@ -419,6 +419,43 @@ pub async fn todo_to_delete(conn: &DatabaseConnection, folder_id: i64) -> Result
     Ok(result.rows_affected)
 }
 
+/// 统计目录中的有效资源记录数，供删除比例熔断使用。
+pub async fn count_res_by_folder(
+    conn: &DatabaseConnection,
+    folder_id: i64,
+) -> Result<u64, DbErr> {
+    nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
+        .count(conn)
+        .await
+}
+
+/// 把指定扫描状态的记录改回目标状态。
+///
+/// 与 `reset_res_scan` 不同，这里只动 `from` 一种状态，
+/// 不会抹掉同一轮扫描产生的 CREATE / CHANGE / ERROR 标记。
+pub async fn reset_scan_state(
+    conn: &DatabaseConnection,
+    folder_id: i64,
+    from: i32,
+    to: i32,
+) -> Result<u64, DbErr> {
+    let result = nas_res_file::Entity::update_many()
+        .col_expr(nas_res_file::Column::Scan, sea_orm::sea_query::Expr::value(to))
+        .col_expr(
+            nas_res_file::Column::UpdateTime,
+            sea_orm::sea_query::Expr::value(now_millis()),
+        )
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::Scan.eq(from))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
+        .exec(conn)
+        .await?;
+
+    Ok(result.rows_affected)
+}
+
 pub async fn set_res_meta(
     conn: &DatabaseConnection,
     id: i64,
@@ -589,10 +626,17 @@ pub async fn has_pending_log(
     Ok(count > 0)
 }
 
-/// 可领取的日志：待处理，或处理中但已超时（任务被中断留下的残留）。
+/// 可领取的日志：待处理且已到重试时间，或处理中但已超时（任务被中断留下的残留）。
+///
+/// 失败退避会把 PENDING 日志的 update_time 写成「下次可领取时间」，
+/// 未到期的日志在这里被跳过，避免短暂断网时每轮 tick 都立刻重试。
 fn claimable(now: i64) -> Condition {
     Condition::any()
-        .add(nas_log_file::Column::Handle.eq(handle::PENDING))
+        .add(
+            Condition::all()
+                .add(nas_log_file::Column::Handle.eq(handle::PENDING))
+                .add(nas_log_file::Column::UpdateTime.lte(now)),
+        )
         .add(
             Condition::all()
                 .add(nas_log_file::Column::Handle.eq(handle::RUNNING))
@@ -702,7 +746,11 @@ pub async fn complete_log_file(
     Ok(())
 }
 
-/// 失败计数，达到 3 次后置为最终失败。
+/// 失败计数：临时故障按指数退避重新排队，永久错误或次数耗尽才判最终失败。
+///
+/// 退避不新增数据库列，而是复用 update_time 作为「下次可领取时间」；
+/// `claimable` 会跳过 PENDING 且 update_time 仍在未来的日志。
+/// 判死后的日志仍可由 `revive_failed_logs` 在令牌/网络恢复时重新排队。
 pub async fn failure_log_file(
     conn: &DatabaseConnection,
     id: i64,
@@ -713,12 +761,21 @@ pub async fn failure_log_file(
         return Ok(());
     };
 
+    let now = now_millis();
     let retry = existing.retry_qty + 1;
-    let final_failure = retry >= MAX_RETRY;
-    let text = if final_failure {
-        format!("【{tag}】{message}（重试{retry}次后失败）")
+    let transient = is_transient_error(message);
+    let final_failure = !transient || retry >= MAX_RETRY;
+    let delay = if final_failure {
+        0
     } else {
-        format!("【{tag}】{message}（第{retry}次重试）")
+        retry_backoff_millis(retry, id)
+    };
+    let text = if !transient {
+        format!("【{tag}】{message}（不可重试，直接结束）")
+    } else if final_failure {
+        format!("【{tag}】{message}（重试{retry}次后失败，可由恢复机制重新排队）")
+    } else {
+        format!("【{tag}】{message}（第{retry}次重试，{delay} 毫秒后继续）")
     };
 
     let mut model: nas_log_file::ActiveModel = existing.into();
@@ -734,7 +791,7 @@ pub async fn failure_log_file(
         result::NONE
     });
     model.message = Set(Some(text));
-    model.update_time = Set(now_millis());
+    model.update_time = Set(now.saturating_add(delay));
     model.update(conn).await?;
 
     Ok(())
@@ -901,6 +958,83 @@ mod log_tests {
                 .len(),
             1,
             "复活后应重新进入待处理队列"
+        );
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn transient_failure_waits_for_backoff_before_requeue() {
+        let path = std::env::temp_dir().join(format!("nas-log-backoff-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+
+        let log = insert_log_file(&conn, new_log(direction::UPLOAD))
+            .await
+            .expect("insert log");
+        let before = now_millis();
+        failure_log_file(&conn, log.id, "上传", "网络错误: 连接超时")
+            .await
+            .expect("record failure");
+
+        let saved = nas_log_file::Entity::find_by_id(log.id)
+            .one(&conn)
+            .await
+            .expect("query log")
+            .expect("log exists");
+        assert_eq!(saved.handle, handle::PENDING, "临时故障应保留待处理");
+        assert_eq!(saved.result, result::NONE);
+        assert_eq!(saved.retry_qty, 1);
+        assert!(saved.update_time > before, "应写入未来的可领取时间");
+        assert_eq!(
+            pending_logs(&conn, 1, direction::UPLOAD, 10)
+                .await
+                .expect("pending logs")
+                .len(),
+            0,
+            "退避未到期不应被领取"
+        );
+
+        // 时间流转后可重新领取，不会永久卡住。
+        set_log_time(&conn, log.id, now_millis() - 1).await;
+        assert_eq!(
+            pending_logs(&conn, 1, direction::UPLOAD, 10)
+                .await
+                .expect("pending logs")
+                .len(),
+            1,
+            "退避到期后应重新进入队列"
+        );
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn permanent_failure_is_final_immediately() {
+        let path = std::env::temp_dir().join(format!("nas-log-permanent-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+
+        let log = insert_log_file(&conn, new_log(direction::DOWNLOAD))
+            .await
+            .expect("insert log");
+        failure_log_file(&conn, log.id, "下载", "分片下载摘要校验失败：hash 不匹配")
+            .await
+            .expect("record failure");
+
+        let saved = nas_log_file::Entity::find_by_id(log.id)
+            .one(&conn)
+            .await
+            .expect("query log")
+            .expect("log exists");
+        assert_eq!(saved.handle, handle::DONE);
+        assert_eq!(saved.result, result::FAILURE);
+        assert_eq!(
+            pending_logs(&conn, 1, direction::DOWNLOAD, 10)
+                .await
+                .expect("pending logs")
+                .len(),
+            0
         );
 
         conn.close().await.ok();

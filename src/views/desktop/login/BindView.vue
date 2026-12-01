@@ -11,7 +11,7 @@ import { bind, session } from "@/session";
 import { t } from "@/i18n";
 
 // 演示账户指向公共只读服务，走的是和手工输入完全一样的绑定流程。
-const DEMO = { host: "demo.c-nas.net", codes: "T10000000010", pass: "l8mm0pjmnctft7u2" };
+const DEMO = { host: "http://demo.c-nas.net", codes: "T10000000010", pass: "l8mm0pjmnctft7u2" };
 
 const HELP_URL = "http://www.c-nas.net/help.html";
 // 协议与条款随应用打包（public/），绑定前离线可读，也不依赖站点是否可达。

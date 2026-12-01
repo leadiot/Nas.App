@@ -7,6 +7,7 @@ import { appRequest } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 import { setMobileTitle } from "@/mobileNav";
 import { openAppDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
@@ -116,7 +117,7 @@ function onSwipe(row, key) {
 function openDetail(row) {
   setMobileTitle(row.namec || t("app.music.songs"));
   openAppDetail("music", { headerId: row.id, name: row.namec });
-  goTo("musicDetail");
+  goTo(PAGE_KEYS.musicDetail);
 }
 
 onMounted(() => {
