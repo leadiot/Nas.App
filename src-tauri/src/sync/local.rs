@@ -24,7 +24,14 @@ pub struct SnapEntry {
 pub type Snapshot = BTreeMap<String, SnapEntry>;
 
 /// 递归生成目录快照，键为虚拟路径。
-pub fn build_snapshot(root: &Path, filter: &Filter, log_scope: Option<&str>) -> Snapshot {
+///
+/// 返回快照与本次扫描中读取失败的目录虚拟路径列表；失败目录的子树不会出现在快照中，
+/// 交由调用方标记为 ERROR，避免被误判为本地删除。
+pub fn build_snapshot(
+    root: &Path,
+    filter: &Filter,
+    log_scope: Option<&str>,
+) -> (Snapshot, Vec<String>) {
     let mut snapshot = Snapshot::new();
     snapshot.insert(
         paths::VIRTUAL_TAG.to_string(),
@@ -34,19 +41,22 @@ pub fn build_snapshot(root: &Path, filter: &Filter, log_scope: Option<&str>) -> 
             is_dir: true,
         },
     );
-    snapshot.extend(scan_tree(root, "", filter, log_scope));
+    let (tree, failed) = scan_tree(root, "", filter, log_scope);
+    snapshot.extend(tree);
 
-    snapshot
+    (snapshot, failed)
 }
 
-/// 递归扫描指定目录，返回其下条目的快照（不含起始目录自身）。
+/// 递归扫描指定目录，返回其下条目的快照（不含起始目录自身），
+/// 以及读取失败的目录虚拟路径列表。
 fn scan_tree(
     start: &Path,
     start_relative: &str,
     filter: &Filter,
     log_scope: Option<&str>,
-) -> Snapshot {
+) -> (Snapshot, Vec<String>) {
     let mut snapshot = Snapshot::new();
+    let mut failed: Vec<String> = Vec::new();
     let mut stack: Vec<(PathBuf, String)> =
         vec![(start.to_path_buf(), start_relative.to_string())];
     let mut visited: HashSet<PathBuf> = HashSet::new();
@@ -86,6 +96,7 @@ fn scan_tree(
                         format!("本地目录读取失败：{}（{error}）", dir.display()),
                     );
                 }
+                failed.push(paths::to_virtual(&relative_dir));
                 continue;
             }
         };
@@ -153,7 +164,7 @@ fn scan_tree(
         }
     }
 
-    snapshot
+    (snapshot, failed)
 }
 
 fn modified(metadata: &std::fs::Metadata) -> i64 {
@@ -206,6 +217,13 @@ pub async fn full_scan(
                     "扫描",
                     format!("本地目录读取失败：{}（{error}）", dir.display()),
                 );
+                // 读取失败（权限不足 / 临时不可用）不应误判为本地删除：
+                // 将该目录及其子孙标记为 ERROR，跳过 todo_to_delete 与上传入队，等下次扫描恢复。
+                if let Err(e) =
+                    db::set_res_scan_subtree(conn, folder.id, &virtual_dir, scan::ERROR).await
+                {
+                    logger::error("扫描", format!("标记扫描异常失败：{virtual_dir}（{e}）"));
+                }
                 continue;
             }
         };
@@ -337,7 +355,7 @@ pub async fn full_scan(
         }
     }
 
-    let snapshot = {
+    let (snapshot, _) = {
         let root = root.clone();
         let filter = filter.clone();
         tokio::task::spawn_blocking(move || build_snapshot(&root, &filter, None))
@@ -414,7 +432,7 @@ pub async fn incremental(
     hints: &[(String, String)],
 ) -> AppResult<()> {
     let root = paths::native_root(&folder.local_path);
-    let next = {
+    let (mut next, failed) = {
         let root = root.clone();
         let filter = filter.clone();
         tokio::task::spawn_blocking(move || build_snapshot(&root, &filter, Some("扫描")))
@@ -422,7 +440,10 @@ pub async fn incremental(
             .map_err(|e| AppError::Api(e.to_string()))?
     };
 
-    apply_diff(conn, folder, &root, root_res, snapshot, &next, hints, "本地增量扫描").await?;
+    apply_diff(conn, folder, &root, root_res, snapshot, &next, hints, "本地增量扫描", &failed)
+        .await?;
+    // 扫描失败的目录保留旧快照子树，维持比对基线，等下次扫描恢复。
+    preserve_failed(&mut next, snapshot, &failed);
     *snapshot = next;
     logger::info("扫描", format!("本地增量扫描完成：{}", folder.name));
 
@@ -467,6 +488,7 @@ pub async fn incremental_dirs(
 
     // 只扫描变化目录的子树，其他目录沿用快照。
     let mut next = Snapshot::new();
+    let mut failed: Vec<String> = Vec::new();
     for dir in &dirs {
         let native = paths::to_native(&root, dir);
         if !native.is_dir() {
@@ -483,12 +505,13 @@ pub async fn incremental_dirs(
         let start = native;
         let relative = virtual_relative(dir).to_string();
         let filter = filter.clone();
-        let scanned = tokio::task::spawn_blocking(move || {
+        let (scanned, dir_failed) = tokio::task::spawn_blocking(move || {
             scan_tree(&start, &relative, &filter, Some("扫描"))
         })
         .await
         .map_err(|e| AppError::Api(e.to_string()))?;
         next.extend(scanned);
+        failed.extend(dir_failed);
     }
 
     // 只针对变化目录的旧子树判断删除，避免读取失败被误判为全局删除。
@@ -508,12 +531,21 @@ pub async fn incremental_dirs(
         &next,
         hints,
         "本地局部增量扫描",
+        &failed,
     )
     .await?;
 
+    // 清除变化目录的旧子树并用新结果替换；扫描失败的目录保留旧快照基线。
+    let failed_set: HashSet<String> = failed.iter().cloned().collect();
+    let failed_top = collapse_dirs(&failed_set);
     for dir in &dirs {
         let prefix = child_prefix(dir);
-        snapshot.retain(|path, _| path != dir && !path.starts_with(&prefix));
+        snapshot.retain(|path, _| {
+            if failed_top.iter().any(|d| covers(d, path)) {
+                return true;
+            }
+            path != dir && !path.starts_with(&prefix)
+        });
     }
     snapshot.extend(next);
 
@@ -580,6 +612,16 @@ fn subtree<'a>(snapshot: &'a Snapshot, dir: &str) -> Vec<(&'a String, &'a SnapEn
         .collect()
 }
 
+/// 把扫描失败目录的旧子树保留到目标快照，维持下次增量的比对基线。
+fn preserve_failed(target: &mut Snapshot, baseline: &Snapshot, failed: &[String]) {
+    let set: HashSet<String> = failed.iter().cloned().collect();
+    for dir in collapse_dirs(&set) {
+        for (path, entry) in subtree(baseline, &dir) {
+            target.insert(path.clone(), *entry);
+        }
+    }
+}
+
 /// 比对旧快照与重新扫描结果，处理新增、修改、删除与重命名。
 /// `hints` 为文件事件提供的重命名对，优先于元数据启发式配对。
 #[allow(clippy::too_many_arguments)]
@@ -592,7 +634,18 @@ async fn apply_diff(
     next: &Snapshot,
     hints: &[(String, String)],
     label: &str,
+    failed_dirs: &[String],
 ) -> AppResult<()> {
+    // 扫描读不到的目录：标记为 ERROR 并从删除判定中排除，
+    // 避免权限不足 / 临时不可用被误判为本地删除而触发远端删除。
+    let failed_set: HashSet<String> = failed_dirs.iter().cloned().collect();
+    let failed_top = collapse_dirs(&failed_set);
+    for dir in &failed_top {
+        if let Err(e) = db::set_res_scan_subtree(conn, folder.id, dir, scan::ERROR).await {
+            logger::error("扫描", format!("标记扫描异常失败：{dir}（{e}）"));
+        }
+    }
+
     let mut created: Vec<(String, SnapEntry)> = Vec::new();
     let mut changed: Vec<(String, SnapEntry)> = Vec::new();
     let mut deleted: Vec<(String, SnapEntry)> = Vec::new();
@@ -612,6 +665,10 @@ async fn apply_diff(
     }
     for (path, entry) in old.iter() {
         if !next.contains_key(path) {
+            // 落在扫描失败目录子树下的条目不判删除，已在上方标记为 ERROR。
+            if failed_top.iter().any(|d| covers(d, path)) {
+                continue;
+            }
             deleted.push((path.clone(), *entry));
         }
     }

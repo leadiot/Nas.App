@@ -39,7 +39,9 @@ pub mod scan {
     pub const DELETE: i32 = 3;
     pub const CREATE: i32 = 4;
     pub const CHANGE: i32 = 5;
+    pub const UPLOAD: i32 = 6;
     pub const DOWNLOAD: i32 = 7;
+    pub const ERROR: i32 = 8;
 }
 
 /// 同步操作，见 NasOptEnums。

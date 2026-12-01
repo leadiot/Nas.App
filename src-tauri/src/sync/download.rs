@@ -343,9 +343,9 @@ async fn delete_local(
     let target = paths::to_native(&root, &log.path);
     let _guard = watcher::suppress(&target);
     if log.file_type == file_type::DIR {
-        delete_dir(conn, folder, &root, &target, &log.path).await
+        delete_dir(conn, folder, &root, &target, &log.path, log.id).await
     } else {
-        delete_doc(conn, folder, &root, &target, &log.path).await
+        delete_doc(conn, folder, &root, &target, &log.path, log.id).await
     }
 }
 
@@ -355,6 +355,7 @@ async fn delete_doc(
     _root: &Path,
     target: &Path,
     path: &str,
+    log_id: i64,
 ) -> AppResult<()> {
     if folder.inc == boolean::YES || folder.dss == dss::SKIP {
         return Ok(());
@@ -366,11 +367,13 @@ async fn delete_doc(
             tokio::fs::create_dir_all(&trash)
                 .await
                 .map_err(|e| AppError::Io(e.to_string()))?;
-            let name = target
-                .file_name()
-                .and_then(|item| item.to_str())
-                .unwrap_or("file");
-            let dest = trash.join(name);
+            // 以日志 id 命名，全局唯一且可溯源，避免同名文件覆盖回收站副本。
+            let ext = target
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| format!(".{e}"))
+                .unwrap_or_default();
+            let dest = trash.join(format!("{log_id}{ext}"));
             move_path(target, &dest).await?;
         } else {
             tokio::fs::remove_file(target)
@@ -391,6 +394,7 @@ async fn delete_dir(
     root: &Path,
     target: &Path,
     path: &str,
+    log_id: i64,
 ) -> AppResult<()> {
     if folder.inc == boolean::YES || folder.dss == dss::SKIP {
         return Ok(());
@@ -402,11 +406,7 @@ async fn delete_dir(
             tokio::fs::create_dir_all(&trash)
                 .await
                 .map_err(|e| AppError::Io(e.to_string()))?;
-            let name = target
-                .file_name()
-                .and_then(|item| item.to_str())
-                .unwrap_or("dir");
-            let dest = unique_dir(&trash, name);
+            let dest = trash.join(format!("{log_id}"));
             move_path(target, &dest).await?;
         } else {
             tokio::fs::remove_dir_all(target)
@@ -423,17 +423,6 @@ async fn delete_dir(
     }
 
     Ok(())
-}
-
-fn unique_dir(dir: &Path, name: &str) -> PathBuf {
-    let mut target = dir.join(name);
-    let mut index = 1;
-    while target.exists() {
-        target = dir.join(format!("{name}-{index}"));
-        index += 1;
-    }
-
-    target
 }
 
 async fn move_path(source: &Path, target: &Path) -> AppResult<()> {

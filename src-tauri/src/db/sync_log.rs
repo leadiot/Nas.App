@@ -347,6 +347,41 @@ pub async fn set_res_scan_one(
     Ok(())
 }
 
+/// 将指定目录（含其全部子孙）的 scan 状态批量更新。
+///
+/// 用于目录读取失败等异常场景：读取不到时保持原记录、标记为 ERROR，
+/// 避免被 `todo_to_delete` 误判为本地删除而触发远端删除。
+/// `dir_path` 为该目录的虚拟路径（如根目录为 `nas:/`）。
+pub async fn set_res_scan_subtree(
+    conn: &DatabaseConnection,
+    folder_id: i64,
+    dir_path: &str,
+    scan: i32,
+) -> Result<u64, DbErr> {
+    let prefix = if dir_path.ends_with('/') {
+        dir_path.to_string()
+    } else {
+        format!("{dir_path}/")
+    };
+    let result = nas_res_file::Entity::update_many()
+        .col_expr(nas_res_file::Column::Scan, sea_orm::sea_query::Expr::value(scan))
+        .col_expr(
+            nas_res_file::Column::UpdateTime,
+            sea_orm::sea_query::Expr::value(now_millis()),
+        )
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
+        .filter(
+            Condition::any()
+                .add(nas_res_file::Column::Path.eq(dir_path))
+                .add(nas_res_file::Column::Path.starts_with(prefix)),
+        )
+        .exec(conn)
+        .await?;
+
+    Ok(result.rows_affected)
+}
+
 pub async fn reset_res_scan(
     conn: &DatabaseConnection,
     folder_id: i64,
