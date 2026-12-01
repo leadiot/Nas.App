@@ -16,11 +16,11 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 
 /**
- * 文件访问权限桥：Android 11+ 引导开启“所有文件访问权限”，旧系统申请读写权限。
+ * 文件访问权限桥：Android 11+ 引导开启"所有文件访问权限"，旧系统申请读写权限。
  *
- * 与 MainActivity.ensureStorageAccess 共用同一套判定与跳转逻辑，区别在于这里由
- * 前端按需触发：用户点击“添加映射 / 从服务端恢复”时先检查，未授权则打开系统
- * 设置页，由用户授予后再次点击操作即可继续（设置页没有回调，不阻塞本次调用）。
+ * 由前端按需触发：用户点击"新增同步目录 / 从服务端恢复 / 添加公共目录"时先检查，
+ * 未授权则打开系统设置页，由用户授予后再次点击操作即可继续（设置页没有回调，
+ * 不阻塞本次调用）。启动时不主动申请，满足应用商店上架合规要求。
  */
 @TauriPlugin
 class StoragePlugin(private val activity: Activity) : Plugin(activity) {
