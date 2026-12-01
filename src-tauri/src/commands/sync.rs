@@ -721,7 +721,14 @@ pub async fn sync_folder_delete(
     state: tauri::State<'_, AppState>,
     id: String,
 ) -> AppResult<()> {
-    crate::db::delete_sync_folder(&state.db, parse_id(&id)?).await?;
+    let folder_id = parse_id(&id)?;
+    let folder = crate::db::get_sync_folder(&state.db, folder_id).await?;
+    crate::db::delete_sync_folder(&state.db, folder_id).await?;
+    // 配置移除后该 root 再无清理触发点，主动清除其保底副本，避免永久残留。
+    if let Some(folder) = folder {
+        let root = crate::sync::paths::native_root(&folder.local_path);
+        crate::sync::download::purge_folder_nas(&root).await;
+    }
 
     Ok(())
 }

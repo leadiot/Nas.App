@@ -12,7 +12,7 @@
 
 ## 本地扫描与监听
 
-- [x] 虚拟/本地路径互转、`.nas/tmp` / `.nas/backup` / `.nas/trash` 初始化。
+- [x] 虚拟/本地路径互转、`.nas/tmp` / `.nas/backup` / `.nas/trash` 初始化；副本按 `nas_id` / `log_id` 命名，逻辑删除走 `s_delete` / `is_delete` 标记，清理按 `update_time` 判过期。
 - [x] 包含/排除规则、分类、后缀、系统文件判定生效。
 - [x] `min_size` / `max_size` 按设计意图实际排除（用户已确认）。
 - [x] 全量扫描以 `size + modify_time` 为基线生成 `Create/Change/Normal/Download/Delete`。

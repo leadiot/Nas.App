@@ -2,6 +2,7 @@ use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait,
     PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set,
 };
+use std::collections::HashMap;
 use crate::sync::model::{
     file_type, handle, is_transient_error, kind, result, retry_backoff_millis, row_status, scan,
     DEFAULT_VER, MAX_RETRY, NORMAL_ID, STALE_LOG_MILLIS, VIRTUAL_TAG,
@@ -142,6 +143,7 @@ pub async fn get_root_res(
         .filter(nas_res_file::Column::FolderId.eq(folder_id))
         .filter(nas_res_file::Column::Path.eq(VIRTUAL_TAG))
         .filter(nas_res_file::Column::FileType.eq(file_type::DIR))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
         .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .one(conn)
         .await
@@ -206,6 +208,7 @@ pub async fn find_res_child(
         .filter(nas_res_file::Column::DirId.eq(dir_id))
         .filter(nas_res_file::Column::FileType.eq(file_type))
         .filter(nas_res_file::Column::Name.eq(name))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
         .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .one(conn)
         .await
@@ -219,6 +222,7 @@ pub async fn find_res_by_path(
     nas_res_file::Entity::find()
         .filter(nas_res_file::Column::FolderId.eq(folder_id))
         .filter(nas_res_file::Column::Path.eq(path))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
         .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .one(conn)
         .await
@@ -249,6 +253,7 @@ pub async fn list_res_children(
         .filter(nas_res_file::Column::FolderId.eq(folder_id))
         .filter(nas_res_file::Column::DirId.eq(dir_id))
         .filter(nas_res_file::Column::FileType.eq(file_type))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
         .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .all(conn)
         .await
@@ -260,6 +265,7 @@ pub async fn list_res_all(
 ) -> Result<Vec<nas_res_file::Model>, DbErr> {
     nas_res_file::Entity::find()
         .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
         .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .all(conn)
         .await
@@ -370,6 +376,7 @@ pub async fn set_res_scan_subtree(
             sea_orm::sea_query::Expr::value(now_millis()),
         )
         .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
         .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .filter(
             Condition::any()
@@ -394,6 +401,7 @@ pub async fn reset_res_scan(
             sea_orm::sea_query::Expr::value(now_millis()),
         )
         .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
         .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .exec(conn)
         .await?;
@@ -412,6 +420,7 @@ pub async fn todo_to_delete(conn: &DatabaseConnection, folder_id: i64) -> Result
         .filter(nas_res_file::Column::FolderId.eq(folder_id))
         .filter(nas_res_file::Column::Scan.eq(scan::TODO))
         .filter(nas_res_file::Column::DirId.ne(NORMAL_ID))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
         .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .exec(conn)
         .await?;
@@ -426,6 +435,7 @@ pub async fn count_res_by_folder(
 ) -> Result<u64, DbErr> {
     nas_res_file::Entity::find()
         .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
         .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .count(conn)
         .await
@@ -449,6 +459,7 @@ pub async fn reset_scan_state(
         )
         .filter(nas_res_file::Column::FolderId.eq(folder_id))
         .filter(nas_res_file::Column::Scan.eq(from))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
         .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .exec(conn)
         .await?;
@@ -530,22 +541,107 @@ pub async fn set_res_parent(
     Ok(())
 }
 
+/// 当前记录是否被删除：`is_delete = p_delete || s_delete`。
+/// 抽成纯函数便于单测，也避免恢复时把「上级已删除」的子记录误判为活跃。
+pub fn is_deleted(p_delete: i32, s_delete: i32) -> i32 {
+    if p_delete != 0 || s_delete != 0 {
+        1
+    } else {
+        0
+    }
+}
+
+/// 进回收站：设 `s_delete` / `is_delete`，`row_status` 保持 ENABLED 不动。
+/// `update_time = now_millis()` 即删除发生时刻，是回收站清理的唯一时间依据；
+/// `modify_time`（文件最后修改时间）不修改、不参与清理。
+/// `deleted=false` 用于 move 失败时回滚，必须先读回 `p_delete` 再计算 `is_delete`。
 pub async fn set_res_deleted(
     conn: &DatabaseConnection,
     id: i64,
     deleted: bool,
 ) -> Result<(), DbErr> {
-    let model = nas_res_file::ActiveModel {
-        id: Set(id),
-        is_delete: Set(if deleted { 1 } else { 0 }),
-        s_delete: Set(if deleted { 1 } else { 0 }),
-        scan: Set(scan::NORMAL),
-        update_time: Set(now_millis()),
-        ..Default::default()
+    let Some(existing) = nas_res_file::Entity::find_by_id(id).one(conn).await? else {
+        return Ok(());
     };
+    let p_delete = existing.p_delete;
+    let s_delete = if deleted { 1 } else { 0 };
+    let mut model: nas_res_file::ActiveModel = existing.into();
+    model.s_delete = Set(s_delete);
+    model.is_delete = Set(is_deleted(p_delete, s_delete));
+    model.scan = Set(scan::NORMAL);
+    model.update_time = Set(now_millis());
     model.update(conn).await?;
 
     Ok(())
+}
+
+/// 目录被逻辑删除时，子记录标记「上级被删」（`p_delete=1`），不覆盖自身 `s_delete`。
+/// `deleted=false` 用于 move 失败时回滚。
+pub async fn set_res_parent_deleted(
+    conn: &DatabaseConnection,
+    id: i64,
+    deleted: bool,
+) -> Result<(), DbErr> {
+    let Some(existing) = nas_res_file::Entity::find_by_id(id).one(conn).await? else {
+        return Ok(());
+    };
+    let s_delete = existing.s_delete;
+    let p_delete = if deleted { 1 } else { 0 };
+    let mut model: nas_res_file::ActiveModel = existing.into();
+    model.p_delete = Set(p_delete);
+    model.is_delete = Set(is_deleted(p_delete, s_delete));
+    model.update_time = Set(now_millis());
+    model.update(conn).await?;
+
+    Ok(())
+}
+
+/// 按 `nas_id` 查已删除台账，返回删除发生时刻（毫秒）。
+/// 多条已删记录按 `update_time` 取最新；不按 `row_status` 过滤以兼容历史数据。
+pub async fn find_deleted_res_by_nas_id(
+    conn: &DatabaseConnection,
+    nas_id: i64,
+) -> Result<Option<i64>, DbErr> {
+    let model = nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::NasId.eq(nas_id))
+        .filter(nas_res_file::Column::IsDelete.eq(1))
+        .filter(nas_res_file::Column::SDelete.eq(1))
+        .order_by_desc(nas_res_file::Column::UpdateTime)
+        .one(conn)
+        .await?;
+    Ok(model.map(|item| item.update_time))
+}
+
+/// 一次性载入全部已删除台账：`nas_id -> 最新的 update_time（毫秒）`。
+/// 供跨天清理遍历副本目录时直接查 Map，避免每个副本一次 DB 查询。
+pub async fn deleted_res_times(conn: &DatabaseConnection) -> Result<HashMap<i64, i64>, DbErr> {
+    let rows = nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::IsDelete.eq(1))
+        .filter(nas_res_file::Column::SDelete.eq(1))
+        .all(conn)
+        .await?;
+    let mut times: HashMap<i64, i64> = HashMap::new();
+    for row in rows {
+        if row.nas_id <= 0 {
+            continue;
+        }
+        times
+            .entry(row.nas_id)
+            .and_modify(|time| *time = (*time).max(row.update_time))
+            .or_insert(row.update_time);
+    }
+    Ok(times)
+}
+
+/// 物理清理已删除台账行（含目录级联的 `p_delete=1` 子行）。
+/// cutoff 必须与副本清理同源同单位（毫秒）。
+pub async fn purge_deleted_res(conn: &DatabaseConnection, cutoff_ms: i64) -> Result<u64, DbErr> {
+    let result = nas_res_file::Entity::delete_many()
+        .filter(nas_res_file::Column::IsDelete.eq(1))
+        .filter(nas_res_file::Column::UpdateTime.lt(cutoff_ms))
+        .exec(conn)
+        .await?;
+    Ok(result.rows_affected)
 }
 
 pub async fn delete_res(conn: &DatabaseConnection, id: i64) -> Result<(), DbErr> {
@@ -1036,6 +1132,113 @@ mod log_tests {
                 .len(),
             0
         );
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    fn new_res(nas_id: i64) -> NewResFile {
+        NewResFile {
+            folder_id: 1,
+            dir_id: NORMAL_ID,
+            file_type: file_type::DOC,
+            kind: kind::NONE,
+            name: format!("r{nas_id}.txt"),
+            path: format!("nas:/r{nas_id}.txt"),
+            hash: None,
+            size: 3,
+            modify_time: 111,
+            scan: scan::NORMAL,
+            nas_id,
+            ver: DEFAULT_VER,
+        }
+    }
+
+    #[test]
+    fn is_delete_follows_parent_or_self() {
+        assert_eq!(is_deleted(0, 0), 0);
+        assert_eq!(is_deleted(1, 0), 1);
+        assert_eq!(is_deleted(0, 1), 1);
+        assert_eq!(is_deleted(1, 1), 1);
+    }
+
+    #[tokio::test]
+    async fn logical_delete_keeps_row_freezes_modify_time_and_can_rollback() {
+        let path = std::env::temp_dir().join(format!("nas-res-delete-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+        let row = insert_res_file(&conn, new_res(9001))
+            .await
+            .expect("insert res");
+
+        set_res_deleted(&conn, row.id, true).await.expect("mark deleted");
+        let saved = nas_res_file::Entity::find_by_id(row.id)
+            .one(&conn)
+            .await
+            .expect("query")
+            .expect("row exists");
+        assert_eq!(saved.s_delete, 1);
+        assert_eq!(saved.is_delete, 1);
+        assert_eq!(saved.row_status, row_status::ENABLED, "row_status 仅表示记录是否有效");
+        assert_eq!(saved.modify_time, row.modify_time, "删除不改 modify_time");
+        assert!(saved.update_time > row.modify_time, "update_time 写为删除时刻");
+        assert!(
+            find_res_by_path(&conn, 1, &row.path).await.unwrap().is_none(),
+            "常规查询不再命中已删记录，update_time 不会被续期"
+        );
+        assert_eq!(
+            find_deleted_res_by_nas_id(&conn, 9001).await.unwrap(),
+            Some(saved.update_time),
+            "台账按 nas_id 可读到删除时刻"
+        );
+
+        // move 失败回滚后记录重新可查，文件不会被当新文件重新上传。
+        set_res_deleted(&conn, row.id, false).await.expect("rollback");
+        assert!(find_res_by_path(&conn, 1, &row.path).await.unwrap().is_some());
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn parent_delete_keeps_self_flag_and_purges_expired_rows() {
+        let path = std::env::temp_dir().join(format!("nas-res-parent-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+        let parent = insert_res_file(&conn, new_res(9100)).await.expect("insert parent");
+        let child = insert_res_file(&conn, new_res(9101)).await.expect("insert child");
+
+        set_res_parent_deleted(&conn, child.id, true).await.expect("mark parent deleted");
+        let saved = nas_res_file::Entity::find_by_id(child.id)
+            .one(&conn)
+            .await
+            .expect("query")
+            .expect("row exists");
+        assert_eq!(saved.p_delete, 1);
+        assert_eq!(saved.s_delete, 0, "不覆盖自身删除标记");
+        assert_eq!(saved.is_delete, 1);
+
+        // 自身删除后再恢复，is_delete 仍为 1（上级已删）。
+        set_res_deleted(&conn, child.id, true).await.unwrap();
+        set_res_deleted(&conn, child.id, false).await.unwrap();
+        let restored = nas_res_file::Entity::find_by_id(child.id)
+            .one(&conn)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(restored.is_delete, 1);
+
+        set_res_deleted(&conn, parent.id, true).await.unwrap();
+        let parent_time = nas_res_file::Entity::find_by_id(parent.id)
+            .one(&conn)
+            .await
+            .unwrap()
+            .unwrap()
+            .update_time;
+        let times = deleted_res_times(&conn).await.unwrap();
+        assert_eq!(times.get(&9100), Some(&parent_time));
+        assert!(!times.contains_key(&9101), "仅 p_delete=1 的子行不进台账");
+
+        let purged = purge_deleted_res(&conn, now_millis() + 1).await.unwrap();
+        assert_eq!(purged, 2, "目录自身与级联子行都被清理");
 
         conn.close().await.ok();
         remove_test_database(&path);

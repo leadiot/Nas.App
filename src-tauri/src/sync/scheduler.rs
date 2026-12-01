@@ -88,6 +88,8 @@ impl Controller {
 struct FolderState {
     initialized: bool,
     day: i64,
+    /// 上次成功清理副本的日期，与扫描分开记账，扫描失败不影响清理重试。
+    clean_day: i64,
     snapshot: Snapshot,
     ticks: u64,
     /// 实时目录的文件事件监听，失败时为空并回退为定时扫描。
@@ -582,6 +584,15 @@ impl SyncEngine {
 
         let full = forced || !state.initialized || state.day != day;
         if full {
+            // 副本清理独立于全量扫描：放在任何可能失败的扫描之前，并用 clean_day 单独记账。
+            // 扫描失败时当天仍会重试清理，不会因 day 已推进而等一整天。
+            if state.clean_day != day {
+                let clean_root = paths::native_root(&folder.local_path);
+                if download::clean_trash(&clean_root, &self.inner.db).await {
+                    download::clean_backup(&clean_root).await;
+                    state.clean_day = day;
+                }
+            }
             // 全量扫描前的变化会被本次扫描覆盖，扫描期间的新变化继续保留。
             if let Some(current) = &state.watcher {
                 current.take_changes();
@@ -610,10 +621,6 @@ impl SyncEngine {
             state.initialized = true;
             state.day = day;
             state.last_scan = Some(Instant::now());
-            // 跨天清理一次逻辑删除副本与覆盖备份，两者保留期独立，避免 .nas 无限增长。
-            let root = paths::native_root(&folder.local_path);
-            download::clean_trash(&root).await;
-            download::clean_backup(&root).await;
         } else {
             if allows_download(folder.sync) {
                 remote::poll_logs(&self.inner.db, &self.inner.http, &info, &folder).await?;

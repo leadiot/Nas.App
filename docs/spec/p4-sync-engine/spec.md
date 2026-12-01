@@ -241,7 +241,7 @@
   - `4 保留双方`：本地重命名为 `name (yyyyMMdd-HHmmss-N).ext` 后下载。
 - 删除策略（下载端收到删除日志）：
   - `1 跳过`：不处理。
-  - `2 逻辑删除`：移动到 `.nas/trash/{log_id}/{原文件名}`，保留原名便于辨认，记录 `is_delete=true`。
+  - `2 逻辑删除`：移动到 `.nas/trash/{nas_id}{ext}`（目录为 `.nas/trash/{nas_id}/`），`rename` 天然保留文件修改时间；记录 `s_delete=1` / `is_delete=1`（目录级联子记录 `p_delete=1`），`row_status` 保持 `ENABLED`。副本键取 `nas_log_file.res_id`（即 `nas_res_file.nas_id`）。清理以 `nas_res_file.update_time`（删除发生时刻，毫秒）为依据，查不到台账的副本直接删除。
   - `3 物理删除`：直接删除本地文件/目录并清理记录。
 - 增量同步（`inc = 2`）：不处理删除日志，也不上传本地删除。
 - `Rename/Move/Copy` 按旧实现更新记录与本地文件，不拆成删除+新增。
@@ -280,7 +280,7 @@
 ## 7. 非功能要求
 
 - 并发：上传/下载默认 4，可在系统设置读取 `sync.concurrency`。
-- 分片：5 MiB；临时目录 `.nas/tmp`；覆盖前备份 `.nas/backup`；逻辑删除副本 `.nas/trash`。
+- 分片：5 MiB；临时目录 `.nas/tmp`；覆盖前备份 `.nas/backup/{nas_id}/{log_id}`（按版本独立过期、不查 DB）；逻辑删除副本 `.nas/trash/{nas_id}{ext}`（查台账 `update_time` 判过期、查不到即删）。移入副本不改 mtime，不写 `.stashed`。
 - 大文件读写使用流式处理，禁止一次性读入内存。
 - 所有网络请求沿用 300 秒超时与鉴权头；401 时触发令牌刷新。
 - 引擎后台运行不阻塞 UI；停止目录时取消未完成任务。

@@ -540,7 +540,7 @@ where
 }
 
 /// 同步热路径的索引，全部以 folder_id 开头，与新库表结构保持一致。
-const INDEX_SQL: [&str; 9] = [
+const INDEX_SQL: [&str; 11] = [
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_path ON nas_res_file (folder_id, path)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_dir_name \
      ON nas_res_file (folder_id, dir_id, name)",
@@ -554,6 +554,9 @@ const INDEX_SQL: [&str; 9] = [
      ON nas_media_item (folder_id, media_id)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_media_item_folder_seen \
      ON nas_media_item (folder_id, seen_generation)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_nas_id ON nas_res_file (nas_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_deleted \
+     ON nas_res_file (is_delete, s_delete, update_time)",
 ];
 
 async fn ensure_indexes<C>(conn: &C) -> Result<(), DbErr>
