@@ -472,11 +472,12 @@ fn file_url(info: &TerminalInfo, path: &str) -> String {
 mod url_tests {
     use super::*;
 
+    /// 未写协议时一律默认 http（NAS 服务端默认监听明文 HTTP），显式协议优先。
     #[test]
-    fn defaults_to_https_for_public_hosts() {
+    fn defaults_to_http_without_scheme() {
         assert_eq!(
             api_url("nas.example.com", "/X"),
-            "https://nas.example.com/Api/X"
+            "http://nas.example.com/Api/X"
         );
         assert_eq!(
             api_url("https://nas.example.com", "/X"),

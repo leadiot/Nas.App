@@ -174,7 +174,7 @@
 ### 6.1 初始化
 
 - 读取 `nas_cfg_folder`（`row_status != -1`），对每个启用目录：
-  - 初始化 `.nas/tmp`、`.nas/trash`，并标记 `.nas` 为隐藏只读。
+  - 初始化 `.nas/tmp`、`.nas/backup`、`.nas/trash`，并标记 `.nas` 为隐藏只读。
   - 查找 `folder_id + path = "nas:/"` 的根目录记录；不存在则创建（`dir_id=1`、`type=10`、`nas_id=folder.res_id`、`ver=1`）。
   - 下载端启动时读取 `/NasFolder/LatestLogId/{folder_id}` 写入 `log_id`。
 
@@ -211,6 +211,7 @@
 - 轮询 `/NasFolder/Log`（`folder_id`、`id = log_id`），直到没有新记录。
 - 跳过 `folder_id` 等于自身的日志，避免回环。
 - 拉到的新日志转为本地下载队列记录，并更新 `log_id` 与 `nas_cfg_folder.log_id`。
+- 服务端保证日志条目的 `res_id` 恒为资源 id（与 `nas_res_file.nas_id` 同源），客户端直接取用、不回退到日志 `id`；`res_id <= 0` 的异常条目跳过并推进游标。
 
 ### 6.6 上传
 
@@ -240,7 +241,7 @@
   - `4 保留双方`：本地重命名为 `name (yyyyMMdd-HHmmss-N).ext` 后下载。
 - 删除策略（下载端收到删除日志）：
   - `1 跳过`：不处理。
-  - `2 逻辑删除`：移动到 `.nas/trash/{log_id}{ext}`，记录 `is_delete=true`。
+  - `2 逻辑删除`：移动到 `.nas/trash/{log_id}/{原文件名}`，保留原名便于辨认，记录 `is_delete=true`。
   - `3 物理删除`：直接删除本地文件/目录并清理记录。
 - 增量同步（`inc = 2`）：不处理删除日志，也不上传本地删除。
 - `Rename/Move/Copy` 按旧实现更新记录与本地文件，不拆成删除+新增。
@@ -279,7 +280,7 @@
 ## 7. 非功能要求
 
 - 并发：上传/下载默认 4，可在系统设置读取 `sync.concurrency`。
-- 分片：5 MiB；临时目录 `.nas/tmp`；回收站 `.nas/trash`。
+- 分片：5 MiB；临时目录 `.nas/tmp`；覆盖前备份 `.nas/backup`；逻辑删除副本 `.nas/trash`。
 - 大文件读写使用流式处理，禁止一次性读入内存。
 - 所有网络请求沿用 300 秒超时与鉴权头；401 时触发令牌刷新。
 - 引擎后台运行不阻塞 UI；停止目录时取消未完成任务。

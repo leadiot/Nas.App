@@ -103,7 +103,7 @@ export default {
   "bind.title": "Connect to your NAS",
   "bind.subtitle": "Enter the server address and the device code provided by your administrator",
   "bind.host": "Server address",
-  "bind.hostPlaceholder": "e.g. 192.168.1.10:9999; use an explicit http:// for public HTTP servers",
+  "bind.hostPlaceholder": "e.g. 192.168.1.10:9999; use an explicit https:// for public HTTPS servers",
   "bind.codes": "Terminal code",
   "bind.codesPlaceholder": "Please enter 12-digit terminal code",
   "bind.pass": "Terminal password",

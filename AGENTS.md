@@ -88,7 +88,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 - 数据目录与多实例：默认使用启动目录下的 `data`（`--app-data <path>` 或 `NAS_DATA_DIR` 可覆盖，见 `startup.rs`），`nas.db`、`info.json`、`config.json`、`logs/` 全在其中，因此从不同目录启动即得到互相独立的一套状态；`data/instance.lock` 独占句柄保证同一目录只跑一个实例。已移除 `single-instance` 插件，不要再引入全局单实例限制。
 - 数据库：表名统一 `nas_*`（设置表为 `settings`），字段命名与旧版客户端保持一致（snake_case）；时间戳（含 `modify_time`、`create_time`、`update_time`、`last_time`、`next_time`）统一为**毫秒**。
 - 同步路径：
-  - 本地虚拟路径统一以 `nas:/` 开头（`sync::model::VIRTUAL_TAG`），本地根目录下保留 `.nas/tmp`、`.nas/trash`。
+  - 本地虚拟路径统一以 `nas:/` 开头（`sync::model::VIRTUAL_TAG`），本地根目录下保留 `.nas/tmp`、`.nas/backup`（覆盖前备份）、`.nas/trash`（逻辑删除副本）；两者语义与保留期独立，由 `clean_backup` / `clean_trash` 分别清理。
   - 服务端返回的远端路径包含空间目录前缀（如 `/Public/...`、`/Devices/...`、`/Secret/...`），转虚拟路径必须用 `paths::remote_to_virtual(path, folder.remote_path)` 去掉同步目录前缀，不要直接 `normalize_virtual`。
   - 远端路径与本地路径之间只通过 `sync::paths` 的 `to_virtual` / `to_native` / `to_remote` 转换。
 - 同步引擎：`scheduler` 常驻后台按 tick 调度，`watcher` 监听本地变更（去抖 + 抑制窗口，自身写入不会回传），下载/上传按批处理与分块（默认批 20、块 5 MB），失败最多重试 `MAX_RETRY` 次。修改这些行为时同步检查 `download.rs` / `upload.rs` / `transfer.rs`。

@@ -122,9 +122,10 @@ pub fn remote_to_virtual(path: &str, remote_root: &str) -> String {
     normalize_virtual(&path)
 }
 
-/// 创建 `.nas/tmp` 与 `.nas/trash`。
+/// 创建 `.nas/tmp`、`.nas/backup` 与 `.nas/trash`。
 pub fn ensure_nas_dirs(root: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(temp_dir(root))?;
+    std::fs::create_dir_all(backup_dir(root))?;
     std::fs::create_dir_all(trash_dir(root))?;
 
     Ok(())
@@ -138,6 +139,12 @@ pub fn temp_dir(root: &Path) -> PathBuf {
     nas_dir(root).join("tmp")
 }
 
+/// 覆盖前备份目录：纯客户端内部保底副本，不属于用户数据。
+pub fn backup_dir(root: &Path) -> PathBuf {
+    nas_dir(root).join("backup")
+}
+
+/// 逻辑删除副本目录：属于用户数据，保留期与覆盖备份互相独立。
 pub fn trash_dir(root: &Path) -> PathBuf {
     nas_dir(root).join("trash")
 }
@@ -243,9 +250,24 @@ mod tests {
     #[test]
     fn detects_nas_paths() {
         assert!(is_nas_text("nas:/.nas/tmp/a.chunk"));
+        assert!(is_nas_text("nas:/.nas/backup/42/report.txt"));
         assert!(is_nas_text("D:\\Nas\\Test\\.NAS\\trash\\a.txt"));
         assert!(!is_nas_text("nas:/docs/.nas-backup/a.txt"));
         assert!(!is_nas_text("nas:/a/nas.txt"));
+    }
+
+    #[test]
+    fn ensure_nas_dirs_creates_backup_and_trash() {
+        let base = std::env::temp_dir().join(format!(
+            "nas-dirs-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        ensure_nas_dirs(&base).unwrap();
+        assert!(temp_dir(&base).is_dir());
+        assert!(backup_dir(&base).is_dir());
+        assert!(trash_dir(&base).is_dir());
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

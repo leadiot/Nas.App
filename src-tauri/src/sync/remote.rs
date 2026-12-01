@@ -247,7 +247,7 @@ async fn upsert(
         return Ok(None);
     }
     let path = item_path(folder, parent, item, &name);
-    // `.nas` 属于客户端自身的临时与回收目录，远端返回的对应条目一律忽略。
+    // `.nas` 属于客户端自身的临时、备份与回收目录，远端返回的对应条目一律忽略。
     if paths::is_nas_text(&path) {
         return Ok(None);
     }
@@ -424,8 +424,10 @@ pub async fn poll_logs(
             } else {
                 opt::CREATE
             };
-            let remote_id = if item.res_id > 0 { item.res_id } else { item.id };
+            // 服务端保证增量日志返回资源 id，直接取用；异常值跳过本条但推进游标，避免卡住增量扫描。
+            let remote_id = item.res_id;
             if remote_id <= 0 {
+                cursor = cursor.max(item.id);
                 continue;
             }
             let path = if item.path.trim().is_empty() {

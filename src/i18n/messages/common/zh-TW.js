@@ -103,7 +103,7 @@ export default {
   "bind.title": "連接你的 NAS",
   "bind.subtitle": "輸入服務位址與管理員提供的裝置碼完成綁定",
   "bind.host": "服務位址",
-  "bind.hostPlaceholder": "例如：192.168.1.10:9999；公網 HTTP 請明確填寫 http://",
+  "bind.hostPlaceholder": "例如：192.168.1.10:9999；公網 HTTPS 請明確填寫 https://",
   "bind.codes": "終端代碼",
   "bind.codesPlaceholder": "請輸入 12 位終端代碼",
   "bind.pass": "終端口令",

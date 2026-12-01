@@ -610,8 +610,10 @@ impl SyncEngine {
             state.initialized = true;
             state.day = day;
             state.last_scan = Some(Instant::now());
-            // 跨天清理一次回收站，删除超过保留期的覆盖备份，避免无限增长。
-            download::clean_trash(&paths::native_root(&folder.local_path)).await;
+            // 跨天清理一次逻辑删除副本与覆盖备份，两者保留期独立，避免 .nas 无限增长。
+            let root = paths::native_root(&folder.local_path);
+            download::clean_trash(&root).await;
+            download::clean_backup(&root).await;
         } else {
             if allows_download(folder.sync) {
                 remote::poll_logs(&self.inner.db, &self.inner.http, &info, &folder).await?;

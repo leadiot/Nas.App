@@ -71,7 +71,7 @@ impl ChangeSet {
 
     /// 记录事件路径所属的目录。
     fn add_path(&mut self, root: &Path, path: &Path) {
-        // `.nas` 是客户端自用的临时与回收目录，不属于同步内容。
+        // `.nas` 是客户端自用的临时、备份与回收目录，不属于同步内容。
         if paths::is_nas_path(path) {
             return;
         }

@@ -61,7 +61,7 @@ fn scan_tree(
         vec![(start.to_path_buf(), start_relative.to_string())];
     let mut visited: HashSet<PathBuf> = HashSet::new();
     while let Some((dir, relative_dir)) = stack.pop() {
-        // `.nas` 为客户端自身的临时与回收目录，不参与扫描。
+        // `.nas` 为客户端自身的临时、备份与回收目录，不参与扫描。
         if paths::is_nas_path(&dir) {
             continue;
         }

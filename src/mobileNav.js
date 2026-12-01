@@ -149,8 +149,18 @@ export const mobileSections = computed(buildSections);
 
 export const currentSection = computed(() => {
   const list = buildSections();
+  const matched = list.find((section) => section.key === state.sectionKey);
+  if (matched) {
+    return matched;
+  }
 
-  return list.find((section) => section.key === state.sectionKey) ?? list[0];
+  // sectionKey 与当前页面不同步时（状态被重置/重建），按 pageKey 反查所属分区，
+  // 避免直接兜底到第一个分区（首页）造成"莫名回到首页"。
+  return (
+    list.find((section) =>
+      [...section.items, ...section.extras].some((item) => item.key === state.pageKey),
+    ) ?? list[0]
+  );
 });
 
 export const currentPage = computed(() => {
@@ -224,6 +234,10 @@ export function openMobilePage(key) {
         ? { key: state.pageKey, sectionKey: state.sectionKey }
         : { key: section.items[0].key, sectionKey: section.key },
     );
+  } else if (state.history.length === 0) {
+    // 已经在二级页且返回栈为空（状态被重置/重建）：补上入口页，
+    // 保持二级页语义（顶栏返回、隐藏底栏），避免回落成分区首页。
+    state.history.push({ key: section.items[0].key, sectionKey: section.key });
   }
 
   state.sectionKey = section.key;

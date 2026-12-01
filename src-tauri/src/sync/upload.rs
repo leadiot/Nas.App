@@ -50,7 +50,7 @@ pub async fn process(
         if log.handle == handle::DONE {
             continue;
         }
-        // `.nas` 属于客户端自身的临时与回收目录，不参与同步。
+        // `.nas` 属于客户端自身的临时、备份与回收目录，不参与同步。
         if paths::is_nas_text(&log.path)
             || log.src.as_deref().map(paths::is_nas_text).unwrap_or(false)
         {

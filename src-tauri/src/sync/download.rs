@@ -33,7 +33,7 @@ pub async fn process(
         if log.handle == handle::DONE {
             continue;
         }
-        // `.nas` 属于客户端自身的临时与回收目录，所有同步操作一律忽略。
+        // `.nas` 属于客户端自身的临时、备份与回收目录，所有同步操作一律忽略。
         if is_nas_log(&log) {
             db::complete_log_file(conn, log.id, "忽略 .nas 目录").await?;
             logger::info(TAG, format!("忽略 .nas 目录：{}", log.path));
@@ -190,7 +190,7 @@ async fn download_doc(
                 move_path(&target, &conflict_path).await?;
             }
             Decision::Download => {
-                // 被判定覆盖的本地文件先移入回收目录保底，误判时仍可找回。
+                // 被判定覆盖的本地文件先移入备份目录保底，误判时仍可找回。
                 stash_before_overwrite(root, &target, log).await?;
             }
         }
@@ -343,15 +343,27 @@ enum Decision {
     KeepLocal,
 }
 
-/// 回收副本保留天数，超过后由每日扫描清理，避免 `.nas/trash` 无限增长。
+/// 覆盖前备份保留天数：纯内部保底副本，过期即丢弃。
+const BACKUP_RETAIN_DAYS: i64 = 30;
+/// 逻辑删除副本保留天数：属于用户数据，与覆盖备份分开配置。
 const TRASH_RETAIN_DAYS: i64 = 30;
 
-/// 清理回收站中超过保留期的备份副本。由调度器在跨天全量扫描时调用一次。
+/// 清理逻辑删除副本。旧版本曾把覆盖备份写入 trash，仍会在此一并过期清理，无需迁移。
 pub async fn clean_trash(root: &Path) {
-    let Ok(mut entries) = tokio::fs::read_dir(paths::trash_dir(root)).await else {
+    clean_expired(&paths::trash_dir(root), TRASH_RETAIN_DAYS, "回收副本").await;
+}
+
+/// 清理覆盖前备份，只作用于 `.nas/backup`，不影响逻辑删除副本。
+pub async fn clean_backup(root: &Path) {
+    clean_expired(&paths::backup_dir(root), BACKUP_RETAIN_DAYS, "覆盖备份").await;
+}
+
+/// 按修改时间清理单个目录中超过保留期的副本，文件与目录都删除。
+async fn clean_expired(dir: &Path, retain_days: i64, label: &str) {
+    let Ok(mut entries) = tokio::fs::read_dir(dir).await else {
         return;
     };
-    let cutoff = chrono::Utc::now().timestamp() - TRASH_RETAIN_DAYS * 24 * 3600;
+    let cutoff = chrono::Utc::now().timestamp() - retain_days * 24 * 3600;
     while let Ok(Some(entry)) = entries.next_entry().await {
         let Ok(meta) = entry.metadata().await else { continue; };
         let Ok(modified) = meta.modified() else { continue; };
@@ -366,8 +378,8 @@ pub async fn clean_trash(root: &Path) {
             tokio::fs::remove_file(&path).await
         };
         match result {
-            Ok(()) => logger::info(TAG, format!("清理过期回收副本：{}", path.display())),
-            Err(error) => logger::warn(TAG, format!("清理回收副本失败：{}：{error}", path.display())),
+            Ok(()) => logger::info(TAG, format!("清理过期{label}：{}", path.display())),
+            Err(error) => logger::warn(TAG, format!("清理{label}失败：{}：{error}", path.display())),
         }
     }
 }
@@ -408,20 +420,20 @@ async fn delete_doc(
 
     if target.exists() {
         if folder.dss == dss::LOGICAL {
-            let trash = paths::trash_dir(_root);
+            // 每条日志一个容器目录，副本保留原文件名，便于事后辨认与恢复。
+            let trash = paths::trash_dir(_root).join(log_id.to_string());
             tokio::fs::create_dir_all(&trash)
                 .await
                 .map_err(|e| AppError::Io(e.to_string()))?;
-            // 以日志 id 命名，全局唯一且可溯源，避免同名文件覆盖回收站副本。
-            let ext = target
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| format!(".{e}"))
-                .unwrap_or_default();
-            let dest = unique_path(&trash, &format!("{log_id}{ext}"));
+            let name = target
+                .file_name()
+                .and_then(|item| item.to_str())
+                .unwrap_or("file");
+            let dest = unique_path(&trash, name);
             let _guard = watcher::suppress(&dest);
             move_path(target, &dest).await?;
-            refresh_mtime(&dest)?;
+            // 刷新容器目录的修改时间，标记文件不写入被保留的副本内部。
+            refresh_mtime(&trash)?;
         } else {
             tokio::fs::remove_file(target)
                 .await
@@ -449,14 +461,18 @@ async fn delete_dir(
 
     if target.exists() {
         if folder.dss == dss::LOGICAL {
-            let trash = paths::trash_dir(root);
+            let trash = paths::trash_dir(root).join(log_id.to_string());
             tokio::fs::create_dir_all(&trash)
                 .await
                 .map_err(|e| AppError::Io(e.to_string()))?;
-            let dest = unique_path(&trash, &log_id.to_string());
+            let name = target
+                .file_name()
+                .and_then(|item| item.to_str())
+                .unwrap_or("dir");
+            let dest = unique_path(&trash, name);
             let _guard = watcher::suppress(&dest);
             move_path(target, &dest).await?;
-            refresh_mtime(&dest)?;
+            refresh_mtime(&trash)?;
         } else {
             tokio::fs::remove_dir_all(target)
                 .await
@@ -474,7 +490,8 @@ async fn delete_dir(
     Ok(())
 }
 
-/// 覆盖前把本地目标移入 `.nas/trash/{log_id}/` 保底。
+/// 覆盖前把本地目标移入 `.nas/backup/{log_id}/` 保底。
+/// 备份是纯内部数据，与 `.nas/trash` 的逻辑删除副本分开存放、分开清理。
 /// 用日志 id 建子目录保证唯一、可溯源；同一日志重试时用序号避让，不覆盖前一次备份。
 /// 目标不存在时是空操作，返回是否真的做了备份。
 async fn stash_before_overwrite(
@@ -485,19 +502,19 @@ async fn stash_before_overwrite(
     if !target.exists() {
         return Ok(false);
     }
-    let trash = paths::trash_dir(root).join(log.id.to_string());
-    tokio::fs::create_dir_all(&trash)
+    let backup = paths::backup_dir(root).join(log.id.to_string());
+    tokio::fs::create_dir_all(&backup)
         .await
         .map_err(|e| AppError::Io(e.to_string()))?;
     let name = target
         .file_name()
         .and_then(|item| item.to_str())
         .unwrap_or(&log.name);
-    let dest = unique_path(&trash, name);
+    let dest = unique_path(&backup, name);
     let _guard = watcher::suppress(&dest);
     move_path(target, &dest).await?;
-    // rename 会保留原文件的修改时间，若不刷新，刚备份进去的旧文件会被每日清理立即删掉。
-    refresh_mtime(&dest)?;
+    // rename 会保留原文件的修改时间，容器目录需刷新，否则刚备份进去的副本会被每日清理立即删掉。
+    refresh_mtime(&backup)?;
     logger::info(
         TAG,
         format!("覆盖前备份本地文件：{} -> {}", log.path, dest.display()),
@@ -506,7 +523,7 @@ async fn stash_before_overwrite(
 }
 
 /// 把路径的修改时间刷新为当前时间，内容保持不变。
-/// 目录通过写入内部标记文件刷新，文件通过写入一字节再截断实现。
+/// 目录通过写入 `.stashed` 标记刷新（调用方传容器目录，不污染副本内部）；文件通过写回原内容实现。
 fn refresh_mtime(path: &Path) -> AppResult<()> {
     if path.is_dir() {
         // 目录内写入标记文件即可刷新目录的修改时间。
@@ -521,7 +538,7 @@ fn refresh_mtime(path: &Path) -> AppResult<()> {
     Ok(())
 }
 
-/// 在目录下生成不冲突的路径，用于回收站副本避让。
+/// 在目录下生成不冲突的路径，用于备份与回收副本避让。
 fn unique_path(dir: &Path, name: &str) -> PathBuf {
     let mut target = dir.join(name);
     let mut index = 1;
@@ -800,7 +817,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn stash_moves_file_into_log_dir() {
+    async fn stash_moves_file_into_backup_dir() {
         let base = std::env::temp_dir().join(format!(
             "nas-stash-test-{}-{}",
             std::process::id(),
@@ -839,10 +856,36 @@ mod tests {
         let stashed = stash_before_overwrite(&base, &target, &log).await.unwrap();
         assert!(stashed);
         assert!(!target.exists(), "原路径应被移走，供远端版本写入");
-        let backup = base.join(".nas").join("trash").join("42").join("report.txt");
+        let backup = base.join(".nas").join("backup").join("42").join("report.txt");
         assert_eq!(std::fs::read(&backup).unwrap(), b"local edit");
         // 目标不存在时应是空操作。
         assert!(!stash_before_overwrite(&base, &target, &log).await.unwrap());
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn backup_and_trash_expire_independently() {
+        let base = std::env::temp_dir().join(format!(
+            "nas-clean-test-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let backup = base.join(".nas").join("backup");
+        let trash = base.join(".nas").join("trash");
+        std::fs::create_dir_all(&backup).unwrap();
+        std::fs::create_dir_all(&trash).unwrap();
+        std::fs::write(backup.join("old.txt"), b"backup").unwrap();
+        std::fs::create_dir_all(trash.join("88")).unwrap();
+        std::fs::write(trash.join("88").join("a.txt"), b"deleted").unwrap();
+
+        // 负保留期让截止时间落在未来，所有条目立即视为过期，避免依赖真实时间。
+        clean_expired(&backup, -1, "覆盖备份").await;
+        assert!(!backup.join("old.txt").exists(), "覆盖备份应被清理");
+        assert!(trash.join("88").exists(), "清理备份不能影响逻辑删除副本");
+
+        clean_expired(&trash, -1, "回收副本").await;
+        assert!(!trash.join("88").exists(), "逻辑删除目录副本应被整目录清理");
 
         let _ = std::fs::remove_dir_all(&base);
     }
