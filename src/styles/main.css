@@ -698,6 +698,12 @@ button {
   color: var(--text-soft);
 }
 
+.file-mark svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
 .col-check {
   width: 36px;
 }

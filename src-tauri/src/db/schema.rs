@@ -539,7 +539,9 @@ where
     Ok(())
 }
 
-/// 同步热路径的索引，全部以 folder_id 开头，与新库表结构保持一致。
+/// 同步查询与副本清理用到的索引：多数以 folder_id 开头走同步热路径，
+/// 末尾两条按 nas_id / 删除台账形态建立，供回收站清理使用。
+/// 全部由 ensure_indexes 幂等创建，新增索引不需要递增 DB_VER。
 const INDEX_SQL: [&str; 11] = [
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_path ON nas_res_file (folder_id, path)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_dir_name \
@@ -554,7 +556,9 @@ const INDEX_SQL: [&str; 11] = [
      ON nas_media_item (folder_id, media_id)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_media_item_folder_seen \
      ON nas_media_item (folder_id, seen_generation)",
+    // 回收副本清理：按 nas_id 定位已删除台账，不以 folder_id 开头。
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_nas_id ON nas_res_file (nas_id)",
+    // 回收副本清理：按删除标记与 update_time 批量载入台账、purge 过期行。
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_deleted \
      ON nas_res_file (is_delete, s_delete, update_time)",
 ];
@@ -848,7 +852,7 @@ mod version_tests {
         let path = std::env::temp_dir().join(format!("nas-ver-legacy-{}.db", next_id()));
         let conn = init(&path).await.expect("create database");
 
-        // 模拟版本 14：仍带着两条早期建立的冗余索引。
+        // 模拟版本 14：仍带着早期建立的冗余索引（本例只建一条，from < 15 会清理两条）。
         exec_sql(
             &conn,
             "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_path ON nas_res_file (path)",

@@ -21,6 +21,7 @@ import { useTableExport } from "@/composables/useTableExport";
 import { t } from "@/i18n";
 import { DIRECTION, FILE_TYPE, HANDLE, OPT, PAGE, RESULT } from "@/enums";
 import { errorText, formatSize, formatTime } from "@/utils/format";
+import { fileIconName } from "@/utils/fileIcon";
 import { logFilter } from "@/views/common/logFilter";
 
 const folders = ref([]);
@@ -297,10 +298,6 @@ function openDetail(row) {
   detail.value = row;
 }
 
-function typeText(item) {
-  return item.type === FILE_TYPE.DIR ? "D" : "F";
-}
-
 function typeColor(item) {
   if (item.type === FILE_TYPE.DIR) {
     return "#ffb300";
@@ -531,9 +528,7 @@ onBeforeUnmount(() => {
       @row-dblclick="openDetail"
     >
       <template #cell-type="{ row }">
-        <span class="mark" :style="{ color: typeColor(row) }">
-          {{ typeText(row) }}
-        </span>
+        <AppIcon class="type-icon" :name="fileIconName(row)" :style="{ color: typeColor(row) }" />
       </template>
       <template #cell-dir="{ row }">
         <span class="mark" :style="{ color: dirColor(row) }">
@@ -823,6 +818,16 @@ onBeforeUnmount(() => {
 
 .mark {
   font-weight: 700;
+}
+
+.type-icon {
+  display: inline-flex;
+}
+
+.type-icon svg {
+  width: 18px;
+  height: 18px;
+  display: block;
 }
 
 .table-body :deep(.cell-name) {

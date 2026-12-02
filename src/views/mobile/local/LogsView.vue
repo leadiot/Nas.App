@@ -21,6 +21,7 @@ import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { DIRECTION, FILE_TYPE, HANDLE, OPT, PAGE, RESULT } from "@/enums";
 import { errorText, formatShortTime, formatSize } from "@/utils/format";
+import { fileIconName } from "@/utils/fileIcon";
 import { logFilter } from "@/views/common/logFilter";
 
 const PULL_THRESHOLD = 64;
@@ -212,7 +213,7 @@ function rowDesc(row) {
 }
 
 function rowIconName(row) {
-  return row.type === FILE_TYPE.DIR ? "folder" : "file";
+  return fileIconName(row);
 }
 
 function dirIconName(row) {

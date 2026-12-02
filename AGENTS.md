@@ -23,7 +23,7 @@ cargo test --lib       # 唯一自动化测试入口（单元测试在 #[cfg(tes
 
 - 前端没有 lint / 单元测试脚本；`vite build` 只做打包，**不会**发现未定义变量（例如漏掉 `ref` 导入），改动视图后应在 `npm run tauri dev` 中实际验证。
 - 新增或修改 Rust command 后必须重启 `npm run tauri dev` 才生效。
-- 涉及数据库结构或数据语义变化时，必须递增 `db/` 中的 `DB_VER` 并在 `upgrade_schema` 增加对应迁移块。
+- 涉及表结构或存量数据迁移时，必须递增 `db/schema.rs` 的 `DB_VER` 并在 `upgrade_schema` 增加对应迁移块；只新增索引、或只改字段的使用语义（不动列）不用递增——索引由 `INDEX_SQL` / `ensure_indexes` 每次启动幂等创建。
 
 ## 目录结构
 
@@ -55,7 +55,7 @@ src-tauri/src/
   local_fs.rs           本机目录/文本文件读写与命令路径校验
   session.rs / config.rs / state.rs / error.rs / platform.rs / logger.rs
   plugins/              Android 媒体与存储桥接
-  sync/                 同步引擎：scheduler、watcher、local、remote、download、upload、transfer、paths、model、filter、logger
+  sync/                 同步引擎：scheduler、watcher、local、remote、download、upload、transfer、media、paths、model、filter、logger
 
 docs/spec/p3..p9/       各阶段需求与任务文档
 ```
@@ -70,9 +70,10 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   - 数据与分页用 `useTable`；列显隐 / 排序 / 宽度用 `useColumnSettings("xxx.columns", defaults)`；CSV/JSON 导出用 `useTableExport`，并按列设置顺序导出。
   - 远端空间用 `useRemoteExplorer({ space })`，搜索通过 `key` 参数提交到后端。
 - 远端文件预览：
-  - 图片 / 音频 / 视频通过 `remoteMediaUrl(id)` 取服务端流式地址（`/NasFile/Vf/{id}`），不下载到本地；本地文件用 `convertFileSrc`。
+  - 图片用 `remoteMediaUrl(id)`（`Vf` → `/Api/NasFile/Vf/{id}`），音频 / 视频用 `remoteDownloadUrl(id)`（`Df` → `/Api/NasFile/Df/{id}`）；两者都是服务端直链、不需 `Authorization`，不要下载到本地或做本地代理。本地文件用 `convertFileSrc`。
+  - 跨端共享的 `openFile.js`、移动端 `RemoteSpaceView` / 文档库 / 音乐详情已按上面分流；桌面 `PublicView.vue` 沿用单一 `Vf` 地址，不要改 desktop。
   - 文本用 `remoteText(id)` 取内容交给 `TextViewerView`；未知类型弹确认框，确认后 `remoteOpen(id, name)` 下载到临时目录并调用系统默认应用。
-  - `ImagePlayerView` 接 `images`（字符串或 `{ path, name }`）与 `default-index`；音频/视频查看器接 `src`/`name`，不传 `src` 时退回 `MediaView` 的目录浏览模式。
+  - 桌面 `ImagePlayerView` 接 `images`（字符串或 `{ path, name }`）与 `default-index`；音频/视频查看器接 `src`/`name`，不传 `src` 时退回 `MediaView` 的目录浏览模式。移动端查看器在 `views/mobile/viewer/`，按 Nas.Android 独立实现，不复用桌面组件。
 - 绑定页协议/条款：`public/terms.html`、`public/privacy.html` 是这两份文档的唯一来源，随 `dist` 打进安装包，绑定页用 `.dialog` + 同源 `iframe` 弹层展示（离线可读，不走 BrowserView）；网站部署也应从这里取。只有帮助中心走 `browserOpen`。
 - 绑定页扫码：二维码内容为 `服务地址;设备码;设备密码`（与网页端 `Scm.Vue` 设备页生成的格式一致），前端用 `jsqr` 在 canvas 上解码后只回填表单、不自动提交。服务端没有二维码下发与轮询接口，不要改成在线校验。
 - 文案：所有界面文案必须走 i18n，`messages/` 下按命名空间拆成扁平 key，支持 `{name}` 插值；新增 key 必须同时补 zh-CN / zh-TW / en 三份。后端返回的错误文案为中文，可直接展示。
@@ -86,13 +87,16 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 - 创建窗口（`WebviewWindowBuilder`）的命令必须是 `async`：同步命令在主线程执行，在 Windows 上会因 wry#583 死锁，窗口空白且标题栏无响应。内嵌浏览窗口 label 为 `browser`，不在 capabilities 的 `windows` 里，远端页面因此拿不到任何 Tauri 能力。
 - HTTP：仅 `api.rs` 发请求；服务端统一信封 `{ code, message, data }`，成功码 `CODE_OK = 200`，鉴权头 `Authorization`。服务端可能把 Long 序列化成字符串或雪花 id，反序列化需兼容（见 `api.rs` 的 `de` 模块）。
 - 数据目录与多实例：默认使用启动目录下的 `data`（`--app-data <path>` 或 `NAS_DATA_DIR` 可覆盖，见 `startup.rs`），`nas.db`、`info.json`、`config.json`、`logs/` 全在其中，因此从不同目录启动即得到互相独立的一套状态；`data/instance.lock` 独占句柄保证同一目录只跑一个实例。已移除 `single-instance` 插件，不要再引入全局单实例限制。
-- 数据库：表名统一 `nas_*`（设置表为 `settings`），字段命名与旧版客户端保持一致（snake_case）；时间戳（含 `modify_time`、`create_time`、`update_time`、`last_time`、`next_time`）统一为**毫秒**。
-- 同步路径：
+- 数据库：表名统一 `nas_*`（设置表为 `settings`），字段命名与旧版客户端保持一致（snake_case）；时间戳（含 `modify_time`、`create_time`、`update_time`、`last_time`、`next_time`）统一为**毫秒**。例外：本地业务表主键 `id` 普遍由 `db::next_id()` 生成，是微秒时间戳（`/1000` 得毫秒），不是自增序号；`nas_log_file.id` 兼作排序键与 backup 版本过期依据，但它是**日志创建时刻**，不要当业务时间字段用。
+- 同步路径与副本：
   - 本地虚拟路径统一以 `nas:/` 开头（`sync::model::VIRTUAL_TAG`），本地根目录下保留 `.nas/tmp`、`.nas/backup`（覆盖前备份，形如 `{nas_id}/{log_id}`，按各版本 `log_id` 时间独立过期）、`.nas/trash`（逻辑删除副本，平铺 `{nas_id}{ext}`）；两者语义与保留期独立，由 `clean_backup` / `clean_trash` 分别清理。
-  - 副本键取服务端资源 id（`nas_log_file.res_id` = `nas_res_file.nas_id`）。逻辑删除改 `s_delete` / `is_delete`（目录子记录 `p_delete`），`row_status` 仅表示记录是否有效、保持 `ENABLED`；常规查询统一补 `IsDelete.eq(0)`。移入副本不改文件修改时间；`clean_trash` 以 `nas_res_file.update_time`（删除发生时刻，毫秒）为依据，查不到台账的副本直接删除。
+  - 副本键取服务端资源 id（`nas_log_file.res_id` = `nas_res_file.nas_id`）；服务端保证增量日志返回 `res_id`，不要再退回 `item.id`（那是服务端日志编号）。目录记录在标记删除时回填 `nas_id`，否则清理按 `nas_id` 查不到台账。
+  - 逻辑删除改 `s_delete` / `is_delete`（`is_delete = p_delete || s_delete`，目录子记录 `p_delete`），`row_status` 仅表示记录是否有效、保持 `ENABLED`；常规查询统一补 `IsDelete.eq(0)`。顺序固定为「查 / 补建台账 → 先标记 → 再 move」，move 失败必须回滚标记；PHYSICAL 删除仍物理删行，不留无副本台账。
+  - 移入副本不改文件修改时间；`clean_trash` 以 `nas_res_file.update_time`（删除发生时刻，毫秒）为依据，用 `deleted_res_times` 一次载入 Map 避免逐条查库，查不到台账或名字不可解析的副本直接删除，同批 `purge_deleted_res` 物理删行；`clean_backup` 不查 DB、不依赖文件系统 mtime，顶层 `{nas_id}` 容器绝不参与时间解析。两份清理都要保留系统时钟跳变保护。
+  - 清理触发：`scheduler` 用独立的 `clean_day` 记账，放在全量扫描**之前**（扫描失败当天仍重试）；删除同步目录配置时由 `sync_folder_delete` 调 `purge_folder_nas` 清掉该 root 的 `.nas`，否则该目录再无触发点。
   - 服务端返回的远端路径包含空间目录前缀（如 `/Public/...`、`/Devices/...`、`/Secret/...`），转虚拟路径必须用 `paths::remote_to_virtual(path, folder.remote_path)` 去掉同步目录前缀，不要直接 `normalize_virtual`。
   - 远端路径与本地路径之间只通过 `sync::paths` 的 `to_virtual` / `to_native` / `to_remote` 转换。
-- 同步引擎：`scheduler` 常驻后台按 tick 调度，`watcher` 监听本地变更（去抖 + 抑制窗口，自身写入不会回传），下载/上传按批处理与分块（默认批 20、块 5 MB），失败最多重试 `MAX_RETRY` 次。修改这些行为时同步检查 `download.rs` / `upload.rs` / `transfer.rs`。
+- 同步引擎：`scheduler` 常驻后台按 tick 调度，`watcher` 监听本地变更（去抖 + 抑制窗口，自身写入不会回传），下载/上传按批处理与分块（默认批 20、块 5 MB），失败最多重试 `MAX_RETRY` 次。修改这些行为时同步检查 `download.rs` / `upload.rs` / `transfer.rs`；改清理或删除行为时另查 `scheduler.rs` / `commands/sync.rs` 的触发点。
 - 媒体与大文件：不要新增“下载到本地再预览”的逻辑；预览走流式地址，只有“用系统应用打开”才落到系统临时目录。
 
 ## 代码风格

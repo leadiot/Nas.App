@@ -11,6 +11,7 @@ import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { FILE_TYPE, PAGE } from "@/enums";
 import { errorText } from "@/utils/format";
+import { fileIconName } from "@/utils/fileIcon";
 
 const {
   items,
@@ -193,7 +194,7 @@ async function confirmClear() {
           <AppIcon v-if="isSelected(row)" name="check" />
         </span>
         <span class="mt-icon" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'" aria-hidden="true">
-          <AppIcon :name="row.type === FILE_TYPE.DIR ? 'folder' : 'file'" />
+          <AppIcon :name="fileIconName(row)" />
         </span>
         <div class="mt-texts">
           <span class="mt-name" :title="row.name">{{ row.name }}</span>

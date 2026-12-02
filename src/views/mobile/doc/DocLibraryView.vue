@@ -9,6 +9,7 @@ import AppIcon from "@/components/AppIcon.vue";
 import { useLoadMore } from "@/composables/useLoadMore";
 import { FILE_TYPE } from "@/enums";
 import { formatShortTime } from "@/utils/format";
+import { KIND_ICON } from "@/utils/fileIcon";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { openDocSearch } from "@/views/common/docSearch";
@@ -35,17 +36,7 @@ const active = ref(false);
 const root = ref(null);
 const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
 
-// 原生按 kind 细分图标：目录 folder，其余对应四类文档与办公/归档
-const KIND_ICON = {
-  30: "doc-text",
-  31: "doc-text",
-  32: "doc-text",
-  41: "doc-image",
-  42: "doc-audio",
-  43: "doc-video",
-  50: "doc-office",
-  60: "doc-archive",
-};
+// 图标映射统一收敛到 @/utils/fileIcon 的 KIND_ICON
 const rowIcon = computed(() => (row) =>
   row.type === FILE_TYPE.DIR ? "folder" : KIND_ICON[Number(row.kind)] || "file",
 );

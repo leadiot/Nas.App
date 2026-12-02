@@ -14,6 +14,7 @@ import { useTableExport } from "@/composables/useTableExport";
 import { t } from "@/i18n";
 import { FILE_TYPE, PAGE } from "@/enums";
 import { errorText, formatSize } from "@/utils/format";
+import { fileIconName } from "@/utils/fileIcon";
 
 const {
   items,
@@ -221,7 +222,7 @@ onBeforeUnmount(() => {
         ">
       <template #cell-name="{ row }">
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
-          {{ row.type === FILE_TYPE.DIR ? "D" : "F" }}
+          <AppIcon :name="fileIconName(row)" />
         </span>
         <span class="file-name">{{ row.name }}</span>
       </template>

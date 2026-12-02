@@ -5,6 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
+import AppIcon from "@/components/AppIcon.vue";
 import PageShell from "@/components/PageShell.vue";
 import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
 import ImagePlayerView from "@/views/desktop/viewer/ImagePlayerView.vue";
@@ -16,6 +17,7 @@ import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
 import { errorText } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
+import { fileIconName } from "@/utils/fileIcon";
 
 const {
   crumbs,
@@ -255,7 +257,7 @@ onBeforeUnmount(() => {
       @row-click="toggle" @row-dblclick="onRowDblclick">
       <template #cell-name="{ row }">
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
-          {{ row.type === FILE_TYPE.DIR ? "D" : "F" }}
+          <AppIcon :name="fileIconName(row)" />
         </span>
         <span class="file-name">{{ row.name }}</span>
       </template>

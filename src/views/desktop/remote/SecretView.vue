@@ -5,10 +5,12 @@
 import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
+import AppIcon from "@/components/AppIcon.vue";
 import PageShell from "@/components/PageShell.vue";
 import SecretLockCard from "@/views/common/SecretLockCard.vue";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { FILE_TYPE } from "@/enums";
+import { fileIconName } from "@/utils/fileIcon";
 
 const locked = ref(true);
 const token = ref("");
@@ -133,7 +135,7 @@ function lock() {
         @row-click="toggle" @row-dblclick="enter">
         <template #cell-name="{ row }">
           <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
-            {{ row.type === FILE_TYPE.DIR ? "D" : "F" }}
+            <AppIcon :name="fileIconName(row)" />
           </span>
           <span class="file-name">{{ row.name }}</span>
         </template>
