@@ -143,6 +143,45 @@ const pickerDirs = computed(() =>
   ),
 );
 
+/** 去掉末尾分隔符，便于把当前路径和存储根做相等比较（保留 "/" 单字符根）。 */
+function trimSep(value) {
+  const text = String(value ?? "");
+  return text.length > 1 ? text.replace(/[\\/]+$/, "") : text;
+}
+
+/**
+ * 当前路径是否位于某个存储卷之下（含根自身），用于高亮切换条。
+ * 前缀匹配而非精确相等：落在 C:\Users\xxx 时 C: 盘也应高亮。
+ * Windows 盘符忽略大小写；其余路径按原样比较。
+ */
+function isPickerRoot(root) {
+  const current = trimSep(pickerPath.value);
+  const base = String(root ?? "");
+  if (!current || !base) return false;
+
+  const isDrive = /^[A-Za-z]:\\?$/.test(base);
+  const norm = (s) => (isDrive ? s.toLowerCase() : s);
+  const baseTrim = norm(base.replace(/[\\/]+$/, ""));
+  const cur = norm(current);
+
+  if (cur === baseTrim) return true;
+  const sep = base.includes("\\") ? "\\" : "/";
+  return cur.startsWith(baseTrim + sep);
+}
+
+/**
+ * 存储卷显示名，与后端 android_ancestor_listing 保持一致：
+ * Android 主存储为「内部存储」，外置卡取挂载点末段；其余（桌面盘符等）按原路径。
+ */
+function rootLabel(root) {
+  const text = String(root ?? "");
+  if (text === "/storage/emulated/0") return "内部存储";
+  if (text.startsWith("/storage/")) {
+    return text.split("/").filter(Boolean).pop() || text;
+  }
+  return text;
+}
+
 const remoteOpen = ref(false);
 const remoteLoading = ref(false);
 const remoteError = ref("");
@@ -974,17 +1013,18 @@ function chooseRemotePath() {
     <div class="dialog picker-dialog">
       <h3 class="dialog-title">{{ $t("sync.folders.pickLocalTitle") }}</h3>
 
-      <!-- 桌面端保留磁盘切换；移动端只显示当前路径，根目录下不再允许向上 -->
-      <div v-if="!mobile" class="picker-toolbar">
+      <!-- 存储卷切换：桌面端为磁盘盘符，移动端为内部存储 / 外置卡，当前卷高亮 -->
+      <div class="picker-toolbar">
         <div class="drive-list">
           <button
             v-for="root in roots"
             :key="root"
             type="button"
             class="chip"
+            :class="{ active: isPickerRoot(root) }"
             @click="openDir(root)"
           >
-            {{ root }}
+            {{ rootLabel(root) }}
           </button>
         </div>
       </div>
