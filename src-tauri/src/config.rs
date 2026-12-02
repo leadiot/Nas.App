@@ -10,6 +10,7 @@ const CONFIG_FILE: &str = "config.json";
 pub struct AppConfig {
     pub sync: SyncConfig,
     pub ui: UiConfig,
+    pub backup: BackupConfig,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -17,6 +18,16 @@ pub struct AppConfig {
 pub struct SyncConfig {
     pub concurrency: u8,
     pub chunk_size_mb: u32,
+}
+
+/// 备份文件自动清理：数据库迁移备份与同步覆盖前备份共用一套保留天数。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BackupConfig {
+    /// 是否自动清理过期备份文件。
+    pub auto_clean: bool,
+    /// 备份保留天数，超过该天数的备份文件被删除。
+    pub retain_days: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,6 +51,7 @@ impl Default for AppConfig {
         Self {
             sync: SyncConfig::default(),
             ui: UiConfig::default(),
+            backup: BackupConfig::default(),
         }
     }
 }
@@ -49,6 +61,15 @@ impl Default for SyncConfig {
         Self {
             concurrency: 4,
             chunk_size_mb: 4,
+        }
+    }
+}
+
+impl Default for BackupConfig {
+    fn default() -> Self {
+        Self {
+            auto_clean: true,
+            retain_days: 30,
         }
     }
 }

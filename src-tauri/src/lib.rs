@@ -136,23 +136,42 @@ pub fn run() {
                 .expect("Failed to create HTTP client");
 
             // 同步引擎使用用户配置的分片大小与并发数，不再写死 5 MB / 4。
-            let sync_config = config::load(&config_dir).sync;
-            let chunk_size = (sync_config.chunk_size_mb.max(1) as u64) * 1024 * 1024;
-            let concurrency = sync_config.concurrency.max(1) as usize;
+            let app_config = config::load(&config_dir);
+            let chunk_size = (app_config.sync.chunk_size_mb.max(1) as u64) * 1024 * 1024;
+            let concurrency = app_config.sync.concurrency.max(1) as usize;
+            let backup = app_config.backup;
 
             app.manage(AppState {
                 data_dir: data_dir.clone(),
                 config_dir,
-                db_path,
+                db_path: db_path.clone(),
                 db: db.clone(),
                 http: http.clone(),
             });
 
             // 同步引擎在后台常驻，未被手动停止的启用目录会自动进入调度。
-            let engine =
-                sync::SyncEngine::new(db, http, data_dir, app.handle().clone(), chunk_size, concurrency);
+            let engine = sync::SyncEngine::new(
+                db,
+                http,
+                data_dir,
+                app.handle().clone(),
+                chunk_size,
+                concurrency,
+                backup.clone(),
+            );
             engine.bootstrap();
             app.manage(engine);
+
+            // 数据库迁移备份按同一套保留天数清理；引擎已初始化日志，此处可安全记录。
+            if backup.auto_clean {
+                let removed = db::clean_backup_files(&db_path, backup.retain_days);
+                if removed > 0 {
+                    sync::logger::info(
+                        "备份",
+                        format!("已清理 {removed} 个过期数据库备份（保留 {} 天）", backup.retain_days),
+                    );
+                }
+            }
 
             #[cfg(desktop)]
             setup_tray(app)?;

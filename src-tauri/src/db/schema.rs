@@ -599,6 +599,46 @@ fn backup_database(db_path: &Path, from: i64) -> Result<PathBuf, DbErr> {
     Ok(backup)
 }
 
+/// 删除超过保留天数的数据库迁移备份（`{stem}.bak-*`，含配对的 `-wal`）。
+/// 按文件修改时间判定，返回删除数量；目录或元数据读取失败时跳过，避免误删。
+pub fn clean_backup_files(db_path: &Path, retain_days: u32) -> usize {
+    let Some(parent) = db_path.parent() else {
+        return 0;
+    };
+    let Some(stem) = db_path.file_stem() else {
+        return 0;
+    };
+    let prefix = format!("{}.bak-", stem.to_string_lossy());
+    let retain = std::time::Duration::from_secs(u64::from(retain_days) * 86_400);
+    let now = std::time::SystemTime::now();
+    let Ok(entries) = std::fs::read_dir(parent) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        if !entry.file_name().to_string_lossy().starts_with(&prefix) {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        let Ok(modified) = meta.modified() else {
+            continue;
+        };
+        // 修改时间晚于当前时间（时钟回拨）时无法判定，保留不删。
+        let Ok(elapsed) = now.duration_since(modified) else {
+            continue;
+        };
+        if elapsed > retain && std::fs::remove_file(entry.path()).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
 /// 删除测试库及其 WAL 与迁移备份文件。
 #[cfg(test)]
 pub(crate) fn remove_test_database(path: &Path) {
@@ -1079,5 +1119,35 @@ mod version_tests {
 
         conn.close().await.ok();
         remove_test_database(&path);
+    }
+
+    /// 只删除本库匹配 `{stem}.bak-` 前缀且超期的文件，其他文件与未超期备份保留。
+    #[test]
+    fn cleans_only_expired_database_backup_files() {
+        let root = std::env::temp_dir().join(format!("nas-bak-clean-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("create dir");
+        let db_path = root.join("nas.db");
+        let backup = root.join("nas.bak-15-16.db");
+        let backup_wal = root.join("nas.bak-15-16.db-wal");
+        let keep = root.join("nas.bak-16-17.db");
+        let other = root.join("other.bak-15-16.db");
+        for path in [&backup, &backup_wal, &keep, &other] {
+            std::fs::write(path, b"x").expect("write file");
+        }
+
+        // 保留 1 天时刚写入的文件全部保留。
+        assert_eq!(clean_backup_files(&db_path, 1), 0);
+        assert!(keep.is_file());
+
+        // 保留 0 天时视为全部超期，只清理本库备份及其 WAL 副本。
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(clean_backup_files(&db_path, 0), 3);
+        assert!(!backup.exists());
+        assert!(!backup_wal.exists());
+        assert!(!keep.exists());
+        // 其他库的备份不受影响。
+        assert!(other.is_file());
+
+        std::fs::remove_dir_all(&root).ok();
     }
 }

@@ -14,7 +14,7 @@ use crate::sync::{download, logger, media, paths, upload, watcher};
 use sea_orm::DatabaseConnection;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
@@ -62,6 +62,10 @@ struct Inner {
     renew: tokio::sync::Mutex<()>,
     /// 下次允许刷新令牌的时间（毫秒），成功和失败都按冷却期计时。
     next_renew: AtomicI64,
+    /// 是否自动清理过期备份文件。
+    backup_auto_clean: AtomicBool,
+    /// 备份保留天数。
+    backup_retain_days: AtomicU32,
 }
 
 struct Controller {
@@ -115,6 +119,7 @@ impl SyncEngine {
         app: AppHandle,
         chunk_size: u64,
         concurrency: usize,
+        backup: crate::config::BackupConfig,
     ) -> Self {
         logger::init(&data_dir);
         logger::info(
@@ -133,6 +138,8 @@ impl SyncEngine {
                 gates: tokio::sync::Mutex::new(HashMap::new()),
                 renew: tokio::sync::Mutex::new(()),
                 next_renew: AtomicI64::new(0),
+                backup_auto_clean: AtomicBool::new(backup.auto_clean),
+                backup_retain_days: AtomicU32::new(backup.retain_days.max(1)),
             }),
         }
     }
@@ -144,6 +151,14 @@ impl SyncEngine {
             "引擎",
             format!("同步参数已更新：分片 {chunk_size} 字节，并发 {concurrency}"),
         );
+    }
+
+    /// 设置页改动备份清理参数后立即生效，不必重启引擎。
+    pub fn apply_backup_config(&self, auto_clean: bool, retain_days: u32) {
+        self.inner.backup_auto_clean.store(auto_clean, Ordering::Relaxed);
+        self.inner
+            .backup_retain_days
+            .store(retain_days.max(1), Ordering::Relaxed);
     }
 
     /// 取目录级互斥锁，锁本身常驻，成本只是一个空 Mutex。
@@ -589,7 +604,10 @@ impl SyncEngine {
             if state.clean_day != day {
                 let clean_root = paths::native_root(&folder.local_path);
                 if download::clean_trash(&clean_root, &self.inner.db).await {
-                    download::clean_backup(&clean_root).await;
+                    if self.inner.backup_auto_clean.load(Ordering::Relaxed) {
+                        let retain = self.inner.backup_retain_days.load(Ordering::Relaxed);
+                        download::clean_backup(&clean_root, retain).await;
+                    }
                     state.clean_day = day;
                 }
             }

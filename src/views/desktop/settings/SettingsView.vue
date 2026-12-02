@@ -20,6 +20,7 @@ import {
 
 const form = reactive({
   sync: { concurrency: 4, chunk_size_mb: 4 },
+  backup: { auto_clean: true, retain_days: 30 },
   ui: {
     theme: "system",
     palette: "china",
@@ -56,6 +57,7 @@ onMounted(async () => {
   try {
     const config = await getConfig();
     Object.assign(form.sync, config.sync);
+    Object.assign(form.backup, config.backup);
     Object.assign(form.ui, config.ui);
   } catch (e) {
     status.value = String(e);
@@ -202,6 +204,7 @@ async function save() {
   try {
     await saveConfig({
       sync: { ...form.sync },
+      backup: { ...form.backup },
       ui: { ...form.ui, theme: themePreference.value, palette: palettePreference.value },
     });
     await loadPreferences();
@@ -316,6 +319,41 @@ async function save() {
                 type="number"
                 min="1"
                 :aria-label="$t('settings.chunkSize')"
+              />
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.backupAutoClean") }}</span>
+              <span class="setting-desc">{{ $t("settings.backupAutoCleanHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <label class="switch">
+                <input
+                  v-model="form.backup.auto_clean"
+                  type="checkbox"
+                  :aria-label="$t('settings.backupAutoClean')"
+                />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.backupRetainDays") }}</span>
+              <span class="setting-desc">{{ $t("settings.backupRetainDaysHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <input
+                v-model.number="form.backup.retain_days"
+                class="input"
+                type="number"
+                min="1"
+                max="365"
+                :disabled="!form.backup.auto_clean"
+                :aria-label="$t('settings.backupRetainDays')"
               />
             </div>
           </div>

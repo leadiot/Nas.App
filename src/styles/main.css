@@ -698,6 +698,21 @@ button {
   color: var(--text-soft);
 }
 
+.file-mark.up {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.file-mark.down {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.file-mark.none {
+  background: var(--hover);
+  color: var(--muted);
+}
+
 .file-mark svg {
   width: 14px;
   height: 14px;

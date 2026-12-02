@@ -298,36 +298,24 @@ function openDetail(row) {
   detail.value = row;
 }
 
-function typeColor(item) {
-  if (item.type === FILE_TYPE.DIR) {
-    return "#ffb300";
-  }
-  if (item.type === FILE_TYPE.DOC) {
-    return "#66bb6a";
-  }
-  // 未知类型的兜底色不能写死浅灰，浅色主题下会与白底几乎重合。
-  return "var(--muted)";
-}
-
-function dirMark(item) {
+function dirIconName(item) {
   if (item.dir === DIRECTION.UPLOAD) {
-    return "↑";
+    return "dir-upload";
   }
   if (item.dir === DIRECTION.DOWNLOAD) {
-    return "↓";
+    return "dir-download";
   }
-  return "↕";
+  return "dir-none";
 }
 
-function dirColor(item) {
+function dirClass(item) {
   if (item.dir === DIRECTION.UPLOAD) {
-    return "#f4511e";
+    return "up";
   }
   if (item.dir === DIRECTION.DOWNLOAD) {
-    return "#1e88e5";
+    return "down";
   }
-  // 与 typeColor 一致：兜底色跟随主题，避免浅色下不可见。
-  return "var(--muted)";
+  return "none";
 }
 
 function dirText(value) {
@@ -528,11 +516,13 @@ onBeforeUnmount(() => {
       @row-dblclick="openDetail"
     >
       <template #cell-type="{ row }">
-        <AppIcon class="type-icon" :name="fileIconName(row)" :style="{ color: typeColor(row) }" />
+        <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
+          <AppIcon :name="fileIconName(row)" />
+        </span>
       </template>
       <template #cell-dir="{ row }">
-        <span class="mark" :style="{ color: dirColor(row) }">
-          {{ dirMark(row) }}
+        <span class="file-mark" :class="dirClass(row)">
+          <AppIcon :name="dirIconName(row)" />
         </span>
       </template>
       <template #cell-opt="{ row }">{{ optText(row.opt) }}</template>
@@ -814,20 +804,6 @@ onBeforeUnmount(() => {
 .table-body :deep(.col-time) {
   width: 160px;
   white-space: nowrap;
-}
-
-.mark {
-  font-weight: 700;
-}
-
-.type-icon {
-  display: inline-flex;
-}
-
-.type-icon svg {
-  width: 18px;
-  height: 18px;
-  display: block;
 }
 
 .table-body :deep(.cell-name) {

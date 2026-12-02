@@ -77,6 +77,7 @@ pub fn config_set(
     let chunk_size = (config.sync.chunk_size_mb.max(1) as u64) * 1024 * 1024;
     let concurrency = config.sync.concurrency.max(1) as usize;
     engine.apply_transfer_config(chunk_size, concurrency);
+    engine.apply_backup_config(config.backup.auto_clean, config.backup.retain_days);
     Ok(())
 }
 

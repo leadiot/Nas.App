@@ -38,14 +38,16 @@ pub struct TerminalInfo {
 
 /// 返回给前端的终端信息视图。
 ///
-/// 访问令牌、刷新令牌与用户编码只留在 Rust 侧的 `info.json`，不跨 WebView 边界传给 JS；
+/// 访问令牌与刷新令牌只留在 Rust 侧的 `info.json`，不跨 WebView 边界传给 JS；
 /// 前端用 `bound` 判断登录态，用其余字段做展示与目录归属判断。
+/// 用户编码仅用于「我的」页展示，随视图下发但不含任何令牌。
 /// 字段名保持 snake_case，与旧版 `TerminalInfo` 序列化结果一致，前端无需改动读取路径。
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct TerminalStatusView {
     pub id: i64,
     pub host: String,
     pub user_id: i64,
+    pub user_codes: String,
     pub user_names: String,
     pub avatar: String,
     pub terminal_id: i64,
@@ -62,6 +64,7 @@ impl From<&TerminalInfo> for TerminalStatusView {
             id: info.id,
             host: info.host.clone(),
             user_id: info.user_id,
+            user_codes: info.user_codes.clone(),
             user_names: info.user_names.clone(),
             avatar: info.avatar.clone(),
             terminal_id: info.terminal_id,
@@ -312,7 +315,10 @@ mod tests {
             .expect("序列化终端视图失败");
         assert!(!json.contains("access-secret"), "不应包含访问令牌");
         assert!(!json.contains("refresh-secret"), "不应包含刷新令牌");
-        assert!(!json.contains("secret-user-code"), "不应包含用户编码");
+        assert!(
+            json.contains("\"user_codes\":\"secret-user-code\""),
+            "用户编码用于「我的」页展示"
+        );
         assert!(!json.contains("access_token"), "不应出现令牌字段名");
         assert!(!json.contains("refresh_token"), "不应出现刷新令牌字段名");
         assert!(json.contains("\"bound\":true"), "应给出已绑定标志");

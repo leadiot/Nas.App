@@ -46,13 +46,19 @@ const syncSaving = ref(false);
 const syncError = ref("");
 
 usePageToast({ themeError, paletteError, syncError });
-const syncForm = reactive({ concurrency: 4, chunk_size_mb: 4 });
+const syncForm = reactive({
+  concurrency: 4,
+  chunk_size_mb: 4,
+  auto_clean: true,
+  retain_days: 30,
+});
 
 const displayName = computed(
   () => session.info?.user_names || session.info?.terminal_names || "",
 );
 const terminalName = computed(() => session.info?.terminal_names || "");
 const terminalCodes = computed(() => session.info?.terminal_codes || "");
+const userCodes = computed(() => session.info?.user_codes || "");
 const themeLabel = computed(() => {
   const option = THEME_OPTIONS.find((item) => item.value === themePreference.value);
   return t(option?.titleKey ?? "settings.followSystem");
@@ -176,6 +182,8 @@ async function openSync() {
     const config = await getConfig();
     syncForm.concurrency = config?.sync?.concurrency ?? 4;
     syncForm.chunk_size_mb = config?.sync?.chunk_size_mb ?? 4;
+    syncForm.auto_clean = config?.backup?.auto_clean ?? true;
+    syncForm.retain_days = config?.backup?.retain_days ?? 30;
   } catch (error) {
     syncError.value = errorText(error);
   }
@@ -198,6 +206,11 @@ async function saveSync() {
         ...(config?.sync ?? {}),
         concurrency: syncForm.concurrency,
         chunk_size_mb: syncForm.chunk_size_mb,
+      },
+      backup: {
+        ...(config?.backup ?? {}),
+        auto_clean: syncForm.auto_clean,
+        retain_days: syncForm.retain_days,
       },
     });
     syncOpen.value = false;
@@ -225,7 +238,7 @@ async function handleLogout() {
       </span>
       <div class="profile-text">
         <p class="name">{{ displayName || "—" }}</p>
-        <p class="code">{{ terminalCodes || "—" }}</p>
+        <p class="code">{{ userCodes || "—" }}</p>
       </div>
     </section>
 
@@ -242,15 +255,6 @@ async function handleLogout() {
         <span class="label">{{ $t("bind.host") }}</span>
         <span class="value">{{ session.info?.host || "—" }}</span>
       </div>
-      <button
-        v-if="!session.info?.terminalCodes"
-        type="button"
-        class="row action row-bind"
-        @click="openPage('bind')"
-      >
-        <span class="label">{{ $t("bind.title") }}</span>
-        <AppIcon class="chevron" name="chevron-right" />
-      </button>
     </section>
 
     <section class="group">
@@ -436,6 +440,25 @@ async function handleLogout() {
           />
           <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
         </label>
+        <label class="config-field">
+          <span class="config-label config-check">
+            <input v-model="syncForm.auto_clean" type="checkbox" />
+            {{ $t("settings.backupAutoClean") }}
+          </span>
+          <span class="config-hint">{{ $t("settings.backupAutoCleanHint") }}</span>
+        </label>
+        <label class="config-field">
+          <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
+          <input
+            v-model.number="syncForm.retain_days"
+            class="dialog-input"
+            type="number"
+            min="1"
+            max="365"
+            :disabled="!syncForm.auto_clean"
+          />
+          <span class="config-hint">{{ $t("settings.backupRetainDaysHint") }}</span>
+        </label>
         <div class="dialog-actions">
           <button type="button" class="btn" :disabled="syncSaving" @click="syncOpen = false">
             {{ $t("common.cancel") }}
@@ -617,6 +640,18 @@ async function handleLogout() {
 .config-label {
   font-size: 13px;
   color: var(--text);
+}
+
+.config-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.config-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
 }
 
 .config-hint {

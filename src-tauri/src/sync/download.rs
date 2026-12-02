@@ -345,8 +345,6 @@ enum Decision {
     KeepLocal,
 }
 
-/// 覆盖前备份保留天数：纯内部保底副本，过期即丢弃。
-const BACKUP_RETAIN_DAYS: i64 = 30;
 /// 逻辑删除副本保留天数：属于用户数据，与覆盖备份分开配置。
 const TRASH_RETAIN_DAYS: i64 = 30;
 const DAY_MILLIS: i64 = 86_400_000;
@@ -493,12 +491,12 @@ pub async fn clean_trash(root: &Path, conn: &DatabaseConnection) -> bool {
 
 /// 清理覆盖前备份：按容器内每个版本自身的 `log_id`（微秒时间戳）独立过期。
 /// 顶层 `{nas_id}` 容器绝不参与时间解析；不查 DB、不依赖文件系统 mtime。
-pub async fn clean_backup(root: &Path) {
+pub async fn clean_backup(root: &Path, retain_days: u32) {
     let now = db::now_millis();
     if clock_skewed(now) {
         return;
     }
-    let retain_ms = BACKUP_RETAIN_DAYS * DAY_MILLIS;
+    let retain_ms = i64::from(retain_days) * DAY_MILLIS;
     let dir = paths::backup_dir(root);
     let Ok(mut containers) = tokio::fs::read_dir(&dir).await else {
         return;
@@ -1198,7 +1196,7 @@ mod tests {
         std::fs::write(container.join(fresh_id.to_string()), b"fresh").unwrap();
         std::fs::write(container.join("legacy-name.txt"), b"legacy").unwrap();
 
-        clean_backup(&base).await;
+        clean_backup(&base, 30).await;
 
         assert!(!container.join(old_id.to_string()).exists(), "过期版本应被删除");
         assert!(container.join(fresh_id.to_string()).exists(), "未过期版本必须保留");
@@ -1216,7 +1214,7 @@ mod tests {
         let old_id = (db::now_millis() - 31 * DAY_MILLIS) * 1000;
         std::fs::write(container.join(old_id.to_string()), b"old").unwrap();
 
-        clean_backup(&base).await;
+        clean_backup(&base, 30).await;
         assert!(!container.exists(), "条目清空后删除空容器");
 
         let _ = std::fs::remove_dir_all(&base);
@@ -1233,7 +1231,7 @@ mod tests {
         std::fs::write(backup.join(old_id.to_string()), b"backup").unwrap();
         std::fs::write(trash.join("100.txt"), b"deleted").unwrap();
 
-        clean_backup(&base).await;
+        clean_backup(&base, 30).await;
         assert!(!backup.join(old_id.to_string()).exists());
         assert!(trash.join("100.txt").exists(), "清理备份不能影响回收副本");
 
