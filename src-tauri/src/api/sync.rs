@@ -117,29 +117,56 @@ pub async fn sync_remote_docs(
     .await
 }
 
-fn result_id(value: serde_json::Value) -> i64 {
+fn scalar_id(value: Option<&serde_json::Value>) -> i64 {
     match value {
-        serde_json::Value::Number(number) => number.as_i64().unwrap_or(0),
-        serde_json::Value::String(text) => text.parse().unwrap_or(0),
-        serde_json::Value::Object(object) => object
-            .get("id")
-            .or_else(|| object.get("Id"))
-            .map(|item| match item {
-                serde_json::Value::Number(number) => number.as_i64().unwrap_or(0),
-                serde_json::Value::String(text) => text.parse().unwrap_or(0),
-                _ => 0,
-            })
-            .unwrap_or(0),
+        Some(serde_json::Value::Number(number)) => number.as_i64().unwrap_or(0),
+        Some(serde_json::Value::String(text)) => text.parse().unwrap_or(0),
         _ => 0,
+    }
+}
+
+/// 服务端不同接口的结果编号字段名不统一：`id` / `resId` / `nasId` / `resultId`，
+/// 也可能包在 `data` 信封里。空结果返回 0，由调用方决定 0 是否合法。
+fn result_id(value: serde_json::Value) -> i64 {
+    match &value {
+        serde_json::Value::Object(object) => {
+            for key in ["id", "Id", "resId", "res_id", "nasId", "nas_id", "resultId"] {
+                let id = scalar_id(object.get(key));
+                if id > 0 {
+                    return id;
+                }
+            }
+            for key in ["data", "Data", "result", "Result"] {
+                if let Some(serde_json::Value::Object(inner)) = object.get(key) {
+                    for inner_key in ["id", "Id", "resId", "res_id", "nasId", "nas_id"] {
+                        let id = scalar_id(inner.get(inner_key));
+                        if id > 0 {
+                            return id;
+                        }
+                    }
+                }
+                let id = scalar_id(object.get(key));
+                if id > 0 {
+                    return id;
+                }
+            }
+            0
+        }
+        _ => scalar_id(Some(&value)),
     }
 }
 
 /// 解析同步结果：成功标记、消息与远端编号。
 fn sync_result(value: serde_json::Value) -> (bool, String, i64) {
-    let success = value
-        .get("success")
-        .and_then(|item| item.as_bool())
-        .unwrap_or(true);
+    let success = match value.get("success") {
+        Some(serde_json::Value::Bool(flag)) => *flag,
+        Some(serde_json::Value::Number(number)) => number.as_i64().unwrap_or(1) != 0,
+        Some(serde_json::Value::String(text)) => {
+            text.eq_ignore_ascii_case("true") || text == "1"
+        }
+        // 字段缺失按成功处理，兼容旧服务端只返回裸编号响应。
+        _ => true,
+    };
     let message = value
         .get("message")
         .and_then(|item| item.as_str())
@@ -168,6 +195,17 @@ pub async fn sync_by_file(
         return Err(AppError::Api(message));
     }
 
+    // 新建/修改必须拿到资源编号，否则本地 nas_id 会一直是 0，下一轮又被当新文件上传。
+    // 删除操作服务端按约定可能只回 success，不回编号，不在此列。
+    let opt = scalar_id(body.get("opt"));
+    let sent_id = scalar_id(body.get("id"));
+    if id <= 0
+        && sent_id <= 0
+        && opt != i64::from(crate::sync::model::opt::DELETE)
+    {
+        return Err(AppError::Api("服务端未返回资源编号".to_string()));
+    }
+
     Ok(id)
 }
 
@@ -182,4 +220,30 @@ pub async fn sync_by_hash(
     let (success, _, id) = sync_result(value);
 
     Ok(if success { id } else { 0 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{result_id, scalar_id, sync_result};
+
+    #[test]
+    fn result_id_accepts_server_variants() {
+        assert_eq!(result_id(serde_json::json!(123)), 123);
+        assert_eq!(result_id(serde_json::json!("456")), 456);
+        assert_eq!(result_id(serde_json::json!({"resId": 789})), 789);
+        assert_eq!(result_id(serde_json::json!({"data": {"nasId": "42"}})), 42);
+        assert_eq!(result_id(serde_json::json!({"success": true})), 0);
+        assert_eq!(scalar_id(Some(&serde_json::json!("12"))), 12);
+    }
+
+    #[test]
+    fn sync_result_defaults_to_success_and_reads_message() {
+        let (success, message, id) = sync_result(serde_json::json!({"resId": 77}));
+        assert!(success);
+        assert_eq!(message, "");
+        assert_eq!(id, 77);
+
+        let (success, _, _) = sync_result(serde_json::json!({"success": false, "message": "拒绝"}));
+        assert!(!success);
+    }
 }

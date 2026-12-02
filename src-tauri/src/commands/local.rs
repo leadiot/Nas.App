@@ -16,7 +16,20 @@ pub fn local_home() -> String {
 /// 列出本地目录内容。
 #[tauri::command]
 pub fn local_list(path: String) -> AppResult<LocalList> {
-    local_fs::list(&path)
+    #[cfg(not(target_os = "android"))]
+    {
+        // 与删除/读取/写入保持一致：桌面端必须先过 checked_path，禁止越界与相对跳转。
+        let target = local_fs::checked_path(&path, true)?;
+        local_fs::list(&target.to_string_lossy())
+    }
+    #[cfg(target_os = "android")]
+    {
+        // Android 的共享存储不在 roots() 白名单里，保留原路径访问，但仍拒绝空值/NUL。
+        if path.trim().is_empty() || path.contains('\0') {
+            return Err(crate::error::AppError::Api("文件路径无效".to_string()));
+        }
+        local_fs::list(&path)
+    }
 }
 
 /// 删除指定的本机文件（仅文件，不递归删除目录）。

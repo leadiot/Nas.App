@@ -22,6 +22,9 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     webView.addJavascriptInterface(InsetsBridge(), "__nasInsets")
+    webView.addJavascriptInterface(SyncBridge(), "__nasSync")
+    // 绑定地址可能是 HTTP，Vf/Df 直链由 WebView 直接请求，不放行会被 mixed content 拦截。
+    webView.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
     ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
       val bars = insets.getInsets(
         WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
@@ -50,5 +53,14 @@ class MainActivity : TauriActivity() {
 
     @JavascriptInterface
     fun bottom(): Float = insetBottom
+  }
+
+  /** 同步启停时由前端调用，保证后台分片传输不会被系统回收。 */
+  inner class SyncBridge {
+    @JavascriptInterface
+    fun start() = SyncForegroundService.start(this@MainActivity)
+
+    @JavascriptInterface
+    fun stop() = SyncForegroundService.stop(this@MainActivity)
   }
 }

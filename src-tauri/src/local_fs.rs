@@ -145,10 +145,14 @@ pub fn read_text(path: &str) -> AppResult<TextFile> {
     let bytes = fs::read(target)
         .map_err(|e| AppError::Io(format!("{}: {e}", target.display())))?;
 
+    // 非 UTF-8 内容不能无损转成字符串：直接拒绝打开，避免保存时不可逆损坏原文件。
+    let content = String::from_utf8(bytes)
+        .map_err(|_| AppError::Api("文件不是 UTF-8 文本，无法在文本编辑器中打开".to_string()))?;
+
     Ok(TextFile {
         path: target.to_string_lossy().to_string(),
-        content: String::from_utf8_lossy(&bytes).to_string(),
-        size: bytes.len() as i64,
+        size: content.len() as i64,
+        content,
     })
 }
 
@@ -165,8 +169,19 @@ pub fn write_text(path: &str, content: &str) -> AppResult<TextFile> {
             .map_err(|e| AppError::Io(format!("{}: {e}", parent.display())))?;
     }
 
-    fs::write(target, content.as_bytes())
-        .map_err(|e| AppError::Io(format!("{}: {e}", target.display())))?;
+    // 先写同目录临时文件再原子替换：写入中途失败不会把原文件截断成空。
+    let temp = target.with_file_name(format!(
+        "{}.nas-tmp",
+        target.file_name().unwrap_or_default().to_string_lossy()
+    ));
+    if let Err(error) = fs::write(&temp, content.as_bytes()) {
+        let _ = fs::remove_file(&temp);
+        return Err(AppError::Io(format!("{}: {error}", target.display())));
+    }
+    if let Err(error) = fs::rename(&temp, target) {
+        let _ = fs::remove_file(&temp);
+        return Err(AppError::Io(format!("{}: {error}", target.display())));
+    }
 
     Ok(TextFile {
         path: target.to_string_lossy().to_string(),

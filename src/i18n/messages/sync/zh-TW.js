@@ -14,6 +14,7 @@ export default {
   "sync.policy.full": "全量同步",
   "sync.policy.incremental": "增量同步",
 
+  "sync.delete.skip": "忽略刪除",
   "sync.delete.logical": "邏輯刪除",
   "sync.delete.physical": "實體刪除",
 
@@ -78,6 +79,7 @@ export default {
   "sync.folders.deletePolicyHint": "僅上傳時無需刪除策略",
   "sync.folders.conflictPolicy": "衝突策略",
   "sync.folders.conflictPolicyHint": "智慧判斷：本機較舊直接覆蓋，時間相同比對摘要，本機較新時重新命名保留本機檔案",
+  "sync.conflict.timeFirst": "時間優先",
   "sync.conflict.smart": "智慧判斷",
   "sync.conflict.localFirst": "本機優先",
   "sync.conflict.remoteFirst": "遠端優先",
@@ -121,6 +123,7 @@ export default {
   "sync.folders.validation.deletePolicy": "請選擇刪除策略",
   "sync.folders.validation.conflictPolicy": "請選擇衝突策略",
   "sync.folders.validation.includeType": "請選擇包含檔案類型",
+  "sync.folders.validation.interval": "週期數量需大於 0，並選擇時間單位",
   "sync.folders.detail": "詳情",
   "sync.folders.runningLocked": "同步進行中，請先在清單中暫停同步",
   "sync.folders.moreActions": "更多操作",

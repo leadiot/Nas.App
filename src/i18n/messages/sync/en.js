@@ -14,6 +14,7 @@ export default {
   "sync.policy.full": "Full sync",
   "sync.policy.incremental": "Incremental sync",
 
+  "sync.delete.skip": "Skip delete",
   "sync.delete.logical": "Logical delete",
   "sync.delete.physical": "Physical delete",
 
@@ -78,6 +79,7 @@ export default {
   "sync.folders.deletePolicyHint": "Not needed for upload-only",
   "sync.folders.conflictPolicy": "Conflict policy",
   "sync.folders.conflictPolicyHint": "Smart: overwrite when local is older, compare hashes when times match, keep a renamed copy when local is newer",
+  "sync.conflict.timeFirst": "Newest first",
   "sync.conflict.smart": "Smart",
   "sync.conflict.localFirst": "Local first",
   "sync.conflict.remoteFirst": "Remote first",
@@ -121,6 +123,7 @@ export default {
   "sync.folders.validation.deletePolicy": "Please select a deletion policy",
   "sync.folders.validation.conflictPolicy": "Please select a conflict policy",
   "sync.folders.validation.includeType": "Please select included file types",
+  "sync.folders.validation.interval": "Set a positive interval and a time unit",
   "sync.folders.detail": "Details",
   "sync.folders.runningLocked": "Sync is running. Pause it in the list before saving or deleting.",
   "sync.folders.moreActions": "More actions",

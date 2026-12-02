@@ -1,9 +1,25 @@
 pub use crate::sync::model::VIRTUAL_TAG;
 use std::path::{Path, PathBuf};
 
-/// 本地根目录。
+/// 本地根目录。去掉多余分隔符，但保留盘符根 `D:\`、Unix 根 `/` 与 UNC 共享根。
 pub fn native_root(local_path: &str) -> PathBuf {
-    PathBuf::from(local_path.trim().trim_end_matches(['\\', '/']))
+    let path = local_path.trim();
+    let trimmed = path.trim_end_matches(['\\', '/']);
+    if trimmed.is_empty() {
+        return if path.starts_with('/') {
+            PathBuf::from("/")
+        } else {
+            PathBuf::from(path)
+        };
+    }
+    let bytes = trimmed.as_bytes();
+    if bytes.len() == 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        return PathBuf::from(format!("{trimmed}\\"));
+    }
+    if trimmed.starts_with("\\\\") && trimmed[2..].matches('\\').count() == 1 {
+        return PathBuf::from(format!("{trimmed}\\"));
+    }
+    PathBuf::from(trimmed)
 }
 
 /// 相对路径转虚拟路径：`nas:/a/b`。
@@ -237,6 +253,14 @@ mod tests {
         );
         // 已转换过的虚拟路径保持原样
         assert_eq!(remote_to_virtual("nas:/a/b", "/Public"), "nas:/a/b");
+    }
+
+    #[test]
+    fn native_root_keeps_drive_and_unc_roots() {
+        assert_eq!(native_root(" D:\\ ").to_string_lossy(), "D:\\");
+        assert_eq!(native_root("D:\\Nas\\Test\\\\").to_string_lossy(), "D:\\Nas\\Test");
+        assert_eq!(native_root("/").to_string_lossy(), "/");
+        assert_eq!(native_root("\\\\server\\share\\\\").to_string_lossy(), "\\\\server\\share\\");
     }
 
     #[test]

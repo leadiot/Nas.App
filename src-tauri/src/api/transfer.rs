@@ -84,8 +84,13 @@ pub async fn download_range(
         .await
         .map_err(|e| AppError::Http(e.to_string()))?;
 
-    if status == reqwest::StatusCode::OK && bytes.len() > expected {
-        return Err(AppError::Http("服务端未按范围返回数据".to_string()));
+    // 206 也可能只返回部分内容；长度不符必须报错，否则写入的分片是截断数据，
+    // 拼接后覆盖目标文件且分片会被清掉，失去重试机会。
+    if bytes.len() != expected {
+        return Err(AppError::Http(format!(
+            "分片响应长度不符：期望 {expected} 字节，实际 {} 字节（状态 {status}）",
+            bytes.len()
+        )));
     }
 
     Ok(bytes.to_vec())

@@ -65,7 +65,10 @@ pub async fn process(
             continue;
         }
         logger::info(TAG, format!("开始上传：{} -> {}", log.name, log.path));
-        db::mark_log_doing(conn, log.id).await?;
+        if !db::mark_log_doing(conn, log.id).await? {
+            logger::warn(TAG, format!("日志已被其他任务领取，跳过：{}", log.name));
+            continue;
+        }
         match apply(conn, http, info, folder, root_res, transfer, &log).await {
             Ok(()) => {
                 db::success_log_file(conn, log.id).await?;

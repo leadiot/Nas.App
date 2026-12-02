@@ -603,7 +603,19 @@ impl SyncEngine {
             // 扫描失败时当天仍会重试清理，不会因 day 已推进而等一整天。
             if state.clean_day != day {
                 let clean_root = paths::native_root(&folder.local_path);
-                if download::clean_trash(&clean_root, &self.inner.db).await {
+                // 同一本地根可能被多个同步目录共用，副本目录也共用；一起参与台账判定与过期清理。
+                let folder_ids = match db::list_sync_folders(&self.inner.db, folder.terminal_id).await {
+                    Ok(items) => items
+                        .into_iter()
+                        .filter(|item| paths::native_root(&item.local_path) == clean_root)
+                        .map(|item| item.id)
+                        .collect::<Vec<_>>(),
+                    Err(error) => {
+                        logger::warn("扫描", format!("读取同步目录列表失败，仅清理当前目录：{error}"));
+                        vec![folder.id]
+                    }
+                };
+                if download::clean_trash(&clean_root, &self.inner.db, &folder_ids).await {
                     if self.inner.backup_auto_clean.load(Ordering::Relaxed) {
                         let retain = self.inner.backup_retain_days.load(Ordering::Relaxed);
                         download::clean_backup(&clean_root, retain).await;

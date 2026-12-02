@@ -67,15 +67,29 @@ pub async fn list_sync_logs(
     Ok((items, total))
 }
 
-pub async fn delete_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, DbErr> {
+/// 是否允许操作未终结（PENDING/RUNNING）的日志。用户手动删除/清理必须限制在终态，
+/// 否则会删除正在执行的任务或让调度器拿到已消失的日志对象。
+fn terminal_condition() -> Condition {
+    Condition::any()
+        .add(nas_log_file::Column::Handle.eq(handle::DONE))
+        .add(nas_log_file::Column::Result.eq(result::FAILURE))
+}
+
+pub async fn delete_sync_logs(
+    conn: &DatabaseConnection,
+    ids: &[i64],
+    require_terminal: bool,
+) -> Result<u64, DbErr> {
     if ids.is_empty() {
         return Ok(0);
     }
 
-    let result = nas_log_file::Entity::delete_many()
-        .filter(nas_log_file::Column::Id.is_in(ids.to_vec()))
-        .exec(conn)
-        .await?;
+    let mut query = nas_log_file::Entity::delete_many()
+        .filter(nas_log_file::Column::Id.is_in(ids.to_vec()));
+    if require_terminal {
+        query = query.filter(terminal_condition());
+    }
+    let result = query.exec(conn).await?;
 
     Ok(result.rows_affected)
 }
@@ -84,6 +98,7 @@ pub async fn delete_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<
 pub async fn clear_sync_logs(
     conn: &DatabaseConnection,
     keep_days: Option<i32>,
+    require_terminal: bool,
 ) -> Result<u64, DbErr> {
     let mut query = nas_log_file::Entity::delete_many();
 
@@ -92,6 +107,9 @@ pub async fn clear_sync_logs(
         let before = now_millis() - days * 86_400_000;
         query = query.filter(nas_log_file::Column::CreateTime.lt(before));
     }
+    if require_terminal {
+        query = query.filter(terminal_condition());
+    }
 
     let result = query.exec(conn).await?;
 
@@ -99,12 +117,20 @@ pub async fn clear_sync_logs(
 }
 
 /// 将选中日志重置为待处理，供同步引擎重新消费。
-pub async fn retry_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, DbErr> {
+pub async fn retry_sync_logs(
+    conn: &DatabaseConnection,
+    ids: &[i64],
+    require_terminal: bool,
+) -> Result<u64, DbErr> {
     let mut updated = 0;
     let time = now_millis();
 
     for id in ids {
-        let Some(existing) = nas_log_file::Entity::find_by_id(*id).one(conn).await? else {
+        let mut query = nas_log_file::Entity::find_by_id(*id);
+        if require_terminal {
+            query = query.filter(terminal_condition());
+        }
+        let Some(existing) = query.one(conn).await? else {
             continue;
         };
 
@@ -612,31 +638,47 @@ pub async fn find_deleted_res_by_nas_id(
     Ok(model.map(|item| item.update_time))
 }
 
-/// 一次性载入全部已删除台账：`nas_id -> 最新的 update_time（毫秒）`。
+/// 一次性载入指定同步目录的已删除台账：`(folder_id, nas_id) -> 最新的 update_time（毫秒）`。
 /// 供跨天清理遍历副本目录时直接查 Map，避免每个副本一次 DB 查询。
-pub async fn deleted_res_times(conn: &DatabaseConnection) -> Result<HashMap<i64, i64>, DbErr> {
+/// 必须带目录维度：多同步目录并行清理时，A 目录的清理不能清掉 B 目录副本的保底台账。
+pub async fn deleted_res_times(
+    conn: &DatabaseConnection,
+    folder_ids: &[i64],
+) -> Result<HashMap<(i64, i64), i64>, DbErr> {
+    if folder_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
     let rows = nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::FolderId.is_in(folder_ids.to_vec()))
         .filter(nas_res_file::Column::IsDelete.eq(1))
         .filter(nas_res_file::Column::SDelete.eq(1))
         .all(conn)
         .await?;
-    let mut times: HashMap<i64, i64> = HashMap::new();
+    let mut times: HashMap<(i64, i64), i64> = HashMap::new();
     for row in rows {
         if row.nas_id <= 0 {
             continue;
         }
         times
-            .entry(row.nas_id)
+            .entry((row.folder_id, row.nas_id))
             .and_modify(|time| *time = (*time).max(row.update_time))
             .or_insert(row.update_time);
     }
     Ok(times)
 }
 
-/// 物理清理已删除台账行（含目录级联的 `p_delete=1` 子行）。
+/// 物理清理指定同步目录的已删除台账行（含目录级联的 `p_delete=1` 子行）。
 /// cutoff 必须与副本清理同源同单位（毫秒）。
-pub async fn purge_deleted_res(conn: &DatabaseConnection, cutoff_ms: i64) -> Result<u64, DbErr> {
+pub async fn purge_deleted_res(
+    conn: &DatabaseConnection,
+    folder_ids: &[i64],
+    cutoff_ms: i64,
+) -> Result<u64, DbErr> {
+    if folder_ids.is_empty() {
+        return Ok(0);
+    }
     let result = nas_res_file::Entity::delete_many()
+        .filter(nas_res_file::Column::FolderId.is_in(folder_ids.to_vec()))
         .filter(nas_res_file::Column::IsDelete.eq(1))
         .filter(nas_res_file::Column::UpdateTime.lt(cutoff_ms))
         .exec(conn)
@@ -797,16 +839,25 @@ pub async fn folder_pending_count(
         .await
 }
 
-pub async fn mark_log_doing(conn: &DatabaseConnection, id: i64) -> Result<(), DbErr> {
-    let model = nas_log_file::ActiveModel {
-        id: Set(id),
-        handle: Set(handle::RUNNING),
-        update_time: Set(now_millis()),
-        ..Default::default()
-    };
-    model.update(conn).await?;
+/// CAS 领取日志：只有仍处于可领取状态（待处理且退避到期，或处理中已超时）才置为 RUNNING。
+/// 返回是否领取成功；未领取到说明别的执行体已抢走，调用方必须跳过。
+pub async fn mark_log_doing(conn: &DatabaseConnection, id: i64) -> Result<bool, DbErr> {
+    let now = now_millis();
+    let result = nas_log_file::Entity::update_many()
+        .col_expr(
+            nas_log_file::Column::Handle,
+            sea_orm::sea_query::Expr::value(handle::RUNNING),
+        )
+        .col_expr(
+            nas_log_file::Column::UpdateTime,
+            sea_orm::sea_query::Expr::value(now),
+        )
+        .filter(nas_log_file::Column::Id.eq(id))
+        .filter(claimable(now))
+        .exec(conn)
+        .await?;
 
-    Ok(())
+    Ok(result.rows_affected == 1)
 }
 
 pub async fn success_log_file(conn: &DatabaseConnection, id: i64) -> Result<(), DbErr> {
@@ -854,7 +905,7 @@ pub async fn failure_log_file(
     message: &str,
 ) -> Result<(), DbErr> {
     let Some(existing) = nas_log_file::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
+        return Err(DbErr::RecordNotFound(format!("同步日志不存在: {id}")));
     };
 
     let now = now_millis();
@@ -972,7 +1023,11 @@ mod log_tests {
             1
         );
 
-        mark_log_doing(&conn, log.id).await.expect("mark doing");
+        assert!(mark_log_doing(&conn, log.id).await.expect("mark doing"));
+        assert!(
+            !mark_log_doing(&conn, log.id).await.expect("second claim"),
+            "同一日志不能被重复领取"
+        );
         assert!(
             pending_logs(&conn, 1, direction::UPLOAD, 10)
                 .await
@@ -999,6 +1054,52 @@ mod log_tests {
                 .is_empty(),
             "已完成的日志不应再领取"
         );
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn log_maintenance_touches_terminal_rows_only() {
+        let path = std::env::temp_dir().join(format!("nas-log-terminal-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+        let running = insert_log_file(&conn, new_log(direction::UPLOAD))
+            .await
+            .expect("insert running log");
+        let done = insert_log_file(&conn, NewLogFile {
+            res_id: 3,
+            ..new_log(direction::UPLOAD)
+        })
+        .await
+        .expect("insert done log");
+        assert!(mark_log_doing(&conn, running.id).await.expect("claim"));
+        success_log_file(&conn, done.id).await.expect("done");
+
+        assert_eq!(
+            delete_sync_logs(&conn, &[running.id, done.id], true)
+                .await
+                .expect("delete terminal only"),
+            1,
+            "处理中的日志不允许被手动删除"
+        );
+        assert_eq!(
+            retry_sync_logs(&conn, &[running.id], true)
+                .await
+                .expect("retry terminal only"),
+            0
+        );
+        let saved = nas_log_file::Entity::find_by_id(running.id)
+            .one(&conn)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(saved.handle, handle::RUNNING);
+        assert_eq!(saved.retry_qty, 0);
+
+        let missing = failure_log_file(&conn, 999_999, "上传", "网络错误")
+            .await
+            .expect_err("缺失日志必须报错而非静默成功");
+        assert!(matches!(missing, DbErr::RecordNotFound(_)));
 
         conn.close().await.ok();
         remove_test_database(&path);
@@ -1233,12 +1334,42 @@ mod log_tests {
             .unwrap()
             .unwrap()
             .update_time;
-        let times = deleted_res_times(&conn).await.unwrap();
-        assert_eq!(times.get(&9100), Some(&parent_time));
-        assert!(!times.contains_key(&9101), "仅 p_delete=1 的子行不进台账");
+        let times = deleted_res_times(&conn, &[1]).await.unwrap();
+        assert_eq!(times.get(&(1, 9100)), Some(&parent_time));
+        assert!(!times.contains_key(&(1, 9101)), "仅 p_delete=1 的子行不进台账");
 
-        let purged = purge_deleted_res(&conn, now_millis() + 1).await.unwrap();
+        let purged = purge_deleted_res(&conn, &[1], now_millis() + 1).await.unwrap();
         assert_eq!(purged, 2, "目录自身与级联子行都被清理");
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn deleted_ledger_is_scoped_to_folder() {
+        let path = std::env::temp_dir().join(format!("nas-res-folder-scope-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+        let first = insert_res_file(&conn, new_res(9200)).await.unwrap();
+        let mut input = new_res(9201);
+        input.folder_id = 2;
+        let second = insert_res_file(&conn, input).await.unwrap();
+        set_res_deleted(&conn, first.id, true).await.unwrap();
+        set_res_deleted(&conn, second.id, true).await.unwrap();
+
+        let times = deleted_res_times(&conn, &[1]).await.unwrap();
+        assert!(times.contains_key(&(1, 9200)));
+        assert!(!times.contains_key(&(2, 9201)), "另一个目录的台账不参与本目录清理");
+
+        let cutoff = now_millis() + 1;
+        let purged = purge_deleted_res(&conn, &[1], cutoff).await.unwrap();
+        assert_eq!(purged, 1, "只清理本目录的过期台账");
+        let other = nas_res_file::Entity::find_by_id(second.id)
+            .one(&conn)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(other.is_delete, 1, "其他目录台账仍在，副本保底窗口不归零");
+        assert_eq!(deleted_res_times(&conn, &[2]).await.unwrap().len(), 1);
 
         conn.close().await.ok();
         remove_test_database(&path);

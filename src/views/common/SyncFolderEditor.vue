@@ -62,11 +62,13 @@ const INC_OPTIONS = [
 ];
 
 const DSS_OPTIONS = [
+  { value: DELETE_STRATEGY.SKIP, label: "sync.delete.skip" },
   { value: DELETE_STRATEGY.LOGICAL, label: "sync.delete.logical" },
   { value: DELETE_STRATEGY.PHYSICAL, label: "sync.delete.physical" },
 ];
 
 const CSS_OPTIONS = [
+  { value: CONFLICT.TIME_FIRST, label: "sync.conflict.timeFirst" },
   { value: CONFLICT.SMART, label: "sync.conflict.smart" },
   { value: CONFLICT.LOCAL_FIRST, label: "sync.conflict.localFirst" },
   { value: CONFLICT.REMOTE_FIRST, label: "sync.conflict.remoteFirst" },
@@ -406,9 +408,19 @@ function validate() {
     return t("sync.folders.validation.conflictPolicy");
   }
   if (
+    (current.feq === FREQUENCY.INTERVAL || current.feq === FREQUENCY.AT) &&
+    (!(Number(current.feqQty) >= 1) ||
+      !(current.feqUom >= FREQUENCY_UNIT.SECOND &&
+        current.feqUom <= FREQUENCY_UNIT.DAY))
+  ) {
+    return t("sync.folders.validation.interval");
+  }
+  if (
     !current.includeAll &&
     current.includeCats.length === 0 &&
-    splitList(current.includeExtsText).length === 0
+    splitList(current.includeExtsText).length === 0 &&
+    splitList(current.includeDocsText).length === 0 &&
+    splitList(current.includeDirsText).length === 0
   ) {
     return t("sync.folders.validation.includeType");
   }
@@ -450,8 +462,9 @@ async function save() {
       feq: current.feq,
       feqQty: Number(current.feqQty) || 0,
       feqUom: Number(current.feqUom) || 0,
-      autoClean: current.autoClean ? BOOLEAN.YES : BOOLEAN.NO,
-      keepDays: Number(current.keepDays) || 0,
+      // 条件不满足时开关虽被禁用，历史值仍可能留在表单里，不能继续提交。
+      autoClean: keepDaysEnabled.value && current.autoClean ? BOOLEAN.YES : BOOLEAN.NO,
+      keepDays: keepDaysEnabled.value ? Number(current.keepDays) || 0 : 0,
       includeAll: current.includeAll ? BOOLEAN.YES : BOOLEAN.NO,
       includeCats: [...current.includeCats],
       includeExts: splitList(current.includeExtsText),

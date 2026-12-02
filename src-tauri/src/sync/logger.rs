@@ -2,24 +2,54 @@ use chrono::Local;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::Path;
-use std::sync::mpsc::{self, Sender};
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
+use std::sync::mpsc::{self, SyncSender};
 use std::sync::OnceLock;
+use std::time::Instant;
 
 /// 同步日志目录名，位于应用数据目录下。
 const LOG_DIR: &str = "logs";
 /// 同步日志文件名前缀，按天生成 nas-YYYY-MM-DD.log。
 const LOG_PREFIX: &str = "nas";
+/// 有界队列：磁盘卡住时丢弃日志而不是无限增长内存。
+const QUEUE_CAPACITY: usize = 4096;
+/// 单文件超过 20MB 轮转，保留最近 3 个历史文件。
+const MAX_LOG_BYTES: u64 = 20 * 1024 * 1024;
+const MAX_LOG_FILES: u32 = 3;
+/// 每 256 行或 1 秒刷盘一次，不再逐行 flush。
+const FLUSH_LINES: u64 = 256;
+const FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);
+
+fn level_of(name: &str) -> u8 {
+    match name.trim().to_ascii_uppercase().as_str() {
+        "DEBUG" => 0,
+        "WARN" => 2,
+        "ERROR" => 3,
+        _ => 1,
+    }
+}
+
+/// 默认 INFO（0 DEBUG / 1 INFO / 2 WARN / 3 ERROR）。
+static LOG_LEVEL: AtomicU8 = AtomicU8::new(1);
+static DROPPED: AtomicU64 = AtomicU64::new(0);
 
 struct Logger {
-    tx: Sender<String>,
+    tx: SyncSender<String>,
 }
 
 struct Writer {
     date: String,
     file: Option<File>,
+    pending: u64,
+    last_flush: Instant,
 }
 
 static LOGGER: OnceLock<Logger> = OnceLock::new();
+
+/// 设置最低输出级别（DEBUG/INFO/WARN/ERROR），可由启动参数或环境变量调用。
+pub fn set_level(name: &str) {
+    LOG_LEVEL.store(level_of(name), Ordering::Relaxed);
+}
 
 /// 初始化同步日志，重复调用会被忽略。
 ///
@@ -30,19 +60,25 @@ pub fn init(data_dir: &Path) {
         return;
     }
 
+    if let Ok(level) = std::env::var("NAS_LOG_LEVEL") {
+        set_level(&level);
+    }
     let dir = data_dir.join(LOG_DIR);
     let _ = fs::create_dir_all(&dir);
-    let (tx, rx) = mpsc::channel::<String>();
+    let (tx, rx) = mpsc::sync_channel::<String>(QUEUE_CAPACITY);
     if std::thread::Builder::new()
         .name("nas-log".to_string())
         .spawn(move || {
             let mut writer = Writer {
                 date: String::new(),
                 file: None,
+                pending: 0,
+                last_flush: Instant::now(),
             };
             for line in rx {
                 writer.append(&dir, &line);
             }
+            writer.flush();
         })
         .is_err()
     {
@@ -68,40 +104,135 @@ pub fn error(scope: &str, message: impl AsRef<str>) {
     write("ERROR", scope, message.as_ref());
 }
 
+/// 兜底脱敏：即使调用方把完整 URL 或响应原文写进日志，也不落盘令牌。
+pub(crate) fn redact(message: &str) -> String {
+    const KEYS: [&str; 7] = [
+        "authorization", "token", "secret", "password", "passcode", "pwd", "auth",
+    ];
+    let lower = message.to_ascii_lowercase();
+    let mut out = String::with_capacity(message.len());
+    let mut index = 0usize;
+    while index < message.len() {
+        let mut masked = false;
+        if lower[index..].starts_with("bearer ") {
+            let rest = &message[index + 7..];
+            let end = rest
+                .find(|c: char| c.is_whitespace() || matches!(c, '&' | ',' | ';'))
+                .unwrap_or(rest.len());
+            out.push_str("Bearer ***");
+            index += 7 + end;
+            masked = true;
+        }
+        if !masked {
+            for key in KEYS {
+                if lower[index..].starts_with(key) {
+                    let after = index + key.len();
+                    let Some(sep) = message[after..].chars().next() else {
+                        continue;
+                    };
+                    if sep != '=' && sep != ':' {
+                        continue;
+                    }
+                    let value_start = after + sep.len_utf8();
+                    let rest = &message[value_start..];
+                    let end = rest
+                        .find(|c: char| c.is_whitespace() || matches!(c, '&' | ',' | ';'))
+                        .unwrap_or(rest.len());
+                    out.push_str(key);
+                    out.push(sep);
+                    out.push_str("***");
+                    index = value_start + end;
+                    masked = true;
+                    break;
+                }
+            }
+        }
+        if !masked {
+            let ch = message[index..].chars().next().expect("index in range");
+            out.push(ch);
+            index += ch.len_utf8();
+        }
+    }
+    out
+}
+
 fn write(level: &str, scope: &str, message: &str) {
+    if level_of(level) < LOG_LEVEL.load(Ordering::Relaxed) {
+        return;
+    }
     let line = format!(
         "{} [{}] [{}] {}",
         Local::now().format("%Y-%m-%d %H:%M:%S%.3f"),
         level,
         scope,
-        message
+        redact(message)
     );
 
     if let Some(logger) = LOGGER.get() {
-        // 无界通道只做内存拷贝，调用方不阻塞在磁盘上。
-        let _ = logger.tx.send(line);
+        // 有界通道：队列满时丢弃本行，避免磁盘阻塞把内存撑爆。
+        if logger.tx.try_send(line).is_err() {
+            DROPPED.fetch_add(1, Ordering::Relaxed);
+        }
     } else {
         eprintln!("{line}");
     }
 }
 
 impl Writer {
+    fn open(&mut self, dir: &Path, date: &str) -> Option<File> {
+        let path = dir.join(format!("{LOG_PREFIX}-{date}.log"));
+        let file = OpenOptions::new().create(true).append(true).open(&path).ok()?;
+        self.date = date.to_string();
+        Some(file)
+    }
+
+    fn rotate(&self, dir: &Path) {
+        let path = dir.join(format!("{LOG_PREFIX}-{}.log", self.date));
+        for index in (1..MAX_LOG_FILES).rev() {
+            let from = dir.join(format!("{LOG_PREFIX}-{}.{index}.log", self.date));
+            let to = dir.join(format!("{LOG_PREFIX}-{}.{}.log", self.date, index + 1));
+            if from.exists() {
+                let _ = fs::rename(from, to);
+            }
+        }
+        let _ = fs::rename(&path, dir.join(format!("{LOG_PREFIX}-{}.1.log", self.date)));
+    }
+
+    fn flush(&mut self) {
+        if let Some(file) = self.file.as_mut() {
+            let _ = file.flush();
+        }
+        self.pending = 0;
+        self.last_flush = Instant::now();
+    }
+
     fn append(&mut self, dir: &Path, line: &str) {
         let date = Local::now().format("%Y-%m-%d").to_string();
         if self.date != date || self.file.is_none() {
-            let path = dir.join(format!("{LOG_PREFIX}-{date}.log"));
-            match OpenOptions::new().create(true).append(true).open(&path) {
-                Ok(file) => {
-                    self.file = Some(file);
-                    self.date = date;
-                }
-                Err(_) => return,
-            }
+            self.flush();
+            self.file = self.open(dir, &date);
+        }
+        if self.file.is_none() {
+            return;
+        }
+        if fs::metadata(dir.join(format!("{LOG_PREFIX}-{date}.log")))
+            .map(|meta| meta.len() > MAX_LOG_BYTES)
+            .unwrap_or(false)
+        {
+            self.flush();
+            self.file = None;
+            self.rotate(dir);
+            self.file = self.open(dir, &date);
         }
 
         if let Some(file) = self.file.as_mut() {
             let _ = writeln!(file, "{line}");
-            let _ = file.flush();
+            self.pending += 1;
+            if self.pending >= FLUSH_LINES || self.last_flush.elapsed() >= FLUSH_INTERVAL {
+                let _ = file.flush();
+                self.pending = 0;
+                self.last_flush = Instant::now();
+            }
         }
     }
 }

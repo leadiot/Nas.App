@@ -1,19 +1,20 @@
 use crate::error::{AppError, AppResult};
 use crate::sync::{logger, paths};
-use notify::event::ModifyKind;
+use notify::event::{ModifyKind, RenameMode};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 /// 最多保留的重命名提示数量，避免异常事件无限占用内存。
 const MAX_HINTS: usize = 1024;
 /// 自身写入结束后继续忽略事件的宽限期，覆盖操作系统延迟上报。
 const SUPPRESS_GRACE: Duration = Duration::from_secs(3);
 
-/// 自身写入路径表：值为空表示写入进行中，有值表示结束后的宽限期。
-static SUPPRESSED: LazyLock<Mutex<HashMap<PathBuf, Option<Instant>>>> =
+/// 自身写入路径表：值为空表示写入进行中；有值记录宽限期截止时刻与写入结束时的 mtime。
+/// 宽限期内若文件 mtime 又变化，说明用户紧接着改了文件，必须放行真实事件。
+static SUPPRESSED: LazyLock<Mutex<HashMap<PathBuf, Option<(Instant, Option<SystemTime>)>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// 自身写入抑制句柄，释放后保留短暂宽限期。
@@ -23,8 +24,14 @@ pub struct Suppression {
 
 impl Drop for Suppression {
     fn drop(&mut self) {
+        let mtime = std::fs::metadata(&self.path)
+            .and_then(|meta| meta.modified())
+            .ok();
         if let Ok(mut list) = SUPPRESSED.lock() {
-            list.insert(self.path.clone(), Some(Instant::now() + SUPPRESS_GRACE));
+            list.insert(
+                self.path.clone(),
+                Some((Instant::now() + SUPPRESS_GRACE, mtime)),
+            );
         }
     }
 }
@@ -34,7 +41,7 @@ pub fn suppress(path: &Path) -> Suppression {
     let path = path.to_path_buf();
     let now = Instant::now();
     if let Ok(mut list) = SUPPRESSED.lock() {
-        list.retain(|_, expiry| expiry.map(|time| time > now).unwrap_or(true));
+        list.retain(|_, state| state.map(|(deadline, _)| deadline > now).unwrap_or(true));
         list.insert(path.clone(), None);
     }
 
@@ -47,10 +54,81 @@ fn is_suppressed(path: &Path) -> bool {
     let Ok(mut list) = SUPPRESSED.lock() else {
         return false;
     };
-    list.retain(|_, expiry| expiry.map(|time| time > now).unwrap_or(true));
+    let current_mtime = std::fs::metadata(path).and_then(|meta| meta.modified()).ok();
+    let mut matched = false;
+    list.retain(|prefix, state| {
+        match state {
+            // 写入进行中：整棵子树都忽略。
+            None => {
+                if path == prefix || path.starts_with(prefix) {
+                    matched = true;
+                }
+                true
+            }
+            Some((deadline, recorded_mtime)) => {
+                if *deadline <= now {
+                    return false;
+                }
+                if path == prefix || path.starts_with(prefix) {
+                    // mtime 变了说明是用户的新修改，不能再按自身写入吞掉。
+                    let changed = recorded_mtime.is_some()
+                        && current_mtime.is_some()
+                        && recorded_mtime != &current_mtime;
+                    if changed {
+                        false
+                    } else {
+                        matched = true;
+                        true
+                    }
+                } else {
+                    true
+                }
+            }
+        }
+    });
 
-    list.iter()
-        .any(|(prefix, _)| path == prefix || path.starts_with(prefix))
+    matched
+}
+
+/// 单路径 rename 事件配对窗口：inotify/Android 常把重命名拆成 From/To 两个事件。
+const RENAME_PAIR_WINDOW: Duration = Duration::from_secs(2);
+static RENAME_HINTS: LazyLock<Mutex<Vec<(PathBuf, RenameMode, Instant)>>> =
+    LazyLock::new(|| Mutex::new(Vec::new()));
+
+/// 处理单路径 rename 事件：优先与窗口内的相反事件配对，配对失败时留下提示。
+fn pair_single_rename(root: &Path, path: &Path, mode: RenameMode, current: &mut ChangeSet) {
+    let Ok(mut hints) = RENAME_HINTS.lock() else {
+        return;
+    };
+    let now = Instant::now();
+    hints.retain(|(_, _, time)| now.duration_since(*time) <= RENAME_PAIR_WINDOW);
+    let parent = path.parent();
+    let opposite = |candidate: &RenameMode| {
+        (matches!(mode, RenameMode::From) && matches!(candidate, RenameMode::To))
+            || (matches!(mode, RenameMode::To) && matches!(candidate, RenameMode::From))
+    };
+    let found = hints.iter().position(|(hint_path, hint_mode, _)| {
+        opposite(hint_mode) && hint_path.parent() == parent
+    });
+    if let Some(index) = found {
+        let (other, _, _) = hints.remove(index);
+        let (old, new) = if matches!(mode, RenameMode::From) {
+            (path.to_path_buf(), other)
+        } else {
+            (other, path.to_path_buf())
+        };
+        if let (Some(old), Some(new)) = (
+            relative_virtual(root, &old),
+            relative_virtual(root, &new),
+        ) {
+            current.add_rename(old, new);
+        }
+        return;
+    }
+    if hints.len() >= MAX_HINTS {
+        hints.remove(0);
+    }
+    hints.push((path.to_path_buf(), mode, now));
 }
 
 /// 一次扫描需要处理的变化集合。
@@ -173,19 +251,22 @@ impl FolderWatcher {
                     current.add_path(&event_root, path);
                 }
 
-                if !matches!(&event.kind, EventKind::Modify(ModifyKind::Name(_)))
-                    || event.paths.len() < 2
-                {
-                    return;
-                }
-                let (Some(old), Some(new)) = (
-                    relative_virtual(&event_root, &event.paths[0]),
-                    relative_virtual(&event_root, &event.paths[1]),
-                ) else {
+                let EventKind::Modify(ModifyKind::Name(mode)) = event.kind else {
                     return;
                 };
-                logger::info("侦听", format!("识别重命名：{old} -> {new}"));
-                current.add_rename(old, new);
+                if event.paths.len() >= 2 {
+                    let (Some(old), Some(new)) = (
+                        relative_virtual(&event_root, &event.paths[0]),
+                        relative_virtual(&event_root, &event.paths[1]),
+                    ) else {
+                        return;
+                    };
+                    logger::info("侦听", format!("识别重命名：{old} -> {new}"));
+                    current.add_rename(old, new);
+                } else if event.paths.len() == 1 {
+                    // Linux/Android 的 inotify 常见拆成两个单路径事件，直接 return 会退化成删+建，丢失 nas_id。
+                    pair_single_rename(&event_root, &event.paths[0], mode, &mut current);
+                }
             })
             .map_err(|error| AppError::Api(format!("启动文件侦听失败：{error}")))?;
 

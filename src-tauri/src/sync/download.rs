@@ -57,7 +57,10 @@ pub async fn process(
             continue;
         }
         logger::info(TAG, format!("开始下载：{} -> {}", log.name, log.path));
-        db::mark_log_doing(conn, log.id).await?;
+        if !db::mark_log_doing(conn, log.id).await? {
+            logger::warn(TAG, format!("日志已被其他任务领取，跳过：{}", log.name));
+            continue;
+        }
         match apply(conn, http, info, folder, root_res, transfer, &log).await {
             Ok(()) => {
                 db::success_log_file(conn, log.id).await?;
@@ -399,15 +402,21 @@ enum TrashDecision {
 /// 查不到台账或名字无法解析 → 直接删除。
 fn trash_decision(
     name: &str,
-    times: &HashMap<i64, i64>,
+    times: &HashMap<(i64, i64), i64>,
+    folder_ids: &[i64],
     now: i64,
     retain_ms: i64,
 ) -> TrashDecision {
     let Some(nas_id) = parse_copy_key(name) else {
         return TrashDecision::Invalid;
     };
-    match times.get(&nas_id) {
-        Some(&update_time) => {
+    // 同一本地根可能被多个目录配置共用：任一目录的台账都在，就不能按「无台账」删副本。
+    let update_time = folder_ids
+        .iter()
+        .filter_map(|folder_id| times.get(&(*folder_id, nas_id)).copied())
+        .max();
+    match update_time {
+        Some(update_time) => {
             if update_time > now {
                 return TrashDecision::Keep;
             }
@@ -421,25 +430,31 @@ fn trash_decision(
     }
 }
 
-async fn remove_copy(path: &Path) {
+/// 删除副本，返回是否真的删掉。失败时保留台账，防止「文件还在、台账已删」后按无台账误删。
+async fn remove_copy(path: &Path) -> bool {
     let result = if path.is_dir() {
         tokio::fs::remove_dir_all(path).await
     } else {
         tokio::fs::remove_file(path).await
     };
-    if let Err(error) = result {
-        logger::warn(TAG, format!("清理副本失败：{}：{error}", path.display()));
+    match result {
+        Ok(()) => true,
+        Err(error) => {
+            logger::warn(TAG, format!("清理副本失败：{}：{error}", path.display()));
+            false
+        }
     }
 }
 
 /// 清理逻辑删除副本：以 `nas_res_file.update_time` 为依据，查不到台账直接删。
+/// 按目录隔离台账，避免多目录并行清理时互相 purge 掉保底记录。
 /// 返回是否完成；读取台账失败时返回 false，让调度器下轮重试，避免误删全部副本。
-pub async fn clean_trash(root: &Path, conn: &DatabaseConnection) -> bool {
+pub async fn clean_trash(root: &Path, conn: &DatabaseConnection, folder_ids: &[i64]) -> bool {
     let now = db::now_millis();
     if clock_skewed(now) {
         return true;
     }
-    let times = match db::deleted_res_times(conn).await {
+    let times = match db::deleted_res_times(conn, folder_ids).await {
         Ok(times) => times,
         Err(error) => {
             logger::warn(TAG, format!("读取已删除台账失败，跳过本轮清理：{error}"));
@@ -450,43 +465,58 @@ pub async fn clean_trash(root: &Path, conn: &DatabaseConnection) -> bool {
     let mut removed = 0u64;
     let mut orphan = 0u64;
     let mut invalid = 0u64;
+    let mut failed = 0u64;
     let Ok(mut entries) = tokio::fs::read_dir(paths::trash_dir(root)).await else {
         return true;
     };
     while let Ok(Some(entry)) = entries.next_entry().await {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
-        match trash_decision(&name, &times, now, retain_ms) {
+        match trash_decision(&name, &times, folder_ids, now, retain_ms) {
             TrashDecision::Keep => {}
             TrashDecision::Expired => {
-                remove_copy(&path).await;
-                removed += 1;
+                if remove_copy(&path).await {
+                    removed += 1;
+                } else {
+                    failed += 1;
+                }
             }
             TrashDecision::NoLedger => {
                 logger::warn(TAG, format!("回收副本无台账记录，直接删除：{}", path.display()));
-                remove_copy(&path).await;
-                removed += 1;
+                if remove_copy(&path).await {
+                    removed += 1;
+                } else {
+                    failed += 1;
+                }
                 orphan += 1;
             }
             TrashDecision::Invalid => {
                 logger::warn(TAG, format!("回收副本名称无法解析，直接删除：{}", path.display()));
-                remove_copy(&path).await;
-                removed += 1;
+                if remove_copy(&path).await {
+                    removed += 1;
+                } else {
+                    failed += 1;
+                }
                 invalid += 1;
             }
         }
     }
     // 先删副本文件，再删 DB 行；cutoff 与判定同源同单位（毫秒）。
+    // 有副本删除失败时本轮不 purge：台账是失败副本唯一的保底，下一轮重试。
     let cutoff = now - retain_ms;
-    match db::purge_deleted_res(conn, cutoff).await {
-        Ok(rows) => logger::info(
-            TAG,
-            format!("回收副本清理完成：删除 {removed} 项（无台账 {orphan}、异常名 {invalid}），清理台账 {rows} 行"),
-        ),
-        Err(error) => logger::warn(TAG, format!("清理已删除台账失败：{error}")),
+    if failed > 0 {
+        logger::warn(TAG, format!("有 {failed} 个副本删除失败，本轮跳过台账清理"));
+    } else {
+        match db::purge_deleted_res(conn, folder_ids, cutoff).await {
+            Ok(rows) => logger::info(
+                TAG,
+                format!("回收副本清理完成：删除 {removed} 项（无台账 {orphan}、异常名 {invalid}），清理台账 {rows} 行"),
+            ),
+            Err(error) => logger::warn(TAG, format!("清理已删除台账失败：{error}")),
+        }
     }
     mark_clean(now);
-    true
+    failed == 0
 }
 
 /// 清理覆盖前备份：按容器内每个版本自身的 `log_id`（微秒时间戳）独立过期。
@@ -659,6 +689,11 @@ async fn delete_doc(
         }
     };
 
+    // 回填 nas_id：旧库/历史行的 nas_id 可能为 0，副本按 res_id 命名时台账必须匹配。
+    let nas_id_changed = model.nas_id != key;
+    if nas_id_changed {
+        db::set_res_nas_id(conn, model.id, key).await?;
+    }
     // 先标记（冻结 update_time = 删除发生时刻），再移动文件。
     // move 失败必须回滚标记：否则文件仍在同步目录却已从索引消失，会被当新文件重新上传。
     db::set_res_deleted(conn, model.id, true).await?;
@@ -668,6 +703,11 @@ async fn delete_doc(
         if let Err(error) = move_path(target, &dest).await {
             if let Err(rollback) = db::set_res_deleted(conn, model.id, false).await {
                 logger::error(TAG, format!("回滚删除标记失败：{rollback}"));
+            }
+            if nas_id_changed {
+                if let Err(rollback) = db::set_res_nas_id(conn, model.id, model.nas_id).await {
+                    logger::error(TAG, format!("回滚资源 id 失败：{rollback}"));
+                }
             }
             return Err(error);
         }
@@ -1128,15 +1168,20 @@ mod tests {
         let now = 1_000_000;
         let retain = 30 * DAY_MILLIS;
         let mut times = HashMap::new();
-        times.insert(7, now - 1_000);
-        assert!(matches!(trash_decision("7.txt", &times, now, retain), TrashDecision::Keep));
-        times.insert(8, now - retain - 1);
-        assert!(matches!(trash_decision("8.txt", &times, now, retain), TrashDecision::Expired));
-        assert!(matches!(trash_decision("9.txt", &times, now, retain), TrashDecision::NoLedger));
-        assert!(matches!(trash_decision("old.txt", &times, now, retain), TrashDecision::Invalid));
+        times.insert((1, 7), now - 1_000);
+        assert!(matches!(trash_decision("7.txt", &times, &[1], now, retain), TrashDecision::Keep));
+        times.insert((1, 8), now - retain - 1);
+        assert!(matches!(trash_decision("8.txt", &times, &[1], now, retain), TrashDecision::Expired));
+        assert!(matches!(trash_decision("9.txt", &times, &[1], now, retain), TrashDecision::NoLedger));
+        assert!(matches!(trash_decision("old.txt", &times, &[1], now, retain), TrashDecision::Invalid));
         // 台账时间晚于当前时间（时钟跳变）时保留，避免误删。
-        times.insert(10, now + 1);
-        assert!(matches!(trash_decision("10.txt", &times, now, retain), TrashDecision::Keep));
+        times.insert((1, 10), now + 1);
+        assert!(matches!(trash_decision("10.txt", &times, &[1], now, retain), TrashDecision::Keep));
+        // 其他目录的台账不参与本目录判定；共用同一本地根时则一起保底。
+        assert!(matches!(trash_decision("11.txt", &times, &[1], now, retain), TrashDecision::NoLedger));
+        times.insert((2, 11), now - 1_000);
+        assert!(matches!(trash_decision("11.txt", &times, &[1], now, retain), TrashDecision::NoLedger));
+        assert!(matches!(trash_decision("11.txt", &times, &[1, 2], now, retain), TrashDecision::Keep));
     }
 
     #[test]

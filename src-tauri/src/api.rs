@@ -38,9 +38,20 @@ fn auth_error(code: i32) -> Option<AppError> {
 }
 
 /// HTTP 状态码错误。
+/// 外部响应原文可能带令牌，脱敏并截断后才能进入错误链（错误会落库并回前端）。
+fn safe_external_text(text: &str) -> String {
+    let redacted = crate::sync::logger::redact(text);
+    if redacted.chars().count() > 300 {
+        format!("{}…", redacted.chars().take(300).collect::<String>())
+    } else {
+        redacted
+    }
+}
+
 fn status_error(status: reqwest::StatusCode, text: &str) -> AppError {
-    auth_error(status.as_u16() as i32)
-        .unwrap_or_else(|| AppError::Http(format!("HTTP {status}: {text}")))
+    auth_error(status.as_u16() as i32).unwrap_or_else(|| {
+        AppError::Http(format!("HTTP {status}: {}", safe_external_text(text)))
+    })
 }
 
 /// 信封错误，鉴权失败优先。
@@ -71,8 +82,20 @@ fn is_private_key(key: &str) -> bool {
             .any(|part| key.contains(part))
 }
 
+/// 请求日志只保留协议/主机/路径，去掉查询串与 userinfo：
+/// 鉴权令牌可能作为查询参数出现，完整 URL 落盘会泄露凭据。
+fn safe_url(url: &str) -> String {
+    if let Some((scheme, rest)) = url.split_once("://") {
+        let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+        let authority = authority.rsplit('@').next().unwrap_or(authority);
+        return format!("{scheme}://{authority}/{path}");
+    }
+    url.split('?').next().unwrap_or(url).to_string()
+}
+
 /// 输出网络请求日志：方法、地址与参数（敏感字段脱敏，文件内容不输出）。
 fn log_request(method: &str, url: &str, params: &str) {
+    let url = safe_url(url);
     if params.is_empty() {
         logger::debug("网络", format!("{method} {url}"));
     } else {
@@ -252,7 +275,7 @@ async fn response_ok(response: reqwest::Response) -> AppResult<()> {
     }
 
     let envelope: ApiEnvelope<serde_json::Value> = serde_json::from_str(&text)
-        .map_err(|e| AppError::Http(format!("响应解析失败: {e}; 内容: {text}")))?;
+        .map_err(|e| AppError::Http(format!("响应解析失败: {e}（HTTP {status}）")))?;
 
     if envelope.code != CODE_OK {
         return Err(envelope_error(envelope.code, envelope.message));
@@ -398,7 +421,7 @@ async fn read_envelope<T: DeserializeOwned>(response: reqwest::Response) -> AppR
     }
 
     let envelope: ApiEnvelope<T> = serde_json::from_str(&text)
-        .map_err(|e| AppError::Http(format!("响应解析失败: {e}; 内容: {text}")))?;
+        .map_err(|e| AppError::Http(format!("响应解析失败: {e}（HTTP {status}）")))?;
 
     unwrap_envelope(envelope)
 }
@@ -416,7 +439,7 @@ async fn read_envelope_opt(response: reqwest::Response) -> AppResult<serde_json:
     }
 
     let envelope: ApiEnvelope<serde_json::Value> = serde_json::from_str(&text)
-        .map_err(|e| AppError::Http(format!("响应解析失败: {e}; 内容: {text}")))?;
+        .map_err(|e| AppError::Http(format!("响应解析失败: {e}（HTTP {status}）")))?;
 
     if envelope.code != CODE_OK {
         return Err(envelope_error(envelope.code, envelope.message));

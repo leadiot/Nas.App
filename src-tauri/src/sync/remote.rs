@@ -408,15 +408,27 @@ pub async fn poll_logs(
     }
 
     let mut inserted = 0usize;
-    let mut cursor = folder.log_id;
+    // `id` 是本次拉取的固定锚点：循环内推进的 cursor 只用于最后写回，
+    // 绝不能当成下一页请求参数，否则会漏掉同一游标下的后续分页。
+    let anchor = folder.log_id;
+    let mut cursor = anchor;
     let mut page = 1u32;
     loop {
-        let result = api::sync_logs(http, info, folder.id, cursor, page, LOG_LIMIT).await?;
+        if page > LOG_MAX_PAGES {
+            // 超限日志本轮不写游标，下一轮仍从 anchor 重拉，避免永久漏同步。
+            logger::warn(
+                "远端",
+                format!("增量日志超过 {LOG_MAX_PAGES} 页，本轮不推进游标：{}", folder.name),
+            );
+            return Ok(());
+        }
+        let result = api::sync_logs(http, info, folder.id, anchor, page, LOG_LIMIT).await?;
         if result.items.is_empty() {
             break;
         }
         for item in &result.items {
             if item.folder_id == folder.id {
+                cursor = cursor.max(item.id);
                 continue;
             }
             let operation = if item.opt > 0 {
@@ -490,9 +502,6 @@ pub async fn poll_logs(
             break;
         }
         page += 1;
-        if page > LOG_MAX_PAGES {
-            break;
-        }
     }
 
     if cursor != folder.log_id {

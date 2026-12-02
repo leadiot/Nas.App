@@ -252,12 +252,27 @@ export function syncStatus(page = 1, limit = 0) {
   return invoke("sync_status", { page, limit });
 }
 
-export function syncStart(folderId) {
+/** Android 前台保活桥接：桌面端/浏览器预览没有该接口，忽略即可。 */
+function syncBridge(action) {
+  try {
+    window.__nasSync?.[action]?.();
+  } catch {
+    // 桥接失败不应阻断同步本身
+  }
+}
+
+export async function syncStart(folderId) {
+  syncBridge("start");
   return invoke("sync_start", { folderId });
 }
 
-export function syncStop(folderId) {
-  return invoke("sync_stop", { folderId });
+export async function syncStop(folderId) {
+  const result = await invoke("sync_stop", { folderId });
+  const status = await syncStatus();
+  if (!status.items?.some((item) => item.watch === 1)) {
+    syncBridge("stop");
+  }
+  return result;
 }
 
 export function syncScan(folderId) {

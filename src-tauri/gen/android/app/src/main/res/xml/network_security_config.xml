@@ -8,6 +8,8 @@
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
+            <!-- 家庭 NAS 常用自签证书：信任用户在系统中安装的 CA -->
+            <certificates src="user" />
         </trust-anchors>
     </base-config>
 </network-security-config>

@@ -90,13 +90,15 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 - 数据库：表名统一 `nas_*`（设置表为 `settings`），字段命名与旧版客户端保持一致（snake_case）；时间戳（含 `modify_time`、`create_time`、`update_time`、`last_time`、`next_time`）统一为**毫秒**。例外：本地业务表主键 `id` 普遍由 `db::next_id()` 生成，是微秒时间戳（`/1000` 得毫秒），不是自增序号；`nas_log_file.id` 兼作排序键与 backup 版本过期依据，但它是**日志创建时刻**，不要当业务时间字段用。
 - 同步路径与副本：
   - 本地虚拟路径统一以 `nas:/` 开头（`sync::model::VIRTUAL_TAG`），本地根目录下保留 `.nas/tmp`、`.nas/backup`（覆盖前备份，形如 `{nas_id}/{log_id}`，按各版本 `log_id` 时间独立过期）、`.nas/trash`（逻辑删除副本，平铺 `{nas_id}{ext}`）；两者语义与保留期独立，由 `clean_backup` / `clean_trash` 分别清理。
-  - 副本键取服务端资源 id（`nas_log_file.res_id` = `nas_res_file.nas_id`）；服务端保证增量日志返回 `res_id`，不要再退回 `item.id`（那是服务端日志编号）。目录记录在标记删除时回填 `nas_id`，否则清理按 `nas_id` 查不到台账。
+  - 副本键取服务端资源 id（`nas_log_file.res_id` = `nas_res_file.nas_id`）；服务端保证增量日志返回 `res_id`，不要再退回 `item.id`（那是服务端日志编号）。文件与目录台账命中旧行时都要回填 `nas_id`（move 失败连同删除标记一起回滚），否则清理按 `nas_id` 查不到台账。
   - 逻辑删除改 `s_delete` / `is_delete`（`is_delete = p_delete || s_delete`，目录子记录 `p_delete`），`row_status` 仅表示记录是否有效、保持 `ENABLED`；常规查询统一补 `IsDelete.eq(0)`。顺序固定为「查 / 补建台账 → 先标记 → 再 move」，move 失败必须回滚标记；PHYSICAL 删除仍物理删行，不留无副本台账。
-  - 移入副本不改文件修改时间；`clean_trash` 以 `nas_res_file.update_time`（删除发生时刻，毫秒）为依据，用 `deleted_res_times` 一次载入 Map 避免逐条查库，查不到台账或名字不可解析的副本直接删除，同批 `purge_deleted_res` 物理删行；`clean_backup` 不查 DB、不依赖文件系统 mtime，顶层 `{nas_id}` 容器绝不参与时间解析。两份清理都要保留系统时钟跳变保护。
+  - 移入副本不改文件修改时间；`clean_trash` 以 `nas_res_file.update_time`（删除发生时刻，毫秒）为依据，用 `deleted_res_times(conn, folder_ids)` 一次载入 `(folder_id, nas_id) -> time` Map 避免逐条查库；台账必须按目录下推过滤，多个同步目录共用同一本地根时一起传 folder id。查不到台账或名字不可解析的副本直接删除；**副本删除失败时本轮不 purge**，返回 false 让下轮重试。同批 `purge_deleted_res(conn, folder_ids, cutoff)` 只清指定目录的过期行；`clean_backup` 不查 DB、不依赖文件系统 mtime，顶层 `{nas_id}` 容器绝不参与时间解析。两份清理都要保留系统时钟跳变保护。
   - 清理触发：`scheduler` 用独立的 `clean_day` 记账，放在全量扫描**之前**（扫描失败当天仍重试）；删除同步目录配置时由 `sync_folder_delete` 调 `purge_folder_nas` 清掉该 root 的 `.nas`，否则该目录再无触发点。
   - 服务端返回的远端路径包含空间目录前缀（如 `/Public/...`、`/Devices/...`、`/Secret/...`），转虚拟路径必须用 `paths::remote_to_virtual(path, folder.remote_path)` 去掉同步目录前缀，不要直接 `normalize_virtual`。
   - 远端路径与本地路径之间只通过 `sync::paths` 的 `to_virtual` / `to_native` / `to_remote` 转换。
-- 同步引擎：`scheduler` 常驻后台按 tick 调度，`watcher` 监听本地变更（去抖 + 抑制窗口，自身写入不会回传），下载/上传按批处理与分块（默认批 20、块 5 MB），失败最多重试 `MAX_RETRY` 次。修改这些行为时同步检查 `download.rs` / `upload.rs` / `transfer.rs`；改清理或删除行为时另查 `scheduler.rs` / `commands/sync.rs` 的触发点。
+- 同步引擎：`scheduler` 常驻后台按 tick 调度，`watcher` 监听本地变更（去抖 + 抑制窗口，自身写入不会回传；宽限期内 mtime 再变化按用户修改放行；单路径 rename From/To 要配对，不能退化成删+建），下载/上传按批处理与分块（默认批 20、块 5 MB），失败最多重试 `MAX_RETRY` 次。日志领取必须 CAS（`mark_log_doing` 返回是否领到），用户删除/清理/重试日志只允许终态行。增量日志分页固定用 `folder.log_id` 作请求锚点，循环内推进的 cursor 只在最后写回，超限不写游标。修改这些行为时同步检查 `download.rs` / `upload.rs` / `transfer.rs`；改清理或删除行为时另查 `scheduler.rs` / `commands/sync.rs` 的触发点。
+- 传输：`Transfer` 的并发上限由 `limit + active` 控制（不要按 `available_permits()` 调参）；一次传输内分片大小取快照，不能循环中重读。Range/206 响应必须严格等长，SHA-256 摘要缺失或格式不符直接拒绝；分片失败要 abort 其余任务并清理 temp/chunk 目录。
+- 网络与日志：请求日志不输出 URL 查询串与 userinfo，外部响应原文不进错误链（会落库并回前端）；`sync::logger` 有界队列、级别过滤、批量 flush 与轮转，新增日志调用仍由它统一脱敏。Android 后台同步由 `__nasSync` JS Bridge 驱动前台 Service，直链 Vf/Df 需要 WebView 放行混合内容，自签 HTTPS 依赖用户安装的 CA。
 - 媒体与大文件：不要新增“下载到本地再预览”的逻辑；预览走流式地址，只有“用系统应用打开”才落到系统临时目录。
 
 ## 代码风格
