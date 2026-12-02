@@ -85,6 +85,12 @@ function lock() {
 
 <template>
   <PageShell fill :title="$t('files.private.title')" :description="$t('files.private.description')">
+    <template #actions>
+      <button v-if="!locked" type="button" class="btn" @click="lock">
+        {{ $t("files.private.lock") }}
+      </button>
+    </template>
+
     <SecretLockCard v-if="locked" @unlocked="onUnlocked" />
 
     <template v-else>
@@ -102,9 +108,6 @@ function lock() {
         <div class="toolbar-group">
           <button type="button" class="btn" :disabled="!canGoUp || loading" @click="goUp">
             {{ $t("common.up") }}
-          </button>
-          <button type="button" class="btn" @click="lock">
-            {{ $t("files.private.lock") }}
           </button>
           <button type="button" class="btn" :disabled="busy" @click="openCreate">
             {{ $t("files.newFolder") }}
