@@ -42,6 +42,41 @@ pub fn home() -> String {
 /// 文本编辑器允许读取的最大文件大小。
 const MAX_TEXT_SIZE: u64 = 5 * 1024 * 1024;
 
+/// 去掉 Windows `\\?\` 扩展前缀（canonicalize、资源管理器复制路径都会产生）。
+/// `\\?\UNC\server\share` 还原为 `\\server\share`。
+pub fn strip_verbatim_prefix(raw: &str) -> String {
+    let text = raw.trim();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{rest}");
+    }
+    if let Some(rest) = text.strip_prefix(r"\\?\") {
+        return rest.to_string();
+    }
+    text.to_string()
+}
+
+/// 供界面展示与回写的路径：去扩展前缀、去多余分隔符，保留盘符根 `D:\` 与 `/`。
+/// 不改变用户输入的字母大小写（Windows 文件系统不区分大小写）。
+pub fn display_path(raw: &str) -> String {
+    let text = strip_verbatim_prefix(raw);
+    let trimmed = text.trim_end_matches(['\\', '/']);
+    if trimmed.is_empty() {
+        return if text.starts_with('/') {
+            "/".to_string()
+        } else {
+            text
+        };
+    }
+    if cfg!(windows)
+        && trimmed.len() == 2
+        && trimmed.as_bytes()[0].is_ascii_alphabetic()
+        && trimmed.as_bytes()[1] == b':'
+    {
+        return format!("{trimmed}\\");
+    }
+    trimmed.to_string()
+}
+
 /// 本地文件命令的统一路径校验。
 ///
 /// 前端只负责选择路径，Rust 侧拒绝相对路径、`..` 回溯、NUL 以及解析后落在
@@ -270,7 +305,17 @@ pub fn list(path: &str) -> AppResult<LocalList> {
     } else {
         PathBuf::from(path.trim())
     };
+    list_target(target, None)
+}
 
+/// 目录选择器用：`target` 是校验后的规范路径（Windows 上可能带 `\\?\`），
+/// `display` 是用户选中的原始写法。列表里的路径沿用原始写法，保证回显与再进入一致。
+pub fn list_with_display(target: &Path, display: &str) -> AppResult<LocalList> {
+    list_target(target.to_path_buf(), Some(display_path(display)))
+}
+
+/// `display` 为 None 时按实际路径生成展示文本。
+fn list_target(target: PathBuf, display: Option<String>) -> AppResult<LocalList> {
     #[cfg(target_os = "android")]
     {
         let normalized = target.to_string_lossy();
@@ -282,6 +327,8 @@ pub fn list(path: &str) -> AppResult<LocalList> {
             return Ok(android_ancestor_listing(&target));
         }
     }
+
+    let root_text = display.unwrap_or_else(|| display_path(&target.to_string_lossy()));
 
     let dir = match fs::read_dir(&target) {
         Ok(dir) => dir,
@@ -317,8 +364,8 @@ pub fn list(path: &str) -> AppResult<LocalList> {
             .unwrap_or(0);
 
         entries.push(LocalEntry {
+            path: join_display(&root_text, &name),
             name,
-            path: item.path().to_string_lossy().to_string(),
             is_dir: meta.is_dir(),
             size: if meta.is_dir() { 0 } else { meta.len() as i64 },
             modified,
@@ -332,18 +379,41 @@ pub fn list(path: &str) -> AppResult<LocalList> {
     });
 
     Ok(LocalList {
-        path: target.to_string_lossy().to_string(),
-        parent: target
-            .parent()
-            .map(|parent| parent.to_string_lossy().to_string())
-            .unwrap_or_default(),
+        parent: display_parent(&root_text),
+        path: root_text,
         entries,
     })
 }
 
+/// 拼接展示路径，保留调用者使用的分隔符风格与字母大小写。
+fn join_display(root: &str, name: &str) -> String {
+    if root.ends_with('\\') || root.ends_with('/') {
+        format!("{root}{name}")
+    } else if root.contains('\\') && !root.contains('/') {
+        format!("{root}\\{name}")
+    } else {
+        format!("{root}/{name}")
+    }
+}
+
+/// 展示路径的上一级；盘符根不再向上，避免出现 `D:` 这种drive-relative路径。
+fn display_parent(root: &str) -> String {
+    let Some(parent) = Path::new(root).parent() else {
+        return String::new();
+    };
+    let text = parent.to_string_lossy();
+    if text.len() == 2 && text.as_bytes()[1] == b':' {
+        return String::new();
+    }
+    text.to_string()
+}
+
 #[cfg(test)]
 mod command_path_tests {
-    use super::checked_path;
+    use super::{
+        checked_path, display_parent, display_path, join_display, list_with_display,
+        strip_verbatim_prefix,
+    };
 
     #[test]
     fn rejects_relative_and_traversal_paths() {
@@ -361,5 +431,56 @@ mod command_path_tests {
         assert!(checked.ends_with("nas_app_checked_path_test.txt"));
         assert!(checked.is_file());
         std::fs::remove_file(checked).expect("清理临时文件失败");
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn listing_preserves_the_path_spelling_selected_by_user() {
+        let dir = std::env::temp_dir().join("NasAppPathCaseTest");
+        std::fs::create_dir_all(&dir).expect("创建临时目录失败");
+        let raw = dir.to_string_lossy().to_lowercase();
+
+        let checked = checked_path(&raw, true).expect("校验失败");
+        assert!(checked.to_string_lossy().starts_with(r"\\?\"));
+
+        let list = list_with_display(&checked, &raw).expect("列目录失败");
+        assert_eq!(list.path, raw);
+        assert!(list.entries.iter().all(|entry| entry.path.starts_with(&raw)));
+
+        std::fs::remove_dir(&dir).expect("清理临时目录失败");
+    }
+
+    #[test]
+    fn strips_windows_verbatim_prefix() {
+        assert_eq!(
+            strip_verbatim_prefix(r"\\?\D:\Nas\Temp"),
+            r"D:\Nas\Temp"
+        );
+        assert_eq!(
+            strip_verbatim_prefix(r"\\?\UNC\server\share"),
+            r"\\server\share"
+        );
+        assert_eq!(strip_verbatim_prefix(r"d:\nas\temp"), r"d:\nas\temp");
+    }
+
+    #[test]
+    fn display_path_keeps_original_case_and_drive_root() {
+        assert_eq!(display_path(r"\\?\D:\Nas\Temp"), r"D:\Nas\Temp");
+        assert_eq!(display_path(r"d:\nas\temp\\"), r"d:\nas\temp");
+        let drive_root = if cfg!(windows) { "D:\\" } else { "D:" };
+        assert_eq!(display_path(r"D:\\"), drive_root);
+        assert_eq!(display_path("/"), "/");
+    }
+
+    #[test]
+    fn joins_and_traverses_display_path() {
+        let root = r"d:\nas\temp";
+        assert_eq!(join_display(root, "a.txt"), r"d:\nas\temp\a.txt");
+        assert_eq!(join_display("D:\\", "a.txt"), r"D:\a.txt");
+        assert_eq!(join_display("/", "a.txt"), "/a.txt");
+        if cfg!(windows) {
+            assert_eq!(display_parent(root), r"d:\nas");
+            assert_eq!(display_parent("D:\\"), "");
+        }
     }
 }

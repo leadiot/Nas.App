@@ -19,8 +19,10 @@ pub fn local_list(path: String) -> AppResult<LocalList> {
     #[cfg(not(target_os = "android"))]
     {
         // 与删除/读取/写入保持一致：桌面端必须先过 checked_path，禁止越界与相对跳转。
+        // 但 checked_path 的 canonicalize 结果带 \\?\ 前缀且会改大小写，只用于访问；
+        // 列表回显沿用用户输入，避免选择器把 \\?\D:\Nas\Temp 当成选中的路径。
         let target = local_fs::checked_path(&path, true)?;
-        local_fs::list(&target.to_string_lossy())
+        local_fs::list_with_display(&target, &path)
     }
     #[cfg(target_os = "android")]
     {

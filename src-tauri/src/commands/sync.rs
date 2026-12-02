@@ -57,7 +57,7 @@ fn encode_json_list<T: Serialize>(items: &[T]) -> Option<String> {
     }
 }
 
-/// 去掉目录结尾的分隔符，但保留盘符根 `D:\` 与 Unix 根 `/`。
+/// 去掉目录结尾的多余分隔符，但保留盘符根 `D:\` 与 Unix 根 `/`。
 fn normalize_local_path(raw: &str) -> String {
     let path = raw.trim();
     let trimmed = path.trim_end_matches(['\\', '/']);
