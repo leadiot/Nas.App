@@ -27,12 +27,10 @@ const editorOpen = ref(false);
 const uriOpen = ref(false);
 const deleteOpen = ref(false);
 const uriText = ref("");
-const uriError = ref("");
-const formError = ref({ account: "", secret: "" });
 const form = ref(blankForm());
 let timer = null;
 let legacyTried = false;
-usePageToast({ error, notice });
+usePageToast({ error, notice }, { desktop: true });
 
 const columns = [
   { key: "issuer", label: "app.totp.issuer", width: 170 },
@@ -89,24 +87,22 @@ function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
 async function sync() {
   if (syncing.value) return;
   syncing.value = true;
-  try { await otpSync(); notice.value = t("app.totp.syncDone"); await load(); }
+  try { await otpSync(); notice.value = t("app.syncDone"); await load(); }
   catch (e) { const message = errorText(e); error.value = /未绑定|绑定设备/.test(message) ? t("app.totp.syncUnbound") : message; }
   finally { syncing.value = false; }
 }
-function openCreate() { form.value = blankForm(); formError.value = { account: "", secret: "" }; editorOpen.value = true; }
+function openCreate() { form.value = blankForm(); editorOpen.value = true; }
 function openEdit(row) {
   form.value = { id: String(row.id ?? ""), issuer: row.issuer || "", account: row.account || "", secret: row.secret || "", algorithm: Number(row.algorithm) || 1, digits: Number(row.digits) || 6, period: Number(row.period) || 30 };
-  formError.value = { account: "", secret: "" };
   editorOpen.value = true;
 }
 async function submit() {
-  formError.value = { account: "", secret: "" };
   const account = String(form.value.account ?? "").trim();
   const secret = normalizeSecret(form.value.secret);
-  if (!account) { formError.value.account = t("app.totp.accountRequired"); return; }
-  if (!secret) { formError.value.secret = t("app.totp.secretRequired"); return; }
-  if (!isValidSecret(secret)) { formError.value.secret = t("app.totp.secretInvalid"); return; }
-  if (rows.value.some((row) => normalizeSecret(row.secret) === secret && String(row.id) !== String(form.value.id))) { formError.value.secret = t("app.totp.duplicate"); return; }
+  if (!account) { error.value = t("app.totp.accountRequired"); return; }
+  if (!secret) { error.value = t("app.totp.secretRequired"); return; }
+  if (!isValidSecret(secret)) { error.value = t("app.totp.secretInvalid"); return; }
+  if (rows.value.some((row) => normalizeSecret(row.secret) === secret && String(row.id) !== String(form.value.id))) { error.value = t("app.totp.duplicate"); return; }
   const period = Number(form.value.period);
   const input = { issuer: String(form.value.issuer ?? "").trim(), account, secret, algorithm: Number(form.value.algorithm) || 1, digits: Number(form.value.digits) || 6, period: Number.isInteger(period) && period > 0 && period < 1000 ? period : 30 };
   if (form.value.id) input.id = form.value.id;
@@ -115,15 +111,13 @@ async function submit() {
 }
 function openUri() {
   uriText.value = "";
-  uriError.value = "";
   navigator.clipboard?.readText?.().then((text) => { if (text && parseOtpAuthUri(text)) uriText.value = text; }).catch(() => {});
   uriOpen.value = true;
 }
 async function addFromUri() {
-  uriError.value = "";
   const parsed = parseOtpAuthUri(uriText.value);
-  if (!parsed) { uriError.value = t("app.totp.invalidUri"); return; }
-  if (rows.value.some((row) => normalizeSecret(row.secret) === parsed.secret)) { uriError.value = t("app.totp.duplicate"); return; }
+  if (!parsed) { error.value = t("app.totp.invalidUri"); return; }
+  if (rows.value.some((row) => normalizeSecret(row.secret) === parsed.secret)) { error.value = t("app.totp.duplicate"); return; }
   try { await otpSave(parsed); uriOpen.value = false; notice.value = t("app.totp.added"); await load(); }
   catch (e) { error.value = errorText(e); }
 }
@@ -162,7 +156,6 @@ onBeforeUnmount(stopTimer);
         </div>
       </div>
     </div>
-    <div v-if="error" class="notice">{{ error }}</div><div v-else-if="notice" class="notice">{{ notice }}</div>
     <DataTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.totp.empty')" @row-dblclick="openEdit">
       <template #cell-issuer="{ row }"><span class="issuer">{{ row.issuer || $t("app.totp.untitled") }}</span></template>
       <template #cell-account="{ row }">{{ row.account || "—" }}</template>
@@ -183,13 +176,13 @@ onBeforeUnmount(stopTimer);
 
     <div v-if="editorOpen" class="dialog-mask" @click.self="editorOpen = false"><form class="dialog otp-editor" @submit.prevent="submit"><h3 class="dialog-title">{{ form.id ? $t("app.totp.editTitle") : $t("app.totp.addTitle") }}</h3><div class="form-grid">
       <label class="field"><span>{{ $t("app.totp.issuer") }}</span><input v-model="form.issuer" class="input" :placeholder="$t('app.totp.issuerHint')" /></label>
-      <label class="field"><span>{{ $t("app.totp.account") }}</span><input v-model="form.account" class="input" :placeholder="$t('app.totp.accountHint')" /><small v-if="formError.account" class="error-text">{{ formError.account }}</small></label>
-      <label class="field full"><span>{{ $t("app.totp.secret") }}</span><input v-model="form.secret" class="input secret" :placeholder="$t('app.totp.secretHint')" spellcheck="false" /><small v-if="formError.secret" class="error-text">{{ formError.secret }}</small><small>{{ $t("app.totp.secretHelper") }}</small></label>
+      <label class="field"><span>{{ $t("app.totp.account") }}</span><input v-model="form.account" class="input" :placeholder="$t('app.totp.accountHint')" /></label>
+      <label class="field full"><span>{{ $t("app.totp.secret") }}</span><input v-model="form.secret" class="input secret" :placeholder="$t('app.totp.secretHint')" spellcheck="false" /><small>{{ $t("app.totp.secretHelper") }}</small></label>
       <label class="field"><span>{{ $t("app.totp.algorithm") }}</span><select v-model.number="form.algorithm" class="select"><option :value="1">SHA1</option><option :value="2">SHA256</option><option :value="3">SHA512</option></select></label>
       <label class="field"><span>{{ $t("app.totp.digits") }}</span><select v-model.number="form.digits" class="select"><option :value="4">4</option><option :value="6">6</option><option :value="8">8</option></select></label>
       <label class="field"><span>{{ $t("app.totp.period") }}</span><input v-model="form.period" class="input" type="number" min="1" max="999" /></label>
     </div><div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn primary">{{ $t("common.save") }}</button></div></form></div>
-    <div v-if="uriOpen" class="dialog-mask" @click.self="uriOpen = false"><form class="dialog otp-editor" @submit.prevent="addFromUri"><h3 class="dialog-title">{{ $t("app.totp.uri") }}</h3><label class="field"><span>{{ $t("app.totp.uriLabel") }}</span><textarea v-model="uriText" class="input uri-input" rows="5" :placeholder="$t('app.totp.uriHint')"></textarea><small v-if="uriError" class="error-text">{{ uriError }}</small><small>{{ $t("app.totp.uriHelper") }}</small></label><div class="dialog-actions"><button type="button" class="btn" @click="uriOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn primary">{{ $t("app.totp.add") }}</button></div></form></div>
+    <div v-if="uriOpen" class="dialog-mask" @click.self="uriOpen = false"><form class="dialog otp-editor" @submit.prevent="addFromUri"><h3 class="dialog-title">{{ $t("app.totp.uri") }}</h3><label class="field"><span>{{ $t("app.totp.uriLabel") }}</span><textarea v-model="uriText" class="input uri-input" rows="5" :placeholder="$t('app.totp.uriHint')"></textarea><small>{{ $t("app.totp.uriHelper") }}</small></label><div class="dialog-actions"><button type="button" class="btn" @click="uriOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn primary">{{ $t("app.totp.add") }}</button></div></form></div>
     <div v-if="deleteOpen" class="dialog-mask" @click.self="deleteOpen = false"><div class="dialog"><h3 class="dialog-title">{{ $t("common.delete") }}</h3><p class="dialog-text">{{ selected.length === 1 ? $t("app.totp.deleteConfirm", { title: displayTitle(rows.find((row) => row.id === selected[0])) }) : $t("app.contacts.deleteConfirm") }}</p><div class="dialog-actions"><button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button><button type="button" class="btn btn-danger" @click="removeSelected">{{ $t("common.delete") }}</button></div></div></div>
   </PageShell>
 </template>
@@ -208,5 +201,4 @@ onBeforeUnmount(stopTimer);
 .field small { color: var(--muted); font-size: 12px; }
 .secret, .uri-input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .uri-input { height: auto; padding: 10px; resize: vertical; }
-.error-text { color: var(--danger) !important; }
 </style>

@@ -237,7 +237,7 @@ export function useContacts() {
   const loading = ref(false);
   const error = ref("");
   const notice = ref("");
-  usePageToast({ error, notice });
+  usePageToast({ error, notice }, { desktop: true });
 
   async function migrateLegacyCache() {
     if (await getSetting(MIGRATION_KEY)) return;

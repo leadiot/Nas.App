@@ -1,6 +1,6 @@
 // 工具域文案：笔记、文本编辑器、待办、媒体查看、浏览器
 export default {
-  "tools.notes.title": "笔记",
+  "tools.notes.title": "便签",
   "tools.notes.description": "本地笔记，内容自动保存。",
   "tools.notes.create": "新建笔记",
   "tools.notes.sync": "同步",

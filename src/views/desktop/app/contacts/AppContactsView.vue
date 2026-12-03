@@ -1,10 +1,11 @@
 <!-- 桌面端联系人：表格展示，行内编辑/删除与弹窗表单，不复用移动端视图。 -->
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
+import { t } from "@/i18n";
 import {
   CONTACT_FIELD_GROUPS,
   contactEntries,
@@ -23,6 +24,19 @@ const fileInput = ref(null);
 const editorOpen = ref(false);
 const deleteOpen = ref(false);
 const form = ref(contactForm());
+const fullNameInput = ref(null);
+let autoFullName = "";
+const activeTab = ref("basic");
+const CONTACT_TABS = [
+  { key: "basic", label: "app.contacts.basic" },
+  { key: "phones", label: "app.contacts.phone" },
+  { key: "emails", label: "app.contacts.email" },
+  { key: "addresses", label: "app.contacts.address" },
+  { key: "dates", label: "app.contacts.dates" },
+  { key: "imAddresses", label: "app.contacts.social" },
+  { key: "note", label: "app.contacts.note" },
+];
+const activeGroup = computed(() => CONTACT_FIELD_GROUPS.find((group) => group.key === activeTab.value));
 const importItems = [
   { key: "file", label: "app.importFile" },
   { key: "system", label: "app.contacts.importSystem", disabled: true },
@@ -71,15 +85,45 @@ function changePage(delta) {
 
 function openCreate() {
   form.value = contactForm();
+  autoFullName = "";
+  activeTab.value = "basic";
   editorOpen.value = true;
 }
 
 function openEdit(row) {
   form.value = contactForm(row);
+  autoFullName = "";
+  activeTab.value = "basic";
   editorOpen.value = true;
 }
 
+function fillFullName() {
+  // 自动生成的内容可随姓名继续更新；用户手动改过的全称不被覆盖。
+  if (form.value.name && form.value.name !== autoFullName) return;
+  autoFullName = `${form.value.lastName || ""}${form.value.firstName || ""}`;
+  form.value.name = autoFullName;
+}
+
+function onTabKeydown(event, index) {
+  let next;
+  if (event.key === "ArrowRight") next = (index + 1) % CONTACT_TABS.length;
+  else if (event.key === "ArrowLeft") next = (index - 1 + CONTACT_TABS.length) % CONTACT_TABS.length;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = CONTACT_TABS.length - 1;
+  else return;
+  event.preventDefault();
+  activeTab.value = CONTACT_TABS[next].key;
+  event.currentTarget.parentElement.children[next]?.focus();
+}
+
 async function submit() {
+  if (!String(form.value.name || "").trim()) {
+    activeTab.value = "basic";
+    error.value = t("app.contacts.nameRequired");
+    await nextTick();
+    fullNameInput.value?.focus();
+    return;
+  }
   if (await save(form.value)) editorOpen.value = false;
 }
 
@@ -101,7 +145,7 @@ function chooseFile(event) {
     <div class="toolbar">
       <div class="toolbar-group">
         <button type="button" class="btn primary" :disabled="busy" @click="openCreate">
-          <AppIcon name="plus" />{{ $t("app.contacts.add") }}
+          {{ $t("app.contacts.add") }}
         </button>
         <ActionMenu :label="$t('app.import')" :items="importItems" :disabled="busy" @select="fileInput?.click()" />
         <ActionMenu :label="$t('app.export')" :items="exportItems" :disabled="!selected.length || busy" @select="exportFile" />
@@ -115,9 +159,6 @@ function chooseFile(event) {
       </div>
       <input ref="fileInput" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden @change="chooseFile" />
     </div>
-
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice">{{ notice }}</div>
 
     <DataTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.contacts.empty')" @row-dblclick="openEdit">
       <template #cell-name="{ row }"><span class="contact-name"><AppIcon name="app-contacts" />{{ row.name || "—" }}</span></template>
@@ -148,23 +189,52 @@ function chooseFile(event) {
     <div v-if="editorOpen" class="dialog-mask" @click.self="editorOpen = false">
       <form class="dialog contact-editor" @submit.prevent="submit">
         <h3 class="dialog-title">{{ form.id ? $t("app.contacts.edit") : $t("app.contacts.add") }}</h3>
+        <div class="contact-tabs" role="tablist" :aria-label="$t('app.contacts.edit')">
+          <button
+            v-for="(tab, index) in CONTACT_TABS"
+            :id="`contact-tab-${tab.key}`"
+            :key="tab.key"
+            type="button"
+            role="tab"
+            class="contact-tab"
+            :class="{ active: activeTab === tab.key }"
+            :aria-selected="activeTab === tab.key"
+            :aria-controls="`contact-panel-${tab.key}`"
+            :tabindex="activeTab === tab.key ? 0 : -1"
+            @click="activeTab = tab.key"
+            @keydown="onTabKeydown($event, index)"
+          >{{ $t(tab.label) }}</button>
+        </div>
         <div class="editor-body">
-          <label class="field full"><span>{{ $t("app.contacts.name") }}</span><input v-model="form.name" class="input" required /></label>
-          <section v-for="group in CONTACT_FIELD_GROUPS" :key="group.key" class="field-group">
-            <div class="field-title">{{ $t(group.label) }}</div>
-            <div v-for="(item, index) in form[group.key]" :key="index" class="field-row">
-              <select v-model="item.type" class="select"><option v-for="[value, label] in group.types" :key="value" :value="value">{{ $t(label) }}</option></select>
-              <input v-model="item.value" class="input" :placeholder="$t(group.label)" />
-              <button v-if="form[group.key].length > 1" type="button" class="btn" :aria-label="$t('common.delete')" @click="form[group.key].splice(index, 1)"><AppIcon name="trash" /></button>
-            </div>
-            <button type="button" class="btn" @click="addField(group)">{{ $t("app.contacts.addField") }}</button>
+          <section v-if="activeTab === 'basic'" id="contact-panel-basic" class="basic-panel" role="tabpanel" aria-labelledby="contact-tab-basic">
+            <label class="field"><span>{{ $t("app.contacts.lastName") }}</span><input v-model="form.lastName" class="input" @input="fillFullName" /></label>
+            <label class="field"><span>{{ $t("app.contacts.firstName") }}</span><input v-model="form.firstName" class="input" @input="fillFullName" /></label>
+            <label class="field"><span>{{ $t("app.contacts.fullName") }}</span><input ref="fullNameInput" v-model="form.name" class="input" @input="autoFullName = ''" /></label>
+            <label class="field"><span>{{ $t("app.contacts.nickname") }}</span><input v-model="form.nickname" class="input" /></label>
+            <label class="field"><span>{{ $t("app.contacts.namePrefix") }}</span><input v-model="form.namePrefix" class="input" /></label>
+            <label class="field"><span>{{ $t("app.contacts.nameSuffix") }}</span><input v-model="form.nameSuffix" class="input" /></label>
+            <label class="field"><span>{{ $t("app.contacts.company") }}</span><input v-model="form.company" class="input" /></label>
+            <label class="field"><span>{{ $t("app.contacts.department") }}</span><input v-model="form.department" class="input" /></label>
+            <label class="field"><span>{{ $t("app.contacts.jobTitle") }}</span><input v-model="form.title" class="input" /></label>
+            <label class="field"><span>{{ $t("app.contacts.website") }}</span><input v-model="form.website" class="input" /></label>
           </section>
-          <label class="field"><span>{{ $t("app.contacts.company") }}</span><input v-model="form.company" class="input" /></label>
-          <label class="field"><span>{{ $t("app.contacts.jobTitle") }}</span><input v-model="form.title" class="input" /></label>
-          <label class="field"><span>{{ $t("app.contacts.department") }}</span><input v-model="form.department" class="input" /></label>
-          <label class="field"><span>{{ $t("app.contacts.nickname") }}</span><input v-model="form.nickname" class="input" /></label>
-          <label class="field full"><span>{{ $t("app.contacts.website") }}</span><input v-model="form.website" class="input" /></label>
-          <label class="field full"><span>{{ $t("app.contacts.note") }}</span><textarea v-model="form.note" class="input textarea" rows="3"></textarea></label>
+          <section
+            v-else-if="activeGroup"
+            :id="`contact-panel-${activeGroup.key}`"
+            class="field-group"
+            role="tabpanel"
+            :aria-labelledby="`contact-tab-${activeGroup.key}`"
+          >
+            <div v-for="(item, index) in form[activeGroup.key]" :key="index" class="field-row">
+              <select v-model="item.type" class="select"><option v-for="[value, label] in activeGroup.types" :key="value" :value="value">{{ $t(label) }}</option></select>
+              <input v-model="item.value" class="input" :placeholder="$t(activeGroup.label)" />
+              <button v-if="form[activeGroup.key].length > 1" type="button" class="btn" :aria-label="$t('common.delete')" @click="form[activeGroup.key].splice(index, 1)"><AppIcon name="trash" /></button>
+            </div>
+            <button type="button" class="btn" @click="addField(activeGroup)">{{ $t("app.contacts.addField") }}</button>
+          </section>
+          <section v-else id="contact-panel-note" role="tabpanel" aria-labelledby="contact-tab-note">
+            <label class="field"><span>{{ $t("app.contacts.note") }}</span><textarea v-model="form.note" class="input textarea" rows="10"></textarea></label>
+          </section>
         </div>
         <div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn primary">{{ $t("common.save") }}</button></div>
       </form>
@@ -182,12 +252,16 @@ function chooseFile(event) {
 .row-actions { display: flex; gap: 6px; }
 .row-actions .btn { height: 26px; padding: 0 8px; font-size: 12px; }
 .contact-editor { width: 720px; }
-.editor-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-height: 64vh; overflow-y: auto; }
+.contact-tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--border); }
+.contact-tab { flex: 1; min-width: 72px; min-height: 38px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-soft); white-space: nowrap; }
+.contact-tab:hover { background: var(--hover); }
+.contact-tab.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+.contact-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.editor-body { height: min(430px, 56vh); padding: 16px 2px 4px; overflow-y: auto; }
+.basic-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field > span, .field-title { color: var(--text-soft); font-size: 12px; }
-.field.full, .field-group { grid-column: 1 / -1; }
-.field-group { padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
-.field-title { margin-bottom: 8px; font-weight: 600; }
+.field > span { color: var(--text-soft); font-size: 12px; }
+.field-group { padding: 2px; }
 .field-row { display: flex; gap: 8px; margin-bottom: 8px; }
 .field-row .select { width: 116px; }
 .field-row .input { flex: 1; min-width: 0; }

@@ -409,7 +409,7 @@ async function sync() {
   syncing.value = true;
   try {
     await otpSync();
-    notice.value = t("app.totp.syncDone");
+    notice.value = t("app.syncDone");
     await load();
   } catch (e) {
     // 未绑定设备时给原生同款提示，其余错误保留服务端原文便于排查。

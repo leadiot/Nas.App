@@ -42,13 +42,14 @@ export function dismissToast(id) {
 }
 
 /**
- * 把页面的 error / notice 引用接到 Toast，仅在移动端生效。
+ * 把页面的 error / notice 引用接到 Toast，默认仅在移动端生效；
+ * 桌面页面可通过 desktop: true 显式启用，不影响其他桌面页面的内联提示。
  * 展示后清空原引用，避免 KeepAlive 页面切回时重复弹出旧消息。
  * 返回是否启用了 Toast，供共享页面决定隐藏内联提示。
  */
-export function usePageToast(messages = {}) {
+export function usePageToast(messages = {}, { desktop = false } = {}) {
   const mobile = isMobile();
-  if (!mobile) {
+  if (!mobile && !desktop) {
     return false;
   }
 

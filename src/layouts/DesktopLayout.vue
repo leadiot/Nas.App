@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getAppInfo } from "@/api";
+import ToastHost from "@/components/ToastHost.vue";
 import { t } from "@/i18n";
 import { menuGroups, defaultMenu } from "@/desktopNav";
 import { logout, session } from "@/session";
@@ -196,6 +197,7 @@ async function handleLogout() {
       <span class="status-spacer" />
       <span class="status-item status-clock">{{ clockText }}</span>
     </footer>
+    <ToastHost />
   </div>
 </template>
 

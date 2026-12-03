@@ -75,8 +75,6 @@ function exportAs(format) { exportFile(format); exportOpen.value = false; }
       </div>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="chooseFile" />
     </div>
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice">{{ notice }}</div>
     <DataTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.sms.empty')" @row-dblclick="openEdit">
       <template #cell-address="{ row }"><span class="address">{{ row.address || "—" }}</span></template>
       <template #cell-body="{ row }"><span class="message" :title="row.body">{{ row.body || "—" }}</span></template>
@@ -99,10 +97,10 @@ function exportAs(format) { exportFile(format); exportOpen.value = false; }
     <div v-if="editorOpen" class="dialog-mask" @click.self="editorOpen = false">
       <form class="dialog sms-editor" @submit.prevent="submit">
         <h3 class="dialog-title">{{ form.id ? $t("app.sms.edit") : $t("app.sms.add") }}</h3>
-        <div class="form-grid">
-          <label class="field"><span>{{ $t("app.sms.address") }}</span><input v-model="form.address" class="input" required /></label>
+        <div class="form-stack">
+          <label class="field"><span>{{ $t("app.sms.address") }}</span><input v-model="form.address" class="input" /></label>
           <label class="field"><span>{{ $t("app.sms.type") }}</span><select v-model.number="form.type" class="select"><option v-for="item in SMS_TYPES" :key="item.value" :value="item.value">{{ $t(item.label) }}</option></select></label>
-          <label class="field"><span>{{ $t("app.sms.body") }}</span><textarea v-model="form.body" class="input message-input" rows="7" required></textarea><small>{{ $t("app.sms.charCount", { count: String(form.body || "").length }) }}</small></label>
+          <label class="field"><span>{{ $t("app.sms.body") }}</span><textarea v-model="form.body" class="input message-input" rows="7"></textarea><small>{{ $t("app.sms.charCount", { count: String(form.body || "").length }) }}</small></label>
         </div>
         <div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn primary">{{ $t("common.save") }}</button></div>
       </form>
@@ -118,7 +116,8 @@ function exportAs(format) { exportFile(format); exportOpen.value = false; }
 .row-actions { display: flex; gap: 6px; }
 .row-actions .btn { height: 26px; padding: 0 8px; font-size: 12px; }
 .sms-editor { width: 540px; }
-.form-grid { display: grid; gap: 14px; }
+.form-stack { display: flex; flex-direction: column; gap: 14px; }
+.form-stack .input, .form-stack .select { width: 100%; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > span { color: var(--text-soft); font-size: 12px; }
 .field small { align-self: flex-end; color: var(--muted); }

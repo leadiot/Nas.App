@@ -1,6 +1,6 @@
 // 工具域文案：筆記、文字編輯器、待辦、媒體檢視、瀏覽器
 export default {
-  "tools.notes.title": "筆記",
+  "tools.notes.title": "便箋",
   "tools.notes.description": "本機筆記，內容自動儲存。",
   "tools.notes.create": "新增筆記",
   "tools.notes.sync": "同步",

@@ -33,7 +33,7 @@ import { dismissToast, toasts } from "@/composables/useToast";
   bottom: calc(56px + var(--inset-bottom) + 12px);
   right: 0;
   left: 0;
-  z-index: 100;
+  z-index: 1200;
   display: flex;
   flex-direction: column;
   align-items: center;
