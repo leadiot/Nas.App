@@ -1,20 +1,45 @@
 <script setup>
-import { onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { getAppInfo } from "@/api";
 import { t } from "@/i18n";
 import { menuGroups, defaultMenu } from "@/desktopNav";
 import { logout, session } from "@/session";
 import { activeTab, activateTab, closeTab, openTab, tabStore } from "@/tabs";
 import { checkForUpdate, installUpdate } from "@/update";
+import { openSearch } from "@/views/common/docSearch";
 
 const info = ref(null);
 const offline = ref(false);
+const searchText = ref("");
+const searchInput = ref(null);
 
 if (tabStore.tabs.length === 0) {
   openTab(defaultMenu);
 }
 
+// 顶栏全局搜索：回车携带关键词打开搜索页签；空输入时聚焦等待输入。
+function submitSearch() {
+  const text = searchText.value.trim();
+  if (!text) {
+    searchInput.value?.focus();
+    return;
+  }
+  openSearch(text);
+  searchText.value = "";
+}
+
+// Ctrl/Cmd+K 聚焦顶栏搜索框，符合桌面端全局搜索习惯。
+function onShortcut(event) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    searchInput.value?.focus();
+    searchInput.value?.select();
+  }
+}
+
 onMounted(async () => {
+  window.addEventListener("keydown", onShortcut);
+
   try {
     info.value = await getAppInfo();
   } catch {
@@ -22,6 +47,10 @@ onMounted(async () => {
   }
 
   void checkUpdateOnStartup();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onShortcut);
 });
 
 // 启动后静默检查更新，发现新版本时由用户确认后再下载安装。
@@ -62,6 +91,20 @@ async function handleLogout() {
         <span class="brand-mark">N</span>
         <span class="brand-name">Nas.Net</span>
       </div>
+
+      <div class="topbar-search">
+        <input
+          ref="searchInput"
+          v-model="searchText"
+          class="topbar-search-input"
+          type="search"
+          :placeholder="$t('home.searchHint')"
+          :aria-label="$t('home.searchHint')"
+          @keyup.enter="submitSearch"
+        />
+        <kbd class="topbar-search-kbd">Ctrl K</kbd>
+      </div>
+
       <div class="topbar-info">
         <span v-if="info">{{ info.os }} / {{ info.arch }}</span>
         <span v-else-if="offline" class="danger">{{ $t("layout.offline") }}</span>
@@ -185,8 +228,60 @@ async function handleLogout() {
   color: #ffffff;
 }
 
+/* 顶栏全局搜索：品牌色底上使用半透明浅色输入框，保证对比度 */
+.topbar-search {
+  display: flex;
+  flex: 0 1 460px;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  margin: 0 24px;
+  padding: 0 6px 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.topbar-search:focus-within {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.topbar-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 13px;
+  outline: none;
+}
+
+.topbar-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.topbar-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.topbar-search-kbd {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 5px;
+  color: rgba(255, 255, 255, 0.85);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 16px;
+}
+
 .topbar-info {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
   font-size: 12px;

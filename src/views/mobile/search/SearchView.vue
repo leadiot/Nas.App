@@ -137,12 +137,30 @@ async function openResult(row) {
   await openHomeFile(row, folders.value);
 }
 
+// 消费顶栏/首页搜索入口带来的初始关键词（只生效一次）。
+function consumePendingKeyword() {
+  const seed = String(docSearch.keyword ?? "").trim();
+  if (!seed) {
+    return false;
+  }
+  docSearch.keyword = "";
+  performSearch(seed);
+  return true;
+}
+
 onMounted(async () => {
   folders.value = await loadFolderMap();
   loadHistory();
 });
 
-onActivated(() => {
+onActivated(async () => {
+  // 本地结果需要同步目录映射，首次激活先补齐。
+  if (!folders.value.length) {
+    folders.value = await loadFolderMap();
+  }
+  if (consumePendingKeyword()) {
+    return;
+  }
   if (!searched.value) {
     loadHistory();
   }

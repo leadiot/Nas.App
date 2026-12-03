@@ -15,10 +15,9 @@ import { accessHistoryList, homeTicker, syncLogList } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
-import { PAGE_KEYS } from "@/pageKeys";
 import { formatShortTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
-import { openDocSearch } from "@/views/common/docSearch";
+import { openSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
 import { QUICK_ENTRIES } from "@/views/common/quickEntries";
 
@@ -39,12 +38,6 @@ const loading = ref(false);
 
 const toastMode = usePageToast({ error });
 const cards = computed(() => (ticker.value.length ? ticker.value : DEFAULT_TICKER));
-
-// 首页搜索不限制分类（与移动端一致，原生搜索页默认全部）
-function openSearch() {
-  openDocSearch(0);
-  goTo(PAGE_KEYS.search);
-}
 
 // 桌面端入口均带 page，直接 goTo；无 page 时给出不支持提示（预留兜底）
 function openQuick(entry) {
@@ -183,10 +176,10 @@ onActivated(loadRecent);
 <template>
   <PageShell :title="$t('home.title')" :description="$t('home.description')">
     <div class="home">
-      <button type="button" class="search-bar" @click="openSearch">
+      <button type="button" class="search-bar" @click="openSearch()">
         <AppIcon name="search" class="search-icon" />
         <span class="search-hint">{{ $t("home.searchHint") }}</span>
-        <span class="search-enter">{{ $t("home.search.go") }}</span>
+        <span class="search-enter">Ctrl K</span>
       </button>
 
       <section class="ticker-panel" :aria-label="$t('home.section.ticker')">
@@ -326,7 +319,7 @@ onActivated(loadRecent);
   gap: 16px;
 }
 
-/* 搜索栏：移动端同款胶囊，桌面加高并补「搜索」入口徽标 */
+/* 搜索栏：移动端同款胶囊，桌面加高并补全局快捷键徽标 */
 .search-bar {
   display: flex;
   align-items: center;
