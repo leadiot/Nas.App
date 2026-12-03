@@ -6,7 +6,7 @@
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
-import ImagePlayerView from "@/views/desktop/viewer/ImagePlayerView.vue";
+import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
 import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
 import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
 import { remoteDownloadUrl, remoteMediaUrl, remoteText } from "@/api";
@@ -541,7 +541,7 @@ function onRowClick(row) {
       </div>
 
       <div class="mr-viewer-body">
-        <ImagePlayerView
+        <ImageViewerView
           v-if="viewer.kind === 'image'"
           class="mr-player"
           :images="viewerImages"

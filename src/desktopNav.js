@@ -8,7 +8,7 @@ import FoldersView from "@/views/desktop/local/FoldersView.vue";
 import SyncView from "@/views/desktop/local/SyncView.vue";
 import LogsView from "@/views/desktop/local/LogsView.vue";
 import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
-import ImagePlayerView from "@/views/desktop/viewer/ImagePlayerView.vue";
+import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
 import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
 import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
 import DocTextView from "@/views/desktop/doc/text/DocTextView.vue";
@@ -23,10 +23,6 @@ import GtdView from "@/views/addons/GtdView.vue";
 import NotesView from "@/views/addons/NotesView.vue";
 import TextpadView from "@/views/addons/TextpadView.vue";
 import ProfilesView from "@/views/mobile/profiles/ProfilesView.vue";
-import ImageViewer from "@/views/mobile/viewer/ImageViewer.vue";
-import TextViewer from "@/views/mobile/viewer/TextViewer.vue";
-import AudioPlayer from "@/views/mobile/viewer/AudioPlayer.vue";
-import VideoPlayer from "@/views/mobile/viewer/VideoPlayer.vue";
 import SearchView from "@/views/mobile/search/SearchView.vue";
 import AppListView from "@/views/mobile/app/AppListView.vue";
 import AppNotesView from "@/views/mobile/app/notes/AppNotesView.vue";
@@ -86,11 +82,11 @@ export const mobileMenuItems = [
   { key: PAGE_KEYS.search, titleKey: "search.title", component: SearchView },
   { key: PAGE_KEYS.remote, titleKey: "mobile.nav.remote", component: RemoteView },
   { key: PAGE_KEYS.mine, titleKey: "mine.title", component: ProfilesView },
-  // 同步文件点开后的四类独立查看器，仅作为二级页压栈，不进底部导航
-  { key: PAGE_KEYS.imageViewer, titleKey: "menu.filePreview", component: ImageViewer },
-  { key: PAGE_KEYS.textViewer, titleKey: "menu.filePreview", component: TextViewer },
-  { key: PAGE_KEYS.audioPlayer, titleKey: "menu.filePreview", component: AudioPlayer },
-  { key: PAGE_KEYS.videoPlayer, titleKey: "menu.filePreview", component: VideoPlayer },
+  // 搜索结果/最近更新点开的四类独立查看器：桌面端默认用桌面查看器，移动端由 mobileNav 覆盖
+  { key: PAGE_KEYS.imageViewer, titleKey: "menu.filePreview", component: ImageViewerView },
+  { key: PAGE_KEYS.textViewer, titleKey: "menu.filePreview", component: TextViewerView },
+  { key: PAGE_KEYS.audioPlayer, titleKey: "menu.filePreview", component: AudioPlayerView },
+  { key: PAGE_KEYS.videoPlayer, titleKey: "menu.filePreview", component: VideoPlayerView },
   // 文档库六类：桌面端默认 view；移动端由 mobileNav 的 MOBILE_COMPONENTS 覆盖为移动端组件
   { key: PAGE_KEYS.docText, titleKey: "doc.textTitle", component: DocTextView },
   { key: PAGE_KEYS.docImage, titleKey: "doc.imageTitle", component: DocImageView },

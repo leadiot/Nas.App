@@ -118,7 +118,7 @@ src/                    Vue 3 frontend
   composables/          useTable, useRemoteExplorer, useColumnSettings, useTableExport, useToast
   layouts/              MainLayout (desktop), MobileLayout (mobile)
   i18n/messages/        flat zh-CN / zh-TW / en keys grouped by namespace
-  menu.js               desktop menu and mobile-only page registry
+  desktopNav.js         desktop menu and mobile-only page registry
   pageKeys.js           single source of truth for all page keys
   navigate.js/mobileNav.js  desktop tabs and mobile back-stack navigation
   styles/main.css       theme variables, global controls, shared list-page skeleton

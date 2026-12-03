@@ -32,7 +32,7 @@ src/
   api/                  按业务拆分的 Tauri invoke 封装，index.js 统一导出
   enums.js              前后端共享的枚举常量（同步方向、状态、分页参数等）
   pageKeys.js           所有页面 key 的单一来源（menu / mobileNav / 布局都从这里取）
-  menu.js               桌面菜单 + 移动端专属页注册表（新增页面必须在此注册）
+  desktopNav.js         桌面菜单 + 移动端专属页注册表（新增页面必须在此注册）
   navigate.js           goTo：桌面开页签，移动端转 openMobilePage
   mobileNav.js          移动端分区、二级页返回栈与动态标题
   tabs.js / session.js  标签页与登录会话状态
@@ -63,7 +63,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 ## 前端约定
 
 - 统一 `<script setup>` + Composition API，`@/` 指向 `src/`；不使用 Element Plus 等 UI 框架，复用 `components/` 与 `styles/main.css` 的全局类（`.btn`、`.btn-danger`、`.icon-btn`、`.input`、`.toolbar`、`.dialog-mask`、`.dialog` 等）。
-- 页面注册：先在 `src/pageKeys.js` 定义 key，再在 `src/menu.js` 添加菜单项（`key`、`titleKey`、`component`），同步在三套 `menu.*` 文案中补齐。`mobileNav.js`、`MobileLayout.vue` 等只从 `pageKeys.js` 取值，不要再写死页面 key。约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
+- 页面注册：先在 `src/pageKeys.js` 定义 key，再在 `src/desktopNav.js` 添加菜单项（`key`、`titleKey`、`component`），同步在三套 `menu.*` 文案中补齐。`mobileNav.js`、`MobileLayout.vue` 等只从 `pageKeys.js` 取值，不要再写死页面 key。约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
 - 列表型页面（远端空间、回收站、同步日志、同步管理、同步任务）沿用统一布局：
   - 骨架样式（`.toolbar-group`、`.table-body`、`.table-footer`、`.footer-tools`、`.search-group/.search-input/.search-btn`、`.export-menu/.menu-item`、`.row-actions`、`.path-row/.path-input`、`.link-btn`、`.notice.success`）已提取到 `styles/main.css` 末尾的"列表页骨架"，视图内不要再抄一份 scoped 副本；只在需要差异（如更宽的搜索框）时写局部覆盖。
   - `PageShell fill` → 顶部工具栏（左侧操作按钮、右侧搜索）→ `DataTable` 撑满剩余高度 → 底部工具栏（左侧汇总 + 分页，右侧导出 / 列设置图标）。
@@ -73,7 +73,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   - 图片用 `remoteMediaUrl(id)`（`Vf` → `/Api/NasFile/Vf/{id}`），音频 / 视频用 `remoteDownloadUrl(id)`（`Df` → `/Api/NasFile/Df/{id}`）；两者都是服务端直链、不需 `Authorization`，不要下载到本地或做本地代理。本地文件用 `convertFileSrc`。
   - 跨端共享的 `openFile.js`、移动端 `RemoteSpaceView` / 文档库 / 音乐详情已按上面分流；桌面 `PublicView.vue` 沿用单一 `Vf` 地址，不要改 desktop。
   - 文本用 `remoteText(id)` 取内容交给 `TextViewerView`；未知类型弹确认框，确认后 `remoteOpen(id, name)` 下载到临时目录并调用系统默认应用。
-  - 桌面 `ImagePlayerView` 接 `images`（字符串或 `{ path, name }`）与 `default-index`；音频/视频查看器接 `src`/`name`，不传 `src` 时退回 `MediaView` 的目录浏览模式。移动端查看器在 `views/mobile/viewer/`，按 Nas.Android 独立实现，不复用桌面组件。
+  - 桌面 `ImageViewerView` 接 `images`（字符串或 `{ path, name }`）与 `default-index`；音频/视频查看器接 `src`/`name`，不传 `src` 时退回 `MediaView` 的目录浏览模式。移动端查看器在 `views/mobile/viewer/`，按 Nas.Android 独立实现，不复用桌面组件。
 - 绑定页协议/条款：`public/terms.html`、`public/privacy.html` 是这两份文档的唯一来源，随 `dist` 打进安装包，绑定页用 `.dialog` + 同源 `iframe` 弹层展示（离线可读，不走 BrowserView）；网站部署也应从这里取。只有帮助中心走 `browserOpen`。
 - 绑定页扫码：二维码内容为 `服务地址;设备码;设备密码`（与网页端 `Scm.Vue` 设备页生成的格式一致），前端用 `jsqr` 在 canvas 上解码后只回填表单、不自动提交。服务端没有二维码下发与轮询接口，不要改成在线校验。
 - 文案：所有界面文案必须走 i18n，`messages/` 下按命名空间拆成扁平 key，支持 `{name}` 插值；新增 key 必须同时补 zh-CN / zh-TW / en 三份。后端返回的错误文案为中文，可直接展示。

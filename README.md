@@ -118,7 +118,7 @@ src/                    Vue 3 前端
   composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast
   layouts/              MainLayout（桌面）、MobileLayout（移动端）
   i18n/messages/        按命名空间拆分的 zh-CN / zh-TW / en 三语扁平文案
-  menu.js               桌面菜单与移动端专属页注册表
+  desktopNav.js         桌面菜单与移动端专属页注册表
   pageKeys.js           所有页面 key 的单一来源
   navigate.js/mobileNav.js  桌面页签与移动端返回栈导航
   styles/main.css       主题变量、全局控件与列表页骨架样式

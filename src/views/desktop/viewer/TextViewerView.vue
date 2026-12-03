@@ -1,14 +1,16 @@
 /**
  * 文本查看器
- * 传入 text/src 时作为嵌入式查看器；未传时退回本地文件打开模式（菜单页入口）。
+ * 传入 text/src 时作为嵌入式查看器；作为页面打开（搜索结果/最近更新）时
+ * 从全局预览请求读取文件（本地读路径，远端按 resId 经 Rust 代理取内容）。
  */
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import PageShell from "@/components/PageShell.vue";
-import { textRead } from "@/api";
+import { remoteText, textRead } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
+import { previewFile, previewRequest } from "@/views/common/filePreview";
 
 const props = defineProps({
   // 直接展示的文本内容
@@ -31,6 +33,11 @@ const MIN_FONT = 11;
 const MAX_FONT = 24;
 
 const embedded = computed(() => Boolean(props.text) || Boolean(props.src));
+
+// 页面方式打开时的预览状态：页签复用靠 token 判断是否换成了另一个文件。
+const previewing = ref(false);
+const previewName = ref("");
+let lastToken = -1;
 
 const pathInput = ref("");
 const filePath = ref("");
@@ -139,6 +146,48 @@ function openPath() {
   load(pathInput.value);
 }
 
+// 页面方式打开：从全局预览请求加载文本，本地读路径、远端按 resId 取内容。
+async function loadPreview() {
+  const request = previewRequest();
+  if (request.kind !== "text" || request.token === lastToken) {
+    return;
+  }
+  lastToken = request.token;
+  previewing.value = true;
+  previewName.value = request.name || baseName(request.path);
+  loading.value = true;
+  error.value = "";
+  try {
+    if (request.local && request.path) {
+      const file = await textRead(request.path);
+      filePath.value = file.path;
+      fileName.value = baseName(file.path);
+      fileText.value = file.content;
+      fileSize.value = Number(file.size ?? 0);
+    } else {
+      const value = (await remoteText(String(request.resId))) || "";
+      filePath.value = "";
+      fileName.value = previewName.value;
+      fileText.value = value;
+      fileSize.value = new Blob([value]).size;
+    }
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    loading.value = false;
+  }
+}
+
+watch(
+  () => previewFile.token,
+  () => {
+    if (!props.text && !props.src) {
+      loadPreview();
+    }
+  },
+  { immediate: true },
+);
+
 function reload() {
   load(props.src || filePath.value);
 }
@@ -176,10 +225,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <component :is="embedded ? 'div' : PageShell" :title="embedded ? undefined : $t('tools.textviewer.title')"
-    :description="embedded ? undefined : $t('tools.textviewer.description')" :fill="!embedded"
+  <component :is="embedded ? 'div' : PageShell"
+    :title="embedded ? undefined : previewing ? previewName || $t('menu.filePreview') : $t('tools.textviewer.title')"
+    :description="embedded || previewing ? undefined : $t('tools.textviewer.description')" :fill="!embedded"
     :class="embedded ? 'text-viewer' : 'text-viewer-page'">
-    <div v-if="!embedded" class="path-row">
+    <div v-if="!embedded && !previewing" class="path-row">
       <input v-model="pathInput" class="input path-input" :placeholder="$t('tools.textviewer.pathPlaceholder')"
         @keyup.enter="openPath" />
       <button type="button" class="btn" :disabled="loading" @click="openPath">

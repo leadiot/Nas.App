@@ -1,11 +1,12 @@
 /**
  * 视频播放器
- * 传入 src 时作为通用播放器；未传时退回目录浏览模式（菜单页入口）。
+ * 传入 src 时作为通用播放器；作为页面打开（搜索结果/最近更新）时从全局预览请求取路径。
  */
 <script setup>
 import { computed } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import MediaView from "@/components/MediaView.vue";
+import { previewFile } from "@/views/common/filePreview";
 
 const props = defineProps({
   // 视频地址：本地路径或 http/data/blob/file URL
@@ -19,23 +20,27 @@ const props = defineProps({
   },
 });
 
+// 未传 src（页签页面方式打开）时使用全局预览请求，与移动端查看器数据源一致。
+const pagePreview = computed(() => (previewFile.kind === "video" ? previewFile : null));
+const source = computed(() => props.src || pagePreview.value?.path || "");
+
 const playSrc = computed(() => {
-  if (!props.src) {
+  if (!source.value) {
     return "";
   }
-  if (/^(https?:|data:|blob:|file:)/i.test(props.src)) {
-    return props.src;
+  if (/^(https?:|data:|blob:|file:)/i.test(source.value)) {
+    return source.value;
   }
   try {
-    return convertFileSrc(props.src);
+    return convertFileSrc(source.value);
   } catch {
-    return props.src;
+    return source.value;
   }
 });
 </script>
 
 <template>
-  <MediaView v-if="!src" kind="video" />
+  <MediaView v-if="!source" kind="video" />
 
   <div v-else class="video-player">
     <video class="video-stage" :src="playSrc" controls autoplay />

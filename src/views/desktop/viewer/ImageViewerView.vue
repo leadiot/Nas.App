@@ -1,12 +1,13 @@
 /**
  * 图片播放器
  * 作为通用组件使用时传入 images / defaultIndex；
- * 未传图片列表时退回目录浏览模式（菜单页入口）。
+ * 作为页面打开（搜索结果/最近更新）时从全局预览请求取图片与当前索引。
  */
 <script setup>
 import { computed, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import MediaView from "@/components/MediaView.vue";
+import { previewFile } from "@/views/common/filePreview";
 
 const props = defineProps({
   // 图片列表：字符串路径/URL，或 { path | url | src, name }
@@ -27,7 +28,19 @@ const EXTERNAL = /^(https?:|data:|blob:|file:)/i;
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 8;
 
-const hasImages = computed(() => props.images.length > 0);
+// 未传 images（页签页面方式打开）时使用全局预览请求：同层列表为空则退化为单张打开项。
+const pageImages = computed(() => {
+  if (previewFile.kind !== "image") {
+    return [];
+  }
+  if (previewFile.entries.length) {
+    return previewFile.entries.map((item) => ({ path: item.path, name: item.name }));
+  }
+  return previewFile.path ? [{ path: previewFile.path, name: previewFile.name }] : [];
+});
+
+const sourceImages = computed(() => (props.images.length ? props.images : pageImages.value));
+const activeIndex = computed(() => (props.images.length ? props.defaultIndex : previewFile.index));
 
 function baseName(path) {
   return String(path).split(/[\\/]/).pop() || String(path);
@@ -58,7 +71,8 @@ function toItem(raw) {
   return { name: raw?.name || baseName(path), src };
 }
 
-const list = computed(() => props.images.map(toItem));
+const list = computed(() => sourceImages.value.map(toItem));
+const hasImages = computed(() => list.value.length > 0);
 
 function clamp(value) {
   if (list.value.length === 0) {
@@ -70,11 +84,21 @@ function clamp(value) {
 const index = ref(0);
 
 watch(
-  () => [props.defaultIndex, list.value.length],
+  () => [activeIndex.value, list.value.length],
   () => {
-    index.value = clamp(props.defaultIndex);
+    index.value = clamp(activeIndex.value);
   },
   { immediate: true },
+);
+
+// 页签复用：再次打开另一张图片时 token 变化，跟随最新请求的索引。
+watch(
+  () => previewFile.token,
+  () => {
+    if (!props.images.length) {
+      index.value = clamp(previewFile.index);
+    }
+  },
 );
 
 const current = computed(() => list.value[index.value] ?? null);

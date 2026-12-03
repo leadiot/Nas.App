@@ -10,6 +10,10 @@ import FoldersView from "@/views/mobile/local/FoldersView.vue";
 import MobileHomeView from "@/views/mobile/home/HomeView.vue";
 import AppNotesView from "@/views/mobile/app/notes/AppNotesView.vue";
 import AppGtdView from "@/views/mobile/app/gtd/AppGtdView.vue";
+import ImageViewer from "@/views/mobile/viewer/ImageViewerView.vue";
+import TextViewer from "@/views/mobile/viewer/TextViewerView.vue";
+import AudioPlayer from "@/views/mobile/viewer/AudioPlayerView.vue";
+import VideoPlayer from "@/views/mobile/viewer/VideoPlayerView.vue";
 import DocText from "@/views/mobile/doc/text/DocTextView.vue";
 import DocImage from "@/views/mobile/doc/image/DocImageView.vue";
 import DocAudio from "@/views/mobile/doc/audio/DocAudioView.vue";
@@ -17,7 +21,7 @@ import DocVideo from "@/views/mobile/doc/video/DocVideoView.vue";
 import DocOffice from "@/views/mobile/doc/office/DocOfficeView.vue";
 import DocArchive from "@/views/mobile/doc/archive/DocArchiveView.vue";
 import { APP_PAGE_KEYS, DOC_PAGE_KEYS, PAGE_KEYS, VIEWER_KEYS } from "@/pageKeys";
-import { findMenu } from "@/menu";
+import { findMenu } from "@/desktopNav";
 
 // 六类文档页与 app 包页面统一取自 pageKeys，避免多个文件各写一遍。
 const DOC_KEYS = DOC_PAGE_KEYS;
@@ -35,9 +39,9 @@ const APP_KEYS = APP_PAGE_KEYS;
  * 返回依次回到分类列表与首页（对齐原生每个 DocXxxActivity 作为独立页面）。
  *
  * 分区与桌面菜单分组不同（“工具 / 系统”在移动端合并为“我的”），因此单独声明，
- * 页面键复用 menu.js，组件与部分标题替换为移动端独立实现（远端空间页、
+ * 页面键复用 desktopNav.js，组件与部分标题替换为移动端独立实现（远端空间页、
  * 同步文件、日志视图各有专属移动版；sync 在桌面是「同步任务」，在移动端
- * 是「同步文件」——浏览同步目录的本地文件）。menu.js 会经菜单页间接反向引用本模块
+ * 是「同步文件」——浏览同步目录的本地文件）。desktopNav.js 会经菜单页间接反向引用本模块
  * （menu → 页面 → navigate → mobileNav），所以分区必须惰性构建，
  * 不能在模块顶层读取菜单。
  */
@@ -81,7 +85,7 @@ const SECTION_DEFS = [
   },
 ];
 
-// 部分页面桌面与移动端实现不同：键取自 menu.js，组件换成移动端页面
+// 部分页面桌面与移动端实现不同：键取自 desktopNav.js，组件换成移动端页面
 const MOBILE_COMPONENTS = {
   [PAGE_KEYS.bind]: MobileBindView,
   [PAGE_KEYS.home]: MobileHomeView,
@@ -94,7 +98,12 @@ const MOBILE_COMPONENTS = {
   [PAGE_KEYS.trash]: TrashView,
   [PAGE_KEYS.sync]: SyncView,
   [PAGE_KEYS.logs]: LogsView,
-  // 文档库六类：menu.js 默认注册桌面端 view，移动端覆盖为移动端组件
+  // 四类查看器：desktopNav.js 默认注册桌面查看器，移动端覆盖为移动端沉浸式查看器
+  [PAGE_KEYS.imageViewer]: ImageViewer,
+  [PAGE_KEYS.textViewer]: TextViewer,
+  [PAGE_KEYS.audioPlayer]: AudioPlayer,
+  [PAGE_KEYS.videoPlayer]: VideoPlayer,
+  // 文档库六类：desktopNav.js 默认注册桌面端 view，移动端覆盖为移动端组件
   [PAGE_KEYS.docText]: DocText,
   [PAGE_KEYS.docImage]: DocImage,
   [PAGE_KEYS.docAudio]: DocAudio,

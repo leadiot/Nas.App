@@ -8,7 +8,7 @@ import DataTable from "@/components/DataTable.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import PageShell from "@/components/PageShell.vue";
 import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
-import ImagePlayerView from "@/views/desktop/viewer/ImagePlayerView.vue";
+import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
 import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
 import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <ImagePlayerView v-if="viewer.kind === 'image'" class="viewer-player" :images="viewerImages"
+        <ImageViewerView v-if="viewer.kind === 'image'" class="viewer-player" :images="viewerImages"
           :default-index="viewer.index" />
         <div v-else-if="viewer.kind === 'text'" class="viewer-player text-stage">
           <p v-if="textLoading" class="viewer-loading">{{ $t("common.loading") }}</p>

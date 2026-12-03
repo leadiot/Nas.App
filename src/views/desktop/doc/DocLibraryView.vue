@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import PageShell from "@/components/PageShell.vue";
 import DataTable from "@/components/DataTable.vue";
 import AppIcon from "@/components/AppIcon.vue";
-import ImagePlayerView from "@/views/desktop/viewer/ImagePlayerView.vue";
+import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
 import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
 import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
 import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
@@ -21,7 +21,7 @@ const props = defineProps({
 });
 
 // 六类文档页共用本视图，页头标题用 doc.*Title（传达"同一类型文档集合"概念），
-// 与 menu.js 的 titleKey 保持一致；移动端顶栏由 mobileNav 覆盖为简短 doc.*。
+// 与 desktopNav.js 的 titleKey 保持一致；移动端顶栏由 mobileNav 覆盖为简短 doc.*。
 const TITLE_KEYS = {
   [FILE_KIND.TEXT]: "doc.textTitle",
   [FILE_KIND.IMAGE]: "doc.imageTitle",
@@ -228,7 +228,7 @@ watch(key, () => {
           <span v-else class="viewer-title"></span>
           <button type="button" class="btn" @click="onPlayerClose">{{ t("common.close") }}</button>
         </div>
-        <ImagePlayerView
+        <ImageViewerView
           v-if="viewerState.kind === 'image'"
           class="viewer-player"
           :images="viewerImages"

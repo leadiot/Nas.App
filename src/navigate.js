@@ -1,4 +1,4 @@
-import { findMenu } from "@/menu";
+import { findMenu } from "@/desktopNav";
 import { openMobilePage } from "@/mobileNav";
 import { isMobile } from "@/platform";
 import { openTab } from "@/tabs";

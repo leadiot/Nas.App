@@ -2,7 +2,7 @@
 import { onMounted, ref } from "vue";
 import { getAppInfo } from "@/api";
 import { t } from "@/i18n";
-import { menuGroups, defaultMenu } from "@/menu";
+import { menuGroups, defaultMenu } from "@/desktopNav";
 import { logout, session } from "@/session";
 import { activeTab, activateTab, closeTab, openTab, tabStore } from "@/tabs";
 import { checkForUpdate, installUpdate } from "@/update";
