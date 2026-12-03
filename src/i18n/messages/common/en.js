@@ -70,6 +70,13 @@ export default {
   "doc.video": "Video",
   "doc.office": "Office",
   "doc.archive": "Archive",
+  // Document library page titles: the list is flat within one document type
+  "doc.textTitle": "Text Documents",
+  "doc.imageTitle": "Image Documents",
+  "doc.audioTitle": "Audio Documents",
+  "doc.videoTitle": "Video Documents",
+  "doc.officeTitle": "Office Documents",
+  "doc.archiveTitle": "Archive Documents",
   "doc.unsupported": "Unsupported document type!",
   "doc.openFailed": "Failed to open the document",
   "common.clear": "Clear",

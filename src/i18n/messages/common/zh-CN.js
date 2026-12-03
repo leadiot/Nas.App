@@ -70,6 +70,13 @@ export default {
   "doc.video": "视频",
   "doc.office": "办公",
   "doc.archive": "归档",
+  // 文档库页面标题：列表仅为同一类型文档，标题传达集合概念（移动端顶栏仍用简短 doc.*）
+  "doc.textTitle": "文本文档",
+  "doc.imageTitle": "图片文档",
+  "doc.audioTitle": "音频文档",
+  "doc.videoTitle": "视频文档",
+  "doc.officeTitle": "办公文档",
+  "doc.archiveTitle": "归档文档",
   "doc.unsupported": "不支持的文档类型！",
   "doc.openFailed": "打开文件失败",
   "common.clear": "清除",

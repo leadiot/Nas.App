@@ -46,7 +46,7 @@ function openSearch() {
   goTo(PAGE_KEYS.search);
 }
 
-// 与移动端共用同一张快捷入口路由表，避免桌面再造一套平行分发
+// 桌面端入口均带 page，直接 goTo；无 page 时给出不支持提示（预留兜底）
 function openQuick(entry) {
   if (entry.page) {
     goTo(entry.page);

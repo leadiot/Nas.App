@@ -70,6 +70,13 @@ export default {
   "doc.video": "影片",
   "doc.office": "辦公",
   "doc.archive": "歸檔",
+  // 文件庫頁面標題：列表僅為同一類型文件，標題傳達集合概念（行動端頂欄仍用簡短 doc.*）
+  "doc.textTitle": "文字檔案",
+  "doc.imageTitle": "圖片檔案",
+  "doc.audioTitle": "音訊檔案",
+  "doc.videoTitle": "影片檔案",
+  "doc.officeTitle": "辦公檔案",
+  "doc.archiveTitle": "歸檔檔案",
   "doc.unsupported": "不支援的文件類型！",
   "doc.openFailed": "開啟文件失敗",
   "common.clear": "清除",

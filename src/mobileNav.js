@@ -10,6 +10,12 @@ import FoldersView from "@/views/mobile/local/FoldersView.vue";
 import MobileHomeView from "@/views/mobile/home/HomeView.vue";
 import AppNotesView from "@/views/mobile/app/notes/AppNotesView.vue";
 import AppGtdView from "@/views/mobile/app/gtd/AppGtdView.vue";
+import DocText from "@/views/mobile/doc/text/DocTextView.vue";
+import DocImage from "@/views/mobile/doc/image/DocImageView.vue";
+import DocAudio from "@/views/mobile/doc/audio/DocAudioView.vue";
+import DocVideo from "@/views/mobile/doc/video/DocVideoView.vue";
+import DocOffice from "@/views/mobile/doc/office/DocOfficeView.vue";
+import DocArchive from "@/views/mobile/doc/archive/DocArchiveView.vue";
 import { APP_PAGE_KEYS, DOC_PAGE_KEYS, PAGE_KEYS, VIEWER_KEYS } from "@/pageKeys";
 import { findMenu } from "@/menu";
 
@@ -88,6 +94,13 @@ const MOBILE_COMPONENTS = {
   [PAGE_KEYS.trash]: TrashView,
   [PAGE_KEYS.sync]: SyncView,
   [PAGE_KEYS.logs]: LogsView,
+  // 文档库六类：menu.js 默认注册桌面端 view，移动端覆盖为移动端组件
+  [PAGE_KEYS.docText]: DocText,
+  [PAGE_KEYS.docImage]: DocImage,
+  [PAGE_KEYS.docAudio]: DocAudio,
+  [PAGE_KEYS.docVideo]: DocVideo,
+  [PAGE_KEYS.docOffice]: DocOffice,
+  [PAGE_KEYS.docArchive]: DocArchive,
 };
 
 // 桌面 menu.sync 是「同步任务」列表，移动端改为浏览目录文件，标题单独覆盖。
@@ -96,6 +109,13 @@ const MOBILE_TITLES = {
   [PAGE_KEYS.bind]: "bind.title",
   [PAGE_KEYS.sync]: "menu.syncFiles",
   [PAGE_KEYS.notes]: "app.notes.title",
+  // 文档库移动端顶栏沿用简短 doc.*，桌面端页面标题用 doc.*Title 传达集合概念
+  [PAGE_KEYS.docText]: "doc.text",
+  [PAGE_KEYS.docImage]: "doc.image",
+  [PAGE_KEYS.docAudio]: "doc.audio",
+  [PAGE_KEYS.docVideo]: "doc.video",
+  [PAGE_KEYS.docOffice]: "doc.office",
+  [PAGE_KEYS.docArchive]: "doc.archive",
 };
 
 function resolvePage(key) {
