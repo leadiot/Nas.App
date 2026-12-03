@@ -1,7 +1,7 @@
 <!--
- * 首页（桌面）：对齐移动端首页的信息架构，按桌面宽屏重排为工作台。
- * 搜索入口 + 信息条轮播 + 分组快捷入口 + 最近文件。
- * 数据链路与移动端共用：信息条代理、访问历史、同步日志、本地访问记录。
+ * 首页（桌面）：对齐移动端首页的信息架构——搜索栏 → 信息条轮播 → 快捷入口 → 最近文件。
+ * 数据链路与移动端共用：信息条代理、访问历史、同步日志、本地访问记录、快捷入口路由表。
+ * 宽屏下快捷入口与最近文件左右分栏，窄屏上下堆叠，保持与移动端一致的浏览顺序。
  -->
 <script setup>
 import { computed, onActivated, onMounted, ref } from "vue";
@@ -13,60 +13,20 @@ import AppIcon from "@/components/AppIcon.vue";
 import PageShell from "@/components/PageShell.vue";
 import { accessHistoryList, homeTicker, syncLogList } from "@/api";
 import { usePageToast } from "@/composables/useToast";
-import { FILE_KIND } from "@/enums";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { formatShortTime } from "@/utils/format";
+import { fileIconName } from "@/utils/fileIcon";
 import { openDocSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
-
-// 桌面端只暴露已注册到侧边菜单的页面，避免快捷入口跳到移动端专属页。
-const QUICK_GROUPS = [
-  {
-    titleKey: "menu.group.sync",
-    items: [
-      { icon: "nav-folders", titleKey: "menu.folders", page: PAGE_KEYS.folders },
-      { icon: "refresh", titleKey: "menu.sync", page: PAGE_KEYS.sync },
-      { icon: "list", titleKey: "menu.logs", page: PAGE_KEYS.logs },
-    ],
-  },
-  {
-    titleKey: "menu.group.remote",
-    items: [
-      { icon: "device", titleKey: "menu.devices", page: PAGE_KEYS.devices },
-      { icon: "folder", titleKey: "menu.public", page: PAGE_KEYS.public },
-      { icon: "lock", titleKey: "menu.secret", page: PAGE_KEYS.secret },
-      { icon: "trash", titleKey: "menu.trash", page: PAGE_KEYS.trash },
-    ],
-  },
-  {
-    titleKey: "menu.group.tools",
-    items: [
-      { icon: "app-notes", titleKey: "menu.notes", page: PAGE_KEYS.notes },
-      { icon: "app-gtd", titleKey: "menu.gtd", page: PAGE_KEYS.gtd },
-    ],
-  },
-  {
-    titleKey: "menu.group.system",
-    items: [
-      { icon: "columns", titleKey: "menu.settings", page: PAGE_KEYS.settings },
-      { icon: "globe", titleKey: "menu.about", page: PAGE_KEYS.about },
-    ],
-  },
-];
+import { QUICK_ENTRIES } from "@/views/common/quickEntries";
 
 const DEFAULT_TICKER = [
   { image: tickerXibao, fullImage: true },
   { image: tickerBackup, fullImage: true },
   { image: tickerMedia, fullImage: true },
 ];
-const RECENT_ICONS = {
-  [FILE_KIND.IMAGE]: "image",
-  [FILE_KIND.AUDIO]: "doc-audio",
-  [FILE_KIND.VIDEO]: "doc-video",
-  [FILE_KIND.OFFICE]: "doc-office",
-};
 
 const error = ref("");
 const ticker = ref([]);
@@ -80,13 +40,19 @@ const loading = ref(false);
 const toastMode = usePageToast({ error });
 const cards = computed(() => (ticker.value.length ? ticker.value : DEFAULT_TICKER));
 
+// 首页搜索不限制分类（与移动端一致，原生搜索页默认全部）
 function openSearch() {
   openDocSearch(0);
   goTo(PAGE_KEYS.search);
 }
 
-function recentIcon(row) {
-  return RECENT_ICONS[Number(row.kind)] || "file";
+// 与移动端共用同一张快捷入口路由表，避免桌面再造一套平行分发
+function openQuick(entry) {
+  if (entry.page) {
+    goTo(entry.page);
+    return;
+  }
+  error.value = t("home.quickUnsupported");
 }
 
 function scrollTicker(index) {
@@ -166,7 +132,8 @@ async function loadRecent() {
         displayPath: row.path || row.realPath,
       }));
     } else {
-      const page = await syncLogList({ handle: 4, result: 2, page: 1, limit: 30 });
+      // 与移动端一致：最近更新取同步成功（handle=4, result=2）的最近 10 条
+      const page = await syncLogList({ handle: 4, result: 2, page: 1, limit: 10 });
       recent.value = (page?.items ?? []).map((row) => ({
         resType: 0,
         resId: "",
@@ -209,248 +176,186 @@ onMounted(async () => {
   loadRecent();
 });
 
+// KeepAlive 下每次回到首页刷新最近列表，保证外部打开的文件即时可见
 onActivated(loadRecent);
 </script>
 
 <template>
   <PageShell :title="$t('home.title')" :description="$t('home.description')">
-    <div class="dashboard">
-      <section class="hero">
-        <div class="hero-copy">
-          <p class="hero-eyebrow">{{ $t("home.hero.eyebrow") }}</p>
-          <h2 class="hero-title">{{ $t("home.hero.title") }}</h2>
-          <p class="hero-subtitle">{{ $t("home.hero.subtitle") }}</p>
-          <button type="button" class="hero-search" @click="openSearch">
-            <AppIcon name="search" class="hero-search-icon" />
-            <span class="hero-search-hint">{{ $t("home.searchHint") }}</span>
-            <span class="hero-search-enter">{{ $t("home.search.go") }}</span>
-          </button>
-        </div>
+    <div class="home">
+      <button type="button" class="search-bar" @click="openSearch">
+        <AppIcon name="search" class="search-icon" />
+        <span class="search-hint">{{ $t("home.searchHint") }}</span>
+        <span class="search-enter">{{ $t("home.search.go") }}</span>
+      </button>
 
-        <div class="hero-ticker" :aria-label="$t('home.section.ticker')">
-          <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
-            <div v-for="(card, index) in cards" :key="index" class="ticker-card">
-              <img
-                v-if="card.image"
-                :src="card.image"
-                class="ticker-image"
-                alt=""
-                @error="onTickerImageError(index)"
-              />
-              <div v-if="card.image" class="ticker-shade" />
-              <div class="ticker-content" :class="{ 'on-image': card.image }">
+      <section class="ticker-panel" :aria-label="$t('home.section.ticker')">
+        <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
+          <div v-for="(card, index) in cards" :key="index" class="ticker-card">
+            <img
+              v-if="card.image"
+              :src="card.image"
+              class="ticker-image"
+              alt=""
+              @error="onTickerImageError(index)"
+            />
+            <div v-if="card.image" class="ticker-shade" />
+            <div v-if="!card.fullImage" class="ticker-content" :class="{ 'on-image': card.image }">
+              <span class="ticker-icon-wrap"><AppIcon :name="card.icon || 'file'" /></span>
+              <span class="ticker-copy">
                 <span v-if="card.label" class="ticker-label">{{ card.label }}</span>
                 <span v-if="card.value" class="ticker-value">{{ card.value }}</span>
-                <span v-else class="ticker-value">{{ $t("home.hero.title") }}</span>
-              </div>
+              </span>
             </div>
           </div>
-          <div class="ticker-controls">
+        </div>
+        <div v-if="cards.length > 1" class="ticker-controls">
+          <button
+            type="button"
+            class="ticker-arrow"
+            :aria-label="$t('home.ticker.prev')"
+            @click="scrollTicker(activeDot - 1)"
+          >
+            <AppIcon name="chevron-right" class="arrow-left" />
+          </button>
+          <div class="ticker-dots" aria-hidden="true">
             <button
+              v-for="(_, index) in cards"
+              :key="index"
               type="button"
-              class="ticker-arrow"
-              :aria-label="$t('home.ticker.prev')"
-              @click="scrollTicker(activeDot - 1)"
-            >
-              <AppIcon name="chevron-right" class="arrow-left" />
-            </button>
-            <div class="ticker-dots" aria-hidden="true">
-              <button
-                v-for="(card, index) in cards"
-                :key="index"
-                type="button"
-                class="ticker-dot"
-                :class="{ active: index === activeDot }"
-                :aria-label="$t('home.ticker.go', { index: index + 1 })"
-                @click="scrollTicker(index)"
-              />
-            </div>
-            <button
-              type="button"
-              class="ticker-arrow"
-              :aria-label="$t('home.ticker.next')"
-              @click="scrollTicker(activeDot + 1)"
-            >
-              <AppIcon name="chevron-right" />
-            </button>
+              class="ticker-dot"
+              :class="{ active: index === activeDot }"
+              :aria-label="$t('home.ticker.go', { index: index + 1 })"
+              @click="scrollTicker(index)"
+            />
           </div>
+          <button
+            type="button"
+            class="ticker-arrow"
+            :aria-label="$t('home.ticker.next')"
+            @click="scrollTicker(activeDot + 1)"
+          >
+            <AppIcon name="chevron-right" />
+          </button>
         </div>
       </section>
 
-      <section class="panel quick-panel">
-        <header class="panel-head">
-          <div>
+      <div class="home-grid">
+        <section class="panel quick-panel">
+          <header class="panel-head">
             <h2>{{ $t("home.quick") }}</h2>
-            <p>{{ $t("home.quick.hint") }}</p>
+          </header>
+          <div class="quick-grid">
+            <button
+              v-for="entry in QUICK_ENTRIES"
+              :key="entry.code"
+              type="button"
+              class="quick-entry"
+              @click="openQuick(entry)"
+            >
+              <span class="quick-icon"><AppIcon :name="entry.icon" /></span>
+              <span class="quick-name">{{ $t(entry.titleKey) }}</span>
+            </button>
           </div>
-        </header>
-        <div class="quick-groups">
-          <div v-for="group in QUICK_GROUPS" :key="group.titleKey" class="quick-group">
-            <h3 class="quick-group-title">{{ $t(group.titleKey) }}</h3>
-            <div class="quick-grid">
+        </section>
+
+        <section class="panel recent-panel">
+          <header class="panel-head recent-head">
+            <div>
+              <h2>{{ $t("home.section.recent") }}</h2>
+              <p>{{ $t("home.recent.hint") }}</p>
+            </div>
+            <div class="recent-tabs" role="tablist">
               <button
-                v-for="entry in group.items"
-                :key="entry.page"
                 type="button"
-                class="quick-tile"
-                @click="goTo(entry.page)"
+                role="tab"
+                class="recent-tab"
+                :class="{ active: tab === 'viewed' }"
+                :aria-selected="tab === 'viewed'"
+                @click="switchTab('viewed')"
               >
-                <span class="quick-icon"><AppIcon :name="entry.icon" /></span>
-                <span class="quick-name">{{ $t(entry.titleKey) }}</span>
-                <AppIcon name="chevron-right" class="quick-arrow" />
+                {{ $t("home.tab.viewed") }}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="recent-tab"
+                :class="{ active: tab === 'saved' }"
+                :aria-selected="tab === 'saved'"
+                @click="switchTab('saved')"
+              >
+                {{ $t("home.tab.saved") }}
               </button>
             </div>
+          </header>
+
+          <div v-if="!toastMode && error" class="notice">{{ error }}</div>
+
+          <div v-if="loading" class="recent-placeholder">{{ $t("home.recent.loading") }}</div>
+          <div v-else-if="!recent.length" class="recent-placeholder">
+            <AppIcon name="file" class="placeholder-icon" />
+            <p>{{ $t("home.recent.empty") }}</p>
           </div>
-        </div>
-      </section>
-
-      <section class="panel recent-panel">
-            <header class="panel-head recent-head">
-              <div>
-                <h2>{{ $t("home.section.recent") }}</h2>
-                <p>{{ $t("home.recent.hint") }}</p>
-              </div>
-              <div class="recent-tabs" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  class="recent-tab"
-                  :class="{ active: tab === 'viewed' }"
-                  :aria-selected="tab === 'viewed'"
-                  @click="switchTab('viewed')"
-                >
-                  {{ $t("home.tab.viewed") }}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  class="recent-tab"
-                  :class="{ active: tab === 'saved' }"
-                  :aria-selected="tab === 'saved'"
-                  @click="switchTab('saved')"
-                >
-                  {{ $t("home.tab.saved") }}
-                </button>
-              </div>
-            </header>
-
-            <div v-if="!toastMode && error" class="notice">{{ error }}</div>
-
-            <div v-if="loading" class="recent-placeholder">{{ $t("home.recent.loading") }}</div>
-            <div v-else-if="!recent.length" class="recent-placeholder">
-              <AppIcon name="file" class="placeholder-icon" />
-              <p>{{ $t("home.recent.empty") }}</p>
-            </div>
-            <div v-else class="recent-list">
-              <button
-                v-for="(row, index) in recent"
-                :key="row.id || index"
-                type="button"
-                class="recent-row"
-                @click="openRecent(row)"
-              >
-                <span class="recent-icon"><AppIcon :name="recentIcon(row)" /></span>
-                <span class="recent-copy">
-                  <span class="recent-name">{{ row.name }}</span>
-                  <span class="recent-path">{{ row.displayPath }}</span>
-                </span>
-                <span class="recent-time">{{ formatShortTime(row.time) }}</span>
-                <AppIcon name="chevron-right" class="recent-arrow" />
-              </button>
-            </div>
-      </section>
+          <div v-else class="recent-list">
+            <button
+              v-for="(row, index) in recent"
+              :key="row.id || index"
+              type="button"
+              class="recent-row"
+              @click="openRecent(row)"
+            >
+              <span class="recent-icon"><AppIcon :name="fileIconName(row)" /></span>
+              <span class="recent-copy">
+                <span class="recent-name">{{ row.name }}</span>
+                <span class="recent-path">{{ row.displayPath }}</span>
+              </span>
+              <span class="recent-time">{{ formatShortTime(row.time) }}</span>
+              <AppIcon name="chevron-right" class="recent-arrow" />
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
   </PageShell>
 </template>
 
 <style scoped>
-.dashboard {
+.home {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
-/* 顶部：标题区与轮播并排，宽屏下形成节奏对比 */
-.hero {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.9fr) minmax(320px, 1.1fr);
-  gap: 18px;
-  align-items: stretch;
-}
-
-.hero-copy,
-.hero-ticker,
-.panel {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-  overflow: hidden;
-}
-
-.hero-copy {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-  padding: 28px;
-  background: linear-gradient(135deg, var(--accent-soft), var(--panel) 72%);
-}
-
-.hero-eyebrow {
-  margin: 0;
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.hero-title {
-  margin: 0;
-  font-size: clamp(22px, 2.2vw, 30px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-}
-
-.hero-subtitle {
-  margin: 0 0 8px;
-  max-width: 42ch;
-  color: var(--text-soft);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.hero-search {
+/* 搜索栏：移动端同款胶囊，桌面加高并补「搜索」入口徽标 */
+.search-bar {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  max-width: 420px;
   min-height: 46px;
-  padding: 0 12px;
-  border: 1px solid var(--accent-border);
-  border-radius: calc(var(--radius) - 2px);
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
   background: var(--panel);
   color: var(--text-soft);
   cursor: pointer;
   text-align: left;
-  transition: border-color 150ms ease, transform 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.hero-search:hover {
+.search-bar:hover {
   border-color: var(--accent);
-  transform: translateY(-1px);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.hero-search-icon {
+.search-icon {
   flex: none;
   width: 20px;
   height: 20px;
   color: var(--accent);
 }
 
-.hero-search-hint {
+.search-hint {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -459,29 +364,35 @@ onActivated(loadRecent);
   white-space: nowrap;
 }
 
-.hero-search-enter {
+.search-enter {
   flex: none;
-  padding: 2px 8px;
-  border-radius: 4px;
+  padding: 3px 10px;
+  border-radius: 6px;
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 11px;
+  font-weight: 600;
 }
 
-/* 轮播 */
-.hero-ticker {
+/* 通用面板 */
+.panel,
+.ticker-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+/* 信息条轮播：桌面加高，控制条沿用移动端的 dots 并补左右箭头 */
+.ticker-panel {
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  min-height: 240px;
 }
 
 .ticker-track {
   display: flex;
-  flex: 1;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scroll-behavior: smooth;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
@@ -493,6 +404,7 @@ onActivated(loadRecent);
 .ticker-card {
   position: relative;
   flex: 0 0 100%;
+  height: 200px;
   overflow: hidden;
   background: var(--panel-alt);
   scroll-snap-align: start;
@@ -509,23 +421,51 @@ onActivated(loadRecent);
 .ticker-shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 35%, rgba(10, 16, 28, 0.7));
+  background: linear-gradient(180deg, transparent 30%, rgba(10, 16, 28, 0.55));
 }
 
 .ticker-content {
   position: relative;
   z-index: 1;
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 4px;
+  align-items: center;
+  gap: 14px;
   height: 100%;
-  padding: 20px;
-  color: var(--text);
+  padding: 24px;
 }
 
 .ticker-content.on-image {
+  align-items: flex-end;
   color: #fff;
+}
+
+.ticker-icon-wrap {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ticker-content.on-image .ticker-icon-wrap {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.ticker-icon-wrap svg {
+  width: 30px;
+  height: 30px;
+}
+
+.ticker-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .ticker-label {
@@ -534,9 +474,12 @@ onActivated(loadRecent);
 }
 
 .ticker-value {
-  font-size: 18px;
+  overflow: hidden;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ticker-controls {
@@ -552,8 +495,8 @@ onActivated(loadRecent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--border);
   border-radius: 50%;
   background: var(--panel);
@@ -598,12 +541,20 @@ onActivated(loadRecent);
   transform: scale(1.25);
 }
 
+/* 快捷入口 + 最近文件：宽屏左右分栏，窄屏堆叠（与移动端浏览顺序一致） */
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.85fr) minmax(0, 1.15fr);
+  gap: 16px;
+  align-items: start;
+}
+
 .panel-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 18px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -619,96 +570,59 @@ onActivated(loadRecent);
   font-size: 12px;
 }
 
-/* 快捷入口 */
-.quick-groups {
-  display: flex;
-  flex-direction: column;
-}
-
-.quick-group {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  padding: 12px 18px;
-}
-
-.quick-group + .quick-group {
-  border-top: 1px solid var(--border);
-}
-
-.quick-group-title {
-  margin: 0;
-  color: var(--text-soft);
-  font-size: 12px;
-  font-weight: 600;
-}
-
+/* 快捷入口：复用移动端扁平 QUICK_ENTRIES，桌面按容器宽度自适应列数 */
 .quick-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   gap: 8px;
+  padding: 14px;
 }
 
-.quick-tile {
+.quick-entry {
   display: flex;
-  align-items: center;
-  gap: 8px;
   min-width: 0;
-  min-height: 44px;
-  padding: 6px 8px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px;
   border: 1px solid transparent;
-  border-radius: 6px;
-  background: var(--panel-alt);
+  border-radius: 8px;
+  background: transparent;
   color: var(--text);
   cursor: pointer;
-  text-align: left;
-  transition: border-color 150ms ease, transform 150ms ease;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 
-.quick-tile:hover {
+.quick-entry:hover {
+  background: var(--hover);
   border-color: var(--accent-border);
   transform: translateY(-1px);
 }
 
 .quick-icon {
   display: inline-flex;
-  flex: none;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
-  background: var(--accent-soft);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent-soft), var(--accent-border));
   color: var(--accent);
 }
 
 .quick-icon svg {
-  width: 18px;
-  height: 18px;
+  width: 26px;
+  height: 26px;
 }
 
 .quick-name {
-  flex: 1;
-  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   font-size: 12px;
-  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.quick-arrow {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  color: var(--muted);
-  opacity: 0;
-  transition: opacity 150ms ease;
-}
-
-.quick-tile:hover .quick-arrow {
-  opacity: 1;
 }
 
 /* 最近文件 */
@@ -743,7 +657,7 @@ onActivated(loadRecent);
 }
 
 .recent-list {
-  max-height: 420px;
+  max-height: 460px;
   overflow-y: auto;
 }
 
@@ -852,33 +766,17 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-@media (max-width: 960px) {
-  .hero {
+@media (max-width: 1000px) {
+  .home-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .quick-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .quick-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .quick-group {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-search,
+  .search-bar,
   .ticker-arrow,
   .ticker-dot,
-  .quick-tile,
-  .quick-arrow,
+  .quick-entry,
   .recent-tab,
   .recent-row {
     transition: none;

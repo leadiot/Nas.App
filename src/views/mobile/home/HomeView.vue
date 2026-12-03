@@ -16,11 +16,11 @@ import {
   syncLogList,
 } from "@/api";
 import { usePageToast } from "@/composables/useToast";
-import { FILE_KIND } from "@/enums";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { formatShortTime } from "@/utils/format";
+import { fileIconName } from "@/utils/fileIcon";
 import { openDocSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
 import { QUICK_ENTRIES } from "@/views/common/quickEntries";
@@ -30,12 +30,6 @@ const DEFAULT_TICKER = [
   { image: tickerBackup, fullImage: true },
   { image: tickerMedia, fullImage: true },
 ];
-const RECENT_ICONS = {
-  [FILE_KIND.IMAGE]: "image",
-  [FILE_KIND.AUDIO]: "doc-audio",
-  [FILE_KIND.VIDEO]: "doc-video",
-  [FILE_KIND.OFFICE]: "office",
-};
 
 const error = ref("");
 const ticker = ref([]);
@@ -61,10 +55,6 @@ function openQuick(entry) {
     return;
   }
   error.value = t("home.quickUnsupported");
-}
-
-function recentIcon(row) {
-  return RECENT_ICONS[Number(row.kind)] || "file";
 }
 
 function onTickerScroll(event) {
@@ -267,7 +257,7 @@ onActivated(loadRecent);
           class="recent-row"
           @click="openRecent(row)"
         >
-          <span class="recent-icon"><AppIcon :name="recentIcon(row)" /></span>
+          <span class="recent-icon"><AppIcon :name="fileIconName(row)" /></span>
           <span class="recent-copy">
             <span class="recent-name">{{ row.name }}</span>
             <span class="recent-time">{{ formatShortTime(row.time) }}</span>
