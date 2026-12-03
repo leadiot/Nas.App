@@ -116,7 +116,7 @@ src/                    Vue 3 frontend
   views/common/         shared preview state, app detail, quick entries
   components/           PageShell, DataTable, ColumnSettings, MediaView, ToastHost
   composables/          useTable, useRemoteExplorer, useColumnSettings, useTableExport, useToast
-  layouts/              MainLayout (desktop), MobileLayout (mobile)
+  layouts/              DesktopLayout (desktop), MobileLayout (mobile)
   i18n/messages/        flat zh-CN / zh-TW / en keys grouped by namespace
   desktopNav.js         desktop menu and mobile-only page registry
   pageKeys.js           single source of truth for all page keys

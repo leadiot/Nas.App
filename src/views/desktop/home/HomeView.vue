@@ -1,5 +1,5 @@
 <!--
- * 首页（桌面）：对齐移动端首页的信息架构——搜索栏 → 信息条轮播 → 快捷入口 → 最近文件。
+ * 首页（桌面）：对齐移动端首页的信息架构——信息条轮播 → 快捷入口 → 最近文件。
  * 数据链路与移动端共用：信息条代理、访问历史、同步日志、本地访问记录、快捷入口路由表。
  * 宽屏下快捷入口与最近文件左右分栏，窄屏上下堆叠，保持与移动端一致的浏览顺序。
  -->
@@ -10,7 +10,6 @@ import tickerBackup from "@/assets/home/img_ticker_backup.jpg";
 import tickerMedia from "@/assets/home/img_ticker_media.jpg";
 import tickerXibao from "@/assets/home/img_ticker_xibao.jpg";
 import AppIcon from "@/components/AppIcon.vue";
-import PageShell from "@/components/PageShell.vue";
 import { accessHistoryList, homeTicker, syncLogList } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -173,9 +172,8 @@ onActivated(loadRecent);
 </script>
 
 <template>
-  <PageShell :title="$t('home.title')" :description="$t('home.description')">
-    <div class="home">
-      <section class="ticker-panel" :aria-label="$t('home.section.ticker')">
+  <div class="home">
+    <section class="ticker-panel" :aria-label="$t('home.section.ticker')">
         <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
           <div v-for="(card, index) in cards" :key="index" class="ticker-card">
             <img
@@ -301,8 +299,7 @@ onActivated(loadRecent);
           </div>
         </section>
       </div>
-    </div>
-  </PageShell>
+  </div>
 </template>
 
 <style scoped>

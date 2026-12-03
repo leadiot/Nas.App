@@ -101,6 +101,7 @@ export default {
   "layout.closeTab": "Close",
   "layout.db": "Local database: {path}",
   "layout.service": "Service: {host}",
+  "layout.ready": "System ready!",
   "layout.tauriNotConnected": "Tauri not connected",
 
   "boot.loading": "Initializing...",

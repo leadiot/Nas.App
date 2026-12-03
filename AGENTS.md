@@ -36,7 +36,7 @@ src/
   navigate.js           goTo：桌面开页签，移动端转 openMobilePage
   mobileNav.js          移动端分区、二级页返回栈与动态标题
   tabs.js / session.js  标签页与登录会话状态
-  layouts/              MainLayout（顶栏 + 侧边菜单 + 标签页）、MobileLayout
+  layouts/              DesktopLayout（顶栏 + 侧边菜单 + 标签页）、MobileLayout
   components/           PageShell / DataTable / ColumnSettings / MediaView / ToastHost
   composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast
   views/

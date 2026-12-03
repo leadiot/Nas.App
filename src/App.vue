@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import MainLayout from "@/layouts/MainLayout.vue";
+import DesktopLayout from "@/layouts/DesktopLayout.vue";
 import MobileLayout from "@/layouts/MobileLayout.vue";
 import BindView from "@/views/desktop/login/BindView.vue";
 import MobileBindView from "@/views/mobile/login/BindView.vue";
@@ -127,7 +127,7 @@ onUnmounted(() => {
 
     <MobileLayout v-else-if="mobile" />
 
-    <MainLayout v-else />
+    <DesktopLayout v-else />
   </template>
 </template>
 

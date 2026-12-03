@@ -101,6 +101,7 @@ export default {
   "layout.closeTab": "关闭",
   "layout.db": "本地数据库：{path}",
   "layout.service": "服务：{host}",
+  "layout.ready": "系统准备就绪！",
   "layout.tauriNotConnected": "Tauri 未连接",
 
   "boot.loading": "正在初始化...",

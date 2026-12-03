@@ -101,6 +101,7 @@ export default {
   "layout.closeTab": "關閉",
   "layout.db": "本機資料庫：{path}",
   "layout.service": "服務：{host}",
+  "layout.ready": "系統準備就緒！",
   "layout.tauriNotConnected": "Tauri 未連線",
 
   "boot.loading": "正在初始化...",

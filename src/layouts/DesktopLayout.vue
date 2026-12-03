@@ -1,17 +1,30 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getAppInfo } from "@/api";
 import { t } from "@/i18n";
 import { menuGroups, defaultMenu } from "@/desktopNav";
 import { logout, session } from "@/session";
 import { activeTab, activateTab, closeTab, openTab, tabStore } from "@/tabs";
 import { checkForUpdate, installUpdate } from "@/update";
+import { statusBar } from "@/statusBar";
 import { openSearch } from "@/views/common/docSearch";
 
 const info = ref(null);
 const offline = ref(false);
 const searchText = ref("");
 const searchInput = ref(null);
+
+// 状态栏信息区：业务组件通过 setStatusMessage 写入，为空时展示默认文案
+const statusMessage = computed(() => statusBar.message || t("layout.ready"));
+
+// 状态栏时钟：每秒刷新一次当前时间
+const now = ref(new Date());
+const clockText = computed(() => {
+  const d = now.value;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+});
+let clockTimer = null;
 
 if (tabStore.tabs.length === 0) {
   openTab(defaultMenu);
@@ -39,6 +52,9 @@ function onShortcut(event) {
 
 onMounted(async () => {
   window.addEventListener("keydown", onShortcut);
+  clockTimer = window.setInterval(() => {
+    now.value = new Date();
+  }, 1000);
 
   try {
     info.value = await getAppInfo();
@@ -51,6 +67,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onShortcut);
+  window.clearInterval(clockTimer);
 });
 
 // 启动后静默检查更新，发现新版本时由用户确认后再下载安装。
@@ -88,7 +105,7 @@ async function handleLogout() {
   <div class="shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">N</span>
+        <img class="brand-mark" src="/logo.png" alt="" />
         <span class="brand-name">Nas.Net</span>
       </div>
 
@@ -170,16 +187,14 @@ async function handleLogout() {
     </div>
 
     <footer class="statusbar">
-      <span class="status-item">
-        {{ $t("layout.db", { path: info ? info.dbPath : "—" }) }}
-      </span>
+      <span class="status-item status-message" :title="statusMessage">{{ statusMessage }}</span>
+      <!-- 服务地址展示暂隐藏，待确认使用方式后再启用
       <span v-if="session.info" class="status-item">
         {{ $t("layout.service", { host: session.info.host }) }}
       </span>
+      -->
       <span class="status-spacer" />
-      <span class="status-item">
-        {{ info ? `Tauri ${info.tauriVersion}` : $t("layout.tauriNotConnected") }}
-      </span>
+      <span class="status-item status-clock">{{ clockText }}</span>
     </footer>
   </div>
 </template>
@@ -197,28 +212,31 @@ async function handleLogout() {
   align-items: center;
   justify-content: space-between;
   height: 48px;
-  padding: 0 16px;
+  padding: 0 16px 0 0;
   border-bottom: 1px solid rgba(0, 0, 0, 0.14);
   background: var(--brand);
   flex: none;
 }
 
+/* 品牌区宽度与侧边栏一致（200px），使右侧搜索区与内容区左缘对齐 */
 .brand {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
+  width: 200px;
+  padding-left: 16px;
 }
 
 .brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
+  flex: none;
   width: 26px;
   height: 26px;
+  padding: 2px;
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
-  font-weight: 700;
+  object-fit: contain;
 }
 
 .brand-name {
@@ -231,7 +249,7 @@ async function handleLogout() {
 /* 顶栏全局搜索：品牌色底上使用半透明浅色输入框，保证对比度 */
 .topbar-search {
   display: flex;
-  flex: 0 1 460px;
+  flex: 0 1 360px;
   min-width: 0;
   align-items: center;
   gap: 8px;
@@ -479,5 +497,15 @@ async function handleLogout() {
 
 .status-spacer {
   flex: 1;
+}
+
+/* 信息区可收缩，长消息用省略号截断，完整内容见 title */
+.status-message {
+  min-width: 0;
+}
+
+/* 等宽数字避免每秒刷新时宽度抖动 */
+.status-clock {
+  font-variant-numeric: tabular-nums;
 }
 </style>
