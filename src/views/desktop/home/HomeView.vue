@@ -17,7 +17,6 @@ import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { formatShortTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
-import { openSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
 import { QUICK_ENTRIES } from "@/views/common/quickEntries";
 
@@ -176,12 +175,6 @@ onActivated(loadRecent);
 <template>
   <PageShell :title="$t('home.title')" :description="$t('home.description')">
     <div class="home">
-      <button type="button" class="search-bar" @click="openSearch()">
-        <AppIcon name="search" class="search-icon" />
-        <span class="search-hint">{{ $t("home.searchHint") }}</span>
-        <span class="search-enter">Ctrl K</span>
-      </button>
-
       <section class="ticker-panel" :aria-label="$t('home.section.ticker')">
         <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
           <div v-for="(card, index) in cards" :key="index" class="ticker-card">
@@ -317,54 +310,6 @@ onActivated(loadRecent);
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-/* 搜索栏：移动端同款胶囊，桌面加高并补全局快捷键徽标 */
-.search-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 46px;
-  padding: 0 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--text-soft);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.search-bar:hover {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.search-icon {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  color: var(--accent);
-}
-
-.search-hint {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.search-enter {
-  flex: none;
-  padding: 3px 10px;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 600;
 }
 
 /* 通用面板 */
@@ -766,7 +711,6 @@ button:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .search-bar,
   .ticker-arrow,
   .ticker-dot,
   .quick-entry,
