@@ -61,7 +61,9 @@ export const OPT = {
 
 export const GTD_HANDLE = { TODO: 1, DOING: 2, DONE: 3 };
 
-export const GTD_PRIORITY = { LEVEL_1: 1, LEVEL_2: 2, LEVEL_3: 3, LEVEL_4: 4 };
+export const GTD_CRITICALITY = { LEVEL_1: 1, LEVEL_2: 2, LEVEL_3: 3, LEVEL_4: 4 };
+
+export const GTD_PRIORITY = { LOW: 1, MEDIUM: 2, HIGH: 3 };
 
 export const GTD_REMIND = { CLOSE: 1, OPEN: 2 };
 

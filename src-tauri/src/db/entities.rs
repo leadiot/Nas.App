@@ -493,7 +493,9 @@ pub mod nas_gtd_header {
         pub cat_id: i64,
         pub title: String,
         pub remark: Option<String>,
-        /// 优先级，见 ScmGtdPriorityEnum：1 最紧急，4 最不重要。
+        /// 紧要性：1 紧急且重要，4 不重要不紧急。
+        pub criticality: i32,
+        /// 优先级：1 低 / 2 中 / 3 高。
         pub priority: i32,
         /// 提醒，见 ScmGtdRemindEnum。
         pub remind: i32,

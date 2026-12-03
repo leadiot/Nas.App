@@ -16,7 +16,7 @@ import {
 } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
-import { GTD_HANDLE, GTD_NOTICE, GTD_PRIORITY, GTD_REMIND } from "@/enums";
+import { GTD_HANDLE, GTD_NOTICE, GTD_CRITICALITY, GTD_PRIORITY, GTD_REMIND } from "@/enums";
 import { errorText } from "@/utils/format";
 
 const FILTERS = [
@@ -38,18 +38,30 @@ const HANDLE_NEXT = {
   [GTD_HANDLE.DONE]: GTD_HANDLE.TODO,
 };
 
+const CRITICALITY_KEYS = {
+  [GTD_CRITICALITY.LEVEL_1]: "tools.gtd.criticality.level1",
+  [GTD_CRITICALITY.LEVEL_2]: "tools.gtd.criticality.level2",
+  [GTD_CRITICALITY.LEVEL_3]: "tools.gtd.criticality.level3",
+  [GTD_CRITICALITY.LEVEL_4]: "tools.gtd.criticality.level4",
+};
+
+const CRITICALITY_COLOR = {
+  [GTD_CRITICALITY.LEVEL_1]: "#ef5350",
+  [GTD_CRITICALITY.LEVEL_2]: "#ff8a65",
+  [GTD_CRITICALITY.LEVEL_3]: "#ffd54f",
+  [GTD_CRITICALITY.LEVEL_4]: "#90caf9",
+};
+
 const PRIORITY_KEYS = {
-  [GTD_PRIORITY.LEVEL_1]: "tools.gtd.priority.level1",
-  [GTD_PRIORITY.LEVEL_2]: "tools.gtd.priority.level2",
-  [GTD_PRIORITY.LEVEL_3]: "tools.gtd.priority.level3",
-  [GTD_PRIORITY.LEVEL_4]: "tools.gtd.priority.level4",
+  [GTD_PRIORITY.LOW]: "tools.gtd.priority.low",
+  [GTD_PRIORITY.MEDIUM]: "tools.gtd.priority.medium",
+  [GTD_PRIORITY.HIGH]: "tools.gtd.priority.high",
 };
 
 const PRIORITY_COLOR = {
-  [GTD_PRIORITY.LEVEL_1]: "#ef5350",
-  [GTD_PRIORITY.LEVEL_2]: "#ff8a65",
-  [GTD_PRIORITY.LEVEL_3]: "#ffd54f",
-  [GTD_PRIORITY.LEVEL_4]: "#90caf9",
+  [GTD_PRIORITY.LOW]: "#90a4ae",
+  [GTD_PRIORITY.MEDIUM]: "#42a5f5",
+  [GTD_PRIORITY.HIGH]: "#ef5350",
 };
 
 const REMIND_KEYS = {
@@ -65,6 +77,8 @@ const NOTICE_KEYS = {
 };
 
 const tasks = ref([]);
+const quickTitle = ref("");
+const quickAdding = ref(false);
 const filter = ref(null);
 const loading = ref(false);
 const syncing = ref(false);
@@ -79,7 +93,8 @@ const form = reactive({
   title: "",
   remark: "",
   handle: GTD_HANDLE.TODO,
-  priority: GTD_PRIORITY.LEVEL_3,
+  criticality: GTD_CRITICALITY.LEVEL_3,
+  priority: GTD_PRIORITY.MEDIUM,
   remind: GTD_REMIND.CLOSE,
   notice: GTD_NOTICE.NONE,
   cron: "",
@@ -137,12 +152,16 @@ function statusText(value) {
   return t(HANDLE_KEYS[value] ?? "common.unknown");
 }
 
-function priorityText(value) {
-  return t(PRIORITY_KEYS[value] ?? PRIORITY_KEYS[GTD_PRIORITY.LEVEL_3]);
+function criticalityText(value) {
+  return t(CRITICALITY_KEYS[value] ?? CRITICALITY_KEYS[GTD_CRITICALITY.LEVEL_3]);
 }
 
-function priorityColor(value) {
-  return PRIORITY_COLOR[value] ?? PRIORITY_COLOR[GTD_PRIORITY.LEVEL_3];
+function priorityText(value) {
+  return t(PRIORITY_KEYS[value] ?? PRIORITY_KEYS[GTD_PRIORITY.MEDIUM]);
+}
+
+function criticalityColor(value) {
+  return CRITICALITY_COLOR[value] ?? CRITICALITY_COLOR[GTD_CRITICALITY.LEVEL_3];
 }
 
 async function load(silent = false) {
@@ -191,7 +210,8 @@ function resetForm() {
   form.title = "";
   form.remark = "";
   form.handle = GTD_HANDLE.TODO;
-  form.priority = GTD_PRIORITY.LEVEL_3;
+  form.criticality = GTD_CRITICALITY.LEVEL_3;
+  form.priority = GTD_PRIORITY.MEDIUM;
   form.remind = GTD_REMIND.CLOSE;
   form.notice = GTD_NOTICE.NONE;
   form.cron = "";
@@ -213,7 +233,8 @@ function openEdit(task) {
   form.title = task.title;
   form.remark = task.remark ?? "";
   form.handle = task.handle;
-  form.priority = task.priority;
+  form.criticality = task.criticality;
+  form.priority = Number(task.priority ?? GTD_PRIORITY.MEDIUM);
   form.remind = task.remind;
   form.notice = task.notice;
   form.cron = task.cron ?? "";
@@ -230,6 +251,33 @@ function closeDialog() {
   dialogOpen.value = false;
 }
 
+async function quickAdd() {
+  const title = quickTitle.value.trim();
+  if (!title || quickAdding.value) return;
+  quickAdding.value = true;
+  error.value = "";
+  try {
+    await gtdTaskSave({
+      title,
+      remark: "",
+      handle: GTD_HANDLE.TODO,
+      criticality: GTD_CRITICALITY.LEVEL_3,
+      priority: GTD_PRIORITY.MEDIUM,
+      remind: GTD_REMIND.CLOSE,
+      notice: GTD_NOTICE.NONE,
+      cron: "",
+      nextTime: 0,
+    });
+    quickTitle.value = "";
+    notice.value = t("tools.gtd.created");
+    await load(true);
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    quickAdding.value = false;
+  }
+}
+
 async function saveTask() {
   if (!form.title.trim()) {
     formError.value = t("tools.gtd.titleRequired");
@@ -242,6 +290,7 @@ async function saveTask() {
       title: form.title,
       remark: form.remark,
       handle: Number(form.handle),
+      criticality: Number(form.criticality),
       priority: Number(form.priority),
       remind: Number(form.remind),
       notice: Number(form.notice),
@@ -300,7 +349,7 @@ async function addDetail() {
     const saved = await gtdDetailSave({
       headerId: form.id,
       title,
-      priority: Number(form.priority),
+      priority: Number(form.criticality),
       remind: Number(form.remind),
       notice: Number(form.notice),
       handle: GTD_HANDLE.TODO,
@@ -378,6 +427,14 @@ onMounted(() => load());
       <button type="button" class="btn" :disabled="loading" @click="load()">{{ $t("common.refresh") }}</button>
     </template>
 
+    <input
+      v-model="quickTitle"
+      class="input gtd-quick-input"
+      :placeholder="$t('app.gtd.addPlaceholder')"
+      :disabled="quickAdding"
+      @keyup.enter="quickAdd"
+    />
+
     <div class="seg">
       <button v-for="item in FILTERS" :key="String(item.value)" type="button" class="seg-item"
         :class="{ active: filter === item.value }" @click="setFilter(item.value)">
@@ -402,7 +459,10 @@ onMounted(() => load());
           <div class="gtd-main">
             <div class="gtd-head">
               <span class="gtd-title" :class="{ done: task.handle === GTD_HANDLE.DONE }">{{ task.title }}</span>
-              <span class="gtd-priority" :style="{ background: priorityColor(task.priority) }">
+              <span class="gtd-criticality" :style="{ background: criticalityColor(task.criticality) }">
+                {{ criticalityText(task.criticality) }}
+              </span>
+              <span class="gtd-priority" :style="{ background: PRIORITY_COLOR[task.priority] || PRIORITY_COLOR[GTD_PRIORITY.MEDIUM] }">
                 {{ priorityText(task.priority) }}
               </span>
               <span v-if="isOverdue(task)" class="gtd-overdue">{{ $t("tools.gtd.overdue") }}</span>
@@ -452,6 +512,15 @@ onMounted(() => load());
           </div>
 
           <div class="form-row">
+            <label>{{ $t("tools.gtd.criticality") }}</label>
+            <select v-model.number="form.criticality" class="select">
+              <option v-for="(key, value) in CRITICALITY_KEYS" :key="value" :value="Number(value)">
+                {{ $t(key) }}
+              </option>
+            </select>
+          </div>
+
+          <div class="form-row">
             <label>{{ $t("tools.gtd.priority") }}</label>
             <select v-model.number="form.priority" class="select">
               <option v-for="(key, value) in PRIORITY_KEYS" :key="value" :value="Number(value)">
@@ -467,7 +536,7 @@ onMounted(() => load());
 
           <div class="form-row">
             <label>{{ $t("tools.gtd.remind") }}</label>
-            <select v-model.number="form.remind" class="select">
+            <select v-model.number="form.remind" class="select" disabled>
               <option v-for="(key, value) in REMIND_KEYS" :key="value" :value="Number(value)">
                 {{ $t(key) }}
               </option>
@@ -476,48 +545,13 @@ onMounted(() => load());
 
           <div class="form-row">
             <label>{{ $t("tools.gtd.notice") }}</label>
-            <select v-model.number="form.notice" class="select">
+            <select v-model.number="form.notice" class="select" disabled>
               <option v-for="(key, value) in NOTICE_KEYS" :key="value" :value="Number(value)">
                 {{ $t(key) }}
               </option>
             </select>
           </div>
 
-          <div class="form-row">
-            <label>{{ $t("tools.gtd.cron") }}</label>
-            <input v-model="form.cron" class="input" :placeholder="$t('tools.gtd.cronPlaceholder')" />
-          </div>
-        </div>
-
-        <div v-if="editing" class="gtd-details">
-          <div class="gtd-details-head">
-            <label>{{ $t("tools.gtd.details") }}</label>
-            <span class="gtd-details-count">{{ details.length }}</span>
-          </div>
-
-          <p v-if="!toastMode && detailError" class="form-status error">{{ detailError }}</p>
-
-          <div v-if="details.length" class="gtd-detail-list">
-            <div v-for="detail in details" :key="detail.id" class="gtd-detail">
-              <input type="checkbox" :checked="detail.handle === GTD_HANDLE.DONE" @change="toggleDetail(detail)" />
-              <span class="gtd-detail-title" :class="{ done: detail.handle === GTD_HANDLE.DONE }">
-                {{ detail.title }}
-              </span>
-              <button type="button" class="icon-btn" :title="$t('tools.gtd.detailDelete')"
-                @click="removeDetail(detail)">
-                ×
-              </button>
-            </div>
-          </div>
-          <p v-else class="gtd-detail-empty">{{ $t("tools.gtd.detailEmpty") }}</p>
-
-          <div class="gtd-detail-add">
-            <input v-model="detailTitle" class="input" :placeholder="$t('tools.gtd.detailPlaceholder')"
-              @keyup.enter="addDetail" />
-            <button type="button" class="btn" :disabled="!detailTitle.trim()" @click="addDetail">
-              {{ $t("tools.gtd.addDetail") }}
-            </button>
-          </div>
         </div>
 
         <p v-if="!toastMode && formError" class="form-status error">{{ formError }}</p>
@@ -543,6 +577,10 @@ onMounted(() => load());
 </template>
 
 <style scoped>
+.gtd-quick-input {
+  width: 100%;
+}
+
 .gtd-notice {
   padding: 10px 12px;
   border: 1px solid var(--success-border);
@@ -639,6 +677,7 @@ onMounted(() => load());
   text-decoration: line-through;
 }
 
+.gtd-criticality,
 .gtd-priority {
   flex: none;
   padding: 0 6px;

@@ -16,6 +16,7 @@ pub struct GtdHeaderInput {
     pub id: Option<i64>,
     pub title: String,
     pub remark: Option<String>,
+    pub criticality: i32,
     pub priority: i32,
     pub remind: i32,
     pub notice: i32,
@@ -32,8 +33,12 @@ fn optional_text(value: Option<String>, max: usize) -> Option<String> {
         .filter(|text| !text.is_empty())
 }
 
-fn clamp_priority(value: i32) -> i32 {
+fn clamp_criticality(value: i32) -> i32 {
     value.clamp(gtd_priority::LEVEL_1, gtd_priority::LEVEL_4)
+}
+
+fn clamp_priority(value: i32) -> i32 {
+    value.clamp(1, 3)
 }
 
 fn clamp_remind(value: i32) -> i32 {
@@ -44,7 +49,7 @@ fn clamp_notice(value: i32) -> i32 {
     value.clamp(gtd_notice::NONE, gtd_notice::ALERT)
 }
 
-/// 查询待办头档，按状态、优先级、截止时间排列。
+/// 查询待办头档，按状态、紧要性、截止时间排列。
 pub async fn list_gtd_headers(
     conn: &DatabaseConnection,
     handle: Option<i32>,
@@ -61,7 +66,7 @@ pub async fn list_gtd_headers(
 
     query
         .order_by_asc(nas_gtd_header::Column::Handle)
-        .order_by_asc(nas_gtd_header::Column::Priority)
+        .order_by_asc(nas_gtd_header::Column::Criticality)
         .order_by_asc(nas_gtd_header::Column::NextTime)
         .order_by_desc(nas_gtd_header::Column::Id)
         .all(conn)
@@ -88,6 +93,7 @@ pub async fn save_gtd_header(
     let title: String = title.chars().take(256).collect();
     let remark = optional_text(input.remark, 1024);
     let cron = optional_text(input.cron, 128);
+    let criticality = clamp_criticality(input.criticality);
     let priority = clamp_priority(input.priority);
     let remind = clamp_remind(input.remind);
     let notice = clamp_notice(input.notice);
@@ -102,6 +108,7 @@ pub async fn save_gtd_header(
                 id: Set(id),
                 title: Set(title),
                 remark: Set(remark),
+                criticality: Set(criticality),
                 priority: Set(priority),
                 remind: Set(remind),
                 notice: Set(notice),
@@ -130,6 +137,7 @@ pub async fn save_gtd_header(
         cat_id: Set(0),
         title: Set(title),
         remark: Set(remark),
+        criticality: Set(criticality),
         priority: Set(priority),
         remind: Set(remind),
         cron: Set(cron),
@@ -276,6 +284,7 @@ pub struct RemoteGtd {
     pub cat_id: i64,
     pub title: String,
     pub remark: Option<String>,
+    pub criticality: i32,
     pub priority: i32,
     pub remind: i32,
     pub cron: Option<String>,
@@ -301,6 +310,7 @@ pub async fn apply_remote_gtd(
     };
     let remark = optional_text(remote.remark.clone(), 1024);
     let cron = optional_text(remote.cron.clone(), 128);
+    let criticality = clamp_criticality(remote.criticality);
     let priority = clamp_priority(remote.priority);
     let remind = clamp_remind(remote.remind);
     let notice = clamp_notice(remote.notice);
@@ -329,6 +339,7 @@ pub async fn apply_remote_gtd(
             cat_id: Set(remote.cat_id),
             title: Set(title),
             remark: Set(remark),
+            criticality: Set(criticality),
             priority: Set(priority),
             remind: Set(remind),
             cron: Set(cron),
@@ -365,6 +376,7 @@ pub async fn apply_remote_gtd(
     model.cat_id = Set(remote.cat_id);
     model.title = Set(title);
     model.remark = Set(remark);
+    model.criticality = Set(criticality);
     model.priority = Set(priority);
     model.remind = Set(remind);
     model.cron = Set(cron);
@@ -431,7 +443,7 @@ pub async fn save_gtd_detail(
         return Err(DbErr::Custom("子任务内容不能为空".to_string()));
     }
 
-    let priority = clamp_priority(input.priority);
+    let priority = clamp_criticality(input.priority);
     let remind = clamp_remind(input.remind);
     let notice = clamp_notice(input.notice);
     let handle = input.handle.clamp(gtd_handle::TODO, gtd_handle::DONE);
@@ -509,12 +521,13 @@ mod gtd_task_tests {
         write_db_version,
     };
 
-    fn header_input(title: &str, priority: i32, next_time: i64) -> GtdHeaderInput {
+    fn header_input(title: &str, criticality: i32, next_time: i64) -> GtdHeaderInput {
         GtdHeaderInput {
             id: None,
             title: title.to_string(),
             remark: Some("备注".to_string()),
-            priority,
+            criticality,
+            priority: 2,
             remind: gtd_remind::CLOSE,
             notice: gtd_notice::NONE,
             cron: None,
@@ -530,7 +543,8 @@ mod gtd_task_tests {
             cat_id: 0,
             title: title.to_string(),
             remark: Some("远端备注".to_string()),
-            priority: gtd_priority::LEVEL_2,
+            criticality: gtd_priority::LEVEL_2,
+            priority: 2,
             remind: gtd_remind::CLOSE,
             cron: None,
             notice: gtd_notice::NONE,
@@ -606,6 +620,7 @@ mod gtd_task_tests {
                 id: Some(medium.id),
                 title: "  改期任务  ".to_string(),
                 remark: Some("   ".to_string()),
+                criticality: 9,
                 priority: 9,
                 remind: 9,
                 notice: 9,
@@ -620,7 +635,8 @@ mod gtd_task_tests {
         assert_eq!(updated.title, "改期任务");
         assert_eq!(updated.remark, None);
         assert_eq!(updated.cron, None);
-        assert_eq!(updated.priority, gtd_priority::LEVEL_4);
+        assert_eq!(updated.criticality, gtd_priority::LEVEL_4);
+        assert_eq!(updated.priority, 3);
         assert_eq!(updated.remind, gtd_remind::OPEN);
         assert_eq!(updated.notice, gtd_notice::ALERT);
         assert_eq!(updated.handle, gtd_handle::DONE);
@@ -631,7 +647,8 @@ mod gtd_task_tests {
             id: None,
             title: "   ".to_string(),
             remark: None,
-            priority: gtd_priority::LEVEL_1,
+            criticality: gtd_priority::LEVEL_1,
+            priority: 2,
             remind: gtd_remind::CLOSE,
             notice: gtd_notice::NONE,
             cron: None,
@@ -893,7 +910,8 @@ mod gtd_task_tests {
             .expect("migrated");
         assert_eq!(row.title, "旧任务");
         assert_eq!(row.remark.as_deref(), Some("旧备注"));
-        assert_eq!(row.priority, gtd_priority::LEVEL_1);
+        assert_eq!(row.criticality, gtd_priority::LEVEL_1);
+        assert_eq!(row.priority, 2);
         assert_eq!(row.handle, gtd_handle::DONE);
         assert_eq!(row.next_time, 100000);
         assert_eq!(row.remind, gtd_remind::CLOSE);

@@ -26,6 +26,7 @@ pub struct GtdPushDto {
     pub cat_id: i64,
     pub title: String,
     pub remark: Option<String>,
+    pub criticality: i32,
     pub priority: i32,
     pub remind: i32,
     pub cron: Option<String>,
@@ -60,6 +61,8 @@ pub struct SyncGtdDto {
     pub cat_id: i64,
     pub title: String,
     pub remark: Option<String>,
+    #[serde(deserialize_with = "super::de::i64_or_string")]
+    pub criticality: i64,
     #[serde(deserialize_with = "super::de::i64_or_string")]
     pub priority: i64,
     #[serde(deserialize_with = "super::de::i64_or_string")]

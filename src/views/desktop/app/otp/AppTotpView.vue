@@ -139,7 +139,7 @@ onBeforeUnmount(stopTimer);
 </script>
 
 <template>
-  <PageShell fill :title="$t('quick.totp')">
+  <PageShell fill :title="$t('quick.totp')" :description="$t('app.totp.description')">
     <template #actions>
       <button type="button" class="btn" :disabled="syncing" @click="sync">{{ $t("app.totp.sync") }}</button>
     </template>

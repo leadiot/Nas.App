@@ -129,9 +129,9 @@ async fn rebuild_legacy_table(
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 18;
+const DB_VER: i64 = 20;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
-const DB_VER_DATE: &str = "2026-12-02";
+const DB_VER_DATE: &str = "2026-12-04";
 
 pub(super) async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
 where
@@ -449,13 +449,13 @@ where
             exec_sql(
                 conn,
                 "INSERT OR REPLACE INTO nas_gtd_header (
-                    id, cat_id, title, remark, priority, remind, cron, notice, last_time,
+                    id, cat_id, title, remark, criticality, priority, remind, cron, notice, last_time,
                     next_time, handle, source, nas_id, row_delete, modify_time, sync_time,
                     sync_handle, sync_result, sync_message, row_status, create_time, update_time
                 ) SELECT
                     id, 0, title, content,
                     CASE priority WHEN 3 THEN 1 WHEN 2 THEN 2 WHEN 1 THEN 3 ELSE 4 END,
-                    1, NULL, 0,
+                    2, 1, NULL, 0,
                     0,
                     CASE WHEN due_date > 0 AND due_date < 10000000000
                          THEN due_date * 1000 ELSE due_date END,
@@ -534,6 +534,23 @@ where
             let stmt = schema.create_table_from_entity(nas_app_otp::Entity);
             conn.execute(backend.build(&stmt)).await?;
         }
+    }
+
+    if from < 19 && !has_column(conn, "nas_gtd_header", "criticality").await? {
+        // 旧版先补低/中/高优先级；直接创建最新表的迁移无需再补旧字段。
+        add_column(
+            conn,
+            "nas_gtd_header",
+            "priority_level",
+            "integer NOT NULL DEFAULT 2",
+        )
+        .await?;
+    }
+
+    if from < 20 && has_column(conn, "nas_gtd_header", "priority_level").await? {
+        // 字段语义统一：criticality 为四档紧要性，priority 为低/中/高优先级。
+        rename_column(conn, "nas_gtd_header", "priority", "criticality").await?;
+        rename_column(conn, "nas_gtd_header", "priority_level", "priority").await?;
     }
 
     Ok(())

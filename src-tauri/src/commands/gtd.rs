@@ -13,8 +13,12 @@ fn default_gtd_handle() -> i32 {
     1
 }
 
-fn default_gtd_priority() -> i32 {
+fn default_gtd_criticality() -> i32 {
     3
+}
+
+fn default_gtd_priority() -> i32 {
+    2
 }
 
 fn default_gtd_remind() -> i32 {
@@ -29,6 +33,7 @@ pub struct GtdTaskItem {
     pub cat_id: String,
     pub title: String,
     pub remark: Option<String>,
+    pub criticality: i32,
     pub priority: i32,
     pub remind: i32,
     pub cron: Option<String>,
@@ -54,6 +59,7 @@ impl From<crate::db::nas_gtd_header::Model> for GtdTaskItem {
             cat_id: model.cat_id.to_string(),
             title: model.title,
             remark: model.remark,
+            criticality: model.criticality,
             priority: model.priority,
             remind: model.remind,
             cron: model.cron,
@@ -80,6 +86,8 @@ pub struct GtdTaskInput {
     pub title: String,
     #[serde(default)]
     pub remark: Option<String>,
+    #[serde(default = "default_gtd_criticality")]
+    pub criticality: i32,
     #[serde(default = "default_gtd_priority")]
     pub priority: i32,
     #[serde(default = "default_gtd_remind")]
@@ -123,6 +131,7 @@ pub async fn gtd_task_save(
             id,
             title: input.title,
             remark: input.remark,
+            criticality: input.criticality,
             priority: input.priority,
             remind: input.remind,
             notice: input.notice,
@@ -181,6 +190,7 @@ fn remote_gtd(dto: &api::SyncGtdDto) -> crate::db::RemoteGtd {
         cat_id: dto.cat_id,
         title: dto.title.clone(),
         remark: dto.remark.clone(),
+        criticality: dto.criticality as i32,
         priority: dto.priority as i32,
         remind: dto.remind as i32,
         cron: dto.cron.clone(),
@@ -221,6 +231,7 @@ pub async fn gtd_task_sync(state: tauri::State<'_, AppState>) -> AppResult<GtdTa
             cat_id: item.cat_id,
             title: item.title.clone(),
             remark: item.remark.clone(),
+            criticality: item.criticality,
             priority: item.priority,
             remind: item.remind,
             cron: item.cron.clone(),
@@ -355,7 +366,7 @@ pub struct GtdDetailInput {
     pub title: Option<String>,
     #[serde(default)]
     pub remark: Option<String>,
-    #[serde(default = "default_gtd_priority")]
+    #[serde(default = "default_gtd_criticality")]
     pub priority: i32,
     #[serde(default = "default_gtd_remind")]
     pub remind: i32,

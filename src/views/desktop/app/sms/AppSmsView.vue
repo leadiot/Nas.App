@@ -56,7 +56,7 @@ function exportAs(format) { exportFile(format); exportOpen.value = false; }
 </script>
 
 <template>
-  <PageShell fill :title="$t('quick.sms')">
+  <PageShell fill :title="$t('quick.sms')" :description="$t('app.sms.description')">
     <template #actions>
       <button type="button" class="btn" :disabled="busy" @click="sync">{{ $t("app.sync") }}</button>
     </template>

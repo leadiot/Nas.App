@@ -138,7 +138,7 @@ function chooseFile(event) {
 </script>
 
 <template>
-  <PageShell fill :title="$t('quick.contacts')">
+  <PageShell fill :title="$t('quick.contacts')" :description="$t('app.contacts.description')">
     <template #actions>
       <button type="button" class="btn" :disabled="busy" @click="sync">{{ $t("app.sync") }}</button>
     </template>

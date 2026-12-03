@@ -1,7 +1,7 @@
 <!--
  * 待办：布局与风格对齐 Nas.Android activity_app_gtd / activity_app_gtd_edit / item_app_gtd_task。
  * 顶部快速添加卡片 + 药丸筛选 + 卡片列表（勾选 / 标题 / 时间 / 删除），空态按筛选切换文案；
- * 编辑弹窗拆为「标题/优先级/状态」与「备注」两张卡片，优先级显示语义标签。
+ * 编辑弹窗拆为「标题/紧要性/优先级/状态」与「备注」两张卡片，紧要性显示语义标签。
 -->
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
@@ -9,7 +9,7 @@ import AppIcon from "@/components/AppIcon.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { gtdTaskDelete, gtdTaskList, gtdTaskSave, gtdTaskSync, gtdTaskToggle } from "@/api";
 import { usePageToast } from "@/composables/useToast";
-import { GTD_HANDLE, GTD_PRIORITY } from "@/enums";
+import { GTD_HANDLE, GTD_CRITICALITY, GTD_PRIORITY } from "@/enums";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
 import "../app.css";
@@ -28,7 +28,14 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const active = ref(false);
-const form = ref({ id: "", title: "", remark: "", priority: GTD_PRIORITY.LEVEL_1, handle: GTD_HANDLE.TODO });
+const form = ref({
+  id: "",
+  title: "",
+  remark: "",
+  criticality: GTD_CRITICALITY.LEVEL_1,
+  priority: GTD_PRIORITY.MEDIUM,
+  handle: GTD_HANDLE.TODO,
+});
 const toastMode = usePageToast({ error, notice });
 
 const menuItems = computed(() => [
@@ -95,7 +102,8 @@ async function quickAdd() {
     await gtdTaskSave({
       title,
       remark: "",
-      priority: GTD_PRIORITY.LEVEL_4,
+      criticality: GTD_CRITICALITY.LEVEL_4,
+      priority: GTD_PRIORITY.MEDIUM,
       handle: GTD_HANDLE.TODO,
     });
     draft.value = "";
@@ -106,7 +114,14 @@ async function quickAdd() {
 }
 
 function openCreate() {
-  form.value = { id: "", title: draft.value.trim(), remark: "", priority: GTD_PRIORITY.LEVEL_1, handle: GTD_HANDLE.TODO };
+  form.value = {
+    id: "",
+    title: draft.value.trim(),
+    remark: "",
+    criticality: GTD_CRITICALITY.LEVEL_1,
+    priority: GTD_PRIORITY.MEDIUM,
+    handle: GTD_HANDLE.TODO,
+  };
   dialog.value = "edit";
 }
 
@@ -115,7 +130,8 @@ function openEdit(row) {
     id: row.id,
     title: row.title || "",
     remark: row.remark || "",
-    priority: Number(row.priority ?? GTD_PRIORITY.LEVEL_3),
+    criticality: Number(row.criticality ?? GTD_CRITICALITY.LEVEL_3),
+    priority: Number(row.priority ?? GTD_PRIORITY.MEDIUM),
     handle: Number(row.handle ?? GTD_HANDLE.TODO),
   };
   dialog.value = "edit";
@@ -130,6 +146,7 @@ async function save() {
     await gtdTaskSave({
       ...form.value,
       title: form.value.title.trim(),
+      criticality: Number(form.value.criticality),
       priority: Number(form.value.priority),
       handle: Number(form.value.handle),
     });
@@ -290,9 +307,15 @@ onDeactivated(() => {
             <input v-model="form.title" class="ap-input" :placeholder="$t('app.gtd.addPlaceholder')" />
           </label>
           <label class="gtd-field">
+            <span>{{ $t("app.gtd.criticality") }}</span>
+            <select v-model.number="form.criticality" class="ap-select">
+              <option v-for="n in 4" :key="n" :value="n">{{ $t(`app.gtd.criticality.level${n}`) }}</option>
+            </select>
+          </label>
+          <label class="gtd-field">
             <span>{{ $t("app.gtd.priority") }}</span>
             <select v-model.number="form.priority" class="ap-select">
-              <option v-for="n in 4" :key="n" :value="n">{{ $t(`app.gtd.priority.level${n}`) }}</option>
+              <option v-for="n in 3" :key="n" :value="n">{{ $t(`app.gtd.priority.level${n}`) }}</option>
             </select>
           </label>
           <label class="gtd-field">
