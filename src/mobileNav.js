@@ -10,6 +10,9 @@ import FoldersView from "@/views/mobile/local/FoldersView.vue";
 import MobileHomeView from "@/views/mobile/home/HomeView.vue";
 import AppNotesView from "@/views/mobile/app/notes/AppNotesView.vue";
 import AppGtdView from "@/views/mobile/app/gtd/AppGtdView.vue";
+import AppContactsView from "@/views/mobile/app/contacts/AppContactsView.vue";
+import AppSmsView from "@/views/mobile/app/sms/AppSmsView.vue";
+import AppTotpView from "@/views/mobile/app/otp/AppTotpView.vue";
 import ImageViewer from "@/views/mobile/viewer/ImageViewerView.vue";
 import TextViewer from "@/views/mobile/viewer/TextViewerView.vue";
 import AudioPlayer from "@/views/mobile/viewer/AudioPlayerView.vue";
@@ -92,6 +95,9 @@ const MOBILE_COMPONENTS = {
   [PAGE_KEYS.folders]: FoldersView,
   [PAGE_KEYS.notes]: AppNotesView,
   [PAGE_KEYS.gtd]: AppGtdView,
+  [PAGE_KEYS.contacts]: AppContactsView,
+  [PAGE_KEYS.sms]: AppSmsView,
+  [PAGE_KEYS.totp]: AppTotpView,
   [PAGE_KEYS.devices]: DeviceView,
   [PAGE_KEYS.public]: PublicView,
   [PAGE_KEYS.secret]: SecretView,

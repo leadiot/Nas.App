@@ -1,81 +1,25 @@
 <!-- 短信：对应 Nas.Android AppSmsActivity / Info / Edit。 -->
 <script setup>
-import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import { computed, onDeactivated, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import AppBarMenu from "../AppBarMenu.vue";
-import {
-  browserOpen,
-  getSetting,
-  setSetting,
-  smsDelete,
-  smsImport,
-  smsList,
-  smsSave,
-  smsSync,
-  smsSystemExport,
-  smsSystemImport,
-} from "@/api";
-import { usePageToast } from "@/composables/useToast";
+import { browserOpen } from "@/api";
+import { SMS_TYPES as TYPES, smsPayload as payload, smsTypeLabel as typeLabel, useSms } from "@/composables/useSms";
 import { t } from "@/i18n";
 import { errorText, formatShortTime } from "@/utils/format";
-import { downloadText, readJsonFile } from "../shared";
 import "../app.css";
 
-const CACHE_KEY = "app.sms.cache";
-const MIGRATION_KEY = "app.sms.db_migrated";
-const TYPES = [
-  { value: 1, label: "app.sms.incoming" },
-  { value: 2, label: "app.sms.outgoing" },
-  { value: 3, label: "app.sms.draft" },
-  { value: 4, label: "app.sms.outbox" },
-  { value: 5, label: "app.sms.failed" },
-  { value: 6, label: "app.sms.queued" },
-];
-const TEXT_FIELDS = [
-  "address",
-  "body",
-  "person",
-  "threadId",
-  "subject",
-  "serviceCenter",
-  "creator",
-  "replyPathPresent",
-  "source",
-  "resId",
-  "nasId",
-];
-const NUMBER_FIELDS = [
-  "date",
-  "type",
-  "protocol",
-  "read",
-  "status",
-  "seen",
-  "locked",
-  "errorCode",
-  "dateSent",
-  "priority",
-  "deliveryDate",
-  "lockedAs",
-  "syncTime",
-];
-
-const rows = ref([]);
-const selected = ref([]);
+const { rows, selected, busy, error, notice, load, sync, save: saveSms, remove, systemImport, importFile: importSms, systemExport, exportFile: exportSms } = useSms();
 const selectMode = ref(false);
 const detail = ref(null);
 const editor = ref(false);
 const active = ref(false);
-const busy = ref(false);
-const error = ref("");
-const notice = ref("");
 const dialog = ref(null);
 const fileInput = ref(null);
 const form = ref({});
 const original = ref("");
 const deleteTarget = ref(null);
 const typePicking = ref(false);
-usePageToast({ error, notice });
 
 const menuItems = computed(() => {
   if (selectMode.value) {
@@ -100,150 +44,6 @@ function text(value) {
   return value === null || value === undefined ? "" : String(value);
 }
 
-function typeLabel(type) {
-  const found = TYPES.find((item) => item.value === Number(type));
-  return found ? t(found.label) : String(type ?? "");
-}
-
-function payload(row, includeId = true) {
-  const result = { id: includeId ? text(row?.id) : "" };
-  for (const key of TEXT_FIELDS) {
-    result[key] = text(row?.[key]);
-  }
-  for (const key of NUMBER_FIELDS) {
-    result[key] = Number(row?.[key] || 0) || 0;
-  }
-  if (!result.type) {
-    result.type = 2;
-  }
-  if (!result.date) {
-    result.date = Date.now();
-  }
-  return result;
-}
-
-/** 兼容导出的中文类型名与原生 CSV/JSON 文本。 */
-function parseType(value) {
-  if (typeof value === "number") {
-    return value;
-  }
-  const raw = text(value).trim();
-  const numeric = Number(raw);
-  if (raw && Number.isFinite(numeric)) {
-    return numeric;
-  }
-  const found = TYPES.find((item) => t(item.label) === raw);
-  if (found) {
-    return found.value;
-  }
-  const aliases = {
-    收件箱: 1,
-    收件: 1,
-    inbox: 1,
-    已发送: 2,
-    sent: 2,
-    草稿: 3,
-    draft: 3,
-    发件箱: 4,
-    outbox: 4,
-    发送失败: 5,
-    failed: 5,
-    待发送: 6,
-    queued: 6,
-  };
-  return aliases[raw.toLowerCase()] || aliases[raw] || 2;
-}
-
-function parseDate(value) {
-  if (typeof value === "number") {
-    return value;
-  }
-  const raw = text(value).trim();
-  if (!raw) {
-    return Date.now();
-  }
-  if (/^\d+$/.test(raw)) {
-    return Number(raw);
-  }
-  const time = Date.parse(raw.replace(/-/g, "/"));
-  return Number.isFinite(time) ? time : Date.now();
-}
-
-function normalizeImport(item) {
-  const value = payload(item, false);
-  value.type = parseType(item?.typeCode ?? item?.type);
-  value.date = parseDate(item?.date);
-  if (item?.dateSent) {
-    value.dateSent = parseDate(item.dateSent);
-  }
-  if (!value.resId) {
-    value.resId = `import_${value.date}_${Math.abs(hashText(`${value.address}:${value.body}`))}`;
-  }
-  if (!value.source) {
-    value.source = "Nas.Net";
-  }
-  return value;
-}
-
-function hashText(value) {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (Math.imul(hash, 31) + value.charCodeAt(index)) | 0;
-  }
-  return hash;
-}
-
-async function migrateLegacyCache() {
-  if (await getSetting(MIGRATION_KEY)) {
-    return;
-  }
-  const cache = await getSetting(CACHE_KEY);
-  if (cache) {
-    const legacy = JSON.parse(cache);
-    if (Array.isArray(legacy) && legacy.length) {
-      await smsImport(legacy.map(normalizeImport));
-    }
-  }
-  await setSetting(MIGRATION_KEY, "1");
-}
-
-async function load() {
-  try {
-    await migrateLegacyCache();
-  } catch (e) {
-    error.value = errorText(e);
-  }
-  try {
-    rows.value = (await smsList()) ?? [];
-    if (detail.value) {
-      detail.value = rows.value.find((row) => row.id === detail.value.id) || null;
-    }
-  } catch (e) {
-    error.value = errorText(e);
-    rows.value = [];
-  }
-}
-
-async function sync() {
-  if (busy.value) {
-    return;
-  }
-  busy.value = true;
-  try {
-    const result = await smsSync();
-    if (Number(result?.failed || 0) > 0) {
-      error.value = t("app.sms.syncFailed");
-    } else {
-      notice.value = t("app.syncDone");
-    }
-    await load();
-  } catch (e) {
-    error.value = errorText(e);
-  } finally {
-    busy.value = false;
-  }
-}
-
 function blankForm() {
   return payload({ type: 1, date: Date.now(), source: "nas" }, false);
 }
@@ -266,26 +66,10 @@ function openEdit(row) {
 }
 
 async function save() {
-  const address = text(form.value.address).trim();
-  if (!address) {
-    error.value = t("app.sms.addressRequired");
-    return;
-  }
-  const body = text(form.value.body).trim();
-  if (!body) {
-    error.value = t("app.sms.bodyRequired");
-    return;
-  }
-  const editing = Boolean(form.value.id);
-  try {
-    const saved = await smsSave({ ...payload(form.value), address, body });
-    editor.value = false;
-    detail.value = editing ? saved : null;
-    notice.value = t("app.saved");
-    await load();
-  } catch (e) {
-    error.value = errorText(e);
-  }
+  const saved = await saveSms(form.value);
+  if (!saved) return;
+  editor.value = false;
+  detail.value = form.value.id ? saved : null;
 }
 
 function requestCloseEditor() {
@@ -307,18 +91,11 @@ function requestDelete(row) {
 }
 
 async function confirmDelete() {
-  if (!deleteTarget.value) {
-    return;
-  }
-  try {
-    await smsDelete([deleteTarget.value.id]);
-    deleteTarget.value = null;
-    detail.value = null;
-    dialog.value = null;
-    await load();
-  } catch (e) {
-    error.value = errorText(e);
-  }
+  if (!deleteTarget.value) return;
+  await remove([deleteTarget.value.id]);
+  deleteTarget.value = null;
+  detail.value = null;
+  dialog.value = null;
 }
 
 function toggleSelect(row) {
@@ -343,167 +120,29 @@ function exitSelect() {
   selected.value = [];
 }
 
-function selectedRows() {
-  return rows.value.filter((row) => selected.value.includes(row.id));
-}
-
 async function exportSystem() {
-  const chosen = selectedRows();
-  if (!chosen.length) {
-    error.value = t("app.sms.noSelected");
-    return;
-  }
-  if (busy.value) {
-    return;
-  }
-  busy.value = true;
-  try {
-    const count = await smsSystemExport(chosen.map((row) => row.id));
-    notice.value = t("app.sms.exportSystemResult", { count });
-    exitSelect();
-  } catch (e) {
-    error.value = errorText(e);
-  } finally {
-    busy.value = false;
-  }
+  await systemExport();
+  selectMode.value = false;
 }
 
 function requestSystemImport() {
-  if (!busy.value) {
-    dialog.value = "systemImport";
-  }
+  if (!busy.value) dialog.value = "systemImport";
 }
 
 async function confirmSystemImport() {
   dialog.value = null;
-  busy.value = true;
-  try {
-    const count = await smsSystemImport();
-    notice.value = t("app.sms.importResult", { count });
-    await load();
-  } catch (e) {
-    error.value = errorText(e);
-  } finally {
-    busy.value = false;
-  }
+  await systemImport();
 }
 
 async function importFile(event) {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  busy.value = true;
-  try {
-    const items = (await readJsonFile(file)).map(normalizeImport);
-    if (!items.length) {
-      throw new Error(t("app.sms.invalidFile"));
-    }
-    const count = await smsImport(items);
-    notice.value = t("app.sms.importResult", { count });
-    await load();
-  } catch (e) {
-    error.value = errorText(e);
-  } finally {
-    busy.value = false;
-    event.target.value = "";
-  }
-}
-
-function csvCell(value) {
-  return `"${text(value).replace(/"/g, '""')}"`;
-}
-
-function exportJson(chosen) {
-  const items = chosen.map((row) => ({
-    id: Number(row.id),
-    address: text(row.address),
-    body: text(row.body),
-    date: Number(row.date || 0),
-    typeCode: Number(row.type || 0),
-    type: typeLabel(row.type),
-    read: Number(row.read || 0),
-    status: Number(row.status || 0),
-    seen: Number(row.seen || 0),
-    subject: text(row.subject),
-    serviceCenter: text(row.serviceCenter),
-    locked: Number(row.locked || 0),
-    dateSent: Number(row.dateSent || 0),
-    person: text(row.person),
-    threadId: text(row.threadId),
-    protocol: Number(row.protocol || 0),
-    source: text(row.source),
-  }));
-  return `${JSON.stringify(items, null, 2)}\n`;
-}
-
-function exportCsv(chosen) {
-  const head = "ID,地址,内容,日期,类型,已读,状态,已查看,主题,服务中心,锁定,发送日期,创建者,优先级,协议,联系人ID,会话ID";
-  const lines = chosen.map((row) => [
-    row.id,
-    csvCell(row.address),
-    csvCell(row.body),
-    csvCell(formatShortTime(row.date)),
-    csvCell(typeLabel(row.type)),
-    Number(row.read || 0),
-    csvCell(row.status),
-    Number(row.seen || 0),
-    csvCell(row.subject),
-    csvCell(row.serviceCenter),
-    Number(row.locked || 0),
-    row.dateSent ? csvCell(formatShortTime(row.dateSent)) : "",
-    csvCell(row.creator),
-    Number(row.priority || 0),
-    csvCell(row.protocol === 1 ? "MMS" : "SMS"),
-    csvCell(row.person),
-    csvCell(row.threadId),
-  ].join(","));
-  return `${head}\n${lines.join("\n")}\n`;
-}
-
-function exportTxt(chosen) {
-  return chosen
-    .map((row) => {
-      const lines = [
-        `【${typeLabel(row.type)}】`,
-        `ID: ${text(row.id)}`,
-        `地址: ${text(row.address) || "未知"}`,
-        `时间: ${formatShortTime(row.date)}`,
-        `已读: ${Number(row.read || 0) === 1 ? "是" : "否"}`,
-        `已查看: ${Number(row.seen || 0) === 1 ? "是" : "否"}`,
-        `状态: ${text(row.status)}`,
-        `协议: ${Number(row.protocol || 0) === 1 ? "MMS" : "SMS"}`,
-      ];
-      if (text(row.subject)) lines.push(`主题: ${text(row.subject)}`);
-      if (text(row.serviceCenter)) lines.push(`服务中心: ${text(row.serviceCenter)}`);
-      if (text(row.person)) lines.push(`联系人ID: ${text(row.person)}`);
-      if (text(row.threadId)) lines.push(`会话ID: ${text(row.threadId)}`);
-      lines.push("", "内容:", text(row.body), "");
-      return `${lines.join("\n")}\n========================================\n`;
-    })
-    .join("\n");
+  await importSms(event.target.files?.[0]);
+  event.target.value = "";
 }
 
 function exportFile(format) {
-  // 原生：未选中时按全部导出。
-  const chosen = selectMode.value && selected.value.length ? selectedRows() : rows.value;
-  if (!chosen.length) {
-    error.value = t("app.sms.noSelected");
-    return;
-  }
-  const date = new Date();
-  const pad = (value) => String(value).padStart(2, "0");
-  const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
-  if (format === "csv") {
-    downloadText(`sms_${stamp}.csv`, exportCsv(chosen), "text/csv;charset=utf-8");
-  } else if (format === "txt") {
-    downloadText(`sms_${stamp}.txt`, exportTxt(chosen), "text/plain;charset=utf-8");
-  } else {
-    downloadText(`sms_${stamp}.json`, exportJson(chosen), "application/json");
-  }
+  exportSms(format);
   dialog.value = null;
-  notice.value = t("app.sms.exportFileResult", { count: chosen.length });
-  if (selectMode.value) {
-    exitSelect();
-  }
+  if (selectMode.value) selectMode.value = false;
 }
 
 function fieldHref(address) {
