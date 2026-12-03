@@ -16,6 +16,7 @@ import { goBack, setMobileTitle } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { formatShortTime, formatSize, formatTime } from "@/utils/format";
+import { fileIconName } from "@/utils/fileIcon";
 import { mediaKind } from "@/utils/media";
 import { activeFolder } from "@/views/common/folderFiles";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
@@ -376,7 +377,7 @@ onBeforeUnmount(() => {
           @keydown="onRowKeydown($event, entry)"
         >
           <span class="ms-icon" :class="{ file: !entry.isDir }" aria-hidden="true">
-            <AppIcon :name="entry.isDir ? 'folder' : 'file'" />
+            <AppIcon :name="fileIconName(entry)" />
           </span>
 
           <div class="ms-texts">

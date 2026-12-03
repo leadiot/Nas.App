@@ -57,11 +57,12 @@ function iconByName(name) {
 
 /**
  * 取列表行的文件图标名：目录 → folder；优先服务端 kind，缺失按扩展名推断，未知 → file。
- * @param {{type?:number, kind?:number, name?:string}} row
+ * 目录识别兼容两种标记：远端/搜索用 type（=FILE_TYPE.DIR），本地浏览用 isDir（布尔）。
+ * @param {{type?:number, isDir?:boolean, kind?:number, name?:string}} row
  * @returns {string}
  */
 export function fileIconName(row) {
-  if (row?.type === FILE_TYPE.DIR) {
+  if (row?.type === FILE_TYPE.DIR || row?.isDir) {
     return "folder";
   }
   const byKind = KIND_ICON[Number(row?.kind)];

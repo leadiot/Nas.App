@@ -16,6 +16,7 @@ import { usePageToast } from "@/composables/useToast";
 import { FILE_KIND } from "@/enums";
 import { t } from "@/i18n";
 import { formatShortTime } from "@/utils/format";
+import { fileIconName } from "@/utils/fileIcon";
 import { docSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
 
@@ -86,6 +87,7 @@ async function performSearch(value = keyword.value) {
         key: `local-${row.id}`,
         resType: 0,
         resId: "",
+        type: row.fileType,
         kind: row.kind,
         name: row.name,
         path: row.path,
@@ -99,6 +101,7 @@ async function performSearch(value = keyword.value) {
         key: `remote-${row.id}`,
         resType: 1,
         resId: row.id,
+        type: row.type,
         kind: Number(row.kind ?? 0),
         name: row.name,
         path: row.path,
@@ -149,7 +152,7 @@ onActivated(() => {
 <template>
   <div class="search-page">
     <form class="search-form" @submit.prevent="performSearch()">
-      <AppIcon name="file" class="search-icon" />
+      <AppIcon name="search" class="search-icon" />
       <input
         v-model="keyword"
         type="search"
@@ -224,7 +227,7 @@ onActivated(() => {
           class="result-row"
           @click="openResult(row)"
         >
-          <span class="result-icon"><AppIcon name="file" /></span>
+          <span class="result-icon"><AppIcon :name="fileIconName(row)" /></span>
           <span class="result-copy">
             <span class="result-name">{{ row.name }}</span>
             <span class="result-meta">
