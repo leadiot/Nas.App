@@ -148,7 +148,7 @@ function chooseFile(event) {
           {{ $t("app.contacts.add") }}
         </button>
         <ActionMenu :label="$t('app.import')" :items="importItems" :disabled="busy" @select="fileInput?.click()" />
-        <ActionMenu :label="$t('app.export')" :items="exportItems" :disabled="!selected.length || busy" @select="exportFile" />
+        <ActionMenu :label="$t('app.export')" :items="exportItems" :disabled="busy" @select="exportFile" />
         <button type="button" class="btn btn-danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.delete") }}</button>
       </div>
       <div class="toolbar-group">

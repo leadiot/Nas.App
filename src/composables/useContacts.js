@@ -5,6 +5,7 @@ import {
   contactList,
   contactSave,
   contactSync,
+  textWrite,
   contactSystemExport,
   contactSystemImport,
   getSetting,
@@ -13,6 +14,8 @@ import {
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
+import { isMobile } from "@/platform";
+import { save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import { downloadText } from "@/views/mobile/app/shared";
 
 const CACHE_KEY = "app.contacts.cache";
@@ -332,13 +335,31 @@ export function useContacts() {
     } catch (e) { error.value = errorText(e); } finally { busy.value = false; }
   }
 
-  function exportFile() {
-    const items = chosen();
+  async function exportFile() {
+    const items = selected.value.length ? chosen() : rows.value;
     if (!items.length) { error.value = t("app.contacts.noSelected"); return; }
-    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "_").slice(0, 15);
-    downloadText(`contacts_${stamp}.vcf`, `${items.map(contactVCard).join("\r\n")}\r\n`, "text/vcard");
-    notice.value = t("app.contacts.exportFileResult", { count: items.length });
-    selected.value = [];
+    busy.value = true;
+    try {
+      const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "_").slice(0, 15);
+      const name = `contacts_${stamp}.vcf`;
+      const content = `${items.map(contactVCard).join("\r\n")}\r\n`;
+      if (!isMobile()) {
+        const path = await saveFileDialog({
+          defaultPath: name,
+          filters: [{ name: "vCard", extensions: ["vcf"] }],
+        });
+        if (!path) return;
+        await textWrite(path, content);
+      } else {
+        downloadText(name, content, "text/vcard");
+      }
+      notice.value = t("app.contacts.exportFileResult", { count: items.length });
+      selected.value = [];
+    } catch (e) {
+      error.value = errorText(e);
+    } finally {
+      busy.value = false;
+    }
   }
 
   onMounted(load);

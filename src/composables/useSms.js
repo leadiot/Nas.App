@@ -1,8 +1,10 @@
 import { onActivated, onMounted, ref } from "vue";
-import { getSetting, setSetting, smsDelete, smsImport, smsList, smsSave, smsSync, smsSystemExport, smsSystemImport } from "@/api";
+import { getSetting, setSetting, smsDelete, smsImport, smsList, smsSave, smsSync, smsSystemExport, smsSystemImport, textWrite } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText, formatShortTime } from "@/utils/format";
+import { isMobile } from "@/platform";
+import { save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import { downloadText, readJsonFile } from "@/views/mobile/app/shared";
 
 const CACHE_KEY = "app.sms.cache";
@@ -148,15 +150,33 @@ export function useSms() {
     try { const count = await smsSystemExport(items.map((row) => row.id)); notice.value = t("app.sms.exportSystemResult", { count }); selected.value = []; }
     catch (e) { error.value = errorText(e); } finally { busy.value = false; }
   }
-  function exportFile(format) {
+  async function exportFile(format = "json") {
     const items = selected.value.length ? chosen() : rows.value;
     if (!items.length) { error.value = t("app.sms.noSelected"); return; }
-    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "_").slice(0, 15);
-    if (format === "csv") downloadText(`sms_${stamp}.csv`, exportCsv(items), "text/csv;charset=utf-8");
-    else if (format === "txt") downloadText(`sms_${stamp}.txt`, exportTxt(items), "text/plain;charset=utf-8");
-    else downloadText(`sms_${stamp}.json`, exportJson(items), "application/json");
-    notice.value = t("app.sms.exportFileResult", { count: items.length });
-    selected.value = [];
+    busy.value = true;
+    try {
+      const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "_").slice(0, 15);
+      const extension = format === "csv" || format === "txt" ? format : "json";
+      const name = `sms_${stamp}.${extension}`;
+      const content = extension === "csv" ? exportCsv(items) : extension === "txt" ? exportTxt(items) : exportJson(items);
+      if (!isMobile()) {
+        const path = await saveFileDialog({
+          defaultPath: name,
+          filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
+        });
+        if (!path) return;
+        await textWrite(path, content);
+      } else {
+        const type = extension === "csv" ? "text/csv;charset=utf-8" : extension === "txt" ? "text/plain;charset=utf-8" : "application/json";
+        downloadText(name, content, type);
+      }
+      notice.value = t("app.sms.exportFileResult", { count: items.length });
+      selected.value = [];
+    } catch (e) {
+      error.value = errorText(e);
+    } finally {
+      busy.value = false;
+    }
   }
   onMounted(load);
   onActivated(load);

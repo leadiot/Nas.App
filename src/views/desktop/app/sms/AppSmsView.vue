@@ -15,7 +15,6 @@ const page = ref(1);
 const fileInput = ref(null);
 const editorOpen = ref(false);
 const deleteOpen = ref(false);
-const exportOpen = ref(false);
 const form = ref(smsPayload({ type: 1, date: Date.now(), source: "nas" }, false));
 const importItems = [
   { key: "file", label: "app.importFile" },
@@ -52,7 +51,6 @@ function openCreate() { form.value = smsPayload({ type: 1, date: Date.now(), sou
 function openEdit(row) { form.value = smsPayload(row); editorOpen.value = true; }
 async function submit() { if (await save(form.value)) editorOpen.value = false; }
 function chooseFile(event) { importFile(event.target.files?.[0]); event.target.value = ""; }
-function exportAs(format) { exportFile(format); exportOpen.value = false; }
 </script>
 
 <template>
@@ -64,7 +62,7 @@ function exportAs(format) { exportFile(format); exportOpen.value = false; }
       <div class="toolbar-group">
         <button type="button" class="btn primary" :disabled="busy" @click="openCreate">{{ $t("app.sms.add") }}</button>
         <ActionMenu :label="$t('app.import')" :items="importItems" :disabled="busy" @select="fileInput?.click()" />
-        <ActionMenu :label="$t('app.export')" :items="exportItems" :disabled="!rows.length || busy" @select="exportOpen = true" />
+        <ActionMenu :label="$t('app.export')" :items="exportItems" :disabled="!rows.length || busy" @select="exportFile()" />
         <button type="button" class="btn btn-danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.delete") }}</button>
       </div>
       <div class="toolbar-group">
@@ -106,7 +104,6 @@ function exportAs(format) { exportFile(format); exportOpen.value = false; }
       </form>
     </div>
     <div v-if="deleteOpen" class="dialog-mask" @click.self="deleteOpen = false"><div class="dialog"><h3 class="dialog-title">{{ $t("common.delete") }}</h3><p class="dialog-text">{{ $t("app.sms.deleteConfirm") }}</p><div class="dialog-actions"><button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button><button type="button" class="btn btn-danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</button></div></div></div>
-    <div v-if="exportOpen" class="dialog-mask" @click.self="exportOpen = false"><div class="dialog"><h3 class="dialog-title">{{ $t("app.exportFormat") }}</h3><div class="dialog-actions"><button type="button" class="btn" @click="exportAs('json')">JSON</button><button type="button" class="btn" @click="exportAs('csv')">CSV</button><button type="button" class="btn" @click="exportAs('txt')">TXT</button></div></div></div>
   </PageShell>
 </template>
 
