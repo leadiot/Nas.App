@@ -36,7 +36,7 @@ const form = ref({
   priority: GTD_PRIORITY.MEDIUM,
   handle: GTD_HANDLE.TODO,
 });
-const toastMode = usePageToast({ error, notice });
+usePageToast({ error, notice });
 
 const menuItems = computed(() => [
   { key: "sync", label: t("app.gtd.sync") },

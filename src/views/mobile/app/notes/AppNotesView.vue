@@ -59,7 +59,7 @@ function prefixLine(prefix) {
   }
   applyEdit(prefixLines(form.value.content, el.selectionStart, el.selectionEnd, prefix));
 }
-const toastMode = usePageToast({ error, notice });
+usePageToast({ error, notice });
 
 const visible = computed(() => {
   const key = keyword.value.trim().toLowerCase();

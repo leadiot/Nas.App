@@ -36,7 +36,7 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const form = ref({ id: "", namec: "" });
-const toastMode = usePageToast({ error, notice });
+usePageToast({ error, notice });
 
 const current = () => TABS.find((item) => item.kind === tab.value) ?? TABS[0];
 const canManage = computed(() => tab.value === 2);

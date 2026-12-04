@@ -28,7 +28,7 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const form = ref({ id: "", namec: "" });
-const toastMode = usePageToast({ error, notice });
+usePageToast({ error, notice });
 
 async function load(reset = false) {
   if (reset) {

@@ -40,7 +40,7 @@ const recent = ref([]);
 const folders = ref([]);
 const loading = ref(false);
 
-const toastMode = usePageToast({ error });
+usePageToast({ error });
 const cards = computed(() => ticker.value.length ? ticker.value : DEFAULT_TICKER);
 
 // 首页搜索不限制分类（原生搜索页默认全部）

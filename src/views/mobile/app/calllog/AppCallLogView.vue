@@ -18,7 +18,7 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const fileInput = ref(null);
-const toastMode = usePageToast({ error, notice });
+usePageToast({ error, notice });
 
 const menuItems = computed(() => [
   { key: "selectAll", label: t("app.selectAll") },

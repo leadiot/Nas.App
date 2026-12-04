@@ -57,7 +57,7 @@ const {
   },
 });
 
-const toastMode = usePageToast({ error });
+usePageToast({ error });
 const cards = computed(() => (ticker.value.length ? ticker.value : DEFAULT_TICKER));
 
 // 桌面端入口均带 page，直接 goTo；无 page 时给出不支持提示（预留兜底）
@@ -298,8 +298,6 @@ onActivated(loadRecent);
               </button>
             </div>
           </header>
-
-          <div v-if="!toastMode && error" class="notice">{{ error }}</div>
 
           <div v-if="loading" class="recent-placeholder">{{ $t("home.recent.loading") }}</div>
           <div v-else-if="!recent.length" class="recent-placeholder">

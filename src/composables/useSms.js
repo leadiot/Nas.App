@@ -88,7 +88,7 @@ export function useSms() {
   const loading = ref(false);
   const error = ref("");
   const notice = ref("");
-  usePageToast({ error, notice }, { desktop: true });
+  usePageToast({ error, notice });
   async function migrate() {
     if (await getSetting(MIGRATION_KEY)) return;
     const cache = await getSetting(CACHE_KEY);

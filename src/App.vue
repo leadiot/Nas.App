@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import DesktopLayout from "@/layouts/DesktopLayout.vue";
 import MobileLayout from "@/layouts/MobileLayout.vue";
-import BindView from "@/views/desktop/login/BindView.vue";
+import DesktopBindView from "@/views/desktop/login/BindView.vue";
 import MobileBindView from "@/views/mobile/login/BindView.vue";
 import PrivacyConsentDialog from "@/components/PrivacyConsentDialog.vue";
 import ToastHost from "@/components/ToastHost.vue";

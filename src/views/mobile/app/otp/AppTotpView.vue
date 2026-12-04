@@ -27,7 +27,7 @@ const formError = ref({ account: "", secret: "" });
 const syncing = ref(false);
 const active = ref(false);
 const form = ref(blankForm());
-const toastMode = usePageToast({ error, notice });
+usePageToast({ error, notice });
 
 let timer = null;
 let refreshToken = 0;

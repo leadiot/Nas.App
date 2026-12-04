@@ -12,7 +12,7 @@ const SITE_URL = "http://www.c-scm.net";
 const REPO_URL = "https://gitee.com/leadiot/nas.net";
 
 const error = ref("");
-const toastMode = usePageToast({ error });
+usePageToast({ error });
 
 async function open(url) {
   error.value = "";
@@ -48,7 +48,6 @@ async function open(url) {
         </div>
       </dl>
 
-      <p v-if="!toastMode && error" class="notice">{{ error }}</p>
     </div>
   </PageShell>
 </template>

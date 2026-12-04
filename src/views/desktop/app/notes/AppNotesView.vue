@@ -65,7 +65,7 @@ function prefixLine(prefix) {
 }
 const syncing = ref(false);
 const notice = ref("");
-const toastMode = usePageToast({ error, notice });
+usePageToast({ error, notice });
 
 let saveTimer = null;
 let saving = false;
@@ -317,9 +317,6 @@ onBeforeUnmount(() => {
         {{ $t("tools.notes.showArchived") }}
       </label>
     </template>
-
-    <div v-if="!toastMode && error" class="notice">{{ error }}</div>
-    <div v-else-if="!toastMode && notice" class="notice success">{{ notice }}</div>
 
     <div class="note-layout" tabindex="-1" @keydown.ctrl.s.prevent="saveNow" @keydown.ctrl.n.prevent="createNote">
       <aside class="note-list">

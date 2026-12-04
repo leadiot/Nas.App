@@ -24,7 +24,7 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const candidates = ref([]);
-const toastMode = usePageToast({ error, notice });
+usePageToast({ error, notice });
 
 let longPressTimer = null;
 let suppressClick = false;

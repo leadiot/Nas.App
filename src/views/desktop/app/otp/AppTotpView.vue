@@ -30,7 +30,7 @@ const uriText = ref("");
 const form = ref(blankForm());
 let timer = null;
 let legacyTried = false;
-usePageToast({ error, notice }, { desktop: true });
+usePageToast({ error, notice });
 
 const columns = [
   { key: "issuer", label: "app.totp.issuer", width: 170 },

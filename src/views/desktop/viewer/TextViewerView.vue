@@ -50,7 +50,7 @@ const fileText = ref("");
 const fileSize = ref(0);
 const loading = ref(false);
 const error = ref("");
-const toastMode = usePageToast({ error });
+usePageToast({ error });
 const fontSize = ref(13);
 const wrap = ref(true);
 
@@ -244,8 +244,6 @@ watch(
         {{ $t("common.refresh") }}
       </button>
     </div>
-
-    <div v-if="!toastMode && error" class="notice">{{ error }}</div>
 
     <div class="viewer">
       <div class="viewer-bar">

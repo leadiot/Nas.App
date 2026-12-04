@@ -1,6 +1,5 @@
-// 移动端轻提示：统一收集 error / notice，由 ToastHost 展示。
+// 跨端轻提示：统一收集 error / notice，由 ToastHost 展示（桌面端与移动端共用）。
 import { reactive, readonly, watch } from "vue";
-import { isMobile } from "@/platform";
 
 const DURATION = 2800;
 const MAX_ITEMS = 3;
@@ -42,17 +41,11 @@ export function dismissToast(id) {
 }
 
 /**
- * 把页面的 error / notice 引用接到 Toast，默认仅在移动端生效；
- * 桌面页面可通过 desktop: true 显式启用，不影响其他桌面页面的内联提示。
+ * 把页面的 error / notice 引用接到 Toast，桌面端与移动端统一生效。
  * 展示后清空原引用，避免 KeepAlive 页面切回时重复弹出旧消息。
- * 返回是否启用了 Toast，供共享页面决定隐藏内联提示。
+ * 表单字段级校验错误请不要接入，保留在模板内联展示即可。
  */
-export function usePageToast(messages = {}, { desktop = false } = {}) {
-  const mobile = isMobile();
-  if (!mobile && !desktop) {
-    return false;
-  }
-
+export function usePageToast(messages = {}) {
   for (const [type, source] of Object.entries(messages)) {
     if (!source) {
       continue;
@@ -71,6 +64,4 @@ export function usePageToast(messages = {}, { desktop = false } = {}) {
       source.value = "";
     });
   }
-
-  return true;
 }

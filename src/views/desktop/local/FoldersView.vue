@@ -237,9 +237,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice success">{{ notice }}</div>
-
     <DataTable class="table-body" :columns="visibleColumns" :rows="items"
       :selectable="false" :loading="loading" :empty-text="$t('sync.folders.empty')">
       <template #cell-name="{ row }">

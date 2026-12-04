@@ -27,7 +27,7 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const candidates = ref([]);
-const toastMode = usePageToast({ error, notice });
+usePageToast({ error, notice });
 
 async function load(reset = false) {
   if (!appDetail.headerId || loading.value) {

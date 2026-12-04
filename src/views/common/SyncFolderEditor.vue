@@ -669,7 +669,6 @@ function chooseRemotePath() {
       </div>
 
       <div class="dialog-body">
-        <div v-if="!mobile && editorError" class="notice">{{ editorError }}</div>
         <div v-if="running && (mobile || !editorError)" class="notice">
           {{ $t("sync.folders.runningLocked") }}
         </div>
@@ -1040,8 +1039,6 @@ function chooseRemotePath() {
           {{ $t("common.up") }}
         </button>
       </div>
-      <div v-if="!mobile && pickerError" class="notice">{{ pickerError }}</div>
-
       <div class="picker-list">
         <p v-if="pickerLoading" class="picker-empty">{{ $t("common.loading") }}</p>
         <p v-else-if="pickerDirs.length === 0" class="picker-empty">
@@ -1090,8 +1087,6 @@ function chooseRemotePath() {
       </div>
 
       <p class="path" :title="remoteCurrentPath">{{ remoteCurrentPath || "/" }}</p>
-      <div v-if="!mobile && remoteError" class="notice">{{ remoteError }}</div>
-
       <div class="picker-list">
         <p v-if="remoteLoading" class="picker-empty">{{ $t("common.loading") }}</p>
         <p v-else-if="remoteItems.length === 0" class="picker-empty">

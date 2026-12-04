@@ -105,7 +105,7 @@ const details = ref([]);
 const detailTitle = ref("");
 const detailError = ref("");
 
-const toastMode = usePageToast({ error, notice, formError, detailError });
+usePageToast({ error, notice, detailError });
 
 const pendingDelete = ref(null);
 
@@ -442,9 +442,6 @@ onMounted(() => load());
       </button>
     </div>
 
-    <div v-if="!toastMode && error" class="notice">{{ error }}</div>
-    <div v-else-if="!toastMode && notice" class="gtd-notice">{{ notice }}</div>
-
     <div class="gtd-list">
       <p v-if="loading" class="gtd-empty">{{ $t("common.loading") }}</p>
       <p v-else-if="tasks.length === 0" class="gtd-empty">{{ $t("tools.gtd.empty") }}</p>
@@ -554,7 +551,7 @@ onMounted(() => load());
 
         </div>
 
-        <p v-if="!toastMode && formError" class="form-status error">{{ formError }}</p>
+        <p v-if="formError" class="form-status error">{{ formError }}</p>
 
         <div class="dialog-actions">
           <button type="button" class="btn" @click="closeDialog">{{ $t("common.cancel") }}</button>
