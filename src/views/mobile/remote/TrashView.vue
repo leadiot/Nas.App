@@ -211,7 +211,7 @@ async function confirmClear() {
     <div class="mt-actions">
       <button
         type="button"
-        class="btn primary"
+        class="btn btn-primary"
         :disabled="busy || selectedIds.length === 0"
         @click="restore"
       >

@@ -126,7 +126,7 @@ export default {
 
   "app.music.songs": "歌曲",
   "app.music.add": "新增播放清單",
-  "app.music.rename": "重新命名播放清單",
+  "app.music.rename": "播放清單更名",
   "app.music.name": "清單名稱",
   "app.music.empty": "暫無播放清單",
   "app.music.songEmpty": "暫無歌曲",
@@ -140,7 +140,7 @@ export default {
   "app.photo.albums": "相簿",
   "app.photo.images": "照片",
   "app.photo.add": "新增相簿",
-  "app.photo.rename": "重新命名相簿",
+  "app.photo.rename": "相簿更名",
   "app.photo.name": "相簿名稱",
   "app.photo.empty": "暫無相簿",
   "app.photo.imageEmpty": "暫無照片",

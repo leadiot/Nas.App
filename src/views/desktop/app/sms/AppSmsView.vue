@@ -60,7 +60,7 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn primary" :disabled="busy" @click="openCreate">{{ $t("app.sms.add") }}</button>
+        <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">{{ $t("app.sms.add") }}</button>
         <ActionMenu :label="$t('app.import')" :items="importItems" :disabled="busy" @select="fileInput?.click()" />
         <ActionMenu :label="$t('app.export')" :items="exportItems" :disabled="!rows.length || busy" @select="exportFile()" />
         <button type="button" class="btn btn-danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.delete") }}</button>
@@ -100,7 +100,7 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
           <label class="field"><span>{{ $t("app.sms.type") }}</span><select v-model.number="form.type" class="select"><option v-for="item in SMS_TYPES" :key="item.value" :value="item.value">{{ $t(item.label) }}</option></select></label>
           <label class="field"><span>{{ $t("app.sms.body") }}</span><textarea v-model="form.body" class="input message-input" rows="7"></textarea><small>{{ $t("app.sms.charCount", { count: String(form.body || "").length }) }}</small></label>
         </div>
-        <div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn primary">{{ $t("common.save") }}</button></div>
+        <div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn btn-primary">{{ $t("common.save") }}</button></div>
       </form>
     </div>
     <div v-if="deleteOpen" class="dialog-mask" @click.self="deleteOpen = false"><div class="dialog"><h3 class="dialog-title">{{ $t("common.delete") }}</h3><p class="dialog-text">{{ $t("app.sms.deleteConfirm") }}</p><div class="dialog-actions"><button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button><button type="button" class="btn btn-danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</button></div></div></div>

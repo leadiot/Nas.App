@@ -196,7 +196,7 @@ onBeforeUnmount(() => {
   <PageShell fill :title="$t('files.trash.title')" :description="$t('files.trash.description')">
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn primary" :disabled="loading" @click="restore">
+        <button type="button" class="btn btn-primary" :disabled="loading" @click="restore">
           {{ $t("files.trash.restoreSelected") }}
         </button>
         <button type="button" class="btn btn-danger" :disabled="loading" @click="clear">

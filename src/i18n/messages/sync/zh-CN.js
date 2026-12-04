@@ -80,7 +80,7 @@ export default {
   "sync.folders.deletePolicy": "删除策略",
   "sync.folders.deletePolicyHint": "仅上传时无需删除策略",
   "sync.folders.conflictPolicy": "冲突策略",
-  "sync.folders.conflictPolicyHint": "智能判断：本地较旧直接覆盖，时间相同比对摘要，本地较新时重命名保留本地文件",
+  "sync.folders.conflictPolicyHint": "智能判断：本地较旧直接覆盖，时间相同比对摘要，本地较新时更名保留本地文件",
   "sync.conflict.timeFirst": "时间优先",
   "sync.conflict.smart": "智能判断",
   "sync.conflict.localFirst": "本地优先",

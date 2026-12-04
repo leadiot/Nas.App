@@ -299,12 +299,14 @@ button {
   color: var(--accent);
 }
 
+.btn-primary,
 .btn.primary {
   border-color: var(--accent);
   background: var(--accent);
   color: #ffffff;
 }
 
+.btn-primary:hover,
 .btn.primary:hover {
   background: var(--accent-strong);
   color: #ffffff;

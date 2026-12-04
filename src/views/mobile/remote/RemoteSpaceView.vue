@@ -523,7 +523,7 @@ function onRowClick(row) {
         <p class="dialog-text mr-dialog-name">{{ unknownRow.name }}</p>
         <p class="dialog-text">{{ $t("files.remote.unsupported") }}</p>
         <div class="dialog-actions">
-          <button type="button" class="btn primary" @click="unknownRow = null">
+          <button type="button" class="btn btn-primary" @click="unknownRow = null">
             {{ $t("common.confirm") }}
           </button>
         </div>

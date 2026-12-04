@@ -11,7 +11,7 @@ export default {
   "files.remote.opening": "Preparing file...",
   "files.remote.devices": "Device space",
   "files.remote.deleteConfirm": "Delete the {count} selected items? This cannot be undone.",
-  "files.remote.folderCreated": "Folder created",
+  "files.remote.folderCreated": "Directory created",
   "files.remote.renameSuccess": "Renamed successfully",
   "files.remote.deleteSuccess": "Selected items deleted",
   "files.remote.detail": "Details",
@@ -65,7 +65,7 @@ export default {
   "files.trash.columnAuto": "Auto",
   "files.trash.columnReset": "Reset",
 
-  "files.newFolder": "New folder",
+  "files.newFolder": "New directory",
   "files.create": "Create",
   "files.folder": "Folder",
   "files.file": "File",
@@ -74,7 +74,7 @@ export default {
   "files.prevPage": "Previous",
   "files.nextPage": "Next",
   "files.itemCount": "{count} items",
-  "files.folderNamePlaceholder": "Folder name",
+  "files.folderNamePlaceholder": "Directory name",
   "files.newNamePlaceholder": "New name",
 
   "imageViewer.prev": "Previous",

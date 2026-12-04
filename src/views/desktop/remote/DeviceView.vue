@@ -82,13 +82,13 @@ onMounted(async () => {
         <button type="button" class="btn" :disabled="!canGoUp || loading" @click="goUp">
           {{ $t("common.up") }}
         </button>
-        <button type="button" class="btn" :disabled="busy" @click="openCreate">
+        <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">
           {{ $t("files.newFolder") }}
         </button>
         <button type="button" class="btn" :disabled="busy || selectedIds.length !== 1" @click="openRename">
           {{ $t("common.rename") }}
         </button>
-        <button type="button" class="btn" :disabled="busy || selectedIds.length === 0" @click="openDelete">
+        <button type="button" class="btn btn-danger" :disabled="busy || selectedIds.length === 0" @click="openDelete">
           {{ $t("common.delete") }}
         </button>
       </div>

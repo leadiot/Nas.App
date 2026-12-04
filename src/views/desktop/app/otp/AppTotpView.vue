@@ -145,7 +145,7 @@ onBeforeUnmount(stopTimer);
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn primary" @click="openCreate">{{ $t("app.totp.manual") }}</button>
+        <button type="button" class="btn btn-primary" @click="openCreate">{{ $t("app.totp.manual") }}</button>
         <button type="button" class="btn" @click="openUri">{{ $t("app.totp.uri") }}</button>
         <button type="button" class="btn btn-danger" :disabled="!selected.length" @click="deleteOpen = true">{{ $t("common.delete") }}</button>
       </div>
@@ -181,8 +181,8 @@ onBeforeUnmount(stopTimer);
       <label class="field"><span>{{ $t("app.totp.algorithm") }}</span><select v-model.number="form.algorithm" class="select"><option :value="1">SHA1</option><option :value="2">SHA256</option><option :value="3">SHA512</option></select></label>
       <label class="field"><span>{{ $t("app.totp.digits") }}</span><select v-model.number="form.digits" class="select"><option :value="4">4</option><option :value="6">6</option><option :value="8">8</option></select></label>
       <label class="field"><span>{{ $t("app.totp.period") }}</span><input v-model="form.period" class="input" type="number" min="1" max="999" /></label>
-    </div><div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn primary">{{ $t("common.save") }}</button></div></form></div>
-    <div v-if="uriOpen" class="dialog-mask" @click.self="uriOpen = false"><form class="dialog otp-editor" @submit.prevent="addFromUri"><h3 class="dialog-title">{{ $t("app.totp.uri") }}</h3><label class="field"><span>{{ $t("app.totp.uriLabel") }}</span><textarea v-model="uriText" class="input uri-input" rows="5" :placeholder="$t('app.totp.uriHint')"></textarea><small>{{ $t("app.totp.uriHelper") }}</small></label><div class="dialog-actions"><button type="button" class="btn" @click="uriOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn primary">{{ $t("app.totp.add") }}</button></div></form></div>
+    </div><div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn btn-primary">{{ $t("common.save") }}</button></div></form></div>
+    <div v-if="uriOpen" class="dialog-mask" @click.self="uriOpen = false"><form class="dialog otp-editor" @submit.prevent="addFromUri"><h3 class="dialog-title">{{ $t("app.totp.uri") }}</h3><label class="field"><span>{{ $t("app.totp.uriLabel") }}</span><textarea v-model="uriText" class="input uri-input" rows="5" :placeholder="$t('app.totp.uriHint')"></textarea><small>{{ $t("app.totp.uriHelper") }}</small></label><div class="dialog-actions"><button type="button" class="btn" @click="uriOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn btn-primary">{{ $t("app.totp.add") }}</button></div></form></div>
     <div v-if="deleteOpen" class="dialog-mask" @click.self="deleteOpen = false"><div class="dialog"><h3 class="dialog-title">{{ $t("common.delete") }}</h3><p class="dialog-text">{{ selected.length === 1 ? $t("app.totp.deleteConfirm", { title: displayTitle(rows.find((row) => row.id === selected[0])) }) : $t("app.contacts.deleteConfirm") }}</p><div class="dialog-actions"><button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button><button type="button" class="btn btn-danger" @click="removeSelected">{{ $t("common.delete") }}</button></div></div></div>
   </PageShell>
 </template>

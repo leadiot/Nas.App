@@ -423,7 +423,7 @@ onMounted(() => load());
       <button type="button" class="btn" :disabled="syncing" @click="syncTasks">
         {{ syncing ? $t("tools.gtd.syncing") : $t("tools.gtd.sync") }}
       </button>
-      <button type="button" class="btn primary" @click="openCreate">{{ $t("tools.gtd.create") }}</button>
+      <button type="button" class="btn btn-primary" @click="openCreate">{{ $t("tools.gtd.create") }}</button>
       <button type="button" class="btn" :disabled="loading" @click="load()">{{ $t("common.refresh") }}</button>
     </template>
 
@@ -558,7 +558,7 @@ onMounted(() => load());
 
         <div class="dialog-actions">
           <button type="button" class="btn" @click="closeDialog">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn primary" @click="saveTask">{{ $t("common.save") }}</button>
+          <button type="button" class="btn btn-primary" @click="saveTask">{{ $t("common.save") }}</button>
         </div>
       </div>
     </div>

@@ -471,7 +471,7 @@ onBeforeUnmount(() => {
         >
           {{ $t("common.delete") }}
         </button>
-        <button type="button" class="btn" :disabled="busy" @click="openClear">
+        <button type="button" class="btn btn-danger" :disabled="busy" @click="openClear">
           {{ $t("sync.logs.clear") }}
         </button>
       </div>

@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
 <template>
   <PageShell :title="$t('tools.notes.title')" :description="$t('tools.notes.description')">
     <template #actions>
-      <button type="button" class="btn primary" @click="createNote">{{ $t("tools.notes.create") }}</button>
+      <button type="button" class="btn btn-primary" @click="createNote">{{ $t("tools.notes.create") }}</button>
       <button type="button" class="btn" :disabled="syncing || loading" @click="syncRemote">
         {{ syncing ? $t("tools.notes.syncing") : $t("tools.notes.sync") }}
       </button>

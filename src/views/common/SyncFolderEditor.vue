@@ -985,7 +985,7 @@ function chooseRemotePath() {
         <button v-if="!mobile" type="button" class="btn" :disabled="busy" @click="close">
           {{ $t("common.cancel") }}
         </button>
-        <button type="button" class="btn primary" :disabled="busy || running" @click="save">
+        <button type="button" class="btn btn-primary" :disabled="busy || running" @click="save">
           {{ $t("common.save") }}
         </button>
       </div>
@@ -1064,7 +1064,7 @@ function chooseRemotePath() {
         <button type="button" class="btn" @click="pickerOpen = false">
           {{ $t("common.cancel") }}
         </button>
-        <button type="button" class="btn primary" :disabled="!pickerPath" @click="chooseDir">
+        <button type="button" class="btn btn-primary" :disabled="!pickerPath" @click="chooseDir">
           {{ $t("sync.folders.chooseThis") }}
         </button>
       </div>
@@ -1117,7 +1117,7 @@ function chooseRemotePath() {
         </button>
         <button
           type="button"
-          class="btn primary"
+          class="btn btn-primary"
           :disabled="!remoteSelected && !remoteCurrentPath"
           @click="chooseRemotePath"
         >

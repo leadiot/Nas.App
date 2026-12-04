@@ -410,7 +410,7 @@ async function handleLogout() {
           <button type="button" class="btn" @click="updateOpen = false">
             {{ $t("common.cancel") }}
           </button>
-          <button type="button" class="btn primary" @click="openSite">
+          <button type="button" class="btn btn-primary" @click="openSite">
             {{ $t("mine.openSite") }}
           </button>
         </div>
@@ -463,7 +463,7 @@ async function handleLogout() {
           <button type="button" class="btn" :disabled="syncSaving" @click="syncOpen = false">
             {{ $t("common.cancel") }}
           </button>
-          <button type="button" class="btn primary" :disabled="syncSaving" @click="saveSync">
+          <button type="button" class="btn btn-primary" :disabled="syncSaving" @click="saveSync">
             {{ syncSaving ? $t("settings.saving") : $t("common.save") }}
           </button>
         </div>

@@ -231,7 +231,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
           </label>
         </div>
 
-        <button type="button" class="btn primary bind-submit" :disabled="!canSubmit" @click="submit">
+        <button type="button" class="btn btn-primary bind-submit" :disabled="!canSubmit" @click="submit">
           {{ submitting ? $t("bind.submitting") : $t("bind.submit") }}
         </button>
 
@@ -258,7 +258,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
           <button type="button" class="btn" :disabled="scan.busy" @click="scan.visible = false">
             {{ $t("bind.close") }}
           </button>
-          <button type="button" class="btn primary" :disabled="scan.busy" @click="pickImage">
+          <button type="button" class="btn btn-primary" :disabled="scan.busy" @click="pickImage">
             {{ scan.busy ? $t("bind.scanBusy") : $t("bind.scanPick") }}
           </button>
         </div>
@@ -270,7 +270,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
         <h3 class="dialog-title">{{ $t(doc.key) }}</h3>
         <iframe class="bind-doc" :src="doc.src" :title="$t(doc.key)" />
         <div class="dialog-actions">
-          <button type="button" class="btn primary" @click="doc.visible = false">
+          <button type="button" class="btn btn-primary" @click="doc.visible = false">
             {{ $t("bind.close") }}
           </button>
         </div>

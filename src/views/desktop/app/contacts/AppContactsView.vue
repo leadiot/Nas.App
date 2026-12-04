@@ -144,7 +144,7 @@ function chooseFile(event) {
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn primary" :disabled="busy" @click="openCreate">
+        <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">
           {{ $t("app.contacts.add") }}
         </button>
         <ActionMenu :label="$t('app.import')" :items="importItems" :disabled="busy" @select="fileInput?.click()" />
@@ -228,15 +228,15 @@ function chooseFile(event) {
             <div v-for="(item, index) in form[activeGroup.key]" :key="index" class="field-row">
               <select v-model="item.type" class="select"><option v-for="[value, label] in activeGroup.types" :key="value" :value="value">{{ $t(label) }}</option></select>
               <input v-model="item.value" class="input" :placeholder="$t(activeGroup.label)" />
-              <button v-if="form[activeGroup.key].length > 1" type="button" class="btn" :aria-label="$t('common.delete')" @click="form[activeGroup.key].splice(index, 1)"><AppIcon name="trash" /></button>
+              <button v-if="form[activeGroup.key].length > 1" type="button" class="btn btn-danger" :aria-label="$t('common.delete')" @click="form[activeGroup.key].splice(index, 1)"><AppIcon name="trash" /></button>
             </div>
-            <button type="button" class="btn" @click="addField(activeGroup)">{{ $t("app.contacts.addField") }}</button>
+            <button type="button" class="btn btn-primary" @click="addField(activeGroup)">{{ $t("app.contacts.addField") }}</button>
           </section>
           <section v-else id="contact-panel-note" role="tabpanel" aria-labelledby="contact-tab-note">
             <label class="field"><span>{{ $t("app.contacts.note") }}</span><textarea v-model="form.note" class="input textarea" rows="10"></textarea></label>
           </section>
         </div>
-        <div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn primary">{{ $t("common.save") }}</button></div>
+        <div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn btn-primary">{{ $t("common.save") }}</button></div>
       </form>
     </div>
 

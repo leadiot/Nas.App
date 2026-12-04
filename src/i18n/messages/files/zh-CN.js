@@ -11,8 +11,8 @@ export default {
   "files.remote.opening": "正在准备文件...",
   "files.remote.devices": "设备空间",
   "files.remote.deleteConfirm": "确定删除选中的 {count} 项吗？该操作不可撤销。",
-  "files.remote.folderCreated": "文件夹已创建",
-  "files.remote.renameSuccess": "重命名成功",
+  "files.remote.folderCreated": "目录已创建",
+  "files.remote.renameSuccess": "更名成功",
   "files.remote.deleteSuccess": "已删除选中项",
   "files.remote.detail": "详情",
   "files.remote.goUp": "返回上层",
@@ -65,7 +65,7 @@ export default {
   "files.trash.columnAuto": "自动",
   "files.trash.columnReset": "恢复默认",
 
-  "files.newFolder": "新建文件夹",
+  "files.newFolder": "新建目录",
   "files.create": "创建",
   "files.folder": "文件夹",
   "files.file": "文件",
@@ -74,7 +74,7 @@ export default {
   "files.prevPage": "上一页",
   "files.nextPage": "下一页",
   "files.itemCount": "{count} 项",
-  "files.folderNamePlaceholder": "文件夹名称",
+  "files.folderNamePlaceholder": "目录名称",
   "files.newNamePlaceholder": "新名称",
 
   "imageViewer.prev": "上一张",

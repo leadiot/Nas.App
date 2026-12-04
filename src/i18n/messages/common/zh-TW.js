@@ -23,7 +23,7 @@ export default {
   "common.back": "返回",
   "common.up": "上層",
   "common.open": "開啟",
-  "common.rename": "重新命名",
+  "common.rename": "更名",
   "common.download": "下載",
   "common.upload": "上傳",
   "common.retry": "重試",

@@ -394,7 +394,7 @@ async function save() {
               <button type="button" class="btn" :disabled="updateBusy" @click="checkUpdate">
                 {{ updateState === "checking" ? $t("settings.checkingUpdate") : $t("settings.checkUpdate") }}
               </button>
-              <button v-if="available" type="button" class="btn primary" :disabled="updateBusy" @click="installAvailable">
+              <button v-if="available" type="button" class="btn btn-primary" :disabled="updateBusy" @click="installAvailable">
                 {{
                   updateState === "downloading"
                     ? $t("settings.updateDownloading", { percent: updateProgress })
@@ -407,7 +407,7 @@ async function save() {
       </section>
 
       <div class="settings-actions">
-        <button type="button" class="btn primary" :disabled="saving" @click="save">
+        <button type="button" class="btn btn-primary" :disabled="saving" @click="save">
           {{ saving ? $t("settings.saving") : $t("settings.saveButton") }}
         </button>
         <span class="form-status" :class="{ error: failed }">{{ status }}</span>

@@ -82,7 +82,7 @@ async function unlock() {
     </div>
 
     <div class="form-actions">
-      <button type="button" class="btn primary" :disabled="unlocking" @click="unlock">
+      <button type="button" class="btn btn-primary" :disabled="unlocking" @click="unlock">
         {{ needSetup ? $t("files.private.setupUnlock") : $t("files.private.unlock") }}
       </button>
       <span v-if="message" class="form-status error">{{ message }}</span>

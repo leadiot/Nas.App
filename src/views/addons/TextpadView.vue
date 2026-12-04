@@ -93,7 +93,7 @@ async function saveFile() {
 <template>
   <PageShell :title="$t('tools.textpad.title')" :description="$t('tools.textpad.description')">
     <template #actions>
-      <button type="button" class="btn primary" :disabled="busy" @click="saveFile">{{ $t("common.save") }}</button>
+      <button type="button" class="btn btn-primary" :disabled="busy" @click="saveFile">{{ $t("common.save") }}</button>
       <button type="button" class="btn" :disabled="busy" @click="openFile">{{ $t("common.open") }}</button>
     </template>
 

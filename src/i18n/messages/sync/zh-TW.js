@@ -80,7 +80,7 @@ export default {
   "sync.folders.deletePolicy": "刪除策略",
   "sync.folders.deletePolicyHint": "僅上傳時無需刪除策略",
   "sync.folders.conflictPolicy": "衝突策略",
-  "sync.folders.conflictPolicyHint": "智慧判斷：本機較舊直接覆蓋，時間相同比對摘要，本機較新時重新命名保留本機檔案",
+  "sync.folders.conflictPolicyHint": "智慧判斷：本機較舊直接覆蓋，時間相同比對摘要，本機較新時更名保留本機檔案",
   "sync.conflict.timeFirst": "時間優先",
   "sync.conflict.smart": "智慧判斷",
   "sync.conflict.localFirst": "本機優先",

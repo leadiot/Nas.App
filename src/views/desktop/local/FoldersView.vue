@@ -231,7 +231,7 @@ onBeforeUnmount(() => {
   <PageShell fill :title="$t('menu.folders')" :description="$t('sync.folders.description')">
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn primary" :disabled="busy" @click="openCreate">
+        <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">
           {{ $t("sync.folders.create") }}
         </button>
       </div>

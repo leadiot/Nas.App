@@ -11,8 +11,8 @@ export default {
   "files.remote.opening": "正在準備檔案...",
   "files.remote.devices": "裝置空間",
   "files.remote.deleteConfirm": "確定刪除選取的 {count} 項嗎？此操作無法復原。",
-  "files.remote.folderCreated": "資料夾已建立",
-  "files.remote.renameSuccess": "重新命名成功",
+  "files.remote.folderCreated": "目錄已建立",
+  "files.remote.renameSuccess": "更名成功",
   "files.remote.deleteSuccess": "已刪除選取項",
   "files.remote.detail": "詳情",
   "files.remote.goUp": "返回上層",
@@ -65,7 +65,7 @@ export default {
   "files.trash.columnAuto": "自動",
   "files.trash.columnReset": "恢復預設",
 
-  "files.newFolder": "新增資料夾",
+  "files.newFolder": "新增目錄",
   "files.create": "建立",
   "files.folder": "資料夾",
   "files.file": "檔案",
@@ -74,7 +74,7 @@ export default {
   "files.prevPage": "上一頁",
   "files.nextPage": "下一頁",
   "files.itemCount": "{count} 項",
-  "files.folderNamePlaceholder": "資料夾名稱",
+  "files.folderNamePlaceholder": "目錄名稱",
   "files.newNamePlaceholder": "新名稱",
 
   "imageViewer.prev": "上一張",
