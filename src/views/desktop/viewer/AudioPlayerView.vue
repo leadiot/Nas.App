@@ -91,6 +91,8 @@ const index = ref(0);
 const playing = ref(false);
 const currentTime = ref(0);
 const duration = ref(0);
+// 已播放百分比：直接由音频元素计算，避免 duration 未知时进度恒为 0
+const progressPercent = ref(0);
 const volume = ref(0.8);
 const muted = ref(false);
 const mode = ref("order");
@@ -132,6 +134,15 @@ const isFavorite = computed(() => Boolean(current.value && favorites.value.has(t
 
 const volumePercent = computed(() => Math.round((muted.value ? 0 : volume.value) * 100));
 
+// 已播放部分用主题色填充，剩余部分保持浅灰轨道。
+// 渐变通过 CSS 变量挂到轨道伪元素上，保证轨道高度与滑块完整显示。
+const progressStyle = computed(() => {
+  const percent = progressPercent.value;
+  return {
+    "--range-bg": `linear-gradient(to right, var(--accent) ${percent}%, rgba(255, 255, 255, 0.2) ${percent}%)`,
+  };
+});
+
 watch(
   () => [playlist.value.length, props.defaultIndex],
   () => {
@@ -144,6 +155,7 @@ watch(
 watch(currentSrc, async () => {
   currentTime.value = 0;
   duration.value = 0;
+  progressPercent.value = 0;
   await nextTick();
   const el = audioEl.value;
   if (!el) {
@@ -263,6 +275,7 @@ function onSeek(event) {
     el.currentTime = value;
   }
   currentTime.value = value;
+  progressPercent.value = duration.value > 0 ? Math.min(100, (value / duration.value) * 100) : 0;
 }
 
 function onVolumeInput(event) {
@@ -283,17 +296,67 @@ function toggleMute() {
   }
 }
 
+// 时长可能为 NaN/Infinity（如远端流式音频），此时退化为已缓冲末端，保证进度可见
+function trackTotal(el) {
+  if (!el) {
+    return 0;
+  }
+  if (Number.isFinite(el.duration) && el.duration > 0) {
+    return el.duration;
+  }
+  try {
+    if (Number.isFinite(el.seekable?.length) && el.seekable.length) {
+      const end = el.seekable.end(el.seekable.length - 1);
+      if (Number.isFinite(end) && end > 0) {
+        return end;
+      }
+    }
+  } catch {
+    // seekable 不可用时忽略
+  }
+  try {
+    if (el.buffered?.length) {
+      const end = el.buffered.end(el.buffered.length - 1);
+      if (Number.isFinite(end) && end > 0) {
+        return end;
+      }
+    }
+  } catch {
+    // buffered 不可用时忽略
+  }
+  return 0;
+}
+
 function onLoadedMetadata() {
   const el = audioEl.value;
   if (!el) {
     return;
   }
   el.volume = muted.value ? 0 : volume.value;
-  duration.value = Number.isFinite(el.duration) ? el.duration : 0;
+  const total = trackTotal(el);
+  if (total > 0) {
+    duration.value = total;
+  }
+}
+
+function onDurationChange() {
+  const total = trackTotal(audioEl.value);
+  if (total > 0) {
+    duration.value = total;
+  }
 }
 
 function onTimeUpdate() {
-  currentTime.value = audioEl.value?.currentTime || 0;
+  const el = audioEl.value;
+  if (!el) {
+    return;
+  }
+  currentTime.value = el.currentTime || 0;
+  const total = trackTotal(el);
+  if (total > 0) {
+    duration.value = total;
+    progressPercent.value = Math.min(100, (currentTime.value / total) * 100);
+  }
 }
 
 function handleClose() {
@@ -312,89 +375,90 @@ function handleClose() {
   <MediaView v-if="!playlist.length" kind="audio" />
 
   <div v-else class="audio-player">
-    <div class="ap-top">
-      <span class="ap-title">{{ $t("tools.media.audioTitle") }}</span>
-      <span class="ap-count">{{ $t("tools.media.audioCount", { count: playlist.length }) }}</span>
-      <span class="ap-spacer"></span>
-      <button type="button" class="ap-close" :aria-label="$t('common.close')" @click="handleClose">
+    <div class="au-top">
+      <span class="au-title">{{ $t("tools.media.audioTitle") }}</span>
+      <span class="au-count">{{ $t("tools.media.audioCount", { count: playlist.length }) }}</span>
+      <span class="au-spacer"></span>
+      <button type="button" class="au-close" :aria-label="$t('common.close')" @click="handleClose">
         <AppIcon name="close" />
       </button>
     </div>
 
-    <div class="ap-list">
+    <div class="au-list">
       <button
         v-for="(track, at) in playlist"
         :key="`${track.path}-${at}`"
         type="button"
-        class="ap-track"
+        class="au-track"
         :class="{ active: at === index }"
         :title="track.name"
         @click="selectTrack(at)"
       >
-        <span class="ap-track-index">{{ at + 1 }}</span>
-        <span class="ap-track-name">{{ track.name }}</span>
-        <AppIcon v-if="at === index" class="ap-track-state" :name="playing ? 'pause' : 'play'" />
+        <span class="au-track-index">{{ at + 1 }}</span>
+        <span class="au-track-name">{{ track.name }}</span>
+        <AppIcon v-if="at === index" class="au-track-state" :name="playing ? 'pause' : 'play'" />
       </button>
     </div>
 
-    <div class="ap-bottom">
-      <div class="ap-info">
-        <span class="ap-art"><AppIcon name="music" /></span>
-        <span class="ap-meta">
-          <span class="ap-name" :title="title">{{ title }}</span>
-          <span class="ap-sub">
+    <div class="au-bottom">
+      <div class="au-info">
+        <span class="au-art"><AppIcon name="music" /></span>
+        <span class="au-meta">
+          <span class="au-name" :title="title">{{ title }}</span>
+          <span class="au-sub">
             {{ playing ? $t("tools.media.nowPlaying") : $t("tools.media.paused") }}
           </span>
         </span>
       </div>
 
-      <div class="ap-progress">
-        <span class="ap-time">{{ formatTime(currentTime) }}</span>
+      <div class="au-progress">
+        <span class="au-time">{{ formatTime(currentTime) }}</span>
         <input
-          class="ap-range"
+          class="au-range"
           type="range"
           min="0"
           :max="duration || 0"
           step="0.1"
           :value="currentTime"
+          :style="progressStyle"
           @input="onSeek"
         />
-        <span class="ap-time">{{ formatTime(duration) }}</span>
+        <span class="au-time">{{ formatTime(duration) }}</span>
       </div>
 
-      <div class="ap-controls">
-        <button type="button" class="ap-btn" :title="modeLabel" @click="cycleMode">
+      <div class="au-controls">
+        <button type="button" class="au-btn" :title="modeLabel" @click="cycleMode">
           <AppIcon :name="modeIcon" />
         </button>
-        <button type="button" class="ap-btn" :title="$t('tools.media.prevTrack')" @click="prev">
+        <button type="button" class="au-btn" :title="$t('tools.media.prevTrack')" @click="prev">
           <AppIcon name="skip-previous" />
         </button>
         <button
           type="button"
-          class="ap-btn ap-btn-main"
+          class="au-btn au-btn-main"
           :title="playing ? $t('tools.media.pause') : $t('tools.media.play')"
           @click="togglePlay"
         >
           <AppIcon :name="playing ? 'pause' : 'play'" />
         </button>
-        <button type="button" class="ap-btn" :title="$t('tools.media.nextTrack')" @click="next">
+        <button type="button" class="au-btn" :title="$t('tools.media.nextTrack')" @click="next">
           <AppIcon name="skip-next" />
         </button>
         <button
           type="button"
-          class="ap-btn"
+          class="au-btn"
           :class="{ 'is-fav': isFavorite }"
           :title="isFavorite ? $t('tools.media.unfavorite') : $t('tools.media.favorite')"
           @click="toggleFavorite"
         >
           <AppIcon :name="isFavorite ? 'favorite' : 'favorite-border'" />
         </button>
-        <span class="ap-spacer"></span>
-        <button type="button" class="ap-btn" :title="$t('tools.media.volume')" @click="toggleMute">
+        <span class="au-spacer"></span>
+        <button type="button" class="au-btn" :title="$t('tools.media.volume')" @click="toggleMute">
           <AppIcon :name="volumePercent === 0 ? 'volume-off' : 'volume-up'" />
         </button>
         <input
-          class="ap-range ap-volume"
+          class="au-range au-volume"
           type="range"
           min="0"
           max="100"
@@ -410,6 +474,7 @@ function handleClose() {
         preload="metadata"
         autoplay
         @loadedmetadata="onLoadedMetadata"
+        @durationchange="onDurationChange"
         @timeupdate="onTimeUpdate"
         @play="playing = true"
         @pause="playing = false"
@@ -432,7 +497,7 @@ function handleClose() {
   color: #fff;
 }
 
-.ap-top {
+.au-top {
   display: flex;
   flex: none;
   align-items: center;
@@ -442,21 +507,21 @@ function handleClose() {
   background: rgba(20, 22, 28, 0.9);
 }
 
-.ap-title {
+.au-title {
   font-size: 14px;
   font-weight: 600;
 }
 
-.ap-count {
+.au-count {
   font-size: 12px;
   color: #8d94a1;
 }
 
-.ap-spacer {
+.au-spacer {
   flex: 1;
 }
 
-.ap-close {
+.au-close {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -470,16 +535,16 @@ function handleClose() {
   cursor: pointer;
 }
 
-.ap-close:hover {
+.au-close:hover {
   background: rgba(255, 255, 255, 0.12);
 }
 
-.ap-close :deep(svg) {
+.au-close :deep(svg) {
   width: 18px;
   height: 18px;
 }
 
-.ap-list {
+.au-list {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -489,7 +554,7 @@ function handleClose() {
   overflow-y: auto;
 }
 
-.ap-track {
+.au-track {
   display: flex;
   flex: none;
   align-items: center;
@@ -504,16 +569,16 @@ function handleClose() {
   cursor: pointer;
 }
 
-.ap-track:hover {
+.au-track:hover {
   background: rgba(255, 255, 255, 0.06);
 }
 
-.ap-track.active {
+.au-track.active {
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
 }
 
-.ap-track-index {
+.au-track-index {
   flex: none;
   width: 22px;
   color: #8d94a1;
@@ -521,7 +586,7 @@ function handleClose() {
   text-align: right;
 }
 
-.ap-track-name {
+.au-track-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -529,17 +594,15 @@ function handleClose() {
   white-space: nowrap;
 }
 
-.ap-track-state {
+/* AppIcon 的 class 会合并到 svg 根节点，这里直接约束根节点尺寸（:deep(svg) 不会命中自身） */
+.au-track-state {
   flex: none;
+  width: 16px;
+  height: 16px;
   color: var(--accent);
 }
 
-.ap-track-state :deep(svg) {
-  width: 16px;
-  height: 16px;
-}
-
-.ap-bottom {
+.au-bottom {
   display: flex;
   flex: none;
   flex-direction: column;
@@ -549,14 +612,14 @@ function handleClose() {
   background: rgba(20, 22, 28, 0.92);
 }
 
-.ap-info {
+.au-info {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
 }
 
-.ap-art {
+.au-art {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -568,19 +631,19 @@ function handleClose() {
   color: #8d94a1;
 }
 
-.ap-art :deep(svg) {
+.au-art :deep(svg) {
   width: 22px;
   height: 22px;
 }
 
-.ap-meta {
+.au-meta {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
-.ap-name {
+.au-name {
   overflow: hidden;
   font-size: 13px;
   font-weight: 600;
@@ -588,44 +651,89 @@ function handleClose() {
   white-space: nowrap;
 }
 
-.ap-sub {
+.au-sub {
   font-size: 12px;
   color: #8d94a1;
 }
 
-.ap-progress {
-  display: flex;
+.au-progress {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   gap: 8px;
+  /* 深色底：避免与亮色时间文字同色导致文字看不清 */
+  background: #14161b;
+  border-radius: 4px;
 }
 
-.ap-time {
-  flex: none;
-  width: 40px;
-  color: #8d94a1;
-  font-size: 11px;
+/* 两端时间保持亮色，依靠深色背景提供对比 */
+.au-time {
+  color: #e6e9ef;
+  font-size: 12px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: transparent;
 }
 
-.ap-time:last-child {
+.au-time:last-child {
   text-align: right;
 }
 
-.ap-range {
-  flex: 1;
+/* 进度 / 音量滑杆：细轨道 + 圆形滑块，避免各 WebView 原生样式差异 */
+.au-range {
+  width: 100%;
   min-width: 0;
-  height: 4px;
-  accent-color: var(--accent);
+  /* 输入框本身留足高度，保证轨道与滑块完整显示 */
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
   cursor: pointer;
 }
 
-.ap-controls {
+/* 轨道承载「已播放进度」渐变，见 progressStyle 的 --range-bg */
+.au-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border: none;
+  border-radius: 3px;
+  background: var(--range-bg, rgba(255, 255, 255, 0.2));
+}
+
+.au-range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -3px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.au-range::-moz-range-track {
+  height: 6px;
+  border: none;
+  border-radius: 3px;
+  background: var(--range-bg, rgba(255, 255, 255, 0.2));
+}
+
+.au-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.au-controls {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.ap-btn {
+.au-btn {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -639,32 +747,32 @@ function handleClose() {
   cursor: pointer;
 }
 
-.ap-btn:hover {
+.au-btn:hover {
   background: rgba(255, 255, 255, 0.1);
 }
 
-.ap-btn.is-fav {
+.au-btn.is-fav {
   color: #ef5b76;
 }
 
-.ap-btn :deep(svg) {
+.au-btn :deep(svg) {
   width: 18px;
   height: 18px;
 }
 
-.ap-btn-main {
+.au-btn-main {
   width: 44px;
   height: 44px;
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
 }
 
-.ap-btn-main :deep(svg) {
+.au-btn-main :deep(svg) {
   width: 22px;
   height: 22px;
 }
 
-.ap-volume {
+.au-volume {
   flex: none;
   width: 90px;
 }

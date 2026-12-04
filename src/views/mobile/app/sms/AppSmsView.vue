@@ -1,6 +1,6 @@
 <!-- 短信：对应 Nas.Android AppSmsActivity / Info / Edit。 -->
 <script setup>
-import { computed, onDeactivated, ref } from "vue";
+import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { browserOpen } from "@/api";
@@ -173,11 +173,12 @@ function onMenu(key) {
   else if (key === "exportFile") dialog.value = "export";
 }
 
-onMounted(() => {
+onMounted(load);
+// KeepAlive 缓存下重新激活时 onMounted 不会再执行，需在此恢复顶栏菜单的挂载状态
+onActivated(() => {
   active.value = true;
   load();
 });
-onActivated(load);
 onDeactivated(() => {
   active.value = false;
 });
