@@ -40,6 +40,7 @@ const loading = ref(false);
 const {
   viewer,
   viewerImages,
+  viewerAudios,
   viewerSrc,
   textContent,
   textName,
@@ -325,7 +326,7 @@ onActivated(loadRecent);
         </section>
       </div>
 
-      <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-src="viewerSrc"
+      <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
         :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" />
   </div>
 </template>

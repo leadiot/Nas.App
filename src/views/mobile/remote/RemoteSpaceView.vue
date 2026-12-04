@@ -267,6 +267,17 @@ const viewerImages = computed(() => {
   }));
 });
 
+const viewerAudios = computed(() => {
+  if (viewer.value?.kind !== "audio") {
+    return [];
+  }
+
+  return viewer.value.rows.map((row) => ({
+    name: row.name,
+    path: mediaUrls.get(mediaCacheKey(row, "download")) || "",
+  }));
+});
+
 const viewerRow = computed(() => viewer.value?.rows[viewer.value?.index] ?? null);
 
 const viewerSrc = computed(() => {
@@ -531,7 +542,7 @@ function onRowClick(row) {
     </div>
 
     <div v-if="viewer" class="mr-viewer" @click.self="closeViewer">
-      <div v-if="viewer.kind !== 'image'" class="mr-viewer-head">
+      <div v-if="viewer.kind !== 'image' && viewer.kind !== 'video' && viewer.kind !== 'audio'" class="mr-viewer-head">
         <span class="mr-viewer-name" :title="viewerRow?.name">
           {{ viewer.kind === "text" ? "" : viewerRow?.name }}
         </span>
@@ -557,8 +568,11 @@ function onRowClick(row) {
           class="mr-player"
           :src="viewerSrc"
           :name="viewerRow?.name"
+          :tracks="viewerAudios"
+          :default-index="viewer.index"
+          @close="closeViewer"
         />
-        <VideoPlayerView v-else class="mr-player" :src="viewerSrc" :name="viewerRow?.name" />
+        <VideoPlayerView v-else class="mr-player" :src="viewerSrc" :name="viewerRow?.name" @close="closeViewer" />
       </div>
     </div>
   </div>

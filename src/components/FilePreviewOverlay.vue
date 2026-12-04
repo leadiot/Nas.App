@@ -11,6 +11,7 @@ import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
 defineProps({
   viewer: { type: Object, default: null },
   viewerImages: { type: Array, default: () => [] },
+  viewerAudios: { type: Array, default: () => [] },
   viewerSrc: { type: String, default: "" },
   textContent: { type: String, default: "" },
   textName: { type: String, default: "" },
@@ -23,7 +24,7 @@ const emit = defineEmits(["close"]);
 <template>
   <div v-if="viewer" class="viewer-mask" @click.self="emit('close')">
     <div class="viewer-box">
-      <div v-if="viewer.kind !== 'image'" class="viewer-head">
+      <div v-if="viewer.kind !== 'image' && viewer.kind !== 'video' && viewer.kind !== 'audio'" class="viewer-head">
         <span v-if="viewer.kind !== 'text'" class="viewer-title"
           :title="viewer.rows[viewer.index]?.name">
           {{ viewer.rows[viewer.index]?.name }}
@@ -41,8 +42,10 @@ const emit = defineEmits(["close"]);
         <TextViewerView v-else :text="textContent" :name="textName" />
       </div>
       <AudioPlayerView v-else-if="viewer.kind === 'audio'" class="viewer-player" :src="viewerSrc"
-        :name="viewer.rows[viewer.index]?.name" />
-      <VideoPlayerView v-else class="viewer-player" :src="viewerSrc" :name="viewer.rows[viewer.index]?.name" />
+        :name="viewer.rows[viewer.index]?.name" :tracks="viewerAudios" :default-index="viewer.index"
+        @close="emit('close')" />
+      <VideoPlayerView v-else class="viewer-player" :src="viewerSrc" :name="viewer.rows[viewer.index]?.name"
+        @close="emit('close')" />
     </div>
   </div>
 </template>

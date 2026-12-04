@@ -85,6 +85,14 @@ const viewerImages = computed(() => {
   }));
 });
 
+const viewerAudios = computed(() => {
+  if (viewerState.value?.kind !== "audio") return [];
+  return viewerState.value.rows.map((row) => ({
+    name: row.name,
+    path: mediaUrls.get(row.id) || "",
+  }));
+});
+
 const viewerSrc = computed(() => {
   const row = viewerState.value?.rows[viewerState.value?.index];
   return row ? mediaUrls.get(row.id) || "" : "";
@@ -219,7 +227,7 @@ watch(key, () => {
 
     <div v-if="viewerState" class="viewer-mask" @click.self="onPlayerClose">
       <div class="viewer-box">
-        <div v-if="viewerState.kind !== 'image'" class="viewer-head">
+        <div v-if="viewerState.kind !== 'image' && viewerState.kind !== 'video' && viewerState.kind !== 'audio'" class="viewer-head">
           <span
             v-if="viewerState.kind !== 'text'"
             class="viewer-title"
@@ -246,12 +254,16 @@ watch(key, () => {
           class="viewer-player"
           :src="viewerSrc"
           :name="viewerState.rows[viewerState.index]?.name || ''"
+          :tracks="viewerAudios"
+          :default-index="viewerState.index"
+          @close="onPlayerClose"
         />
         <VideoPlayerView
           v-else
           class="viewer-player"
           :src="viewerSrc"
           :name="viewerState.rows[viewerState.index]?.name || ''"
+          @close="onPlayerClose"
         />
       </div>
     </div>

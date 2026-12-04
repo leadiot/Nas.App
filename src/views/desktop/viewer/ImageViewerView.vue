@@ -438,6 +438,8 @@ defineExpose({ step, resetTransform });
   color: #fff;
   overflow: hidden;
   outline: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
 .image-player.fullscreen {
@@ -446,6 +448,7 @@ defineExpose({ step, resetTransform });
   z-index: 60;
   height: auto;
   min-height: 0;
+  border-radius: 0;
 }
 
 .ip-top {

@@ -118,6 +118,17 @@ export function useFilePreview(options = {}) {
     });
   });
 
+  // 音频歌单：与图片一致，透传同层全部音频项，供播放器展示歌曲列表。
+  const viewerAudios = computed(() => {
+    if (viewer.value?.kind !== "audio") {
+      return [];
+    }
+    return viewer.value.rows.map((row) => ({
+      name: row.name,
+      path: mediaUrls.get(`${rowKey(row)}:audio`) || "",
+    }));
+  });
+
   const viewerSrc = computed(() => {
     const row = viewer.value?.rows[viewer.value?.index];
     if (!row) {
@@ -205,6 +216,7 @@ export function useFilePreview(options = {}) {
   return {
     viewer,
     viewerImages,
+    viewerAudios,
     viewerSrc,
     textContent,
     textName,
