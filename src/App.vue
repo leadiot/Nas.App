@@ -150,7 +150,7 @@ onUnmounted(() => {
   height: 46px;
   border-radius: 12px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-contrast);
   font-size: 20px;
   font-weight: 700;
   animation: pulse 1.4s ease-in-out infinite;

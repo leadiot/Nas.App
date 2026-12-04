@@ -307,7 +307,7 @@ onActivated(async () => {
   border: none;
   border-radius: 16px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-contrast);
   font-size: 13px;
 }
 

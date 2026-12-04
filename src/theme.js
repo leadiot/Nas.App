@@ -3,6 +3,7 @@
  * 真实偏好存于系统配置 ui.theme，localStorage 只做启动缓存，避免深色下先闪白。
  */
 import { ref } from "vue";
+import { syncNativeTheme } from "@/palettes";
 import { isMobile } from "@/platform";
 
 const STORAGE_KEY = "nas.theme";
@@ -59,6 +60,8 @@ export function applyTheme(value = themePreference.value) {
     // 存储不可用时仅在当前会话生效
   }
 
+  // 强调色在深色下会提亮，明暗切换后需要重新同步原生主题
+  syncNativeTheme();
   void applyNativeWindowTheme(theme);
   return theme;
 }

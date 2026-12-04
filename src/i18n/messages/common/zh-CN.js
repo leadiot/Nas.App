@@ -184,6 +184,8 @@ export default {
   "settings.accentColorChinaBlue": "中国蓝",
   "settings.accentColorChinaRed": "中国红",
   "settings.accentColorChinaPurple": "中国紫",
+  "settings.accentColorSkyBlue": "天空蓝",
+  "settings.accentColorEmerald": "翡翠绿",
   "settings.syncConcurrencyHint": "同时进行的传输任务数量。",
   "settings.chunkSizeHint": "单个上传分片的大小，分片越大失败重试成本越高。",
   "settings.rememberWindowHint": "启动时恢复上次的窗口位置与大小。",

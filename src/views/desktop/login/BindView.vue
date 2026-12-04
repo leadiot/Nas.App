@@ -316,7 +316,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
   flex: none;
   border-radius: 9px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-contrast);
   font-weight: 700;
 }
 

@@ -194,6 +194,8 @@ export default {
   "settings.accentColorChinaBlue": "中國藍",
   "settings.accentColorChinaRed": "中國紅",
   "settings.accentColorChinaPurple": "中國紫",
+  "settings.accentColorSkyBlue": "天空藍",
+  "settings.accentColorEmerald": "翡翠綠",
   "settings.followSystem": "跟隨系統",
   "settings.themeLight": "淺色",
   "settings.themeDark": "深色",

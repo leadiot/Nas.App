@@ -184,6 +184,8 @@ export default {
   "settings.accentColorChinaBlue": "China Blue",
   "settings.accentColorChinaRed": "China Red",
   "settings.accentColorChinaPurple": "China Purple",
+  "settings.accentColorSkyBlue": "Sky Blue",
+  "settings.accentColorEmerald": "Emerald Green",
   "settings.syncConcurrencyHint": "Number of concurrent transfer tasks.",
   "settings.chunkSizeHint": "Size of each upload chunk; larger chunks cost more to retry on failure.",
   "settings.rememberWindowHint": "Restore the last window position and size on launch.",
