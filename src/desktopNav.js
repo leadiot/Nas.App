@@ -19,14 +19,11 @@ import DocOfficeView from "@/views/desktop/doc/office/DocOfficeView.vue";
 import DocArchiveView from "@/views/desktop/doc/archive/DocArchiveView.vue";
 import SettingsView from "@/views/desktop/settings/SettingsView.vue";
 import AboutView from "@/views/desktop/about/AboutView.vue";
-import GtdView from "@/views/addons/GtdView.vue";
-import NotesView from "@/views/addons/NotesView.vue";
-import TextpadView from "@/views/addons/TextpadView.vue";
+import AppGtdView from "@/views/desktop/app/gtd/AppGtdView.vue";
+import AppNotesView from "@/views/desktop/app/notes/AppNotesView.vue";
 import ProfilesView from "@/views/mobile/profiles/ProfilesView.vue";
 import SearchView from "@/views/mobile/search/SearchView.vue";
 import AppListView from "@/views/mobile/app/AppListView.vue";
-import AppNotesView from "@/views/mobile/app/notes/AppNotesView.vue";
-import AppGtdView from "@/views/mobile/app/gtd/AppGtdView.vue";
 import AppContactsView from "@/views/desktop/app/contacts/AppContactsView.vue";
 import AppSmsView from "@/views/desktop/app/sms/AppSmsView.vue";
 import AppTotpView from "@/views/desktop/app/otp/AppTotpView.vue";
@@ -76,8 +73,8 @@ export const mobileMenuItems = [
   // 绑定页：未绑定时由启动流程直接进入（App.vue 按 session.phase 渲染）
   { key: PAGE_KEYS.bind, titleKey: "bind.title", closable: false },
   // 桌面端工具入口：已从侧边菜单移除，仅通过首页快捷入口可达
-  { key: PAGE_KEYS.notes, titleKey: "menu.notes", component: NotesView },
-  { key: PAGE_KEYS.gtd, titleKey: "menu.gtd", component: GtdView },
+  { key: PAGE_KEYS.notes, titleKey: "menu.notes", component: AppNotesView },
+  { key: PAGE_KEYS.gtd, titleKey: "menu.gtd", component: AppGtdView },
   // 首页搜索栏压栈打开的独立搜索页，不进底部导航
   { key: PAGE_KEYS.search, titleKey: "search.title", component: SearchView },
   { key: PAGE_KEYS.remote, titleKey: "mobile.nav.remote", component: RemoteView },

@@ -30,7 +30,9 @@ const TITLE_KEYS = {
   [FILE_KIND.OFFICE]: "doc.officeTitle",
   [FILE_KIND.ARCHIVE]: "doc.archiveTitle",
 };
-const title = computed(() => t(TITLE_KEYS[props.kind] ?? "doc.textTitle"));
+const titleKey = computed(() => TITLE_KEYS[props.kind] ?? "doc.textTitle");
+const title = computed(() => t(titleKey.value));
+const description = computed(() => t(titleKey.value.replace("Title", "Description")));
 
 const explorer = useDocExplorer({ kind: props.kind });
 const {
@@ -154,7 +156,7 @@ watch(key, () => {
 </script>
 
 <template>
-  <PageShell fill :title="title">
+  <PageShell fill :title="title" :description="description">
     <div class="toolbar doc-toolbar">
       <div class="toolbar-group search-group">
         <input
