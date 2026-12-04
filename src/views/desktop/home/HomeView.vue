@@ -4,20 +4,24 @@
  * 宽屏下快捷入口与最近文件左右分栏，窄屏上下堆叠，保持与移动端一致的浏览顺序。
  -->
 <script setup>
-import { computed, onActivated, onMounted, ref } from "vue";
+import { computed, onActivated, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import tickerBackup from "@/assets/home/img_ticker_backup.jpg";
 import tickerMedia from "@/assets/home/img_ticker_media.jpg";
 import tickerXibao from "@/assets/home/img_ticker_xibao.jpg";
 import AppIcon from "@/components/AppIcon.vue";
-import { accessHistoryList, homeTicker, syncLogList } from "@/api";
+import { accessHistoryList, homeTicker, remoteDownloadUrl, remoteMediaUrl, remoteText, syncLogList, textRead } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { formatShortTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
-import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
+import { loadFolderMap, normalizeKind, openHomeFile, recordAccess, resolveLocalPath } from "@/views/common/openFile";
 import { QUICK_ENTRIES } from "@/views/common/quickEntries";
+import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
+import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
+import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
+import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
 
 const DEFAULT_TICKER = [
   { image: tickerXibao, fullImage: true },
@@ -33,6 +37,14 @@ const tab = ref("viewed");
 const recent = ref([]);
 const folders = ref([]);
 const loading = ref(false);
+
+// 文件预览弹层（与公共空间 PublicView 一致）：图片 / 音频 / 视频 / 文本均在此弹层打开
+const mediaUrls = reactive(new Map());
+const viewer = ref(null);
+const opening = ref(false);
+const textContent = ref("");
+const textName = ref("");
+const textLoading = ref(false);
 
 const toastMode = usePageToast({ error });
 const cards = computed(() => (ticker.value.length ? ticker.value : DEFAULT_TICKER));
@@ -154,17 +166,146 @@ function switchTab(next) {
   loadRecent();
 }
 
+function isRemote(row) {
+  return Number(row.resType ?? 0) === 1 || Boolean(row.resId);
+}
+
+function entryKey(row) {
+  return isRemote(row) ? `r:${row.resId}` : `l:${row.realPath || row.path || row.name || ""}`;
+}
+
+// 远端图片走流式预览地址，音视频走下载地址；本地直接用文件路径（播放器内部 convertFileSrc）
+async function ensureUrl(row, kind) {
+  const key = `${entryKey(row)}:${kind}`;
+  if (mediaUrls.has(key)) {
+    return mediaUrls.get(key);
+  }
+  let url = "";
+  try {
+    if (isRemote(row) && row.resId) {
+      url = kind === "image"
+        ? await remoteMediaUrl(String(row.resId))
+        : await remoteDownloadUrl(String(row.resId));
+    } else {
+      url = String(row.realPath || row.path || "");
+    }
+  } catch {
+    url = "";
+  }
+  mediaUrls.set(key, url);
+  return url;
+}
+
+const viewerImages = computed(() => {
+  if (viewer.value?.kind !== "image") {
+    return [];
+  }
+  return viewer.value.rows.map((row) => {
+    const url = mediaUrls.get(`${entryKey(row)}:image`) || "";
+    return isRemote(row) ? { name: row.name, url } : { name: row.name, path: url };
+  });
+});
+
+const viewerSrc = computed(() => {
+  const row = viewer.value?.rows[viewer.value?.index];
+  if (!row) {
+    return "";
+  }
+  return mediaUrls.get(`${entryKey(row)}:${viewer.value?.kind}`) || "";
+});
+
+async function loadText(row) {
+  textLoading.value = true;
+  textContent.value = "";
+  textName.value = row.name;
+  try {
+    if (isRemote(row) && row.resId) {
+      textContent.value = await remoteText(String(row.resId));
+    } else {
+      const file = await textRead(String(row.realPath || row.path));
+      textContent.value = file?.content ?? "";
+    }
+  } catch (e) {
+    error.value = String(e);
+  } finally {
+    textLoading.value = false;
+  }
+}
+
+async function openMedia(row) {
+  const kind = normalizeKind(row.kind, row.name);
+  if (!kind) {
+    return false;
+  }
+  if (opening.value) {
+    return true;
+  }
+  opening.value = true;
+  error.value = "";
+  try {
+    if (kind === "text") {
+      viewer.value = { kind, rows: [row], index: 0 };
+      await loadText(row);
+      await recordAccess(row);
+      return true;
+    }
+
+    if (kind === "image") {
+      // 图片：兄弟列表取当前「最近」列表中的全部图片，支持弹层内翻页
+      const rows = recent.value.filter((item) => normalizeKind(item.kind, item.name) === "image");
+      const siblings = rows.length ? rows : [row];
+      await Promise.all(siblings.map((item) => ensureUrl(item, "image")));
+      const key = entryKey(row);
+      const index = Math.max(0, siblings.findIndex((item) => entryKey(item) === key));
+      viewer.value = { kind, rows: siblings, index };
+    } else {
+      // 音视频：弹层仅播放当前项，无需预取兄弟列表
+      await ensureUrl(row, kind);
+      viewer.value = { kind, rows: [row], index: 0 };
+    }
+    await recordAccess(row);
+    return true;
+  } catch (e) {
+    error.value = String(e);
+    viewer.value = null;
+    return false;
+  } finally {
+    opening.value = false;
+  }
+}
+
+function closeViewer() {
+  viewer.value = null;
+  textContent.value = "";
+  textName.value = "";
+  textLoading.value = false;
+}
+
+function onViewerKeydown(event) {
+  if (event.key === "Escape" && viewer.value) {
+    closeViewer();
+  }
+}
+
 async function openRecent(row) {
-  await openHomeFile(row, folders.value);
+  const previewed = await openMedia(row);
+  if (!previewed) {
+    await openHomeFile(row, folders.value);
+  }
   if (tab.value === "viewed") {
     loadRecent();
   }
 }
 
 onMounted(async () => {
+  document.addEventListener("keydown", onViewerKeydown);
   folders.value = await loadFolderMap();
   loadTicker();
   loadRecent();
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("keydown", onViewerKeydown);
 });
 
 // KeepAlive 下每次回到首页刷新最近列表，保证外部打开的文件即时可见
@@ -298,6 +439,33 @@ onActivated(loadRecent);
             </button>
           </div>
         </section>
+      </div>
+
+      <div v-if="viewer" class="viewer-mask" @click.self="closeViewer">
+        <div class="viewer-box">
+          <div class="viewer-head">
+            <!-- 图片查看器与文本查看器已内置文件名与工具栏，这里不再重复展示 -->
+            <span v-if="viewer.kind !== 'image' && viewer.kind !== 'text'" class="viewer-title"
+              :title="viewer.rows[viewer.index]?.name">
+              {{ viewer.rows[viewer.index]?.name }}
+            </span>
+            <span v-else class="viewer-title"></span>
+            <button type="button" class="btn" @click="closeViewer">
+              {{ $t("common.close") }}
+            </button>
+          </div>
+
+          <ImageViewerView v-if="viewer.kind === 'image'" class="viewer-player" :images="viewerImages"
+            :default-index="viewer.index" />
+          <div v-else-if="viewer.kind === 'text'" class="viewer-player text-stage">
+            <p v-if="textLoading" class="viewer-loading">{{ $t("common.loading") }}</p>
+            <TextViewerView v-else :text="textContent" :name="textName" />
+          </div>
+          <AudioPlayerView v-else-if="viewer.kind === 'audio'" class="viewer-player" :src="viewerSrc"
+            :name="viewer.rows[viewer.index]?.name" />
+          <VideoPlayerView v-else class="viewer-player" :src="viewerSrc"
+            :name="viewer.rows[viewer.index]?.name" />
+        </div>
       </div>
   </div>
 </template>
@@ -719,5 +887,62 @@ button:focus-visible {
   .ticker-track {
     scroll-behavior: auto;
   }
+}
+
+/* 图片预览弹层：与公共空间 PublicView 保持一致 */
+.viewer-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.viewer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(1100px, 94vw);
+  height: min(820px, 88vh);
+}
+
+.viewer-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.viewer-title {
+  flex: 1;
+  overflow: hidden;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer-player {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.text-stage {
+  background: var(--panel);
+  border-radius: 8px;
+}
+
+.viewer-loading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 13px;
 }
 </style>

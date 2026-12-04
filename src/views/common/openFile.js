@@ -24,7 +24,7 @@ export function resolveLocalPath(relative, folderId, folders = []) {
   return root ? `${root}/${text}` : text;
 }
 
-function normalizeKind(kind, name) {
+export function normalizeKind(kind, name) {
   const value = Number(kind ?? 0);
   if (TEXT_KINDS.has(value)) {
     return "text";
