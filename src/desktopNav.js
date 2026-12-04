@@ -22,7 +22,7 @@ import AboutView from "@/views/desktop/about/AboutView.vue";
 import AppGtdView from "@/views/desktop/app/gtd/AppGtdView.vue";
 import AppNotesView from "@/views/desktop/app/notes/AppNotesView.vue";
 import ProfilesView from "@/views/mobile/profiles/ProfilesView.vue";
-import SearchView from "@/views/mobile/search/SearchView.vue";
+import SearchView from "@/views/desktop/search/SearchView.vue";
 import AppListView from "@/views/mobile/app/AppListView.vue";
 import AppContactsView from "@/views/desktop/app/contacts/AppContactsView.vue";
 import AppSmsView from "@/views/desktop/app/sms/AppSmsView.vue";

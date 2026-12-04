@@ -1,6 +1,7 @@
 <!--
  * 搜索（移动端）：对齐 Nas.Android SearchActivity。
  * 本地结果查询 nas_res_file，远端结果复用 docList(key)，关键字写入搜索历史。
+ * 点击结果跳转对应查看器页面（与移动端公共空间一致）。
  -->
 <script setup>
 import { computed, onActivated, onMounted, ref, watch } from "vue";

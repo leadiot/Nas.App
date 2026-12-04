@@ -6,11 +6,16 @@ import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import AppIcon from "@/components/AppIcon.vue";
+import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import PageShell from "@/components/PageShell.vue";
 import SecretLockCard from "@/views/common/SecretLockCard.vue";
+import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
+import { useFilePreview } from "@/composables/useFilePreview";
 import { FILE_TYPE } from "@/enums";
+import { errorText } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
+import { mediaKind } from "@/utils/media";
 
 const locked = ref(true);
 const token = ref("");
@@ -62,6 +67,71 @@ const {
 });
 
 const columnPanelOpen = ref(false);
+
+// 文件预览弹层（与公共空间 PublicView 一致）：私密空间为远端文件，行标识用 id
+const {
+  viewer,
+  viewerImages,
+  viewerSrc,
+  textContent,
+  textName,
+  textLoading,
+  openMedia,
+  closeViewer,
+} = useFilePreview({
+  rowKey: (row) => row.id,
+  resolveUrl: async (row) => remoteMediaUrl(row.id),
+  loadTextContent: async (row) => remoteText(row.id),
+  kindOf: (row) => mediaKind(row.name),
+  getSiblings: (row, kind) =>
+    items.value.filter((item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind),
+  onError: (message) => {
+    error.value = message;
+  },
+});
+
+// 未知类型文件：提示改用系统应用打开
+const unknown = ref(null);
+const unknownBusy = ref(false);
+
+async function onRowDblclick(row) {
+  if (row.type === FILE_TYPE.DIR) {
+    enter(row);
+    return;
+  }
+
+  // 可预览格式由弹层打开；不支持的类型提示改用系统应用打开
+  const opened = await openMedia(row);
+  if (!opened) {
+    unknown.value = { row };
+  }
+}
+
+function closeUnknown() {
+  if (unknownBusy.value) {
+    return;
+  }
+  unknown.value = null;
+}
+
+async function openWithSystem() {
+  if (!unknown.value || unknownBusy.value) {
+    return;
+  }
+
+  unknownBusy.value = true;
+  error.value = "";
+
+  try {
+    await remoteOpen(unknown.value.row.id, unknown.value.row.name);
+    unknown.value = null;
+  } catch (e) {
+    error.value = errorText(e);
+    unknown.value = null;
+  } finally {
+    unknownBusy.value = false;
+  }
+}
 
 function rowClass(row) {
   return row.type === FILE_TYPE.DIR ? "clickable" : "";
@@ -137,7 +207,7 @@ function lock() {
 
       <DataTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items" :loading="loading"
         :row-class="rowClass" :empty-text="key ? $t('files.table.emptyFiltered') : $t('files.currentEmpty')"
-        @row-click="toggle" @row-dblclick="enter">
+        @row-click="toggle" @row-dblclick="onRowDblclick">
         <template #cell-name="{ row }">
           <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
             <AppIcon :name="fileIconName(row)" />
@@ -198,6 +268,24 @@ function lock() {
           </div>
         </div>
       </div>
+
+      <div v-if="unknown" class="dialog-mask" @click.self="closeUnknown">
+        <div class="dialog">
+          <h3 class="dialog-title">{{ $t("files.remote.unknownTitle") }}</h3>
+          <p class="dialog-text">{{ $t("files.remote.unknownMessage", { name: unknown.row.name }) }}</p>
+          <div class="dialog-actions">
+            <button type="button" class="btn" :disabled="unknownBusy" @click="closeUnknown">
+              {{ $t("common.cancel") }}
+            </button>
+            <button type="button" class="btn btn-primary" :disabled="unknownBusy" @click="openWithSystem">
+              {{ unknownBusy ? $t("files.remote.opening") : $t("files.remote.openWithSystem") }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-src="viewerSrc"
+        :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" />
     </template>
   </PageShell>
 </template>

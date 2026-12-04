@@ -2,18 +2,15 @@
  * 公共空间（桌面端）：表格浏览与图片 / 音频 / 视频 / 文本预览。
  */
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import PageShell from "@/components/PageShell.vue";
-import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
-import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
-import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
-import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
+import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
-import { t } from "@/i18n";
+import { useFilePreview } from "@/composables/useFilePreview";
 import { FILE_TYPE } from "@/enums";
 import { errorText } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
@@ -63,85 +60,31 @@ const {
 
 const columnPanelOpen = ref(false);
 
-// 预览地址由服务端流式返回，无需下载到本地
-const mediaUrls = reactive(new Map());
-const viewer = ref(null);
-const opening = ref(false);
-
-// 文本预览内容
-const textContent = ref("");
-const textName = ref("");
-const textLoading = ref(false);
+// 文件预览弹层（复用 composable）：公共空间为远端文件，行标识用 id，地址走远端流式 / 文本接口
+const {
+  viewer,
+  viewerImages,
+  viewerSrc,
+  textContent,
+  textName,
+  textLoading,
+  openMedia,
+  closeViewer,
+} = useFilePreview({
+  rowKey: (row) => row.id,
+  resolveUrl: async (row) => remoteMediaUrl(row.id),
+  loadTextContent: async (row) => remoteText(row.id),
+  kindOf: (row) => mediaKind(row.name),
+  getSiblings: (row, kind) =>
+    items.value.filter((item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind),
+  onError: (message) => {
+    error.value = message;
+  },
+});
 
 // 未知类型文件：提示改用系统应用打开
 const unknown = ref(null);
 const unknownBusy = ref(false);
-
-async function ensureUrl(row) {
-  if (mediaUrls.has(row.id)) {
-    return mediaUrls.get(row.id);
-  }
-
-  const url = await remoteMediaUrl(row.id);
-  mediaUrls.set(row.id, url);
-  return url;
-}
-
-const viewerImages = computed(() => {
-  if (viewer.value?.kind !== "image") {
-    return [];
-  }
-
-  return viewer.value.rows.map((row) => ({
-    name: row.name,
-    url: mediaUrls.get(row.id) || "",
-  }));
-});
-
-const viewerSrc = computed(() => {
-  const row = viewer.value?.rows[viewer.value?.index];
-  return row ? mediaUrls.get(row.id) || "" : "";
-});
-
-async function openMedia(row) {
-  const kind = mediaKind(row.name);
-  if (!kind) {
-    error.value = t("files.remote.unsupported");
-    return;
-  }
-  if (opening.value) {
-    return;
-  }
-
-  opening.value = true;
-  error.value = "";
-
-  try {
-    if (kind === "text") {
-      // 文本不走媒体地址，直接取回内容交给文本查看器
-      textLoading.value = true;
-      textContent.value = "";
-      textName.value = row.name;
-      viewer.value = { kind, rows: [row], index: 0 };
-      textContent.value = await remoteText(row.id);
-      return;
-    }
-
-    const rows = items.value.filter(
-      (item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind,
-    );
-    const siblings = rows.length ? rows : [row];
-    await Promise.all(siblings.map(ensureUrl));
-    const index = Math.max(0, siblings.findIndex((item) => item.id === row.id));
-    viewer.value = { kind, rows: siblings, index };
-  } catch (e) {
-    error.value = errorText(e);
-    viewer.value = null;
-  } finally {
-    textLoading.value = false;
-    opening.value = false;
-  }
-}
 
 async function onRowDblclick(row) {
   if (row.type === FILE_TYPE.DIR) {
@@ -149,12 +92,11 @@ async function onRowDblclick(row) {
     return;
   }
 
-  if (!mediaKind(row.name)) {
+  // 可预览格式由弹层打开；不支持的类型提示改用系统应用打开
+  const opened = await openMedia(row);
+  if (!opened) {
     unknown.value = { row };
-    return;
   }
-
-  await openMedia(row);
 }
 
 function closeUnknown() {
@@ -183,30 +125,13 @@ async function openWithSystem() {
   }
 }
 
-function closeViewer() {
-  viewer.value = null;
-  textContent.value = "";
-  textName.value = "";
-}
-
-function onKeydown(event) {
-  if (event.key === "Escape") {
-    closeViewer();
-  }
-}
-
 function rowClass(row) {
   return row.type === FILE_TYPE.DIR ? "clickable" : "";
 }
 
 onMounted(async () => {
-  document.addEventListener("keydown", onKeydown);
   await loadColumns();
   await load();
-});
-
-onBeforeUnmount(() => {
-  document.removeEventListener("keydown", onKeydown);
 });
 </script>
 
@@ -333,88 +258,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="viewer" class="viewer-mask" @click.self="closeViewer">
-      <div class="viewer-box">
-        <div class="viewer-head">
-          <!-- 图片查看器与文本查看器已内置文件名与工具栏，这里不再重复展示 -->
-          <span v-if="viewer.kind !== 'image' && viewer.kind !== 'text'" class="viewer-title"
-            :title="viewer.rows[viewer.index]?.name">
-            {{ viewer.rows[viewer.index]?.name }}
-          </span>
-          <span v-else class="viewer-title"></span>
-          <button type="button" class="btn" @click="closeViewer">
-            {{ $t("common.close") }}
-          </button>
-        </div>
-
-        <ImageViewerView v-if="viewer.kind === 'image'" class="viewer-player" :images="viewerImages"
-          :default-index="viewer.index" />
-        <div v-else-if="viewer.kind === 'text'" class="viewer-player text-stage">
-          <p v-if="textLoading" class="viewer-loading">{{ $t("common.loading") }}</p>
-          <TextViewerView v-else :text="textContent" :name="textName" />
-        </div>
-        <AudioPlayerView v-else-if="viewer.kind === 'audio'" class="viewer-player" :src="viewerSrc"
-          :name="viewer.rows[viewer.index]?.name" />
-        <VideoPlayerView v-else class="viewer-player" :src="viewerSrc" :name="viewer.rows[viewer.index]?.name" />
-      </div>
-    </div>
+    <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-src="viewerSrc"
+      :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" />
   </PageShell>
 </template>
-
-<style scoped>
-.viewer-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 55;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(0, 0, 0, 0.55);
-}
-
-.viewer-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: min(1100px, 94vw);
-  height: min(820px, 88vh);
-}
-
-.viewer-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.viewer-title {
-  flex: 1;
-  overflow: hidden;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.viewer-player {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.text-stage {
-  background: var(--panel);
-  border-radius: 8px;
-}
-
-.viewer-loading {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  font-size: 13px;
-}
-</style>
