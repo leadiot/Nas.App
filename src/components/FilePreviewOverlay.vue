@@ -24,22 +24,11 @@ const emit = defineEmits(["close"]);
 <template>
   <div v-if="viewer" class="viewer-mask" @click.self="emit('close')">
     <div class="viewer-box">
-      <div v-if="viewer.kind !== 'image' && viewer.kind !== 'video' && viewer.kind !== 'audio'" class="viewer-head">
-        <span v-if="viewer.kind !== 'text'" class="viewer-title"
-          :title="viewer.rows[viewer.index]?.name">
-          {{ viewer.rows[viewer.index]?.name }}
-        </span>
-        <span v-else class="viewer-title"></span>
-        <button type="button" class="btn" @click="emit('close')">
-          {{ $t("common.close") }}
-        </button>
-      </div>
-
       <ImageViewerView v-if="viewer.kind === 'image'" class="viewer-player" :images="viewerImages"
         :default-index="viewer.index" @close="emit('close')" />
       <div v-else-if="viewer.kind === 'text'" class="viewer-player text-stage">
         <p v-if="textLoading" class="viewer-loading">{{ $t("common.loading") }}</p>
-        <TextViewerView v-else :text="textContent" :name="textName" />
+        <TextViewerView v-else :text="textContent" :name="textName" @close="emit('close')" />
       </div>
       <AudioPlayerView v-else-if="viewer.kind === 'audio'" class="viewer-player" :src="viewerSrc"
         :name="viewer.rows[viewer.index]?.name" :tracks="viewerAudios" :default-index="viewer.index"
@@ -68,22 +57,6 @@ const emit = defineEmits(["close"]);
   gap: 8px;
   width: min(1100px, 94vw);
   height: min(820px, 88vh);
-}
-
-.viewer-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.viewer-title {
-  flex: 1;
-  overflow: hidden;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .viewer-player {

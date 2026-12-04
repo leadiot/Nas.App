@@ -227,17 +227,6 @@ watch(key, () => {
 
     <div v-if="viewerState" class="viewer-mask" @click.self="onPlayerClose">
       <div class="viewer-box">
-        <div v-if="viewerState.kind !== 'image' && viewerState.kind !== 'video' && viewerState.kind !== 'audio'" class="viewer-head">
-          <span
-            v-if="viewerState.kind !== 'text'"
-            class="viewer-title"
-            :title="viewerState.rows[viewerState.index]?.name"
-          >
-            {{ viewerState.rows[viewerState.index]?.name }}
-          </span>
-          <span v-else class="viewer-title"></span>
-          <button type="button" class="btn" @click="onPlayerClose">{{ t("common.close") }}</button>
-        </div>
         <ImageViewerView
           v-if="viewerState.kind === 'image'"
           class="viewer-player"
@@ -247,7 +236,7 @@ watch(key, () => {
         />
         <div v-else-if="viewerState.kind === 'text'" class="viewer-player text-stage">
           <p v-if="textLoading" class="viewer-loading">{{ t("common.loading") }}</p>
-          <TextViewerView v-else :text="textContent" :name="textName" />
+          <TextViewerView v-else :text="textContent" :name="textName" @close="onPlayerClose" />
         </div>
         <AudioPlayerView
           v-else-if="viewerState.kind === 'audio'"
@@ -292,20 +281,6 @@ watch(key, () => {
   gap: 8px;
   width: min(1100px, 94vw);
   height: min(820px, 88vh);
-}
-.viewer-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.viewer-title {
-  flex: 1;
-  overflow: hidden;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .viewer-player {
   display: flex;

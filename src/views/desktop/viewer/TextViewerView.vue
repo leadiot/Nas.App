@@ -4,10 +4,12 @@
  * 从全局预览请求读取文件（本地读路径，远端按 resId 经 Rust 代理取内容）。
  */
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import AppIcon from "@/components/AppIcon.vue";
 import PageShell from "@/components/PageShell.vue";
 import { remoteText, textRead } from "@/api";
-import { usePageToast } from "@/composables/useToast";
+import { activeTab, closeTab } from "@/tabs";
+import { showToast, usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
 import { previewFile, previewRequest } from "@/views/common/filePreview";
@@ -29,6 +31,8 @@ const props = defineProps({
   },
 });
 
+const emit = defineEmits(["close"]);
+
 const MIN_FONT = 11;
 const MAX_FONT = 24;
 
@@ -46,12 +50,15 @@ const fileText = ref("");
 const fileSize = ref(0);
 const loading = ref(false);
 const error = ref("");
-const notice = ref("");
-const toastMode = usePageToast({ error, notice });
-const wrap = ref(true);
+const toastMode = usePageToast({ error });
 const fontSize = ref(13);
+const wrap = ref(true);
 
 const content = computed(() => (props.text ? props.text : fileText.value));
+// 按行渲染，行号与逻辑行一一对应（自动换行时行号仍对齐首行）
+const textLines = computed(() =>
+  content.value ? content.value.split(/\r\n|\r|\n/) : [],
+);
 const title = computed(() => (props.text ? props.name : fileName.value || props.name));
 const canReload = computed(() => Boolean(props.src) || Boolean(filePath.value));
 
@@ -67,8 +74,6 @@ const stats = computed(() => ({
   compact: compact.value,
   size: formatSize(props.text ? new Blob([props.text]).size : fileSize.value),
 }));
-
-let noticeTimer = 0;
 
 function formatSize(value) {
   const size = Number(value ?? 0);
@@ -91,14 +96,6 @@ function baseName(path) {
   return String(path ?? "").split(/[\\/]/).pop() ?? "";
 }
 
-function flash(message) {
-  notice.value = message;
-  window.clearTimeout(noticeTimer);
-  noticeTimer = window.setTimeout(() => {
-    notice.value = "";
-  }, 2000);
-}
-
 async function load(target) {
   const value = String(target ?? "").trim();
   if (!value) {
@@ -111,7 +108,6 @@ async function load(target) {
 
   loading.value = true;
   error.value = "";
-  notice.value = "";
 
   try {
     if (/^https?:/i.test(value)) {
@@ -203,9 +199,21 @@ async function copyAll() {
 
   try {
     await navigator.clipboard.writeText(content.value);
-    flash(t("tools.textviewer.copied"));
+    showToast(t("tools.textviewer.copied"), "success");
   } catch (e) {
     error.value = errorText(e);
+  }
+}
+
+function handleClose() {
+  // 嵌入在弹层 / 文档库中：交给调用方关闭
+  if (embedded.value) {
+    emit("close");
+    return;
+  }
+  // 页签页面模式：关闭当前活动页签
+  if (activeTab.value) {
+    closeTab(activeTab.value.id);
   }
 }
 
@@ -219,9 +227,6 @@ watch(
   { immediate: true },
 );
 
-onBeforeUnmount(() => {
-  window.clearTimeout(noticeTimer);
-});
 </script>
 
 <template>
@@ -241,32 +246,45 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="!toastMode && error" class="notice">{{ error }}</div>
-    <div v-else-if="!toastMode && notice" class="notice">{{ notice }}</div>
 
     <div class="viewer">
       <div class="viewer-bar">
         <span class="viewer-name" :title="title">{{ title }}</span>
         <div class="viewer-actions">
-          <label class="checkbox">
-            <input v-model="wrap" type="checkbox" />
-            {{ $t("tools.textviewer.wrap") }}
-          </label>
-          <button type="button" class="btn" :disabled="fontSize <= MIN_FONT" :title="$t('tools.textviewer.zoomOut')"
+          <button type="button" class="icon-btn" :class="{ active: wrap }"
+            :title="$t('tools.textviewer.wrap')" :aria-label="$t('tools.textviewer.wrap')"
+            :aria-pressed="wrap" @click="wrap = !wrap">
+            <AppIcon name="wrap-text" />
+          </button>
+          <button type="button" class="icon-btn" :disabled="fontSize <= MIN_FONT"
+            :title="$t('tools.textviewer.zoomOut')" :aria-label="$t('tools.textviewer.zoomOut')"
             @click="adjustFont(-1)">
-            A-
+            <AppIcon name="zoom-out" />
           </button>
-          <button type="button" class="btn" :disabled="fontSize >= MAX_FONT" :title="$t('tools.textviewer.zoomIn')"
+          <button type="button" class="icon-btn" :disabled="fontSize >= MAX_FONT"
+            :title="$t('tools.textviewer.zoomIn')" :aria-label="$t('tools.textviewer.zoomIn')"
             @click="adjustFont(1)">
-            A+
+            <AppIcon name="zoom-in" />
           </button>
-          <button type="button" class="btn" :disabled="!content" @click="copyAll">
-            {{ $t("tools.textviewer.copy") }}
+          <button type="button" class="icon-btn" :disabled="!content"
+            :title="$t('tools.textviewer.copy')" :aria-label="$t('tools.textviewer.copy')"
+            @click="copyAll">
+            <AppIcon name="copy" />
+          </button>
+          <button type="button" class="icon-btn" :title="$t('common.close')" :aria-label="$t('common.close')"
+            @click="handleClose">
+            <AppIcon name="close" />
           </button>
         </div>
       </div>
 
-      <pre v-if="content" class="viewer-body" :class="{ nowrap: !wrap }"
-        :style="{ fontSize: `${fontSize}px` }">{{ content }}</pre>
+      <div v-if="textLines.length" class="viewer-body" :class="{ nowrap: !wrap }"
+        :style="{ fontSize: `${fontSize}px` }">
+        <div v-for="(line, index) in textLines" :key="index" class="code-line">
+          <span class="line-no" aria-hidden="true">{{ index + 1 }}</span>
+          <span class="line-text">{{ line || " " }}</span>
+        </div>
+      </div>
       <div v-else class="viewer-empty">{{ $t("tools.textviewer.empty") }}</div>
 
       <div class="viewer-status">
@@ -299,44 +317,107 @@ onBeforeUnmount(() => {
 
 .viewer-bar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  align-items: center;
   gap: 12px;
-  padding: 6px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border);
-  flex-wrap: wrap;
 }
 
+/* 文件名靠左，超长自动换行 */
 .viewer-name {
-  overflow: hidden;
+  flex: 1;
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 20px;
+  white-space: normal;
+  word-break: break-all;
 }
 
+/* 操作按钮靠右，统一用图标 */
 .viewer-actions {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text);
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* 自动换行开关处于开启状态时的强调色 */
+.icon-btn.active {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--accent);
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
 }
 
 .viewer-body {
   flex: 1;
   min-height: 0;
-  margin: 0;
-  padding: 14px 16px;
+  padding: 10px 0 14px;
   overflow: auto;
   color: var(--text);
   font-family: Consolas, "Courier New", monospace;
   line-height: 1.7;
-  white-space: pre-wrap;
-  word-break: break-word;
   user-select: text;
 }
 
-.viewer-body.nowrap {
+.code-line {
+  display: flex;
+  align-items: flex-start;
+}
+
+/* 行号列：横向滚动时吸附在左侧 */
+.line-no {
+  position: sticky;
+  left: 0;
+  flex: none;
+  width: 52px;
+  padding-right: 12px;
+  background: var(--panel);
+  color: var(--muted);
+  text-align: right;
+  user-select: none;
+}
+
+.line-text {
+  flex: 1;
+  min-width: 0;
+  padding-right: 16px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 关闭自动换行：单行显示，横向滚动 */
+.viewer-body.nowrap .line-text {
   white-space: pre;
   word-break: normal;
 }

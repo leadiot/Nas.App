@@ -5,11 +5,10 @@
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
-import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
-import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
-import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
-import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
-import { remoteDownloadUrl, remoteMediaUrl, remoteText } from "@/api";
+import { remoteDownloadUrl, remoteMediaUrl } from "@/api";
+import { goTo as goPage } from "@/navigate";
+import { setMobileTitle } from "@/mobileNav";
+import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 import { useLoadMore } from "@/composables/useLoadMore";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { usePageToast } from "@/composables/useToast";
@@ -232,10 +231,6 @@ function resetSearch() {
 // 预览地址由服务端流式返回，无需下载到本地
 const mediaUrls = reactive(new Map());
 const opening = ref(false);
-const viewer = ref(null);
-const textContent = ref("");
-const textName = ref("");
-const textLoading = ref(false);
 const unknownRow = ref(null);
 
 // Vf 只用于图片预览；音视频用 Df 下载地址，与原生播放器一致。
@@ -256,39 +251,6 @@ async function ensureUrl(row, kind) {
   return url;
 }
 
-const viewerImages = computed(() => {
-  if (viewer.value?.kind !== "image") {
-    return [];
-  }
-
-  return viewer.value.rows.map((row) => ({
-    name: row.name,
-    url: mediaUrls.get(mediaCacheKey(row, "image")) || "",
-  }));
-});
-
-const viewerAudios = computed(() => {
-  if (viewer.value?.kind !== "audio") {
-    return [];
-  }
-
-  return viewer.value.rows.map((row) => ({
-    name: row.name,
-    path: mediaUrls.get(mediaCacheKey(row, "download")) || "",
-  }));
-});
-
-const viewerRow = computed(() => viewer.value?.rows[viewer.value?.index] ?? null);
-
-const viewerSrc = computed(() => {
-  const row = viewerRow.value;
-  if (!row) {
-    return "";
-  }
-  const kind = viewer.value?.kind === "image" ? "image" : "download";
-  return mediaUrls.get(mediaCacheKey(row, kind)) || "";
-});
-
 async function openPreview(row) {
   const kind = mediaKind(row.name);
   if (!kind) {
@@ -304,35 +266,36 @@ async function openPreview(row) {
 
   try {
     if (kind === "text") {
-      // 文本不走媒体地址，直接取回内容交给文本查看器
-      textLoading.value = true;
-      textContent.value = "";
-      textName.value = row.name;
-      viewer.value = { kind, rows: [row], index: 0 };
-      textContent.value = await remoteText(row.id);
-      return;
+      // 移动端文本查看器按 resId 自行取内容，这里只传定位信息
+      openFilePreview({ kind, resId: String(row.id), name: row.name, local: false }, []);
+    } else {
+      const siblings = items.value.filter(
+        (item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind,
+      );
+      const rows = siblings.length ? siblings : [row];
+      await Promise.all(rows.map((item) => ensureUrl(item, kind)));
+      // 同类型兄弟文件组成歌单/图集，地址直接交给移动端查看器
+      const entries = rows.map((item) => ({
+        name: item.name,
+        path: mediaUrls.get(mediaCacheKey(item, kind)) || "",
+        resId: String(item.id),
+        local: false,
+      }));
+      const current = entries[rows.findIndex((item) => item.id === row.id)] ?? entries[0];
+      openFilePreview(
+        { kind, path: current.path, name: current.name, resId: current.resId, local: false },
+        entries,
+      );
     }
 
-    const siblings = items.value.filter(
-      (item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind,
-    );
-    const rows = siblings.length ? siblings : [row];
-    await Promise.all(rows.map((row) => ensureUrl(row, kind)));
-    const index = Math.max(0, rows.findIndex((item) => item.id === row.id));
-    viewer.value = { kind, rows, index };
+    // 查看器页顶栏显示文件名，返回/切页时由导航统一清空
+    setMobileTitle(row.name);
+    goPage(VIEWER_PAGE_KEYS[kind]);
   } catch (e) {
     error.value = errorText(e);
-    viewer.value = null;
   } finally {
-    textLoading.value = false;
     opening.value = false;
   }
-}
-
-function closeViewer() {
-  viewer.value = null;
-  textContent.value = "";
-  textName.value = "";
 }
 
 function onRowClick(row) {
@@ -541,40 +504,6 @@ function onRowClick(row) {
       </div>
     </div>
 
-    <div v-if="viewer" class="mr-viewer" @click.self="closeViewer">
-      <div v-if="viewer.kind !== 'image' && viewer.kind !== 'video' && viewer.kind !== 'audio'" class="mr-viewer-head">
-        <span class="mr-viewer-name" :title="viewerRow?.name">
-          {{ viewer.kind === "text" ? "" : viewerRow?.name }}
-        </span>
-        <button type="button" class="mr-viewer-close" :aria-label="$t('common.close')" @click="closeViewer">
-          <AppIcon name="close" />
-        </button>
-      </div>
-
-      <div class="mr-viewer-body">
-        <ImageViewerView
-          v-if="viewer.kind === 'image'"
-          class="mr-player"
-          :images="viewerImages"
-          :default-index="viewer.index"
-          @close="closeViewer"
-        />
-        <div v-else-if="viewer.kind === 'text'" class="mr-player mr-text-stage">
-          <p v-if="textLoading" class="mr-viewer-loading">{{ $t("common.loading") }}</p>
-          <TextViewerView v-else :text="textContent" :name="textName" />
-        </div>
-        <AudioPlayerView
-          v-else-if="viewer.kind === 'audio'"
-          class="mr-player"
-          :src="viewerSrc"
-          :name="viewerRow?.name"
-          :tracks="viewerAudios"
-          :default-index="viewer.index"
-          @close="closeViewer"
-        />
-        <VideoPlayerView v-else class="mr-player" :src="viewerSrc" :name="viewerRow?.name" @close="closeViewer" />
-      </div>
-    </div>
   </div>
 </template>
 
@@ -829,94 +758,5 @@ function onRowClick(row) {
   color: var(--text);
   font-weight: 600;
   word-break: break-all;
-}
-
-.mr-viewer {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  padding: var(--inset-top) 0 var(--inset-bottom);
-  background: #171a20;
-}
-
-.mr-viewer-head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 8px 4px 16px;
-}
-
-.mr-viewer-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: #ffffff;
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mr-viewer-close {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #ffffff;
-}
-
-.mr-viewer-close:active {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.mr-viewer-close svg {
-  width: 20px;
-  height: 20px;
-}
-
-.mr-viewer-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  padding: 0 8px 8px;
-}
-
-.mr-player {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.mr-player :deep(.player-head) {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-}
-
-.mr-player :deep(.player-actions) {
-  flex-wrap: nowrap;
-}
-
-.mr-text-stage {
-  overflow: hidden;
-  border-radius: 8px;
-  background: var(--panel);
-}
-
-.mr-viewer-loading {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  font-size: 13px;
 }
 </style>
