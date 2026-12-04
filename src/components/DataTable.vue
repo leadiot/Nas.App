@@ -85,7 +85,10 @@ function toggleRow(row) {
 }
 
 function columnStyle(column) {
-  return column.width ? { width: `${column.width}px` } : null;
+  const style = {};
+  if (column.width) style.width = `${column.width}px`;
+  if (column.minWidth) style.minWidth = `${column.minWidth}px`;
+  return Object.keys(style).length ? style : null;
 }
 
 function headerClass(column) {
@@ -164,6 +167,7 @@ function cellClass(column, row) {
               v-for="column in columns"
               :key="column.key"
               :class="cellClass(column, row)"
+              :style="columnStyle(column)"
             >
               <slot :name="`cell-${column.key}`" :row="row" :column="column">
                 {{ row[column.key] }}

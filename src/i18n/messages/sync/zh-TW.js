@@ -39,10 +39,12 @@ export default {
   "sync.tab.include": "包含規則",
   "sync.tab.exclude": "排除規則",
 
-  "sync.col.direction": "方向",
+  "sync.col.direction": "同步方向",
+  "sync.col.status": "同步狀態",
+  "sync.col.pending": "待同步",
 
   "sync.folders.description": "設定本機目錄與遠端目錄的對應關係，供同步任務使用。",
-  "sync.folders.create": "新增映射",
+  "sync.folders.create": "新增同步",
   "sync.folders.total": "共 {count} 筆映射",
   "sync.folders.localDir": "本機目錄",
   "sync.folders.remoteDir": "遠端目錄",
@@ -128,6 +130,7 @@ export default {
   "sync.folders.runningLocked": "同步進行中，請先在清單中暫停同步",
   "sync.folders.moreActions": "更多操作",
 
+  "sync.files.description": "瀏覽所選同步目錄中的本機檔案，可進入子目錄或開啟檔案預覽。",
   "sync.tasks.description": "管理本機目錄與遠端目錄之間的同步任務。",
   "sync.tasks.summary": "共 {count} 個同步目錄，每 5 秒自動重新整理",
   "sync.tasks.pendingUpload": "待上傳",

@@ -48,7 +48,7 @@ export default {
   "menu.public": "公共空間",
   "menu.secret": "私密空間",
   "menu.trash": "回收筒",
-  "menu.folders": "目錄管理",
+  "menu.folders": "同步目錄",
   "menu.sync": "同步任務",
   "menu.syncFiles": "同步檔案",
   "menu.filePreview": "檔案預覽",

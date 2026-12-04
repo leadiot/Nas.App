@@ -829,7 +829,8 @@ button {
 }
 
 .row-actions .btn {
-  padding: 4px 8px;
+  height: 26px;
+  padding: 0 8px;
   font-size: 12px;
 }
 

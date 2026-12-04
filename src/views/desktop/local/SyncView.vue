@@ -1,350 +1,221 @@
-/**
- * 桌面版同步视图：移动版见 views/mobile/local/SyncView.vue，
- * 两端各自独立，便于分别扩展；桌面端 error / notice 用内联提示。
- */
+<!-- 桌面版同步文件：接收目录管理传入的目录，以表格浏览本地文件并打开桌面查看器。 -->
 <script setup>
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
-import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import PageShell from "@/components/PageShell.vue";
-import { syncScan, syncStart, syncStatus, syncStop } from "@/api";
-import { useColumnSettings } from "@/composables/useColumnSettings";
-import { useTable } from "@/composables/useTable";
-import { useTableExport } from "@/composables/useTableExport";
+import { useLocalBrowser } from "@/composables/useLocalBrowser";
+import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
-import { PAGE, WATCH } from "@/enums";
-import { errorText, formatTime } from "@/utils/format";
-import { syncModeText } from "@/utils/sync";
+import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
+import { formatSize, formatTime } from "@/utils/format";
+import { fileIconName } from "@/utils/fileIcon";
+import { mediaKind } from "@/utils/media";
+import { activeFolder } from "@/views/common/folderFiles";
+import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
+import { recordAccess } from "@/views/common/openFile";
 
-const POLL_INTERVAL = PAGE.TASK_POLL_MS;
-
-const WATCH_TEXT = {
-  [WATCH.IDLE]: "sync.tasks.state.pending",
-  [WATCH.RUNNING]: "sync.tasks.state.running",
-  [WATCH.PAUSED]: "sync.tasks.state.paused",
-  [WATCH.STOPPED]: "sync.tasks.state.stopped",
-};
-
-const ACTIONS = {
-  start: { run: syncStart, messageKey: "sync.tasks.notice.started" },
-  stop: { run: syncStop, messageKey: "sync.tasks.notice.stopped" },
-  scan: { run: syncScan, messageKey: "sync.tasks.notice.scan" },
-};
-
+const stack = ref([]);
+const detail = ref(null);
 const {
-  items,
-  total,
-  totalPages,
-  page,
-  canPrev,
-  canNext,
+  path: browserPath,
+  entries,
   loading,
   error,
-  load,
-  changePage,
-} = useTable({
-  fetcher: ({ page: current, limit }) => syncStatus(current, limit),
-  pageSize: PAGE.SIZE,
-  rowKey: "folderId",
-});
+  open: openDir,
+  reset: resetBrowser,
+} = useLocalBrowser();
 
-const busyIds = ref(new Set());
-const notice = ref("");
-const columnPanelOpen = ref(false);
-const exportMenuOpen = ref(false);
-
-let timer = null;
-let skipFirstActivate = true;
-
-function startTimer() {
-  if (timer) {
-    return;
-  }
-  timer = setInterval(() => load({ silent: true }), POLL_INTERVAL);
-}
-
-function stopTimer() {
-  if (timer) {
-    clearInterval(timer);
-    timer = null;
-  }
-}
-
-function statusText(item) {
-  const key = WATCH_TEXT[item.watch];
-  return key ? t(key) : t("sync.tasks.state.pending");
-}
-
-function isBusy(item) {
-  return busyIds.value.has(item.folderId);
-}
-
-const TASK_COLUMNS = [
-  { key: "name", label: "common.name", width: 120, value: (row) => row.name || "-" },
-  {
-    key: "localPath",
-    label: "sync.folders.localDir",
-    width: 220,
-    class: "cell-path",
-    value: (row) => row.localPath || "-",
-  },
-  {
-    key: "sync",
-    label: "sync.col.direction",
-    width: 100,
-    class: "col-type",
-    value: (row) => syncModeText(row.sync),
-  },
-  {
-    key: "status",
-    label: "common.status",
-    width: 90,
-    class: "col-type",
-    value: (row) => statusText(row),
-  },
-  {
-    key: "pendingUpload",
-    label: "sync.tasks.pendingUpload",
-    width: 100,
-    class: "col-count",
-    value: (row) => String(row.pendingUpload ?? 0),
-  },
-  {
-    key: "pendingDownload",
-    label: "sync.tasks.pendingDownload",
-    width: 110,
-    class: "col-count",
-    value: (row) => String(row.pendingDownload ?? 0),
-  },
-  {
-    key: "lastTime",
-    label: "sync.tasks.lastSync",
-    width: 160,
-    class: "col-time",
-    value: (row) => formatTime(row.lastTime),
-  },
-  {
-    key: "error",
-    label: "sync.tasks.error",
-    width: 0,
-    class: "cell-error",
-    value: (row) => row.error || "-",
-  },
-  { key: "actions", label: "common.actions", width: 236, class: "col-actions" },
+const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
+const currentPath = computed(() => browserPath.value || stack.value.at(-1)?.path || "");
+const columns = [
+  { key: "name", label: "common.name", width: 0 },
+  { key: "type", label: "common.type", width: 100, class: "col-type" },
+  { key: "size", label: "common.size", width: 110, class: "col-size" },
+  { key: "modified", label: "common.modified", width: 170, class: "col-time" },
+  { key: "actions", label: "common.actions", width: 150, class: "col-actions" },
 ];
 
-const {
-  columns,
-  visibleColumns,
-  load: loadColumns,
-  toggle: toggleColumn,
-  move: moveColumn,
-  setWidth: setColumnWidth,
-  reset: resetColumns,
-} = useColumnSettings("tasks.columns", TASK_COLUMNS);
-
-function toggleExportMenu() {
-  exportMenuOpen.value = !exportMenuOpen.value;
-  columnPanelOpen.value = false;
+function enter(entry) {
+  stack.value = [...stack.value, { path: entry.path, name: entry.name }];
+  openDir(entry.path);
 }
 
-function pickExport(format) {
-  exportMenuOpen.value = false;
-  exportList(format);
+function goToCrumb(index) {
+  if (index >= stack.value.length - 1) return;
+  stack.value = stack.value.slice(0, index + 1);
+  const target = stack.value.at(-1);
+  if (target) openDir(target.path);
 }
 
-function closeMenusOnOutsideClick(event) {
-  if (!event.target.closest(".footer-tools")) {
-    exportMenuOpen.value = false;
-    columnPanelOpen.value = false;
-  }
-}
-
-// 操作列只用于页面交互，不参与导出
-const exportColumns = computed(() =>
-  visibleColumns.value.filter((column) => column.key !== "actions"),
-);
-
-const { exporting, exportList: runExport } = useTableExport({
-  rows: items,
-  columns: exportColumns,
-  prefix: "tasks",
-});
-
-async function exportList(format) {
-  if (exporting.value || items.value.length === 0) {
-    return;
-  }
-
-  error.value = "";
-  notice.value = "";
-
-  try {
-    const path = await runExport(format);
-    if (path) {
-      notice.value = t("files.table.exported", { path });
-    }
-  } catch (e) {
-    error.value = errorText(e);
+function goUp() {
+  if (stack.value.length > 1) {
+    goToCrumb(stack.value.length - 2);
+  } else {
+    goTo(PAGE_KEYS.folders);
   }
 }
 
 function refresh() {
-  notice.value = "";
-  load();
+  const path = stack.value.at(-1)?.path;
+  if (path) openDir(path);
 }
 
-async function run(item, kind) {
-  const action = ACTIONS[kind];
-  if (!action || isBusy(item)) {
+function openPreview(entry) {
+  const kind = mediaKind(entry.name);
+  if (!kind) {
+    showToast(t("files.remote.unsupported"), "error");
     return;
   }
-
-  busyIds.value.add(item.folderId);
-  error.value = "";
-  notice.value = "";
-
-  try {
-    await action.run(item.folderId);
-    notice.value = t("sync.taskNotice", {
-      name: item.name || item.folderId,
-      message: t(action.messageKey),
-    });
-    await load({ silent: true });
-  } catch (e) {
-    error.value = errorText(e);
-  } finally {
-    busyIds.value.delete(item.folderId);
-  }
+  const siblings = ["image", "audio"].includes(kind)
+    ? entries.value.filter((item) => !item.isDir && mediaKind(item.name) === kind)
+        .map((item) => ({ path: item.path, name: item.name }))
+    : [];
+  recordAccess({
+    resType: 0,
+    resId: "",
+    kind: 0,
+    name: entry.name,
+    path: entry.path,
+    realPath: entry.path,
+  });
+  openFilePreview({ kind, path: entry.path, name: entry.name, local: true }, siblings);
+  goTo(VIEWER_PAGE_KEYS[kind]);
 }
 
-onMounted(async () => {
-  document.addEventListener("click", closeMenusOnOutsideClick);
-  await loadColumns();
-  await load();
-  startTimer();
-});
+function openEntry(entry) {
+  if (entry.isDir) enter(entry);
+  else openPreview(entry);
+}
 
-// KeepAlive 缓存下切走时停轮询，切回时恢复并静默刷新；
-// 首次挂载紧跟的 onActivated 由 onMounted 负责，跳过以免重复请求。
+let appliedToken = -1;
+let skipFirstActivate = true;
+
+function applyFolder() {
+  if (activeFolder.token === appliedToken) {
+    refresh();
+    return;
+  }
+  appliedToken = activeFolder.token;
+  detail.value = null;
+  const path = activeFolder.localPath;
+  if (String(path ?? "").trim().startsWith("media://")) {
+    stack.value = [];
+    resetBrowser();
+    return;
+  }
+  stack.value = path ? [{ path, name: activeFolder.name || folderName.value }] : [];
+  resetBrowser();
+  if (path) openDir(path);
+}
+
+onMounted(applyFolder);
 onActivated(() => {
   if (skipFirstActivate) {
     skipFirstActivate = false;
     return;
   }
-  startTimer();
-  load({ silent: true });
-});
-
-onDeactivated(stopTimer);
-
-onBeforeUnmount(() => {
-  document.removeEventListener("click", closeMenusOnOutsideClick);
-  stopTimer();
+  applyFolder();
 });
 </script>
 
 <template>
-  <PageShell fill :title="$t('menu.sync')" :description="$t('sync.tasks.description')">
+  <PageShell fill :title="folderName" :description="$t('sync.files.description')">
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn" :disabled="loading" @click="refresh">
-          {{ $t("common.refresh") }}
-        </button>
+        <button type="button" class="btn" @click="goUp">{{ $t("files.remote.goUp") }}</button>
+        <button type="button" class="btn" :disabled="loading || !currentPath" @click="refresh">{{ $t("common.refresh") }}</button>
       </div>
     </div>
 
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice success">{{ notice }}</div>
+    <div class="browser-location">
+      <div class="crumbs">
+        <template v-for="(crumb, index) in stack" :key="crumb.path">
+          <button v-if="index < stack.length - 1" type="button" class="crumb" @click="goToCrumb(index)">{{ crumb.name }}</button>
+          <span v-else class="crumb current">{{ crumb.name }}</span>
+          <span v-if="index < stack.length - 1" class="separator">/</span>
+        </template>
+      </div>
+      <span class="current-path" :title="currentPath">{{ currentPath || "—" }}</span>
+    </div>
 
-    <DataTable class="table-body" :columns="visibleColumns" :rows="items" :selectable="false" :loading="loading"
-      :empty-text="$t('sync.tasks.empty')">
-      <template #cell-sync="{ row }">
-        {{ syncModeText(row.sync) }}
+    <div v-if="error" class="notice">{{ error }}</div>
+
+    <DataTable
+      class="table-body"
+      row-key="path"
+      :columns="columns"
+      :rows="entries"
+      :selectable="false"
+      :loading="loading"
+      :clickable="true"
+      :empty-text="$t('files.currentEmpty')"
+      @row-dblclick="openEntry"
+    >
+      <template #cell-name="{ row }">
+        <span class="file-mark" :class="row.isDir ? 'dir' : 'doc'"><AppIcon :name="fileIconName(row)" /></span>
+        <span class="file-name" :title="row.name">{{ row.name }}</span>
       </template>
-      <template #cell-status="{ row }">
-        <span class="state" :class="{ on: row.watch === WATCH.RUNNING }">{{ statusText(row) }}</span>
-      </template>
-      <template #cell-lastTime="{ row }">
-        {{ formatTime(row.lastTime) }}
-      </template>
-      <template #cell-error="{ row }">
-        <span :title="row.error">{{ row.error || "-" }}</span>
-      </template>
+      <template #cell-type="{ row }">{{ row.isDir ? $t("files.folder") : $t("files.file") }}</template>
+      <template #cell-size="{ row }">{{ row.isDir ? "—" : formatSize(row.size) }}</template>
+      <template #cell-modified="{ row }">{{ formatTime(row.modified) }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <button type="button" class="btn" :disabled="row.watch === WATCH.RUNNING || isBusy(row)" @click="run(row, 'start')">
-            {{ $t("sync.tasks.start") }}
-          </button>
-          <button type="button" class="btn" :disabled="row.watch !== WATCH.RUNNING || isBusy(row)" @click="run(row, 'stop')">
-            {{ $t("sync.tasks.stop") }}
-          </button>
-          <button type="button" class="btn" :disabled="isBusy(row)" @click="run(row, 'scan')">
-            {{ $t("sync.tasks.scan") }}
-          </button>
+          <button type="button" class="btn" @click.stop="openEntry(row)">{{ $t("common.open") }}</button>
+          <button v-if="!row.isDir" type="button" class="btn" @click.stop="detail = row">{{ $t("files.remote.detail") }}</button>
         </div>
       </template>
     </DataTable>
 
     <div class="toolbar table-footer">
       <div class="toolbar-group">
-        <span class="toolbar-text">{{ $t("sync.tasks.summary", { count: total }) }}</span>
-        <div class="pager">
-          <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">
-            {{ $t("files.prevPage") }}
-          </button>
-          <span class="pager-text">
-            {{ $t("files.table.pageInfo", { page, pages: totalPages }) }}
-          </span>
-          <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">
-            {{ $t("files.nextPage") }}
-          </button>
-        </div>
+        <span class="toolbar-text">{{ $t("files.itemCount", { count: entries.length }) }}</span>
       </div>
-      <div class="footer-tools">
-        <div class="tool-menu">
-          <button type="button" class="icon-btn" :title="$t('files.table.export')"
-            :aria-label="$t('files.table.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
-            <AppIcon name="download" />
-          </button>
-          <div v-if="exportMenuOpen" class="tool-popover export-menu">
-            <button type="button" class="menu-item" @click="pickExport('csv')">
-              {{ $t("files.table.exportCsv") }}
-            </button>
-            <button type="button" class="menu-item" @click="pickExport('json')">
-              {{ $t("files.table.exportJson") }}
-            </button>
-          </div>
+    </div>
+
+    <div v-if="detail" class="dialog-mask" @click.self="detail = null">
+      <div class="dialog dialog-wide">
+        <h3 class="dialog-title">{{ $t("files.remote.detail") }}</h3>
+        <dl class="detail-list">
+          <dt>{{ $t("common.name") }}</dt><dd>{{ detail.name }}</dd>
+          <dt>{{ $t("common.type") }}</dt><dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
+          <dt>{{ $t("common.path") }}</dt><dd>{{ detail.path }}</dd>
+          <dt>{{ $t("common.size") }}</dt><dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
+          <dt>{{ $t("common.modified") }}</dt><dd>{{ formatTime(detail.modified) }}</dd>
+        </dl>
+        <div class="dialog-actions">
+          <button type="button" class="btn" @click="detail = null">{{ $t("common.close") }}</button>
         </div>
-        <ColumnSettings v-model:open="columnPanelOpen" :columns="columns" :visible-count="visibleColumns.length"
-          :title="$t('files.table.columns')" :auto-label="$t('files.table.columnAuto')"
-          :reset-label="$t('files.table.columnReset')" @toggle="toggleColumn" @move="moveColumn"
-          @width="setColumnWidth" @reset="resetColumns" />
       </div>
     </div>
   </PageShell>
 </template>
 
 <style scoped>
-
-.table-body :deep(.cell-path) {
-  max-width: 280px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.browser-location {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
 }
-
-.table-body :deep(.cell-error) {
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--danger, #d64545);
+.crumbs { display: flex; flex: none; align-items: center; white-space: nowrap; }
+.crumb { padding: 0; border: 0; background: transparent; color: var(--brand); }
+.crumb.current { color: var(--text); font-weight: 600; }
+.separator { padding: 0 7px; color: var(--muted); }
+.current-path { min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table-body :deep(.col-actions) { white-space: nowrap; }
+.dialog-wide { width: 540px; }
+.detail-list { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px 14px; margin: 0; font-size: 13px; }
+.detail-list dt { color: var(--muted); }
+.detail-list dd { margin: 0; word-break: break-all; }
+@media (max-width: 760px) {
+  .browser-location { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .current-path { max-width: 100%; }
 }
-
-.state.on {
-  color: var(--success, #2e7d32);
-}
-
 </style>

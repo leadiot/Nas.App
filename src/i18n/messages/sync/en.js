@@ -39,10 +39,12 @@ export default {
   "sync.tab.include": "Include rules",
   "sync.tab.exclude": "Exclude rules",
 
-  "sync.col.direction": "Direction",
+  "sync.col.direction": "Sync direction",
+  "sync.col.status": "Sync status",
+  "sync.col.pending": "Pending",
 
   "sync.folders.description": "Configure mappings between local and remote folders for sync tasks.",
-  "sync.folders.create": "New mapping",
+  "sync.folders.create": "New sync",
   "sync.folders.total": "{count} mappings",
   "sync.folders.localDir": "Local folder",
   "sync.folders.remoteDir": "Remote folder",
@@ -128,6 +130,7 @@ export default {
   "sync.folders.runningLocked": "Sync is running. Pause it in the list before saving or deleting.",
   "sync.folders.moreActions": "More actions",
 
+  "sync.files.description": "Browse local files in the selected sync folder, enter subfolders, or open file previews.",
   "sync.tasks.description": "Manage sync tasks between local and remote folders.",
   "sync.tasks.summary": "{count} sync folders, refreshed every 5 seconds",
   "sync.tasks.pendingUpload": "Pending upload",

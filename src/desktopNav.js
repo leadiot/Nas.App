@@ -44,8 +44,6 @@ export const menuGroups = [
     titleKey: "menu.group.sync",
     items: [
       { key: PAGE_KEYS.folders, titleKey: "menu.folders", component: FoldersView },
-      { key: PAGE_KEYS.sync, titleKey: "menu.sync", component: SyncView },
-      { key: PAGE_KEYS.logs, titleKey: "menu.logs", component: LogsView },
     ],
   },
   {
@@ -75,6 +73,10 @@ export const mobileMenuItems = [
   // 桌面端工具入口：已从侧边菜单移除，仅通过首页快捷入口可达
   { key: PAGE_KEYS.notes, titleKey: "menu.notes", component: AppNotesView },
   { key: PAGE_KEYS.gtd, titleKey: "menu.gtd", component: AppGtdView },
+  // 同步任务并入目录管理；同步文件页仅从目录名称进入，并接收当前目录参数
+  { key: PAGE_KEYS.sync, titleKey: "menu.syncFiles", component: SyncView },
+  // 日志页仅从目录管理的详情按钮进入，并接收目录筛选参数
+  { key: PAGE_KEYS.logs, titleKey: "menu.logs", component: LogsView },
   // 首页搜索栏压栈打开的独立搜索页，不进底部导航
   { key: PAGE_KEYS.search, titleKey: "search.title", component: SearchView },
   { key: PAGE_KEYS.remote, titleKey: "mobile.nav.remote", component: RemoteView },

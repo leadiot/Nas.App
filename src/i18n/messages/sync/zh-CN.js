@@ -39,10 +39,12 @@ export default {
   "sync.tab.include": "包含规则",
   "sync.tab.exclude": "排除规则",
 
-  "sync.col.direction": "方向",
+  "sync.col.direction": "同步方向",
+  "sync.col.status": "同步状态",
+  "sync.col.pending": "待同步",
 
   "sync.folders.description": "配置本地目录与远端目录的对应关系，供同步任务使用。",
-  "sync.folders.create": "新建映射",
+  "sync.folders.create": "新建同步",
   "sync.folders.total": "共 {count} 条映射",
   "sync.folders.localDir": "本地目录",
   "sync.folders.remoteDir": "远端目录",
@@ -128,6 +130,7 @@ export default {
   "sync.folders.runningLocked": "同步进行中，请先在列表中暂停同步",
   "sync.folders.moreActions": "更多操作",
 
+  "sync.files.description": "浏览所选同步目录中的本地文件，可进入子目录或打开文件预览。",
   "sync.tasks.description": "管理本地目录与远端目录之间的同步任务。",
   "sync.tasks.summary": "共 {count} 个同步目录，每 5 秒自动刷新",
   "sync.tasks.pendingUpload": "待上传",
