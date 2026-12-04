@@ -489,6 +489,10 @@ function handleClose() {
   display: flex;
   flex: 1;
   flex-direction: column;
+  /* 固定宽度并水平居中；窄屏（含移动端同组件复用）由 max-width 兜底 */
+  width: 420px;
+  max-width: 100%;
+  margin: 0 auto;
   min-height: 200px;
   overflow: hidden;
   border: 1px solid var(--border);
