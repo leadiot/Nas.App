@@ -19,12 +19,17 @@ defineProps({
 <template>
   <section class="page" :class="{ 'page-fill': fill }">
     <header class="page-head">
-      <div>
-        <h1>{{ title }}</h1>
-        <p v-if="description">{{ description }}</p>
+      <div class="page-head-top">
+        <div>
+          <h1>{{ title }}</h1>
+          <p v-if="description">{{ description }}</p>
+        </div>
+        <div class="page-actions">
+          <slot name="actions" />
+        </div>
       </div>
-      <div class="page-actions">
-        <slot name="actions" />
+      <div v-if="$slots.breadcrumb" class="page-breadcrumb">
+        <slot name="breadcrumb" />
       </div>
     </header>
 
@@ -43,9 +48,20 @@ defineProps({
 
 .page-head {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.page-head-top {
+  display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+}
+
+.page-breadcrumb {
+  display: flex;
+  min-width: 0;
 }
 
 .page-head h1 {

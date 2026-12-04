@@ -2,14 +2,14 @@
 export default {
 
   "files.remote.description": "浏览 NAS 服务端上的文件与文件夹。",
-  "files.remote.public": "公共空间",
+  "files.remote.public": "公共",
   "files.remote.unsupported": "该文件类型暂不支持预览",
   "files.preview.noFile": "没有可预览的文件，请从同步文件列表中选择文件。",
   "files.remote.unknownTitle": "无法预览该文件",
   "files.remote.unknownMessage": "「{name}」的类型不支持内置预览，是否使用系统默认应用打开？",
   "files.remote.openWithSystem": "使用系统应用打开",
   "files.remote.opening": "正在准备文件...",
-  "files.remote.devices": "设备空间",
+  "files.remote.devices": "设备",
   "files.remote.deleteConfirm": "确定删除选中的 {count} 项吗？该操作不可撤销。",
   "files.remote.folderCreated": "目录已创建",
   "files.remote.renameSuccess": "更名成功",
@@ -29,7 +29,7 @@ export default {
   "files.table.exportJson": "导出 JSON",
   "files.table.exported": "已导出到 {path}",
 
-  "files.private.title": "私密空间",
+  "files.private.title": "私密",
   "files.private.description": "访问受保护的私密文件区域。",
   "files.private.setupHint": "首次使用，请设置 4-32 位访问口令",
   "files.private.enterPasscode": "请输入口令",

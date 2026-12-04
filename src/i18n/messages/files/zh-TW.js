@@ -2,14 +2,14 @@
 export default {
 
   "files.remote.description": "瀏覽 NAS 伺服器上的檔案與資料夾。",
-  "files.remote.public": "公共空間",
+  "files.remote.public": "公共",
   "files.remote.unsupported": "該檔案類型暫不支援預覽",
   "files.preview.noFile": "沒有可預覽的檔案，請從同步檔案清單中選擇檔案。",
   "files.remote.unknownTitle": "無法預覽此檔案",
   "files.remote.unknownMessage": "「{name}」的類型不支援內建預覽，是否使用系統預設應用程式開啟？",
   "files.remote.openWithSystem": "使用系統應用程式開啟",
   "files.remote.opening": "正在準備檔案...",
-  "files.remote.devices": "裝置空間",
+  "files.remote.devices": "裝置",
   "files.remote.deleteConfirm": "確定刪除選取的 {count} 項嗎？此操作無法復原。",
   "files.remote.folderCreated": "目錄已建立",
   "files.remote.renameSuccess": "更名成功",
@@ -29,7 +29,7 @@ export default {
   "files.table.exportJson": "匯出 JSON",
   "files.table.exported": "已匯出至 {path}",
 
-  "files.private.title": "私密空間",
+  "files.private.title": "私密",
   "files.private.description": "存取受保護的私密檔案區域。",
   "files.private.setupHint": "首次使用，請設定 4-32 位存取口令",
   "files.private.enterPasscode": "請輸入口令",

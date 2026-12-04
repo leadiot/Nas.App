@@ -2,14 +2,14 @@
 export default {
 
   "files.remote.description": "Browse files and folders on the NAS server.",
-  "files.remote.public": "Public space",
+  "files.remote.public": "Public",
   "files.remote.unsupported": "Preview is not supported for this file type",
   "files.preview.noFile": "No file to preview. Select a file from the sync files list.",
   "files.remote.unknownTitle": "Cannot preview this file",
   "files.remote.unknownMessage": "\"{name}\" cannot be previewed. Open it with the system default app?",
   "files.remote.openWithSystem": "Open with system app",
   "files.remote.opening": "Preparing file...",
-  "files.remote.devices": "Device space",
+  "files.remote.devices": "Device",
   "files.remote.deleteConfirm": "Delete the {count} selected items? This cannot be undone.",
   "files.remote.folderCreated": "Directory created",
   "files.remote.renameSuccess": "Renamed successfully",
@@ -29,7 +29,7 @@ export default {
   "files.table.exportJson": "Export JSON",
   "files.table.exported": "Exported to {path}",
 
-  "files.private.title": "Private Space",
+  "files.private.title": "Private",
   "files.private.description": "Access the protected private file area.",
   "files.private.setupHint": "First use: set a 4-32 character access code",
   "files.private.enterPasscode": "Please enter the access code",

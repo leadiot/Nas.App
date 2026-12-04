@@ -91,10 +91,8 @@ function lock() {
       </button>
     </template>
 
-    <SecretLockCard v-if="locked" @unlocked="onUnlocked" />
-
-    <template v-else>
-      <div class="crumbs">
+    <template #breadcrumb>
+      <div v-if="!locked" class="crumbs">
         <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
           <span v-if="index > 0" class="crumb-sep">/</span>
           <span v-if="node.gap" class="crumb-sep">…</span>
@@ -103,7 +101,11 @@ function lock() {
           </button>
         </template>
       </div>
+    </template>
 
+    <SecretLockCard v-if="locked" @unlocked="onUnlocked" />
+
+    <template v-else>
       <div class="toolbar">
         <div class="toolbar-group">
           <button type="button" class="btn" :disabled="!canGoUp || loading" @click="goUp">

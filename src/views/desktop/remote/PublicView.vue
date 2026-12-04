@@ -212,15 +212,17 @@ onBeforeUnmount(() => {
 
 <template>
   <PageShell fill :title="$t('files.remote.public')" :description="$t('files.remote.description')">
-    <div class="crumbs">
-      <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
-        <span v-if="index > 0" class="crumb-sep">/</span>
-        <span v-if="node.gap" class="crumb-sep">…</span>
-        <button v-else type="button" class="crumb" :class="{ current: node.current }" @click="goTo(node.index)">
-          {{ node.index === 0 ? $t("files.rootDir") : node.name }}
-        </button>
-      </template>
-    </div>
+    <template #breadcrumb>
+      <div class="crumbs">
+        <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
+          <span v-if="index > 0" class="crumb-sep">/</span>
+          <span v-if="node.gap" class="crumb-sep">…</span>
+          <button v-else type="button" class="crumb" :class="{ current: node.current }" @click="goTo(node.index)">
+            {{ node.index === 0 ? $t("files.rootDir") : node.name }}
+          </button>
+        </template>
+      </div>
+    </template>
 
     <div class="toolbar">
       <div class="toolbar-group">
