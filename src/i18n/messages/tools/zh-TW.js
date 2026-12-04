@@ -150,5 +150,10 @@ export default {
   "tools.media.fullscreen": "全螢幕",
   "tools.media.exitFullscreen": "結束全螢幕",
   "tools.media.loop": "循環播放",
+  "tools.media.rotateLeft": "左旋轉",
+  "tools.media.rotateRight": "右旋轉",
+  "tools.media.setWallpaper": "設為桌布",
+  "tools.media.setWallpaperSuccess": "已設為桌布",
+  "tools.media.setWallpaperFailed": "設定桌布失敗",
 
 };

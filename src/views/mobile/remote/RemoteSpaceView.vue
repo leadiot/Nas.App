@@ -531,9 +531,9 @@ function onRowClick(row) {
     </div>
 
     <div v-if="viewer" class="mr-viewer" @click.self="closeViewer">
-      <div class="mr-viewer-head">
+      <div v-if="viewer.kind !== 'image'" class="mr-viewer-head">
         <span class="mr-viewer-name" :title="viewerRow?.name">
-          {{ viewer.kind === "image" || viewer.kind === "text" ? "" : viewerRow?.name }}
+          {{ viewer.kind === "text" ? "" : viewerRow?.name }}
         </span>
         <button type="button" class="mr-viewer-close" :aria-label="$t('common.close')" @click="closeViewer">
           <AppIcon name="close" />
@@ -546,6 +546,7 @@ function onRowClick(row) {
           class="mr-player"
           :images="viewerImages"
           :default-index="viewer.index"
+          @close="closeViewer"
         />
         <div v-else-if="viewer.kind === 'text'" class="mr-player mr-text-stage">
           <p v-if="textLoading" class="mr-viewer-loading">{{ $t("common.loading") }}</p>

@@ -2,15 +2,25 @@
  * 图片播放器
  * 作为通用组件使用时传入 images / defaultIndex；
  * 作为页面打开（搜索结果/最近更新）时从全局预览请求取图片与当前索引。
+ *
+ * 布局：顶栏（返回 / 文件名 / 索引）、中区（上一张 / 图片 / 下一张）、
+ * 底栏（缩放 / 全屏 / 左右旋转 / 设为壁纸）；点击图片切换底栏显隐。
  */
 <script setup>
 import { computed, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import AppIcon from "@/components/AppIcon.vue";
 import MediaView from "@/components/MediaView.vue";
 import { previewFile } from "@/views/common/filePreview";
+import { setWallpaper as apiSetWallpaper, setWallpaperFromPath } from "@/api";
+import { toastError, toastSuccess } from "@/composables/useToast";
+import { errorText } from "@/utils/format";
+import { t } from "@/i18n";
+import { isMobile } from "@/platform";
+import { activeTab, closeTab } from "@/tabs";
 
 const props = defineProps({
-  // 图片列表：字符串路径/URL，或 { path | url | src, name }
+  // 图片列表：字符串路径/URL，或 { path | url | src, name, id?, resId?, local? }
   images: {
     type: Array,
     default: () => [],
@@ -22,7 +32,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["change"]);
+const emit = defineEmits(["change", "close"]);
 
 const EXTERNAL = /^(https?:|data:|blob:|file:)/i;
 const MIN_SCALE = 0.2;
@@ -34,9 +44,16 @@ const pageImages = computed(() => {
     return [];
   }
   if (previewFile.entries.length) {
-    return previewFile.entries.map((item) => ({ path: item.path, name: item.name }));
+    return previewFile.entries.map((item) => ({
+      path: item.path,
+      name: item.name,
+      resId: item.resId,
+      local: item.local,
+    }));
   }
-  return previewFile.path ? [{ path: previewFile.path, name: previewFile.name }] : [];
+  return previewFile.path
+    ? [{ path: previewFile.path, name: previewFile.name, resId: previewFile.resId, local: previewFile.local }]
+    : [];
 });
 
 const sourceImages = computed(() => (props.images.length ? props.images : pageImages.value));
@@ -56,7 +73,7 @@ function toItem(raw) {
         src = raw;
       }
     }
-    return { name: baseName(raw), src };
+    return { name: baseName(raw), src, path: raw, local: true, id: "", resId: "" };
   }
 
   const path = raw?.path ?? raw?.url ?? raw?.src ?? "";
@@ -68,7 +85,14 @@ function toItem(raw) {
       src = path;
     }
   }
-  return { name: raw?.name || baseName(path), src };
+  return {
+    name: raw?.name || baseName(path),
+    src,
+    path,
+    id: raw?.id ?? "",
+    resId: raw?.resId ?? "",
+    local: Boolean(raw?.local),
+  };
 }
 
 const list = computed(() => sourceImages.value.map(toItem));
@@ -105,22 +129,25 @@ const current = computed(() => list.value[index.value] ?? null);
 
 const scale = ref(1);
 const rotation = ref(0);
-const flipX = ref(false);
 const panX = ref(0);
 const panY = ref(0);
 const dragging = ref(false);
 const fullscreen = ref(false);
+const toolbarVisible = ref(true);
 const viewport = ref(null);
 let dragStart = null;
+let pointerDown = null;
 
 const imageStyle = computed(() => ({
-  transform: `translate(${panX.value}px, ${panY.value}px) scale(${scale.value}) rotate(${rotation.value}deg) scaleX(${flipX.value ? -1 : 1})`,
+  transform: `translate(${panX.value}px, ${panY.value}px) scale(${scale.value}) rotate(${rotation.value}deg)`,
 }));
+
+const zoomPercent = computed(() => `${Math.round(scale.value * 100)}%`);
 
 function resetTransform() {
   scale.value = 1;
-  rotation.value = 0;
-  flipX.value = false;
+  // 归到最近的整圈（视觉上等同 0°），避免复位时反向空转一整圈
+  rotation.value = Math.round(rotation.value / 360) * 360;
   panX.value = 0;
   panY.value = 0;
 }
@@ -150,16 +177,21 @@ function onWheel(event) {
   zoom(event.deltaY < 0 ? 1.1 : 1 / 1.1);
 }
 
-function rotate() {
+// 旋转角度持续累加、不取模：取模会让 270°→360° 变成 270°→0°，过渡动画反向回绕。
+function rotateLeft() {
   if (current.value) {
-    rotation.value = (rotation.value + 90) % 360;
+    rotation.value -= 90;
   }
 }
 
-function flip() {
+function rotateRight() {
   if (current.value) {
-    flipX.value = !flipX.value;
+    rotation.value += 90;
   }
+}
+
+function toggleToolbar() {
+  toolbarVisible.value = !toolbarVisible.value;
 }
 
 function startDrag(event) {
@@ -187,8 +219,66 @@ function endDrag(event) {
   viewport.value?.releasePointerCapture?.(event.pointerId);
 }
 
+// 记录指针按下位置，位移超过阈值视为拖拽，pointerup 时仅对「点击」切换底栏，避免拖拽误触发。
+function onPointerDown(event) {
+  pointerDown = { x: event.clientX, y: event.clientY, moved: false };
+  startDrag(event);
+}
+
+function onPointerMove(event) {
+  if (pointerDown) {
+    const dx = event.clientX - pointerDown.x;
+    const dy = event.clientY - pointerDown.y;
+    if (dx * dx + dy * dy > 25) {
+      pointerDown.moved = true;
+    }
+  }
+  moveDrag(event);
+}
+
+function onPointerUp(event) {
+  endDrag(event);
+  const pos = pointerDown;
+  pointerDown = null;
+  if (pos && !pos.moved) {
+    toggleToolbar();
+  }
+}
+
+function handleBack() {
+  if (props.images.length) {
+    emit("close");
+    return;
+  }
+  // 页签页面模式：关闭当前活动页签
+  if (activeTab.value) {
+    closeTab(activeTab.value.id);
+  }
+}
+
 function toggleFullscreen() {
   fullscreen.value = !fullscreen.value;
+}
+
+async function setWallpaper() {
+  const c = current.value;
+  if (!c) {
+    return;
+  }
+  try {
+    if (c.local) {
+      await setWallpaperFromPath(c.path || "", c.name || "");
+    } else {
+      const id = c.id || c.resId;
+      if (!id) {
+        throw new Error(t("tools.media.setWallpaperFailed"));
+      }
+      await apiSetWallpaper(id, c.name || "");
+    }
+    toastSuccess(t("tools.media.setWallpaperSuccess"));
+  } catch (e) {
+    toastError(errorText(e) || t("tools.media.setWallpaperFailed"));
+  }
 }
 
 function onKeydown(event) {
@@ -202,6 +292,9 @@ function onKeydown(event) {
     zoom(1.2);
   } else if (event.key === "-") {
     zoom(1 / 1.2);
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    handleBack();
   }
 }
 
@@ -212,63 +305,137 @@ defineExpose({ step, resetTransform });
   <MediaView v-if="!hasImages" kind="image" />
 
   <div v-else class="image-player" :class="{ fullscreen }" tabindex="0" @keydown="onKeydown">
-    <div class="player-head">
-      <span class="player-name" :title="current?.name">{{ current?.name }}</span>
-      <span class="player-counter">{{ index + 1 }} / {{ list.length }}</span>
-      <div class="player-actions">
-        <button type="button" class="btn" :disabled="list.length < 2" @click="step(-1)">
-          {{ $t("tools.media.prev") }}
-        </button>
-        <button type="button" class="btn" :disabled="list.length < 2" @click="step(1)">
-          {{ $t("tools.media.next") }}
-        </button>
-        <button type="button" class="btn" :disabled="scale <= MIN_SCALE" @click="zoom(1 / 1.2)">
-          {{ $t("tools.media.zoomOut") }}
-        </button>
-        <button type="button" class="btn" :disabled="scale >= MAX_SCALE" @click="zoom(1.2)">
-          {{ $t("tools.media.zoomIn") }}
-        </button>
-        <button type="button" class="btn" @click="rotate">{{ $t("tools.media.rotate") }}</button>
-        <button type="button" class="btn" @click="flip">{{ $t("tools.media.flip") }}</button>
-        <button type="button" class="btn" @click="resetTransform">{{ $t("tools.media.reset") }}</button>
-        <button type="button" class="btn" @click="toggleFullscreen">
-          {{ fullscreen ? $t("tools.media.exitFullscreen") : $t("tools.media.fullscreen") }}
-        </button>
-      </div>
+    <div class="ip-top">
+      <button type="button" class="ip-back" @click="handleBack">
+        <AppIcon name="arrow-back" />
+        <span>{{ $t("common.back") }}</span>
+      </button>
+      <span class="ip-name" :title="current?.name">{{ current?.name }}</span>
+      <span class="ip-counter">{{ index + 1 }} / {{ list.length }}</span>
     </div>
 
-    <div
-      ref="viewport"
-      class="image-viewport"
-      :class="{ dragging }"
-      @wheel.prevent="onWheel"
-      @pointerdown="startDrag"
-      @pointermove="moveDrag"
-      @pointerup="endDrag"
-      @pointercancel="endDrag"
-    >
-      <img
-        v-if="current"
-        :src="current.src"
-        :style="imageStyle"
-        :alt="current.name"
-        draggable="false"
-        @dragstart.prevent
-      />
-      <p v-else class="stage-empty">{{ $t("tools.media.imageEmpty") }}</p>
+    <div class="ip-stage">
+      <button
+        type="button"
+        class="ip-nav ip-nav-prev"
+        :disabled="list.length < 2"
+        :title="$t('tools.media.prev')"
+        @click="step(-1)"
+      >
+        <AppIcon name="chevron-right" style="transform: scaleX(-1)" />
+      </button>
+
+      <div
+        ref="viewport"
+        class="ip-viewport"
+        :class="{ dragging }"
+        @wheel.prevent="onWheel"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
+        @pointercancel="onPointerUp"
+      >
+        <img
+          v-if="current"
+          :src="current.src"
+          :style="imageStyle"
+          :alt="current.name"
+          draggable="false"
+          @dragstart.prevent
+        />
+        <p v-else class="stage-empty">{{ $t("tools.media.imageEmpty") }}</p>
+      </div>
+
+      <button
+        type="button"
+        class="ip-nav ip-nav-next"
+        :disabled="list.length < 2"
+        :title="$t('tools.media.next')"
+        @click="step(1)"
+      >
+        <AppIcon name="chevron-right" />
+      </button>
     </div>
+
+    <transition name="ip-fade">
+      <div v-show="toolbarVisible" class="ip-bottom">
+        <div class="ip-toolbar">
+          <button
+            type="button"
+            class="ip-tool"
+            :disabled="scale <= MIN_SCALE"
+            :title="$t('tools.media.zoomOut')"
+            @click="zoom(1 / 1.2)"
+          >
+            <AppIcon name="zoom-out" />
+          </button>
+          <button
+            type="button"
+            class="ip-zoom-level"
+            :title="$t('tools.media.reset')"
+            @click="resetTransform"
+          >
+            {{ zoomPercent }}
+          </button>
+          <button
+            type="button"
+            class="ip-tool"
+            :disabled="scale >= MAX_SCALE"
+            :title="$t('tools.media.zoomIn')"
+            @click="zoom(1.2)"
+          >
+            <AppIcon name="zoom-in" />
+          </button>
+          <button
+            type="button"
+            class="ip-tool"
+            :title="fullscreen ? $t('tools.media.exitFullscreen') : $t('tools.media.fullscreen')"
+            @click="toggleFullscreen"
+          >
+            <AppIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
+          </button>
+          <span class="ip-sep"></span>
+          <button
+            type="button"
+            class="ip-tool"
+            :title="$t('tools.media.rotateLeft')"
+            @click="rotateLeft"
+          >
+            <AppIcon name="rotate" style="transform: scaleX(-1)" />
+          </button>
+          <button
+            type="button"
+            class="ip-tool"
+            :title="$t('tools.media.rotateRight')"
+            @click="rotateRight"
+          >
+            <AppIcon name="rotate" />
+          </button>
+          <span class="ip-sep"></span>
+          <button
+            v-if="!isMobile"
+            type="button"
+            class="ip-tool"
+            :title="$t('tools.media.setWallpaper')"
+            @click="setWallpaper"
+          >
+            <AppIcon name="wallpaper" />
+          </button>
+        </div>
+      </div>
+    </transition>
   </div>
 </template>
 
 <style scoped>
 .image-player {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 320px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
+  background: #111418;
+  color: #fff;
   overflow: hidden;
   outline: none;
 }
@@ -278,20 +445,44 @@ defineExpose({ step, resetTransform });
   inset: 0;
   z-index: 60;
   height: auto;
-  border: none;
-  border-radius: 0;
+  min-height: 0;
 }
 
-.player-head {
+.ip-top {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  flex: none;
+  height: 52px;
+  padding: 0 16px;
+  background: rgba(20, 22, 28, 0.9);
 }
 
-.player-name {
+.ip-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ip-back:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ip-back :deep(svg) {
+  width: 18px;
+  height: 18px;
+}
+
+.ip-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   font-size: 13px;
   font-weight: 600;
@@ -299,37 +490,37 @@ defineExpose({ step, resetTransform });
   white-space: nowrap;
 }
 
-.player-counter {
-  font-size: 12px;
-  color: var(--muted);
+.ip-counter {
   flex: none;
+  font-size: 12px;
+  color: #b9c0cc;
 }
 
-.player-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-left: auto;
-}
-
-.image-viewport {
-  display: flex;
+.ip-stage {
+  position: relative;
   flex: 1;
+  min-height: 0;
+  display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 0;
-  background: #1f2430;
+}
+
+.ip-viewport {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   touch-action: none;
   cursor: grab;
 }
 
-.image-viewport.dragging {
+.ip-viewport.dragging {
   cursor: grabbing;
 }
 
-.image-viewport img {
+.ip-viewport img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -340,5 +531,129 @@ defineExpose({ step, resetTransform });
 .stage-empty {
   color: #b9c0cc;
   font-size: 13px;
+}
+
+.ip-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  cursor: pointer;
+  z-index: 2;
+  transition: background 0.15s;
+}
+
+.ip-nav:hover {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.ip-nav:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.ip-nav :deep(svg) {
+  width: 22px;
+  height: 22px;
+}
+
+.ip-nav-prev {
+  left: 16px;
+}
+
+.ip-nav-next {
+  right: 16px;
+}
+
+.ip-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ip-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 24px;
+  background: rgba(20, 22, 28, 0.92);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+
+.ip-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #e6e9ef;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.ip-tool:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ip-tool:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ip-tool :deep(svg) {
+  width: 18px;
+  height: 18px;
+}
+
+.ip-zoom-level {
+  min-width: 52px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #cfd6e0;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ip-zoom-level:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ip-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.ip-fade-enter-active,
+.ip-fade-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.ip-fade-enter-from,
+.ip-fade-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
 }
 </style>

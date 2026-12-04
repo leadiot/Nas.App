@@ -81,6 +81,7 @@ const viewerImages = computed(() => {
   return viewerState.value.rows.map((row) => ({
     name: row.name,
     url: mediaUrls.get(row.id) || "",
+    id: String(row.id ?? ""),
   }));
 });
 
@@ -218,10 +219,9 @@ watch(key, () => {
 
     <div v-if="viewerState" class="viewer-mask" @click.self="onPlayerClose">
       <div class="viewer-box">
-        <div class="viewer-head">
-          <!-- 图片查看器与文本查看器已内置文件名与工具栏，这里不再重复展示 -->
+        <div v-if="viewerState.kind !== 'image'" class="viewer-head">
           <span
-            v-if="viewerState.kind !== 'image' && viewerState.kind !== 'text'"
+            v-if="viewerState.kind !== 'text'"
             class="viewer-title"
             :title="viewerState.rows[viewerState.index]?.name"
           >
@@ -235,6 +235,7 @@ watch(key, () => {
           class="viewer-player"
           :images="viewerImages"
           :default-index="viewerState.index"
+          @close="onPlayerClose"
         />
         <div v-else-if="viewerState.kind === 'text'" class="viewer-player text-stage">
           <p v-if="textLoading" class="viewer-loading">{{ t("common.loading") }}</p>

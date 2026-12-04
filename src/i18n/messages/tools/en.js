@@ -150,5 +150,10 @@ export default {
   "tools.media.fullscreen": "Fullscreen",
   "tools.media.exitFullscreen": "Exit fullscreen",
   "tools.media.loop": "Loop",
+  "tools.media.rotateLeft": "Rotate left",
+  "tools.media.rotateRight": "Rotate right",
+  "tools.media.setWallpaper": "Set as wallpaper",
+  "tools.media.setWallpaperSuccess": "Wallpaper set",
+  "tools.media.setWallpaperFailed": "Failed to set wallpaper",
 
 };

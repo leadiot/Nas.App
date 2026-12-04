@@ -174,6 +174,15 @@ export function remoteOpen(id, name) {
   return invoke("remote_open", { id, name });
 }
 
+// 设为壁纸：远端文件按编号下载到临时目录后设置；本地文件直接使用其路径。
+export function setWallpaper(id, name) {
+  return invoke("set_wallpaper", { id, name, path: "" });
+}
+
+export function setWallpaperFromPath(path, name) {
+  return invoke("set_wallpaper", { id: "", name, path });
+}
+
 export function secretStatus() {
   return invoke("secret_status");
 }

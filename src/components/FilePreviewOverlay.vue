@@ -23,9 +23,8 @@ const emit = defineEmits(["close"]);
 <template>
   <div v-if="viewer" class="viewer-mask" @click.self="emit('close')">
     <div class="viewer-box">
-      <div class="viewer-head">
-        <!-- 图片查看器与文本查看器已内置文件名与工具栏，这里不再重复展示 -->
-        <span v-if="viewer.kind !== 'image' && viewer.kind !== 'text'" class="viewer-title"
+      <div v-if="viewer.kind !== 'image'" class="viewer-head">
+        <span v-if="viewer.kind !== 'text'" class="viewer-title"
           :title="viewer.rows[viewer.index]?.name">
           {{ viewer.rows[viewer.index]?.name }}
         </span>
@@ -36,7 +35,7 @@ const emit = defineEmits(["close"]);
       </div>
 
       <ImageViewerView v-if="viewer.kind === 'image'" class="viewer-player" :images="viewerImages"
-        :default-index="viewer.index" />
+        :default-index="viewer.index" @close="emit('close')" />
       <div v-else-if="viewer.kind === 'text'" class="viewer-player text-stage">
         <p v-if="textLoading" class="viewer-loading">{{ $t("common.loading") }}</p>
         <TextViewerView v-else :text="textContent" :name="textName" />

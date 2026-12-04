@@ -213,6 +213,8 @@ pub fn run() {
             commands::remote_text,
             #[cfg(desktop)]
             commands::remote_open,
+            #[cfg(desktop)]
+            commands::set_wallpaper,
             commands::secret_status,
             commands::secret_unlock,
             commands::trash_restore,

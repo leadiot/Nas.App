@@ -150,5 +150,10 @@ export default {
   "tools.media.fullscreen": "全屏",
   "tools.media.exitFullscreen": "退出全屏",
   "tools.media.loop": "循环播放",
+  "tools.media.rotateLeft": "左旋转",
+  "tools.media.rotateRight": "右旋转",
+  "tools.media.setWallpaper": "设为壁纸",
+  "tools.media.setWallpaperSuccess": "已设为壁纸",
+  "tools.media.setWallpaperFailed": "设置壁纸失败",
 
 };

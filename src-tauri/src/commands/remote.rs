@@ -326,6 +326,73 @@ pub async fn remote_open(
     tauri_plugin_opener::open_path(&target, None::<&str>).map_err(|e| AppError::Api(e.to_string()))
 }
 
+/// 设为桌面壁纸：path 非空时直接使用本地文件，否则按 id 下载远端文件到临时目录后设置。
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn set_wallpaper(
+    state: tauri::State<'_, AppState>,
+    id: String,
+    name: String,
+    path: String,
+) -> AppResult<()> {
+    let target = if !path.trim().is_empty() {
+        let target = std::path::PathBuf::from(path.trim());
+        if !target.exists() {
+            return Err(AppError::Api("文件不存在".to_string()));
+        }
+        target
+    } else {
+        let info = require_terminal(state.inner())?;
+        let id = id.trim();
+        parse_i64(id, "文件编号")?;
+
+        let dir = std::env::temp_dir().join("nas-wallpaper");
+        tokio::fs::create_dir_all(&dir)
+            .await
+            .map_err(|e| AppError::Io(format!("{}: {e}", dir.display())))?;
+        let target = dir.join(format!("{id}-{}", temp_name(&name)));
+
+        let cached = tokio::fs::metadata(&target)
+            .await
+            .map(|meta| meta.len() > 0)
+            .unwrap_or(false);
+        if !cached {
+            save_remote_file(state.inner(), &info, id, &target).await?;
+        }
+        target
+    };
+
+    set_system_wallpaper(&target)
+}
+
+#[cfg(target_os = "windows")]
+fn set_system_wallpaper(path: &std::path::Path) -> AppResult<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER,
+    };
+
+    let wide: Vec<u16> = std::ffi::OsStr::new(path)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+
+    unsafe {
+        SystemParametersInfoW(
+            SPI_SETDESKWALLPAPER,
+            0,
+            Some(wide.as_ptr() as *mut _),
+            SPIF_UPDATEINIFILE | SPIF_SENDCHANGE,
+        )
+    }
+    .map_err(|e| AppError::Api(format!("设置壁纸失败：{e}")))
+}
+
+#[cfg(all(desktop, not(target_os = "windows")))]
+fn set_system_wallpaper(_path: &std::path::Path) -> AppResult<()> {
+    Err(AppError::Api("当前系统暂不支持设置壁纸".to_string()))
+}
+
 /// 查询私密空间口令状态。
 #[tauri::command]
 pub async fn secret_status(state: tauri::State<'_, AppState>) -> AppResult<api::SecretStatus> {

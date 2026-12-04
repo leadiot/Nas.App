@@ -105,7 +105,16 @@ export function useFilePreview(options = {}) {
     }
     return viewer.value.rows.map((row) => {
       const url = mediaUrls.get(`${rowKey(row)}:image`) || "";
-      return isRemoteRow(row) ? { name: row.name, url } : { name: row.name, path: url };
+      if (isRemoteRow(row)) {
+        // 透传 id/resId，供图片查看器的「设为壁纸」等需要文件编号的能力使用
+        return {
+          name: row.name,
+          url,
+          id: String(row.id ?? row.resId ?? ""),
+          resId: String(row.resId ?? ""),
+        };
+      }
+      return { name: row.name, path: url, local: true };
     });
   });
 
