@@ -6,8 +6,9 @@
   background: var(--bg);
 }
 
-/* Teleport 到布局顶栏的按钮：全局生效，避免 scoped 样式在传送后丢失。 */
-.dl-action {
+/* Teleport 到布局顶栏的按钮：限定在 .appbar-actions 容器内生效，
+   避免与文档库等页面自有的 .dl-action（scoped 定义）重名互相影响。 */
+.appbar-actions .dl-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -20,7 +21,7 @@
   color: #ffffff;
 }
 
-.dl-action svg {
+.appbar-actions .dl-action svg {
   width: 20px;
   height: 20px;
 }
