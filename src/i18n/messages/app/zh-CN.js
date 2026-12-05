@@ -188,6 +188,8 @@ export default {
   "app.game.newConfirm": "确定开始新游戏？当前进度将重置。",
   "app.game.overMessage": "本局得分 {score}，再来一局？",
   "app.game.winMessage": "恭喜达成 2048，得分 {score}！",
+  "app.game.keepPlaying": "继续挑战",
+  "app.game.hint": "滑动屏幕移动方块，相同数字合并",
 
   "app.select": "选择",
   "app.selectAll": "全选",

@@ -1,8 +1,6 @@
 <!-- 2048：对应 Nas.Android App2048Activity / Game2048View。 -->
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import { t } from "@/i18n";
-import "../app.css";
 
 const BEST_KEY = "game_2048.best_score";
 const SIZE = 4;
@@ -10,6 +8,8 @@ const SIZE = 4;
 const tiles = ref([]);
 const score = ref(0);
 const best = ref(0);
+// 与原生一致：一局只弹一次胜利提示，关闭后继续挑战直到无法移动
+const won = ref(false);
 const dialog = ref(null);
 const start = ref({ x: 0, y: 0 });
 
@@ -38,6 +38,7 @@ function newGame() {
   addTile(tiles.value);
   addTile(tiles.value);
   score.value = 0;
+  won.value = false;
   dialog.value = null;
 }
 
@@ -117,7 +118,8 @@ function move(dx, dy) {
   tiles.value = board;
 
   const flat = board.flat();
-  if (flat.includes(2048) && dialog.value === null) {
+  if (flat.includes(2048) && !won.value) {
+    won.value = true;
     dialog.value = "win";
   } else if (!canMove(board)) {
     dialog.value = "over";
@@ -161,6 +163,10 @@ function onTouchEnd(event) {
   }
 }
 
+function valueClass(value) {
+  return value >= 2048 && value !== 2048 ? "vsuper" : `v${value}`;
+}
+
 onMounted(() => {
   best.value = Number(localStorage.getItem(BEST_KEY) ?? 0) || 0;
   newGame();
@@ -170,27 +176,32 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <template>
-  <div class="ap-page ap-game">
-    <div class="ap-score-row">
-      <div class="ap-score-card">
-        <span>{{ $t("app.game.score") }}</span>
-        <strong>{{ score }}</strong>
+  <div class="game-page">
+    <!-- 分数卡：两张均分整行，数值等宽居中 -->
+    <div class="game-scores">
+      <div class="score-card">
+        <span class="score-label">{{ $t("app.game.score") }}</span>
+        <strong class="score-value">{{ score }}</strong>
       </div>
-      <div class="ap-score-card">
-        <span>{{ $t("app.game.best") }}</span>
-        <strong>{{ best }}</strong>
-      </div>
-    </div>
-
-    <div class="ap-board" @touchstart.passive="onTouchStart" @touchend="onTouchEnd">
-      <div v-for="(row, x) in tiles" :key="x" class="board-row" style="display: contents">
-        <div v-for="(value, y) in row" :key="y" class="cell" :class="`v${value >= 2048 && value !== 2048 ? 'super' : value}`">
-          {{ value || "" }}
-        </div>
+      <div class="score-card">
+        <span class="score-label">{{ $t("app.game.best") }}</span>
+        <strong class="score-value">{{ best }}</strong>
       </div>
     </div>
 
-    <button type="button" class="ap-btn primary" style="width: 100%; margin-top: 12px; min-height: 44px" @click="requestNewGame">
+    <!-- 棋盘在剩余高度里居中；矮屏时整页滚动，不压缩棋盘 -->
+    <div class="game-stage">
+      <div class="game-board" @touchstart.passive="onTouchStart" @touchend="onTouchEnd">
+        <template v-for="(row, x) in tiles" :key="x">
+          <div v-for="(value, y) in row" :key="y" class="cell" :class="valueClass(value)">
+            {{ value || "" }}
+          </div>
+        </template>
+      </div>
+      <p class="game-hint">{{ $t("app.game.hint") }}</p>
+    </div>
+
+    <button type="button" class="game-new" @click="requestNewGame">
       {{ $t("app.game.new") }}
     </button>
 
@@ -209,10 +220,143 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
           }}
         </p>
         <div class="ap-dialog-actions">
-          <button v-if="dialog !== 'new'" type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <button v-if="dialog === 'win'" type="button" class="ap-btn" @click="dialog = null">
+            {{ $t("app.game.keepPlaying") }}
+          </button>
+          <button v-else-if="dialog === 'over'" type="button" class="ap-btn" @click="dialog = null">
+            {{ $t("common.close") }}
+          </button>
           <button type="button" class="ap-btn primary" @click="newGame">{{ $t("app.game.new") }}</button>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 该页在 FLUSH_PAGE_KEYS 中（布局不加四周边衬）：页面自管留白并铺满高度 */
+.game-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 12px 16px calc(16px + var(--inset-bottom));
+  background: var(--bg);
+}
+
+.game-scores {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.score-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.score-label {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.score-value {
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 26px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+
+.game-stage {
+  display: flex;
+  /* 有余量时棋盘垂直居中，矮屏时按内容撑开整页滚动，不压缩棋盘 */
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px 0;
+}
+
+.game-board {
+  display: grid;
+  /* 用固定像素间距：百分比 gap 的行间距在高度自适应的网格里会让最后一行溢出底色 */
+  --board-gap: clamp(6px, 2.2vw, 11px);
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--board-gap);
+  width: 100%;
+  /* 平板等宽屏上限制棋盘尺寸，避免方块与字号过大 */
+  max-width: min(100%, 440px);
+  padding: var(--board-gap);
+  border-radius: 10px;
+  background: #bbada0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: #cdc1b4;
+  color: #776e65;
+  font-size: clamp(18px, 7vw, 32px);
+  font-weight: 700;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+/* 四位数起缩小字号，避免在窄屏方块内换行/溢出 */
+.cell.v1024,
+.cell.v2048,
+.cell.vsuper {
+  font-size: clamp(15px, 5.5vw, 26px);
+}
+
+.cell.v2 { background: #eee4da; }
+.cell.v4 { background: #ede0c8; }
+.cell.v8 { background: #f2b179; color: #fff; }
+.cell.v16 { background: #f59563; color: #fff; }
+.cell.v32 { background: #f67c5f; color: #fff; }
+.cell.v64 { background: #f65e3b; color: #fff; }
+.cell.v128 { background: #edcf72; color: #fff; }
+.cell.v256 { background: #edcc61; color: #fff; }
+.cell.v512 { background: #edc850; color: #fff; }
+.cell.v1024 { background: #edc53f; color: #fff; }
+.cell.v2048,
+.cell.vsuper { background: #3c3a32; color: #fff; }
+
+.game-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.game-new {
+  flex: none;
+  width: 100%;
+  min-height: 46px;
+  border: 0;
+  border-radius: 23px;
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.game-new:active {
+  opacity: 0.88;
+}
+</style>

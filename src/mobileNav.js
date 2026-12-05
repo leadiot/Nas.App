@@ -23,11 +23,11 @@ const AppListView = page(() => import("@/views/mobile/app/AppListView.vue"));
 const AppContactsView = page(() => import("@/views/mobile/app/contacts/AppContactsView.vue"));
 const AppSmsView = page(() => import("@/views/mobile/app/sms/AppSmsView.vue"));
 const AppTotpView = page(() => import("@/views/mobile/app/otp/AppTotpView.vue"));
-const AppCallLogView = page(() => import("@/views/mobile/app/calllog/AppCallLogView.vue"));
-const AppMusicHeaderView = page(() => import("@/views/mobile/app/music/AppMusicHeaderView.vue"));
-const AppMusicDetailView = page(() => import("@/views/mobile/app/music/AppMusicDetailView.vue"));
-const AppPhotoAlbumsView = page(() => import("@/views/mobile/app/photo/AppPhotoAlbumsView.vue"));
-const AppPhotoImagesView = page(() => import("@/views/mobile/app/photo/AppPhotoImagesView.vue"));
+// const AppCallLogView = page(() => import("@/views/mobile/app/calllog/AppCallLogView.vue"));
+// const AppMusicHeaderView = page(() => import("@/views/mobile/app/music/AppMusicHeaderView.vue"));
+// const AppMusicDetailView = page(() => import("@/views/mobile/app/music/AppMusicDetailView.vue"));
+// const AppPhotoAlbumsView = page(() => import("@/views/mobile/app/photo/AppPhotoAlbumsView.vue"));
+// const AppPhotoImagesView = page(() => import("@/views/mobile/app/photo/AppPhotoImagesView.vue"));
 const App2048View = page(() => import("@/views/mobile/app/game2048/App2048View.vue"));
 const ImageViewer = page(() => import("@/views/mobile/viewer/ImageViewerView.vue"));
 const TextViewer = page(() => import("@/views/mobile/viewer/TextViewerView.vue"));
@@ -80,11 +80,11 @@ const MOBILE_PAGES = {
   [PAGE_KEYS.docArchive]: { titleKey: "doc.archive", component: DocArchive },
   // 全部应用入口及原生 app 子包对应的移动端页面
   [PAGE_KEYS.appList]: { titleKey: "app.list", component: AppListView },
-  [PAGE_KEYS.calllog]: { titleKey: "app.calllog", component: AppCallLogView },
-  [PAGE_KEYS.music]: { titleKey: "quick.music", component: AppMusicHeaderView },
-  [PAGE_KEYS.musicDetail]: { titleKey: "app.music.songs", component: AppMusicDetailView },
-  [PAGE_KEYS.photo]: { titleKey: "app.photo", component: AppPhotoAlbumsView },
-  [PAGE_KEYS.photoImages]: { titleKey: "app.photo.images", component: AppPhotoImagesView },
+  // [PAGE_KEYS.calllog]: { titleKey: "app.calllog", component: AppCallLogView },
+  // [PAGE_KEYS.music]: { titleKey: "quick.music", component: AppMusicHeaderView },
+  // [PAGE_KEYS.musicDetail]: { titleKey: "app.music.songs", component: AppMusicDetailView },
+  // [PAGE_KEYS.photo]: { titleKey: "app.photo", component: AppPhotoAlbumsView },
+  // [PAGE_KEYS.photoImages]: { titleKey: "app.photo.images", component: AppPhotoImagesView },
   [PAGE_KEYS.game2048]: { titleKey: "app.game2048", component: App2048View },
 };
 

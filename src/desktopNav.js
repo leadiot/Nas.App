@@ -33,12 +33,12 @@ const AppContactsView = page(() => import("@/views/desktop/app/contacts/AppConta
 const AppSmsView = page(() => import("@/views/desktop/app/sms/AppSmsView.vue"));
 const AppTotpView = page(() => import("@/views/desktop/app/otp/AppTotpView.vue"));
 // 「全部应用」分发到的原生 app 子页目前只有移动端实现，桌面端沿用移动端页面打开
-const AppCallLogView = page(() => import("@/views/mobile/app/calllog/AppCallLogView.vue"));
-const AppMusicHeaderView = page(() => import("@/views/mobile/app/music/AppMusicHeaderView.vue"));
-const AppMusicDetailView = page(() => import("@/views/mobile/app/music/AppMusicDetailView.vue"));
-const AppPhotoAlbumsView = page(() => import("@/views/mobile/app/photo/AppPhotoAlbumsView.vue"));
-const AppPhotoImagesView = page(() => import("@/views/mobile/app/photo/AppPhotoImagesView.vue"));
-const App2048View = page(() => import("@/views/mobile/app/game2048/App2048View.vue"));
+// const AppCallLogView = page(() => import("@/views/mobile/app/calllog/AppCallLogView.vue"));
+// const AppMusicHeaderView = page(() => import("@/views/mobile/app/music/AppMusicHeaderView.vue"));
+// const AppMusicDetailView = page(() => import("@/views/mobile/app/music/AppMusicDetailView.vue"));
+// const AppPhotoAlbumsView = page(() => import("@/views/mobile/app/photo/AppPhotoAlbumsView.vue"));
+// const AppPhotoImagesView = page(() => import("@/views/mobile/app/photo/AppPhotoImagesView.vue"));
+// const App2048View = page(() => import("@/views/mobile/app/game2048/App2048View.vue"));
 
 export const menuGroups = [
   {
@@ -100,12 +100,12 @@ const desktopPages = [
   { key: PAGE_KEYS.contacts, titleKey: "quick.contacts", component: AppContactsView },
   { key: PAGE_KEYS.sms, titleKey: "quick.sms", component: AppSmsView },
   { key: PAGE_KEYS.totp, titleKey: "quick.totp", component: AppTotpView },
-  { key: PAGE_KEYS.calllog, titleKey: "app.calllog", component: AppCallLogView },
-  { key: PAGE_KEYS.music, titleKey: "quick.music", component: AppMusicHeaderView },
-  { key: PAGE_KEYS.musicDetail, titleKey: "app.music.songs", component: AppMusicDetailView },
-  { key: PAGE_KEYS.photo, titleKey: "app.photo", component: AppPhotoAlbumsView },
-  { key: PAGE_KEYS.photoImages, titleKey: "app.photo.images", component: AppPhotoImagesView },
-  { key: PAGE_KEYS.game2048, titleKey: "app.game2048", component: App2048View },
+  // { key: PAGE_KEYS.calllog, titleKey: "app.calllog", component: AppCallLogView },
+  // { key: PAGE_KEYS.music, titleKey: "quick.music", component: AppMusicHeaderView },
+  // { key: PAGE_KEYS.musicDetail, titleKey: "app.music.songs", component: AppMusicDetailView },
+  // { key: PAGE_KEYS.photo, titleKey: "app.photo", component: AppPhotoAlbumsView },
+  // { key: PAGE_KEYS.photoImages, titleKey: "app.photo.images", component: AppPhotoImagesView },
+  // { key: PAGE_KEYS.game2048, titleKey: "app.game2048", component: App2048View },
 ];
 
 export function findDesktopPage(key) {

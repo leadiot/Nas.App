@@ -188,6 +188,8 @@ export default {
   "app.game.newConfirm": "Start a new game? Current progress will be reset.",
   "app.game.overMessage": "Score {score}. Play again?",
   "app.game.winMessage": "You reached 2048 with {score} points!",
+  "app.game.keepPlaying": "Keep playing",
+  "app.game.hint": "Swipe to move tiles; merge matching numbers",
 
   "app.select": "Select",
   "app.selectAll": "Select all",
