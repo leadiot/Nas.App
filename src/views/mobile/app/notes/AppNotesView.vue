@@ -275,7 +275,7 @@ function exportMarkdown(row) {
     body += `**${t("app.notes.folder")}:** ${row.folder}\n\n`;
   }
   if (Number(row.priority) > 0) {
-    const label = t(Number(row.priority) === 1 ? "app.notes.important" : "app.notes.urgent");
+    const label = t(Number(row.priority) === 1 ? "app.notes.priorityImportant" : "app.notes.priorityUrgent");
     body += `**${t("app.notes.priority")}:** ${label}\n\n`;
   }
   if (row.pinned) {
@@ -455,18 +455,18 @@ onDeactivated(() => {
         </div>
         <div class="ap-card" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 16px; min-height: calc(100vh - 220px)">
           <div class="ap-md-toolbar">
-            <button type="button" :title="$t('tools.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
-            <button type="button" :title="$t('tools.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
-            <button type="button" :title="$t('tools.notes.mdStrike')" @click="wrapInline('~~', '~~')"><del>S</del></button>
-            <button type="button" :title="$t('tools.notes.mdHeading')" @click="prefixLine('# ')">H</button>
-            <button type="button" :title="$t('tools.notes.mdList')" @click="prefixLine('- ')">•</button>
-            <button type="button" :title="$t('tools.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
-            <button type="button" :title="$t('tools.notes.mdQuote')" @click="prefixLine('> ')">❝</button>
-            <button type="button" :title="$t('tools.notes.mdCode')" @click="wrapInline('`', '`')">&lt;/&gt;</button>
-            <button type="button" :title="$t('tools.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
+            <button type="button" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
+            <button type="button" :title="$t('app.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
+            <button type="button" :title="$t('app.notes.mdStrike')" @click="wrapInline('~~', '~~')"><del>S</del></button>
+            <button type="button" :title="$t('app.notes.mdHeading')" @click="prefixLine('# ')">H</button>
+            <button type="button" :title="$t('app.notes.mdList')" @click="prefixLine('- ')">•</button>
+            <button type="button" :title="$t('app.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
+            <button type="button" :title="$t('app.notes.mdQuote')" @click="prefixLine('> ')">❝</button>
+            <button type="button" :title="$t('app.notes.mdCode')" @click="wrapInline('`', '`')">&lt;/&gt;</button>
+            <button type="button" :title="$t('app.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
             <span class="ap-md-spacer"></span>
             <button type="button" class="ap-md-toggle" @click="previewMode = !previewMode">
-              {{ previewMode ? $t("tools.notes.mdEdit") : $t("tools.notes.mdPreview") }}
+              {{ previewMode ? $t("app.notes.mdEdit") : $t("app.notes.mdPreview") }}
             </button>
           </div>
           <textarea
@@ -485,7 +485,7 @@ onDeactivated(() => {
     <div v-if="dialog === 'delete'" class="ap-dialog-mask" @click.self="dialog = null">
       <div class="ap-dialog ap-center-dialog">
         <h3>{{ $t("common.delete") }}</h3>
-        <p class="ap-hint">{{ $t("app.notes.deleteConfirm") }}</p>
+        <p class="ap-hint">{{ $t("app.notes.deleteConfirm", { name: form.title || $t("app.notes.untitled") }) }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
           <button type="button" class="ap-btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>

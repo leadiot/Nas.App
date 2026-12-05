@@ -11,9 +11,9 @@ import { errorText } from "@/utils/format";
 import { prefixLines, renderMarkdown, wrapSelection } from "@/utils/markdown";
 
 const SAVE_STATE = {
-  saved: "tools.notes.saved",
-  unsaved: "tools.notes.unsaved",
-  saving: "tools.notes.saving",
+  saved: "app.notes.saved",
+  unsaved: "app.notes.unsaved",
+  saving: "app.notes.saving",
 };
 
 const notes = ref([]);
@@ -94,7 +94,7 @@ function formatTime(value) {
 }
 
 function displayTitle(note) {
-  return note.title || t("tools.notes.untitled");
+  return note.title || t("app.notes.untitled");
 }
 
 /** 把详情同步到编辑器字段。 */
@@ -140,7 +140,7 @@ async function selectNote(note) {
   try {
     const detail = await noteGet(note.id);
     if (!detail) {
-      error.value = t("tools.notes.notFound");
+      error.value = t("app.notes.notFound");
       await load();
       return;
     }
@@ -156,7 +156,7 @@ async function createNote() {
   await flushSave();
 
   try {
-    const saved = await noteSave({ title: t("tools.notes.untitled"), content: "" });
+    const saved = await noteSave({ title: t("app.notes.untitled"), content: "" });
     await load(saved.id);
     applyDetail(saved);
     saveState.value = SAVE_STATE.saved;
@@ -265,7 +265,7 @@ async function syncRemote() {
 
   try {
     const result = await noteSync();
-    notice.value = t("tools.notes.syncDone", {
+    notice.value = t("app.notes.syncDone", {
       upload: result.uploaded,
       download: result.downloaded,
       failed: result.failed,
@@ -305,16 +305,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PageShell :title="$t('tools.notes.title')" :description="$t('tools.notes.description')">
+  <PageShell :title="$t('app.notes.title')" :description="$t('app.notes.description')">
     <template #actions>
-      <button type="button" class="btn btn-primary" @click="createNote">{{ $t("tools.notes.create") }}</button>
+      <button type="button" class="btn btn-primary" @click="createNote">{{ $t("app.notes.create") }}</button>
       <button type="button" class="btn" :disabled="syncing || loading" @click="syncRemote">
-        {{ syncing ? $t("tools.notes.syncing") : $t("tools.notes.sync") }}
+        {{ syncing ? $t("app.notes.syncing") : $t("app.notes.sync") }}
       </button>
       <button type="button" class="btn" :disabled="loading" @click="search">{{ $t("common.refresh") }}</button>
       <label class="note-toggle">
         <input v-model="showArchived" type="checkbox" />
-        {{ $t("tools.notes.showArchived") }}
+        {{ $t("app.notes.showArchived") }}
       </label>
     </template>
 
@@ -324,15 +324,15 @@ onBeforeUnmount(() => {
           <input
             v-model="keyword"
             class="input"
-            :placeholder="$t('tools.notes.searchPlaceholder')"
+            :placeholder="$t('app.notes.searchPlaceholder')"
             @keyup.enter="search"
           />
-          <button type="button" class="btn" :disabled="loading" @click="search">{{ $t("tools.notes.query") }}</button>
+          <button type="button" class="btn" :disabled="loading" @click="search">{{ $t("app.notes.query") }}</button>
         </div>
 
         <div class="note-items">
           <p v-if="loading" class="note-empty">{{ $t("common.loading") }}</p>
-          <p v-else-if="visibleNotes.length === 0" class="note-empty">{{ $t("tools.notes.empty") }}</p>
+          <p v-else-if="visibleNotes.length === 0" class="note-empty">{{ $t("app.notes.empty") }}</p>
           <template v-else>
             <button
               v-for="note in visibleNotes"
@@ -347,54 +347,54 @@ onBeforeUnmount(() => {
                 <span class="note-item-time">{{ formatTime(note.updateTime) }}</span>
               </span>
               <span class="note-item-summary">
-                <span v-if="note.pinned" class="note-tag">{{ $t("tools.notes.pinned") }}</span>
-                <span v-if="note.archived" class="note-tag">{{ $t("tools.notes.archivedTag") }}</span>
-                <span v-if="note.syncHandle === 1" class="note-tag unsynced">{{ $t("tools.notes.unsynced") }}</span>
-                <span class="note-item-preview">{{ note.preview || $t("tools.notes.emptySummary") }}</span>
+                <span v-if="note.pinned" class="note-tag">{{ $t("app.notes.pinned") }}</span>
+                <span v-if="note.archived" class="note-tag">{{ $t("app.notes.archivedTag") }}</span>
+                <span v-if="note.syncHandle === 1" class="note-tag unsynced">{{ $t("app.notes.unsynced") }}</span>
+                <span class="note-item-preview">{{ note.preview || $t("app.notes.emptySummary") }}</span>
               </span>
               <span class="note-item-delete" :title="$t('common.delete')" @click.stop="requestDelete(note)">×</span>
             </button>
           </template>
         </div>
-        <p class="note-count">{{ $t("tools.notes.count", { count: visibleNotes.length }) }}</p>
+        <p class="note-count">{{ $t("app.notes.count", { count: visibleNotes.length }) }}</p>
       </aside>
 
       <section v-if="current" class="note-editor">
-        <input v-model="title" class="note-title" :placeholder="$t('tools.notes.titlePlaceholder')" @input="markDirty" />
+        <input v-model="title" class="note-title" :placeholder="$t('app.notes.titlePlaceholder')" @input="markDirty" />
         <div class="note-meta">
           <input
             v-model="folder"
             class="input note-folder"
-            :placeholder="$t('tools.notes.folderPlaceholder')"
+            :placeholder="$t('app.notes.folderPlaceholder')"
             @input="markDirty"
           />
           <select v-model.number="priority" class="input note-priority" @change="markDirty">
-            <option :value="0">{{ $t("tools.notes.priorityNormal") }}</option>
-            <option :value="1">{{ $t("tools.notes.priorityImportant") }}</option>
-            <option :value="2">{{ $t("tools.notes.priorityUrgent") }}</option>
+            <option :value="0">{{ $t("app.notes.priorityNormal") }}</option>
+            <option :value="1">{{ $t("app.notes.priorityImportant") }}</option>
+            <option :value="2">{{ $t("app.notes.priorityUrgent") }}</option>
           </select>
           <label class="note-check">
             <input v-model="pinned" type="checkbox" @change="markDirty" />
-            {{ $t("tools.notes.pinned") }}
+            {{ $t("app.notes.pinned") }}
           </label>
           <label class="note-check">
             <input v-model="archived" type="checkbox" @change="markDirty" />
-            {{ $t("tools.notes.archived") }}
+            {{ $t("app.notes.archived") }}
           </label>
         </div>
         <div class="note-toolbar">
-          <button type="button" class="md-btn" :title="$t('tools.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
-          <button type="button" class="md-btn" :title="$t('tools.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
-          <button type="button" class="md-btn" :title="$t('tools.notes.mdStrike')" @click="wrapInline('~~', '~~')"><del>S</del></button>
-          <button type="button" class="md-btn" :title="$t('tools.notes.mdHeading')" @click="prefixLine('# ')">H</button>
-          <button type="button" class="md-btn" :title="$t('tools.notes.mdList')" @click="prefixLine('- ')">•</button>
-          <button type="button" class="md-btn" :title="$t('tools.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
-          <button type="button" class="md-btn" :title="$t('tools.notes.mdQuote')" @click="prefixLine('> ')">❝</button>
-          <button type="button" class="md-btn" :title="$t('tools.notes.mdCode')" @click="wrapInline('`', '`')">&lt;/&gt;</button>
-          <button type="button" class="md-btn" :title="$t('tools.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
+          <button type="button" class="md-btn" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
+          <button type="button" class="md-btn" :title="$t('app.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
+          <button type="button" class="md-btn" :title="$t('app.notes.mdStrike')" @click="wrapInline('~~', '~~')"><del>S</del></button>
+          <button type="button" class="md-btn" :title="$t('app.notes.mdHeading')" @click="prefixLine('# ')">H</button>
+          <button type="button" class="md-btn" :title="$t('app.notes.mdList')" @click="prefixLine('- ')">•</button>
+          <button type="button" class="md-btn" :title="$t('app.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
+          <button type="button" class="md-btn" :title="$t('app.notes.mdQuote')" @click="prefixLine('> ')">❝</button>
+          <button type="button" class="md-btn" :title="$t('app.notes.mdCode')" @click="wrapInline('`', '`')">&lt;/&gt;</button>
+          <button type="button" class="md-btn" :title="$t('app.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
           <span class="md-spacer"></span>
           <button type="button" class="md-btn" @click="previewMode = !previewMode">
-            {{ previewMode ? $t("tools.notes.mdEdit") : $t("tools.notes.mdPreview") }}
+            {{ previewMode ? $t("app.notes.mdEdit") : $t("app.notes.mdPreview") }}
           </button>
         </div>
         <textarea
@@ -402,29 +402,29 @@ onBeforeUnmount(() => {
           ref="contentEl"
           v-model="content"
           class="note-content"
-          :placeholder="$t('tools.notes.contentPlaceholder')"
+          :placeholder="$t('app.notes.contentPlaceholder')"
           spellcheck="false"
           @input="markDirty"
         />
         <div v-else class="md-body note-preview" v-html="renderedContent"></div>
         <div class="note-status">
-          <span>{{ $t("tools.notes.stats", { chars: charCount, lines: lineCount }) }}</span>
+          <span>{{ $t("app.notes.stats", { chars: charCount, lines: lineCount }) }}</span>
           <span class="note-status-right">
             <span v-if="saveState" :class="{ dirty }">{{ $t(saveState) }}</span>
-            <span class="note-hint">{{ $t("tools.notes.shortcuts") }}</span>
+            <span class="note-hint">{{ $t("app.notes.shortcuts") }}</span>
           </span>
         </div>
       </section>
 
       <section v-else class="note-placeholder">
-        <p>{{ $t("tools.notes.placeholder") }}</p>
+        <p>{{ $t("app.notes.placeholder") }}</p>
       </section>
     </div>
 
     <div v-if="pendingDelete" class="dialog-mask" @click.self="pendingDelete = null">
       <div class="dialog">
-        <h3 class="dialog-title">{{ $t("tools.notes.deleteTitle") }}</h3>
-        <p class="dialog-text">{{ $t("tools.notes.deleteConfirm", { name: displayTitle(pendingDelete) }) }}</p>
+        <h3 class="dialog-title">{{ $t("app.notes.deleteTitle") }}</h3>
+        <p class="dialog-text">{{ $t("app.notes.deleteConfirm", { name: displayTitle(pendingDelete) }) }}</p>
         <div class="dialog-actions">
           <button type="button" class="btn" @click="pendingDelete = null">{{ $t("common.cancel") }}</button>
           <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>

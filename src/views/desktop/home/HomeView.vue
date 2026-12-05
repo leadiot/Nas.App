@@ -200,132 +200,101 @@ onActivated(loadRecent);
 <template>
   <div class="home">
     <section class="ticker-panel" :aria-label="$t('home.section.ticker')">
-        <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
-          <div v-for="(card, index) in cards" :key="index" class="ticker-card">
-            <img
-              v-if="card.image"
-              :src="card.image"
-              class="ticker-image"
-              alt=""
-              @error="onTickerImageError(index)"
-            />
-            <div v-if="card.image" class="ticker-shade" />
-            <div v-if="!card.fullImage" class="ticker-content" :class="{ 'on-image': card.image }">
-              <span class="ticker-icon-wrap"><AppIcon :name="card.icon || 'file'" /></span>
-              <span class="ticker-copy">
-                <span v-if="card.label" class="ticker-label">{{ card.label }}</span>
-                <span v-if="card.value" class="ticker-value">{{ card.value }}</span>
-              </span>
-            </div>
+      <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
+        <div v-for="(card, index) in cards" :key="index" class="ticker-card">
+          <img v-if="card.image" :src="card.image" class="ticker-image" alt="" @error="onTickerImageError(index)" />
+          <div v-if="card.image" class="ticker-shade" />
+          <div v-if="!card.fullImage" class="ticker-content" :class="{ 'on-image': card.image }">
+            <span class="ticker-icon-wrap">
+              <AppIcon :name="card.icon || 'file'" />
+            </span>
+            <span class="ticker-copy">
+              <span v-if="card.label" class="ticker-label">{{ card.label }}</span>
+              <span v-if="card.value" class="ticker-value">{{ card.value }}</span>
+            </span>
           </div>
         </div>
-        <div v-if="cards.length > 1" class="ticker-controls">
-          <button
-            type="button"
-            class="ticker-arrow"
-            :aria-label="$t('home.ticker.prev')"
-            @click="scrollTicker(activeDot - 1)"
-          >
-            <AppIcon name="chevron-right" class="arrow-left" />
-          </button>
-          <div class="ticker-dots" aria-hidden="true">
-            <button
-              v-for="(_, index) in cards"
-              :key="index"
-              type="button"
-              class="ticker-dot"
-              :class="{ active: index === activeDot }"
-              :aria-label="$t('home.ticker.go', { index: index + 1 })"
-              @click="scrollTicker(index)"
-            />
-          </div>
-          <button
-            type="button"
-            class="ticker-arrow"
-            :aria-label="$t('home.ticker.next')"
-            @click="scrollTicker(activeDot + 1)"
-          >
-            <AppIcon name="chevron-right" />
+      </div>
+      <div v-if="cards.length > 1" class="ticker-controls">
+        <button type="button" class="ticker-arrow" :aria-label="$t('home.ticker.prev')"
+          @click="scrollTicker(activeDot - 1)">
+          <AppIcon name="chevron-right" class="arrow-left" />
+        </button>
+        <div class="ticker-dots" aria-hidden="true">
+          <button v-for="(_, index) in cards" :key="index" type="button" class="ticker-dot"
+            :class="{ active: index === activeDot }" :aria-label="$t('home.ticker.go', { index: index + 1 })"
+            @click="scrollTicker(index)" />
+        </div>
+        <button type="button" class="ticker-arrow" :aria-label="$t('home.ticker.next')"
+          @click="scrollTicker(activeDot + 1)">
+          <AppIcon name="chevron-right" />
+        </button>
+      </div>
+    </section>
+
+    <div class="home-grid">
+      <section class="panel quick-panel">
+        <header class="panel-head">
+          <h2>{{ $t("home.section.quick") }}</h2>
+          <!-- <p>{{ $t("home.section.quick.hint") }}</p> -->
+        </header>
+        <div class="quick-grid">
+          <button v-for="entry in QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
+            @click="openQuick(entry)">
+            <span class="quick-icon">
+              <AppIcon :name="entry.icon" />
+            </span>
+            <span class="quick-copy">
+              <span class="quick-name">{{ $t(entry.titleKey) }}</span>
+              <span class="quick-desc">{{ $t(entry.descKey) }}</span>
+            </span>
           </button>
         </div>
       </section>
 
-      <div class="home-grid">
-        <section class="panel quick-panel">
-          <header class="panel-head">
-            <h2>{{ $t("home.quick") }}</h2>
-          </header>
-          <div class="quick-grid">
-            <button
-              v-for="entry in QUICK_ENTRIES"
-              :key="entry.code"
-              type="button"
-              class="quick-entry"
-              @click="openQuick(entry)"
-            >
-              <span class="quick-icon"><AppIcon :name="entry.icon" /></span>
-              <span class="quick-name">{{ $t(entry.titleKey) }}</span>
+      <section class="panel recent-panel">
+        <header class="panel-head recent-head">
+          <div>
+            <h2>{{ $t("home.section.recent") }}</h2>
+            <p>{{ $t("home.recent.hint") }}</p>
+          </div>
+          <div class="recent-tabs" role="tablist">
+            <button type="button" role="tab" class="recent-tab" :class="{ active: tab === 'viewed' }"
+              :aria-selected="tab === 'viewed'" @click="switchTab('viewed')">
+              {{ $t("home.tab.viewed") }}
+            </button>
+            <button type="button" role="tab" class="recent-tab" :class="{ active: tab === 'saved' }"
+              :aria-selected="tab === 'saved'" @click="switchTab('saved')">
+              {{ $t("home.tab.saved") }}
             </button>
           </div>
-        </section>
+        </header>
 
-        <section class="panel recent-panel">
-          <header class="panel-head recent-head">
-            <div>
-              <h2>{{ $t("home.section.recent") }}</h2>
-              <p>{{ $t("home.recent.hint") }}</p>
-            </div>
-            <div class="recent-tabs" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                class="recent-tab"
-                :class="{ active: tab === 'viewed' }"
-                :aria-selected="tab === 'viewed'"
-                @click="switchTab('viewed')"
-              >
-                {{ $t("home.tab.viewed") }}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                class="recent-tab"
-                :class="{ active: tab === 'saved' }"
-                :aria-selected="tab === 'saved'"
-                @click="switchTab('saved')"
-              >
-                {{ $t("home.tab.saved") }}
-              </button>
-            </div>
-          </header>
+        <div v-if="loading" class="recent-placeholder">{{ $t("home.recent.loading") }}</div>
+        <div v-else-if="!recent.length" class="recent-placeholder">
+          <AppIcon name="file" class="placeholder-icon" />
+          <p>{{ $t("home.recent.empty") }}</p>
+        </div>
+        <div v-else class="recent-list">
+          <button v-for="(row, index) in recent" :key="row.id || index" type="button" class="recent-row"
+            @click="openRecent(row)">
+            <span class="recent-icon">
+              <AppIcon :name="fileIconName(row)" />
+            </span>
+            <span class="recent-copy">
+              <span class="recent-name">{{ row.name }}</span>
+              <span class="recent-path">{{ row.displayPath }}</span>
+            </span>
+            <span class="recent-time">{{ formatShortTime(row.time) }}</span>
+            <AppIcon name="chevron-right" class="recent-arrow" />
+          </button>
+        </div>
+      </section>
+    </div>
 
-          <div v-if="loading" class="recent-placeholder">{{ $t("home.recent.loading") }}</div>
-          <div v-else-if="!recent.length" class="recent-placeholder">
-            <AppIcon name="file" class="placeholder-icon" />
-            <p>{{ $t("home.recent.empty") }}</p>
-          </div>
-          <div v-else class="recent-list">
-            <button
-              v-for="(row, index) in recent"
-              :key="row.id || index"
-              type="button"
-              class="recent-row"
-              @click="openRecent(row)"
-            >
-              <span class="recent-icon"><AppIcon :name="fileIconName(row)" /></span>
-              <span class="recent-copy">
-                <span class="recent-name">{{ row.name }}</span>
-                <span class="recent-path">{{ row.displayPath }}</span>
-              </span>
-              <span class="recent-time">{{ formatShortTime(row.time) }}</span>
-              <AppIcon name="chevron-right" class="recent-arrow" />
-            </button>
-          </div>
-        </section>
-      </div>
-
-      <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
-        :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" />
+    <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios"
+      :viewer-src="viewerSrc" :text-content="textContent" :text-name="textName" :text-loading="textLoading"
+      @close="closeViewer" />
   </div>
 </template>
 
@@ -532,26 +501,26 @@ onActivated(loadRecent);
   font-size: 12px;
 }
 
-/* 快捷入口：复用移动端扁平 QUICK_ENTRIES，桌面按容器宽度自适应列数 */
+/* 快捷入口：横向卡片（图标 + 名称/描述），桌面按容器宽度自适应列数 */
 .quick-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 8px;
   padding: 14px;
 }
 
 .quick-entry {
   display: flex;
-  min-width: 0;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 12px 6px;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
   color: var(--text);
   cursor: pointer;
+  text-align: left;
   transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 
@@ -563,28 +532,42 @@ onActivated(loadRecent);
 
 .quick-icon {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   background: linear-gradient(135deg, var(--accent-soft), var(--accent-border));
   color: var(--accent);
 }
 
 .quick-icon svg {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
+}
+
+.quick-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.quick-name,
+.quick-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .quick-name {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 12px;
-  line-height: 1.4;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 13px;
+}
+
+.quick-desc {
+  color: var(--text-soft);
+  font-size: 11px;
 }
 
 /* 最近文件 */
@@ -638,7 +621,7 @@ onActivated(loadRecent);
   transition: background 150ms ease;
 }
 
-.recent-row + .recent-row {
+.recent-row+.recent-row {
   border-top: 1px solid var(--border);
 }
 
@@ -735,6 +718,7 @@ button:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .ticker-arrow,
   .ticker-dot,
   .quick-entry,
@@ -747,5 +731,4 @@ button:focus-visible {
     scroll-behavior: auto;
   }
 }
-
 </style>
