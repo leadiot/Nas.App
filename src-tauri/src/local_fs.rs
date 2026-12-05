@@ -311,6 +311,7 @@ pub fn list(path: &str) -> AppResult<LocalList> {
 
 /// 目录选择器用：`target` 是校验后的规范路径（Windows 上可能带 `\\?\`），
 /// `display` 是用户选中的原始写法。列表里的路径沿用原始写法，保证回显与再进入一致。
+#[cfg(not(target_os = "android"))]
 pub fn list_with_display(target: &Path, display: &str) -> AppResult<LocalList> {
     list_target(target.to_path_buf(), Some(display_path(display)))
 }

@@ -49,6 +49,7 @@ pub fn detect_environment() -> AppResult<AppEnvironment> {
 }
 
 /// 启动目录下的默认数据目录名。
+#[cfg(desktop)]
 const DATA_DIR_NAME: &str = "data";
 /// 指定数据目录的命令行参数，`--app-data <path>` 与 `--app-data=<path>` 等价。
 const ARG_DATA_DIR: &str = "--app-data";
@@ -67,6 +68,7 @@ pub struct Instance {
 
 /// 开机自启使用的参数，保证系统拉起时仍落在同一个数据目录。
 /// 路径带空格时靠引号保持成一个参数，命令行解析会自动去掉引号。
+#[cfg(desktop)]
 pub fn autostart_arg(root: &Path) -> String {
     format!("{ARG_DATA_DIR}=\"{}\"", root.display())
 }
@@ -92,6 +94,7 @@ fn popup(text: &str) {
 fn popup(_text: &str) {}
 
 /// 解析并创建数据目录，同时认领实例；失败时调用方应直接退出。
+#[cfg(desktop)]
 pub fn claim() -> AppResult<(PathBuf, Instance)> {
     let args: Vec<String> = std::env::args().collect();
     let env_dir = std::env::var(ENV_DATA_DIR).ok();
@@ -113,6 +116,7 @@ pub fn claim_at(root: &Path) -> AppResult<(PathBuf, Instance)> {
 }
 
 /// 数据目录优先级：`--app-data` > `NAS_DATA_DIR` > 启动目录下的 `data`。
+#[cfg(desktop)]
 fn resolve(args: &[String], env_dir: Option<&str>, cwd: &Path) -> PathBuf {
     let explicit = arg_value(args)
         .or_else(|| env_dir.map(str::to_string))
@@ -134,6 +138,7 @@ fn resolve(args: &[String], env_dir: Option<&str>, cwd: &Path) -> PathBuf {
 }
 
 /// 取 `--app-data` 的值，两种写法都支持。
+#[cfg(desktop)]
 fn arg_value(args: &[String]) -> Option<String> {
     let mut rest = args.iter().skip(1);
     while let Some(arg) = rest.next() {

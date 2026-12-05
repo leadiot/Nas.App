@@ -107,7 +107,7 @@ async function handleLogout() {
     <header class="topbar">
       <div class="brand">
         <img class="brand-mark" src="/logo.png" alt="" />
-        <span class="brand-name">Nas.Net</span>
+        <span class="brand-name">松果（Nas.Net）</span>
       </div>
 
       <div class="topbar-search">

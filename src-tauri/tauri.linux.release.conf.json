@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "松果（Nas.Net）",
-  "mainBinaryName": "Nas.Net",
+  "productName": "Nas.Net",
   "bundle": {
     "createUpdaterArtifacts": true,
     "targets": ["deb", "appimage"]

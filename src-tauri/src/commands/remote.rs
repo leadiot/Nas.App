@@ -1,5 +1,6 @@
 use crate::api;
 use crate::error::{AppError, AppResult};
+#[cfg(desktop)]
 use crate::session::TerminalInfo;
 use crate::state::AppState;
 use serde::Serialize;

@@ -6,6 +6,7 @@ use crate::error::{AppError, AppResult};
 pub const PREFIX: &str = "NASSEC1:";
 
 /// 应用级熵值：同用户下的其他程序不知道这段内容，就无法直接调用 DPAPI 解密。
+#[cfg(windows)]
 const ENTROPY: &[u8] = b"Nas.Net session secret";
 
 /// 加密数据；当前平台不支持加密时返回 `None`，调用方按明文保存。
