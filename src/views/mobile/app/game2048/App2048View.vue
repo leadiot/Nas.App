@@ -205,7 +205,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
       {{ $t("app.game.new") }}
     </button>
 
-    <div v-if="dialog" class="ap-dialog-mask" @click.self="dialog = null">
+    <div v-if="dialog" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
       <div class="ap-dialog ap-center-dialog">
         <h3>
           {{ dialog === "new" ? $t("app.game.new") : dialog === "win" ? $t("app.game.win") : $t("app.game.over") }}

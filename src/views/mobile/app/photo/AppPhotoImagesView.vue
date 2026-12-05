@@ -230,7 +230,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
       </div>
     </div>
 
-    <div v-else-if="dialog && typeof dialog === 'object'" class="ap-dialog-mask" @click.self="dialog = null">
+    <div v-else-if="dialog && typeof dialog === 'object'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
       <div class="ap-dialog ap-center-dialog">
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.photo.deleteConfirm", { name: nameOf(dialog) }) }}</p>

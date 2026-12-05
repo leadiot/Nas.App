@@ -504,7 +504,7 @@ function onRowClick(row) {
   z-index: 2;
   display: flex;
   margin-top: auto;
-  padding: 8px 14px 12px;
+  padding: 8px 14px calc(12px + var(--inset-bottom));
   background: var(--row-bg);
 }
 

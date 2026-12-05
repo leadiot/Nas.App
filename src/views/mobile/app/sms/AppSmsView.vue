@@ -292,7 +292,7 @@ onDeactivated(() => {
       </div>
     </div>
 
-    <div v-if="dialog === 'delete'" class="ap-dialog-mask" @click.self="dialog = null">
+    <div v-if="dialog === 'delete'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
       <div class="ap-dialog ap-center-dialog">
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.sms.deleteConfirm") }}</p>
@@ -303,7 +303,7 @@ onDeactivated(() => {
       </div>
     </div>
 
-    <div v-else-if="dialog === 'discard'" class="ap-dialog-mask" @click.self="dialog = null">
+    <div v-else-if="dialog === 'discard'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
       <div class="ap-dialog ap-center-dialog">
         <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
         <div class="ap-dialog-actions">
@@ -314,7 +314,7 @@ onDeactivated(() => {
       </div>
     </div>
 
-    <div v-else-if="dialog === 'systemImport'" class="ap-dialog-mask" @click.self="dialog = null">
+    <div v-else-if="dialog === 'systemImport'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
       <div class="ap-dialog ap-center-dialog">
         <h3>{{ $t("app.sms.importSystem") }}</h3>
         <p class="ap-hint">{{ $t("app.sms.importSystemConfirm") }}</p>
@@ -543,11 +543,6 @@ onDeactivated(() => {
   gap: 16px;
   padding: 8px 16px calc(8px + var(--inset-bottom));
   border-top: 0;
-}
-
-.sms-bottom-actions .ap-btn {
-  height: 32px;
-  margin: 0;
 }
 
 .sms-delete {

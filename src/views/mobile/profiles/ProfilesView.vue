@@ -444,6 +444,7 @@ async function handleLogout() {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--panel-alt);
+  padding: 4px 10px;
 }
 
 .profile {
@@ -461,12 +462,14 @@ async function handleLogout() {
 }
 
 .profile-text {
+  flex: 1;
   min-width: 0;
 }
 
 .name {
   font-size: 16px;
   font-weight: 600;
+  text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -476,6 +479,7 @@ async function handleLogout() {
   margin-top: 2px;
   font-size: 12px;
   color: var(--muted);
+  text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
