@@ -3,6 +3,7 @@
 */
 <script setup>
 import { onMounted, reactive, ref } from "vue";
+import AppIcon from "@/components/AppIcon.vue";
 import PageShell from "@/components/PageShell.vue";
 import {
   gtdDetailDelete,
@@ -17,25 +18,31 @@ import {
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { GTD_HANDLE, GTD_NOTICE, GTD_CRITICALITY, GTD_PRIORITY, GTD_REMIND } from "@/enums";
-import { errorText } from "@/utils/format";
+import { errorText, formatDateTime } from "@/utils/format";
 
 const FILTERS = [
   { value: null, label: "common.all" },
-  { value: GTD_HANDLE.TODO, label: "tools.gtd.status.todo" },
-  { value: GTD_HANDLE.DOING, label: "tools.gtd.status.doing" },
-  { value: GTD_HANDLE.DONE, label: "tools.gtd.status.done" },
+  { value: GTD_HANDLE.TODO, label: "tools.gtd.handle.todo" },
+  { value: GTD_HANDLE.DOING, label: "tools.gtd.handle.doing" },
+  { value: GTD_HANDLE.DONE, label: "tools.gtd.handle.done" },
 ];
 
 const HANDLE_KEYS = {
-  [GTD_HANDLE.TODO]: "tools.gtd.status.todo",
-  [GTD_HANDLE.DOING]: "tools.gtd.status.doing",
-  [GTD_HANDLE.DONE]: "tools.gtd.status.done",
+  [GTD_HANDLE.TODO]: "tools.gtd.handle.todo",
+  [GTD_HANDLE.DOING]: "tools.gtd.handle.doing",
+  [GTD_HANDLE.DONE]: "tools.gtd.handle.done",
 };
 
 const HANDLE_NEXT = {
   [GTD_HANDLE.TODO]: GTD_HANDLE.DOING,
   [GTD_HANDLE.DOING]: GTD_HANDLE.DONE,
   [GTD_HANDLE.DONE]: GTD_HANDLE.TODO,
+};
+
+const HANDLE_ICONS = {
+  [GTD_HANDLE.TODO]: "app-gtd-todo",
+  [GTD_HANDLE.DOING]: "app-gtd-doing",
+  [GTD_HANDLE.DONE]: "app-gtd-done",
 };
 
 const CRITICALITY_KEYS = {
@@ -132,12 +139,6 @@ function toMillis(text) {
 
   const value = new Date(text).getTime();
   return Number.isNaN(value) ? 0 : value;
-}
-
-/** 列表中展示的短日期。 */
-function dateText(millis) {
-  const text = dateTimeText(millis);
-  return text ? text.replace("T", " ") : "";
 }
 
 function isOverdue(task) {
@@ -427,13 +428,8 @@ onMounted(() => load());
       <button type="button" class="btn" :disabled="loading" @click="load()">{{ $t("common.refresh") }}</button>
     </template>
 
-    <input
-      v-model="quickTitle"
-      class="input gtd-quick-input"
-      :placeholder="$t('app.gtd.addPlaceholder')"
-      :disabled="quickAdding"
-      @keyup.enter="quickAdd"
-    />
+    <input v-model="quickTitle" class="input gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
+      :disabled="quickAdding" @keyup.enter="quickAdd" />
 
     <div class="seg">
       <button v-for="item in FILTERS" :key="String(item.value)" type="button" class="seg-item"
@@ -449,35 +445,44 @@ onMounted(() => load());
         <article v-for="task in tasks" :key="task.id" class="gtd-item">
           <button type="button" class="gtd-status" :class="`h${task.handle}`"
             :title="$t('tools.gtd.toggleTitle', { status: statusText(HANDLE_NEXT[task.handle] ?? GTD_HANDLE.TODO) })"
-            @click="toggleStatus(task)">
-            {{ statusText(task.handle) }}
+            :aria-label="statusText(task.handle)" @click="toggleStatus(task)">
+            <AppIcon :name="HANDLE_ICONS[task.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
           </button>
 
           <div class="gtd-main">
             <div class="gtd-head">
               <span class="gtd-title" :class="{ done: task.handle === GTD_HANDLE.DONE }">{{ task.title }}</span>
-              <span class="gtd-criticality" :style="{ background: criticalityColor(task.criticality) }">
-                {{ criticalityText(task.criticality) }}
-              </span>
-              <span class="gtd-priority" :style="{ background: PRIORITY_COLOR[task.priority] || PRIORITY_COLOR[GTD_PRIORITY.MEDIUM] }">
-                {{ priorityText(task.priority) }}
-              </span>
               <span v-if="isOverdue(task)" class="gtd-overdue">{{ $t("tools.gtd.overdue") }}</span>
-              <span v-if="task.syncHandle === 1" class="gtd-pending" :title="task.syncMessage || $t('tools.gtd.pendingSync')">
+              <span v-if="task.syncHandle === 1" class="gtd-pending"
+                :title="task.syncMessage || $t('tools.gtd.pendingSync')">
                 {{ $t("tools.gtd.pendingSync") }}
               </span>
             </div>
             <p v-if="task.remark" class="gtd-content">{{ task.remark }}</p>
             <div class="gtd-meta">
-              <span v-if="task.nextTime">{{ $t("tools.gtd.due", { date: dateText(task.nextTime) }) }}</span>
+              <span class="gtd-criticality" :style="{ background: criticalityColor(task.criticality) }">
+                {{ criticalityText(task.criticality) }}
+              </span>
+              <span class="gtd-priority"
+                :style="{ background: PRIORITY_COLOR[task.priority] || PRIORITY_COLOR[GTD_PRIORITY.MEDIUM] }">
+                {{ priorityText(task.priority) }}
+              </span>
+              <span>{{ formatDateTime(task.modifyTime, "") }}</span>
+              <span v-if="task.nextTime">{{ $t("tools.gtd.due", { date: formatDateTime(task.nextTime) }) }}</span>
               <span v-else>{{ $t("tools.gtd.noDue") }}</span>
               <span v-if="task.cron">{{ $t("tools.gtd.cron") }}: {{ task.cron }}</span>
             </div>
           </div>
 
           <div class="gtd-actions">
-            <button type="button" class="btn" @click="openEdit(task)">{{ $t("common.edit") }}</button>
-            <button type="button" class="btn btn-danger" @click="requestDelete(task)">{{ $t("common.delete") }}</button>
+            <button type="button" class="gtd-action" :title="$t('common.edit')" :aria-label="$t('common.edit')"
+              @click="openEdit(task)">
+              <AppIcon name="edit" />
+            </button>
+            <button type="button" class="gtd-action danger" :title="$t('common.delete')"
+              :aria-label="$t('common.delete')" @click="requestDelete(task)">
+              <AppIcon name="delete" />
+            </button>
           </div>
         </article>
       </template>
@@ -613,37 +618,38 @@ onMounted(() => load());
 }
 
 .gtd-status {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
   height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--panel-alt);
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--text-soft);
-  font-size: 12px;
   cursor: pointer;
 }
 
+.gtd-status svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
 .gtd-status:hover {
-  border-color: var(--accent);
   color: var(--accent);
 }
 
 .gtd-status.h1 {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
   color: var(--accent);
 }
 
 .gtd-status.h2 {
-  border-color: var(--notice-border);
-  background: var(--notice-bg);
   color: var(--notice-text);
 }
 
 .gtd-status.h3 {
-  border-color: var(--success-border);
-  background: var(--success-soft);
   color: var(--success);
 }
 
@@ -726,6 +732,33 @@ onMounted(() => load());
   display: flex;
   flex: none;
   gap: 8px;
+}
+
+.gtd-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.gtd-action svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.gtd-action:hover {
+  color: var(--accent);
+}
+
+.gtd-action.danger:hover {
+  color: var(--danger);
 }
 
 .gtd-dialog {

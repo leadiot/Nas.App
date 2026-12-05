@@ -35,10 +35,6 @@ export default {
   "app.notes.yes": "是",
 
   "app.gtd.title": "待办",
-  "app.gtd.all": "全部",
-  "app.gtd.pending": "待处理",
-  "app.gtd.doing": "进行中",
-  "app.gtd.done": "已完成",
   "app.gtd.add": "添加待办",
   "app.gtd.remark": "备注",
   "app.gtd.criticality": "紧要性",

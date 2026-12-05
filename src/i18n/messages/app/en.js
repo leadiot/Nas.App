@@ -35,10 +35,6 @@ export default {
   "app.notes.yes": "Yes",
 
   "app.gtd.title": "Tasks",
-  "app.gtd.all": "All",
-  "app.gtd.pending": "Pending",
-  "app.gtd.doing": "In progress",
-  "app.gtd.done": "Done",
   "app.gtd.add": "Add task",
   "app.gtd.remark": "Remark",
   "app.gtd.criticality": "Urgency / importance",

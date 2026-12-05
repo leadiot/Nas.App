@@ -11,15 +11,34 @@ import { gtdTaskDelete, gtdTaskList, gtdTaskSave, gtdTaskSync, gtdTaskToggle } f
 import { usePageToast } from "@/composables/useToast";
 import { GTD_HANDLE, GTD_CRITICALITY, GTD_PRIORITY } from "@/enums";
 import { t } from "@/i18n";
-import { errorText } from "@/utils/format";
+import { errorText, formatDateTime } from "@/utils/format";
 import "../app.css";
 
 const FILTERS = [
-  { value: null, label: "app.gtd.all" },
-  { value: GTD_HANDLE.TODO, label: "app.gtd.pending" },
-  { value: GTD_HANDLE.DOING, label: "app.gtd.doing" },
-  { value: GTD_HANDLE.DONE, label: "app.gtd.done" },
+  { value: null, label: "common.all" },
+  { value: GTD_HANDLE.TODO, label: "tools.gtd.handle.todo" },
+  { value: GTD_HANDLE.DOING, label: "tools.gtd.handle.doing" },
+  { value: GTD_HANDLE.DONE, label: "tools.gtd.handle.done" },
 ];
+
+const HANDLE_ICONS = {
+  [GTD_HANDLE.TODO]: "app-gtd-todo",
+  [GTD_HANDLE.DOING]: "app-gtd-doing",
+  [GTD_HANDLE.DONE]: "app-gtd-done",
+};
+
+const CRITICALITY_COLORS = {
+  [GTD_CRITICALITY.LEVEL_1]: "#ef5350",
+  [GTD_CRITICALITY.LEVEL_2]: "#ff8a65",
+  [GTD_CRITICALITY.LEVEL_3]: "#ffd54f",
+  [GTD_CRITICALITY.LEVEL_4]: "#90caf9",
+};
+
+const PRIORITY_COLORS = {
+  [GTD_PRIORITY.LOW]: "#90a4ae",
+  [GTD_PRIORITY.MEDIUM]: "#42a5f5",
+  [GTD_PRIORITY.HIGH]: "#ef5350",
+};
 
 const rows = ref([]);
 const filter = ref(null);
@@ -68,17 +87,6 @@ const emptyText = computed(() => {
   return t("app.gtd.empty");
 });
 
-// 对齐原生 TimeUtils.formatV2：yyyy-MM-dd HH:mm:ss，空值返回空串。
-function taskTime(value) {
-  const time = Number(value ?? 0);
-  if (!time) {
-    return "";
-  }
-  const date = new Date(time);
-  const pad = (part) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
-
 async function load() {
   try {
     rows.value = (await gtdTaskList(filter.value)) ?? [];
@@ -123,6 +131,24 @@ function openCreate() {
     handle: GTD_HANDLE.TODO,
   };
   dialog.value = "edit";
+}
+
+function criticalityText(value) {
+  const level = CRITICALITY_COLORS[value] ? value : GTD_CRITICALITY.LEVEL_3;
+  return t(`app.gtd.criticality.level${level}`);
+}
+
+function criticalityColor(value) {
+  return CRITICALITY_COLORS[value] ?? CRITICALITY_COLORS[GTD_CRITICALITY.LEVEL_3];
+}
+
+function priorityText(value) {
+  const level = PRIORITY_COLORS[value] ? value : GTD_PRIORITY.MEDIUM;
+  return t(`app.gtd.priority.level${level}`);
+}
+
+function priorityColor(value) {
+  return PRIORITY_COLORS[value] ?? PRIORITY_COLORS[GTD_PRIORITY.MEDIUM];
 }
 
 function openEdit(row) {
@@ -268,22 +294,28 @@ onDeactivated(() => {
         <button
           type="button"
           class="gtd-check"
-          :class="{ checked: row.handle === GTD_HANDLE.DONE }"
+          :class="`h${row.handle}`"
           :aria-label="$t('app.gtd.done')"
           @click="toggle(row)"
         >
-          <span class="gtd-check-box">
-            <AppIcon v-if="row.handle === GTD_HANDLE.DONE" name="check" />
-          </span>
+          <AppIcon :name="HANDLE_ICONS[row.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
         </button>
 
         <button type="button" class="gtd-task-main" @click="openEdit(row)">
           <span class="gtd-task-title">{{ row.title }}</span>
-          <span class="gtd-task-time">{{ taskTime(row.modifyTime || row.createTime) }}</span>
+          <span class="gtd-task-meta">
+            <span class="gtd-tag" :style="{ background: criticalityColor(row.criticality) }">
+              {{ criticalityText(row.criticality) }}
+            </span>
+            <span class="gtd-tag" :style="{ background: priorityColor(row.priority) }">
+              {{ priorityText(row.priority) }}
+            </span>
+            <span class="gtd-task-time">{{ formatDateTime(row.modifyTime, "") }}</span>
+          </span>
         </button>
 
         <button type="button" class="gtd-del" :aria-label="$t('common.delete')" @click="requestDelete(row)">
-          <AppIcon name="trash" />
+          <AppIcon name="delete" />
         </button>
       </div>
     </div>
@@ -321,9 +353,9 @@ onDeactivated(() => {
           <label class="gtd-field">
             <span>{{ $t("app.gtd.status") }}</span>
             <select v-model.number="form.handle" class="ap-select">
-              <option :value="GTD_HANDLE.TODO">{{ $t("app.gtd.pending") }}</option>
-              <option :value="GTD_HANDLE.DOING">{{ $t("app.gtd.doing") }}</option>
-              <option :value="GTD_HANDLE.DONE">{{ $t("app.gtd.done") }}</option>
+              <option :value="GTD_HANDLE.TODO">{{ $t("tools.gtd.handle.todo") }}</option>
+              <option :value="GTD_HANDLE.DOING">{{ $t("tools.gtd.handle.doing") }}</option>
+              <option :value="GTD_HANDLE.DONE">{{ $t("tools.gtd.handle.done") }}</option>
             </select>
           </label>
         </div>
@@ -477,33 +509,30 @@ onDeactivated(() => {
   display: inline-flex;
   flex: none;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   width: 44px;
   height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
+  color: var(--muted);
 }
 
-.gtd-check-box {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--muted);
-  border-radius: 2px;
-  color: #ffffff;
+.gtd-check.h1 {
+  color: var(--brand);
 }
 
-.gtd-check.checked .gtd-check-box {
-  border-color: var(--brand);
-  background: var(--brand);
+.gtd-check.h2 {
+  color: var(--notice-text);
 }
 
-.gtd-check-box svg {
-  width: 12px;
-  height: 12px;
+.gtd-check.h3 {
+  color: var(--success);
+}
+
+.gtd-check svg {
+  width: 24px;
+  height: 24px;
 }
 
 /* 标题 + 时间 */
@@ -532,8 +561,24 @@ onDeactivated(() => {
   text-decoration: line-through;
 }
 
+.gtd-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.gtd-tag {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 16px;
+}
+
 .gtd-task-time {
-  margin-top: 2px;
   overflow: hidden;
   color: var(--muted);
   font-size: 12px;

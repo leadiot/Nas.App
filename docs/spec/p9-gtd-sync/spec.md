@@ -199,7 +199,7 @@
   - 工具栏增加「同步」按钮，调用 `gtdTaskSync`，完成后提示「上传 x / 下载 y / 失败 z」，并刷新列表。
   - 时间转换：`next_time` 毫秒；`datetime-local` 为空存 0。
 - 三语文案（`tools/{zh-CN,zh-TW,en}.js`）：
-  - 删除 `tools.gtd.status.cancelled`、`tools.gtd.category`、`tools.gtd.priority.{low,medium,high,urgent}`。
+  - 删除 `tools.gtd.handle.cancelled`、`tools.gtd.category`、`tools.gtd.priority.{low,medium,high,urgent}`。
   - 新增/保留：`status.{todo,doing,done}`、`priority.level1..level4`、`remind`、`remind.{close,open}`、`notice`、`notice.{none,sms,email,alert}`、`cron`、`cronPlaceholder`、`dueDate`（文案改为“截止时间”）、`sync`、`syncing`、`syncResult`、`syncFailed`、`pendingSync`、`details`、`detailPlaceholder`、`addDetail`、`detailEmpty`、`detailDelete`。
   - `syncResult` 使用 `{uploaded}/{downloaded}/{failed}` 插值。
 

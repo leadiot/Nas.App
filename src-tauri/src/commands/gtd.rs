@@ -47,6 +47,7 @@ pub struct GtdTaskItem {
     pub sync_message: String,
     pub row_delete: i32,
     pub row_status: i32,
+    pub modify_time: i64,
     pub update_time: i64,
     pub create_time: i64,
 }
@@ -73,6 +74,7 @@ impl From<crate::db::nas_gtd_header::Model> for GtdTaskItem {
             sync_message: model.sync_message,
             row_delete: model.row_delete,
             row_status: model.row_status,
+            modify_time: model.modify_time,
             update_time: model.update_time,
             create_time: model.create_time,
         }

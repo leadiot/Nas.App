@@ -40,6 +40,18 @@ export function formatTime(value, empty = "—") {
   return new Date(time).toLocaleString();
 }
 
+/** 毫秒时间戳格式化为本地时间 YYYY-MM-DD HH:mm:ss。 */
+export function formatDateTime(value, empty = "—") {
+  const time = Number(value ?? 0);
+  if (!time) {
+    return empty;
+  }
+
+  const date = new Date(time);
+  const pad = (part) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
 /** 移动端列表用的紧凑时间：今天只显示时刻，同年显示月日，跨年显示年月日。 */
 export function formatShortTime(value, empty = "—") {
   const time = Number(value ?? 0);
