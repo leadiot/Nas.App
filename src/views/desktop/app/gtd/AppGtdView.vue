@@ -53,9 +53,9 @@ const CRITICALITY_COLOR = {
 };
 
 const PRIORITY_KEYS = {
-  [GTD_PRIORITY.LOW]: "tools.gtd.priority.low",
-  [GTD_PRIORITY.MEDIUM]: "tools.gtd.priority.medium",
-  [GTD_PRIORITY.HIGH]: "tools.gtd.priority.high",
+  [GTD_PRIORITY.LOW]: "tools.gtd.priority.level1",
+  [GTD_PRIORITY.MEDIUM]: "tools.gtd.priority.level2",
+  [GTD_PRIORITY.HIGH]: "tools.gtd.priority.level3",
 };
 
 const PRIORITY_COLOR = {

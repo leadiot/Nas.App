@@ -45,7 +45,7 @@ export default {
   "app.gtd.criticality.level1": "紧急且重要",
   "app.gtd.criticality.level2": "紧急不重要",
   "app.gtd.criticality.level3": "不紧急但重要",
-  "app.gtd.criticality.level4": "不重要不紧急",
+  "app.gtd.criticality.level4": "不紧急不重要",
   "app.gtd.priority": "优先级",
   "app.gtd.priority.level1": "低",
   "app.gtd.priority.level2": "中",

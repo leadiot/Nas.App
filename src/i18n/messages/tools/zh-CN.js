@@ -88,7 +88,7 @@ export default {
   "tools.gtd.criticality.level1": "紧急且重要",
   "tools.gtd.criticality.level2": "紧急不重要",
   "tools.gtd.criticality.level3": "不紧急但重要",
-  "tools.gtd.criticality.level4": "不重要不紧急",
+  "tools.gtd.criticality.level4": "不紧急不重要",
   "tools.gtd.priority": "优先级",
   "tools.gtd.priority.level1": "低",
   "tools.gtd.priority.level2": "中",
