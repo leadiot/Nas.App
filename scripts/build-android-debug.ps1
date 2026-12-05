@@ -47,7 +47,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $tauriDir = Join-Path $repoRoot 'src-tauri'
 $androidDir = Join-Path $tauriDir 'gen\android'
 $libName = 'libnas_desktop_lib.so'
-$packageId = 'com.nas.app'
+$packageId = 'com.scm.nas'
 
 # flavor 名来自 RustPlugin.kt 的 archList，target 名与 ABI 不总是一致（arm64 ↔ aarch64）
 $targets = @{

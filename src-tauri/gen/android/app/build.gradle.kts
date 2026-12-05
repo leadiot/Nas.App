@@ -26,11 +26,11 @@ val keystoreProperties = Properties().apply {
 
 android {
     compileSdk = 37
-    namespace = "com.nas.app"
+    namespace = "com.scm.nas"
     defaultConfig {
         // 与 network_security_config.xml 保持一致：放行明文，供绑定的远端主机/IP 使用。
         manifestPlaceholders["usesCleartextTraffic"] = "true"
-        applicationId = "com.nas.app"
+        applicationId = "com.scm.nas"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

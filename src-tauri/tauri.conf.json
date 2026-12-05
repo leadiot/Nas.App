@@ -3,7 +3,7 @@
   "productName": "Nas.Net",
   "mainBinaryName": "Nas.Net",
   "version": "2.0.7",
-  "identifier": "com.nas.app",
+  "identifier": "com.scm.nas",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",

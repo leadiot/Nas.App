@@ -80,8 +80,8 @@ On first launch the app opens the system settings page and asks for "All files a
 
 Debugging:
 
-- **WebView / frontend**: debug builds enable WebView remote debugging — open `chrome://inspect/#devices` (or `edge://inspect`) on the desktop and inspect the `com.nas.app` WebView. Frontend changes hot-reload through Vite.
-- **Rust logs**: `adb logcat -s RustStdoutStderr Tauri`; sync logs are also written inside the app sandbox and can be read with `adb shell run-as com.nas.app cat files/logs/nas-YYYY-MM-DD.log`.
+- **WebView / frontend**: debug builds enable WebView remote debugging — open `chrome://inspect/#devices` (or `edge://inspect`) on the desktop and inspect the `com.scm.nas` WebView. Frontend changes hot-reload through Vite.
+- **Rust logs**: `adb logcat -s RustStdoutStderr Tauri`; sync logs are also written inside the app sandbox and can be read with `adb shell run-as com.scm.nas cat files/logs/nas-YYYY-MM-DD.log`.
 - **Rust changes**: rerun the packaging script (rebuilds the `.so`, reinstalls and relaunches); restart the process after changing a Rust command.
 
 ## Building and releasing

@@ -17,7 +17,7 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .setup(|app, api| {
             #[cfg(target_os = "android")]
             {
-                match api.register_android_plugin("com.nas.app", "ContactsPlugin") {
+                match api.register_android_plugin("com.scm.nas", "ContactsPlugin") {
                     Ok(handle) => {
                         app.manage(ContactsState { handle });
                     }

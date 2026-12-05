@@ -1,4 +1,4 @@
-package com.nas.app
+package com.scm.nas
 
 import android.app.Notification
 import android.app.NotificationChannel

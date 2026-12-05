@@ -80,8 +80,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build-android-debug.ps1 -Abi ar
 
 调试方式：
 
-- **WebView / 前端**：debug 构建开启 WebView 远程调试，桌面 Chrome 打开 `chrome://inspect/#devices`（Edge 为 `edge://inspect`），选择 `com.nas.app` 的 WebView 检查；前端改动由 Vite 热更新生效。
-- **Rust 日志**：`adb logcat -s RustStdoutStderr Tauri`；同步日志同时写入应用沙箱，`adb shell run-as com.nas.app cat files/logs/nas-YYYY-MM-DD.log` 可读。
+- **WebView / 前端**：debug 构建开启 WebView 远程调试，桌面 Chrome 打开 `chrome://inspect/#devices`（Edge 为 `edge://inspect`），选择 `com.scm.nas` 的 WebView 检查；前端改动由 Vite 热更新生效。
+- **Rust 日志**：`adb logcat -s RustStdoutStderr Tauri`；同步日志同时写入应用沙箱，`adb shell run-as com.scm.nas cat files/logs/nas-YYYY-MM-DD.log` 可读。
 - **Rust 改动**：重新执行打包脚本（重编 `.so`、重装并重启），改动 Rust command 后必须重启进程。
 
 ## 打包与发布

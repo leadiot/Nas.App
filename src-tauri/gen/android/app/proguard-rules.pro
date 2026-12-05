@@ -22,15 +22,15 @@
 
 # 四个 Kotlin 插件都由 Rust 侧 register_android_plugin(包名, 类名) 通过反射实例化，
 # R8 看不到显式引用，release 混淆时必须保留类本体与内部类（含 @InvokeArg 参数类）。
--keep class com.nas.app.MediaPlugin { *; }
--keep class com.nas.app.MediaPlugin$* { *; }
--keep class com.nas.app.ContactsPlugin { *; }
--keep class com.nas.app.ContactsPlugin$* { *; }
--keep class com.nas.app.SmsPlugin { *; }
--keep class com.nas.app.SmsPlugin$* { *; }
--keep class com.nas.app.StoragePlugin { *; }
--keep class com.nas.app.StoragePlugin$* { *; }
--keep class com.nas.app.*Args { *; }
+-keep class com.scm.nas.MediaPlugin { *; }
+-keep class com.scm.nas.MediaPlugin$* { *; }
+-keep class com.scm.nas.ContactsPlugin { *; }
+-keep class com.scm.nas.ContactsPlugin$* { *; }
+-keep class com.scm.nas.SmsPlugin { *; }
+-keep class com.scm.nas.SmsPlugin$* { *; }
+-keep class com.scm.nas.StoragePlugin { *; }
+-keep class com.scm.nas.StoragePlugin$* { *; }
+-keep class com.scm.nas.*Args { *; }
 
 # @TauriPlugin / @Command / @Permission / @InvokeArg 在运行时被反射读取。
 -keepattributes *Annotation*

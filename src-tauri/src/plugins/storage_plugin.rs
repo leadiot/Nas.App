@@ -20,8 +20,8 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .setup(|app, api| {
             #[cfg(target_os = "android")]
             {
-                // Tauri 按 identifier + 类名拼全限定类名，必须与 Kotlin 的包名 com.nas.app 一致。
-                match api.register_android_plugin("com.nas.app", "StoragePlugin") {
+                // Tauri 按 identifier + 类名拼全限定类名，必须与 Kotlin 的包名 com.scm.nas 一致。
+                match api.register_android_plugin("com.scm.nas", "StoragePlugin") {
                     Ok(handle) => {
                         app.manage(StorageState { handle });
                     }

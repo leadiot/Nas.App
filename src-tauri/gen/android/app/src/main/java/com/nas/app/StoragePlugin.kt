@@ -1,4 +1,4 @@
-package com.nas.app
+package com.scm.nas
 
 import android.Manifest
 import android.app.Activity
