@@ -17,12 +17,12 @@ export const QUICK_ENTRIES = [
   { code: "sms", icon: "app-sms", titleKey: "quick.sms", page: PAGE_KEYS.sms },
   { code: "gtd", icon: "app-gtd", titleKey: "quick.gtd", page: PAGE_KEYS.gtd },
   { code: "totp", icon: "app-totp", titleKey: "quick.totp", page: PAGE_KEYS.totp },
-  { code: "music", icon: "app-music", titleKey: "quick.music", page: PAGE_KEYS.music },
   { code: "more", icon: "more", titleKey: "quick.more", page: PAGE_KEYS.appList },
 ];
 
 export const ALL_APP_ENTRIES = [
   ...QUICK_ENTRIES.filter((entry) => entry.code !== "more"),
+  { code: "music", icon: "app-music", titleKey: "quick.music", page: PAGE_KEYS.music },
   { code: "photo", icon: "image", titleKey: "app.photo", page: PAGE_KEYS.photo },
   { code: "calllog", icon: "app-calllog", titleKey: "app.calllog", page: PAGE_KEYS.calllog },
   { code: "game2048", icon: "game", titleKey: "app.game2048", page: PAGE_KEYS.game2048 },
