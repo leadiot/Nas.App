@@ -5,6 +5,8 @@
 
 use crate::error::AppResult;
 #[cfg(target_os = "android")]
+use crate::error::AppError;
+#[cfg(target_os = "android")]
 use tauri::Manager;
 
 #[cfg(target_os = "android")]
