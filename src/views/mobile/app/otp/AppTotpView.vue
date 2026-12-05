@@ -1,6 +1,6 @@
 <!-- 动态口令：对应 Nas.Android AppTotpActivity / Info / Edit / Uri。 -->
 <script setup>
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { getSetting, otpDelete, otpGet, otpImport, otpList, otpSave, otpSync, setSetting } from "@/api";
@@ -27,7 +27,18 @@ const formError = ref({ account: "", secret: "" });
 const syncing = ref(false);
 const active = ref(false);
 const form = ref(blankForm());
+const scanVisible = ref(false);
+const scanPreparing = ref(false);
+const scanBusy = ref(false);
+const scanError = ref("");
+const scanVideo = ref(null);
 usePageToast({ error, notice });
+
+let scanStream = null;
+let scanFrameId = 0;
+let scanResumeTimer = null;
+let scanCanvas = null;
+let scanDecoder = null;
 
 let timer = null;
 let refreshToken = 0;
@@ -202,9 +213,128 @@ function openChoice() {
   dialog.value = "choice";
 }
 
-function scan() {
+function cleanupScan() {
+  if (scanFrameId) cancelAnimationFrame(scanFrameId);
+  scanFrameId = 0;
+  clearTimeout(scanResumeTimer);
+  scanResumeTimer = null;
+  scanStream?.getTracks().forEach((track) => track.stop());
+  scanStream = null;
+  if (scanVideo.value) scanVideo.value.srcObject = null;
+}
+
+function closeScan() {
+  scanVisible.value = false;
+  scanBusy.value = false;
+  cleanupScan();
+}
+
+function resumeScanLater() {
+  clearTimeout(scanResumeTimer);
+  scanResumeTimer = setTimeout(() => {
+    scanBusy.value = false;
+    if (scanVisible.value) scanFrameId = requestAnimationFrame(decodeScanFrame);
+  }, 1200);
+}
+
+async function saveScanned(text) {
+  const parsed = parseOtpAuthUri(text);
+  if (!parsed || !isValidSecret(parsed.secret)) {
+    scanError.value = t("app.totp.invalidUri");
+    return false;
+  }
+  if (accountExists(parsed.secret, null)) {
+    scanError.value = t("app.totp.duplicate");
+    return false;
+  }
+
+  try {
+    await otpSave(parsed);
+    notice.value = t("app.totp.added");
+    closeScan();
+    view.value = "list";
+    await load();
+    return true;
+  } catch (e) {
+    scanError.value = errorText(e);
+    return false;
+  }
+}
+
+function decodeScanFrame() {
+  const video = scanVideo.value;
+  if (!scanVisible.value || !video || scanBusy.value) return;
+  if (!video.videoWidth || !scanDecoder) {
+    scanFrameId = requestAnimationFrame(decodeScanFrame);
+    return;
+  }
+
+  if (!scanCanvas) scanCanvas = document.createElement("canvas");
+  const scale = Math.max(video.videoWidth, video.videoHeight) > 640
+    ? 640 / Math.max(video.videoWidth, video.videoHeight)
+    : 1;
+  const width = Math.round(video.videoWidth * scale);
+  const height = Math.round(video.videoHeight * scale);
+  if (scanCanvas.width !== width) scanCanvas.width = width;
+  if (scanCanvas.height !== height) scanCanvas.height = height;
+
+  try {
+    const ctx = scanCanvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, width, height);
+    const image = ctx.getImageData(0, 0, width, height);
+    const result = scanDecoder(image.data, width, height);
+    if (result?.data) {
+      scanBusy.value = true;
+      scanError.value = "";
+      saveScanned(result.data).then((added) => {
+        if (!added && scanVisible.value) resumeScanLater();
+      });
+      return;
+    }
+  } catch {
+    // 首帧尚未就绪时等待下一帧
+  }
+  scanFrameId = requestAnimationFrame(decodeScanFrame);
+}
+
+async function scan() {
   dialog.value = null;
-  error.value = t("app.totp.scanUnsupported");
+  scanVisible.value = true;
+  scanPreparing.value = true;
+  scanBusy.value = false;
+  scanError.value = "";
+
+  try {
+    if (!scanDecoder) {
+      const { default: jsQR } = await import("jsqr");
+      scanDecoder = jsQR;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      scanError.value = t("app.totp.scanUnsupported");
+      return;
+    }
+
+    await nextTick();
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
+    // 权限弹窗期间用户可能已关闭扫码页，避免遗留相机流。
+    if (!scanVisible.value) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+
+    scanStream = stream;
+    scanVideo.value.srcObject = stream;
+    await scanVideo.value.play();
+    scanFrameId = requestAnimationFrame(decodeScanFrame);
+  } catch (e) {
+    cleanupScan();
+    scanError.value = errorText(e);
+  } finally {
+    scanPreparing.value = false;
+  }
 }
 
 function openUri() {
@@ -339,7 +469,7 @@ async function save() {
 async function addFromUri() {
   uriError.value = "";
   const parsed = parseOtpAuthUri(uriText.value);
-  if (!parsed) {
+  if (!parsed || !isValidSecret(parsed.secret)) {
     uriError.value = t("app.totp.invalidUri");
     return;
   }
@@ -439,11 +569,13 @@ onActivated(() => {
 onDeactivated(() => {
   active.value = false;
   stopTimer();
+  closeScan();
 });
 onBeforeUnmount(() => {
   active.value = false;
   stopTimer();
   clearTimeout(longPressTimer);
+  cleanupScan();
 });
 </script>
 
@@ -609,6 +741,21 @@ onBeforeUnmount(() => {
       </div>
       <div class="totp-footer">
         <button type="button" class="totp-save" @click="addFromUri">{{ $t("app.totp.add") }}</button>
+      </div>
+    </div>
+
+    <!-- 相机直扫：解析并校验 otpauth:// 后直接添加 -->
+    <div v-if="scanVisible" class="totp-scan-mask">
+      <video ref="scanVideo" class="totp-scan-video" playsinline muted autoplay></video>
+      <div class="totp-scan-overlay">
+        <div class="totp-scan-frame"></div>
+        <p class="totp-scan-hint">{{ $t("app.totp.scanHint") }}</p>
+        <p v-if="scanError" class="totp-scan-error">{{ scanError }}</p>
+        <p v-else-if="scanPreparing" class="totp-scan-status">{{ $t("app.totp.scanPreparing") }}</p>
+        <p v-else-if="scanBusy" class="totp-scan-status">{{ $t("app.totp.scanBusy") }}</p>
+        <button type="button" class="totp-scan-close" :aria-label="$t('common.close')" @click="closeScan">
+          <AppIcon name="close" />
+        </button>
       </div>
     </div>
 
@@ -898,6 +1045,85 @@ onBeforeUnmount(() => {
 .totp-bar-gap {
   width: 40px;
   height: 40px;
+}
+
+/* 相机扫码：视频铺满，扫描框与状态层独立，关闭按钮避开状态栏 */
+.totp-scan-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #000;
+}
+
+.totp-scan-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.totp-scan-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  pointer-events: none;
+}
+
+.totp-scan-frame {
+  width: min(64vw, 240px);
+  aspect-ratio: 1;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+}
+
+.totp-scan-hint {
+  margin-top: 24px;
+  padding: 0 24px;
+  font-size: 14px;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.totp-scan-error,
+.totp-scan-status {
+  max-width: calc(100vw - 48px);
+  margin-top: 12px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.65);
+  font-size: 12px;
+  text-align: center;
+}
+
+.totp-scan-error {
+  background: rgba(214, 69, 69, 0.9);
+}
+
+.totp-scan-close {
+  position: absolute;
+  top: calc(16px + var(--inset-top));
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  pointer-events: auto;
+}
+
+.totp-scan-close svg {
+  width: 24px;
+  height: 24px;
 }
 
 /* 添加方式：原生 setItems 列表，行高 48、文字 16sp、左右 24、分割线 */
