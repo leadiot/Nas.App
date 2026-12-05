@@ -44,6 +44,8 @@ struct Logger {
 struct Writer {
     date: String,
     file: Option<File>,
+    /// 当前日志文件的累计字节数，轮转判断不再逐行读元数据。
+    size: u64,
     pending: u64,
     last_flush: Instant,
 }
@@ -53,6 +55,11 @@ static LOGGER: OnceLock<Logger> = OnceLock::new();
 /// 设置最低输出级别（DEBUG/INFO/WARN/ERROR），可由启动参数或环境变量调用。
 pub fn set_level(name: &str) {
     LOG_LEVEL.store(level_of(name), Ordering::Relaxed);
+}
+
+/// 当前配置下是否会输出指定级别：调用方可据此跳过昂贵的日志准备。
+pub fn enabled(level: &str) -> bool {
+    level_of(level) >= LOG_LEVEL.load(Ordering::Relaxed)
 }
 
 /// 初始化同步日志，重复调用会被忽略。
@@ -77,6 +84,7 @@ pub fn init(data_dir: &Path, default_level: &str) {
             let mut writer = Writer {
                 date: String::new(),
                 file: None,
+                size: 0,
                 pending: 0,
                 last_flush: Instant::now(),
             };
@@ -188,6 +196,7 @@ impl Writer {
         let path = dir.join(format!("{LOG_PREFIX}-{date}.log"));
         let file = OpenOptions::new().create(true).append(true).open(&path).ok()?;
         self.date = date.to_string();
+        self.size = file.metadata().map(|meta| meta.len()).unwrap_or(0);
         Some(file)
     }
 
@@ -220,10 +229,7 @@ impl Writer {
         if self.file.is_none() {
             return;
         }
-        if fs::metadata(dir.join(format!("{LOG_PREFIX}-{date}.log")))
-            .map(|meta| meta.len() > MAX_LOG_BYTES)
-            .unwrap_or(false)
-        {
+        if self.size > MAX_LOG_BYTES {
             self.flush();
             self.file = None;
             self.rotate(dir);
@@ -232,6 +238,7 @@ impl Writer {
 
         if let Some(file) = self.file.as_mut() {
             let _ = writeln!(file, "{line}");
+            self.size = self.size.saturating_add(line.len() as u64 + 1);
             self.pending += 1;
             if self.pending >= FLUSH_LINES || self.last_flush.elapsed() >= FLUSH_INTERVAL {
                 let _ = file.flush();

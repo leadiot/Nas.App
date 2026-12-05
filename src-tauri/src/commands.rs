@@ -26,9 +26,12 @@ pub use sms::*;
 pub use sync::*;
 pub use ticker::*;
 
+/// 增量拉取的页数上限：服务端不认 time/page 参数时防止死循环。
+pub(crate) const PULL_MAX_PAGES: u32 = 200;
+
 /// 读取已绑定终端，未绑定或已过期时返回未授权错误。
 fn require_terminal(state: &AppState) -> AppResult<TerminalInfo> {
-    TerminalInfo::load(&state.data_dir)
+    crate::session::load_cached(&state.data_dir)
         .filter(|info| info.is_bound())
         .ok_or_else(|| AppError::Unauthorized("尚未绑定设备".to_string()))
 }

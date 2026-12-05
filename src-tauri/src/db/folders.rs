@@ -292,7 +292,9 @@ pub async fn set_folder_log_id(
     Ok(())
 }
 
-pub async fn set_folder_times(
+/// 一次调度成功：清空错误并更新调度时间，合并为一条 UPDATE。
+/// 实时目录每秒都会走到这里，拆成两条只会平白多一倍写操作。
+pub async fn set_folder_ok(
     conn: &DatabaseConnection,
     id: i64,
     last_time: i64,
@@ -300,6 +302,8 @@ pub async fn set_folder_times(
 ) -> Result<(), DbErr> {
     let model = nas_cfg_folder::ActiveModel {
         id: Set(id),
+        error_code: Set(0),
+        error_message: Set(None),
         last_time: Set(last_time),
         next_time: Set(next_time),
         update_time: Set(now_millis()),

@@ -7,13 +7,44 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 
 pub const INFO_FILE: &str = "info.json";
 
 /// 授权文件写入串行化，避免并发刷新时互相覆盖临时文件。
 static SAVE_LOCK: Mutex<()> = Mutex::new(());
+
+/// 进程内授权信息缓存。info.json 只由本进程写入，而调度每秒、几乎每个命令都要读取，
+/// 每次都读盘并做平台解密没有意义；所有写入都经过 `save`，缓存随之更新。
+static CACHE: LazyLock<Mutex<Option<(PathBuf, Option<TerminalInfo>)>>> =
+    LazyLock::new(|| Mutex::new(None));
+
+/// 读取授权信息，优先使用进程内缓存。
+pub fn load_cached(dir: &Path) -> Option<TerminalInfo> {
+    let mut cache = CACHE.lock().unwrap_or_else(|error| error.into_inner());
+    if let Some((cached_dir, info)) = cache.as_ref() {
+        if cached_dir == dir {
+            return info.clone();
+        }
+    }
+
+    let info = TerminalInfo::load(dir);
+    *cache = Some((dir.to_path_buf(), info.clone()));
+    info
+}
+
+fn cache_store(dir: &Path, info: Option<TerminalInfo>) {
+    let mut cache = CACHE.lock().unwrap_or_else(|error| error.into_inner());
+    *cache = Some((dir.to_path_buf(), info));
+}
+
+/// 令牌刷新的全局串行锁：调度器与手动刷新命令共用，避免并发刷新互相覆盖令牌。
+static REFRESH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+pub async fn refresh_lock() -> tokio::sync::MutexGuard<'static, ()> {
+    REFRESH_LOCK.lock().await
+}
 
 /// 终端授权信息，与原客户端 `info.json` 字段保持一致。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -119,6 +150,7 @@ impl TerminalInfo {
         #[cfg(unix)]
         fs::set_permissions(&temp, fs::Permissions::from_mode(0o600))?;
         fs::rename(&temp, target)?;
+        cache_store(dir, Some(self.clone()));
 
         Ok(())
     }

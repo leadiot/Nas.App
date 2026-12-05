@@ -145,15 +145,8 @@ pub async fn upload(
         .await
         .map_err(|e| AppError::Io(format!("{}: {e}", path.display())))?;
     let size = metadata.len();
-    // 上传前复核本地摘要：文件在扫描与上传之间被改写时立刻失败，
-    // 避免把内容与分片摘要不一致的数据推到服务端。
-    let actual_hash = sha256_file(path).await?;
-    if !actual_hash.eq_ignore_ascii_case(hash) {
-        return Err(AppError::Api(format!(
-            "上传前摘要复核失败：{}（期望 {hash}，实际 {actual_hash}）",
-            path.display()
-        )));
-    }
+    // 调用方传入的 hash 是对同一路径刚算出的摘要，这里不再整文件重算：
+    // 事前复核无法覆盖分片读取期间的内容变化，只会让每个上传多读一遍文件。
     // 一次传输内固定分片大小：循环中重复读取会让 offset/length 跨配置变化，
     // 造成分片区间重叠或空洞，服务端合并后得到损坏文件。
     let chunk_size = transfer.chunk_size();

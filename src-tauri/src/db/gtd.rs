@@ -365,7 +365,7 @@ pub async fn apply_remote_gtd(
         return Ok(true);
     };
 
-    if remote.sync_time == local.sync_time {
+    if !force && remote.sync_time == local.sync_time {
         return Ok(false);
     }
     if remote.sync_time < local.sync_time && local.sync_handle == gtd_sync::TODO && !force {

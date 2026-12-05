@@ -267,7 +267,11 @@ pub async fn gtd_task_sync(state: tauri::State<'_, AppState>) -> AppResult<GtdTa
                         "已使用服务端数据！",
                     )
                     .await?;
-                } else {
+                    uploaded += 1;
+                    continue;
+                }
+
+                if result.sync_result as i32 == api::sync_result::ACCEPTED {
                     crate::db::mark_gtd_sync_done(
                         &state.db,
                         item.id,
@@ -276,9 +280,15 @@ pub async fn gtd_task_sync(state: tauri::State<'_, AppState>) -> AppResult<GtdTa
                         "数据同步完成！",
                     )
                     .await?;
+                    uploaded += 1;
+                    continue;
                 }
 
-                uploaded += 1;
+                // 未知结果不能当成功处理，否则本地会被误标为已同步。
+                let message = format!("服务端返回未知同步结果 {}", result.sync_result);
+                crate::db::mark_gtd_sync_failure(&state.db, item.id, &message).await?;
+                logger::warn("待办", format!("上传待办 {}：{message}", item.id));
+                failed += 1;
             }
             Err(e) => {
                 crate::db::mark_gtd_sync_failure(&state.db, item.id, &e.to_string()).await?;
@@ -288,19 +298,19 @@ pub async fn gtd_task_sync(state: tauri::State<'_, AppState>) -> AppResult<GtdTa
         }
     }
 
-    let mut remote_time = crate::db::get_setting(&state.db, GTD_REMOTE_TIME_KEY)
+    let anchor_time = crate::db::get_setting(&state.db, GTD_REMOTE_TIME_KEY)
         .await?
         .and_then(|value| value.trim().parse::<i64>().ok())
         .unwrap_or(0);
 
+    // 固定时间锚点分页拉全，全部应用后再推进游标：同一 sync_time 记录超过一页时不会漏拉。
+    let mut remote_time = anchor_time;
+    let mut page = 1;
     loop {
-        let page = api::gtd_pull(&state.http, &info, remote_time, 1, GTD_PULL_LIMIT).await?;
-        let count = page.items.len();
-        if count == 0 {
-            break;
-        }
+        let result = api::gtd_pull(&state.http, &info, anchor_time, page, GTD_PULL_LIMIT).await?;
+        let count = result.items.len();
 
-        for item in &page.items {
+        for item in &result.items {
             if item.sync_time > remote_time {
                 remote_time = item.sync_time;
             }
@@ -309,11 +319,18 @@ pub async fn gtd_task_sync(state: tauri::State<'_, AppState>) -> AppResult<GtdTa
             }
         }
 
-        crate::db::set_setting(&state.db, GTD_REMOTE_TIME_KEY, &remote_time.to_string()).await?;
-
         if count < GTD_PULL_LIMIT as usize {
             break;
         }
+        page += 1;
+        if page > super::PULL_MAX_PAGES {
+            logger::warn("待办", format!("增量拉取超过 {} 页，本次提前结束", super::PULL_MAX_PAGES));
+            break;
+        }
+    }
+
+    if remote_time > anchor_time {
+        crate::db::set_setting(&state.db, GTD_REMOTE_TIME_KEY, &remote_time.to_string()).await?;
     }
 
     Ok(GtdTaskSyncResult {

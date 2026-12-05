@@ -32,9 +32,7 @@ pub async fn folder_config_list(state: tauri::State<'_, AppState>) -> AppResult<
 /// 拉取服务端初始化目录并重建本地映射。
 #[tauri::command]
 pub async fn folder_config_sync(state: tauri::State<'_, AppState>) -> AppResult<Vec<FolderConfig>> {
-    let info = TerminalInfo::load(&state.data_dir)
-        .filter(|info| info.is_bound())
-        .ok_or_else(|| AppError::Unauthorized("尚未绑定设备".to_string()))?;
+    let info = require_terminal(state.inner())?;
 
     let items = api::init_folders(&state.http, &info).await?;
     crate::db::replace_folders(&state.db, &items).await?;
@@ -209,7 +207,18 @@ pub async fn remote_text(state: tauri::State<'_, AppState>, id: String) -> AppRe
     let status = response.status();
     if !status.is_success() {
         let text = response.text().await.unwrap_or_default();
-        return Err(AppError::Http(format!("HTTP {status}: {text}")));
+        return Err(AppError::Http(format!(
+            "HTTP {status}: {}",
+            api::safe_external_text(&text)
+        )));
+    }
+    // 先按 Content-Length 拒绝超标文件，避免整文件下载进内存后才发现太大。
+    if response
+        .content_length()
+        .map(|len| len > MAX_TEXT_SIZE)
+        .unwrap_or(false)
+    {
+        return Err(AppError::Api("文件超过 5 MB，无法预览文本".to_string()));
     }
 
     let bytes = response
@@ -265,7 +274,10 @@ async fn save_remote_file(
     let status = response.status();
     if !status.is_success() {
         let text = response.text().await.unwrap_or_default();
-        return Err(AppError::Http(format!("HTTP {status}: {text}")));
+        return Err(AppError::Http(format!(
+            "HTTP {status}: {}",
+            api::safe_external_text(&text)
+        )));
     }
 
     let mut file = tokio::fs::File::create(target)

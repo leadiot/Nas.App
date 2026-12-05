@@ -290,13 +290,10 @@ pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncR
                     continue;
                 }
 
-                logger::warn(
-                    "便签",
-                    format!(
-                        "上传便签 {} 返回未知同步结果 {}",
-                        note.id, result.sync_result
-                    ),
-                );
+                // 未知结果要落库为失败，否则前端看不到原因，日志也永远停在待同步。
+                let message = format!("服务端返回未知同步结果 {}", result.sync_result);
+                crate::db::mark_note_sync_failure(&state.db, note.id, &message).await?;
+                logger::warn("便签", format!("上传便签 {}：{message}", note.id));
                 failed += 1;
             }
             Err(e) => {
@@ -307,19 +304,20 @@ pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncR
         }
     }
 
-    let mut remote_time = crate::db::get_setting(&state.db, NOTES_REMOTE_TIME_KEY)
+    let anchor_time = crate::db::get_setting(&state.db, NOTES_REMOTE_TIME_KEY)
         .await?
         .and_then(|value| value.trim().parse::<i64>().ok())
         .unwrap_or(0);
 
+    // 固定时间锚点分页拉全，全部应用后再推进游标：同一 sync_time 记录超过一页时不会漏拉。
+    let mut remote_time = anchor_time;
+    let mut page = 1;
     loop {
-        let page = api::note_pull(&state.http, &info, remote_time, 1, NOTES_PULL_LIMIT).await?;
-        let count = page.items.len();
-        if count == 0 {
-            break;
-        }
+        let result =
+            api::note_pull(&state.http, &info, anchor_time, page, NOTES_PULL_LIMIT).await?;
+        let count = result.items.len();
 
-        for item in &page.items {
+        for item in &result.items {
             if item.sync_time > remote_time {
                 remote_time = item.sync_time;
             }
@@ -328,11 +326,18 @@ pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncR
             }
         }
 
-        crate::db::set_setting(&state.db, NOTES_REMOTE_TIME_KEY, &remote_time.to_string()).await?;
-
         if count < NOTES_PULL_LIMIT as usize {
             break;
         }
+        page += 1;
+        if page > super::PULL_MAX_PAGES {
+            logger::warn("便签", format!("增量拉取超过 {} 页，本次提前结束", super::PULL_MAX_PAGES));
+            break;
+        }
+    }
+
+    if remote_time > anchor_time {
+        crate::db::set_setting(&state.db, NOTES_REMOTE_TIME_KEY, &remote_time.to_string()).await?;
     }
 
     Ok(NoteSyncResult {

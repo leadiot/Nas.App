@@ -47,7 +47,7 @@ fn auth_error(code: i32) -> Option<AppError> {
 
 /// HTTP 状态码错误。
 /// 外部响应原文可能带令牌，脱敏并截断后才能进入错误链（错误会落库并回前端）。
-fn safe_external_text(text: &str) -> String {
+pub(crate) fn safe_external_text(text: &str) -> String {
     let redacted = crate::logger::redact(text);
     if redacted.chars().count() > 300 {
         format!("{}…", redacted.chars().take(300).collect::<String>())
@@ -103,6 +103,10 @@ fn safe_url(url: &str) -> String {
 
 /// 输出网络请求日志：方法、地址与参数（敏感字段脱敏，文件内容不输出）。
 fn log_request(method: &str, url: &str, params: &str) {
+    // 级别未开启时不必做 URL 脱敏与字符串拼接，请求日志只在 DEBUG 输出。
+    if !logger::enabled("DEBUG") {
+        return;
+    }
     let url = safe_url(url);
     if params.is_empty() {
         logger::debug("网络", format!("{method} {url}"));
@@ -113,6 +117,9 @@ fn log_request(method: &str, url: &str, params: &str) {
 
 /// 序列化 JSON 请求体并脱敏敏感字段。
 fn log_body<B: Serialize>(body: &B) -> String {
+    if !logger::enabled("DEBUG") {
+        return String::new();
+    }
     match serde_json::to_value(body) {
         Ok(value) => mask_value(value).to_string(),
         Err(_) => "<无法序列化>".to_string(),

@@ -1,6 +1,5 @@
 use crate::api;
 use crate::error::{AppError, AppResult};
-use crate::session::TerminalInfo;
 use crate::state::AppState;
 use crate::sync::model::{
     boolean, direction, dss, feq, feq_uom, handle, kind, opt, remote_node, result, row_status,
@@ -831,7 +830,7 @@ pub async fn sync_log_list(
 
     // 目录名称用于列表展示，未绑定终端时保持为空。
     let mut names = std::collections::HashMap::new();
-    if let Some(info) = TerminalInfo::load(&state.data_dir).filter(|info| info.is_bound()) {
+    if let Some(info) = crate::session::load_cached(&state.data_dir).filter(|info| info.is_bound()) {
         if let Ok(items) = crate::db::list_sync_folders(&state.db, info.terminal_id).await {
             for item in items {
                 names.insert(item.id, item.name);

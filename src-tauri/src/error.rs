@@ -12,6 +12,8 @@ pub enum AppError {
     Io(String),
     /// 启动阶段错误，文案直接面向用户，不加前缀。
     Startup(String),
+    /// 调度侧主动结束目录循环（配置删除、禁用等），不是用户可见故障。
+    Stopped,
 }
 
 impl fmt::Display for AppError {
@@ -24,6 +26,7 @@ impl fmt::Display for AppError {
             AppError::Unauthorized(msg) => write!(f, "未授权: {msg}"),
             AppError::Io(msg) => write!(f, "IO 错误: {msg}"),
             AppError::Startup(msg) => write!(f, "{msg}"),
+            AppError::Stopped => write!(f, "同步已停止"),
         }
     }
 }
@@ -42,6 +45,7 @@ impl AppError {
             AppError::Unauthorized(_) => "unauthorized",
             AppError::Io(_) => "io",
             AppError::Startup(_) => "startup",
+            AppError::Stopped => "stopped",
         }
     }
 }

@@ -1,7 +1,7 @@
 use crate::api;
 use crate::config::{self, AppConfig};
 use crate::error::{AppError, AppResult};
-use crate::session::{TerminalInfo, TerminalStatusView};
+use crate::session::TerminalStatusView;
 use crate::startup::AppEnvironment;
 use crate::state::AppState;
 use crate::sync::SyncEngine;
@@ -154,7 +154,7 @@ pub fn app_exit(app: AppHandle) {
 /// 只返回展示所需字段与 bound 标志，令牌不跨 Rust↔JS 边界。
 #[tauri::command]
 pub fn terminal_status(state: tauri::State<'_, AppState>) -> Option<TerminalStatusView> {
-    TerminalInfo::load(&state.data_dir)
+    crate::session::load_cached(&state.data_dir)
         .as_ref()
         .map(TerminalStatusView::from)
 }
@@ -180,7 +180,9 @@ pub async fn terminal_bind(
 pub async fn terminal_refresh(
     state: tauri::State<'_, AppState>,
 ) -> AppResult<TerminalStatusView> {
-    let current = TerminalInfo::load(&state.data_dir)
+    // 与调度器共用刷新锁，避免两处并发刷新互相覆盖令牌。
+    let _refresh = crate::session::refresh_lock().await;
+    let current = crate::session::load_cached(&state.data_dir)
         .ok_or_else(|| AppError::Unauthorized("尚未绑定设备".to_string()))?;
 
     let next = api::refresh(&state.http, &current).await?;
@@ -192,7 +194,7 @@ pub async fn terminal_refresh(
 /// 退出登录，保留主机地址。
 #[tauri::command]
 pub fn terminal_logout(state: tauri::State<'_, AppState>) -> AppResult<()> {
-    if let Some(mut info) = TerminalInfo::load(&state.data_dir) {
+    if let Some(mut info) = crate::session::load_cached(&state.data_dir) {
         info.clear_token();
         info.save(&state.data_dir)?;
     }

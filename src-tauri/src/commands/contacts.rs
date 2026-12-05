@@ -395,20 +395,20 @@ pub async fn contact_sync(state: tauri::State<'_, AppState>) -> AppResult<Contac
         }
     }
 
-    let mut remote_time = crate::db::get_setting(&state.db, CONTACTS_REMOTE_TIME_KEY)
+    let anchor_time = crate::db::get_setting(&state.db, CONTACTS_REMOTE_TIME_KEY)
         .await?
         .and_then(|value| value.trim().parse::<i64>().ok())
         .unwrap_or(0);
 
+    // 固定时间锚点分页拉全，全部应用后再推进游标：同一 sync_time 记录超过一页时不会漏拉。
+    let mut remote_time = anchor_time;
+    let mut page = 1;
     loop {
-        let page =
-            api::contact_pull(&state.http, &info, remote_time, 1, CONTACTS_PULL_LIMIT).await?;
-        let count = page.items.len();
-        if count == 0 {
-            break;
-        }
+        let result =
+            api::contact_pull(&state.http, &info, anchor_time, page, CONTACTS_PULL_LIMIT).await?;
+        let count = result.items.len();
 
-        for item in &page.items {
+        for item in &result.items {
             if item.sync_time > remote_time {
                 remote_time = item.sync_time;
             }
@@ -417,15 +417,26 @@ pub async fn contact_sync(state: tauri::State<'_, AppState>) -> AppResult<Contac
             }
         }
 
+        if count < CONTACTS_PULL_LIMIT as usize {
+            break;
+        }
+        page += 1;
+        if page > super::PULL_MAX_PAGES {
+            logger::warn(
+                "联系人",
+                format!("增量拉取超过 {} 页，本次提前结束", super::PULL_MAX_PAGES),
+            );
+            break;
+        }
+    }
+
+    if remote_time > anchor_time {
         crate::db::set_setting(
             &state.db,
             CONTACTS_REMOTE_TIME_KEY,
             &remote_time.to_string(),
         )
         .await?;
-        if count < CONTACTS_PULL_LIMIT as usize {
-            break;
-        }
     }
 
     Ok(ContactSyncResult {

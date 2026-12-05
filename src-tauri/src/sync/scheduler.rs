@@ -43,7 +43,6 @@ const SCAN_WAIT_SECS: u64 = 10;
 const RENEW_COOLDOWN_MILLIS: i64 = 60_000;
 /// 一天的毫秒数。
 const MILLIS_PER_DAY: i64 = 86_400_000;
-const STOP_MARK: &str = "__SYNC_STOP__";
 
 #[derive(Clone)]
 pub struct SyncEngine {
@@ -59,8 +58,6 @@ struct Inner {
     controllers: tokio::sync::Mutex<HashMap<i64, Controller>>,
     /// 每个目录一把互斥锁，调度循环与手动扫描共用，保证同目录只有一条流水线。
     gates: tokio::sync::Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
-    /// 令牌刷新单飞锁，多目录共用一个访问令牌。
-    renew: tokio::sync::Mutex<()>,
     /// 下次允许刷新令牌的时间（毫秒），成功和失败都按冷却期计时。
     next_renew: AtomicI64,
     /// 是否自动清理过期备份文件。
@@ -138,7 +135,6 @@ impl SyncEngine {
                 transfer: Transfer::new(chunk_size, concurrency),
                 controllers: tokio::sync::Mutex::new(HashMap::new()),
                 gates: tokio::sync::Mutex::new(HashMap::new()),
-                renew: tokio::sync::Mutex::new(()),
                 next_renew: AtomicI64::new(0),
                 backup_auto_clean: AtomicBool::new(backup.auto_clean),
                 backup_retain_days: AtomicU32::new(backup.retain_days.max(1)),
@@ -174,9 +170,9 @@ impl SyncEngine {
     }
 
     /// 刷新访问令牌，冷却期内直接跳过；返回是否真的换到了新令牌。
-    /// 单飞锁保证多目录共用一个令牌时不会并发刷新，冷却时间对成功和失败同样生效。
+    /// 冷却时间对成功和失败同样生效，刷新锁与手动刷新命令共用，避免并发覆盖。
     async fn renew_token(&self) -> AppResult<bool> {
-        let _renew = self.inner.renew.lock().await;
+        let _renew = crate::session::refresh_lock().await;
         let info = bound_info(&self.inner.data_dir)?;
         if info.refresh_token.is_empty() {
             return Err(AppError::Unauthorized("登录已过期".to_string()));
@@ -465,7 +461,8 @@ impl SyncEngine {
     }
 
     pub async fn status(&self) -> Vec<FolderStatus> {
-        let Some(info) = TerminalInfo::load(&self.inner.data_dir).filter(|info| info.is_bound())
+        let Some(info) = crate::session::load_cached(&self.inner.data_dir)
+            .filter(|info| info.is_bound())
         else {
             return Vec::new();
         };
@@ -527,7 +524,7 @@ impl SyncEngine {
                 }
                 Err(error) => {
                     let message = error.to_string();
-                    if message == STOP_MARK {
+                    if matches!(&error, AppError::Stopped) {
                         logger::info("调度", format!("目录同步结束：{folder_id}"));
                         break;
                     }
@@ -558,10 +555,10 @@ impl SyncEngine {
     ) -> AppResult<()> {
         let info = self.fresh_info().await?;
         let Some(mut folder) = db::get_sync_folder(&self.inner.db, folder_id).await? else {
-            return Err(AppError::Api(STOP_MARK.to_string()));
+            return Err(AppError::Stopped);
         };
         if folder.row_status != row_status::ENABLED || folder.watch == watch::STOPPED {
-            return Err(AppError::Api(STOP_MARK.to_string()));
+            return Err(AppError::Stopped);
         }
 
         let now = db::now();
@@ -582,7 +579,7 @@ impl SyncEngine {
                 db::set_folder_error(&self.inner.db, folder.id, 1, Some(message)).await?;
                 logger::warn("相册", format!("{}：{message}", folder.name));
                 // 不支持的平台直接结束目录循环，避免每秒重试刷错误。
-                return Err(AppError::Api(STOP_MARK.to_string()));
+                return Err(AppError::Stopped);
             }
             return self.tick_media(&folder, &root, &info, now).await;
         }
@@ -751,9 +748,7 @@ impl SyncEngine {
         )
         .await?;
 
-        db::set_folder_error(&self.inner.db, folder.id, 0, None).await?;
-        let next = next_time(&folder, now);
-        db::set_folder_times(&self.inner.db, folder.id, now, next).await?;
+        db::set_folder_ok(&self.inner.db, folder.id, now, next_time(&folder, now)).await?;
 
         Ok(())
     }
@@ -786,9 +781,7 @@ impl SyncEngine {
         .await?;
         media::cleanup_cache(&cache, folder.id);
 
-        db::set_folder_error(&self.inner.db, folder.id, 0, None).await?;
-        let next = next_time(folder, now);
-        db::set_folder_times(&self.inner.db, folder.id, now, next).await?;
+        db::set_folder_ok(&self.inner.db, folder.id, now, next_time(folder, now)).await?;
 
         Ok(())
     }
@@ -796,7 +789,7 @@ impl SyncEngine {
 
 /// 读取已绑定的授权信息。令牌过期不算未绑定，刷新还要用到 `refresh_token`。
 fn bound_info(data_dir: &Path) -> AppResult<TerminalInfo> {
-    TerminalInfo::load(data_dir)
+    crate::session::load_cached(data_dir)
         .filter(|info| !info.access_token.is_empty())
         .ok_or_else(|| AppError::Unauthorized("尚未绑定设备".to_string()))
 }
