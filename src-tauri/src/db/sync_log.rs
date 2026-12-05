@@ -269,22 +269,6 @@ pub async fn find_res_by_hash(
         .await
 }
 
-pub async fn list_res_children(
-    conn: &DatabaseConnection,
-    folder_id: i64,
-    dir_id: i64,
-    file_type: i32,
-) -> Result<Vec<nas_res_file::Model>, DbErr> {
-    nas_res_file::Entity::find()
-        .filter(nas_res_file::Column::FolderId.eq(folder_id))
-        .filter(nas_res_file::Column::DirId.eq(dir_id))
-        .filter(nas_res_file::Column::FileType.eq(file_type))
-        .filter(nas_res_file::Column::IsDelete.eq(0))
-        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
-        .all(conn)
-        .await
-}
-
 pub async fn list_res_all(
     conn: &DatabaseConnection,
     folder_id: i64,

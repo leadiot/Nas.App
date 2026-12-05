@@ -4,7 +4,7 @@ use crate::error::{AppError, AppResult};
 use crate::logger;
 use crate::session::TerminalInfo;
 use crate::sync::model::{
-    allows_upload, boolean, css, direction, dss, file_type, handle, kind, normalize_time, opt,
+    boolean, css, direction, dss, file_type, handle, kind, normalize_time, opt,
     scan, DEFAULT_VER, NORMAL_ID,
 };
 use crate::sync::paths;

@@ -3,7 +3,7 @@
 //! Android 上通过 Kotlin `StoragePlugin` 检查/引导“所有文件访问权限”；
 //! 其他平台始终视为已授权，让前端的门控逻辑在桌面端自然成为空操作。
 
-use crate::error::{AppError, AppResult};
+use crate::error::AppResult;
 #[cfg(target_os = "android")]
 use tauri::Manager;
 
