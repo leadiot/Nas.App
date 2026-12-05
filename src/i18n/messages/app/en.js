@@ -70,6 +70,18 @@ export default {
   "app.notes.source": "Source",
   "app.notes.yes": "Yes",
 
+  "app.textviewer.title": "Text Viewer",
+  "app.textviewer.description": "View local text files with character, line counts and word wrap.",
+  "app.textviewer.pathPlaceholder": "Enter a local file path, e.g. C:\\Users\\Public\\notes.txt",
+  "app.textviewer.needPath": "Please enter a file path to view",
+  "app.textviewer.stats": "{chars} chars · {lines} lines · {compact} non-space · {size}",
+  "app.textviewer.wrap": "Word wrap",
+  "app.textviewer.zoomOut": "Decrease font size",
+  "app.textviewer.zoomIn": "Increase font size",
+  "app.textviewer.copy": "Copy all",
+  "app.textviewer.copied": "Copied to clipboard",
+  "app.textviewer.empty": "Open a text file to view its content",
+
   "app.gtd.title": "Tasks",
   "app.gtd.description": "Task list sorted by status, priority and due time.",
   "app.gtd.add": "Add task",

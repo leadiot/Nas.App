@@ -1,4 +1,4 @@
-// Standalone mobile viewer messages (separate from desktop tools.textviewer.*)
+// Standalone mobile viewer messages (separate from desktop app.textviewer.*)
 export default {
   "viewer.loading": "Loading...",
   "viewer.summaryLines": "Total: {lines} lines, {chars} chars",

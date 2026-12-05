@@ -1,4 +1,4 @@
-// 行動版獨立檢視器文案（與桌面文字檢視器 tools.textviewer.* 分離）
+// 行動版獨立檢視器文案（與桌面文字檢視器 app.textviewer.* 分離）
 export default {
   "viewer.loading": "載入中...",
   "viewer.summaryLines": "總計：{lines} 行，{chars} 字元",

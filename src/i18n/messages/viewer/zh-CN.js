@@ -1,4 +1,4 @@
-// 移动端独立查看器文案（与桌面文本查看器 tools.textviewer.* 分离）
+// 移动端独立查看器文案（与桌面文本查看器 app.textviewer.* 分离）
 export default {
   "viewer.loading": "正在加载...",
   "viewer.summaryLines": "合计：{lines} 行，{chars} 字符",

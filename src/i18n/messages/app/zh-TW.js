@@ -70,6 +70,18 @@ export default {
   "app.notes.source": "來源",
   "app.notes.yes": "是",
 
+  "app.textviewer.title": "文字檢視器",
+  "app.textviewer.description": "檢視本機文字檔案，支援字數、行數統計與自動換行。",
+  "app.textviewer.pathPlaceholder": "輸入本機檔案完整路徑，例如 C:\\Users\\Public\\notes.txt",
+  "app.textviewer.needPath": "請輸入要檢視的檔案路徑",
+  "app.textviewer.stats": "{chars} 字元 · {lines} 行 · {compact} 非空白 · {size}",
+  "app.textviewer.wrap": "自動換行",
+  "app.textviewer.zoomOut": "縮小字型",
+  "app.textviewer.zoomIn": "放大字型",
+  "app.textviewer.copy": "複製全文",
+  "app.textviewer.copied": "已複製到剪貼簿",
+  "app.textviewer.empty": "開啟文字檔案後在此檢視內容",
+
   "app.gtd.title": "待辦",
   "app.gtd.description": "任務清單，依狀態、優先級與截止時間排列。",
   "app.gtd.add": "新增待辦",

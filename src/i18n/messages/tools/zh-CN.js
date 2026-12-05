@@ -14,18 +14,6 @@ export default {
   "tools.textpad.saving": "保存中...",
   "tools.textpad.saved": "已保存",
 
-  "tools.textviewer.title": "文本查看器",
-  "tools.textviewer.description": "查看本机文本文件，支持字数、行数统计与自动换行。",
-  "tools.textviewer.pathPlaceholder": "输入本机文件完整路径，例如 C:\\Users\\Public\\notes.txt",
-  "tools.textviewer.needPath": "请输入要查看的文件路径",
-  "tools.textviewer.stats": "{chars} 字符 · {lines} 行 · {compact} 非空白 · {size}",
-  "tools.textviewer.wrap": "自动换行",
-  "tools.textviewer.zoomOut": "减小字号",
-  "tools.textviewer.zoomIn": "增大字号",
-  "tools.textviewer.copy": "复制全文",
-  "tools.textviewer.copied": "已复制到剪贴板",
-  "tools.textviewer.empty": "打开文本文件后在此查看内容",
-
   "tools.media.imageTitle": "图片查看器",
   "tools.media.imageDescription": "浏览本机图片，支持缩放、旋转与全屏。",
   "tools.media.imageHint": "支持 jpg、png、bmp、gif、tiff、webp、svg、avif",

@@ -99,7 +99,7 @@ function baseName(path) {
 async function load(target) {
   const value = String(target ?? "").trim();
   if (!value) {
-    error.value = t("tools.textviewer.needPath");
+    error.value = t("app.textviewer.needPath");
     return;
   }
   if (loading.value) {
@@ -199,7 +199,7 @@ async function copyAll() {
 
   try {
     await navigator.clipboard.writeText(content.value);
-    showToast(t("tools.textviewer.copied"), "success");
+    showToast(t("app.textviewer.copied"), "success");
   } catch (e) {
     error.value = errorText(e);
   }
@@ -231,11 +231,11 @@ watch(
 
 <template>
   <component :is="embedded ? 'div' : PageShell"
-    :title="embedded ? undefined : previewing ? previewName || $t('menu.filePreview') : $t('tools.textviewer.title')"
-    :description="embedded || previewing ? undefined : $t('tools.textviewer.description')" :fill="!embedded"
+    :title="embedded ? undefined : previewing ? previewName || $t('menu.filePreview') : $t('app.textviewer.title')"
+    :description="embedded || previewing ? undefined : $t('app.textviewer.description')" :fill="!embedded"
     :class="embedded ? 'text-viewer' : 'text-viewer-page'">
     <div v-if="!embedded && !previewing" class="path-row">
-      <input v-model="pathInput" class="input path-input" :placeholder="$t('tools.textviewer.pathPlaceholder')"
+      <input v-model="pathInput" class="input path-input" :placeholder="$t('app.textviewer.pathPlaceholder')"
         @keyup.enter="openPath" />
       <button type="button" class="btn" :disabled="loading" @click="openPath">
         {{ $t("common.open") }}
@@ -250,22 +250,22 @@ watch(
         <span class="viewer-name" :title="title">{{ title }}</span>
         <div class="viewer-actions">
           <button type="button" class="icon-btn" :class="{ active: wrap }"
-            :title="$t('tools.textviewer.wrap')" :aria-label="$t('tools.textviewer.wrap')"
+            :title="$t('app.textviewer.wrap')" :aria-label="$t('app.textviewer.wrap')"
             :aria-pressed="wrap" @click="wrap = !wrap">
             <AppIcon name="wrap-text" />
           </button>
           <button type="button" class="icon-btn" :disabled="fontSize <= MIN_FONT"
-            :title="$t('tools.textviewer.zoomOut')" :aria-label="$t('tools.textviewer.zoomOut')"
+            :title="$t('app.textviewer.zoomOut')" :aria-label="$t('app.textviewer.zoomOut')"
             @click="adjustFont(-1)">
             <AppIcon name="zoom-out" />
           </button>
           <button type="button" class="icon-btn" :disabled="fontSize >= MAX_FONT"
-            :title="$t('tools.textviewer.zoomIn')" :aria-label="$t('tools.textviewer.zoomIn')"
+            :title="$t('app.textviewer.zoomIn')" :aria-label="$t('app.textviewer.zoomIn')"
             @click="adjustFont(1)">
             <AppIcon name="zoom-in" />
           </button>
           <button type="button" class="icon-btn" :disabled="!content"
-            :title="$t('tools.textviewer.copy')" :aria-label="$t('tools.textviewer.copy')"
+            :title="$t('app.textviewer.copy')" :aria-label="$t('app.textviewer.copy')"
             @click="copyAll">
             <AppIcon name="copy" />
           </button>
@@ -283,10 +283,10 @@ watch(
           <span class="line-text">{{ line || " " }}</span>
         </div>
       </div>
-      <div v-else class="viewer-empty">{{ $t("tools.textviewer.empty") }}</div>
+      <div v-else class="viewer-empty">{{ $t("app.textviewer.empty") }}</div>
 
       <div class="viewer-status">
-        <span>{{ $t("tools.textviewer.stats", stats) }}</span>
+        <span>{{ $t("app.textviewer.stats", stats) }}</span>
         <span v-if="loading">{{ $t("common.loading") }}</span>
       </div>
     </div>
