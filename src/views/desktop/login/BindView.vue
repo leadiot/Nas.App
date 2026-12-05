@@ -8,7 +8,7 @@ import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { browserOpen, getAppInfo } from "@/api";
 import { bind, session } from "@/session";
 import { t } from "@/i18n";
-import { DEMO_DESKTOP, HELP_URL } from "@/links";
+import { DEMO_WINDOWS, HELP_URL } from "@/links";
 import { errorText } from "@/utils/format";
 
 // 协议与条款随应用打包（public/），绑定前离线可读，也不依赖站点是否可达。
@@ -77,7 +77,7 @@ async function useDemo() {
   }
 
   // 不回填表单，避免用户误以为是自己输入的配置。
-  await doBind(DEMO_DESKTOP);
+  await doBind(DEMO_WINDOWS);
 }
 
 function openDoc(target) {

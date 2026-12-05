@@ -11,7 +11,7 @@ import { browserOpen, getAppInfo } from "@/api";
 import { bind, session } from "@/session";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
-import { DEMO_MOBILE, HELP_URL } from "@/links";
+import { DEMO_ANDROID, HELP_URL } from "@/links";
 import { errorText } from "@/utils/format";
 
 const TERMS_DOC = { key: "bind.termsTitle", src: "/terms.html" };
@@ -78,7 +78,7 @@ async function submit() {
 
 function useDemo() {
   // 仅填充演示账户到输入框，由用户勾选协议后点击绑定按钮提交
-  Object.assign(form, DEMO_MOBILE);
+  Object.assign(form, DEMO_ANDROID);
 }
 
 function openDoc(target) {
