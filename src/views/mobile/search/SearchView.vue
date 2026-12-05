@@ -174,7 +174,7 @@ onActivated(async () => {
       <AppIcon name="search" class="search-icon" />
       <input
         v-model="keyword"
-        type="search"
+        type="text"
         class="search-input"
         :placeholder="$t('home.searchHint')"
         :aria-label="$t('home.searchHint')"

@@ -66,6 +66,24 @@ jobs:
         working-directory: src-tauri
         run: cargo test --lib
 
+      - name: 校验更新签名密钥格式
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "缺少 secrets.TAURI_SIGNING_PRIVATE_KEY" >&2
+            exit 1
+          fi
+          # 支持完整 .key 文件内容或整份文件的 base64，两者解码后都必须含 untrusted comment 行
+          decoded=$(printf '%s' "$TAURI_SIGNING_PRIVATE_KEY" | base64 --decode 2>/dev/null || true)
+          if ! printf '%s\n%s\n' "$TAURI_SIGNING_PRIVATE_KEY" "$decoded" | grep -q '^untrusted comment:'; then
+            echo "secrets.TAURI_SIGNING_PRIVATE_KEY 格式不对：缺少 untrusted comment 行。" >&2
+            echo "请粘贴 .key 文件全部内容（两行），或整份文件内容的 base64；常见错误是只复制了第二行 base64 密钥。" >&2
+            exit 1
+          fi
+
       - name: 打包
         if: github.event_name != 'pull_request'
         env:

@@ -95,7 +95,7 @@ A pull request against `master` triggers `.github/workflows/release.yml` for the
 
 Android release builds are signed in CI: configure the repository secrets `ANDROID_KEY_BASE64` (base64 of the upload keystore), `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. For local release builds, generate a keystore as described in the Tauri docs, write `src-tauri/gen/android/keystore.properties`, then run `npm run tauri android build`; without that file the output is unsigned. Android does not take part in auto-updates, so APK/AAB files must be distributed manually.
 
-Configure `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as repository secrets — one minisign key signs every platform, and its public key is embedded in `tauri.conf.json`. The tag version must match `version` in `src-tauri/tauri.conf.json`.
+Configure `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as repository secrets — one minisign key signs every platform, and its public key is embedded in `tauri.conf.json`. Set `TAURI_SIGNING_PRIVATE_KEY` to the complete `.key` file (both lines, including the `untrusted comment: …` line) or its base64; pasting only the second line makes the build fail with `Missing comment in secret key`. Leave the password secret empty if the key has none. The tag version must match `version` in `src-tauri/tauri.conf.json`.
 
 After a release you still need to upload `latest.json` and the installers to the update source at `http://www.c-nas.net/updates/` before clients see the new version.
 

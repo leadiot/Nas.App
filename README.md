@@ -95,7 +95,7 @@ npm run build:release:linux    # Linux（deb + AppImage，需在有 WebKitGTK �
 
 Android 发布包在 CI 中签名，需在仓库 Secrets 配置 `ANDROID_KEY_BASE64`（upload keystore 的 base64）、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。本地打发布包时先按 Tauri 文档生成 keystore 并写入 `src-tauri/gen/android/keystore.properties`，再执行 `npm run tauri android build`；缺少该文件时只能得到未签名包。Android 不参与自动更新，APK/AAB 需手动分发。
 
-需要在仓库 Secrets 中配置 `TAURI_SIGNING_PRIVATE_KEY` 与 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`（minisign 私钥，全平台共用一把，公钥写在 `tauri.conf.json`）。tag 的版本号必须与 `src-tauri/tauri.conf.json` 的 `version` 一致。
+需要在仓库 Secrets 中配置 `TAURI_SIGNING_PRIVATE_KEY` 与 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`（minisign 私钥，全平台共用一把，公钥写在 `tauri.conf.json`）。`TAURI_SIGNING_PRIVATE_KEY` 填 `.key` 文件的完整内容（两行，含 `untrusted comment: …` 行）或整份文件内容的 base64，只填第二行会导致打包报 `Missing comment in secret key`；密钥没有密码时密码留空。tag 的版本号必须与 `src-tauri/tauri.conf.json` 的 `version` 一致。
 
 发布后仍需把 `latest.json` 与各平台安装包上传到更新源 `http://www.c-nas.net/updates/`，客户端才会收到更新。
 
