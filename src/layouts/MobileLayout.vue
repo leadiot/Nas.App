@@ -38,12 +38,34 @@ function onKeydown(event) {
     return;
   }
   if (event.key === "Escape" && immersive.value && isChildPage.value) {
+    event.preventDefault();
     goBack();
   }
 }
 
-onMounted(() => window.addEventListener("keydown", onKeydown));
-onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
+// Android 系统返回复用页面的 Esc 语义（退出全屏、取消编辑等），未消费时走二级页返回栈。
+// 返回 false 表示已在分区根页面，由原生层恢复默认返回行为。
+function onSystemBack() {
+  const target = document.activeElement || document;
+  const event = new KeyboardEvent("keydown", {
+    key: "Escape",
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(event);
+  return event.defaultPrevented || goBack();
+}
+
+onMounted(() => {
+  window.addEventListener("keydown", onKeydown);
+  window.__nasHandleBack = onSystemBack;
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKeydown);
+  if (window.__nasHandleBack === onSystemBack) {
+    delete window.__nasHandleBack;
+  }
+});
 </script>
 
 <template>

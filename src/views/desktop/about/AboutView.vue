@@ -8,7 +8,7 @@ import { browserOpen } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 
-const SITE_URL = "http://www.c-scm.net";
+const SITE_URL = "http://www.c-nas.net";
 const REPO_URL = "https://gitee.com/leadiot/nas.net";
 
 const error = ref("");
