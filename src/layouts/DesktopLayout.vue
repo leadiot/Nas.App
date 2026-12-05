@@ -179,7 +179,8 @@ async function handleLogout() {
         </div>
 
         <div class="view">
-          <KeepAlive>
+          <!-- 关闭的页签不会从 KeepAlive 缓存里移除，限制数量避免页面实例、定时器与媒体元素无限驻留 -->
+          <KeepAlive :max="12">
             <component :is="activeTab.component" v-if="activeTab" :key="activeTab.id" />
             <div v-else class="empty">{{ $t("layout.selectFeature") }}</div>
           </KeepAlive>

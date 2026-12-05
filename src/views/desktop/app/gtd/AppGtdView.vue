@@ -22,15 +22,15 @@ import { errorText, formatDateTime } from "@/utils/format";
 
 const FILTERS = [
   { value: null, label: "common.all" },
-  { value: GTD_HANDLE.TODO, label: "tools.gtd.handle.todo" },
-  { value: GTD_HANDLE.DOING, label: "tools.gtd.handle.doing" },
-  { value: GTD_HANDLE.DONE, label: "tools.gtd.handle.done" },
+  { value: GTD_HANDLE.TODO, label: "app.gtd.handle.todo" },
+  { value: GTD_HANDLE.DOING, label: "app.gtd.handle.doing" },
+  { value: GTD_HANDLE.DONE, label: "app.gtd.handle.done" },
 ];
 
 const HANDLE_KEYS = {
-  [GTD_HANDLE.TODO]: "tools.gtd.handle.todo",
-  [GTD_HANDLE.DOING]: "tools.gtd.handle.doing",
-  [GTD_HANDLE.DONE]: "tools.gtd.handle.done",
+  [GTD_HANDLE.TODO]: "app.gtd.handle.todo",
+  [GTD_HANDLE.DOING]: "app.gtd.handle.doing",
+  [GTD_HANDLE.DONE]: "app.gtd.handle.done",
 };
 
 const HANDLE_NEXT = {
@@ -46,10 +46,10 @@ const HANDLE_ICONS = {
 };
 
 const CRITICALITY_KEYS = {
-  [GTD_CRITICALITY.LEVEL_1]: "tools.gtd.criticality.level1",
-  [GTD_CRITICALITY.LEVEL_2]: "tools.gtd.criticality.level2",
-  [GTD_CRITICALITY.LEVEL_3]: "tools.gtd.criticality.level3",
-  [GTD_CRITICALITY.LEVEL_4]: "tools.gtd.criticality.level4",
+  [GTD_CRITICALITY.LEVEL_1]: "app.gtd.criticality.level1",
+  [GTD_CRITICALITY.LEVEL_2]: "app.gtd.criticality.level2",
+  [GTD_CRITICALITY.LEVEL_3]: "app.gtd.criticality.level3",
+  [GTD_CRITICALITY.LEVEL_4]: "app.gtd.criticality.level4",
 };
 
 const CRITICALITY_COLOR = {
@@ -60,9 +60,9 @@ const CRITICALITY_COLOR = {
 };
 
 const PRIORITY_KEYS = {
-  [GTD_PRIORITY.LOW]: "tools.gtd.priority.level1",
-  [GTD_PRIORITY.MEDIUM]: "tools.gtd.priority.level2",
-  [GTD_PRIORITY.HIGH]: "tools.gtd.priority.level3",
+  [GTD_PRIORITY.LOW]: "app.gtd.priority.level1",
+  [GTD_PRIORITY.MEDIUM]: "app.gtd.priority.level2",
+  [GTD_PRIORITY.HIGH]: "app.gtd.priority.level3",
 };
 
 const PRIORITY_COLOR = {
@@ -72,15 +72,15 @@ const PRIORITY_COLOR = {
 };
 
 const REMIND_KEYS = {
-  [GTD_REMIND.CLOSE]: "tools.gtd.remind.close",
-  [GTD_REMIND.OPEN]: "tools.gtd.remind.open",
+  [GTD_REMIND.CLOSE]: "app.gtd.remind.close",
+  [GTD_REMIND.OPEN]: "app.gtd.remind.open",
 };
 
 const NOTICE_KEYS = {
-  [GTD_NOTICE.NONE]: "tools.gtd.notice.none",
-  [GTD_NOTICE.SMS]: "tools.gtd.notice.sms",
-  [GTD_NOTICE.EMAIL]: "tools.gtd.notice.email",
-  [GTD_NOTICE.ALERT]: "tools.gtd.notice.alert",
+  [GTD_NOTICE.NONE]: "app.gtd.notice.none",
+  [GTD_NOTICE.SMS]: "app.gtd.notice.sms",
+  [GTD_NOTICE.EMAIL]: "app.gtd.notice.email",
+  [GTD_NOTICE.ALERT]: "app.gtd.notice.alert",
 };
 
 const tasks = ref([]);
@@ -270,7 +270,7 @@ async function quickAdd() {
       nextTime: 0,
     });
     quickTitle.value = "";
-    notice.value = t("tools.gtd.created");
+    notice.value = t("app.gtd.created");
     await load(true);
   } catch (e) {
     error.value = errorText(e);
@@ -281,7 +281,7 @@ async function quickAdd() {
 
 async function saveTask() {
   if (!form.title.trim()) {
-    formError.value = t("tools.gtd.titleRequired");
+    formError.value = t("app.gtd.titleRequired");
     return;
   }
 
@@ -299,7 +299,7 @@ async function saveTask() {
       nextTime: toMillis(form.nextTime),
     });
     closeDialog();
-    notice.value = t(editing.value ? "tools.gtd.updated" : "tools.gtd.created");
+    notice.value = t(editing.value ? "app.gtd.updated" : "app.gtd.created");
     await load(true);
   } catch (e) {
     formError.value = errorText(e);
@@ -326,7 +326,7 @@ async function syncTasks() {
   notice.value = "";
   try {
     const result = await gtdTaskSync();
-    notice.value = t("tools.gtd.syncResult", {
+    notice.value = t("app.gtd.syncResult", {
       uploaded: result?.uploaded ?? 0,
       downloaded: result?.downloaded ?? 0,
       failed: result?.failed ?? 0,
@@ -408,7 +408,7 @@ async function confirmDelete() {
   try {
     await gtdTaskDelete([task.id]);
     pendingDelete.value = null;
-    notice.value = t("tools.gtd.deleted");
+    notice.value = t("app.gtd.deleted");
     await load(true);
   } catch (e) {
     error.value = errorText(e);
@@ -419,12 +419,12 @@ onMounted(() => load());
 </script>
 
 <template>
-  <PageShell :title="$t('tools.gtd.title')" :description="$t('tools.gtd.description')">
+  <PageShell :title="$t('app.gtd.title')" :description="$t('app.gtd.description')">
     <template #actions>
       <button type="button" class="btn" :disabled="syncing" @click="syncTasks">
-        {{ syncing ? $t("tools.gtd.syncing") : $t("tools.gtd.sync") }}
+        {{ syncing ? $t("app.gtd.syncing") : $t("app.gtd.sync") }}
       </button>
-      <button type="button" class="btn btn-primary" @click="openCreate">{{ $t("tools.gtd.create") }}</button>
+      <button type="button" class="btn btn-primary" @click="openCreate">{{ $t("app.gtd.create") }}</button>
       <button type="button" class="btn" :disabled="loading" @click="load()">{{ $t("common.refresh") }}</button>
     </template>
 
@@ -440,11 +440,11 @@ onMounted(() => load());
 
     <div class="gtd-list">
       <p v-if="loading" class="gtd-empty">{{ $t("common.loading") }}</p>
-      <p v-else-if="tasks.length === 0" class="gtd-empty">{{ $t("tools.gtd.empty") }}</p>
+      <p v-else-if="tasks.length === 0" class="gtd-empty">{{ $t("app.gtd.empty") }}</p>
       <template v-else>
         <article v-for="task in tasks" :key="task.id" class="gtd-item">
           <button type="button" class="gtd-status" :class="`h${task.handle}`"
-            :title="$t('tools.gtd.toggleTitle', { status: statusText(HANDLE_NEXT[task.handle] ?? GTD_HANDLE.TODO) })"
+            :title="$t('app.gtd.toggleTitle', { status: statusText(HANDLE_NEXT[task.handle] ?? GTD_HANDLE.TODO) })"
             :aria-label="statusText(task.handle)" @click="toggleStatus(task)">
             <AppIcon :name="HANDLE_ICONS[task.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
           </button>
@@ -452,10 +452,10 @@ onMounted(() => load());
           <div class="gtd-main">
             <div class="gtd-head">
               <span class="gtd-title" :class="{ done: task.handle === GTD_HANDLE.DONE }">{{ task.title }}</span>
-              <span v-if="isOverdue(task)" class="gtd-overdue">{{ $t("tools.gtd.overdue") }}</span>
+              <span v-if="isOverdue(task)" class="gtd-overdue">{{ $t("app.gtd.overdue") }}</span>
               <span v-if="task.syncHandle === 1" class="gtd-pending"
-                :title="task.syncMessage || $t('tools.gtd.pendingSync')">
-                {{ $t("tools.gtd.pendingSync") }}
+                :title="task.syncMessage || $t('app.gtd.pendingSync')">
+                {{ $t("app.gtd.pendingSync") }}
               </span>
             </div>
             <p v-if="task.remark" class="gtd-content">{{ task.remark }}</p>
@@ -468,9 +468,9 @@ onMounted(() => load());
                 {{ priorityText(task.priority) }}
               </span>
               <span>{{ formatDateTime(task.modifyTime, "") }}</span>
-              <span v-if="task.nextTime">{{ $t("tools.gtd.due", { date: formatDateTime(task.nextTime) }) }}</span>
-              <span v-else>{{ $t("tools.gtd.noDue") }}</span>
-              <span v-if="task.cron">{{ $t("tools.gtd.cron") }}: {{ task.cron }}</span>
+              <span v-if="task.nextTime">{{ $t("app.gtd.due", { date: formatDateTime(task.nextTime) }) }}</span>
+              <span v-else>{{ $t("app.gtd.noDue") }}</span>
+              <span v-if="task.cron">{{ $t("app.gtd.cron") }}: {{ task.cron }}</span>
             </div>
           </div>
 
@@ -490,17 +490,17 @@ onMounted(() => load());
 
     <div v-if="dialogOpen" class="dialog-mask" @click.self="closeDialog">
       <div class="dialog gtd-dialog">
-        <h3 class="dialog-title">{{ $t(editing ? "tools.gtd.editTitle" : "tools.gtd.createTitle") }}</h3>
+        <h3 class="dialog-title">{{ $t(editing ? "app.gtd.editTitle" : "app.gtd.createTitle") }}</h3>
 
         <div class="form-row">
-          <label>{{ $t("tools.gtd.formTitle") }}</label>
-          <input v-model="form.title" class="input" :placeholder="$t('tools.gtd.titlePlaceholder')" />
+          <label>{{ $t("app.gtd.formTitle") }}</label>
+          <input v-model="form.title" class="input" :placeholder="$t('app.gtd.titlePlaceholder')" />
         </div>
 
         <div class="form-row">
-          <label>{{ $t("tools.gtd.remark") }}</label>
+          <label>{{ $t("app.gtd.remark") }}</label>
           <textarea v-model="form.remark" class="input textarea" rows="3"
-            :placeholder="$t('tools.gtd.contentPlaceholder')" />
+            :placeholder="$t('app.gtd.contentPlaceholder')" />
         </div>
 
         <div class="form-grid">
@@ -514,7 +514,7 @@ onMounted(() => load());
           </div>
 
           <div class="form-row">
-            <label>{{ $t("tools.gtd.criticality") }}</label>
+            <label>{{ $t("app.gtd.criticality") }}</label>
             <select v-model.number="form.criticality" class="select">
               <option v-for="(key, value) in CRITICALITY_KEYS" :key="value" :value="Number(value)">
                 {{ $t(key) }}
@@ -523,7 +523,7 @@ onMounted(() => load());
           </div>
 
           <div class="form-row">
-            <label>{{ $t("tools.gtd.priority") }}</label>
+            <label>{{ $t("app.gtd.priority") }}</label>
             <select v-model.number="form.priority" class="select">
               <option v-for="(key, value) in PRIORITY_KEYS" :key="value" :value="Number(value)">
                 {{ $t(key) }}
@@ -532,12 +532,12 @@ onMounted(() => load());
           </div>
 
           <div class="form-row">
-            <label>{{ $t("tools.gtd.dueDate") }}</label>
+            <label>{{ $t("app.gtd.dueDate") }}</label>
             <input v-model="form.nextTime" class="input" type="datetime-local" />
           </div>
 
           <div class="form-row">
-            <label>{{ $t("tools.gtd.remind") }}</label>
+            <label>{{ $t("app.gtd.remind") }}</label>
             <select v-model.number="form.remind" class="select" disabled>
               <option v-for="(key, value) in REMIND_KEYS" :key="value" :value="Number(value)">
                 {{ $t(key) }}
@@ -546,7 +546,7 @@ onMounted(() => load());
           </div>
 
           <div class="form-row">
-            <label>{{ $t("tools.gtd.notice") }}</label>
+            <label>{{ $t("app.gtd.notice") }}</label>
             <select v-model.number="form.notice" class="select" disabled>
               <option v-for="(key, value) in NOTICE_KEYS" :key="value" :value="Number(value)">
                 {{ $t(key) }}
@@ -567,8 +567,8 @@ onMounted(() => load());
 
     <div v-if="pendingDelete" class="dialog-mask" @click.self="pendingDelete = null">
       <div class="dialog">
-        <h3 class="dialog-title">{{ $t("tools.gtd.deleteTitle") }}</h3>
-        <p class="dialog-text">{{ $t("tools.gtd.deleteConfirm", { name: pendingDelete.title }) }}</p>
+        <h3 class="dialog-title">{{ $t("app.gtd.deleteTitle") }}</h3>
+        <p class="dialog-text">{{ $t("app.gtd.deleteConfirm", { name: pendingDelete.title }) }}</p>
         <div class="dialog-actions">
           <button type="button" class="btn" @click="pendingDelete = null">{{ $t("common.cancel") }}</button>
           <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>

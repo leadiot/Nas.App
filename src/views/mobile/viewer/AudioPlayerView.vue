@@ -330,17 +330,8 @@ onBeforeUnmount(clearTimer);
 
 <template>
   <div class="audio-viewer">
-    <audio
-      ref="audioEl"
-      :src="src"
-      preload="metadata"
-      @loadedmetadata="onLoadedMetadata"
-      @timeupdate="onTimeUpdate"
-      @play="playing = true"
-      @pause="playing = false"
-      @ended="onEnded"
-      @error="showToast($t('audioPlayer.error'))"
-    />
+    <audio ref="audioEl" :src="src" preload="metadata" @loadedmetadata="onLoadedMetadata" @timeupdate="onTimeUpdate"
+      @play="playing = true" @pause="playing = false" @ended="onEnded" @error="showToast($t('audioPlayer.error'))" />
 
     <header class="top-bar">
       <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
@@ -349,34 +340,21 @@ onBeforeUnmount(clearTimer);
       <span class="top-title">{{ $t("menu.filePreview") }}</span>
       <span v-if="timerText" class="timer-left">{{ $t("audioPlayer.timer.active", { time: timerText }) }}</span>
       <div class="timer-wrap">
-        <button
-          type="button"
-          class="bar-btn"
-          :aria-label="$t('audioPlayer.timer')"
-          @click="timerMenuOpen = !timerMenuOpen"
-        >
+        <button type="button" class="bar-btn" :aria-label="$t('audioPlayer.timer')"
+          @click="timerMenuOpen = !timerMenuOpen">
           <AppIcon name="timer" />
         </button>
         <div v-if="timerMenuOpen" class="timer-menu">
-          <button
-            v-for="option in TIMER_OPTIONS"
-            :key="option.value || 'off'"
-            type="button"
-            :class="{ active: timerMode === option.value }"
-            @click="setTimer(option.value)"
-          >
+          <button v-for="option in TIMER_OPTIONS" :key="option.value || 'off'" type="button"
+            :class="{ active: timerMode === option.value }" @click="setTimer(option.value)">
             {{ timerLabel(option) }}
           </button>
         </div>
       </div>
     </header>
 
-    <div
-      class="player-panel"
-      :class="{ 'list-open': playlistVisible }"
-      @touchstart="onPanelTouchStart"
-      @touchend="onPanelTouchEnd"
-    >
+    <div class="player-panel" :class="{ 'list-open': playlistVisible }" @touchstart="onPanelTouchStart"
+      @touchend="onPanelTouchEnd">
       <div class="album-art">
         <AppIcon name="music" />
       </div>
@@ -385,50 +363,28 @@ onBeforeUnmount(clearTimer);
 
       <div class="seek-row">
         <span class="seek-time">{{ formatTime(currentTime) }}</span>
-        <input
-          v-model.number="seekValue"
-          class="seek"
-          type="range"
-          min="0"
-          :max="duration || 0"
-          step="1"
-          :disabled="!duration"
-          :aria-label="$t('videoPlayer.play')"
-          @input="onSeekInput"
-          @change="onSeekChange"
-        />
+        <input v-model.number="seekValue" class="seek" type="range" min="0" :max="duration || 0" step="1"
+          :disabled="!duration" :aria-label="$t('videoPlayer.play')" @input="onSeekInput" @change="onSeekChange" />
         <span class="seek-time">{{ formatTime(duration) }}</span>
       </div>
 
       <div class="controls">
-        <button type="button" class="mode-btn" :aria-label="$t(mode.key)" @click="cycleMode">
-          <span class="mode-icon">
-            <AppIcon :name="mode.icon" />
-            <small v-if="playMode === 2">1</small>
-          </span>
-          <span class="mode-text">{{ $t(mode.key) }}</span>
+        <button type="button" class="bar-btn" :aria-label="$t(mode.key)" @click="cycleMode">
+          <AppIcon :name="mode.icon" />
         </button>
         <button type="button" class="bar-btn" :aria-label="$t('imageViewer.prev')" @click="prev">
           <AppIcon name="skip-previous" />
         </button>
-        <button
-          type="button"
-          class="play-btn"
-          :aria-label="playing ? $t('videoPlayer.pause') : $t('videoPlayer.play')"
-          @click="togglePlay"
-        >
+        <button type="button" class="play-btn" :aria-label="playing ? $t('videoPlayer.pause') : $t('videoPlayer.play')"
+          @click="togglePlay">
           <AppIcon :name="playing ? 'pause' : 'play'" />
         </button>
         <button type="button" class="bar-btn" :aria-label="$t('imageViewer.next')" @click="next">
           <AppIcon name="skip-next" />
         </button>
-        <button
-          type="button"
-          class="bar-btn"
-          :aria-label="$t('audioPlayer.playlist')"
-          @click="playlistVisible = !playlistVisible"
-        >
-          <AppIcon name="list" />
+        <button type="button" class="bar-btn" :aria-label="$t('audioPlayer.playlist')"
+          @click="playlistVisible = !playlistVisible">
+          <AppIcon name="favorite-border" />
         </button>
       </div>
       <p v-if="total > 1" class="queue-hint">
@@ -445,21 +401,12 @@ onBeforeUnmount(clearTimer);
       </div>
       <div class="playlist-body">
         <p v-if="!total" class="playlist-empty">{{ $t("audioPlayer.playlistEmpty") }}</p>
-        <div
-          v-for="(item, at) in entries"
-          :key="item.path"
-          class="song-row"
-          :class="{ active: at === index }"
-          @click="switchTo(at, true)"
-        >
+        <div v-for="(item, at) in entries" :key="item.path" class="song-row" :class="{ active: at === index }"
+          @click="switchTo(at, true)">
           <span class="song-index">{{ at + 1 }}</span>
           <span class="song-name">{{ item.name }}</span>
-          <button
-            type="button"
-            class="song-remove"
-            :aria-label="$t('audioPlayer.removeFromList')"
-            @click.stop="removeAt(at)"
-          >
+          <button type="button" class="song-remove" :aria-label="$t('audioPlayer.removeFromList')"
+            @click.stop="removeAt(at)">
             <AppIcon name="close" />
           </button>
         </div>
@@ -689,12 +636,6 @@ onBeforeUnmount(clearTimer);
   right: -5px;
   bottom: -4px;
   font-size: 10px;
-}
-
-.mode-text {
-  margin-top: 2px;
-  font-size: 10px;
-  white-space: nowrap;
 }
 
 .play-btn {

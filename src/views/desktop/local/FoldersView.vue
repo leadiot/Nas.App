@@ -3,7 +3,7 @@
  * 移动端入口已抽至 src/views/mobile/local/FoldersView.vue，经 mobileNav.js 独立注册。
  */
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
@@ -35,7 +35,7 @@ const { items, total, totalPages, page, canPrev, canNext, loading, error, load, 
   pageSize: PAGE.SIZE,
 });
 
-const { refreshStatus, startStatusTimer, statusOf, isRunning, statusText } = useSyncStatus();
+const { refreshStatus, startStatusTimer, stopStatusTimer, statusOf, isRunning, statusText } = useSyncStatus();
 
 const busy = ref(false);
 const notice = ref("");
@@ -182,7 +182,6 @@ async function loadTerminalCodes() {
 onMounted(async () => {
   document.addEventListener("click", closeMenusOnOutsideClick);
   await loadColumns();
-  startStatusTimer();
   await refresh();
   loadTerminalCodes();
 });
@@ -190,6 +189,17 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   document.removeEventListener("click", closeMenusOnOutsideClick);
 });
+
+// 页签切走后停止状态轮询，返回时立即补一次状态，避免最长 5 秒的旧数据
+let activated = false;
+
+onActivated(() => {
+  startStatusTimer();
+  if (activated) refreshStatus().catch(() => {});
+  activated = true;
+});
+
+onDeactivated(stopStatusTimer);
 </script>
 
 <template>

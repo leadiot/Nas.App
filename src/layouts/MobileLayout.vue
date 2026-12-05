@@ -76,7 +76,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
     </nav>
 
     <main class="view" :class="{ flush: flushView, immersive }">
-      <KeepAlive>
+      <!-- 分区页与二级页都会进缓存，限制数量避免查看器、大列表实例长期驻留 -->
+      <KeepAlive :max="10">
         <component :is="currentPage.component" :key="currentPage.key" />
       </KeepAlive>
     </main>

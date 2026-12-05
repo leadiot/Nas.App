@@ -16,9 +16,9 @@ import "../app.css";
 
 const FILTERS = [
   { value: null, label: "common.all" },
-  { value: GTD_HANDLE.TODO, label: "tools.gtd.handle.todo" },
-  { value: GTD_HANDLE.DOING, label: "tools.gtd.handle.doing" },
-  { value: GTD_HANDLE.DONE, label: "tools.gtd.handle.done" },
+  { value: GTD_HANDLE.TODO, label: "app.gtd.handle.todo" },
+  { value: GTD_HANDLE.DOING, label: "app.gtd.handle.doing" },
+  { value: GTD_HANDLE.DONE, label: "app.gtd.handle.done" },
 ];
 
 const HANDLE_ICONS = {
@@ -131,6 +131,10 @@ function openCreate() {
     handle: GTD_HANDLE.TODO,
   };
   dialog.value = "edit";
+}
+
+function handleText(value) {
+  return t(FILTERS.find((item) => item.value === value)?.label ?? "app.gtd.handle.todo");
 }
 
 function criticalityText(value) {
@@ -295,7 +299,7 @@ onDeactivated(() => {
           type="button"
           class="gtd-check"
           :class="`h${row.handle}`"
-          :aria-label="$t('app.gtd.done')"
+          :aria-label="handleText(row.handle)"
           @click="toggle(row)"
         >
           <AppIcon :name="HANDLE_ICONS[row.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
@@ -351,11 +355,11 @@ onDeactivated(() => {
             </select>
           </label>
           <label class="gtd-field">
-            <span>{{ $t("app.gtd.status") }}</span>
+            <span>{{ $t("app.gtd.handle") }}</span>
             <select v-model.number="form.handle" class="ap-select">
-              <option :value="GTD_HANDLE.TODO">{{ $t("tools.gtd.handle.todo") }}</option>
-              <option :value="GTD_HANDLE.DOING">{{ $t("tools.gtd.handle.doing") }}</option>
-              <option :value="GTD_HANDLE.DONE">{{ $t("tools.gtd.handle.done") }}</option>
+              <option :value="GTD_HANDLE.TODO">{{ $t("app.gtd.handle.todo") }}</option>
+              <option :value="GTD_HANDLE.DOING">{{ $t("app.gtd.handle.doing") }}</option>
+              <option :value="GTD_HANDLE.DONE">{{ $t("app.gtd.handle.done") }}</option>
             </select>
           </label>
         </div>
@@ -377,7 +381,7 @@ onDeactivated(() => {
     <div v-else-if="dialog === 'delete'" class="ap-dialog-mask" @click.self="dialog = null">
       <div class="ap-dialog ap-center-dialog">
         <h3>{{ $t("common.delete") }}</h3>
-        <p class="ap-hint">{{ $t("app.gtd.deleteConfirm") }}</p>
+        <p class="ap-hint">{{ $t("app.gtd.deleteConfirm", { name: form.title }) }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
           <button type="button" class="ap-btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
