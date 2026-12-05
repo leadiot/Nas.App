@@ -298,16 +298,6 @@ fn android_ancestor_listing(target: &Path) -> LocalList {
     }
 }
 
-/// 列出指定目录下的文件与文件夹，目录优先、名称升序。
-pub fn list(path: &str) -> AppResult<LocalList> {
-    let target = if path.trim().is_empty() {
-        PathBuf::from(home())
-    } else {
-        PathBuf::from(path.trim())
-    };
-    list_target(target, None)
-}
-
 /// 目录选择器用：`target` 是校验后的规范路径（Windows 上可能带 `\\?\`），
 /// `display` 是用户选中的原始写法。列表里的路径沿用原始写法，保证回显与再进入一致。
 pub fn list_with_display(target: &Path, display: &str) -> AppResult<LocalList> {

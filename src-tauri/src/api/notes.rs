@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// 服务端 Push 返回的同步结果，见 NasSyncResultEnum。
 pub mod note_result {
-    pub const NONE: i32 = 0;
+    // pub const NONE: i32 = 0;
     pub const ACCEPTED: i32 = 1;
     pub const REJECTED: i32 = 2;
     pub const NOT_FOUND: i32 = 3;

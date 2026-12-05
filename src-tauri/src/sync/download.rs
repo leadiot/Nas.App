@@ -1022,11 +1022,6 @@ async fn ensure_parent(
     Ok(parent)
 }
 
-/// 上传方向是否可用（供调度器判断）。
-pub fn can_upload(folder: &nas_cfg_folder::Model) -> bool {
-    allows_upload(folder.sync)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1009,15 +1009,6 @@ pub(crate) async fn enqueue_one(
     Ok(())
 }
 
-pub fn require_native(root: &Path, virtual_path: &str) -> AppResult<PathBuf> {
-    let path = paths::to_native(root, virtual_path);
-    if path.as_os_str().is_empty() {
-        return Err(AppError::Api("无效的同步路径".to_string()));
-    }
-
-    Ok(path)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

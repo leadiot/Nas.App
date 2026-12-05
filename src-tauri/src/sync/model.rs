@@ -6,7 +6,8 @@ pub const NORMAL_ID: i64 = 1;
 pub const NONE_ID: i64 = 0;
 pub const DEFAULT_VER: i64 = 1;
 pub const DEFAULT_BATCH: usize = 20;
-pub const DEFAULT_CHUNK: u64 = 5 * 1024 * 1024;
+/// 默认分块大小（MB）。
+pub const DEFAULT_CHUNK: u32 = 4;
 /// 失败重试次数上限；配合指数退避，短暂断网不会在几秒内被判死。
 pub const MAX_RETRY: i32 = 8;
 /// 失败重试的基础退避（毫秒）：第 n 次为 base × 3^(n-1)，封顶 5 分钟。
@@ -93,7 +94,7 @@ pub mod scan {
     pub const DELETE: i32 = 3;
     pub const CREATE: i32 = 4;
     pub const CHANGE: i32 = 5;
-    pub const UPLOAD: i32 = 6;
+    // pub const UPLOAD: i32 = 6;
     pub const DOWNLOAD: i32 = 7;
     pub const ERROR: i32 = 8;
 }
@@ -184,7 +185,7 @@ pub mod sync_mode {
 
 /// 冲突策略，见 NasCssEnum。
 pub mod css {
-    pub const TIME_FIRST: i32 = 1;
+    // pub const TIME_FIRST: i32 = 1;
     pub const LOCAL_FIRST: i32 = 2;
     pub const REMOTE_FIRST: i32 = 3;
     pub const SMART: i32 = 4;

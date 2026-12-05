@@ -1,4 +1,5 @@
 use crate::error::AppResult;
+use crate::sync::model::DEFAULT_CHUNK;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -60,7 +61,7 @@ impl Default for SyncConfig {
     fn default() -> Self {
         Self {
             concurrency: 4,
-            chunk_size_mb: 4,
+            chunk_size_mb: DEFAULT_CHUNK,
         }
     }
 }

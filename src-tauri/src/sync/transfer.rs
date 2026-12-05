@@ -447,11 +447,6 @@ pub async fn copy_local(source: &Path, target: &Path) -> AppResult<()> {
     Ok(())
 }
 
-/// 临时目录。
-pub fn temp_root(root: &Path) -> PathBuf {
-    paths::temp_dir(root)
-}
-
 #[cfg(test)]
 mod tests {
     use super::{ensure_hash, read_segment, sha256_file, Transfer};
