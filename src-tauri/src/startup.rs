@@ -2,7 +2,51 @@
 //! 不同目录的实例互不干扰，同一目录重复启动会被占用挡下。
 
 use crate::error::{AppError, AppResult};
+use serde::Serialize;
 use std::path::{Path, PathBuf};
+
+const ENV_APP_ENV: &str = "NAS_ENV";
+
+/// 应用运行环境，与 Debug/Release 构建形态相互独立。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AppEnvironment {
+    Development,
+    Production,
+}
+
+impl AppEnvironment {
+    fn from_build() -> Self {
+        if cfg!(debug_assertions) {
+            Self::Development
+        } else {
+            Self::Production
+        }
+    }
+
+    pub fn default_log_level(self) -> &'static str {
+        match self {
+            Self::Development => "DEBUG",
+            Self::Production => "INFO",
+        }
+    }
+
+    fn parse(value: Option<&str>) -> AppResult<Self> {
+        match value.map(str::trim) {
+            None => Ok(Self::from_build()),
+            Some(value) if value.eq_ignore_ascii_case("development") => Ok(Self::Development),
+            Some(value) if value.eq_ignore_ascii_case("production") => Ok(Self::Production),
+            Some(value) => Err(AppError::Startup(format!(
+                "无效的 {ENV_APP_ENV}: {value}，仅支持 development 或 production"
+            ))),
+        }
+    }
+}
+
+/// 显式 NAS_ENV 优先；缺省时 Debug 构建为开发环境，Release 构建为生产环境。
+pub fn detect_environment() -> AppResult<AppEnvironment> {
+    AppEnvironment::parse(std::env::var(ENV_APP_ENV).ok().as_deref())
+}
 
 /// 启动目录下的默认数据目录名。
 const DATA_DIR_NAME: &str = "data";
@@ -152,7 +196,7 @@ fn occupied(root: &Path) -> AppError {
 
 #[cfg(test)]
 mod tests {
-    use super::{DATA_DIR_NAME, arg_value, claim_dir, resolve};
+    use super::{AppEnvironment, DATA_DIR_NAME, arg_value, claim_dir, resolve};
     use std::path::Path;
 
     fn args(items: &[&str]) -> Vec<String> {
@@ -223,6 +267,38 @@ mod tests {
         assert_eq!(
             resolve(&args(&["nas.exe"]), Some("   "), cwd),
             cwd.join(DATA_DIR_NAME)
+        );
+    }
+
+    #[test]
+    fn parses_explicit_environment_and_rejects_unknown_values() {
+        assert_eq!(
+            AppEnvironment::parse(Some(" development ")).unwrap(),
+            AppEnvironment::Development
+        );
+        assert_eq!(
+            AppEnvironment::parse(Some("PRODUCTION")).unwrap(),
+            AppEnvironment::Production
+        );
+        assert_eq!(
+            AppEnvironment::parse(None).unwrap(),
+            AppEnvironment::from_build()
+        );
+        assert!(AppEnvironment::parse(Some("")).is_err());
+        assert!(AppEnvironment::parse(Some("test")).is_err());
+    }
+
+    #[test]
+    fn environment_controls_default_log_level_and_serialization() {
+        assert_eq!(AppEnvironment::Development.default_log_level(), "DEBUG");
+        assert_eq!(AppEnvironment::Production.default_log_level(), "INFO");
+        assert_eq!(
+            serde_json::to_string(&AppEnvironment::Development).unwrap(),
+            "\"development\""
+        );
+        assert_eq!(
+            serde_json::to_string(&AppEnvironment::Production).unwrap(),
+            "\"production\""
         );
     }
 

@@ -2,6 +2,7 @@ use crate::api;
 use crate::config::{self, AppConfig};
 use crate::error::{AppError, AppResult};
 use crate::session::{TerminalInfo, TerminalStatusView};
+use crate::startup::AppEnvironment;
 use crate::state::AppState;
 use crate::sync::SyncEngine;
 use serde::Serialize;
@@ -27,6 +28,22 @@ pub struct AppInfo {
 #[tauri::command]
 pub fn ping() -> String {
     "pong".to_string()
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeInfo {
+    pub environment: AppEnvironment,
+    pub debug_build: bool,
+}
+
+/// 前后端共享的运行环境；debugBuild 单独描述构建形态，不与环境混用。
+#[tauri::command]
+pub fn runtime_info(state: tauri::State<'_, AppState>) -> RuntimeInfo {
+    RuntimeInfo {
+        environment: state.environment,
+        debug_build: cfg!(debug_assertions),
+    }
 }
 
 #[tauri::command]

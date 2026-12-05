@@ -70,6 +70,14 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let environment = match startup::detect_environment() {
+        Ok(environment) => environment,
+        Err(error) => {
+            startup::report(&error);
+            return;
+        }
+    };
+
     // 桌面端沿用启动目录规则；移动端没有可靠的工作目录，在 setup 中改用应用沙箱。
     // 桌面占用句柄留在 run 作用域，移动端实例则由 Tauri 状态持有到进程结束。
     #[cfg(desktop)]
@@ -143,6 +151,7 @@ pub fn run() {
             let backup = app_config.backup;
 
             app.manage(AppState {
+                environment,
                 data_dir: data_dir.clone(),
                 config_dir,
                 db_path: db_path.clone(),
@@ -159,6 +168,7 @@ pub fn run() {
                 chunk_size,
                 concurrency,
                 backup.clone(),
+                environment,
             );
             engine.bootstrap();
             app.manage(engine);
@@ -181,6 +191,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::ping,
+            commands::runtime_info,
             commands::app_info,
             commands::home_ticker,
             commands::local_search,

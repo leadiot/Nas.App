@@ -18,6 +18,11 @@ export function getAppInfo() {
   return invoke("app_info");
 }
 
+/** 返回 { environment, debugBuild }，分别表示运行环境与构建形态。 */
+export function getRuntimeInfo() {
+  return invoke("runtime_info");
+}
+
 /**
  * 移动端「应用」包通用请求：path 为服务端 /Api 下的相对路径。
  * 对应 Nas.Android ScmActivity.getDataAsync/postDataAsync/... 的统一入口。

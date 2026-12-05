@@ -29,8 +29,12 @@ fn level_of(name: &str) -> u8 {
     }
 }
 
-/// 默认 DEBUG（0 DEBUG / 1 INFO / 2 WARN / 3 ERROR），输出网络请求等调试日志。
-static LOG_LEVEL: AtomicU8 = AtomicU8::new(0);
+/// 初始化前按构建形态过滤；初始化后再应用运行环境默认值与 NAS_LOG_LEVEL 覆盖。
+#[cfg(debug_assertions)]
+const BUILD_LOG_LEVEL: u8 = 0;
+#[cfg(not(debug_assertions))]
+const BUILD_LOG_LEVEL: u8 = 1;
+static LOG_LEVEL: AtomicU8 = AtomicU8::new(BUILD_LOG_LEVEL);
 static DROPPED: AtomicU64 = AtomicU64::new(0);
 
 struct Logger {
@@ -55,11 +59,12 @@ pub fn set_level(name: &str) {
 ///
 /// 文件写入放在独立线程上：调度器等 async 上下文只往通道发一行文本，
 /// 不再在 tokio 工作线程里做同步磁盘 I/O。
-pub fn init(data_dir: &Path) {
+pub fn init(data_dir: &Path, default_level: &str) {
     if LOGGER.get().is_some() {
         return;
     }
 
+    set_level(default_level);
     if let Ok(level) = std::env::var("NAS_LOG_LEVEL") {
         set_level(&level);
     }

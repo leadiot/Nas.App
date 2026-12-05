@@ -121,8 +121,9 @@ impl SyncEngine {
         chunk_size: u64,
         concurrency: usize,
         backup: crate::config::BackupConfig,
+        environment: crate::startup::AppEnvironment,
     ) -> Self {
-        logger::init(&data_dir);
+        logger::init(&data_dir, environment.default_log_level());
         logger::info(
             "引擎",
             format!("同步引擎初始化，数据目录 {}", data_dir.display()),
