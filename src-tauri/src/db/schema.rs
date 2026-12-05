@@ -41,7 +41,7 @@ async fn enable_wal(conn: &DatabaseConnection) -> Result<(), DbErr> {
         .ok_or_else(|| DbErr::Custom("读取 journal_mode 失败".to_string()))?;
     let mode: String = row.try_get("", "journal_mode").unwrap_or_default();
     if !mode.eq_ignore_ascii_case("wal") {
-        crate::sync::logger::warn(
+        crate::logger::warn(
             "数据库",
             format!("WAL 未生效（当前为 {mode}），并发写入可能互相阻塞"),
         );
@@ -693,7 +693,7 @@ pub(super) async fn setup_schema(conn: &DatabaseConnection, db_path: &Path) -> R
         } else {
             format!("，备份 {}", backup.display())
         };
-        crate::sync::logger::error(
+        crate::logger::error(
             "数据库",
             format!("结构升级 {from} -> {DB_VER} 失败，已回滚{note}：{error}"),
         );
@@ -703,7 +703,7 @@ pub(super) async fn setup_schema(conn: &DatabaseConnection, db_path: &Path) -> R
     txn.commit().await?;
 
     ensure_schema(conn).await?;
-    crate::sync::logger::info("数据库", format!("结构升级 {from} -> {DB_VER} 完成"));
+    crate::logger::info("数据库", format!("结构升级 {from} -> {DB_VER} 完成"));
 
     Ok(())
 }

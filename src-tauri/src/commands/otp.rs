@@ -1,7 +1,7 @@
 use crate::api;
 use crate::error::{AppError, AppResult};
+use crate::logger;
 use crate::state::AppState;
-use crate::sync::logger;
 use crate::sync::model::row_delete;
 use sea_orm::DbErr;
 use serde::{Deserialize, Serialize};

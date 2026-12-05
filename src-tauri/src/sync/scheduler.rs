@@ -1,6 +1,7 @@
 use crate::api;
 use crate::db::{self, nas_cfg_folder};
 use crate::error::{AppError, AppResult};
+use crate::logger;
 use crate::session::TerminalInfo;
 use crate::sync::filter::Filter;
 use crate::sync::local::{self, Snapshot};
@@ -10,7 +11,7 @@ use crate::sync::model::{
 };
 use crate::sync::remote;
 use crate::sync::transfer::Transfer;
-use crate::sync::{download, logger, media, paths, upload, watcher};
+use crate::sync::{download, media, paths, upload, watcher};
 use sea_orm::DatabaseConnection;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

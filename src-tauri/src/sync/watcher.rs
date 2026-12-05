@@ -1,5 +1,6 @@
 use crate::error::{AppError, AppResult};
-use crate::sync::{logger, paths};
+use crate::logger;
+use crate::sync::paths;
 use notify::event::{ModifyKind, RenameMode};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};

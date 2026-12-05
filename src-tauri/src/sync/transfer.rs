@@ -1,7 +1,7 @@
 use crate::api;
 use crate::error::{AppError, AppResult};
+use crate::logger;
 use crate::session::TerminalInfo;
-use crate::sync::logger;
 use crate::sync::paths;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};

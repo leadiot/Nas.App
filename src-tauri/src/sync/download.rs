@@ -1,8 +1,8 @@
 use crate::api;
 use crate::db::{self, nas_cfg_folder, nas_log_file, nas_res_file};
 use crate::error::{AppError, AppResult};
+use crate::logger;
 use crate::session::TerminalInfo;
-use crate::sync::logger;
 use crate::sync::model::{
     allows_upload, boolean, css, direction, dss, file_type, handle, kind, normalize_time, opt,
     scan, DEFAULT_VER, NORMAL_ID,

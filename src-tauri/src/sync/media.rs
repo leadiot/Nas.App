@@ -6,9 +6,9 @@
 
 use crate::db::{self, nas_cfg_folder, nas_media_item, nas_res_file};
 use crate::error::{AppError, AppResult};
+use crate::logger;
 use crate::sync::filter;
 use crate::sync::local;
-use crate::sync::logger;
 use crate::sync::model::{
     boolean, file_type, normalize_time, opt, scan, DEFAULT_VER,
 };

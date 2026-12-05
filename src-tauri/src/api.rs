@@ -1,6 +1,6 @@
 use crate::error::{AppError, AppResult};
+use crate::logger;
 use crate::session::TerminalInfo;
-use crate::sync::logger;
 use base64::Engine;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
@@ -40,7 +40,7 @@ fn auth_error(code: i32) -> Option<AppError> {
 /// HTTP 状态码错误。
 /// 外部响应原文可能带令牌，脱敏并截断后才能进入错误链（错误会落库并回前端）。
 fn safe_external_text(text: &str) -> String {
-    let redacted = crate::sync::logger::redact(text);
+    let redacted = crate::logger::redact(text);
     if redacted.chars().count() > 300 {
         format!("{}…", redacted.chars().take(300).collect::<String>())
     } else {

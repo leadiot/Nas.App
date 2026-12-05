@@ -1,7 +1,7 @@
 use crate::api::BindResult;
 use crate::error::AppResult;
+use crate::logger;
 use crate::secret;
-use crate::sync::logger;
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use std::fs;

@@ -6,6 +6,7 @@ mod config;
 mod db;
 mod error;
 mod local_fs;
+mod logger;
 mod platform;
 mod plugins;
 mod secret;
@@ -166,7 +167,7 @@ pub fn run() {
             if backup.auto_clean {
                 let removed = db::clean_backup_files(&db_path, backup.retain_days);
                 if removed > 0 {
-                    sync::logger::info(
+                    logger::info(
                         "备份",
                         format!("已清理 {removed} 个过期数据库备份（保留 {} 天）", backup.retain_days),
                     );

@@ -1,7 +1,6 @@
 pub mod download;
 pub mod filter;
 pub mod local;
-pub mod logger;
 pub mod media;
 pub mod model;
 pub mod paths;

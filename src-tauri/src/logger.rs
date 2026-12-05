@@ -29,8 +29,8 @@ fn level_of(name: &str) -> u8 {
     }
 }
 
-/// 默认 INFO（0 DEBUG / 1 INFO / 2 WARN / 3 ERROR）。
-static LOG_LEVEL: AtomicU8 = AtomicU8::new(1);
+/// 默认 DEBUG（0 DEBUG / 1 INFO / 2 WARN / 3 ERROR），输出网络请求等调试日志。
+static LOG_LEVEL: AtomicU8 = AtomicU8::new(0);
 static DROPPED: AtomicU64 = AtomicU64::new(0);
 
 struct Logger {

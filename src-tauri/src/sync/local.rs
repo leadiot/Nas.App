@@ -1,7 +1,7 @@
 use crate::db::{self, nas_cfg_folder, nas_res_file};
 use crate::error::{AppError, AppResult};
+use crate::logger;
 use crate::sync::filter::{self, Filter};
-use crate::sync::logger;
 use crate::sync::model::{
     allows_upload, boolean, direction, file_type, kind, opt, scan, DEFAULT_VER, NORMAL_ID,
 };
