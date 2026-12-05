@@ -9,6 +9,7 @@ src-tauri/data
 
 # 发布时下载的产物，只在 CI 里用
 release/artifacts
+release/android
 
 .vscode/*
 !.vscode/extensions.json

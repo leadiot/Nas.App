@@ -28,7 +28,7 @@ Tauri 2 + Rust（edition 2024）+ Vue 3（`<script setup>` + Composition API）+
 | Windows x64 | NSIS `*-setup.exe` | 已发布，CI 自动构建 |
 | Linux x86_64 | `.deb` + `.AppImage` | CI 自动构建 |
 | macOS | `.dmg` | 待签名与公证后加入 CI |
-| Android | Debug APK | 调试可用（`scripts/build-android-debug.ps1`），发布包待接入 |
+| Android | 通用 APK + AAB | CI 在标签构建（arm64-v8a / armeabi-v7a / x86 / x86_64），调试见下文 |
 | iOS | IPA | 暂不支持 |
 
 ## 环境要求
@@ -91,7 +91,9 @@ npm run build:release          # Windows（src-tauri/tauri.release.conf.json，N
 npm run build:release:linux    # Linux（deb + AppImage，需在有 WebKitGTK 的机器上执行）
 ```
 
-向 `master` 提 PR 会触发 `.github/workflows/release.yml` 的前端构建与 Rust 单元测试（不打包、不发布）；推送 `vX.Y.Z` 标签会额外并行打包 Windows 与 Linux（Tauri 不能交叉编译，一个平台一台机器），`scripts/gen-latest-json.mjs` 汇总产物与 `.sig` 生成 `latest.json`，并把安装包挂到 GitHub Release。
+向 `master` 提 PR 会触发 `.github/workflows/release.yml` 的前端构建与 Rust 单元测试（不打包、不发布）；推送 `vX.Y.Z` 标签会额外并行打包 Windows、Linux 与 Android（Tauri 不能交叉编译，一个平台一台机器），`scripts/gen-latest-json.mjs` 汇总桌面产物与 `.sig` 生成 `latest.json`，并把安装包挂到 GitHub Release。
+
+Android 发布包在 CI 中签名，需在仓库 Secrets 配置 `ANDROID_KEY_BASE64`（upload keystore 的 base64）、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。本地打发布包时先按 Tauri 文档生成 keystore 并写入 `src-tauri/gen/android/keystore.properties`，再执行 `npm run tauri android build`；缺少该文件时只能得到未签名包。Android 不参与自动更新，APK/AAB 需手动分发。
 
 需要在仓库 Secrets 中配置 `TAURI_SIGNING_PRIVATE_KEY` 与 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`（minisign 私钥，全平台共用一把，公钥写在 `tauri.conf.json`）。tag 的版本号必须与 `src-tauri/tauri.conf.json` 的 `version` 一致。
 

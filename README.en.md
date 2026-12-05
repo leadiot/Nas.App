@@ -28,7 +28,7 @@ Tauri 2 + Rust (edition 2024) + Vue 3 (`<script setup>` + Composition API) + Vit
 | Windows x64 | NSIS `*-setup.exe` | Released, built in CI |
 | Linux x86_64 | `.deb` + `.AppImage` | Built in CI |
 | macOS | `.dmg` | Added to CI once signing and notarization are in place |
-| Android | Debug APK | Debug builds work via `scripts/build-android-debug.ps1`; release packaging is not wired up yet |
+| Android | Universal APK + AAB | Built in CI on tags (arm64-v8a / armeabi-v7a / x86 / x86_64); debugging below |
 | iOS | IPA | Not supported yet |
 
 ## Requirements
@@ -91,7 +91,9 @@ npm run build:release          # Windows (src-tauri/tauri.release.conf.json, NSI
 npm run build:release:linux    # Linux (deb + AppImage, needs a machine with WebKitGTK)
 ```
 
-A pull request against `master` triggers `.github/workflows/release.yml` for the frontend build and Rust unit tests (no packaging or publishing). Pushing a `vX.Y.Z` tag additionally builds Windows and Linux in parallel (Tauri cannot cross-compile, so one platform needs one machine), `scripts/gen-latest-json.mjs` collects the artifacts and their `.sig` files into `latest.json`, and the installers are attached to a GitHub Release.
+A pull request against `master` triggers `.github/workflows/release.yml` for the frontend build and Rust unit tests (no packaging or publishing). Pushing a `vX.Y.Z` tag additionally builds Windows, Linux and Android in parallel (Tauri cannot cross-compile, so one platform needs one machine), `scripts/gen-latest-json.mjs` collects the desktop artifacts and their `.sig` files into `latest.json`, and the installers are attached to a GitHub Release.
+
+Android release builds are signed in CI: configure the repository secrets `ANDROID_KEY_BASE64` (base64 of the upload keystore), `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. For local release builds, generate a keystore as described in the Tauri docs, write `src-tauri/gen/android/keystore.properties`, then run `npm run tauri android build`; without that file the output is unsigned. Android does not take part in auto-updates, so APK/AAB files must be distributed manually.
 
 Configure `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as repository secrets — one minisign key signs every platform, and its public key is embedded in `tauri.conf.json`. The tag version must match `version` in `src-tauri/tauri.conf.json`.
 

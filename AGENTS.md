@@ -17,9 +17,9 @@ cargo check
 cargo test --lib       # 唯一自动化测试入口（单元测试在 #[cfg(test)] 模块内）
 ```
 
-- CI：向 `master` 提 PR 触发 `.github/workflows/release.yml` 的前端构建与 Rust 单元测试，不打包也不发布；推 `vX.Y.Z` 标签才额外打包。Windows 与 Linux（ubuntu-22.04）并行构建，`scripts/gen-latest-json.mjs` 按产物文件名与 `.sig` 合成 `release/latest.json`。**Tauri 不能交叉编译，一个平台必须一台机器。** tag 版本号必须等于 `tauri.conf.json` 的 `version`，否则 workflow 第一步就失败。
-- 每个平台的 `bundle.targets` 写在各自的 release 配置里，不要用 `all`（Linux 上会多打一份没人用的 rpm）。新增平台时同步在 `release.yml` 的 matrix 加一项、在 `gen-latest-json.mjs` 的 `KINDS` 加一条后缀规则。
-- Actions 只把产物挂到 GitHub Release，`www.c-nas.net/updates/` 的分发仍是手工上传：需要上传 `latest.json` + 各平台的 `*-setup.exe` / `*.AppImage.tar.gz`（`.deb` 只给手工安装的用户）。
+- CI：向 `master` 提 PR 触发 `.github/workflows/release.yml` 的前端构建与 Rust 单元测试，不打包也不发布；推 `vX.Y.Z` 标签才额外打包。Windows 与 Linux（ubuntu-22.04）并行构建，Android 在 ubuntu-latest 单独打包通用 APK + AAB（需 `ANDROID_KEY_BASE64` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` 三个 secrets，签名配置由 `keystore.properties` 注入），`scripts/gen-latest-json.mjs` 按产物文件名与 `.sig` 合成 `release/latest.json`。**Tauri 不能交叉编译，一个平台必须一台机器。** tag 版本号必须等于 `tauri.conf.json` 的 `version`，否则 workflow 第一步就失败。
+- 每个平台的 `bundle.targets` 写在各自的 release 配置里，不要用 `all`（Linux 上会多打一份没人用的 rpm）。新增桌面平台时同步在 `release.yml` 的 matrix 加一项、在 `gen-latest-json.mjs` 的 `KINDS` 加一条后缀规则；Android 不走 matrix，也**不要**加进 `KINDS`（updater 不支持移动端，APK/AAB 只挂 Release）。
+- Actions 只把产物挂到 GitHub Release，`www.c-nas.net/updates/` 的分发仍是手工上传：需要上传 `latest.json` + 各平台的 `*-setup.exe` / `*.AppImage.tar.gz`（`.deb` 与 Android APK/AAB 只给手工安装的用户）。
 
 - 前端没有 lint / 单元测试脚本；`vite build` 只做打包，**不会**发现未定义变量（例如漏掉 `ref` 导入），改动视图后应在 `npm run tauri dev` 中实际验证。
 - 新增或修改 Rust command 后必须重启 `npm run tauri dev` 才生效。

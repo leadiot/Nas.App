@@ -80,10 +80,90 @@ jobs:
           path: src-tauri/target/release/bundle/**
           if-no-files-found: error
 
+  android:
+    name: android-universal
+    # PR 只做前端构建与 Rust 单元测试，APK/AAB 只在标签或手动触发时打包
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 校验版本号与 tag 一致
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node -e "const v=require('./src-tauri/tauri.conf.json').version;const t=process.argv[1].replace(/^v/,'');if(v!==t){console.error('tauri.conf.json 是 '+v+'，tag 是 '+t+'，请先统一版本号');process.exit(1);} console.log('version '+v)" "${{ github.ref_name }}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v4
+
+      - name: 安装 Android SDK 与 NDK
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          # 与 app/build.gradle.kts 的 compileSdk = 37 对应（Android 17 起 SDK 包名带小版本号）
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.2.12479018"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: android
+
+      - name: 写入签名配置
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in ANDROID_KEY_BASE64 ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "缺少 secrets.$name，请先配置 Android 签名密钥" >&2
+              exit 1
+            fi
+          done
+          echo "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
+            echo "password=$ANDROID_KEY_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+          } > src-tauri/gen/android/keystore.properties
+
+      - name: 打包（通用 APK + AAB）
+        run: npm run tauri -- android build --ci
+
+      - name: 整理产物
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          mkdir -p release/android
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk \
+            "release/android/Nas.Net_${version}_android-universal.apk"
+          cp src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab \
+            "release/android/Nas.Net_${version}_android-universal.aab"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-android
+          path: release/android/*
+          if-no-files-found: error
+
   publish:
     name: 合并 latest.json
-    needs: build
-    if: github.event_name != 'pull_request'
+    needs: [build, android]
+    # 只有 vX.Y.Z 标签才发 Release；手动触发仅留构建产物
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -105,12 +185,15 @@ jobs:
 
       - name: 产物清单
         run: |
-          find release -type f \( -name '*.exe' -o -name '*.sig' -o -name '*.deb' -o -name '*.AppImage*' -o -name 'latest.json' \) | sort > "$RUNNER_TEMP/files.txt"
+          find release -type f \( -name '*.exe' -o -name '*.sig' -o -name '*.deb' -o -name '*.AppImage*' -o -name '*.apk' -o -name '*.aab' -o -name 'latest.json' \) | sort > "$RUNNER_TEMP/files.txt"
           {
             echo "${{ github.ref_name }}"
             echo
-            echo "以下文件需要放到站点的 \`updates/\` 目录，客户端才会收到更新："
+            echo "Release 产物："
             sed 's|^|- `|; s|$|`|' "$RUNNER_TEMP/files.txt"
+            echo
+            echo "桌面端自动更新：把 \`*-setup.exe\`、\`*.AppImage.tar.gz\` 和 \`latest.json\` 放到站点的 \`updates/\` 目录。"
+            echo "Android：APK/AAB 供手动安装与上架，Tauri 更新器不支持移动端，不写入 latest.json。"
           } > "$RUNNER_TEMP/body.md"
           cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
 
