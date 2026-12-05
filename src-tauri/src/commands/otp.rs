@@ -315,31 +315,23 @@ pub async fn otp_sync(state: tauri::State<'_, AppState>) -> AppResult<OtpSyncRes
         .and_then(|value| value.trim().parse::<i64>().ok())
         .unwrap_or(0);
 
+    let app = state.inner();
+    let info = &info;
     // 固定时间锚点分页拉全，全部应用后再推进游标：同一 sync_time 记录超过一页时不会漏拉。
-    let mut remote_time = anchor_time;
-    let mut page = 1;
-    loop {
-        let result = api::otp_pull(&state.http, &info, anchor_time, page, OTP_PULL_LIMIT).await?;
-        let count = result.items.len();
-
-        for item in &result.items {
-            if item.sync_time > remote_time {
-                remote_time = item.sync_time;
-            }
-            if crate::db::apply_remote_otp(&state.db, &remote_otp(item), false).await? {
-                downloaded += 1;
-            }
-        }
-
-        if count < OTP_PULL_LIMIT as usize {
-            break;
-        }
-        page += 1;
-        if page > super::PULL_MAX_PAGES {
-            logger::warn("令牌", format!("增量拉取超过 {} 页，本次提前结束", super::PULL_MAX_PAGES));
-            break;
-        }
-    }
+    let (remote_time, pulled) = super::pull_all(
+        anchor_time,
+        OTP_PULL_LIMIT,
+        |page| api::otp_pull(&app.http, info, anchor_time, page, OTP_PULL_LIMIT),
+        |item: api::SyncOtpDto| async move {
+            crate::db::apply_remote_otp(&app.db, &remote_otp(&item), false)
+                .await
+                .map_err(Into::into)
+        },
+        |item: &api::SyncOtpDto| item.sync_time,
+        "令牌",
+    )
+    .await?;
+    downloaded += pulled;
 
     if remote_time > anchor_time {
         crate::db::set_setting(&state.db, OTP_REMOTE_TIME_KEY, &remote_time.to_string()).await?;

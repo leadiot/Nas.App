@@ -1,4 +1,4 @@
-use super::{api_url, get_query, post_json, AppResult, PageResult};
+use super::{AppResult, PageResult};
 use crate::session::TerminalInfo;
 use serde::{Deserialize, Serialize};
 
@@ -78,14 +78,7 @@ pub async fn gtd_pull(
     page: u32,
     limit: u32,
 ) -> AppResult<PageResult<SyncGtdDto>> {
-    let url = api_url(&info.host, "/NasSyncGtd/Pull");
-    let query = vec![
-        ("time", time.to_string()),
-        ("page", page.to_string()),
-        ("limit", limit.to_string()),
-    ];
-
-    get_query(http, &url, &query, info).await
+    super::sync_pull(http, info, "/NasSyncGtd/Pull", time, page, limit).await
 }
 
 /// 上传单条待办头档：POST /NasSyncGtd/Push。
@@ -94,6 +87,5 @@ pub async fn gtd_push(
     info: &TerminalInfo,
     gtd: &GtdPushDto,
 ) -> AppResult<SyncGtdDto> {
-    let url = api_url(&info.host, "/NasSyncGtd/Push");
-    post_json(http, &url, gtd, Some(info)).await
+    super::sync_push(http, info, "/NasSyncGtd/Push", gtd).await
 }

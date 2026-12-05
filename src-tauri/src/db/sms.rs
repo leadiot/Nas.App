@@ -1,6 +1,6 @@
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder,
-    Set,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
+    QueryFilter, QueryOrder, Set, TransactionTrait,
 };
 use std::collections::{HashMap as Map, HashSet};
 
@@ -185,8 +185,8 @@ pub async fn list_sms(conn: &DatabaseConnection) -> Result<Vec<nas_app_sms::Mode
         .await
 }
 
-pub async fn get_sms(
-    conn: &DatabaseConnection,
+pub async fn get_sms<C: ConnectionTrait>(
+    conn: &C,
     id: i64,
 ) -> Result<Option<nas_app_sms::Model>, DbErr> {
     nas_app_sms::Entity::find_by_id(id).one(conn).await
@@ -201,8 +201,8 @@ pub async fn save_sms(
 }
 
 /// `touch_date` 为 false 时保留传入的接收/送达时间，供旧缓存导入刷新字段使用。
-async fn save_sms_inner(
-    conn: &DatabaseConnection,
+async fn save_sms_inner<C: ConnectionTrait>(
+    conn: &C,
     input: SmsInput,
     touch_date: bool,
 ) -> Result<nas_app_sms::Model, DbErr> {
@@ -302,9 +302,11 @@ pub async fn delete_sms(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, D
 
 /// 批量导入按 source + res_id upsert，返回实际处理数量。
 pub async fn import_sms(conn: &DatabaseConnection, inputs: &[SmsInput]) -> Result<u32, DbErr> {
+    // 整批导入同事务：中途失败不会留下半套数据。
+    let tx = conn.begin().await?;
     let existing = nas_app_sms::Entity::find()
         .filter(nas_app_sms::Column::RowStatus.ne(row_status::DELETED))
-        .all(conn)
+        .all(&tx)
         .await?;
     let mut existing_by_key: Map<(String, String), nas_app_sms::Model> = Map::new();
     let mut nas_ids = HashSet::new();
@@ -341,7 +343,7 @@ pub async fn import_sms(conn: &DatabaseConnection, inputs: &[SmsInput]) -> Resul
         item_input.id = existing_id;
         item_input.source = Some(source);
         item_input.res_id = Some(res_id);
-        let saved = save_sms_inner(conn, item_input, false).await?;
+        let saved = save_sms_inner(&tx, item_input, false).await?;
 
         let saved = if restore {
             let mut model: nas_app_sms::ActiveModel = saved.into();
@@ -350,7 +352,7 @@ pub async fn import_sms(conn: &DatabaseConnection, inputs: &[SmsInput]) -> Resul
             model.sync_handle = Set(note_handle::DONE);
             model.sync_result = Set(result::SUCCESS);
             model.sync_message = Set(String::new());
-            model.update(conn).await?
+            model.update(&tx).await?
         } else {
             saved
         };
@@ -360,6 +362,7 @@ pub async fn import_sms(conn: &DatabaseConnection, inputs: &[SmsInput]) -> Resul
         existing_by_key.insert(key, saved);
         affected += 1;
     }
+    tx.commit().await?;
 
     Ok(affected)
 }
@@ -374,61 +377,13 @@ pub async fn list_sms_todo(conn: &DatabaseConnection) -> Result<Vec<nas_app_sms:
         .await
 }
 
-/// 网络或未知结果失败时保留 TODO，等待下次重试。
-pub async fn mark_sms_sync_failure(
-    conn: &DatabaseConnection,
-    id: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_sms::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_sms::ActiveModel = existing.into();
-    model.sync_result = Set(result::FAILURE);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-    Ok(())
-}
-
-/// NOT_FOUND 不再重试，与原生端一样结束待同步状态。
-pub async fn mark_sms_sync_terminal_failure(
-    conn: &DatabaseConnection,
-    id: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_sms::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_sms::ActiveModel = existing.into();
-    model.sync_handle = Set(note_handle::DONE);
-    model.sync_result = Set(result::FAILURE);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-    Ok(())
-}
-
-pub async fn mark_sms_sync_done(
-    conn: &DatabaseConnection,
-    id: i64,
-    nas_id: i64,
-    sync_time: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_sms::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_sms::ActiveModel = existing.into();
-    model.nas_id = Set(nas_id);
-    model.sync_time = Set(sync_time);
-    model.sync_handle = Set(note_handle::DONE);
-    model.sync_result = Set(result::SUCCESS);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-    Ok(())
-}
+sync_mark_fns!(
+    entity: nas_app_sms,
+    failure: mark_sms_sync_failure,
+    terminal: mark_sms_sync_terminal_failure,
+    done: mark_sms_sync_done,
+    handle: note_handle::DONE,
+);
 
 /// 落库远端短信：普通拉取保留本地 TODO，REJECTED 通过 force 强制覆盖。
 pub async fn apply_remote_sms(

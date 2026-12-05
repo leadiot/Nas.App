@@ -412,6 +412,8 @@ pub async fn poll_logs(
     // 绝不能当成下一页请求参数，否则会漏掉同一游标下的后续分页。
     let anchor = folder.log_id;
     let mut cursor = anchor;
+    // 本轮已存在的待处理键预载进内存，逐条判重不再查库；新建的键同步写回集合。
+    let mut pending = db::pending_log_keys(conn, folder.id, direction::DOWNLOAD).await?;
     let mut page = 1u32;
     loop {
         if page > LOG_MAX_PAGES {
@@ -457,8 +459,7 @@ pub async fn poll_logs(
                 cursor = cursor.max(item.id);
                 continue;
             }
-            if db::has_pending_log(conn, folder.id, direction::DOWNLOAD, remote_id, operation).await?
-            {
+            if !pending.insert((remote_id, operation)) {
                 cursor = cursor.max(item.id);
                 continue;
             }

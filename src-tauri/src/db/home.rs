@@ -1,6 +1,6 @@
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, Order, QueryFilter,
-    QueryOrder, QuerySelect, Set,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
+    QueryFilter, QueryOrder, QuerySelect, Set, Statement,
 };
 
 use super::entities::{nas_access_history, nas_search_history};
@@ -28,15 +28,12 @@ pub async fn add_access_history(
         return Ok(());
     }
 
-    let mut query = nas_access_history::Entity::find();
-    query = query.filter(nas_access_history::Column::RealPath.eq(real_path.to_string()));
+    let mut delete = nas_access_history::Entity::delete_many()
+        .filter(nas_access_history::Column::RealPath.eq(real_path.to_string()));
     if !input.res_id.trim().is_empty() {
-        query = query.filter(nas_access_history::Column::ResId.eq(input.res_id.trim().to_string()));
+        delete = delete.filter(nas_access_history::Column::ResId.eq(input.res_id.trim().to_string()));
     }
-    let existing = query.all(conn).await?;
-    for model in existing {
-        nas_access_history::Entity::delete_by_id(model.id).exec(conn).await?;
-    }
+    delete.exec(conn).await?;
 
     let time = now_millis();
     nas_access_history::ActiveModel {
@@ -85,13 +82,10 @@ pub async fn add_search_history(
         return Ok(());
     }
 
-    let existing = nas_search_history::Entity::find()
+    nas_search_history::Entity::delete_many()
         .filter(nas_search_history::Column::Keyword.eq(keyword.to_string()))
-        .all(conn)
+        .exec(conn)
         .await?;
-    for model in existing {
-        nas_search_history::Entity::delete_by_id(model.id).exec(conn).await?;
-    }
 
     nas_search_history::ActiveModel {
         id: Set(next_id()),
@@ -101,19 +95,14 @@ pub async fn add_search_history(
     .insert(conn)
     .await?;
 
-    let ids: Vec<i64> = nas_search_history::Entity::find()
-        .order_by(nas_search_history::Column::CreateTime, Order::Asc)
-        .all(conn)
-        .await?
-        .into_iter()
-        .map(|item| item.id)
-        .collect();
-    if ids.len() as u64 > SEARCH_HISTORY_LIMIT {
-        let extra = ids.len() as u64 - SEARCH_HISTORY_LIMIT;
-        for id in ids.into_iter().take(extra as usize) {
-            nas_search_history::Entity::delete_by_id(id).exec(conn).await?;
-        }
-    }
+    // 裁剪在库内一次完成，避免全表载入和逐条删除。
+    conn.execute(Statement::from_sql_and_values(
+        conn.get_database_backend(),
+        "DELETE FROM nas_search_history WHERE id NOT IN \
+         (SELECT id FROM nas_search_history ORDER BY create_time DESC, id DESC LIMIT ?)",
+        [(SEARCH_HISTORY_LIMIT as i64).into()],
+    ))
+    .await?;
 
     Ok(())
 }

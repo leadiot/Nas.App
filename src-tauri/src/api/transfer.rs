@@ -31,7 +31,7 @@ pub async fn download_file(
     http: &reqwest::Client,
     info: &TerminalInfo,
     res_id: i64,
-) -> AppResult<Vec<u8>> {
+) -> AppResult<bytes::Bytes> {
     let url = file_url(info, &format!("/NasFile/Df/{res_id}"));
     log_request("GET", &url, "");
     let response = http
@@ -50,7 +50,6 @@ pub async fn download_file(
     response
         .bytes()
         .await
-        .map(|bytes| bytes.to_vec())
         .map_err(|e| AppError::Http(e.to_string()))
 }
 
@@ -61,7 +60,7 @@ pub async fn download_range(
     res_id: i64,
     start: u64,
     end: u64,
-) -> AppResult<Vec<u8>> {
+) -> AppResult<bytes::Bytes> {
     let url = file_url(info, &format!("/NasFile/Df/{res_id}"));
     log_request("GET", &url, &format!("Range: bytes={start}-{end}"));
     let response = http
@@ -93,7 +92,7 @@ pub async fn download_range(
         )));
     }
 
-    Ok(bytes.to_vec())
+    Ok(bytes)
 }
 
 /// 小文件整体上传。

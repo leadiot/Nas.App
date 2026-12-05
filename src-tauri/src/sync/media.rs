@@ -221,6 +221,7 @@ impl<'a> ScanCtx<'a> {
 
         db::save_media_item(
             self.conn,
+            existing.as_ref(),
             self.folder.id,
             entry.media_id,
             &entry.uri,
@@ -449,7 +450,7 @@ async fn reconcile<B: MediaBackend>(
     }
 
     let unseen = db::list_unseen_media_items(ctx.conn, ctx.folder.id, generation).await?;
-    for item in unseen {
+    for item in &unseen {
         // 部分授权时消失可能只是授权被收回，只清本地索引，绝不上报远端删除。
         if !partial_access {
             if let Some(model) = db::find_res_by_path(ctx.conn, ctx.folder.id, &item.virtual_path).await?
@@ -458,8 +459,9 @@ async fn reconcile<B: MediaBackend>(
                 ctx.stats.deleted += 1;
             }
         }
-        db::delete_media_item(ctx.conn, item.id).await?;
     }
+    // 一批删除代替逐行删除；本批已 apply 的行 generation 已更新，不会被误删。
+    db::delete_unseen_media_items(ctx.conn, ctx.folder.id, generation).await?;
 
     cursor.generation = generation;
     cursor.last_reconcile = now;

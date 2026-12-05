@@ -1,8 +1,8 @@
 use super::entities::{nas_log_file, nas_media_cursor, nas_media_item};
 use super::{next_id, now_millis};
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder,
-    QuerySelect, Set,
+    sea_query::OnConflict, ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait,
+    QueryFilter, QueryOrder, QuerySelect, Set,
 };
 use crate::sync::model::{direction, handle};
 
@@ -42,9 +42,8 @@ pub async fn save_media_cursor(
     partial_access: i32,
 ) -> Result<(), DbErr> {
     let now = now_millis();
-    let existing = get_media_cursor(conn, folder_id).await?;
-    let create_time = existing.as_ref().map(|row| row.create_time).unwrap_or(now);
-    let model = nas_media_cursor::ActiveModel {
+    // 插入时写创建时间，冲突时只更新水位字段，保留原 create_time。
+    nas_media_cursor::Entity::insert(nas_media_cursor::ActiveModel {
         folder_id: Set(folder_id),
         volume: Set(volume.to_string()),
         generation: Set(generation),
@@ -53,14 +52,23 @@ pub async fn save_media_cursor(
         last_reconcile: Set(last_reconcile),
         partial_access: Set(partial_access),
         update_time: Set(now),
-        create_time: Set(create_time),
-    };
-
-    if existing.is_some() {
-        model.update(conn).await?;
-    } else {
-        model.insert(conn).await?;
-    }
+        create_time: Set(now),
+    })
+    .on_conflict(
+        OnConflict::column(nas_media_cursor::Column::FolderId)
+            .update_columns([
+                nas_media_cursor::Column::Volume,
+                nas_media_cursor::Column::Generation,
+                nas_media_cursor::Column::MaxId,
+                nas_media_cursor::Column::MaxDateModified,
+                nas_media_cursor::Column::LastReconcile,
+                nas_media_cursor::Column::PartialAccess,
+                nas_media_cursor::Column::UpdateTime,
+            ])
+            .to_owned(),
+    )
+    .exec(conn)
+    .await?;
 
     Ok(())
 }
@@ -80,6 +88,7 @@ pub async fn find_media_item(
 #[allow(clippy::too_many_arguments)]
 pub async fn save_media_item(
     conn: &DatabaseConnection,
+    existing: Option<&nas_media_item::Model>,
     folder_id: i64,
     media_id: i64,
     uri: &str,
@@ -92,9 +101,7 @@ pub async fn save_media_item(
     res_id: i64,
 ) -> Result<nas_media_item::Model, DbErr> {
     let now = now_millis();
-    let existing = find_media_item(conn, folder_id, media_id).await?;
     let (id, create_time) = existing
-        .as_ref()
         .map(|row| (row.id, row.create_time))
         .unwrap_or((next_id(), now));
     let model = nas_media_item::ActiveModel {
@@ -134,9 +141,18 @@ pub async fn list_unseen_media_items(
         .await
 }
 
-pub async fn delete_media_item(conn: &DatabaseConnection, id: i64) -> Result<(), DbErr> {
-    nas_media_item::Entity::delete_by_id(id).exec(conn).await?;
-    Ok(())
+/// 清理本轮校准未再次出现的行：seen_generation 小于当前批次的整批删除。
+pub async fn delete_unseen_media_items(
+    conn: &DatabaseConnection,
+    folder_id: i64,
+    generation: i64,
+) -> Result<u64, DbErr> {
+    Ok(nas_media_item::Entity::delete_many()
+        .filter(nas_media_item::Column::FolderId.eq(folder_id))
+        .filter(nas_media_item::Column::SeenGeneration.lt(generation))
+        .exec(conn)
+        .await?
+        .rows_affected)
 }
 
 /// 待上传且源仍是 media:// 的日志，导出原图后才能交给通用上传流程。

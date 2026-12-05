@@ -1,4 +1,4 @@
-use super::{AppResult, PageResult, api_url, get_query, post_json};
+use super::{AppResult, PageResult};
 use crate::session::TerminalInfo;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap as Map;
@@ -114,13 +114,7 @@ pub async fn sms_pull(
     page: u32,
     limit: u32,
 ) -> AppResult<PageResult<SyncSmsDto>> {
-    let url = api_url(&info.host, "/NasSyncSms/Pull");
-    let query = vec![
-        ("time", time.to_string()),
-        ("page", page.to_string()),
-        ("limit", limit.to_string()),
-    ];
-    get_query(http, &url, &query, info).await
+    super::sync_pull(http, info, "/NasSyncSms/Pull", time, page, limit).await
 }
 
 /// 上传单条短信：POST /NasSyncSms/Push。
@@ -129,8 +123,7 @@ pub async fn sms_push(
     info: &TerminalInfo,
     sms: &SmsPushDto,
 ) -> AppResult<SyncSmsDto> {
-    let url = api_url(&info.host, "/NasSyncSms/Push");
-    post_json(http, &url, sms, Some(info)).await
+    super::sync_push(http, info, "/NasSyncSms/Push", sms).await
 }
 
 #[cfg(test)]

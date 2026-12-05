@@ -18,7 +18,9 @@ pub async fn replace_folders(
     conn: &DatabaseConnection,
     items: &[(String, String)],
 ) -> Result<(), DbErr> {
-    nas_cfg_config::Entity::delete_many().exec(conn).await?;
+    // 先清后插必须同事务，否则中途失败会丢掉整张映射表。
+    let tx = conn.begin().await?;
+    nas_cfg_config::Entity::delete_many().exec(&tx).await?;
 
     for (key, value) in items {
         nas_cfg_config::ActiveModel {
@@ -26,9 +28,10 @@ pub async fn replace_folders(
             key: Set(key.clone()),
             value: Set(value.clone()),
         }
-        .insert(conn)
+        .insert(&tx)
         .await?;
     }
+    tx.commit().await?;
 
     Ok(())
 }

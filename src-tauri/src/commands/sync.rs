@@ -831,9 +831,14 @@ pub async fn sync_log_list(
     // 目录名称用于列表展示，未绑定终端时保持为空。
     let mut names = std::collections::HashMap::new();
     if let Some(info) = crate::session::load_cached(&state.data_dir).filter(|info| info.is_bound()) {
-        if let Ok(items) = crate::db::list_sync_folders(&state.db, info.terminal_id).await {
-            for item in items {
-                names.insert(item.id, item.name);
+        match crate::db::list_sync_folders(&state.db, info.terminal_id).await {
+            Ok(items) => {
+                for item in items {
+                    names.insert(item.id, item.name);
+                }
+            }
+            Err(error) => {
+                crate::logger::warn("同步", format!("读取同步目录名称失败：{error}"));
             }
         }
     }

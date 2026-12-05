@@ -30,7 +30,6 @@ pub const CODE_OK: i32 = 200;
 
 /// 服务端 Push 返回的同步结果，见 NasSyncResultEnum。
 pub mod sync_result {
-    pub const NONE: i32 = 0;
     pub const ACCEPTED: i32 = 1;
     pub const REJECTED: i32 = 2;
     pub const NOT_FOUND: i32 = 3;
@@ -277,8 +276,10 @@ pub struct PageResult<T> {
     pub total_pages: i64,
 }
 
-/// 校验响应信封是否成功，忽略返回数据。
-async fn response_ok(response: reqwest::Response) -> AppResult<()> {
+/// 读取响应正文；HTTP 状态非成功时把脱敏正文并入错误。
+async fn read_api_text(
+    response: reqwest::Response,
+) -> AppResult<(reqwest::StatusCode, String)> {
     let status = response.status();
     let text = response
         .text()
@@ -289,6 +290,40 @@ async fn response_ok(response: reqwest::Response) -> AppResult<()> {
         return Err(status_error(status, &text));
     }
 
+    Ok((status, text))
+}
+
+/// 按统一信封解析已读取的正文。
+fn parse_api_envelope<T: DeserializeOwned>(
+    status: reqwest::StatusCode,
+    text: &str,
+) -> AppResult<T> {
+    let envelope: ApiEnvelope<T> = serde_json::from_str(text)
+        .map_err(|e| AppError::Http(format!("响应解析失败: {e}（HTTP {status}）")))?;
+
+    unwrap_envelope(envelope)
+}
+
+/// 发送 JSON 请求；`auth` 为空时不带鉴权头（绑定等公开接口）。
+async fn send_json<B: Serialize>(
+    http: &reqwest::Client,
+    method: reqwest::Method,
+    url: &str,
+    body: &B,
+    auth: Option<&TerminalInfo>,
+) -> AppResult<reqwest::Response> {
+    log_request(method.as_str(), url, &log_body(body));
+    let mut request = http.request(method, url).json(body);
+    if let Some(info) = auth {
+        request = request.header(TOKEN_NAME, build_authorization(info));
+    }
+
+    request.send().await.map_err(|e| AppError::Http(e.to_string()))
+}
+
+/// 校验响应信封是否成功，忽略返回数据。
+async fn response_ok(response: reqwest::Response) -> AppResult<()> {
+    let (status, text) = read_api_text(response).await?;
     let envelope: ApiEnvelope<serde_json::Value> = serde_json::from_str(&text)
         .map_err(|e| AppError::Http(format!("响应解析失败: {e}（HTTP {status}）")))?;
 
@@ -306,15 +341,7 @@ async fn post_json_ok<B: Serialize>(
     body: &B,
     auth: &TerminalInfo,
 ) -> AppResult<()> {
-    log_request("POST", url, &log_body(body));
-    let response = http
-        .post(url)
-        .header(TOKEN_NAME, build_authorization(auth))
-        .json(body)
-        .send()
-        .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
-
+    let response = send_json(http, reqwest::Method::POST, url, body, Some(auth)).await?;
     response_ok(response).await
 }
 
@@ -324,15 +351,7 @@ async fn put_json_ok<B: Serialize>(
     body: &B,
     auth: &TerminalInfo,
 ) -> AppResult<()> {
-    log_request("PUT", url, &log_body(body));
-    let response = http
-        .put(url)
-        .header(TOKEN_NAME, build_authorization(auth))
-        .json(body)
-        .send()
-        .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
-
+    let response = send_json(http, reqwest::Method::PUT, url, body, Some(auth)).await?;
     response_ok(response).await
 }
 
@@ -362,15 +381,7 @@ async fn get_json_value(
     url: &str,
     auth: &TerminalInfo,
 ) -> AppResult<serde_json::Value> {
-    log_request("GET", url, "");
-    let response = http
-        .get(url)
-        .header(TOKEN_NAME, build_authorization(auth))
-        .send()
-        .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
-
-    read_envelope(response).await
+    read_envelope(get_raw(http, url, auth).await?).await
 }
 
 /// 拼接 API 地址，host 形如 `nas.example.com:5000`。
@@ -425,34 +436,13 @@ fn unwrap_envelope<T>(value: ApiEnvelope<T>) -> AppResult<T> {
 }
 
 async fn read_envelope<T: DeserializeOwned>(response: reqwest::Response) -> AppResult<T> {
-    let status = response.status();
-    let text = response
-        .text()
-        .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
-
-    if !status.is_success() {
-        return Err(status_error(status, &text));
-    }
-
-    let envelope: ApiEnvelope<T> = serde_json::from_str(&text)
-        .map_err(|e| AppError::Http(format!("响应解析失败: {e}（HTTP {status}）")))?;
-
-    unwrap_envelope(envelope)
+    let (status, text) = read_api_text(response).await?;
+    parse_api_envelope(status, &text)
 }
 
 /// 同 read_envelope，但 data 为空时返回 Null，用于以 null 表示「无结果」的接口。
 async fn read_envelope_opt(response: reqwest::Response) -> AppResult<serde_json::Value> {
-    let status = response.status();
-    let text = response
-        .text()
-        .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
-
-    if !status.is_success() {
-        return Err(status_error(status, &text));
-    }
-
+    let (status, text) = read_api_text(response).await?;
     let envelope: ApiEnvelope<serde_json::Value> = serde_json::from_str(&text)
         .map_err(|e| AppError::Http(format!("响应解析失败: {e}（HTTP {status}）")))?;
 
@@ -463,20 +453,26 @@ async fn read_envelope_opt(response: reqwest::Response) -> AppResult<serde_json:
     Ok(envelope.data.unwrap_or(serde_json::Value::Null))
 }
 
+/// 带鉴权的 GET，供 JSON 信封接口共用。
+async fn get_raw(
+    http: &reqwest::Client,
+    url: &str,
+    auth: &TerminalInfo,
+) -> AppResult<reqwest::Response> {
+    log_request("GET", url, "");
+    http.get(url)
+        .header(TOKEN_NAME, build_authorization(auth))
+        .send()
+        .await
+        .map_err(|e| AppError::Http(e.to_string()))
+}
+
 async fn get_json_value_opt(
     http: &reqwest::Client,
     url: &str,
     auth: &TerminalInfo,
 ) -> AppResult<serde_json::Value> {
-    log_request("GET", url, "");
-    let response = http
-        .get(url)
-        .header(TOKEN_NAME, build_authorization(auth))
-        .send()
-        .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
-
-    read_envelope_opt(response).await
+    read_envelope_opt(get_raw(http, url, auth).await?).await
 }
 
 async fn post_json<T, B>(
@@ -489,17 +485,42 @@ where
     T: DeserializeOwned,
     B: Serialize,
 {
-    let mut request = http.post(url).json(body);
-    log_request("POST", url, &log_body(body));
-    if let Some(info) = auth {
-        request = request.header(TOKEN_NAME, build_authorization(info));
-    }
-
-    let response = request
-        .send()
-        .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
+    let response = send_json(http, reqwest::Method::POST, url, body, auth).await?;
     read_envelope(response).await
+}
+
+/// 同步类接口的增量拉取：GET {path}?time&page&limit，各业务模块只差接口路径。
+pub(crate) async fn sync_pull<T: DeserializeOwned + Default>(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    path: &str,
+    time: i64,
+    page: u32,
+    limit: u32,
+) -> AppResult<PageResult<T>> {
+    let url = api_url(&info.host, path);
+    let query = vec![
+        ("time", time.to_string()),
+        ("page", page.to_string()),
+        ("limit", limit.to_string()),
+    ];
+
+    get_query(http, &url, &query, info).await
+}
+
+/// 同步类接口的单条上传：POST {path}，各业务模块只差接口路径。
+pub(crate) async fn sync_push<T, B>(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    path: &str,
+    body: &B,
+) -> AppResult<T>
+where
+    T: DeserializeOwned,
+    B: Serialize,
+{
+    let url = api_url(&info.host, path);
+    post_json(http, &url, body, Some(info)).await
 }
 
 fn file_url(info: &TerminalInfo, path: &str) -> String {

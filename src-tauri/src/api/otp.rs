@@ -1,4 +1,4 @@
-use super::{AppResult, PageResult, api_url, get_query, post_json};
+use super::{AppResult, PageResult};
 use crate::session::TerminalInfo;
 use serde::{Deserialize, Serialize};
 
@@ -73,13 +73,7 @@ pub async fn otp_pull(
     page: u32,
     limit: u32,
 ) -> AppResult<PageResult<SyncOtpDto>> {
-    let url = api_url(&info.host, "/NasSyncOtp/Pull");
-    let query = vec![
-        ("time", time.to_string()),
-        ("page", page.to_string()),
-        ("limit", limit.to_string()),
-    ];
-    get_query(http, &url, &query, info).await
+    super::sync_pull(http, info, "/NasSyncOtp/Pull", time, page, limit).await
 }
 
 /// 上传单条令牌：POST /NasSyncOtp/Push。
@@ -88,8 +82,7 @@ pub async fn otp_push(
     info: &TerminalInfo,
     otp: &OtpPushDto,
 ) -> AppResult<SyncOtpDto> {
-    let url = api_url(&info.host, "/NasSyncOtp/Push");
-    post_json(http, &url, otp, Some(info)).await
+    super::sync_push(http, info, "/NasSyncOtp/Push", otp).await
 }
 
 #[cfg(test)]

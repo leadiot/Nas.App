@@ -1,12 +1,18 @@
-import { createApp } from "vue";
+import { createApp, watch } from "vue";
 import App from "./App.vue";
-import { t, whenLocaleReady } from "./i18n";
+import { setTrayLanguage } from "./api";
+import { locale, t, whenLocaleReady } from "./i18n";
 import { applyNativeInsets } from "./platform";
 import { preferences } from "./preferences";
 import { applyPalette } from "./palettes";
 import { applyTheme } from "./theme";
 import "./styles/main.css";
 import "./styles/mobile.css";
+
+// 托盘菜单跟随界面语言；移动端没有该命令，忽略调用失败
+watch(locale, (value) => setTrayLanguage(value).catch(() => {}), {
+  immediate: true,
+});
 
 // 先按缓存主题点亮页面，配置读取成功后 preferences 会再次校准
 applyTheme();

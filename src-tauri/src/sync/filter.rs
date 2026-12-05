@@ -223,11 +223,19 @@ fn dir_match(relative_dir: &str, pattern: &str) -> bool {
         .replace('\\', "/")
         .trim_matches('/')
         .to_ascii_lowercase();
+    if pattern.is_empty() {
+        return false;
+    }
 
+    // 按目录段边界匹配，前缀/后缀不再 format!，中间段补斜杠后只查一次。
     relative == pattern
-        || relative.starts_with(&format!("{pattern}/"))
-        || relative.ends_with(&format!("/{pattern}"))
-        || relative.contains(&format!("/{pattern}/"))
+        || relative
+            .strip_prefix(&pattern)
+            .is_some_and(|rest| rest.starts_with('/'))
+        || relative
+            .strip_suffix(&pattern)
+            .is_some_and(|rest| rest.ends_with('/'))
+        || format!("/{relative}/").contains(&format!("/{pattern}/"))
 }
 
 /// 支持 `*` 与 `?` 的文件名匹配。

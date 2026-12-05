@@ -309,6 +309,32 @@ async fn save_remote_file(
     Ok(())
 }
 
+/// 下载远端文件到指定名称的临时子目录并缓存，同名非空文件直接复用。
+#[cfg(desktop)]
+async fn fetch_cached_file(
+    state: &AppState,
+    info: &TerminalInfo,
+    subdir: &str,
+    id: &str,
+    name: &str,
+) -> AppResult<std::path::PathBuf> {
+    let dir = std::env::temp_dir().join(subdir);
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|e| AppError::Io(format!("{}: {e}", dir.display())))?;
+    let target = dir.join(format!("{id}-{}", temp_name(name)));
+
+    let cached = tokio::fs::metadata(&target)
+        .await
+        .map(|meta| meta.len() > 0)
+        .unwrap_or(false);
+    if !cached {
+        save_remote_file(state, info, id, &target).await?;
+    }
+
+    Ok(target)
+}
+
 /// 下载远端文件到临时目录，并使用系统默认应用打开。
 #[cfg(desktop)]
 #[tauri::command]
@@ -321,20 +347,7 @@ pub async fn remote_open(
     let id = id.trim();
     parse_i64(id, "文件编号")?;
 
-    let dir = std::env::temp_dir().join("nas-open");
-    tokio::fs::create_dir_all(&dir)
-        .await
-        .map_err(|e| AppError::Io(format!("{}: {e}", dir.display())))?;
-    let target = dir.join(format!("{id}-{}", temp_name(&name)));
-
-    let cached = tokio::fs::metadata(&target)
-        .await
-        .map(|meta| meta.len() > 0)
-        .unwrap_or(false);
-    if !cached {
-        save_remote_file(state.inner(), &info, id, &target).await?;
-    }
-
+    let target = fetch_cached_file(state.inner(), &info, "nas-open", id, &name).await?;
     tauri_plugin_opener::open_path(&target, None::<&str>).map_err(|e| AppError::Api(e.to_string()))
 }
 
@@ -358,20 +371,7 @@ pub async fn set_wallpaper(
         let id = id.trim();
         parse_i64(id, "文件编号")?;
 
-        let dir = std::env::temp_dir().join("nas-wallpaper");
-        tokio::fs::create_dir_all(&dir)
-            .await
-            .map_err(|e| AppError::Io(format!("{}: {e}", dir.display())))?;
-        let target = dir.join(format!("{id}-{}", temp_name(&name)));
-
-        let cached = tokio::fs::metadata(&target)
-            .await
-            .map(|meta| meta.len() > 0)
-            .unwrap_or(false);
-        if !cached {
-            save_remote_file(state.inner(), &info, id, &target).await?;
-        }
-        target
+        fetch_cached_file(state.inner(), &info, "nas-wallpaper", id, &name).await?
     };
 
     set_system_wallpaper(&target)

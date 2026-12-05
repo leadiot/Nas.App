@@ -221,63 +221,13 @@ pub async fn list_notes_todo(conn: &DatabaseConnection) -> Result<Vec<nas_app_no
         .await
 }
 
-pub async fn mark_note_sync_failure(
-    conn: &DatabaseConnection,
-    id: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_notes::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_notes::ActiveModel = existing.into();
-    model.sync_result = Set(result::FAILURE);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-
-    Ok(())
-}
-
-/// 服务端明确拒绝且不应重试的失败（如 NOT_FOUND），与原生端一样结束待同步状态。
-pub async fn mark_note_sync_terminal_failure(
-    conn: &DatabaseConnection,
-    id: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_notes::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_notes::ActiveModel = existing.into();
-    model.sync_handle = Set(note_handle::DONE);
-    model.sync_result = Set(result::FAILURE);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-
-    Ok(())
-}
-
-pub async fn mark_note_sync_done(
-    conn: &DatabaseConnection,
-    id: i64,
-    nas_id: i64,
-    sync_time: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_notes::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_notes::ActiveModel = existing.into();
-    model.nas_id = Set(nas_id);
-    model.sync_time = Set(sync_time);
-    model.sync_handle = Set(note_handle::DONE);
-    model.sync_result = Set(result::SUCCESS);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-
-    Ok(())
-}
+sync_mark_fns!(
+    entity: nas_app_notes,
+    failure: mark_note_sync_failure,
+    terminal: mark_note_sync_terminal_failure,
+    done: mark_note_sync_done,
+    handle: note_handle::DONE,
+);
 
 /// 落库远端便签：新增或按同步时间覆盖；本地待同步且非强制时保留本地。
 pub async fn apply_remote_note(

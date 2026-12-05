@@ -150,6 +150,19 @@ pub fn app_exit(app: AppHandle) {
     app.exit(0);
 }
 
+/// 按界面语言重建托盘菜单；移动端没有托盘，直接忽略。
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn tray_set_language(app: AppHandle, locale: String) -> AppResult<()> {
+    let Some(tray) = app.tray_by_id("main") else {
+        return Ok(());
+    };
+    let menu = crate::build_tray_menu(&app, &locale).map_err(|e| AppError::Api(e.to_string()))?;
+    tray.set_menu(Some(menu))
+        .map_err(|e| AppError::Api(e.to_string()))?;
+    Ok(())
+}
+
 /// 读取本地会话，未绑定时返回 null。
 /// 只返回展示所需字段与 bound 标志，令牌不跨 Rust↔JS 边界。
 #[tauri::command]

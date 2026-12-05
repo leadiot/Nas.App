@@ -1,6 +1,6 @@
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder,
-    Set,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
+    QueryFilter, QueryOrder, Set, TransactionTrait,
 };
 use std::collections::{HashMap as Map, HashSet};
 
@@ -161,16 +161,16 @@ pub async fn list_contacts(
         .await
 }
 
-pub async fn get_contact(
-    conn: &DatabaseConnection,
+pub async fn get_contact<C: ConnectionTrait>(
+    conn: &C,
     id: i64,
 ) -> Result<Option<nas_app_contacts::Model>, DbErr> {
     nas_app_contacts::Entity::find_by_id(id).one(conn).await
 }
 
 /// 新增或更新联系人；更新后重置为待同步状态。
-pub async fn save_contact(
-    conn: &DatabaseConnection,
+pub async fn save_contact<C: ConnectionTrait>(
+    conn: &C,
     input: ContactInput,
 ) -> Result<nas_app_contacts::Model, DbErr> {
     let source = contact_source(input.source.as_deref());
@@ -265,9 +265,11 @@ pub async fn import_contacts(
     conn: &DatabaseConnection,
     inputs: &[ContactInput],
 ) -> Result<u32, DbErr> {
+    // 整批导入同事务：中途失败不会留下半套数据。
+    let tx = conn.begin().await?;
     let existing = nas_app_contacts::Entity::find()
         .filter(nas_app_contacts::Column::RowStatus.ne(row_status::DELETED))
-        .all(conn)
+        .all(&tx)
         .await?;
     let mut existing_by_key = Map::new();
     let mut nas_ids = HashSet::new();
@@ -305,7 +307,7 @@ pub async fn import_contacts(
         input.id = existing_id;
         input.source = Some(source);
         input.res_id = Some(res_id);
-        let saved = save_contact(conn, input).await?;
+        let saved = save_contact(&tx, input).await?;
 
         // 旧缓存只在新插入且 nasId 尚未绑定其他本地记录时恢复同步基线。
         let saved = if existing_id.is_none() && cache_nas_id > 0 && !nas_ids.contains(&cache_nas_id)
@@ -316,7 +318,7 @@ pub async fn import_contacts(
             model.sync_handle = Set(note_handle::DONE);
             model.sync_result = Set(result::SUCCESS);
             model.sync_message = Set(String::new());
-            model.update(conn).await?
+            model.update(&tx).await?
         } else {
             saved
         };
@@ -326,6 +328,7 @@ pub async fn import_contacts(
         existing_by_key.insert(key, saved);
         affected += 1;
     }
+    tx.commit().await?;
 
     Ok(affected)
 }
@@ -342,61 +345,13 @@ pub async fn list_contacts_todo(
         .await
 }
 
-/// 网络或未知结果失败时保留 TODO，等待下次重试。
-pub async fn mark_contact_sync_failure(
-    conn: &DatabaseConnection,
-    id: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_contacts::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_contacts::ActiveModel = existing.into();
-    model.sync_result = Set(result::FAILURE);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-    Ok(())
-}
-
-/// NOT_FOUND 不再重试，与原生端一样结束待同步状态。
-pub async fn mark_contact_sync_terminal_failure(
-    conn: &DatabaseConnection,
-    id: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_contacts::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_contacts::ActiveModel = existing.into();
-    model.sync_handle = Set(note_handle::DONE);
-    model.sync_result = Set(result::FAILURE);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-    Ok(())
-}
-
-pub async fn mark_contact_sync_done(
-    conn: &DatabaseConnection,
-    id: i64,
-    nas_id: i64,
-    sync_time: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_contacts::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_contacts::ActiveModel = existing.into();
-    model.nas_id = Set(nas_id);
-    model.sync_time = Set(sync_time);
-    model.sync_handle = Set(note_handle::DONE);
-    model.sync_result = Set(result::SUCCESS);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-    Ok(())
-}
+sync_mark_fns!(
+    entity: nas_app_contacts,
+    failure: mark_contact_sync_failure,
+    terminal: mark_contact_sync_terminal_failure,
+    done: mark_contact_sync_done,
+    handle: note_handle::DONE,
+);
 
 /// 落库远端联系人：普通拉取保留本地 TODO，REJECTED 通过 force 强制覆盖。
 pub async fn apply_remote_contact(

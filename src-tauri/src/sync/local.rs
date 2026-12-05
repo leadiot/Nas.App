@@ -7,7 +7,7 @@ use crate::sync::model::{
 };
 use crate::sync::paths;
 use sea_orm::DatabaseConnection;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 /// 单次局部扫描最多处理的目录数量，超过后回退整树扫描。
@@ -399,6 +399,8 @@ async fn enqueue_scanned(
     state: i32,
     operation: i32,
 ) -> AppResult<()> {
+    let mut pending = db::pending_log_keys(conn, folder.id, direction::UPLOAD).await?;
+
     for model in db::list_res_by_scan(conn, folder.id, state).await? {
         if paths::is_nas_text(&model.path) {
             db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
@@ -408,7 +410,7 @@ async fn enqueue_scanned(
             db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
             continue;
         }
-        if db::has_pending_log(conn, folder.id, direction::UPLOAD, model.id, operation).await? {
+        if !pending.insert((model.id, operation)) {
             db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
             continue;
         }
@@ -729,21 +731,27 @@ async fn apply_diff(
         renames.push((old_hint.clone(), new_hint.clone(), *entry));
     }
 
+    // 重命名配对按 (是否目录, 大小, 修改时间) 建索引，避免 O(新增×删除) 双循环。
+    let mut pair_index: HashMap<(bool, i64, i64), VecDeque<usize>> = HashMap::new();
+    for (index, (_, old_entry)) in deleted.iter().enumerate() {
+        pair_index
+            .entry((old_entry.is_dir, old_entry.size, old_entry.modify_time))
+            .or_default()
+            .push_back(index);
+    }
+
     for (new_path, entry) in created {
         if hinted.contains(&new_path) {
             continue;
         }
         let mut paired = false;
-        for (index, (old_path, old_entry)) in deleted.iter().enumerate() {
-            if used.contains(&index) {
-                continue;
-            }
-            if old_entry.is_dir == entry.is_dir
-                && old_entry.size == entry.size
-                && old_entry.modify_time == entry.modify_time
-            {
+        if let Some(queue) = pair_index.get_mut(&(entry.is_dir, entry.size, entry.modify_time)) {
+            while let Some(index) = queue.pop_front() {
+                if used.contains(&index) {
+                    continue;
+                }
                 used.insert(index);
-                renames.push((old_path.clone(), new_path.clone(), entry));
+                renames.push((deleted[index].0.clone(), new_path.clone(), entry));
                 paired = true;
                 break;
             }
@@ -753,7 +761,7 @@ async fn apply_diff(
         }
     }
 
-    let mut path_map = snapshot_ids(conn, folder).await?;
+    let mut path_map = snapshot_models(conn, folder).await?;
     logger::info(
         "扫描",
         format!(
@@ -769,8 +777,7 @@ async fn apply_diff(
         if used.contains(&index) {
             continue;
         }
-        apply_deleted(conn, folder, root, &path_map, path).await?;
-        path_map.remove(path);
+        apply_deleted(conn, folder, &mut path_map, path).await?;
     }
 
     for (old_path, new_path, entry) in renames {
@@ -783,14 +790,14 @@ async fn apply_diff(
     }
 
     for (path, entry) in changed {
-        if let Some(model) = db::find_res_by_path(conn, folder.id, &path).await? {
+        if let Some(model) = path_map.get(&path) {
             let native = paths::to_native(root, &path);
             db::set_res_meta(conn, model.id, entry.size, entry.modify_time, scan::CHANGE).await?;
             if allows_upload(folder.sync) {
                 enqueue_one(
                     conn,
                     folder,
-                    &model,
+                    model,
                     opt::CHANGE,
                     Some(native.to_string_lossy().to_string()),
                 )
@@ -802,13 +809,14 @@ async fn apply_diff(
     Ok(())
 }
 
-async fn snapshot_ids(
+/// 目录下全部资源记录，键为虚拟路径；差异比较前一次载入，避免逐条回查。
+async fn snapshot_models(
     conn: &DatabaseConnection,
     folder: &nas_cfg_folder::Model,
-) -> AppResult<HashMap<String, i64>> {
+) -> AppResult<HashMap<String, nas_res_file::Model>> {
     let mut map = HashMap::new();
     for model in db::list_res_all(conn, folder.id).await? {
-        map.insert(model.path, model.id);
+        map.insert(model.path.clone(), model);
     }
 
     Ok(map)
@@ -817,22 +825,20 @@ async fn snapshot_ids(
 async fn apply_deleted(
     conn: &DatabaseConnection,
     folder: &nas_cfg_folder::Model,
-    root: &Path,
-    path_map: &HashMap<String, i64>,
+    path_map: &mut HashMap<String, nas_res_file::Model>,
     path: &str,
 ) -> AppResult<()> {
+    let model = path_map.remove(path);
     if !allows_upload(folder.sync) {
         return Ok(());
     }
-    let Some(model) = db::find_res_by_path(conn, folder.id, path).await? else {
+    let Some(model) = model else {
         return Ok(());
     };
-    let _ = path_map;
 
     // 删除先统一入日志队列，是否真正上传由上传阶段按同步策略判断。
     enqueue_one(conn, folder, &model, opt::DELETE, None).await?;
     logger::info("扫描", format!("发现本地删除：{path}（已加入上传队列）"));
-    let _ = root;
 
     Ok(())
 }
@@ -841,26 +847,28 @@ async fn apply_created(
     conn: &DatabaseConnection,
     folder: &nas_cfg_folder::Model,
     root: &Path,
-    path_map: &mut HashMap<String, i64>,
+    path_map: &mut HashMap<String, nas_res_file::Model>,
     root_res: &nas_res_file::Model,
     path: &str,
     entry: SnapEntry,
 ) -> AppResult<()> {
     let parent_path = paths::parent_virtual(path).unwrap_or_else(|| paths::VIRTUAL_TAG.to_string());
-    let parent_id = path_map.get(&parent_path).copied().unwrap_or(root_res.id);
+    let parent_id = path_map
+        .get(&parent_path)
+        .map(|model| model.id)
+        .unwrap_or(root_res.id);
     let name = paths::virtual_name(path);
 
-    if let Some(model) = db::find_res_by_path(conn, folder.id, path).await? {
+    if let Some(model) = path_map.get(path) {
         if !entry.is_dir {
             db::set_res_meta(conn, model.id, entry.size, entry.modify_time, scan::CHANGE).await?;
         }
-        path_map.insert(path.to_string(), model.id);
         if allows_upload(folder.sync) {
             let native = paths::to_native(root, path);
             enqueue_one(
                 conn,
                 folder,
-                &model,
+                model,
                 opt::CHANGE,
                 Some(native.to_string_lossy().to_string()),
             )
@@ -895,7 +903,7 @@ async fn apply_created(
         },
     )
     .await?;
-    path_map.insert(path.to_string(), model.id);
+    path_map.insert(path.to_string(), model.clone());
 
     if allows_upload(folder.sync) {
         let native = paths::to_native(root, path);
@@ -915,37 +923,42 @@ async fn apply_created(
 async fn apply_rename(
     conn: &DatabaseConnection,
     folder: &nas_cfg_folder::Model,
-    path_map: &mut HashMap<String, i64>,
+    path_map: &mut HashMap<String, nas_res_file::Model>,
     old_path: &str,
     new_path: &str,
     entry: SnapEntry,
 ) -> AppResult<()> {
-    let Some(model) = db::find_res_by_path(conn, folder.id, old_path).await? else {
+    let Some(mut model) = path_map.remove(old_path) else {
         return Ok(());
     };
     let parent_path =
         paths::parent_virtual(new_path).unwrap_or_else(|| paths::VIRTUAL_TAG.to_string());
-    let parent_id = path_map.get(&parent_path).copied().unwrap_or(NORMAL_ID);
+    let parent_id = path_map
+        .get(&parent_path)
+        .map(|item| item.id)
+        .unwrap_or(NORMAL_ID);
     let name = paths::virtual_name(new_path);
 
     db::set_res_parent(conn, model.id, parent_id, &name, new_path).await?;
-    path_map.remove(old_path);
-    path_map.insert(new_path.to_string(), model.id);
+    path_map.insert(new_path.to_string(), model.clone());
 
     if entry.is_dir {
         let prefix = format!("{old_path}/");
-        let descendants: Vec<(String, i64)> = path_map
+        let descendants: Vec<(String, nas_res_file::Model)> = path_map
             .iter()
             .filter(|(path, _)| path.starts_with(&prefix))
-            .map(|(path, id)| (path.clone(), *id))
+            .map(|(path, item)| (path.clone(), item.clone()))
             .collect();
-        for (path, id) in descendants {
+        for (path, mut child) in descendants {
             let suffix = &path[prefix.len()..];
             let updated = format!("{new_path}/{suffix}");
             let child_name = paths::virtual_name(&updated);
-            db::set_res_parent(conn, id, model.id, &child_name, &updated).await?;
+            db::set_res_parent(conn, child.id, model.id, &child_name, &updated).await?;
+            child.dir_id = model.id;
+            child.name = child_name;
+            child.path = updated.clone();
             path_map.remove(&path);
-            path_map.insert(updated, id);
+            path_map.insert(updated, child);
         }
     }
 
@@ -956,14 +969,13 @@ async fn apply_rename(
         } else {
             opt::MOVE
         };
-        let mut updated = model;
-        updated.dir_id = parent_id;
-        updated.name = name;
-        updated.path = new_path.to_string();
+        model.dir_id = parent_id;
+        model.name = name;
+        model.path = new_path.to_string();
         enqueue_one(
             conn,
             folder,
-            &updated,
+            &model,
             operation,
             Some(old_path.to_string()),
         )

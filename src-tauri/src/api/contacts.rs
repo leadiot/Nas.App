@@ -1,4 +1,4 @@
-use super::{AppResult, PageResult, api_url, get_query, post_json};
+use super::{AppResult, PageResult};
 use crate::session::TerminalInfo;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap as Map;
@@ -119,13 +119,7 @@ pub async fn contact_pull(
     page: u32,
     limit: u32,
 ) -> AppResult<PageResult<SyncContactDto>> {
-    let url = api_url(&info.host, "/NasSyncContacts/Pull");
-    let query = vec![
-        ("time", time.to_string()),
-        ("page", page.to_string()),
-        ("limit", limit.to_string()),
-    ];
-    get_query(http, &url, &query, info).await
+    super::sync_pull(http, info, "/NasSyncContacts/Pull", time, page, limit).await
 }
 
 /// 上传单条联系人：POST /NasSyncContacts/Push。
@@ -134,8 +128,7 @@ pub async fn contact_push(
     info: &TerminalInfo,
     contact: &ContactPushDto,
 ) -> AppResult<SyncContactDto> {
-    let url = api_url(&info.host, "/NasSyncContacts/Push");
-    post_json(http, &url, contact, Some(info)).await
+    super::sync_push(http, info, "/NasSyncContacts/Push", contact).await
 }
 
 #[cfg(test)]

@@ -239,44 +239,12 @@ pub async fn list_gtd_todo(conn: &DatabaseConnection) -> Result<Vec<nas_gtd_head
         .await
 }
 
-pub async fn mark_gtd_sync_failure(
-    conn: &DatabaseConnection,
-    id: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_gtd_header::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_gtd_header::ActiveModel = existing.into();
-    model.sync_result = Set(result::FAILURE);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-
-    Ok(())
-}
-
-pub async fn mark_gtd_sync_done(
-    conn: &DatabaseConnection,
-    id: i64,
-    nas_id: i64,
-    sync_time: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_gtd_header::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_gtd_header::ActiveModel = existing.into();
-    model.nas_id = Set(nas_id);
-    model.sync_time = Set(sync_time);
-    model.sync_handle = Set(gtd_sync::DONE);
-    model.sync_result = Set(result::SUCCESS);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-
-    Ok(())
-}
+sync_mark_fns!(
+    entity: nas_gtd_header,
+    failure: mark_gtd_sync_failure,
+    done: mark_gtd_sync_done,
+    handle: gtd_sync::DONE,
+);
 
 /// 远端待办落库数据结构。
 pub struct RemoteGtd {

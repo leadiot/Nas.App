@@ -557,9 +557,9 @@ where
 }
 
 /// 同步查询与副本清理用到的索引：多数以 folder_id 开头走同步热路径，
-/// 末尾两条按 nas_id / 删除台账形态建立，供回收站清理使用。
+/// 末尾几条按 nas_id / 删除台账形态建立，供回收站清理使用。
 /// 全部由 ensure_indexes 幂等创建，新增索引不需要递增 DB_VER。
-const INDEX_SQL: [&str; 11] = [
+const INDEX_SQL: [&str; 18] = [
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_path ON nas_res_file (folder_id, path)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_dir_name \
      ON nas_res_file (folder_id, dir_id, name)",
@@ -578,6 +578,15 @@ const INDEX_SQL: [&str; 11] = [
     // 回收副本清理：按删除标记与 update_time 批量载入台账、purge 过期行。
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_deleted \
      ON nas_res_file (is_delete, s_delete, update_time)",
+    // 增量同步按 nas_id 匹配本地记录。
+    "CREATE INDEX IF NOT EXISTS IDX_nas_app_notes_nas_id ON nas_app_notes (nas_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_gtd_header_nas_id ON nas_gtd_header (nas_id)",
+    // 待办详情按表头批量读取 / 删除。
+    "CREATE INDEX IF NOT EXISTS IDX_nas_gtd_detail_header ON nas_gtd_detail (header_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_app_contacts_nas_id ON nas_app_contacts (nas_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_app_sms_nas_id ON nas_app_sms (nas_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_app_otp_nas_id ON nas_app_otp (nas_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_app_otp_secret ON nas_app_otp (secret)",
 ];
 
 async fn ensure_indexes<C>(conn: &C) -> Result<(), DbErr>

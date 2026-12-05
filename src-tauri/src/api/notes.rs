@@ -1,4 +1,4 @@
-use super::{api_url, get_query, post_json, AppResult, PageResult};
+use super::{AppResult, PageResult};
 use crate::session::TerminalInfo;
 use serde::{Deserialize, Serialize};
 
@@ -132,14 +132,7 @@ pub async fn note_pull(
     page: u32,
     limit: u32,
 ) -> AppResult<PageResult<SyncNoteDto>> {
-    let url = api_url(&info.host, "/NasSyncNotes/Pull");
-    let query = vec![
-        ("time", time.to_string()),
-        ("page", page.to_string()),
-        ("limit", limit.to_string()),
-    ];
-
-    get_query(http, &url, &query, info).await
+    super::sync_pull(http, info, "/NasSyncNotes/Pull", time, page, limit).await
 }
 
 /// 上传单条便签：POST /NasSyncNotes/Push。
@@ -148,8 +141,7 @@ pub async fn note_push(
     info: &TerminalInfo,
     note: &NotePushDto,
 ) -> AppResult<SyncNoteDto> {
-    let url = api_url(&info.host, "/NasSyncNotes/Push");
-    post_json(http, &url, note, Some(info)).await
+    super::sync_push(http, info, "/NasSyncNotes/Push", note).await
 }
 
 #[cfg(test)]

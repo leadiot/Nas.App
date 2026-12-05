@@ -93,6 +93,11 @@ export function openAppDir(kind) {
   return invoke("open_app_dir", { kind });
 }
 
+/** 切换托盘菜单文案，仅桌面端有效；移动端命令不存在，调用方需忽略失败。 */
+export function setTrayLanguage(locale) {
+  return invoke("tray_set_language", { locale });
+}
+
 export function getConfig() {
   return invoke("config_get");
 }

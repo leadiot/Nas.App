@@ -173,9 +173,7 @@ pub fn is_nas_path(path: &Path) -> bool {
 
 /// 判断虚拟路径或本地路径文本是否包含 `.nas` 目录段。
 pub fn is_nas_text(path: &str) -> bool {
-    path.replace('\\', "/")
-        .split('/')
-        .any(|part| part.eq_ignore_ascii_case(".nas"))
+    path.split(['\\', '/']).any(|part| part.eq_ignore_ascii_case(".nas"))
 }
 
 /// 冲突文件名：`name (yyyyMMdd-HHmmss-N).ext`。

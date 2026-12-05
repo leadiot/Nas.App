@@ -95,7 +95,7 @@ async fn apply(
 ) -> AppResult<()> {
     let record = get_record(conn, log).await?;
     let nas_id = record.as_ref().map(|model| model.nas_id).unwrap_or(0);
-    let parent_nas = parent_nas(conn, folder, root_res, log.dir_id).await?;
+    let parent_nas = parent_nas(conn, root_res, log.dir_id).await?;
     // 服务端的 path 是远端完整路径，不是本地虚拟路径。
     let remote_path = paths::to_remote(&folder.remote_path, &log.path);
 
@@ -356,7 +356,6 @@ async fn get_record(
 
 async fn parent_nas(
     conn: &DatabaseConnection,
-    folder: &nas_cfg_folder::Model,
     root_res: &nas_res_file::Model,
     dir_id: i64,
 ) -> AppResult<i64> {
@@ -367,7 +366,6 @@ async fn parent_nas(
             }
         }
     }
-    let _ = folder;
 
     Ok(root_res.nas_id)
 }

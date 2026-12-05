@@ -25,6 +25,8 @@ sea-orm = { version = "1.1", features = ["sqlx-sqlite", "runtime-tokio-rustls", 
 tokio = { version = "1", features = ["full"] }
 chrono = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "multipart", "stream"] }
+# 下载响应直接返回 Bytes，避免整段拷贝；版本与 reqwest 内部一致。
+bytes = "1"
 md5 = "0.7"
 base64 = "0.22"
 mac_address = "1.2"

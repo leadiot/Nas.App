@@ -32,14 +32,34 @@ fn show_main(app: &tauri::AppHandle) {
     }
 }
 
+/// 托盘菜单文案：按界面语言选择，可选 zh-CN / zh-TW / en，其余按简体中文处理。
+#[cfg(desktop)]
+fn tray_labels(locale: &str) -> (&'static str, &'static str) {
+    match locale {
+        "zh-TW" => ("顯示主介面", "退出"),
+        "en" => ("Show Window", "Quit"),
+        _ => ("显示主界面", "退出"),
+    }
+}
+
+/// 按界面语言构建托盘菜单，供启动与切换语言时复用。
+#[cfg(desktop)]
+pub(crate) fn build_tray_menu(
+    app: &tauri::AppHandle,
+    locale: &str,
+) -> tauri::Result<Menu<tauri::Wry>> {
+    let (show_label, quit_label) = tray_labels(locale);
+    let show = MenuItem::with_id(app, "show", show_label, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
+    Menu::with_items(app, &[&show, &quit])
+}
+
 /// 创建系统托盘图标与菜单。
 #[cfg(desktop)]
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "显示主界面", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &quit])?;
+    let menu = build_tray_menu(app.app_handle(), "zh-CN")?;
 
-    TrayIconBuilder::new()
+    TrayIconBuilder::with_id("main")
         .icon(
             app.default_window_icon()
                 .cloned()
@@ -203,6 +223,8 @@ pub fn run() {
             commands::search_history_clear,
             #[cfg(desktop)]
             commands::open_app_dir,
+            #[cfg(desktop)]
+            commands::tray_set_language,
             commands::config_get,
             commands::config_set,
             commands::update_config,

@@ -1,3 +1,122 @@
+/// 便签 / 待办 / 联系人 / 短信 / 令牌的同步状态标记形状一致，统一生成标记函数。
+/// `handle` 传各自模块的 DONE 常量（多数用 note_handle::DONE，待办用 gtd_sync::DONE）。
+macro_rules! sync_mark_fns {
+    (
+        entity: $entity:ident,
+        failure: $failure:ident,
+        terminal: $terminal:ident,
+        done: $done:ident,
+        handle: $handle:expr $(,)?
+    ) => {
+        /// 网络或未知结果失败时保留待同步状态，等待下次重试。
+        pub async fn $failure(
+            conn: &DatabaseConnection,
+            id: i64,
+            message: &str,
+        ) -> Result<(), DbErr> {
+            let Some(existing) = $entity::Entity::find_by_id(id).one(conn).await? else {
+                return Ok(());
+            };
+
+            let mut model: $entity::ActiveModel = existing.into();
+            model.sync_result = Set(result::FAILURE);
+            model.sync_message = Set(message.to_string());
+            model.update(conn).await?;
+
+            Ok(())
+        }
+
+        /// 服务端明确拒绝且不应重试的失败（如 NOT_FOUND），与原生端一样结束待同步状态。
+        pub async fn $terminal(
+            conn: &DatabaseConnection,
+            id: i64,
+            message: &str,
+        ) -> Result<(), DbErr> {
+            let Some(existing) = $entity::Entity::find_by_id(id).one(conn).await? else {
+                return Ok(());
+            };
+
+            let mut model: $entity::ActiveModel = existing.into();
+            model.sync_handle = Set($handle);
+            model.sync_result = Set(result::FAILURE);
+            model.sync_message = Set(message.to_string());
+            model.update(conn).await?;
+
+            Ok(())
+        }
+
+        /// 上传成功：写回服务端编号、同步时间与结果。
+        pub async fn $done(
+            conn: &DatabaseConnection,
+            id: i64,
+            nas_id: i64,
+            sync_time: i64,
+            message: &str,
+        ) -> Result<(), DbErr> {
+            let Some(existing) = $entity::Entity::find_by_id(id).one(conn).await? else {
+                return Ok(());
+            };
+
+            let mut model: $entity::ActiveModel = existing.into();
+            model.nas_id = Set(nas_id);
+            model.sync_time = Set(sync_time);
+            model.sync_handle = Set($handle);
+            model.sync_result = Set(result::SUCCESS);
+            model.sync_message = Set(message.to_string());
+            model.update(conn).await?;
+
+            Ok(())
+        }
+    };
+    (
+        entity: $entity:ident,
+        failure: $failure:ident,
+        done: $done:ident,
+        handle: $handle:expr $(,)?
+    ) => {
+        /// 网络或未知结果失败时保留待同步状态，等待下次重试。
+        pub async fn $failure(
+            conn: &DatabaseConnection,
+            id: i64,
+            message: &str,
+        ) -> Result<(), DbErr> {
+            let Some(existing) = $entity::Entity::find_by_id(id).one(conn).await? else {
+                return Ok(());
+            };
+
+            let mut model: $entity::ActiveModel = existing.into();
+            model.sync_result = Set(result::FAILURE);
+            model.sync_message = Set(message.to_string());
+            model.update(conn).await?;
+
+            Ok(())
+        }
+
+        /// 上传成功：写回服务端编号、同步时间与结果。
+        pub async fn $done(
+            conn: &DatabaseConnection,
+            id: i64,
+            nas_id: i64,
+            sync_time: i64,
+            message: &str,
+        ) -> Result<(), DbErr> {
+            let Some(existing) = $entity::Entity::find_by_id(id).one(conn).await? else {
+                return Ok(());
+            };
+
+            let mut model: $entity::ActiveModel = existing.into();
+            model.nas_id = Set(nas_id);
+            model.sync_time = Set(sync_time);
+            model.sync_handle = Set($handle);
+            model.sync_result = Set(result::SUCCESS);
+            model.sync_message = Set(message.to_string());
+            model.update(conn).await?;
+
+            Ok(())
+        }
+    };
+}
+
 mod contacts;
 mod entities;
 mod folders;

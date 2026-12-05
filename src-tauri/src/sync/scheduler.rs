@@ -469,6 +469,10 @@ impl SyncEngine {
         let Ok(folders) = db::list_sync_folders(&self.inner.db, info.terminal_id).await else {
             return Vec::new();
         };
+        // 全部目录的待处理数量一次 GROUP BY 取回，避免逐目录两次 COUNT。
+        let counts = db::folder_pending_counts(&self.inner.db)
+            .await
+            .unwrap_or_default();
 
         let mut result = Vec::new();
         for folder in folders {
@@ -476,13 +480,14 @@ impl SyncEngine {
                 continue;
             }
 
-            let upload_count = db::folder_pending_count(&self.inner.db, folder.id, direction::UPLOAD)
-                .await
+            let upload_count = counts
+                .get(&(folder.id, direction::UPLOAD))
+                .copied()
                 .unwrap_or(0);
-            let download_count =
-                db::folder_pending_count(&self.inner.db, folder.id, direction::DOWNLOAD)
-                    .await
-                    .unwrap_or(0);
+            let download_count = counts
+                .get(&(folder.id, direction::DOWNLOAD))
+                .copied()
+                .unwrap_or(0);
             result.push(FolderStatus {
                 folder_id: folder.id.to_string(),
                 name: folder.name,

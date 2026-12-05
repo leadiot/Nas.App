@@ -1,6 +1,6 @@
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder,
-    Set,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
+    QueryFilter, QueryOrder, Set, TransactionTrait,
 };
 use std::collections::{HashMap as Map, HashSet};
 
@@ -12,7 +12,7 @@ use super::{next_id, now_millis};
 // =================== Otp ===================
 
 /// 密钥存储算法，见 NasAppOtpDao.SECRET_ALG_PLAIN：当前仅支持明文。
-pub const SECRET_ALG_PLAIN: i32 = 1;
+const SECRET_ALG_PLAIN: i32 = 1;
 /// 算法取值范围，见 NasAppOtpDao.ALGORITHM_*：1 SHA1 / 2 SHA256 / 3 SHA512。
 const MIN_ALGORITHM: i32 = 1;
 const MAX_ALGORITHM: i32 = 3;
@@ -176,16 +176,16 @@ pub async fn list_otp(conn: &DatabaseConnection) -> Result<Vec<nas_app_otp::Mode
         .await
 }
 
-pub async fn get_otp(
-    conn: &DatabaseConnection,
+pub async fn get_otp<C: ConnectionTrait>(
+    conn: &C,
     id: i64,
 ) -> Result<Option<nas_app_otp::Model>, DbErr> {
     nas_app_otp::Entity::find_by_id(id).one(conn).await
 }
 
 /// 按密钥查询未删除的令牌，用于新增去重。
-pub async fn get_otp_by_secret(
-    conn: &DatabaseConnection,
+async fn get_otp_by_secret<C: ConnectionTrait>(
+    conn: &C,
     secret: &str,
 ) -> Result<Option<nas_app_otp::Model>, DbErr> {
     nas_app_otp::Entity::find()
@@ -199,6 +199,18 @@ pub async fn get_otp_by_secret(
 /// 新增或更新令牌；更新后重置为待同步状态，新增时按密钥去重。
 pub async fn save_otp(
     conn: &DatabaseConnection,
+    input: OtpInput,
+) -> Result<nas_app_otp::Model, DbErr> {
+    // 新增路径的「查重 + 插入」放在同一事务，避免并发保存写入重复密钥。
+    let tx = conn.begin().await?;
+    let saved = save_otp_inner(&tx, input).await?;
+    tx.commit().await?;
+
+    Ok(saved)
+}
+
+async fn save_otp_inner<C: ConnectionTrait>(
+    conn: &C,
     input: OtpInput,
 ) -> Result<nas_app_otp::Model, DbErr> {
     let time = now_millis();
@@ -277,9 +289,11 @@ pub async fn delete_otp(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, D
 
 /// 批量导入按密钥去重 upsert，返回实际处理数量。
 pub async fn import_otp(conn: &DatabaseConnection, inputs: &[OtpInput]) -> Result<u32, DbErr> {
+    // 整批导入同事务：中途失败不会留下半套数据。
+    let tx = conn.begin().await?;
     let existing = nas_app_otp::Entity::find()
         .filter(nas_app_otp::Column::RowStatus.ne(row_status::DELETED))
-        .all(conn)
+        .all(&tx)
         .await?;
     let mut existing_by_secret: Map<String, nas_app_otp::Model> = Map::new();
     let mut nas_ids = HashSet::new();
@@ -311,7 +325,7 @@ pub async fn import_otp(conn: &DatabaseConnection, inputs: &[OtpInput]) -> Resul
         let mut item_input = input.clone();
         item_input.id = existing_id;
         item_input.secret = secret.clone();
-        let saved = save_otp(conn, item_input).await?;
+        let saved = save_otp_inner(&tx, item_input).await?;
 
         // 旧缓存只在新插入且 nasId 尚未绑定其他本地记录时恢复同步基线。
         let saved = if existing_id.is_none() && cache_nas_id > 0 {
@@ -321,7 +335,7 @@ pub async fn import_otp(conn: &DatabaseConnection, inputs: &[OtpInput]) -> Resul
             model.sync_handle = Set(note_handle::DONE);
             model.sync_result = Set(result::SUCCESS);
             model.sync_message = Set(String::new());
-            model.update(conn).await?
+            model.update(&tx).await?
         } else {
             saved
         };
@@ -331,6 +345,7 @@ pub async fn import_otp(conn: &DatabaseConnection, inputs: &[OtpInput]) -> Resul
         existing_by_secret.insert(secret, saved);
         affected += 1;
     }
+    tx.commit().await?;
 
     Ok(affected)
 }
@@ -345,61 +360,13 @@ pub async fn list_otp_todo(conn: &DatabaseConnection) -> Result<Vec<nas_app_otp:
         .await
 }
 
-/// 网络或未知结果失败时保留 TODO，等待下次重试。
-pub async fn mark_otp_sync_failure(
-    conn: &DatabaseConnection,
-    id: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_otp::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_otp::ActiveModel = existing.into();
-    model.sync_result = Set(result::FAILURE);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-    Ok(())
-}
-
-/// NOT_FOUND 不再重试，与原生端一样结束待同步状态。
-pub async fn mark_otp_sync_terminal_failure(
-    conn: &DatabaseConnection,
-    id: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_otp::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_otp::ActiveModel = existing.into();
-    model.sync_handle = Set(note_handle::DONE);
-    model.sync_result = Set(result::FAILURE);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-    Ok(())
-}
-
-pub async fn mark_otp_sync_done(
-    conn: &DatabaseConnection,
-    id: i64,
-    nas_id: i64,
-    sync_time: i64,
-    message: &str,
-) -> Result<(), DbErr> {
-    let Some(existing) = nas_app_otp::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(());
-    };
-
-    let mut model: nas_app_otp::ActiveModel = existing.into();
-    model.nas_id = Set(nas_id);
-    model.sync_time = Set(sync_time);
-    model.sync_handle = Set(note_handle::DONE);
-    model.sync_result = Set(result::SUCCESS);
-    model.sync_message = Set(message.to_string());
-    model.update(conn).await?;
-    Ok(())
-}
+sync_mark_fns!(
+    entity: nas_app_otp,
+    failure: mark_otp_sync_failure,
+    terminal: mark_otp_sync_terminal_failure,
+    done: mark_otp_sync_done,
+    handle: note_handle::DONE,
+);
 
 /// 落库远端令牌：普通拉取保留本地 TODO，REJECTED 通过 force 强制覆盖。
 pub async fn apply_remote_otp(

@@ -256,6 +256,7 @@ pub mod gtd_handle {
 }
 
 /// 待办任务优先级，见 ScmGtdPriorityEnum：1 最紧急，4 最不重要。
+/// 与 `ScmGtdPriorityEnum` 对齐保留完整取值，前端当前只用到部分级别，故不告警。
 #[allow(dead_code)]
 pub mod gtd_priority {
     pub const LEVEL_1: i32 = 1;
@@ -271,6 +272,7 @@ pub mod gtd_remind {
 }
 
 /// 待办通知方式，见 ScmGtdNoticeEnum。
+/// 与 `ScmGtdNoticeEnum` 对齐保留完整取值，客户端暂不支持发送通知，故不告警。
 #[allow(dead_code)]
 pub mod gtd_notice {
     pub const NONE: i32 = 0;

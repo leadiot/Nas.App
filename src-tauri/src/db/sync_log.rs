@@ -1,8 +1,8 @@
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait,
-    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set,
+    ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, DbErr,
+    EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set, Statement,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use crate::sync::model::{
     file_type, handle, is_transient_error, kind, result, retry_backoff_millis, row_status, scan,
     DEFAULT_VER, MAX_RETRY, NORMAL_ID, STALE_LOG_MILLIS, VIRTUAL_TAG,
@@ -608,6 +608,7 @@ pub async fn set_res_parent_deleted(
 
 /// 按 `nas_id` 查已删除台账，返回删除发生时刻（毫秒）。
 /// 多条已删记录按 `update_time` 取最新；不按 `row_status` 过滤以兼容历史数据。
+#[cfg(test)]
 pub async fn find_deleted_res_by_nas_id(
     conn: &DatabaseConnection,
     nas_id: i64,
@@ -748,6 +749,26 @@ pub async fn has_pending_log(
     Ok(count > 0)
 }
 
+/// 预载目录内未完成日志的 `(res_id, opt)` 键，批量入队前在内存判重。
+pub async fn pending_log_keys(
+    conn: &DatabaseConnection,
+    folder_id: i64,
+    dir: i32,
+) -> Result<HashSet<(i64, i32)>, DbErr> {
+    let rows = nas_log_file::Entity::find()
+        .select_only()
+        .column(nas_log_file::Column::ResId)
+        .column(nas_log_file::Column::Opt)
+        .filter(nas_log_file::Column::FolderId.eq(folder_id))
+        .filter(nas_log_file::Column::Dir.eq(dir))
+        .filter(nas_log_file::Column::Handle.ne(handle::DONE))
+        .into_tuple::<(i64, i32)>()
+        .all(conn)
+        .await?;
+
+    Ok(rows.into_iter().collect())
+}
+
 /// 可领取的日志：待处理且已到重试时间，或处理中但已超时（任务被中断留下的残留）。
 ///
 /// 失败退避会把 PENDING 日志的 update_time 写成「下次可领取时间」，
@@ -810,17 +831,28 @@ pub async fn revive_failed_logs(conn: &DatabaseConnection, folder_id: i64) -> Re
     Ok(updated.rows_affected)
 }
 
-pub async fn folder_pending_count(
+/// 一次 GROUP BY 统计全部目录的待处理日志数，返回 `(folder_id, dir) -> count`。
+pub async fn folder_pending_counts(
     conn: &DatabaseConnection,
-    folder_id: i64,
-    dir: i32,
-) -> Result<u64, DbErr> {
-    nas_log_file::Entity::find()
-        .filter(nas_log_file::Column::FolderId.eq(folder_id))
-        .filter(nas_log_file::Column::Dir.eq(dir))
-        .filter(nas_log_file::Column::Handle.ne(handle::DONE))
-        .count(conn)
-        .await
+) -> Result<HashMap<(i64, i32), u64>, DbErr> {
+    let rows = conn
+        .query_all(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "SELECT folder_id, dir, COUNT(*) AS qty FROM nas_log_file \
+             WHERE handle <> ? GROUP BY folder_id, dir",
+            [handle::DONE.into()],
+        ))
+        .await?;
+
+    let mut counts = HashMap::new();
+    for row in rows {
+        let folder_id: i64 = row.try_get("", "folder_id")?;
+        let dir: i32 = row.try_get("", "dir")?;
+        let qty: i64 = row.try_get("", "qty")?;
+        counts.insert((folder_id, dir), qty as u64);
+    }
+
+    Ok(counts)
 }
 
 /// CAS 领取日志：只有仍处于可领取状态（待处理且退避到期，或处理中已超时）才置为 RUNNING。
