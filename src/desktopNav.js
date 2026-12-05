@@ -1,39 +1,45 @@
-import HomeView from "@/views/desktop/home/HomeView.vue";
-import RemoteView from "@/views/mobile/remote/RemoteView.vue";
-import DeviceDesktopView from "@/views/desktop/remote/DeviceView.vue";
-import PublicDesktopView from "@/views/desktop/remote/PublicView.vue";
-import SecretDesktopView from "@/views/desktop/remote/SecretView.vue";
-import TrashDesktopView from "@/views/desktop/remote/TrashView.vue";
-import FoldersView from "@/views/desktop/local/FoldersView.vue";
-import SyncView from "@/views/desktop/local/SyncView.vue";
-import LogsView from "@/views/desktop/local/LogsView.vue";
-import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
-import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
-import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
-import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
-import DocTextView from "@/views/desktop/doc/text/DocTextView.vue";
-import DocImageView from "@/views/desktop/doc/image/DocImageView.vue";
-import DocAudioView from "@/views/desktop/doc/audio/DocAudioView.vue";
-import DocVideoView from "@/views/desktop/doc/video/DocVideoView.vue";
-import DocOfficeView from "@/views/desktop/doc/office/DocOfficeView.vue";
-import DocArchiveView from "@/views/desktop/doc/archive/DocArchiveView.vue";
-import SettingsView from "@/views/desktop/settings/SettingsView.vue";
-import AboutView from "@/views/desktop/about/AboutView.vue";
-import AppGtdView from "@/views/desktop/app/gtd/AppGtdView.vue";
-import AppNotesView from "@/views/desktop/app/notes/AppNotesView.vue";
-import ProfilesView from "@/views/mobile/profiles/ProfilesView.vue";
-import SearchView from "@/views/desktop/search/SearchView.vue";
-import AppListView from "@/views/mobile/app/AppListView.vue";
-import AppContactsView from "@/views/desktop/app/contacts/AppContactsView.vue";
-import AppSmsView from "@/views/desktop/app/sms/AppSmsView.vue";
-import AppTotpView from "@/views/desktop/app/otp/AppTotpView.vue";
-import AppCallLogView from "@/views/mobile/app/calllog/AppCallLogView.vue";
-import AppMusicHeaderView from "@/views/mobile/app/music/AppMusicHeaderView.vue";
-import AppMusicDetailView from "@/views/mobile/app/music/AppMusicDetailView.vue";
-import AppPhotoAlbumsView from "@/views/mobile/app/photo/AppPhotoAlbumsView.vue";
-import AppPhotoImagesView from "@/views/mobile/app/photo/AppPhotoImagesView.vue";
-import App2048View from "@/views/mobile/app/game2048/App2048View.vue";
+import { defineAsyncComponent } from "vue";
 import { PAGE_KEYS } from "@/pageKeys";
+
+// 页面组件按需加载：菜单只持有 loader，首次打开某页时才拉取对应 chunk，
+// 避免启动时解析全部页面（查看器、文档库、各类 app 都不在首屏路径上）。
+const page = (loader) => defineAsyncComponent(loader);
+
+const HomeView = page(() => import("@/views/desktop/home/HomeView.vue"));
+const RemoteView = page(() => import("@/views/mobile/remote/RemoteView.vue"));
+const DeviceDesktopView = page(() => import("@/views/desktop/remote/DeviceView.vue"));
+const PublicDesktopView = page(() => import("@/views/desktop/remote/PublicView.vue"));
+const SecretDesktopView = page(() => import("@/views/desktop/remote/SecretView.vue"));
+const TrashDesktopView = page(() => import("@/views/desktop/remote/TrashView.vue"));
+const FoldersView = page(() => import("@/views/desktop/local/FoldersView.vue"));
+const SyncView = page(() => import("@/views/desktop/local/SyncView.vue"));
+const LogsView = page(() => import("@/views/desktop/local/LogsView.vue"));
+const AudioPlayerView = page(() => import("@/views/desktop/viewer/AudioPlayerView.vue"));
+const ImageViewerView = page(() => import("@/views/desktop/viewer/ImageViewerView.vue"));
+const TextViewerView = page(() => import("@/views/desktop/viewer/TextViewerView.vue"));
+const VideoPlayerView = page(() => import("@/views/desktop/viewer/VideoPlayerView.vue"));
+const DocTextView = page(() => import("@/views/desktop/doc/text/DocTextView.vue"));
+const DocImageView = page(() => import("@/views/desktop/doc/image/DocImageView.vue"));
+const DocAudioView = page(() => import("@/views/desktop/doc/audio/DocAudioView.vue"));
+const DocVideoView = page(() => import("@/views/desktop/doc/video/DocVideoView.vue"));
+const DocOfficeView = page(() => import("@/views/desktop/doc/office/DocOfficeView.vue"));
+const DocArchiveView = page(() => import("@/views/desktop/doc/archive/DocArchiveView.vue"));
+const SettingsView = page(() => import("@/views/desktop/settings/SettingsView.vue"));
+const AboutView = page(() => import("@/views/desktop/about/AboutView.vue"));
+const AppGtdView = page(() => import("@/views/desktop/app/gtd/AppGtdView.vue"));
+const AppNotesView = page(() => import("@/views/desktop/app/notes/AppNotesView.vue"));
+const ProfilesView = page(() => import("@/views/mobile/profiles/ProfilesView.vue"));
+const SearchView = page(() => import("@/views/desktop/search/SearchView.vue"));
+const AppListView = page(() => import("@/views/mobile/app/AppListView.vue"));
+const AppContactsView = page(() => import("@/views/desktop/app/contacts/AppContactsView.vue"));
+const AppSmsView = page(() => import("@/views/desktop/app/sms/AppSmsView.vue"));
+const AppTotpView = page(() => import("@/views/desktop/app/otp/AppTotpView.vue"));
+const AppCallLogView = page(() => import("@/views/mobile/app/calllog/AppCallLogView.vue"));
+const AppMusicHeaderView = page(() => import("@/views/mobile/app/music/AppMusicHeaderView.vue"));
+const AppMusicDetailView = page(() => import("@/views/mobile/app/music/AppMusicDetailView.vue"));
+const AppPhotoAlbumsView = page(() => import("@/views/mobile/app/photo/AppPhotoAlbumsView.vue"));
+const AppPhotoImagesView = page(() => import("@/views/mobile/app/photo/AppPhotoImagesView.vue"));
+const App2048View = page(() => import("@/views/mobile/app/game2048/App2048View.vue"));
 
 export const menuGroups = [
   {

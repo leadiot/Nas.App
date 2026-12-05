@@ -1,30 +1,35 @@
-import { computed, reactive } from "vue";
-import MobileBindView from "@/views/mobile/login/BindView.vue";
-import DeviceView from "@/views/mobile/remote/DeviceView.vue";
-import PublicView from "@/views/mobile/remote/PublicView.vue";
-import SecretView from "@/views/mobile/remote/SecretView.vue";
-import TrashView from "@/views/mobile/remote/TrashView.vue";
-import SyncView from "@/views/mobile/local/SyncView.vue";
-import LogsView from "@/views/mobile/local/LogsView.vue";
-import FoldersView from "@/views/mobile/local/FoldersView.vue";
-import MobileHomeView from "@/views/mobile/home/HomeView.vue";
-import AppNotesView from "@/views/mobile/app/notes/AppNotesView.vue";
-import AppGtdView from "@/views/mobile/app/gtd/AppGtdView.vue";
-import AppContactsView from "@/views/mobile/app/contacts/AppContactsView.vue";
-import AppSmsView from "@/views/mobile/app/sms/AppSmsView.vue";
-import AppTotpView from "@/views/mobile/app/otp/AppTotpView.vue";
-import ImageViewer from "@/views/mobile/viewer/ImageViewerView.vue";
-import TextViewer from "@/views/mobile/viewer/TextViewerView.vue";
-import AudioPlayer from "@/views/mobile/viewer/AudioPlayerView.vue";
-import VideoPlayer from "@/views/mobile/viewer/VideoPlayerView.vue";
-import DocText from "@/views/mobile/doc/text/DocTextView.vue";
-import DocImage from "@/views/mobile/doc/image/DocImageView.vue";
-import DocAudio from "@/views/mobile/doc/audio/DocAudioView.vue";
-import DocVideo from "@/views/mobile/doc/video/DocVideoView.vue";
-import DocOffice from "@/views/mobile/doc/office/DocOfficeView.vue";
-import DocArchive from "@/views/mobile/doc/archive/DocArchiveView.vue";
+import { computed, defineAsyncComponent, reactive } from "vue";
 import { APP_PAGE_KEYS, DOC_PAGE_KEYS, PAGE_KEYS, VIEWER_KEYS } from "@/pageKeys";
 import { findMenu } from "@/desktopNav";
+
+// 页面组件按需加载，与 desktopNav.js 一致：移动端二级页（查看器、文档库、app）
+// 首次打开时才拉取对应 chunk，首屏只解析底部四个入口页。
+const page = (loader) => defineAsyncComponent(loader);
+
+const MobileBindView = page(() => import("@/views/mobile/login/BindView.vue"));
+const DeviceView = page(() => import("@/views/mobile/remote/DeviceView.vue"));
+const PublicView = page(() => import("@/views/mobile/remote/PublicView.vue"));
+const SecretView = page(() => import("@/views/mobile/remote/SecretView.vue"));
+const TrashView = page(() => import("@/views/mobile/remote/TrashView.vue"));
+const SyncView = page(() => import("@/views/mobile/local/SyncView.vue"));
+const LogsView = page(() => import("@/views/mobile/local/LogsView.vue"));
+const FoldersView = page(() => import("@/views/mobile/local/FoldersView.vue"));
+const MobileHomeView = page(() => import("@/views/mobile/home/HomeView.vue"));
+const AppNotesView = page(() => import("@/views/mobile/app/notes/AppNotesView.vue"));
+const AppGtdView = page(() => import("@/views/mobile/app/gtd/AppGtdView.vue"));
+const AppContactsView = page(() => import("@/views/mobile/app/contacts/AppContactsView.vue"));
+const AppSmsView = page(() => import("@/views/mobile/app/sms/AppSmsView.vue"));
+const AppTotpView = page(() => import("@/views/mobile/app/otp/AppTotpView.vue"));
+const ImageViewer = page(() => import("@/views/mobile/viewer/ImageViewerView.vue"));
+const TextViewer = page(() => import("@/views/mobile/viewer/TextViewerView.vue"));
+const AudioPlayer = page(() => import("@/views/mobile/viewer/AudioPlayerView.vue"));
+const VideoPlayer = page(() => import("@/views/mobile/viewer/VideoPlayerView.vue"));
+const DocText = page(() => import("@/views/mobile/doc/text/DocTextView.vue"));
+const DocImage = page(() => import("@/views/mobile/doc/image/DocImageView.vue"));
+const DocAudio = page(() => import("@/views/mobile/doc/audio/DocAudioView.vue"));
+const DocVideo = page(() => import("@/views/mobile/doc/video/DocVideoView.vue"));
+const DocOffice = page(() => import("@/views/mobile/doc/office/DocOfficeView.vue"));
+const DocArchive = page(() => import("@/views/mobile/doc/archive/DocArchiveView.vue"));
 
 // 六类文档页与 app 包页面统一取自 pageKeys，避免多个文件各写一遍。
 const DOC_KEYS = DOC_PAGE_KEYS;

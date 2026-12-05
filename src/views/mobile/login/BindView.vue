@@ -5,7 +5,6 @@
  -->
 <script setup>
 import { onBeforeUnmount, reactive, ref } from "vue";
-import jsQR from "jsqr";
 import AppIcon from "@/components/AppIcon.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import { browserOpen, getAppInfo } from "@/api";
@@ -40,6 +39,16 @@ const scan = reactive({
 
 let videoEl = null;
 let boundScanFrame = null;
+
+// 扫码库在进入扫码页时才动态加载，避免打进首屏包
+let jsQr = null;
+
+async function ensureDecoder() {
+  if (!jsQr) {
+    const { default: jsQR } = await import("jsqr");
+    jsQr = jsQR;
+  }
+}
 
 function validate() {
   if (!agree.value) return t("bind.error.agree");
@@ -109,7 +118,7 @@ function cleanupScan() {
 }
 
 function scanFrame() {
-  if (!videoEl || videoEl.videoWidth === 0) {
+  if (!videoEl || videoEl.videoWidth === 0 || !jsQr) {
     scan.rafId = requestAnimationFrame(scanFrame);
     return;
   }
@@ -126,7 +135,7 @@ function scanFrame() {
   ctx.drawImage(videoEl, 0, 0, cw, ch);
   try {
     const { data, width, height } = ctx.getImageData(0, 0, cw, ch);
-    const result = jsQR(data, width, height);
+    const result = jsQr(data, width, height);
     if (result?.data) {
       const parsed = parseQr(result.data);
       if (parsed) {
@@ -153,6 +162,7 @@ async function openScan() {
   scan.preparing = true;
   scan.error = "";
   try {
+    await ensureDecoder();
     if (!navigator.mediaDevices?.getUserMedia) {
       scan.error = t("bind.scanUnsupported");
       scan.preparing = false;

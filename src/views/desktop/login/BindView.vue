@@ -5,7 +5,6 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
-import jsQR from "jsqr";
 import { browserOpen, getAppInfo } from "@/api";
 import { bind, session } from "@/session";
 import { t } from "@/i18n";
@@ -123,6 +122,8 @@ async function readQr(source) {
 
   const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
+  // 扫码库只在真正解码时加载，不进首屏包
+  const { default: jsQR } = await import("jsqr");
   return jsQR(data, width, height)?.data ?? "";
 }
 

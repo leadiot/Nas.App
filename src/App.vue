@@ -1,9 +1,7 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from "vue";
 import DesktopLayout from "@/layouts/DesktopLayout.vue";
 import MobileLayout from "@/layouts/MobileLayout.vue";
-import DesktopBindView from "@/views/desktop/login/BindView.vue";
-import MobileBindView from "@/views/mobile/login/BindView.vue";
 import PrivacyConsentDialog from "@/components/PrivacyConsentDialog.vue";
 import ToastHost from "@/components/ToastHost.vue";
 import { openAppDir } from "@/api";
@@ -11,6 +9,10 @@ import { isMobile } from "@/platform";
 import { preferences, loadPreferences } from "@/preferences";
 import { bootstrap, session } from "@/session";
 import { isAgreed, markAgreed, quitApp } from "@/privacy";
+
+// 绑定页只在未登录阶段出现，按需加载可把扫码库（jsqr）移出首屏包
+const DesktopBindView = defineAsyncComponent(() => import("@/views/desktop/login/BindView.vue"));
+const MobileBindView = defineAsyncComponent(() => import("@/views/mobile/login/BindView.vue"));
 
 const mobile = isMobile();
 const showPrivacy = ref(false);
