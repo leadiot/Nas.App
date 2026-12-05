@@ -1,26 +1,278 @@
-/**
- * 私密空间（移动端）：口令卡片解锁后进入原生文件列表。
- */
+<!--
+ * 私密空间（移动端）：居中口令面板（首次设置 / 解锁），验证后进入文件列表。
+ * 布局对齐 Nas.Android ResSecretActivity：图标 + 标题 + 说明 + 48dp 输入 + 全宽按钮。
+ -->
 <script setup>
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
+import AppIcon from "@/components/AppIcon.vue";
 import RemoteSpaceView from "@/views/mobile/remote/RemoteSpaceView.vue";
-import SecretLockCard from "@/views/common/SecretLockCard.vue";
+import { secretStatus, secretUnlock } from "@/api";
+import { t } from "@/i18n";
+import { errorText } from "@/utils/format";
 
 const locked = ref(true);
 const token = ref("");
 
-function onUnlocked(value) {
-  token.value = value;
-  locked.value = false;
+// 状态查询完成前不渲染表单，避免「解锁」与「设置」两种文案闪现
+const checking = ref(true);
+const needSetup = ref(false);
+const statusError = ref("");
+
+const passcode = ref("");
+const confirmText = ref("");
+const message = ref("");
+const submitting = ref(false);
+
+onMounted(loadStatus);
+
+async function loadStatus() {
+  checking.value = true;
+  statusError.value = "";
+  message.value = "";
+
+  try {
+    const status = await secretStatus();
+    needSetup.value = !status.hasPasscode;
+  } catch (e) {
+    statusError.value = errorText(e);
+  } finally {
+    checking.value = false;
+  }
 }
 
+async function unlock() {
+  if (submitting.value) {
+    return;
+  }
+
+  message.value = "";
+
+  if (!passcode.value) {
+    message.value = t("files.private.enterPasscode");
+    return;
+  }
+  if (needSetup.value) {
+    if (passcode.value.length < 4 || passcode.value.length > 32) {
+      message.value = t("files.private.lengthHint");
+      return;
+    }
+    if (passcode.value !== confirmText.value) {
+      message.value = t("files.private.mismatch");
+      return;
+    }
+  }
+
+  submitting.value = true;
+  try {
+    const auth = await secretUnlock(passcode.value, needSetup.value);
+    if (!auth.token) {
+      message.value = t("files.private.unlockFailed");
+      return;
+    }
+
+    needSetup.value = false;
+    token.value = auth.token;
+    locked.value = false;
+  } catch (e) {
+    message.value = errorText(e);
+  } finally {
+    submitting.value = false;
+  }
+}
+
+// 手动锁定 / 令牌失效：清空输入并重新确认口令状态（可能已在其它端修改）
 function lock() {
   token.value = "";
   locked.value = true;
+  passcode.value = "";
+  confirmText.value = "";
+  loadStatus();
 }
 </script>
 
 <template>
-  <SecretLockCard v-if="locked" @unlocked="onUnlocked" />
+  <div v-if="locked" class="secret-lock">
+    <div class="secret-hero">
+      <span class="secret-badge" aria-hidden="true">
+        <AppIcon name="lock" />
+      </span>
+      <h2 class="secret-title">
+        {{ !checking && needSetup ? $t("files.private.setupTitle") : $t("files.private.title") }}
+      </h2>
+      <p v-if="checking" class="secret-desc">{{ $t("files.private.checking") }}</p>
+      <p v-else-if="statusError" class="secret-desc danger">{{ statusError }}</p>
+      <p v-else class="secret-desc">
+        {{ needSetup ? $t("files.private.setupTip") : $t("files.private.enterTip") }}
+      </p>
+    </div>
+
+    <button v-if="statusError" type="button" class="secret-submit" @click="loadStatus">
+      {{ $t("common.retry") }}
+    </button>
+
+    <form v-else-if="!checking" class="secret-form" @submit.prevent="unlock">
+      <input
+        v-model="passcode"
+        class="secret-input"
+        type="password"
+        :placeholder="needSetup
+          ? $t('files.private.newPasscode')
+          : $t('files.private.enterPasscode')"
+        :aria-label="needSetup
+          ? $t('files.private.newPasscode')
+          : $t('files.private.enterPasscode')"
+        :autocomplete="needSetup ? 'new-password' : 'current-password'"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        maxlength="32"
+        @input="message = ''"
+      />
+      <input
+        v-if="needSetup"
+        v-model="confirmText"
+        class="secret-input"
+        type="password"
+        :placeholder="$t('files.private.confirmPasscode')"
+        :aria-label="$t('files.private.confirmPasscode')"
+        autocomplete="new-password"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        maxlength="32"
+        @input="message = ''"
+      />
+      <p v-if="needSetup" class="secret-hint">{{ $t("files.private.lengthHint") }}</p>
+      <p v-if="message" class="secret-error" role="alert">{{ message }}</p>
+      <button type="submit" class="secret-submit" :disabled="submitting">
+        {{
+          submitting
+            ? $t("files.private.submitting")
+            : needSetup
+              ? $t("files.private.setupUnlock")
+              : $t("files.private.unlock")
+        }}
+      </button>
+    </form>
+  </div>
+
   <RemoteSpaceView v-else space="secret" :secret="token" @unauthorized="lock" @lock="lock" />
 </template>
+
+<style scoped>
+.secret-lock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+  width: 100%;
+  max-width: 360px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 24px 20px 56px;
+}
+
+.secret-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.secret-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.secret-badge svg {
+  width: 30px;
+  height: 30px;
+}
+
+.secret-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.secret-desc {
+  max-width: 300px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  text-align: center;
+  word-break: break-word;
+}
+
+.secret-desc.danger,
+.secret-error {
+  color: var(--danger);
+}
+
+.secret-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 48px 输入 + 16px 字号：对齐原生输入高度，同时避免移动端聚焦缩放 */
+.secret-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+.secret-input::placeholder {
+  color: var(--muted);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.secret-input:focus {
+  border-color: var(--brand);
+  outline: none;
+}
+
+.secret-hint {
+  margin: -2px 2px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.secret-error {
+  margin: 0 2px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.secret-submit {
+  height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.secret-submit:active:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.secret-submit:disabled {
+  opacity: 0.5;
+}
+</style>

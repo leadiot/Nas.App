@@ -31,6 +31,10 @@ export default {
 
   "files.private.title": "Private",
   "files.private.description": "Access the protected private file area.",
+  "files.private.setupTitle": "Set private code",
+  "files.private.checking": "Verifying access code...",
+  "files.private.newPasscode": "New code",
+  "files.private.submitting": "Submitting...",
   "files.private.setupHint": "First use: set a 4-32 character access code",
   "files.private.enterPasscode": "Please enter the access code",
   "files.private.lengthHint": "The access code must be 4-32 characters",

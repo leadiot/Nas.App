@@ -8,7 +8,7 @@ import DataTable from "@/components/DataTable.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import PageShell from "@/components/PageShell.vue";
-import SecretLockCard from "@/views/common/SecretLockCard.vue";
+import SecretLockCard from "@/views/desktop/remote/SecretLockCard.vue";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { useFilePreview } from "@/composables/useFilePreview";

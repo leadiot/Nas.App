@@ -31,6 +31,10 @@ export default {
 
   "files.private.title": "私密",
   "files.private.description": "访问受保护的私密文件区域。",
+  "files.private.setupTitle": "设置私密口令",
+  "files.private.checking": "正在验证口令...",
+  "files.private.newPasscode": "新口令",
+  "files.private.submitting": "提交中...",
   "files.private.setupHint": "首次使用，请设置 4-32 位访问口令",
   "files.private.enterPasscode": "请输入口令",
   "files.private.lengthHint": "口令长度为 4-32 位",

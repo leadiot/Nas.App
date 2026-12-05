@@ -1,5 +1,6 @@
 <!--
- * 私密空间口令卡片：首次设置或解锁，成功后返回访问令牌。
+ * 私密空间口令卡片（桌面端）：首次设置或解锁，成功后返回访问令牌。
+ * 移动端使用 views/mobile/remote/SecretView.vue 内的原生锁屏样式。
  -->
 <script setup>
 import { onMounted, ref } from "vue";
