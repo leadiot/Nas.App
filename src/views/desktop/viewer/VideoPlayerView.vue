@@ -7,7 +7,8 @@
 import { computed } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import AppIcon from "@/components/AppIcon.vue";
-import MediaView from "@/components/MediaView.vue";
+import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 import { previewFile } from "@/views/common/filePreview";
 import { activeTab, closeTab } from "@/tabs";
 
@@ -67,7 +68,10 @@ function handleClose() {
 </script>
 
 <template>
-  <MediaView v-if="!source" kind="video" />
+  <div v-if="!source" class="viewer-empty-page">
+    <p>{{ $t("files.preview.noFile") }}</p>
+    <button type="button" class="btn" @click="goTo(PAGE_KEYS.folders)">{{ $t("menu.folders") }}</button>
+  </div>
 
   <div v-else class="video-player">
     <div class="vp-top">

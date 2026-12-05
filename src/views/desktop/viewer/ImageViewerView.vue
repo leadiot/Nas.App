@@ -10,7 +10,8 @@
 import { computed, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import AppIcon from "@/components/AppIcon.vue";
-import MediaView from "@/components/MediaView.vue";
+import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 import { previewFile } from "@/views/common/filePreview";
 import { setWallpaper as apiSetWallpaper, setWallpaperFromPath } from "@/api";
 import { toastError, toastSuccess } from "@/composables/useToast";
@@ -302,7 +303,10 @@ defineExpose({ step, resetTransform });
 </script>
 
 <template>
-  <MediaView v-if="!hasImages" kind="image" />
+  <div v-if="!hasImages" class="viewer-empty-page">
+    <p>{{ $t("files.preview.noFile") }}</p>
+    <button type="button" class="btn" @click="goTo(PAGE_KEYS.folders)">{{ $t("menu.folders") }}</button>
+  </div>
 
   <div v-else class="image-player" :class="{ fullscreen }" tabindex="0" @keydown="onKeydown">
     <div class="ip-top">
