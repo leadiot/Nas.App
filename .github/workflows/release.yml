@@ -32,13 +32,13 @@ jobs:
             config: src-tauri/tauri.linux.release.conf.json
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 校验版本号与 tag 一致
         if: startsWith(github.ref, 'refs/tags/v')
         run: node -e "const v=require('./src-tauri/tauri.conf.json').version;const t=process.argv[1].replace(/^v/,'');if(v!==t){console.error('tauri.conf.json 是 '+v+'，tag 是 '+t+'，请先统一版本号');process.exit(1);} console.log('version '+v)" "${{ github.ref_name }}"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -106,7 +106,7 @@ jobs:
           Compress-Archive -Path "$dir/Nas.Net.exe" `
             -DestinationPath "$dir/Nas.Net_${version}_windows-x64-portable.zip" -Force
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: bundle-${{ matrix.id }}
@@ -127,20 +127,20 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 校验版本号与 tag 一致
         if: startsWith(github.ref, 'refs/tags/v')
         run: node -e "const v=require('./src-tauri/tauri.conf.json').version;const t=process.argv[1].replace(/^v/,'');if(v!==t){console.error('tauri.conf.json 是 '+v+'，tag 是 '+t+'，请先统一版本号');process.exit(1);} console.log('version '+v)" "${{ github.ref_name }}"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
       - run: npm ci
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -194,7 +194,7 @@ jobs:
           cp src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab \
             "release/android/Nas.Net_${version}_android-universal.aab"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bundle-android
           path: release/android/*
@@ -209,9 +209,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: bundle-*
           path: release/artifacts
@@ -239,7 +239,7 @@ jobs:
           } > "$RUNNER_TEMP/body.md"
           cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: |
             release/artifacts/**/*.exe

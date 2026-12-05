@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "松果（Nas.Net）",
+  "productName": "Nas.Net",
   "mainBinaryName": "Nas.Net",
   "version": "2.0.6",
   "identifier": "com.nas.app",
