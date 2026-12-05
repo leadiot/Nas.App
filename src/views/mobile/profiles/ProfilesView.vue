@@ -7,12 +7,13 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
-import { getAppInfo, getConfig, saveConfig } from "@/api";
+import { getAppInfo, getConfig } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { usePageToast } from "@/composables/useToast";
 import { openMobilePage } from "@/mobileNav";
 import { logout, session } from "@/session";
 import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
+import { updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
 import { errorText } from "@/utils/format";
 
@@ -117,12 +118,7 @@ async function choosePalette(value) {
   paletteSaving.value = true;
 
   try {
-    // 与颜色模式一致：先取回完整配置，再只覆盖 ui.palette
-    const config = await getConfig();
-    await saveConfig({
-      ...config,
-      ui: { ...(config?.ui ?? {}), palette: value },
-    });
+    await updateConfig({ ui: { palette: value } });
     paletteOpen.value = false;
   } catch (error) {
     applyPalette(previous);
@@ -152,12 +148,7 @@ async function chooseTheme(value) {
   themeSaving.value = true;
 
   try {
-    // config_set 会整体覆盖配置，先取回当前配置再只改 ui.theme
-    const config = await getConfig();
-    await saveConfig({
-      ...config,
-      ui: { ...(config?.ui ?? {}), theme: value },
-    });
+    await updateConfig({ ui: { theme: value } });
     themeOpen.value = false;
   } catch (error) {
     applyTheme(previous);
@@ -198,17 +189,12 @@ async function saveSync() {
   syncError.value = "";
 
   try {
-    // config_set 会整体覆盖配置，先取回当前配置再只改同步参数
-    const config = await getConfig();
-    await saveConfig({
-      ...config,
+    await updateConfig({
       sync: {
-        ...(config?.sync ?? {}),
         concurrency: syncForm.concurrency,
         chunk_size_mb: syncForm.chunk_size_mb,
       },
       backup: {
-        ...(config?.backup ?? {}),
         auto_clean: syncForm.auto_clean,
         retain_days: syncForm.retain_days,
       },

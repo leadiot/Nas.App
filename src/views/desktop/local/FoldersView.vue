@@ -13,12 +13,12 @@ import {
   syncFolderList,
   syncScan,
   syncStart,
-  syncStatus,
   syncStop,
   terminalStatus,
 } from "@/api";
 import { t } from "@/i18n";
 import { useColumnSettings } from "@/composables/useColumnSettings";
+import { useSyncStatus } from "@/composables/useSyncStatus";
 import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
 import { usePageToast } from "@/composables/useToast";
@@ -35,7 +35,8 @@ const { items, total, totalPages, page, canPrev, canNext, loading, error, load, 
   pageSize: PAGE.SIZE,
 });
 
-const folderStatus = ref({});
+const { refreshStatus, startStatusTimer, statusOf, isRunning, statusText } = useSyncStatus();
+
 const busy = ref(false);
 const notice = ref("");
 usePageToast({ error, notice });
@@ -44,23 +45,13 @@ const editorOpen = ref(false);
 const editorItem = ref(null);
 const terminalCodes = ref("");
 
-const WATCH_TEXT = {
-  [WATCH.IDLE]: "sync.tasks.state.pending",
-  [WATCH.RUNNING]: "sync.tasks.state.running",
-  [WATCH.PAUSED]: "sync.tasks.state.paused",
-  [WATCH.STOPPED]: "sync.tasks.state.stopped",
-};
-
 const ACTIONS = {
   start: { run: syncStart, messageKey: "sync.tasks.notice.started" },
   stop: { run: syncStop, messageKey: "sync.tasks.notice.stopped" },
   scan: { run: syncScan, messageKey: "sync.tasks.notice.scan" },
 };
 
-const editorStatus = computed(() => {
-  const id = editorItem.value?.id;
-  return id == null ? null : (folderStatus.value[String(id)] ?? null);
-});
+const editorStatus = computed(() => (editorItem.value ? statusOf(editorItem.value.id) : null));
 
 const FOLDER_COLUMNS = [
   { key: "name", label: "common.name", width: 180, value: (row) => row.name },
@@ -108,22 +99,6 @@ async function refresh() {
   await load();
 }
 
-async function refreshStatus() {
-  const status = await syncStatus(1, 0);
-  const map = {};
-  for (const item of status?.items ?? []) map[String(item.folderId)] = item;
-  folderStatus.value = map;
-}
-
-let statusTimer = null;
-function startStatusTimer() {
-  if (statusTimer) return;
-  statusTimer = setInterval(() => { refreshStatus().catch(() => {}); }, 5000);
-}
-function stopStatusTimer() {
-  if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
-}
-
 function openCreate() {
   notice.value = "";
   editorItem.value = null;
@@ -143,21 +118,12 @@ async function onEditorSaved() {
 }
 
 function task(row) {
-  return folderStatus.value[String(row.id)] ?? {};
+  return statusOf(row.id) ?? {};
 }
 
 function pendingText(row) {
   const info = task(row);
   return `${info.pendingUpload ?? 0}/${info.pendingDownload ?? 0}`;
-}
-
-function statusText(row) {
-  const key = WATCH_TEXT[task(row).watch];
-  return key ? t(key) : t("sync.tasks.state.pending");
-}
-
-function isRunning(row) {
-  return task(row).watch === WATCH.RUNNING;
 }
 
 async function run(row, kind) {
@@ -222,7 +188,6 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
-  stopStatusTimer();
   document.removeEventListener("click", closeMenusOnOutsideClick);
 });
 </script>

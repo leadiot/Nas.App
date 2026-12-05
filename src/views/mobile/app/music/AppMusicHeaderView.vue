@@ -2,7 +2,7 @@
 <script setup>
 import { onActivated, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
-import SwipeRow from "../SwipeRow.vue";
+import SwipeRow from "@/components/SwipeRow.vue";
 import { appRequest } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";

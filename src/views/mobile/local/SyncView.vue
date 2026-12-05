@@ -9,6 +9,8 @@
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import SwipeRow from "@/components/SwipeRow.vue";
+import { closeOpenSwipe } from "@/components/swipeState";
 import { useLocalBrowser } from "@/composables/useLocalBrowser";
 import { showToast, usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -23,7 +25,7 @@ import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 import { recordAccess } from "@/views/common/openFile";
 
 // 仅文件项可左滑，露出一个「详情」按钮（对齐 ResLocalFileAdapter：目录项不参与滑动）
-const SWIPE_WIDTH = 88;
+const SWIPE_ACTIONS = computed(() => [{ key: "detail", label: t("files.remote.detail") }]);
 
 const root = ref(null);
 const stack = ref([]); // [{ path, name }]，首项为该同步目录的根
@@ -48,80 +50,10 @@ usePageToast({ error });
 const active = ref(false); // 控制顶栏 Teleport 的刷新按钮
 const detail = ref(null); // 左滑「详情」弹窗的条目
 
-const openRowId = ref(null);
-const swipe = ref({ id: null, startX: 0, startY: 0, base: 0, dx: 0, active: false });
-let swipedAt = 0;
-
 const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
 const crumbs = computed(() => stack.value);
 const currentPath = computed(() => current.value.path || stack.value.at(-1)?.path || "");
 const countText = computed(() => t("files.itemCount", { count: current.value.entries.length }));
-
-function rowOffset(entry) {
-  if (swipe.value.active && swipe.value.id === entry.path) {
-    return swipe.value.dx;
-  }
-  return openRowId.value === entry.path ? -SWIPE_WIDTH : 0;
-}
-
-function resetSwipe() {
-  swipe.value = { id: null, startX: 0, startY: 0, base: 0, dx: 0, active: false };
-}
-
-function onTouchStart(event, entry) {
-  const touch = event.touches[0];
-  // 目录项不支持滑动操作，保持点击进入下级（对齐原生适配器）
-  if (!touch || entry.isDir) {
-    return;
-  }
-
-  if (openRowId.value && openRowId.value !== entry.path) {
-    openRowId.value = null;
-  }
-
-  const base = openRowId.value === entry.path ? -SWIPE_WIDTH : 0;
-  swipe.value = {
-    id: entry.path,
-    startX: touch.clientX,
-    startY: touch.clientY,
-    base,
-    dx: base,
-    active: false,
-  };
-}
-
-function onTouchMove(event, entry) {
-  const state = swipe.value;
-  const touch = event.touches[0];
-  if (!touch || state.id !== entry.path) {
-    return;
-  }
-
-  const deltaX = touch.clientX - state.startX;
-  const deltaY = touch.clientY - state.startY;
-  if (!state.active) {
-    // 横向位移明显大于纵向才认定为左滑，避免抢走列表滚动
-    if (Math.abs(deltaX) < 8 || Math.abs(deltaX) <= Math.abs(deltaY)) {
-      return;
-    }
-    state.active = true;
-  }
-
-  event.preventDefault();
-  state.dx = Math.max(-SWIPE_WIDTH, Math.min(0, state.base + deltaX));
-}
-
-function onTouchEnd(event, entry) {
-  const state = swipe.value;
-  if (!state.active || state.id !== entry.path) {
-    resetSwipe();
-    return;
-  }
-
-  openRowId.value = state.dx < -SWIPE_WIDTH / 2 ? entry.path : null;
-  swipedAt = Date.now();
-  resetSwipe();
-}
 
 function entryDesc(entry) {
   if (entry.isDir) {
@@ -147,8 +79,7 @@ function scrollToTop() {
 
 function enter(entry) {
   stack.value = [...stack.value, { path: entry.path, name: entry.name }];
-  openRowId.value = null;
-  resetSwipe();
+  closeOpenSwipe();
   scrollToTop();
   loadDir(entry.path);
 }
@@ -160,8 +91,7 @@ function goToCrumb(index) {
 
   stack.value = stack.value.slice(0, index + 1);
   const target = stack.value.at(-1);
-  openRowId.value = null;
-  resetSwipe();
+  closeOpenSwipe();
   scrollToTop();
   loadDir(target.path);
 }
@@ -208,16 +138,6 @@ function openPreview(entry) {
 }
 
 function onRowClick(entry) {
-  // 滑动手势结束时浏览器仍会补一次 click，忽略掉
-  if (Date.now() - swipedAt < 400) {
-    return;
-  }
-
-  if (openRowId.value === entry.path) {
-    openRowId.value = null;
-    return;
-  }
-
   if (entry.isDir) {
     enter(entry);
     return;
@@ -237,7 +157,7 @@ function onRowKeydown(event, entry) {
 }
 
 function showDetail(entry) {
-  openRowId.value = null;
+  closeOpenSwipe();
   detail.value = entry;
 }
 
@@ -261,8 +181,7 @@ function applyFolder() {
 
   appliedToken = activeFolder.token;
   detail.value = null;
-  openRowId.value = null;
-  resetSwipe();
+  closeOpenSwipe();
 
   const path = activeFolder.localPath;
   // 相册数据源没有可浏览的本地目录，文件列表保持为空而不是报路径错误。
@@ -296,6 +215,7 @@ onActivated(() => {
 
 onDeactivated(() => {
   active.value = false;
+  closeOpenSwipe();
 });
 
 onBeforeUnmount(() => {
@@ -345,48 +265,31 @@ onBeforeUnmount(() => {
     </div>
     <ul v-else class="ms-list">
       <li v-for="entry in current.entries" :key="entry.path" class="ms-row">
-        <div
-          v-if="!entry.isDir"
-          class="ms-swipe"
-          :class="{ dragging: swipe.active && swipe.id === entry.path }"
-          :style="{ transform: `translateX(${SWIPE_WIDTH + rowOffset(entry)}px)` }"
-          :aria-hidden="rowOffset(entry) === 0"
-        >
-          <button
-            type="button"
-            class="ms-swipe-btn"
-            :tabindex="rowOffset(entry) === 0 ? -1 : 0"
-            @click.stop="showDetail(entry)"
-          >
-            {{ $t("files.remote.detail") }}
-          </button>
-        </div>
-
-        <div
-          class="ms-foreground"
-          role="button"
-          tabindex="0"
-          :aria-label="rowAriaLabel(entry)"
-          :class="{ dragging: swipe.active && swipe.id === entry.path }"
-          :style="{ transform: `translateX(${rowOffset(entry)}px)` }"
-          @touchstart.passive="onTouchStart($event, entry)"
-          @touchmove="onTouchMove($event, entry)"
-          @touchend="onTouchEnd($event, entry)"
-          @touchcancel="onTouchEnd($event, entry)"
+        <SwipeRow
+          :actions="entry.isDir ? [] : SWIPE_ACTIONS"
+          :width="88"
+          @action="showDetail(entry)"
           @click="onRowClick(entry)"
-          @keydown="onRowKeydown($event, entry)"
         >
-          <span class="ms-icon" :class="{ file: !entry.isDir }" aria-hidden="true">
-            <AppIcon :name="fileIconName(entry)" />
-          </span>
+          <div
+            class="ms-foreground"
+            role="button"
+            tabindex="0"
+            :aria-label="rowAriaLabel(entry)"
+            @keydown="onRowKeydown($event, entry)"
+          >
+            <span class="ms-icon" :class="{ file: !entry.isDir }" aria-hidden="true">
+              <AppIcon :name="fileIconName(entry)" />
+            </span>
 
-          <div class="ms-texts">
-            <span class="ms-name" :title="entry.name">{{ entry.name }}</span>
-            <span class="ms-desc" :title="entryDesc(entry)">{{ entryDesc(entry) }}</span>
+            <div class="ms-texts">
+              <span class="ms-name" :title="entry.name">{{ entry.name }}</span>
+              <span class="ms-desc" :title="entryDesc(entry)">{{ entryDesc(entry) }}</span>
+            </div>
+
+            <AppIcon class="ms-chevron" name="chevron-right" />
           </div>
-
-          <AppIcon class="ms-chevron" name="chevron-right" />
-        </div>
+        </SwipeRow>
       </li>
     </ul>
 
@@ -563,47 +466,13 @@ onBeforeUnmount(() => {
   background: var(--row-bg);
 }
 
-.ms-swipe {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  /* 关闭时整体移出可视区，避免 transform 合成层取整导致底部漏出 1px 按钮色 */
-  transition: transform 0.15s ease;
-  will-change: transform;
-}
-
-.ms-swipe.dragging {
-  transition: none;
-}
-
-.ms-swipe-btn {
-  width: 88px;
-  border: 0;
-  background: var(--brand);
-  color: #ffffff;
-  font-size: 13px;
-}
-
 .ms-foreground {
-  position: relative;
-  z-index: 1;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
   background: var(--row-bg);
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
-  will-change: transform;
-  transition: transform 0.15s ease;
-}
-
-.ms-foreground.dragging {
-  transition: none;
 }
 
 .ms-foreground:active {

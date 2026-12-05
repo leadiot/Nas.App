@@ -4,7 +4,7 @@
  * 数据加载/状态轮询逻辑抽自原 desktop/FoldersView.vue 的 mobile 分支；桌面端保留表格版本。
  -->
 <script setup>
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
+import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import FoldersList from "@/views/mobile/local/FoldersList.vue";
 import SyncFolderEditor from "@/views/common/SyncFolderEditor.vue";
 import {
@@ -14,13 +14,13 @@ import {
   syncFolderSave,
   syncFolderSetEnabled,
   syncStart,
-  syncStatus,
   syncStop,
   terminalStatus,
 } from "@/api";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
+import { useSyncStatus } from "@/composables/useSyncStatus";
 import { usePageToast, showToast } from "@/composables/useToast";
 import { BOOLEAN, CONFLICT, DELETE_STRATEGY, FREQUENCY, REMOTE_NODE, SYNC_MODE, WATCH } from "@/enums";
 import { errorText } from "@/utils/format";
@@ -28,9 +28,10 @@ import { openFolderFiles } from "@/views/common/folderFiles";
 import { filterLogsByFolder } from "@/views/common/logFilter";
 import { ensureStoragePermission } from "@/composables/useStoragePermission";
 
+const { folderStatus, refreshStatus, startStatusTimer, stopStatusTimer, statusOf } = useSyncStatus();
+
 const rows = ref([]);
 const loading = ref(false);
-const folderStatus = ref({});
 const active = ref(false);
 
 const busy = ref(false);
@@ -44,10 +45,7 @@ const editorItem = ref(null);
 const deleting = ref(null);
 const terminalCodes = ref("");
 
-const editorStatus = computed(() => {
-  const id = editorItem.value?.id;
-  return id == null ? null : (folderStatus.value[String(id)] ?? null);
-});
+const editorStatus = computed(() => (editorItem.value ? statusOf(editorItem.value.id) : null));
 
 async function refresh() {
   loading.value = true;
@@ -60,31 +58,6 @@ async function refresh() {
     error.value = errorText(e);
   } finally {
     loading.value = false;
-  }
-}
-
-async function refreshStatus() {
-  const status = await syncStatus(1, 0);
-  const map = {};
-  for (const item of status?.items ?? []) {
-    map[String(item.folderId)] = item;
-  }
-  folderStatus.value = map;
-}
-
-let statusTimer = null;
-
-function startStatusTimer() {
-  if (statusTimer) return;
-  statusTimer = setInterval(() => {
-    refreshStatus().catch(() => {});
-  }, 5000);
-}
-
-function stopStatusTimer() {
-  if (statusTimer) {
-    clearInterval(statusTimer);
-    statusTimer = null;
   }
 }
 
@@ -266,10 +239,6 @@ onActivated(() => {
 
 onDeactivated(() => {
   active.value = false;
-  stopStatusTimer();
-});
-
-onBeforeUnmount(() => {
   stopStatusTimer();
 });
 </script>

@@ -5,7 +5,10 @@
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import SwipeRow from "@/components/SwipeRow.vue";
+import { closeOpenSwipe } from "@/components/swipeState";
 import { remoteDownloadUrl, remoteMediaUrl } from "@/api";
+import { t } from "@/i18n";
 import { goTo as goPage } from "@/navigate";
 import { setMobileTitle } from "@/mobileNav";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
@@ -88,80 +91,24 @@ onActivated(() => {
 
 onDeactivated(() => {
   active.value = false;
-  openRowId.value = null;
-  resetSwipe();
+  closeOpenSwipe();
 });
 
-// 左滑露出的菜单宽度：三个 80px 操作块
-const SWIPE_WIDTH = 240;
+// 「详情 / 重命名 / 删除」三项操作，总宽 240px
+const SWIPE_ACTIONS = computed(() => [
+  { key: "detail", label: t("files.remote.detail"), variant: "muted" },
+  { key: "rename", label: t("common.rename") },
+  { key: "delete", label: t("common.delete") },
+]);
 
-const openRowId = ref(null);
-const swipe = ref({ id: null, startX: 0, startY: 0, base: 0, dx: 0, active: false });
-let swipedAt = 0;
-
-function rowOffset(row) {
-  if (swipe.value.active && swipe.value.id === row.id) {
-    return swipe.value.dx;
+function onSwipeAction(row, key) {
+  if (key === "detail") {
+    openDetail(row);
+  } else if (key === "rename") {
+    openRenameFor(row);
+  } else if (key === "delete") {
+    openDeleteFor(row);
   }
-  return openRowId.value === row.id ? -SWIPE_WIDTH : 0;
-}
-
-function resetSwipe() {
-  swipe.value = { id: null, startX: 0, startY: 0, base: 0, dx: 0, active: false };
-}
-
-function onTouchStart(event, row) {
-  const touch = event.touches[0];
-  if (!touch) {
-    return;
-  }
-
-  if (openRowId.value && openRowId.value !== row.id) {
-    openRowId.value = null;
-  }
-
-  const base = openRowId.value === row.id ? -SWIPE_WIDTH : 0;
-  swipe.value = {
-    id: row.id,
-    startX: touch.clientX,
-    startY: touch.clientY,
-    base,
-    dx: base,
-    active: false,
-  };
-}
-
-function onTouchMove(event, row) {
-  const current = swipe.value;
-  const touch = event.touches[0];
-  if (!touch || current.id !== row.id) {
-    return;
-  }
-
-  const deltaX = touch.clientX - current.startX;
-  const deltaY = touch.clientY - current.startY;
-  if (!current.active) {
-    // 横向位移明显大于纵向才认定为左滑，避免抢走列表滚动
-    if (Math.abs(deltaX) < 8 || Math.abs(deltaX) <= Math.abs(deltaY)) {
-      return;
-    }
-    current.active = true;
-  }
-
-  event.preventDefault();
-  current.dx = Math.max(-SWIPE_WIDTH, Math.min(0, current.base + deltaX));
-}
-
-function onTouchEnd(event, row) {
-  const current = swipe.value;
-  if (!current.active || current.id !== row.id) {
-    resetSwipe();
-    return;
-  }
-
-  openRowId.value = current.dx < -SWIPE_WIDTH / 2 ? row.id : null;
-  swipedAt = Date.now();
-  resetSwipe();
 }
 
 // 详情
@@ -177,7 +124,7 @@ const infoPath = computed(() => {
 });
 
 function openDetail(row) {
-  openRowId.value = null;
+  closeOpenSwipe();
   infoRow.value = row;
 }
 
@@ -188,42 +135,42 @@ function selectRow(row) {
 }
 
 function openRenameFor(row) {
-  openRowId.value = null;
+  closeOpenSwipe();
   selectRow(row);
   openRename();
 }
 
 function openDeleteFor(row) {
-  openRowId.value = null;
+  closeOpenSwipe();
   selectRow(row);
   openDelete();
 }
 
 function onCreate() {
-  openRowId.value = null;
+  closeOpenSwipe();
   openCreate();
 }
 
 function onGoUp() {
-  openRowId.value = null;
+  closeOpenSwipe();
   goUp();
   scrollToTop();
 }
 
 function onCrumb(index) {
-  openRowId.value = null;
+  closeOpenSwipe();
   goTo(index);
   scrollToTop();
 }
 
 function submitSearch() {
-  openRowId.value = null;
+  closeOpenSwipe();
   applySearch();
   scrollToTop();
 }
 
 function resetSearch() {
-  openRowId.value = null;
+  closeOpenSwipe();
   clearSearch();
   scrollToTop();
 }
@@ -299,16 +246,6 @@ async function openPreview(row) {
 }
 
 function onRowClick(row) {
-  // 滑动手势结束时浏览器仍会补一次 click，忽略掉
-  if (Date.now() - swipedAt < 400) {
-    return;
-  }
-
-  if (openRowId.value === row.id) {
-    openRowId.value = null;
-    return;
-  }
-
   if (row.type === FILE_TYPE.DIR) {
     enter(row);
     scrollToTop();
@@ -375,59 +312,20 @@ function onRowClick(row) {
     </p>
     <ul v-else class="mr-list">
       <li v-for="row in items" :key="row.id" class="mr-row">
-        <div
-          class="mr-swipe"
-          :class="{ dragging: swipe.active && swipe.id === row.id }"
-          :style="{ transform: `translateX(${SWIPE_WIDTH + rowOffset(row)}px)` }"
-          :aria-hidden="rowOffset(row) === 0"
-        >
-          <button
-            type="button"
-            class="mr-swipe-btn mr-detail"
-            :tabindex="rowOffset(row) === 0 ? -1 : 0"
-            @click.stop="openDetail(row)"
-          >
-            {{ $t("files.remote.detail") }}
-          </button>
-          <button
-            type="button"
-            class="mr-swipe-btn mr-rename"
-            :tabindex="rowOffset(row) === 0 ? -1 : 0"
-            @click.stop="openRenameFor(row)"
-          >
-            {{ $t("common.rename") }}
-          </button>
-          <button
-            type="button"
-            class="mr-swipe-btn mr-delete"
-            :tabindex="rowOffset(row) === 0 ? -1 : 0"
-            @click.stop="openDeleteFor(row)"
-          >
-            {{ $t("common.delete") }}
-          </button>
-        </div>
+        <SwipeRow :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)" @click="onRowClick(row)">
+          <div class="mr-foreground">
+            <span class="mr-icon" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'" aria-hidden="true">
+              <AppIcon :name="fileIconName(row)" />
+            </span>
 
-        <div
-          class="mr-foreground"
-          :class="{ dragging: swipe.active && swipe.id === row.id }"
-          :style="{ transform: `translateX(${rowOffset(row)}px)` }"
-          @touchstart.passive="onTouchStart($event, row)"
-          @touchmove="onTouchMove($event, row)"
-          @touchend="onTouchEnd($event, row)"
-          @touchcancel="onTouchEnd($event, row)"
-          @click="onRowClick(row)"
-        >
-          <span class="mr-icon" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'" aria-hidden="true">
-            <AppIcon :name="fileIconName(row)" />
-          </span>
+            <div class="mr-texts">
+              <span class="mr-name" :title="row.name">{{ row.name }}</span>
+              <span class="mr-time">{{ formatTime(row) }}</span>
+            </div>
 
-          <div class="mr-texts">
-            <span class="mr-name" :title="row.name">{{ row.name }}</span>
-            <span class="mr-time">{{ formatTime(row) }}</span>
+            <AppIcon class="mr-chevron" name="chevron-right" />
           </div>
-
-          <AppIcon class="mr-chevron" name="chevron-right" />
-        </div>
+        </SwipeRow>
       </li>
     </ul>
 
@@ -594,58 +492,13 @@ function onRowClick(row) {
   contain-intrinsic-size: auto 64px;
 }
 
-.mr-swipe {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  /* 关闭时整体移出可视区，避免 transform 合成层取整导致底部漏出 1px 按钮色 */
-  transition: transform 0.15s ease;
-  will-change: transform;
-}
-
-.mr-swipe.dragging {
-  transition: none;
-}
-
-.mr-swipe-btn {
-  width: 80px;
-  border: 0;
-  color: #ffffff;
-  font-size: 14px;
-}
-
-.mr-detail {
-  background: #525252;
-}
-
-.mr-rename {
-  background: var(--brand);
-}
-
-.mr-delete {
-  background: var(--danger);
-}
-
 .mr-foreground {
-  position: relative;
-  z-index: 1;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
   background: var(--row-bg);
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
-  will-change: transform;
-  transition: transform 0.15s ease;
-}
-
-.mr-foreground.dragging {
-  transition: none;
 }
 
 .mr-foreground:active {

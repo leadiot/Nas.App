@@ -5,9 +5,12 @@
 <script setup>
 import { computed, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import SwipeRow from "@/components/SwipeRow.vue";
+import { closeOpenSwipe } from "@/components/swipeState";
 import { syncCommonFolderCandidates } from "@/api";
 import { t } from "@/i18n";
 import { ensureStoragePermission } from "@/composables/useStoragePermission";
+import { watchStatusText } from "@/composables/useSyncStatus";
 import { WATCH } from "@/enums";
 import { errorText } from "@/utils/format";
 
@@ -20,23 +23,26 @@ defineProps({
 
 const emit = defineEmits(["create", "view", "edit", "logs", "toggle", "add-common", "restore"]);
 
-const WATCH_TEXT = {
-  [WATCH.IDLE]: "sync.tasks.state.pending",
-  [WATCH.RUNNING]: "sync.tasks.state.running",
-  [WATCH.PAUSED]: "sync.tasks.state.paused",
-  [WATCH.STOPPED]: "sync.tasks.state.stopped",
-};
-
-// 左滑露出的菜单宽度，与原生 CfgFolderSwipeCallback 的 160dp 对齐
-const SWIPE_WIDTH = 160;
+// 「详情 / 编辑」两项操作，总宽 160px，与原生 CfgFolderSwipeCallback 对齐
+const SWIPE_ACTIONS = computed(() => [
+  { key: "detail", label: t("sync.folders.detail"), variant: "muted" },
+  { key: "edit", label: t("common.edit") },
+]);
 
 const openRowId = ref(null);
-const swipe = ref({ id: null, startX: 0, startY: 0, base: 0, dx: 0, active: false });
-let swipedAt = 0;
+// 「更多」按钮通过组件实例展开对应行，与左滑手势等价
+const rowRefs = new Map();
 
-function statusText(status) {
-  const key = WATCH_TEXT[status?.watch];
-  return key ? t(key) : t("sync.tasks.state.pending");
+function setRowRef(id, el) {
+  if (el) {
+    rowRefs.set(id, el);
+  } else {
+    rowRefs.delete(id);
+  }
+}
+
+function toggleSwipe(row) {
+  rowRefs.get(row.id)?.toggle();
 }
 
 // 移动端行宽有限，时间只保留必要精度，避免「最近同步 2026/11/27 2…」这种截断。
@@ -80,7 +86,7 @@ function rowState(row) {
   if (status.error) {
     return status.error;
   }
-  return statusText(status);
+  return watchStatusText(status);
 }
 
 // 次要信息另起一行，避免待上传/待下载/最近同步挤在主状态后被截断。
@@ -115,73 +121,8 @@ function rowAriaLabel(row) {
   return `${t("common.open")} ${row.name} ${t("menu.syncFiles")}`;
 }
 
-function rowOffset(row) {
-  if (swipe.value.active && swipe.value.id === row.id) {
-    return swipe.value.dx;
-  }
-  return openRowId.value === row.id ? -SWIPE_WIDTH : 0;
-}
-
-function resetSwipe() {
-  swipe.value = { id: null, startX: 0, startY: 0, base: 0, dx: 0, active: false };
-}
-
-function onTouchStart(event, row) {
-  const touch = event.touches[0];
-  if (!touch) {
-    return;
-  }
-
-  if (openRowId.value && openRowId.value !== row.id) {
-    openRowId.value = null;
-  }
-
-  const base = openRowId.value === row.id ? -SWIPE_WIDTH : 0;
-  swipe.value = {
-    id: row.id,
-    startX: touch.clientX,
-    startY: touch.clientY,
-    base,
-    dx: base,
-    active: false,
-  };
-}
-
-function onTouchMove(event, row) {
-  const current = swipe.value;
-  const touch = event.touches[0];
-  if (!touch || current.id !== row.id) {
-    return;
-  }
-
-  const deltaX = touch.clientX - current.startX;
-  const deltaY = touch.clientY - current.startY;
-  if (!current.active) {
-    // 横向位移明显大于纵向才认定为左滑，避免抢走列表滚动
-    if (Math.abs(deltaX) < 8 || Math.abs(deltaX) <= Math.abs(deltaY)) {
-      return;
-    }
-    current.active = true;
-  }
-
-  event.preventDefault();
-  current.dx = Math.max(-SWIPE_WIDTH, Math.min(0, current.base + deltaX));
-}
-
-function onTouchEnd(event, row) {
-  const current = swipe.value;
-  if (!current.active || current.id !== row.id) {
-    resetSwipe();
-    return;
-  }
-
-  openRowId.value = current.dx < -SWIPE_WIDTH / 2 ? row.id : null;
-  swipedAt = Date.now();
-  resetSwipe();
-}
-
 function onCreate() {
-  openRowId.value = null;
+  closeOpenSwipe();
   emit("create");
 }
 
@@ -245,50 +186,40 @@ function onRestore() {
 
 // 整行默认动作：打开该目录的同步文件（对齐原生列表项进入目录视图）
 function openView(row) {
-  openRowId.value = null;
+  closeOpenSwipe();
   emit("view", row);
 }
 
 function openEdit(row) {
-  openRowId.value = null;
+  closeOpenSwipe();
   emit("edit", row);
 }
 
 function openLogs(row) {
-  openRowId.value = null;
+  closeOpenSwipe();
   emit("logs", row);
 }
 
+function onSwipeAction(row, key) {
+  if (key === "detail") {
+    openLogs(row);
+  } else if (key === "edit") {
+    openEdit(row);
+  }
+}
+
 function onRowClick(row) {
-  // 滑动手势结束时浏览器仍会补一次 click，忽略掉
-  if (Date.now() - swipedAt < 400) {
-    return;
-  }
-
-  if (openRowId.value === row.id) {
-    openRowId.value = null;
-    return;
-  }
-
   openView(row);
 }
 
 function onWatchClick(row) {
-  // 左滑结束时的合成 click 不应触发播放/暂停
-  if (Date.now() - swipedAt < 400) {
-    return;
-  }
-
-  openRowId.value = null;
+  closeOpenSwipe();
   emit("toggle", row);
 }
 
 function onMoreClick(row) {
-  if (Date.now() - swipedAt < 400) {
-    return;
-  }
   // 点击右侧更多按钮与左滑等价，供不便使用手势的场景展开操作菜单
-  openRowId.value = openRowId.value === row.id ? null : row.id;
+  toggleSwipe(row);
 }
 
 function onRowKeydown(event, row) {
@@ -298,7 +229,11 @@ function onRowKeydown(event, row) {
   }
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
-    onRowClick(row);
+    if (openRowId.value === row.id) {
+      closeOpenSwipe();
+      return;
+    }
+    openView(row);
   }
 }
 </script>
@@ -394,87 +329,65 @@ function onRowKeydown(event, row) {
     </div>
     <ul v-else class="mf-list">
       <li v-for="row in rows" :key="row.id" class="mf-row">
-        <div
-          class="mf-swipe"
-          :class="{ dragging: swipe.active && swipe.id === row.id }"
-          :style="{ transform: `translateX(${SWIPE_WIDTH + rowOffset(row)}px)` }"
-          :aria-hidden="rowOffset(row) === 0"
-        >
-          <button
-            type="button"
-            class="mf-swipe-btn mf-detail"
-            :tabindex="rowOffset(row) === 0 ? -1 : 0"
-            @click.stop="openLogs(row)"
-          >
-            {{ $t("sync.folders.detail") }}
-          </button>
-          <button
-            type="button"
-            class="mf-swipe-btn mf-edit"
-            :tabindex="rowOffset(row) === 0 ? -1 : 0"
-            @click.stop="openEdit(row)"
-          >
-            {{ $t("common.edit") }}
-          </button>
-        </div>
-
-        <div
-          class="mf-foreground"
-          role="button"
-          tabindex="0"
-          :aria-label="rowAriaLabel(row)"
-          :class="{ dragging: swipe.active && swipe.id === row.id }"
-          :style="{ transform: `translateX(${rowOffset(row)}px)` }"
-          @touchstart.passive="onTouchStart($event, row)"
-          @touchmove="onTouchMove($event, row)"
-          @touchend="onTouchEnd($event, row)"
-          @touchcancel="onTouchEnd($event, row)"
+        <SwipeRow
+          :ref="(el) => setRowRef(row.id, el)"
+          :actions="SWIPE_ACTIONS"
+          @action="onSwipeAction(row, $event)"
           @click="onRowClick(row)"
-          @keydown="onRowKeydown($event, row)"
+          @open="openRowId = row.id"
+          @close="openRowId = null"
         >
-          <span class="mf-icon" aria-hidden="true">
-            <AppIcon name="folder" />
-          </span>
+          <div
+            class="mf-foreground"
+            role="button"
+            tabindex="0"
+            :aria-label="rowAriaLabel(row)"
+            @keydown="onRowKeydown($event, row)"
+          >
+            <span class="mf-icon" aria-hidden="true">
+              <AppIcon name="folder" />
+            </span>
 
-          <div class="mf-texts">
-            <span class="mf-name" :title="row.name">{{ row.name }}</span>
-            <span
-              class="mf-state"
-              :class="{
-                danger: !!row.status?.error,
-                running: row.enabled && isRunning(row) && !row.status?.error,
-              }"
-              :title="rowState(row)"
+            <div class="mf-texts">
+              <span class="mf-name" :title="row.name">{{ row.name }}</span>
+              <span
+                class="mf-state"
+                :class="{
+                  danger: !!row.status?.error,
+                  running: row.enabled && isRunning(row) && !row.status?.error,
+                }"
+                :title="rowState(row)"
+              >
+                {{ rowState(row) }}
+              </span>
+              <span v-if="rowMeta(row)" class="mf-meta" :title="rowMeta(row)">
+                {{ rowMeta(row) }}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              class="mf-watch"
+              :class="{ running: isRunning(row) }"
+              :disabled="busy"
+              :aria-label="isRunning(row) ? $t('sync.tasks.stop') : $t('sync.tasks.start')"
+              @click.stop="onWatchClick(row)"
             >
-              {{ rowState(row) }}
-            </span>
-            <span v-if="rowMeta(row)" class="mf-meta" :title="rowMeta(row)">
-              {{ rowMeta(row) }}
-            </span>
+              <AppIcon v-if="isRunning(row)" name="watch-pause" />
+              <AppIcon v-else name="watch-play" />
+            </button>
+
+            <button
+              type="button"
+              class="mf-more"
+              :aria-label="$t('sync.folders.moreActions')"
+              :aria-expanded="openRowId === row.id"
+              @click.stop="onMoreClick(row)"
+            >
+              <AppIcon name="more" />
+            </button>
           </div>
-
-          <button
-            type="button"
-            class="mf-watch"
-            :class="{ running: isRunning(row) }"
-            :disabled="busy"
-            :aria-label="isRunning(row) ? $t('sync.tasks.stop') : $t('sync.tasks.start')"
-            @click.stop="onWatchClick(row)"
-          >
-            <AppIcon v-if="isRunning(row)" name="watch-pause" />
-            <AppIcon v-else name="watch-play" />
-          </button>
-
-          <button
-            type="button"
-            class="mf-more"
-            :aria-label="$t('sync.folders.moreActions')"
-            :aria-expanded="rowOffset(row) !== 0"
-            @click.stop="onMoreClick(row)"
-          >
-            <AppIcon name="more" />
-          </button>
-        </div>
+        </SwipeRow>
       </li>
     </ul>
 
@@ -595,54 +508,13 @@ function onRowKeydown(event, row) {
   background: var(--row-bg);
 }
 
-.mf-swipe {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  /* 关闭时整体移出可视区，避免 transform 合成层取整导致底部漏出 1px 按钮色 */
-  transition: transform 0.15s ease;
-  will-change: transform;
-}
-
-.mf-swipe.dragging {
-  transition: none;
-}
-
-.mf-swipe-btn {
-  width: 80px;
-  border: 0;
-  color: #ffffff;
-  font-size: 14px;
-}
-
-.mf-detail {
-  background: #525252;
-}
-
-.mf-edit {
-  background: var(--brand);
-}
-
 .mf-foreground {
-  position: relative;
-  z-index: 1;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
   background: var(--row-bg);
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
-  will-change: transform;
-  transition: transform 0.15s ease;
-}
-
-.mf-foreground.dragging {
-  transition: none;
 }
 
 .mf-foreground:active {

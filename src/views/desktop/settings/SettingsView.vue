@@ -8,7 +8,7 @@ import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { isMobile } from "@/platform";
 import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
-import { loadPreferences } from "@/preferences";
+import { loadPreferences, updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
 import {
   checkForUpdate,
@@ -95,11 +95,7 @@ async function changeTheme(event) {
   form.ui.theme = value;
 
   try {
-    const config = await getConfig();
-    await saveConfig({
-      ...config,
-      ui: { ...(config?.ui ?? {}), theme: value },
-    });
+    await updateConfig({ ui: { theme: value } });
   } catch (e) {
     applyTheme(previous);
     form.ui.theme = previous;
@@ -116,11 +112,7 @@ async function changePalette(event) {
   form.ui.palette = value;
 
   try {
-    const config = await getConfig();
-    await saveConfig({
-      ...config,
-      ui: { ...(config?.ui ?? {}), palette: value },
-    });
+    await updateConfig({ ui: { palette: value } });
   } catch (e) {
     applyPalette(previous);
     form.ui.palette = previous;

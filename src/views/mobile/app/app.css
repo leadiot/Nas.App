@@ -500,47 +500,6 @@
   background: var(--border);
 }
 
-.ap-swipe {
-  position: relative;
-  overflow: hidden;
-  background: var(--panel);
-}
-
-.ap-swipe-actions {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-}
-
-.ap-swipe-actions button {
-  width: 80px;
-  border: 0;
-  color: #fff;
-  font-size: 14px;
-}
-
-.ap-swipe-actions button.edit {
-  background: var(--brand);
-}
-
-.ap-swipe-actions button.delete {
-  background: var(--danger);
-}
-
-.ap-swipe-front {
-  position: relative;
-  z-index: 1;
-  background: var(--panel);
-  touch-action: pan-y;
-  transition: transform 0.18s ease;
-}
-
-.ap-swipe-front.dragging {
-  transition: none;
-}
-
 .ap-tabs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
