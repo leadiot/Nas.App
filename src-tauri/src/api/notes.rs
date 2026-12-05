@@ -2,14 +2,6 @@ use super::{api_url, get_query, post_json, AppResult, PageResult};
 use crate::session::TerminalInfo;
 use serde::{Deserialize, Serialize};
 
-/// 服务端 Push 返回的同步结果，见 NasSyncResultEnum。
-pub mod note_result {
-    // pub const NONE: i32 = 0;
-    pub const ACCEPTED: i32 = 1;
-    pub const REJECTED: i32 = 2;
-    pub const NOT_FOUND: i32 = 3;
-}
-
 /// Android 端同时把扩展字段放在 os_params 中；保留顶层字段供服务端跨设备同步，
 /// 附加这份字典以兼容原生客户端的读写方式。
 #[derive(Debug, Serialize)]

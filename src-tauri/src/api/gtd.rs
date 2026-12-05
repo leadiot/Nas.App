@@ -2,14 +2,6 @@ use super::{api_url, get_query, post_json, AppResult, PageResult};
 use crate::session::TerminalInfo;
 use serde::{Deserialize, Serialize};
 
-/// 服务端 Push 返回的同步结果，见 NasSyncResultEnum。
-pub mod gtd_result {
-    pub const NONE: i32 = 0;
-    pub const ACCEPTED: i32 = 1;
-    pub const REJECTED: i32 = 2;
-    pub const NOT_FOUND: i32 = 3;
-}
-
 /// 上传待办头档使用的请求体，字段名与服务端 SyncAppGtdDto 保持一致（snake_case）。
 #[derive(Debug, Serialize)]
 pub struct GtdPushDto {

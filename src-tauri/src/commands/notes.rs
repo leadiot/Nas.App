@@ -252,7 +252,7 @@ pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncR
 
         match api::note_push(&state.http, &info, &payload).await {
             Ok(result) => {
-                if result.sync_result as i32 == api::note_result::NOT_FOUND {
+                if result.sync_result as i32 == api::sync_result::NOT_FOUND {
                     crate::db::mark_note_sync_terminal_failure(
                         &state.db,
                         note.id,
@@ -263,7 +263,7 @@ pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncR
                     continue;
                 }
 
-                if result.sync_result as i32 == api::note_result::REJECTED {
+                if result.sync_result as i32 == api::sync_result::REJECTED {
                     crate::db::apply_remote_note(&state.db, &remote_note(&result), true).await?;
                     crate::db::mark_note_sync_done(
                         &state.db,
@@ -277,7 +277,7 @@ pub async fn note_sync(state: tauri::State<'_, AppState>) -> AppResult<NoteSyncR
                     continue;
                 }
 
-                if result.sync_result as i32 == api::note_result::ACCEPTED {
+                if result.sync_result as i32 == api::sync_result::ACCEPTED {
                     crate::db::mark_note_sync_done(
                         &state.db,
                         note.id,

@@ -342,7 +342,7 @@ pub async fn contact_sync(state: tauri::State<'_, AppState>) -> AppResult<Contac
         let payload = push_contact(&contact);
         match api::contact_push(&state.http, &info, &payload).await {
             Ok(result) => {
-                if result.sync_result as i32 == api::contact_result::NOT_FOUND {
+                if result.sync_result as i32 == api::sync_result::NOT_FOUND {
                     crate::db::mark_contact_sync_terminal_failure(
                         &state.db,
                         contact.id,
@@ -353,7 +353,7 @@ pub async fn contact_sync(state: tauri::State<'_, AppState>) -> AppResult<Contac
                     continue;
                 }
 
-                if result.sync_result as i32 == api::contact_result::REJECTED {
+                if result.sync_result as i32 == api::sync_result::REJECTED {
                     crate::db::apply_remote_contact(&state.db, &remote_contact(&result), true)
                         .await?;
                     crate::db::mark_contact_sync_done(
@@ -368,7 +368,7 @@ pub async fn contact_sync(state: tauri::State<'_, AppState>) -> AppResult<Contac
                     continue;
                 }
 
-                if result.sync_result as i32 == api::contact_result::ACCEPTED {
+                if result.sync_result as i32 == api::sync_result::ACCEPTED {
                     crate::db::mark_contact_sync_done(
                         &state.db,
                         contact.id,

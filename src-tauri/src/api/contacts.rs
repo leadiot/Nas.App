@@ -3,13 +3,6 @@ use crate::session::TerminalInfo;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap as Map;
 
-/// 服务端 Push 返回的同步结果，见 NasSyncResultEnum。
-pub mod contact_result {
-    pub const ACCEPTED: i32 = 1;
-    pub const REJECTED: i32 = 2;
-    pub const NOT_FOUND: i32 = 3;
-}
-
 fn deserialize_list<'de, D>(deserializer: D) -> Result<Vec<Map<String, String>>, D::Error>
 where
     D: serde::Deserializer<'de>,

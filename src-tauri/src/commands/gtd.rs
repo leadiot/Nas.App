@@ -244,7 +244,7 @@ pub async fn gtd_task_sync(state: tauri::State<'_, AppState>) -> AppResult<GtdTa
 
         match api::gtd_push(&state.http, &info, &payload).await {
             Ok(result) => {
-                if result.sync_result as i32 == api::gtd_result::NOT_FOUND {
+                if result.sync_result as i32 == api::sync_result::NOT_FOUND {
                     crate::db::mark_gtd_sync_failure(
                         &state.db,
                         item.id,
@@ -255,7 +255,7 @@ pub async fn gtd_task_sync(state: tauri::State<'_, AppState>) -> AppResult<GtdTa
                     continue;
                 }
 
-                if result.sync_result as i32 == api::gtd_result::REJECTED {
+                if result.sync_result as i32 == api::sync_result::REJECTED {
                     crate::db::apply_remote_gtd(&state.db, &remote_gtd(&result), true).await?;
                     crate::db::mark_gtd_sync_done(
                         &state.db,

@@ -27,6 +27,14 @@ pub use transfer::*;
 pub const TOKEN_NAME: &str = "Authorization";
 /// 服务端统一响应中的成功状态码。
 pub const CODE_OK: i32 = 200;
+
+/// 服务端 Push 返回的同步结果，见 NasSyncResultEnum。
+pub mod sync_result {
+    pub const NONE: i32 = 0;
+    pub const ACCEPTED: i32 = 1;
+    pub const REJECTED: i32 = 2;
+    pub const NOT_FOUND: i32 = 3;
+}
 /// 鉴权失效的状态码，HTTP 状态与信封 code 共用同一套判断。
 const CODE_UNAUTHORIZED: i32 = 401;
 const CODE_FORBIDDEN: i32 = 403;
