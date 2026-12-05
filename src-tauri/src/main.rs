@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    nas_desktop_lib::run()
+    nas_net_lib::run()
 }

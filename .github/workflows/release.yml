@@ -97,7 +97,7 @@ jobs:
         run: |
           $version = node -p "require('./src-tauri/tauri.conf.json').version"
           # mainBinaryName 在部分 CLI 版本下不改写 cargo 产物名，两种都认
-          $bin = @("Nas.Net", "nas.net") | ForEach-Object { "src-tauri/target/release/$_.exe" } |
+          $bin = @("Nas.Net", "nas-net") | ForEach-Object { "src-tauri/target/release/$_.exe" } |
             Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $bin) { throw "未找到主程序 exe" }
           $dir = "src-tauri/target/release/bundle/portable"

@@ -2583,8 +2583,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "nas.net"
-version = "2.0.1"
+name = "nas-net"
+version = "2.0.7"
 dependencies = [
  "base64 0.22.1",
  "bytes",
