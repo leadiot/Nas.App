@@ -17,7 +17,6 @@ import { setWallpaper as apiSetWallpaper, setWallpaperFromPath } from "@/api";
 import { toastError, toastSuccess } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 import { t } from "@/i18n";
-import { isMobile } from "@/platform";
 import { activeTab, closeTab } from "@/tabs";
 
 const props = defineProps({
@@ -246,7 +245,7 @@ function onPointerUp(event) {
   }
 }
 
-function handleBack() {
+function handleClose() {
   if (props.images.length) {
     emit("close");
     return;
@@ -270,7 +269,7 @@ async function setWallpaper() {
     if (c.local) {
       await setWallpaperFromPath(c.path || "", c.name || "");
     } else {
-      const id = c.id || c.resId;
+      const id = c.resId || c.id;
       if (!id) {
         throw new Error(t("tools.media.setWallpaperFailed"));
       }
@@ -295,7 +294,7 @@ function onKeydown(event) {
     zoom(1 / 1.2);
   } else if (event.key === "Escape") {
     event.preventDefault();
-    handleBack();
+    handleClose();
   }
 }
 
@@ -310,12 +309,11 @@ defineExpose({ step, resetTransform });
 
   <div v-else class="image-player" :class="{ fullscreen }" tabindex="0" @keydown="onKeydown">
     <div class="ip-top">
-      <button type="button" class="ip-back" @click="handleBack">
-        <AppIcon name="arrow-back" />
-        <span>{{ $t("common.back") }}</span>
-      </button>
+      <span class="ip-counter">（{{ index + 1 }} / {{ list.length }}）</span>
       <span class="ip-name" :title="current?.name">{{ current?.name }}</span>
-      <span class="ip-counter">{{ index + 1 }} / {{ list.length }}</span>
+      <button type="button" class="ip-close" :aria-label="$t('common.close')" @click="handleClose">
+        <AppIcon name="close" />
+      </button>
     </div>
 
     <div class="ip-stage">
@@ -417,7 +415,6 @@ defineExpose({ step, resetTransform });
           </button>
           <span class="ip-sep"></span>
           <button
-            v-if="!isMobile"
             type="button"
             class="ip-tool"
             :title="$t('tools.media.setWallpaper')"
@@ -465,24 +462,25 @@ defineExpose({ step, resetTransform });
   background: rgba(20, 22, 28, 0.9);
 }
 
-.ip-back {
+.ip-close {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   border: none;
-  border-radius: 6px;
+  border-radius: 50%;
   background: transparent;
-  color: #fff;
-  font-size: 13px;
+  color: #e6e9ef;
   cursor: pointer;
 }
 
-.ip-back:hover {
-  background: rgba(255, 255, 255, 0.1);
+.ip-close:hover {
+  background: rgba(255, 255, 255, 0.12);
 }
 
-.ip-back :deep(svg) {
+.ip-close :deep(svg) {
   width: 18px;
   height: 18px;
 }

@@ -76,6 +76,7 @@ const {
   resolveUrl: async (row) => remoteMediaUrl(row.id),
   loadTextContent: async (row) => remoteText(row.id),
   kindOf: (row) => mediaKind(row.name),
+  isRemote: () => true,
   getSiblings: (row, kind) =>
     items.value.filter((item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind),
   onError: (message) => {

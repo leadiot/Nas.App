@@ -15,6 +15,8 @@
  * @param {(row:any)=>Promise<string>}     [options.loadTextContent] 文本内容加载；缺省远端 remoteText、
  *                                                                   本地 textRead
  * @param {(row:any)=>string}              [options.kindOf]       类型判定；缺省 normalizeKind（数字 kind + 扩展名）
+ * @param {(row:any)=>boolean}             [options.isRemote]     远端行判定；缺省 isRemoteRow（resType/resId 标记），
+ *                                                                 远端空间的行是 FileEntry 没有这两个字段，由调用方注入
  * @param {(row:any)=>void|Promise<void>}  [options.onOpened]     成功打开后的副作用（如写入访问历史）
  * @param {(message:string)=>void}         [options.onError]      错误出口（如驱动页面 toast）
  * @returns {{
@@ -67,6 +69,7 @@ export function useFilePreview(options = {}) {
     resolveUrl = defaultResolveUrl,
     loadTextContent = defaultLoadText,
     kindOf = (row) => normalizeKind(row?.kind, row?.name),
+    isRemote = isRemoteRow,
     onOpened,
     onError,
   } = options;
@@ -105,12 +108,13 @@ export function useFilePreview(options = {}) {
     }
     return viewer.value.rows.map((row) => {
       const url = mediaUrls.get(`${rowKey(row)}:image`) || "";
-      if (isRemoteRow(row)) {
-        // 透传 id/resId，供图片查看器的「设为壁纸」等需要文件编号的能力使用
+      if (isRemote(row)) {
+        // 透传 id/resId，供图片查看器的「设为壁纸」等需要文件编号的能力使用；
+        // resId 优先于 id：访问历史行的 id 是历史记录编号，不能当文件编号用。
         return {
           name: row.name,
           url,
-          id: String(row.id ?? row.resId ?? ""),
+          id: String(row.resId ?? row.id ?? ""),
           resId: String(row.resId ?? ""),
         };
       }
