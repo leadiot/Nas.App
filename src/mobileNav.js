@@ -1,6 +1,5 @@
 import { computed, defineAsyncComponent, reactive } from "vue";
 import { APP_PAGE_KEYS, DOC_PAGE_KEYS, PAGE_KEYS, VIEWER_KEYS } from "@/pageKeys";
-import { findMenu } from "@/desktopNav";
 
 // 页面组件按需加载，与 desktopNav.js 一致：移动端二级页（查看器、文档库、app）
 // 首次打开时才拉取对应 chunk，首屏只解析底部四个入口页。
@@ -15,11 +14,21 @@ const SyncView = page(() => import("@/views/mobile/local/SyncView.vue"));
 const LogsView = page(() => import("@/views/mobile/local/LogsView.vue"));
 const FoldersView = page(() => import("@/views/mobile/local/FoldersView.vue"));
 const MobileHomeView = page(() => import("@/views/mobile/home/HomeView.vue"));
+const RemoteView = page(() => import("@/views/mobile/remote/RemoteView.vue"));
+const ProfilesView = page(() => import("@/views/mobile/profiles/ProfilesView.vue"));
+const SearchView = page(() => import("@/views/mobile/search/SearchView.vue"));
 const AppNotesView = page(() => import("@/views/mobile/app/notes/AppNotesView.vue"));
 const AppGtdView = page(() => import("@/views/mobile/app/gtd/AppGtdView.vue"));
+const AppListView = page(() => import("@/views/mobile/app/AppListView.vue"));
 const AppContactsView = page(() => import("@/views/mobile/app/contacts/AppContactsView.vue"));
 const AppSmsView = page(() => import("@/views/mobile/app/sms/AppSmsView.vue"));
 const AppTotpView = page(() => import("@/views/mobile/app/otp/AppTotpView.vue"));
+const AppCallLogView = page(() => import("@/views/mobile/app/calllog/AppCallLogView.vue"));
+const AppMusicHeaderView = page(() => import("@/views/mobile/app/music/AppMusicHeaderView.vue"));
+const AppMusicDetailView = page(() => import("@/views/mobile/app/music/AppMusicDetailView.vue"));
+const AppPhotoAlbumsView = page(() => import("@/views/mobile/app/photo/AppPhotoAlbumsView.vue"));
+const AppPhotoImagesView = page(() => import("@/views/mobile/app/photo/AppPhotoImagesView.vue"));
+const App2048View = page(() => import("@/views/mobile/app/game2048/App2048View.vue"));
 const ImageViewer = page(() => import("@/views/mobile/viewer/ImageViewerView.vue"));
 const TextViewer = page(() => import("@/views/mobile/viewer/TextViewerView.vue"));
 const AudioPlayer = page(() => import("@/views/mobile/viewer/AudioPlayerView.vue"));
@@ -30,6 +39,54 @@ const DocAudio = page(() => import("@/views/mobile/doc/audio/DocAudioView.vue"))
 const DocVideo = page(() => import("@/views/mobile/doc/video/DocVideoView.vue"));
 const DocOffice = page(() => import("@/views/mobile/doc/office/DocOfficeView.vue"));
 const DocArchive = page(() => import("@/views/mobile/doc/archive/DocArchiveView.vue"));
+// 关于页两端共用桌面实现
+const AboutView = page(() => import("@/views/desktop/about/AboutView.vue"));
+
+/**
+ * 移动端页面表：桌面端页面在 desktopNav.js 单独注册，这里只放移动端会导航到的条目。
+ * 页面键与桌面共用 pageKeys.js；标题用于二级页顶栏，分区入口标题见 SECTION_DEFS。
+ */
+const MOBILE_PAGES = {
+  [PAGE_KEYS.bind]: { titleKey: "bind.title", component: MobileBindView, closable: false },
+  [PAGE_KEYS.home]: { titleKey: "menu.home", component: MobileHomeView, closable: false },
+  [PAGE_KEYS.folders]: { titleKey: "menu.folders", component: FoldersView },
+  // 桌面 menu.sync 是「同步任务」列表，移动端改为浏览目录文件，标题单独使用 syncFiles
+  [PAGE_KEYS.sync]: { titleKey: "menu.syncFiles", component: SyncView },
+  [PAGE_KEYS.logs]: { titleKey: "menu.logs", component: LogsView },
+  [PAGE_KEYS.devices]: { titleKey: "menu.devices", component: DeviceView },
+  [PAGE_KEYS.public]: { titleKey: "menu.public", component: PublicView },
+  [PAGE_KEYS.secret]: { titleKey: "menu.secret", component: SecretView },
+  [PAGE_KEYS.trash]: { titleKey: "menu.trash", component: TrashView },
+  [PAGE_KEYS.notes]: { titleKey: "app.notes.title", component: AppNotesView },
+  [PAGE_KEYS.gtd]: { titleKey: "menu.gtd", component: AppGtdView },
+  [PAGE_KEYS.contacts]: { titleKey: "quick.contacts", component: AppContactsView },
+  [PAGE_KEYS.sms]: { titleKey: "quick.sms", component: AppSmsView },
+  [PAGE_KEYS.totp]: { titleKey: "quick.totp", component: AppTotpView },
+  [PAGE_KEYS.search]: { titleKey: "search.title", component: SearchView },
+  [PAGE_KEYS.remote]: { titleKey: "mobile.nav.remote", component: RemoteView },
+  [PAGE_KEYS.mine]: { titleKey: "mine.title", component: ProfilesView },
+  [PAGE_KEYS.about]: { titleKey: "menu.about", component: AboutView },
+  // 四类查看器：移动端使用沉浸式查看器页
+  [PAGE_KEYS.imageViewer]: { titleKey: "menu.filePreview", component: ImageViewer },
+  [PAGE_KEYS.textViewer]: { titleKey: "menu.filePreview", component: TextViewer },
+  [PAGE_KEYS.audioPlayer]: { titleKey: "menu.filePreview", component: AudioPlayer },
+  [PAGE_KEYS.videoPlayer]: { titleKey: "menu.filePreview", component: VideoPlayer },
+  // 文档库六类：移动端顶栏沿用简短 doc.*，桌面端页面标题用 doc.*Title 传达集合概念
+  [PAGE_KEYS.docText]: { titleKey: "doc.text", component: DocText },
+  [PAGE_KEYS.docImage]: { titleKey: "doc.image", component: DocImage },
+  [PAGE_KEYS.docAudio]: { titleKey: "doc.audio", component: DocAudio },
+  [PAGE_KEYS.docVideo]: { titleKey: "doc.video", component: DocVideo },
+  [PAGE_KEYS.docOffice]: { titleKey: "doc.office", component: DocOffice },
+  [PAGE_KEYS.docArchive]: { titleKey: "doc.archive", component: DocArchive },
+  // 全部应用入口及原生 app 子包对应的移动端页面
+  [PAGE_KEYS.appList]: { titleKey: "app.list", component: AppListView },
+  [PAGE_KEYS.calllog]: { titleKey: "app.calllog", component: AppCallLogView },
+  [PAGE_KEYS.music]: { titleKey: "quick.music", component: AppMusicHeaderView },
+  [PAGE_KEYS.musicDetail]: { titleKey: "app.music.songs", component: AppMusicDetailView },
+  [PAGE_KEYS.photo]: { titleKey: "app.photo", component: AppPhotoAlbumsView },
+  [PAGE_KEYS.photoImages]: { titleKey: "app.photo.images", component: AppPhotoImagesView },
+  [PAGE_KEYS.game2048]: { titleKey: "app.game2048", component: App2048View },
+};
 
 // 六类文档页与 app 包页面统一取自 pageKeys，避免多个文件各写一遍。
 const DOC_KEYS = DOC_PAGE_KEYS;
@@ -46,12 +103,8 @@ const APP_KEYS = APP_PAGE_KEYS;
  * “文档”不占底部导航：六类文档页从首页快捷入口压栈进入，文件再压入对应查看器，
  * 返回依次回到分类列表与首页（对齐原生每个 DocXxxActivity 作为独立页面）。
  *
- * 分区与桌面菜单分组不同（“工具 / 系统”在移动端合并为“我的”），因此单独声明，
- * 页面键复用 desktopNav.js，组件与部分标题替换为移动端独立实现（远端空间页、
- * 同步文件、日志视图各有专属移动版；sync 在桌面是「同步任务」，在移动端
- * 是「同步文件」——浏览同步目录的本地文件）。desktopNav.js 会经菜单页间接反向引用本模块
- * （menu → 页面 → navigate → mobileNav），所以分区必须惰性构建，
- * 不能在模块顶层读取菜单。
+ * 分区与桌面菜单分组不同（“工具 / 系统”在移动端合并为“我的”），因此单独声明。
+ * 分区内所有页面都从 MOBILE_PAGES 解析，组件与标题不再依赖桌面菜单表。
  */
 const SECTION_DEFS = [
   {
@@ -93,85 +146,18 @@ const SECTION_DEFS = [
   },
 ];
 
-// 部分页面桌面与移动端实现不同：键取自 desktopNav.js，组件换成移动端页面
-const MOBILE_COMPONENTS = {
-  [PAGE_KEYS.bind]: MobileBindView,
-  [PAGE_KEYS.home]: MobileHomeView,
-  [PAGE_KEYS.folders]: FoldersView,
-  [PAGE_KEYS.notes]: AppNotesView,
-  [PAGE_KEYS.gtd]: AppGtdView,
-  [PAGE_KEYS.contacts]: AppContactsView,
-  [PAGE_KEYS.sms]: AppSmsView,
-  [PAGE_KEYS.totp]: AppTotpView,
-  [PAGE_KEYS.devices]: DeviceView,
-  [PAGE_KEYS.public]: PublicView,
-  [PAGE_KEYS.secret]: SecretView,
-  [PAGE_KEYS.trash]: TrashView,
-  [PAGE_KEYS.sync]: SyncView,
-  [PAGE_KEYS.logs]: LogsView,
-  // 四类查看器：desktopNav.js 默认注册桌面查看器，移动端覆盖为移动端沉浸式查看器
-  [PAGE_KEYS.imageViewer]: ImageViewer,
-  [PAGE_KEYS.textViewer]: TextViewer,
-  [PAGE_KEYS.audioPlayer]: AudioPlayer,
-  [PAGE_KEYS.videoPlayer]: VideoPlayer,
-  // 文档库六类：desktopNav.js 默认注册桌面端 view，移动端覆盖为移动端组件
-  [PAGE_KEYS.docText]: DocText,
-  [PAGE_KEYS.docImage]: DocImage,
-  [PAGE_KEYS.docAudio]: DocAudio,
-  [PAGE_KEYS.docVideo]: DocVideo,
-  [PAGE_KEYS.docOffice]: DocOffice,
-  [PAGE_KEYS.docArchive]: DocArchive,
-};
-
-// 桌面 menu.sync 是「同步任务」列表，移动端改为浏览目录文件，标题单独覆盖。
-// 桌面菜单仍显示原标题，二级页顶栏与无障碍标签则用移动端标题。
-const MOBILE_TITLES = {
-  [PAGE_KEYS.bind]: "bind.title",
-  [PAGE_KEYS.sync]: "menu.syncFiles",
-  [PAGE_KEYS.notes]: "app.notes.title",
-  // 文档库移动端顶栏沿用简短 doc.*，桌面端页面标题用 doc.*Title 传达集合概念
-  [PAGE_KEYS.docText]: "doc.text",
-  [PAGE_KEYS.docImage]: "doc.image",
-  [PAGE_KEYS.docAudio]: "doc.audio",
-  [PAGE_KEYS.docVideo]: "doc.video",
-  [PAGE_KEYS.docOffice]: "doc.office",
-  [PAGE_KEYS.docArchive]: "doc.archive",
-};
-
 function resolvePage(key) {
-  const item = findMenu(key);
-  if (!item) {
-    return null;
-  }
-
-  const component = MOBILE_COMPONENTS[key];
-  const titleKey = MOBILE_TITLES[key];
-  if (!component && !titleKey) {
-    return item;
-  }
-
-  return {
-    ...item,
-    ...(component ? { component } : {}),
-    ...(titleKey ? { titleKey } : {}),
-  };
+  const item = MOBILE_PAGES[key];
+  return item ? { key, ...item } : null;
 }
 
-let sections;
-
-function buildSections() {
-  if (!sections) {
-    sections = SECTION_DEFS.map((section) => ({
-      key: section.key,
-      titleKey: section.titleKey,
-      icon: section.icon,
-      items: section.pages.map(resolvePage).filter(Boolean),
-      extras: (section.extras ?? []).map(resolvePage).filter(Boolean),
-    })).filter((section) => section.items.length > 0);
-  }
-
-  return sections;
-}
+const sections = SECTION_DEFS.map((section) => ({
+  key: section.key,
+  titleKey: section.titleKey,
+  icon: section.icon,
+  items: section.pages.map(resolvePage).filter(Boolean),
+  extras: (section.extras ?? []).map(resolvePage).filter(Boolean),
+})).filter((section) => section.items.length > 0);
 
 const state = reactive({
   sectionKey: "",
@@ -185,11 +171,10 @@ const state = reactive({
 
 export const mobileNav = state;
 
-export const mobileSections = computed(buildSections);
+export const mobileSections = computed(() => sections);
 
 export const currentSection = computed(() => {
-  const list = buildSections();
-  const matched = list.find((section) => section.key === state.sectionKey);
+  const matched = sections.find((section) => section.key === state.sectionKey);
   if (matched) {
     return matched;
   }
@@ -197,9 +182,9 @@ export const currentSection = computed(() => {
   // sectionKey 与当前页面不同步时（状态被重置/重建），按 pageKey 反查所属分区，
   // 避免直接兜底到第一个分区（首页）造成"莫名回到首页"。
   return (
-    list.find((section) =>
+    sections.find((section) =>
       [...section.items, ...section.extras].some((item) => item.key === state.pageKey),
-    ) ?? list[0]
+    ) ?? sections[0]
   );
 });
 
@@ -244,7 +229,6 @@ export function setMobileTitle(text) {
 /** 跨分区打开页面；Key 不存在时返回 false，便于调用方回退。二级页会记录返回目标。 */
 export function openMobilePage(key) {
   // 查看器等二级页在多个分区都有注册时，优先使用当前分区，保证返回回到来源页
-  const sections = buildSections();
   const inCurrent = sections.find(
     (item) =>
       item.key === state.sectionKey &&

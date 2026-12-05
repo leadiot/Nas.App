@@ -32,9 +32,9 @@ src/
   api/                  按业务拆分的 Tauri invoke 封装，index.js 统一导出
   enums.js              前后端共享的枚举常量（同步方向、状态、分页参数等）
   pageKeys.js           所有页面 key 的单一来源（menu / mobileNav / 布局都从这里取）
-  desktopNav.js         桌面菜单 + 移动端专属页注册表（新增页面必须在此注册）
-  navigate.js           goTo：桌面开页签，移动端转 openMobilePage
-  mobileNav.js          移动端分区、二级页返回栈与动态标题
+  desktopNav.js         桌面菜单 + 桌面可达页注册表（findDesktopPage）
+  navigate.js           goTo：按平台查各自页面表，桌面开页签，移动端转 openMobilePage
+  mobileNav.js          移动端页面表、分区、二级页返回栈与动态标题（findMobilePage）
   tabs.js / session.js  标签页与登录会话状态
   layouts/              DesktopLayout（顶栏 + 侧边菜单 + 标签页）、MobileLayout
   components/           PageShell / DataTable / ColumnSettings / MediaView / ToastHost
@@ -63,7 +63,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 ## 前端约定
 
 - 统一 `<script setup>` + Composition API，`@/` 指向 `src/`；不使用 Element Plus 等 UI 框架，复用 `components/` 与 `styles/main.css` 的全局类（`.btn`、`.btn-danger`、`.icon-btn`、`.input`、`.toolbar`、`.dialog-mask`、`.dialog` 等）。
-- 页面注册：先在 `src/pageKeys.js` 定义 key，再在 `src/desktopNav.js` 添加菜单项（`key`、`titleKey`、`component`），同步在三套 `menu.*` 文案中补齐。`mobileNav.js`、`MobileLayout.vue` 等只从 `pageKeys.js` 取值，不要再写死页面 key。约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
+- 页面注册：先在 `src/pageKeys.js` 定义 key；桌面端页面在 `src/desktopNav.js` 注册（侧边菜单项或 `desktopPages` 非菜单页），新增菜单项时同步补齐三套 `menu.*` 文案；移动端页面在 `src/mobileNav.js` 的 `MOBILE_PAGES` 注册，并登记到对应分区的 `pages`/`extras`。两端表互相独立，`goTo` 按平台解析，key 写错不会跨端兜底。`MobileLayout.vue` 等只从 `pageKeys.js` 取值，不要再写死页面 key。约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
 - 列表型页面（远端空间、回收站、同步日志、同步管理、同步任务）沿用统一布局：
   - 骨架样式（`.toolbar-group`、`.table-body`、`.table-footer`、`.footer-tools`、`.search-group/.search-input/.search-btn`、`.export-menu/.menu-item`、`.row-actions`、`.path-row/.path-input`、`.link-btn`、`.notice.success`）已提取到 `styles/main.css` 末尾的"列表页骨架"，视图内不要再抄一份 scoped 副本；只在需要差异（如更宽的搜索框）时写局部覆盖。
   - `PageShell fill` → 顶部工具栏（左侧操作按钮、右侧搜索）→ `DataTable` 撑满剩余高度 → 底部工具栏（左侧汇总 + 分页，右侧导出 / 列设置图标）。

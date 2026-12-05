@@ -200,26 +200,6 @@
   font-size: 16px;
 }
 
-.ap-entry-row .ap-row-btn {
-  min-height: 60px;
-  padding: 12px 12px 0;
-  flex-wrap: nowrap;
-}
-
-.ap-entry-row .ap-body {
-  gap: 0;
-}
-
-.ap-entry-row .ap-name {
-  font-size: 16px;
-}
-
-.ap-entry-divider {
-  height: 1px;
-  margin: 12px 0 0 12px;
-  background: var(--border);
-}
-
 .ap-tabs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

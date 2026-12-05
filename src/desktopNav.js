@@ -6,7 +6,6 @@ import { PAGE_KEYS } from "@/pageKeys";
 const page = (loader) => defineAsyncComponent(loader);
 
 const HomeView = page(() => import("@/views/desktop/home/HomeView.vue"));
-const RemoteView = page(() => import("@/views/mobile/remote/RemoteView.vue"));
 const DeviceDesktopView = page(() => import("@/views/desktop/remote/DeviceView.vue"));
 const PublicDesktopView = page(() => import("@/views/desktop/remote/PublicView.vue"));
 const SecretDesktopView = page(() => import("@/views/desktop/remote/SecretView.vue"));
@@ -26,14 +25,14 @@ const DocOfficeView = page(() => import("@/views/desktop/doc/office/DocOfficeVie
 const DocArchiveView = page(() => import("@/views/desktop/doc/archive/DocArchiveView.vue"));
 const SettingsView = page(() => import("@/views/desktop/settings/SettingsView.vue"));
 const AboutView = page(() => import("@/views/desktop/about/AboutView.vue"));
+const SearchView = page(() => import("@/views/desktop/search/SearchView.vue"));
 const AppGtdView = page(() => import("@/views/desktop/app/gtd/AppGtdView.vue"));
 const AppNotesView = page(() => import("@/views/desktop/app/notes/AppNotesView.vue"));
-const ProfilesView = page(() => import("@/views/mobile/profiles/ProfilesView.vue"));
-const SearchView = page(() => import("@/views/desktop/search/SearchView.vue"));
-const AppListView = page(() => import("@/views/mobile/app/AppListView.vue"));
+const AppListView = page(() => import("@/views/desktop/app/AppListView.vue"));
 const AppContactsView = page(() => import("@/views/desktop/app/contacts/AppContactsView.vue"));
 const AppSmsView = page(() => import("@/views/desktop/app/sms/AppSmsView.vue"));
 const AppTotpView = page(() => import("@/views/desktop/app/otp/AppTotpView.vue"));
+// 「全部应用」分发到的原生 app 子页目前只有移动端实现，桌面端沿用移动端页面打开
 const AppCallLogView = page(() => import("@/views/mobile/app/calllog/AppCallLogView.vue"));
 const AppMusicHeaderView = page(() => import("@/views/mobile/app/music/AppMusicHeaderView.vue"));
 const AppMusicDetailView = page(() => import("@/views/mobile/app/music/AppMusicDetailView.vue"));
@@ -72,34 +71,31 @@ export const menuGroups = [
 
 export const defaultMenu = menuGroups[0].items[0];
 
-// 不进桌面侧边菜单的页面：移动端专属页 + 桌面端从菜单移除但仍需导航的入口（findMenu 可解析）
-export const mobileMenuItems = [
-  // 绑定页：未绑定时由启动流程直接进入（App.vue 按 session.phase 渲染）
-  { key: PAGE_KEYS.bind, titleKey: "bind.title", closable: false },
-  // 桌面端工具入口：已从侧边菜单移除，仅通过首页快捷入口可达
+// 桌面端可达但不在侧边菜单里的页面：首页快捷入口、目录管理打开的同步/日志、
+// 全局搜索、搜索结果打开的查看器与文档库，以及「全部应用」及其分发目标。
+// 移动端页面在 mobileNav.js 单独注册，这里只放桌面端确实会导航到的条目。
+const desktopPages = [
   { key: PAGE_KEYS.notes, titleKey: "menu.notes", component: AppNotesView },
   { key: PAGE_KEYS.gtd, titleKey: "menu.gtd", component: AppGtdView },
-  // 同步任务并入目录管理；同步文件页仅从目录名称进入，并接收当前目录参数
+  // 同步文件页仅从目录名称进入，并接收当前目录参数
   { key: PAGE_KEYS.sync, titleKey: "menu.syncFiles", component: SyncView },
   // 日志页仅从目录管理的详情按钮进入，并接收目录筛选参数
   { key: PAGE_KEYS.logs, titleKey: "menu.logs", component: LogsView },
-  // 首页搜索栏压栈打开的独立搜索页，不进底部导航
+  // 顶栏/首页搜索栏打开的独立搜索页
   { key: PAGE_KEYS.search, titleKey: "search.title", component: SearchView },
-  { key: PAGE_KEYS.remote, titleKey: "mobile.nav.remote", component: RemoteView },
-  { key: PAGE_KEYS.mine, titleKey: "mine.title", component: ProfilesView },
-  // 搜索结果/最近更新点开的四类独立查看器：桌面端默认用桌面查看器，移动端由 mobileNav 覆盖
+  // 搜索结果/最近更新点开的四类独立查看器
   { key: PAGE_KEYS.imageViewer, titleKey: "menu.filePreview", component: ImageViewerView },
   { key: PAGE_KEYS.textViewer, titleKey: "menu.filePreview", component: TextViewerView },
   { key: PAGE_KEYS.audioPlayer, titleKey: "menu.filePreview", component: AudioPlayerView },
   { key: PAGE_KEYS.videoPlayer, titleKey: "menu.filePreview", component: VideoPlayerView },
-  // 文档库六类：桌面端默认 view；移动端由 mobileNav 的 MOBILE_COMPONENTS 覆盖为移动端组件
+  // 文档库六类：桌面端从首页快捷入口打开
   { key: PAGE_KEYS.docText, titleKey: "doc.textTitle", component: DocTextView },
   { key: PAGE_KEYS.docImage, titleKey: "doc.imageTitle", component: DocImageView },
   { key: PAGE_KEYS.docAudio, titleKey: "doc.audioTitle", component: DocAudioView },
   { key: PAGE_KEYS.docVideo, titleKey: "doc.videoTitle", component: DocVideoView },
   { key: PAGE_KEYS.docOffice, titleKey: "doc.officeTitle", component: DocOfficeView },
   { key: PAGE_KEYS.docArchive, titleKey: "doc.archiveTitle", component: DocArchiveView },
-  // views/app 包迁移：全部应用入口及原生 app 子包对应的移动端页面
+  // 全部应用：桌面端自有列表页，分发目标与移动端共用快捷入口路由表
   { key: PAGE_KEYS.appList, titleKey: "app.list", component: AppListView },
   { key: PAGE_KEYS.contacts, titleKey: "quick.contacts", component: AppContactsView },
   { key: PAGE_KEYS.sms, titleKey: "quick.sms", component: AppSmsView },
@@ -112,8 +108,8 @@ export const mobileMenuItems = [
   { key: PAGE_KEYS.game2048, titleKey: "app.game2048", component: App2048View },
 ];
 
-export function findMenu(key) {
-  return [...menuGroups.flatMap((group) => group.items), ...mobileMenuItems].find(
+export function findDesktopPage(key) {
+  return [...menuGroups.flatMap((group) => group.items), ...desktopPages].find(
     (item) => item.key === key,
   );
 }

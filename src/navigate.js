@@ -1,19 +1,23 @@
-import { findMenu } from "@/desktopNav";
+import { findDesktopPage } from "@/desktopNav";
 import { openMobilePage } from "@/mobileNav";
 import { isMobile } from "@/platform";
 import { openTab } from "@/tabs";
 
 /**
- * 打开菜单页：桌面进入多页签工作区，移动端切换到移动端页面。
- * 页面统一通过该函数跳转，避免在页面里直接依赖页签模型。
+ * 打开页面：桌面进入多页签工作区，移动端切换到移动端页面。
+ * 两端各自解析自己的页面表，key 未注册时直接告警，避免一侧漏注册被另一侧兜住。
  */
 export function goTo(key) {
-  const item = findMenu(key);
-  if (!item) {
+  if (isMobile()) {
+    if (!openMobilePage(key)) {
+      console.warn(`[navigate] unknown mobile page: ${key}`);
+    }
     return;
   }
 
-  if (isMobile() && openMobilePage(key)) {
+  const item = findDesktopPage(key);
+  if (!item) {
+    console.warn(`[navigate] unknown desktop page: ${key}`);
     return;
   }
 
