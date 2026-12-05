@@ -256,7 +256,7 @@ onActivated(loadRecent);
         <header class="panel-head recent-head">
           <div>
             <h2>{{ $t("home.section.recent") }}</h2>
-            <p>{{ $t("home.recent.hint") }}</p>
+            <!-- <p>{{ $t("home.recent.hint") }}</p> -->
           </div>
           <div class="recent-tabs" role="tablist">
             <button type="button" role="tab" class="recent-tab" :class="{ active: tab === 'viewed' }"

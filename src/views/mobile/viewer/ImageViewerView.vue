@@ -497,7 +497,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="bar-btn"
-        :aria-label="fullscreen ? $t('tools.media.exitFullscreen') : $t('tools.media.fullscreen')"
+        :aria-label="fullscreen ? $t('viewer.exitFullscreen') : $t('viewer.fullscreen')"
         @click="toggleFullscreen"
       >
         <AppIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />

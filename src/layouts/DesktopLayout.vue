@@ -124,9 +124,8 @@ async function handleLogout() {
       </div>
 
       <div class="topbar-info">
-        <span v-if="info">{{ info.os }} / {{ info.arch }}</span>
-        <span v-else-if="offline" class="danger">{{ $t("layout.offline") }}</span>
-        <span v-else>{{ $t("layout.initializing") }}</span>
+        <span v-if="offline" class="danger">{{ $t("layout.offline") }}</span>
+        <span v-else-if="!info">{{ $t("layout.initializing") }}</span>
         <span v-if="info" class="topbar-version">v{{ info.version }}</span>
         <span v-if="session.info" class="topbar-user">
           {{ session.info.user_names || session.info.terminal_names }}

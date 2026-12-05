@@ -108,9 +108,9 @@ const modeIcon = computed(
 const modeLabel = computed(
   () =>
     ({
-      order: t("tools.media.playModeOrder"),
-      "repeat-one": t("tools.media.playModeRepeatOne"),
-      shuffle: t("tools.media.playModeShuffle"),
+      order: t("viewer.playModeOrder"),
+      "repeat-one": t("viewer.playModeRepeatOne"),
+      shuffle: t("viewer.playModeShuffle"),
     })[mode.value],
 );
 
@@ -266,7 +266,7 @@ function toggleFavorite() {
   } catch {
     // 存储不可用时仅当前会话生效
   }
-  toastSuccess(added ? t("tools.media.favorited") : t("tools.media.unfavorited"));
+  toastSuccess(added ? t("viewer.favorited") : t("viewer.unfavorited"));
 }
 
 function onSeek(event) {
@@ -380,8 +380,8 @@ function handleClose() {
 
   <div v-else class="audio-player">
     <div class="au-top">
-      <span class="au-title">{{ $t("tools.media.audioTitle") }}</span>
-      <span class="au-count">{{ $t("tools.media.audioCount", { count: playlist.length }) }}</span>
+      <span class="au-title">{{ $t("viewer.audioTitle") }}</span>
+      <span class="au-count">{{ $t("viewer.audioCount", { count: playlist.length }) }}</span>
       <span class="au-spacer"></span>
       <button type="button" class="au-close" :aria-label="$t('common.close')" @click="handleClose">
         <AppIcon name="close" />
@@ -410,7 +410,7 @@ function handleClose() {
         <span class="au-meta">
           <span class="au-name" :title="title">{{ title }}</span>
           <span class="au-sub">
-            {{ playing ? $t("tools.media.nowPlaying") : $t("tools.media.paused") }}
+            {{ playing ? $t("viewer.nowPlaying") : $t("viewer.paused") }}
           </span>
         </span>
       </div>
@@ -434,31 +434,31 @@ function handleClose() {
         <button type="button" class="au-btn" :title="modeLabel" @click="cycleMode">
           <AppIcon :name="modeIcon" />
         </button>
-        <button type="button" class="au-btn" :title="$t('tools.media.prevTrack')" @click="prev">
+        <button type="button" class="au-btn" :title="$t('viewer.prevTrack')" @click="prev">
           <AppIcon name="skip-previous" />
         </button>
         <button
           type="button"
           class="au-btn au-btn-main"
-          :title="playing ? $t('tools.media.pause') : $t('tools.media.play')"
+          :title="playing ? $t('viewer.pause') : $t('viewer.play')"
           @click="togglePlay"
         >
           <AppIcon :name="playing ? 'pause' : 'play'" />
         </button>
-        <button type="button" class="au-btn" :title="$t('tools.media.nextTrack')" @click="next">
+        <button type="button" class="au-btn" :title="$t('viewer.nextTrack')" @click="next">
           <AppIcon name="skip-next" />
         </button>
         <button
           type="button"
           class="au-btn"
           :class="{ 'is-fav': isFavorite }"
-          :title="isFavorite ? $t('tools.media.unfavorite') : $t('tools.media.favorite')"
+          :title="isFavorite ? $t('viewer.unfavorite') : $t('viewer.favorite')"
           @click="toggleFavorite"
         >
           <AppIcon :name="isFavorite ? 'favorite' : 'favorite-border'" />
         </button>
         <span class="au-spacer"></span>
-        <button type="button" class="au-btn" :title="$t('tools.media.volume')" @click="toggleMute">
+        <button type="button" class="au-btn" :title="$t('viewer.volume')" @click="toggleMute">
           <AppIcon :name="volumePercent === 0 ? 'volume-off' : 'volume-up'" />
         </button>
         <input

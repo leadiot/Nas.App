@@ -1,4 +1,4 @@
-// 工具域文案：文字編輯器、待辦、媒體檢視、瀏覽器
+// 擴充應用文案：文字編輯器
 export default {
   "addons.textpad.title": "文字編輯器",
   "addons.textpad.description": "開啟並編輯本機文字檔案，儲存為 UTF-8 編碼。",
@@ -13,35 +13,4 @@ export default {
   "addons.textpad.needSavePath": "請輸入儲存路徑",
   "addons.textpad.saving": "儲存中...",
   "addons.textpad.saved": "已儲存",
-
-  "tools.media.imageEmpty": "暫無可顯示的圖片",
-  "tools.media.audioTitle": "音訊播放",
-  "tools.media.prev": "上一張",
-  "tools.media.next": "下一張",
-  "tools.media.zoomOut": "縮小",
-  "tools.media.zoomIn": "放大",
-  "tools.media.reset": "重設",
-  "tools.media.fullscreen": "全螢幕",
-  "tools.media.exitFullscreen": "結束全螢幕",
-  "tools.media.rotateLeft": "左旋轉",
-  "tools.media.rotateRight": "右旋轉",
-  "tools.media.setWallpaper": "設為桌布",
-  "tools.media.setWallpaperSuccess": "已設為桌布",
-  "tools.media.setWallpaperFailed": "設定桌布失敗",
-  "tools.media.audioCount": "{count} 首音訊",
-  "tools.media.playModeOrder": "順序播放",
-  "tools.media.playModeRepeatOne": "單曲循環",
-  "tools.media.playModeShuffle": "隨機播放",
-  "tools.media.prevTrack": "上一首",
-  "tools.media.nextTrack": "下一首",
-  "tools.media.play": "播放",
-  "tools.media.pause": "暫停",
-  "tools.media.favorite": "收藏",
-  "tools.media.unfavorite": "取消收藏",
-  "tools.media.favorited": "已收藏",
-  "tools.media.unfavorited": "已取消收藏",
-  "tools.media.volume": "音量",
-  "tools.media.nowPlaying": "正在播放",
-  "tools.media.paused": "已暫停",
-
 };

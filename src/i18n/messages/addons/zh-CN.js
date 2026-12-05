@@ -1,4 +1,4 @@
-// 工具域文案：文本编辑器、待办、媒体查看、浏览器
+// 扩展应用文案：文本编辑器
 export default {
   "addons.textpad.title": "文本编辑器",
   "addons.textpad.description": "打开并编辑本机文本文件，保存为 UTF-8 编码。",
@@ -13,35 +13,4 @@ export default {
   "addons.textpad.needSavePath": "请输入保存路径",
   "addons.textpad.saving": "保存中...",
   "addons.textpad.saved": "已保存",
-
-  "tools.media.imageEmpty": "暂无可显示的图片",
-  "tools.media.audioTitle": "音频播放",
-  "tools.media.prev": "上一张",
-  "tools.media.next": "下一张",
-  "tools.media.zoomOut": "缩小",
-  "tools.media.zoomIn": "放大",
-  "tools.media.reset": "复位",
-  "tools.media.fullscreen": "全屏",
-  "tools.media.exitFullscreen": "退出全屏",
-  "tools.media.rotateLeft": "左旋转",
-  "tools.media.rotateRight": "右旋转",
-  "tools.media.setWallpaper": "设为壁纸",
-  "tools.media.setWallpaperSuccess": "已设为壁纸",
-  "tools.media.setWallpaperFailed": "设置壁纸失败",
-  "tools.media.audioCount": "{count} 首音频",
-  "tools.media.playModeOrder": "顺序播放",
-  "tools.media.playModeRepeatOne": "单曲循环",
-  "tools.media.playModeShuffle": "随机播放",
-  "tools.media.prevTrack": "上一首",
-  "tools.media.nextTrack": "下一首",
-  "tools.media.play": "播放",
-  "tools.media.pause": "暂停",
-  "tools.media.favorite": "收藏",
-  "tools.media.unfavorite": "取消收藏",
-  "tools.media.favorited": "已收藏",
-  "tools.media.unfavorited": "已取消收藏",
-  "tools.media.volume": "音量",
-  "tools.media.nowPlaying": "正在播放",
-  "tools.media.paused": "已暂停",
-
 };

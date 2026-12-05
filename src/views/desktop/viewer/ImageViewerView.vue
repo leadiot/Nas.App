@@ -271,13 +271,13 @@ async function setWallpaper() {
     } else {
       const id = c.resId || c.id;
       if (!id) {
-        throw new Error(t("tools.media.setWallpaperFailed"));
+        throw new Error(t("viewer.setWallpaperFailed"));
       }
       await apiSetWallpaper(id, c.name || "");
     }
-    toastSuccess(t("tools.media.setWallpaperSuccess"));
+    toastSuccess(t("viewer.setWallpaperSuccess"));
   } catch (e) {
-    toastError(errorText(e) || t("tools.media.setWallpaperFailed"));
+    toastError(errorText(e) || t("viewer.setWallpaperFailed"));
   }
 }
 
@@ -321,7 +321,7 @@ defineExpose({ step, resetTransform });
         type="button"
         class="ip-nav ip-nav-prev"
         :disabled="list.length < 2"
-        :title="$t('tools.media.prev')"
+        :title="$t('viewer.prev')"
         @click="step(-1)"
       >
         <AppIcon name="chevron-right" style="transform: scaleX(-1)" />
@@ -345,14 +345,14 @@ defineExpose({ step, resetTransform });
           draggable="false"
           @dragstart.prevent
         />
-        <p v-else class="stage-empty">{{ $t("tools.media.imageEmpty") }}</p>
+        <p v-else class="stage-empty">{{ $t("viewer.imageEmpty") }}</p>
       </div>
 
       <button
         type="button"
         class="ip-nav ip-nav-next"
         :disabled="list.length < 2"
-        :title="$t('tools.media.next')"
+        :title="$t('viewer.next')"
         @click="step(1)"
       >
         <AppIcon name="chevron-right" />
@@ -366,7 +366,7 @@ defineExpose({ step, resetTransform });
             type="button"
             class="ip-tool"
             :disabled="scale <= MIN_SCALE"
-            :title="$t('tools.media.zoomOut')"
+            :title="$t('viewer.zoomOut')"
             @click="zoom(1 / 1.2)"
           >
             <AppIcon name="zoom-out" />
@@ -374,7 +374,7 @@ defineExpose({ step, resetTransform });
           <button
             type="button"
             class="ip-zoom-level"
-            :title="$t('tools.media.reset')"
+            :title="$t('viewer.reset')"
             @click="resetTransform"
           >
             {{ zoomPercent }}
@@ -383,7 +383,7 @@ defineExpose({ step, resetTransform });
             type="button"
             class="ip-tool"
             :disabled="scale >= MAX_SCALE"
-            :title="$t('tools.media.zoomIn')"
+            :title="$t('viewer.zoomIn')"
             @click="zoom(1.2)"
           >
             <AppIcon name="zoom-in" />
@@ -391,7 +391,7 @@ defineExpose({ step, resetTransform });
           <button
             type="button"
             class="ip-tool"
-            :title="fullscreen ? $t('tools.media.exitFullscreen') : $t('tools.media.fullscreen')"
+            :title="fullscreen ? $t('viewer.exitFullscreen') : $t('viewer.fullscreen')"
             @click="toggleFullscreen"
           >
             <AppIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
@@ -400,7 +400,7 @@ defineExpose({ step, resetTransform });
           <button
             type="button"
             class="ip-tool"
-            :title="$t('tools.media.rotateLeft')"
+            :title="$t('viewer.rotateLeft')"
             @click="rotateLeft"
           >
             <AppIcon name="rotate" style="transform: scaleX(-1)" />
@@ -408,7 +408,7 @@ defineExpose({ step, resetTransform });
           <button
             type="button"
             class="ip-tool"
-            :title="$t('tools.media.rotateRight')"
+            :title="$t('viewer.rotateRight')"
             @click="rotateRight"
           >
             <AppIcon name="rotate" />
@@ -417,7 +417,7 @@ defineExpose({ step, resetTransform });
           <button
             type="button"
             class="ip-tool"
-            :title="$t('tools.media.setWallpaper')"
+            :title="$t('viewer.setWallpaper')"
             @click="setWallpaper"
           >
             <AppIcon name="wallpaper" />

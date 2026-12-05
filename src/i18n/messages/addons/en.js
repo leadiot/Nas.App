@@ -1,4 +1,4 @@
-// Tools domain messages: text editor, to-dos, media viewer, browser
+// Add-on app messages: text editor
 export default {
   "addons.textpad.title": "Text Editor",
   "addons.textpad.description": "Open and edit local text files, saved as UTF-8.",
@@ -13,35 +13,4 @@ export default {
   "addons.textpad.needSavePath": "Please enter a save path",
   "addons.textpad.saving": "Saving...",
   "addons.textpad.saved": "Saved",
-
-  "tools.media.imageEmpty": "No image to display",
-  "tools.media.audioTitle": "Audio Player",
-  "tools.media.prev": "Previous",
-  "tools.media.next": "Next",
-  "tools.media.zoomOut": "Zoom out",
-  "tools.media.zoomIn": "Zoom in",
-  "tools.media.reset": "Reset",
-  "tools.media.fullscreen": "Fullscreen",
-  "tools.media.exitFullscreen": "Exit fullscreen",
-  "tools.media.rotateLeft": "Rotate left",
-  "tools.media.rotateRight": "Rotate right",
-  "tools.media.setWallpaper": "Set as wallpaper",
-  "tools.media.setWallpaperSuccess": "Wallpaper set",
-  "tools.media.setWallpaperFailed": "Failed to set wallpaper",
-  "tools.media.audioCount": "{count} tracks",
-  "tools.media.playModeOrder": "Play in order",
-  "tools.media.playModeRepeatOne": "Repeat one",
-  "tools.media.playModeShuffle": "Shuffle",
-  "tools.media.prevTrack": "Previous track",
-  "tools.media.nextTrack": "Next track",
-  "tools.media.play": "Play",
-  "tools.media.pause": "Pause",
-  "tools.media.favorite": "Favorite",
-  "tools.media.unfavorite": "Remove from favorites",
-  "tools.media.favorited": "Added to favorites",
-  "tools.media.unfavorited": "Removed from favorites",
-  "tools.media.volume": "Volume",
-  "tools.media.nowPlaying": "Now playing",
-  "tools.media.paused": "Paused",
-
 };
