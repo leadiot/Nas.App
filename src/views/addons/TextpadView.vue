@@ -40,7 +40,7 @@ async function openFile() {
 
   const target = path.value.trim();
   if (!target) {
-    error.value = t("tools.textpad.needOpenPath");
+    error.value = t("addons.textpad.needOpenPath");
     return;
   }
 
@@ -53,7 +53,7 @@ async function openFile() {
     path.value = file.path;
     content.value = file.content;
     size.value = file.size;
-    status.value = "tools.textpad.opened";
+    status.value = "addons.textpad.opened";
   } catch (e) {
     error.value = errorText(e);
   } finally {
@@ -68,19 +68,19 @@ async function saveFile() {
 
   const target = path.value.trim();
   if (!target) {
-    error.value = t("tools.textpad.needSavePath");
+    error.value = t("addons.textpad.needSavePath");
     return;
   }
 
   busy.value = true;
   error.value = "";
-  status.value = "tools.textpad.saving";
+  status.value = "addons.textpad.saving";
 
   try {
     const file = await textWrite(target, content.value);
     path.value = file.path;
     size.value = file.size;
-    status.value = "tools.textpad.saved";
+    status.value = "addons.textpad.saved";
   } catch (e) {
     status.value = "";
     error.value = errorText(e);
@@ -91,7 +91,7 @@ async function saveFile() {
 </script>
 
 <template>
-  <PageShell :title="$t('tools.textpad.title')" :description="$t('tools.textpad.description')">
+  <PageShell :title="$t('addons.textpad.title')" :description="$t('addons.textpad.description')">
     <template #actions>
       <button type="button" class="btn btn-primary" :disabled="busy" @click="saveFile">{{ $t("common.save") }}</button>
       <button type="button" class="btn" :disabled="busy" @click="openFile">{{ $t("common.open") }}</button>
@@ -101,10 +101,10 @@ async function saveFile() {
       <input
         v-model="path"
         class="input path-input"
-        :placeholder="$t('tools.textpad.pathPlaceholder')"
+        :placeholder="$t('addons.textpad.pathPlaceholder')"
         @keyup.enter="openFile"
       />
-      <button type="button" class="btn" :disabled="busy" @click="openFile">{{ $t("tools.textpad.read") }}</button>
+      <button type="button" class="btn" :disabled="busy" @click="openFile">{{ $t("addons.textpad.read") }}</button>
     </div>
 
     <div v-if="error" class="notice">{{ error }}</div>
@@ -114,18 +114,18 @@ async function saveFile() {
         v-model="content"
         class="editor-area"
         :class="{ nowrap: !wrap }"
-        :placeholder="$t('tools.textpad.contentPlaceholder')"
+        :placeholder="$t('addons.textpad.contentPlaceholder')"
         spellcheck="false"
       />
       <div class="editor-status">
-        <span>{{ $t("tools.textpad.stats", { chars: charCount, lines: lineCount, size: formatSize(size) }) }}</span>
+        <span>{{ $t("addons.textpad.stats", { chars: charCount, lines: lineCount, size: formatSize(size) }) }}</span>
         <span class="editor-status-right">
           <label class="checkbox">
             <input v-model="wrap" type="checkbox" />
-            {{ $t("tools.textpad.wrap") }}
+            {{ $t("addons.textpad.wrap") }}
           </label>
           <span v-if="status" class="editor-state">{{ $t(status) }}</span>
-          <span class="editor-hint">{{ $t("tools.textpad.shortcuts") }}</span>
+          <span class="editor-hint">{{ $t("addons.textpad.shortcuts") }}</span>
         </span>
       </div>
     </div>
