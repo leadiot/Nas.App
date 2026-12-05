@@ -16,7 +16,7 @@ import {
 import { usePageToast } from "@/composables/useToast";
 import { FILE_KIND } from "@/enums";
 import { t } from "@/i18n";
-import { formatShortTime } from "@/utils/format";
+import { errorText, formatShortTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { docSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
@@ -61,7 +61,7 @@ async function clearHistory() {
     await searchHistoryClear();
     history.value = [];
   } catch (e) {
-    error.value = String(e);
+    error.value = errorText(e);
   }
 }
 
@@ -112,7 +112,7 @@ async function performSearch(value = keyword.value) {
       }));
     }
   } catch (e) {
-    error.value = String(e);
+    error.value = errorText(e);
     results.value = [];
   } finally {
     loading.value = false;

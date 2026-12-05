@@ -1,27 +1,12 @@
-// 极简 i18n 实现：响应式语言、跟随系统、localStorage 持久化、{name} 插值
-import { computed, ref, watch } from "vue";
-import commonZhCN from "./messages/common/zh-CN.js";
-import commonZhTW from "./messages/common/zh-TW.js";
-import commonEn from "./messages/common/en.js";
-import filesZhCN from "./messages/files/zh-CN.js";
-import filesZhTW from "./messages/files/zh-TW.js";
-import filesEn from "./messages/files/en.js";
-import syncZhCN from "./messages/sync/zh-CN.js";
-import syncZhTW from "./messages/sync/zh-TW.js";
-import syncEn from "./messages/sync/en.js";
-import toolsZhCN from "./messages/tools/zh-CN.js";
-import toolsZhTW from "./messages/tools/zh-TW.js";
-import toolsEn from "./messages/tools/en.js";
-import appZhCN from "./messages/app/zh-CN.js";
-import appZhTW from "./messages/app/zh-TW.js";
-import appEn from "./messages/app/en.js";
-import viewerZhCN from "./messages/viewer/zh-CN.js";
-import viewerZhTW from "./messages/viewer/zh-TW.js";
-import viewerEn from "./messages/viewer/en.js";
+// 极简 i18n 实现：响应式语言、跟随系统、localStorage 持久化、{name} 插值。
+// 默认语言随入口静态加载，其余语言在切换或系统语言命中时动态 import，控制首屏体积。
+import { computed, ref, shallowReactive, watch } from "vue";
+import zhCN from "./locales/zh-CN.js";
 
 const STORAGE_KEY = "nas.locale";
 const DEFAULT_LOCALE = "zh-CN";
 const SYSTEM_LOCALE = "system";
+const SUPPORTED_LOCALES = new Set(["zh-CN", "zh-TW", "en"]);
 
 export const localeOptions = [
   { value: SYSTEM_LOCALE, labelKey: "settings.followSystem" },
@@ -30,11 +15,37 @@ export const localeOptions = [
   { value: "en", label: "English" },
 ];
 
-const messages = {
-  "zh-CN": { ...commonZhCN, ...filesZhCN, ...syncZhCN, ...toolsZhCN, ...appZhCN, ...viewerZhCN },
-  "zh-TW": { ...commonZhTW, ...filesZhTW, ...syncZhTW, ...toolsZhTW, ...appZhTW, ...viewerZhTW },
-  en: { ...commonEn, ...filesEn, ...syncEn, ...toolsEn, ...appEn, ...viewerEn },
+// 只保留根级响应性：语言包加载完成后给 messages 赋值即可触发重新渲染
+const messages = shallowReactive({ [DEFAULT_LOCALE]: zhCN });
+
+const loaders = {
+  "zh-TW": () => import("./locales/zh-TW.js").then((module) => module.default),
+  en: () => import("./locales/en.js").then((module) => module.default),
 };
+
+const pending = new Map();
+
+function ensureLocale(code) {
+  if (!SUPPORTED_LOCALES.has(code) || messages[code]) {
+    return Promise.resolve();
+  }
+
+  if (!pending.has(code)) {
+    const task = loaders[code]()
+      .then((data) => {
+        messages[code] = data;
+      })
+      .catch(() => {
+        // 加载失败时继续回退默认语言，不阻塞启动
+      })
+      .finally(() => {
+        pending.delete(code);
+      });
+    pending.set(code, task);
+  }
+
+  return pending.get(code);
+}
 
 function readStorage() {
   try {
@@ -46,7 +57,7 @@ function readStorage() {
 
 function initialPreference() {
   const saved = readStorage();
-  if (saved === SYSTEM_LOCALE || (saved && messages[saved])) {
+  if (saved === SYSTEM_LOCALE || (saved && SUPPORTED_LOCALES.has(saved))) {
     return saved;
   }
   return SYSTEM_LOCALE;
@@ -94,7 +105,14 @@ function applyHtmlLang(value) {
   }
 }
 
-watch(locale, applyHtmlLang, { immediate: true });
+watch(
+  locale,
+  (value) => {
+    applyHtmlLang(value);
+    ensureLocale(value);
+  },
+  { immediate: true },
+);
 
 if (typeof window !== "undefined") {
   window.addEventListener("languagechange", () => {
@@ -102,8 +120,13 @@ if (typeof window !== "undefined") {
   });
 }
 
+/** 等待当前语言文案就绪：main.js 在挂载前调用，避免首屏闪回默认语言。 */
+export function whenLocaleReady() {
+  return ensureLocale(locale.value);
+}
+
 export function setLocale(next) {
-  if (next !== SYSTEM_LOCALE && !messages[next]) {
+  if (next !== SYSTEM_LOCALE && !SUPPORTED_LOCALES.has(next)) {
     return;
   }
 
@@ -114,6 +137,8 @@ export function setLocale(next) {
   } catch {
     // 存储不可用时仅在当前会话生效
   }
+
+  ensureLocale(locale.value);
 }
 
 export function t(key, params) {

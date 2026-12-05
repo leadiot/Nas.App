@@ -14,7 +14,7 @@ import { accessHistoryList, homeTicker, syncLogList } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
-import { formatShortTime } from "@/utils/format";
+import { errorText, formatShortTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { loadFolderMap, normalizeKind, openHomeFile, recordAccess, resolveLocalPath } from "@/views/common/openFile";
 import { QUICK_ENTRIES } from "@/views/common/quickEntries";
@@ -161,7 +161,7 @@ async function loadRecent() {
     }
     error.value = "";
   } catch (e) {
-    error.value = String(e);
+    error.value = errorText(e);
     recent.value = [];
   } finally {
     loading.value = false;

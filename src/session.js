@@ -6,6 +6,7 @@ import {
   terminalRefresh,
   terminalStatus,
 } from "@/api";
+import { errorText } from "@/utils/format";
 
 /**
  * 启动阶段：
@@ -51,7 +52,7 @@ export async function bootstrap() {
     session.phase = "ready";
   } catch (error) {
     // 纯浏览器预览时没有 Tauri 运行时，不展示底层调用错误
-    session.error = isTauri() ? String(error) : "";
+    session.error = isTauri() ? errorText(error) : "";
     session.phase = "bind";
   }
 }

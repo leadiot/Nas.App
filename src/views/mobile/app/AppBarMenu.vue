@@ -22,7 +22,7 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
 
 <template>
   <span class="ap-menu" @click.stop>
-    <button type="button" class="dl-action" aria-label="more" @click="open = !open">
+    <button type="button" class="appbar-btn" aria-label="more" @click="open = !open">
       <AppIcon name="more" />
     </button>
     <div v-if="open" class="ap-menu-pop">

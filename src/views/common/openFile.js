@@ -3,6 +3,7 @@ import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { setMobileTitle } from "@/mobileNav";
 import { goTo } from "@/navigate";
+import { errorText } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "./filePreview";
 
@@ -75,7 +76,7 @@ export async function openHomeFile(item, folders = []) {
         }
       }
     } catch (error) {
-      showToast(String(error), "error");
+      showToast(errorText(error), "error");
     }
   }
 

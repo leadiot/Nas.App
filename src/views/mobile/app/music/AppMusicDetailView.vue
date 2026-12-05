@@ -157,7 +157,7 @@ onDeactivated(() => {
 <template>
   <div class="ap-page">
     <Teleport v-if="active" to="#mobile-appbar-actions">
-      <button type="button" class="dl-action" :aria-label="$t('app.music.addSong')" @click="openPicker">
+      <button type="button" class="appbar-btn" :aria-label="$t('app.music.addSong')" @click="openPicker">
         <AppIcon name="plus" />
       </button>
     </Teleport>

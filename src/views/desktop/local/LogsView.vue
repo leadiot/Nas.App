@@ -19,10 +19,20 @@ import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
 import { t } from "@/i18n";
-import { DIRECTION, FILE_TYPE, HANDLE, OPT, PAGE, RESULT } from "@/enums";
+import { DIRECTION, FILE_TYPE, PAGE, RESULT } from "@/enums";
 import { errorText, formatSize, formatTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { logFilter } from "@/views/common/logFilter";
+import {
+  DIR_TEXT,
+  HANDLE_TEXT,
+  OPT_TEXT,
+  RESULT_TEXT,
+  dirOptions,
+  handleOptions,
+  optOptions,
+  resultOptions,
+} from "@/views/common/logOptions";
 
 const folders = ref([]);
 const busy = ref(false);
@@ -60,51 +70,6 @@ const {
   params: buildParams,
   pageSize: PAGE.SIZE,
 });
-
-const dirOptions = [
-  { value: DIRECTION.UPLOAD, label: "common.upload" },
-  { value: DIRECTION.DOWNLOAD, label: "common.download" },
-];
-
-const optOptions = [
-  { value: OPT.DELETE, label: "common.delete" },
-  { value: OPT.RESTORE, label: "sync.logs.opt.restore" },
-  { value: OPT.CREATE, label: "sync.logs.opt.create" },
-  { value: OPT.CHANGE, label: "sync.logs.opt.modify" },
-  { value: OPT.RENAME, label: "sync.logs.opt.rename" },
-  { value: OPT.MOVE, label: "sync.logs.opt.move" },
-  { value: OPT.COPY, label: "sync.logs.opt.copy" },
-  { value: OPT.COMPRESS, label: "sync.logs.opt.compress" },
-  { value: OPT.EXTRACT, label: "sync.logs.opt.extract" },
-  { value: OPT.SHARE, label: "sync.logs.opt.share" },
-  { value: OPT.UNSHARE, label: "sync.logs.opt.unshare" },
-  { value: OPT.PRIVATE, label: "sync.logs.opt.private" },
-  { value: OPT.UNPRIVATE, label: "sync.logs.opt.unprivate" },
-];
-
-const handleOptions = [
-  { value: HANDLE.PENDING, label: "sync.logs.handle.pending" },
-  { value: HANDLE.PAUSED, label: "sync.logs.handle.paused" },
-  { value: HANDLE.RUNNING, label: "sync.logs.handle.running" },
-  { value: HANDLE.DONE, label: "sync.logs.handle.done" },
-];
-
-const resultOptions = [
-  { value: RESULT.FAILURE, label: "sync.logs.result.failed" },
-  { value: RESULT.SUCCESS, label: "sync.logs.result.success" },
-];
-
-const DIR_TEXT = {
-  [DIRECTION.UPLOAD]: "common.upload",
-  [DIRECTION.DOWNLOAD]: "common.download",
-};
-const OPT_TEXT = Object.fromEntries(optOptions.map((item) => [item.value, item.label]));
-const HANDLE_TEXT = Object.fromEntries(handleOptions.map((item) => [item.value, item.label]));
-const RESULT_TEXT = {
-  [RESULT.NONE]: "sync.logs.result.default",
-  [RESULT.FAILURE]: "sync.logs.result.failed",
-  [RESULT.SUCCESS]: "sync.logs.result.success",
-};
 
 function filterValue(value) {
   const number = Number(value || 0);

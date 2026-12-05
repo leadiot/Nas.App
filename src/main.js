@@ -1,11 +1,12 @@
 import { createApp } from "vue";
 import App from "./App.vue";
-import { t } from "./i18n";
+import { t, whenLocaleReady } from "./i18n";
 import { applyNativeInsets } from "./platform";
 import { preferences } from "./preferences";
 import { applyPalette } from "./palettes";
 import { applyTheme } from "./theme";
 import "./styles/main.css";
+import "./styles/mobile.css";
 
 // 先按缓存主题点亮页面，配置读取成功后 preferences 会再次校准
 applyTheme();
@@ -32,6 +33,7 @@ window.addEventListener("contextmenu", (event) => {
   event.preventDefault();
 });
 
-app.mount("#app");
+// 非默认语言按需加载，文案就绪后再挂载，避免首屏闪回默认语言
+whenLocaleReady().finally(() => app.mount("#app"));
 // 移动端首屏读取一次系统栏高度，后续变化由原生监听实时写入
 applyNativeInsets();

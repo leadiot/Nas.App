@@ -261,7 +261,7 @@ function onRowClick(row) {
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <button
         type="button"
-        class="appbar-add"
+        class="appbar-btn"
         :disabled="busy"
         :title="$t('files.newFolder')"
         :aria-label="$t('files.newFolder')"
@@ -272,7 +272,7 @@ function onRowClick(row) {
       <button
         v-if="space === 'secret'"
         type="button"
-        class="appbar-add"
+        class="appbar-btn"
         :disabled="busy"
         :title="$t('files.private.lock')"
         :aria-label="$t('files.private.lock')"
@@ -306,14 +306,14 @@ function onRowClick(row) {
       </template>
     </nav>
 
-    <p v-if="loading && items.length === 0" class="mr-empty">{{ $t("common.loading") }}</p>
-    <p v-else-if="items.length === 0" class="mr-empty">
+    <p v-if="loading && items.length === 0" class="mobile-empty">{{ $t("common.loading") }}</p>
+    <p v-else-if="items.length === 0" class="mobile-empty">
       {{ key ? $t("files.table.emptyFiltered") : $t("files.currentEmpty") }}
     </p>
-    <ul v-else class="mr-list">
-      <li v-for="row in items" :key="row.id" class="mr-row">
+    <ul v-else class="mobile-list">
+      <li v-for="row in items" :key="row.id" class="mobile-row">
         <SwipeRow :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)" @click="onRowClick(row)">
-          <div class="mr-foreground">
+          <div class="mobile-row-front">
             <span class="mr-icon" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'" aria-hidden="true">
               <AppIcon :name="fileIconName(row)" />
             </span>
@@ -329,7 +329,7 @@ function onRowClick(row) {
       </li>
     </ul>
 
-    <div ref="sentinel" class="mr-more">
+    <div ref="sentinel" class="mobile-more">
       <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
       <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
     </div>
@@ -413,32 +413,6 @@ function onRowClick(row) {
   min-height: 100%;
 }
 
-.appbar-add {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #ffffff;
-}
-
-.appbar-add svg {
-  width: 24px;
-  height: 24px;
-}
-
-.appbar-add:active {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.appbar-add:disabled {
-  opacity: 0.5;
-}
-
 .mr-search {
   display: flex;
   flex: none;
@@ -465,48 +439,6 @@ function onRowClick(row) {
 
 .mr-crumbs .crumb {
   flex: none;
-}
-
-.mr-empty {
-  padding: 36px 12px;
-  font-size: 13px;
-  color: var(--muted);
-  text-align: center;
-}
-
-.mr-list {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
-}
-
-.mr-row {
-  position: relative;
-  overflow: hidden;
-  background: var(--row-bg);
-  /* 长列表由浏览器跳过屏幕外行的布局与绘制，配合 useTable 的页数上限使用 */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 64px;
-}
-
-.mr-foreground {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
-}
-
-.mr-foreground:active {
-  background: var(--panel-alt);
-}
-
-.mr-row:last-child .mr-foreground {
-  border-bottom: 0;
 }
 
 .mr-icon {
@@ -564,15 +496,6 @@ function onRowClick(row) {
   width: 18px;
   height: 18px;
   color: var(--muted);
-}
-
-.mr-more {
-  display: flex;
-  flex: none;
-  justify-content: center;
-  padding: 12px 0 16px;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .mr-up {

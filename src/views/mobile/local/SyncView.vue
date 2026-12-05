@@ -228,7 +228,7 @@ onBeforeUnmount(() => {
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <button
         type="button"
-        class="appbar-refresh"
+        class="appbar-btn"
         :aria-label="$t('common.refresh')"
         :disabled="loading"
         @click="refresh"
@@ -256,15 +256,15 @@ onBeforeUnmount(() => {
       <div class="ms-summary">{{ countText }}</div>
     </div>
 
-    <p v-if="loading && current.entries.length === 0" class="ms-empty">
+    <p v-if="loading && current.entries.length === 0" class="mobile-empty">
       {{ $t("common.loading") }}
     </p>
-    <div v-else-if="current.entries.length === 0" class="ms-empty-card">
-      <span class="ms-empty-icon" aria-hidden="true"><AppIcon name="folder" /></span>
-      <p class="ms-empty-text">{{ $t("files.currentEmpty") }}</p>
+    <div v-else-if="current.entries.length === 0" class="mobile-empty-card">
+      <span class="mobile-empty-icon" aria-hidden="true"><AppIcon name="folder" /></span>
+      <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
     </div>
-    <ul v-else class="ms-list">
-      <li v-for="entry in current.entries" :key="entry.path" class="ms-row">
+    <ul v-else class="mobile-list">
+      <li v-for="entry in current.entries" :key="entry.path" class="mobile-row">
         <SwipeRow
           :actions="entry.isDir ? [] : SWIPE_ACTIONS"
           :width="88"
@@ -272,7 +272,7 @@ onBeforeUnmount(() => {
           @click="onRowClick(entry)"
         >
           <div
-            class="ms-foreground"
+            class="mobile-row-front"
             role="button"
             tabindex="0"
             :aria-label="rowAriaLabel(entry)"
@@ -294,7 +294,7 @@ onBeforeUnmount(() => {
     </ul>
 
     <!-- 对齐原生 foot_item_res_file：一次性列完即「没有更多数据了」 -->
-    <div v-if="current.entries.length" class="ms-more-tip">
+    <div v-if="current.entries.length" class="mobile-more">
       <span v-if="loading">{{ $t("common.loading") }}</span>
       <span v-else>{{ $t("common.noMore") }}</span>
     </div>
@@ -338,28 +338,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-}
-
-.appbar-refresh {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #ffffff;
-}
-
-.appbar-refresh svg {
-  width: 20px;
-  height: 20px;
-}
-
-.appbar-refresh:disabled {
-  opacity: 0.5;
 }
 
 /* 页面已无四周边衬，非列表区域自己补回水平留白 */
@@ -410,82 +388,6 @@ onBeforeUnmount(() => {
   margin-top: 2px;
   color: var(--muted);
   font-size: 12px;
-}
-
-.ms-empty {
-  padding: 36px 12px;
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
-}
-
-.ms-empty-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 48px 24px;
-  text-align: center;
-}
-
-.ms-empty-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--brand-soft);
-  color: #ffd700;
-}
-
-.ms-empty-icon svg {
-  width: 28px;
-  height: 28px;
-}
-
-.ms-empty-text {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.ms-list {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
-}
-
-.ms-row {
-  position: relative;
-  overflow: hidden;
-  background: var(--row-bg);
-}
-
-.ms-foreground {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
-}
-
-.ms-foreground:active {
-  background: var(--panel-alt);
-}
-
-.ms-foreground:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.ms-row:last-child .ms-foreground {
-  border-bottom: 0;
 }
 
 .ms-icon {
@@ -540,15 +442,6 @@ onBeforeUnmount(() => {
   width: 18px;
   height: 18px;
   color: var(--muted);
-}
-
-.ms-more-tip {
-  display: flex;
-  flex: none;
-  justify-content: center;
-  padding: 12px 0 16px;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .ms-footer {

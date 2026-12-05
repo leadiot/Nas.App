@@ -19,7 +19,7 @@ import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
-import { formatShortTime } from "@/utils/format";
+import { errorText, formatShortTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { openDocSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
@@ -143,7 +143,7 @@ async function loadRecent() {
       }));
     }
   } catch (e) {
-    error.value = String(e);
+    error.value = errorText(e);
     recent.value = [];
   } finally {
     loading.value = false;

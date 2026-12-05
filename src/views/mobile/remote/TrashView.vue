@@ -154,7 +154,7 @@ async function confirmClear() {
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <button
         type="button"
-        class="appbar-add"
+        class="appbar-btn"
         :disabled="busy || items.length === 0"
         :title="$t('files.trash.clear')"
         :aria-label="$t('files.trash.clear')"
@@ -178,11 +178,11 @@ async function confirmClear() {
       </button>
     </div>
 
-    <p v-if="loading && items.length === 0" class="mt-empty">{{ $t("common.loading") }}</p>
-    <p v-else-if="items.length === 0" class="mt-empty">
+    <p v-if="loading && items.length === 0" class="mobile-empty">{{ $t("common.loading") }}</p>
+    <p v-else-if="items.length === 0" class="mobile-empty">
       {{ key ? $t("files.trash.emptyFiltered") : $t("files.trash.empty") }}
     </p>
-    <ul v-else class="mt-list">
+    <ul v-else class="mobile-list">
       <li
         v-for="row in items"
         :key="row.id"
@@ -203,7 +203,7 @@ async function confirmClear() {
       </li>
     </ul>
 
-    <div ref="sentinel" class="mt-more">
+    <div ref="sentinel" class="mobile-more">
       <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
       <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
     </div>
@@ -250,32 +250,6 @@ async function confirmClear() {
   min-height: 100%;
 }
 
-.appbar-add {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #ffffff;
-}
-
-.appbar-add svg {
-  width: 24px;
-  height: 24px;
-}
-
-.appbar-add:active {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.appbar-add:disabled {
-  opacity: 0.5;
-}
-
 .mt-search {
   display: flex;
   flex: none;
@@ -287,21 +261,6 @@ async function confirmClear() {
 .mt-search .input {
   flex: 1;
   min-width: 0;
-}
-
-.mt-empty {
-  padding: 36px 12px;
-  font-size: 13px;
-  color: var(--muted);
-  text-align: center;
-}
-
-.mt-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
 }
 
 .mt-row {
@@ -398,15 +357,6 @@ async function confirmClear() {
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.mt-more {
-  display: flex;
-  flex: none;
-  justify-content: center;
-  padding: 12px 0 16px;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .mt-actions {

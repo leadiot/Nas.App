@@ -7,6 +7,7 @@ import PageShell from "@/components/PageShell.vue";
 import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { isMobile } from "@/platform";
+import { errorText } from "@/utils/format";
 import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
 import { loadPreferences, updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
@@ -60,14 +61,14 @@ onMounted(async () => {
     Object.assign(form.backup, config.backup);
     Object.assign(form.ui, config.ui);
   } catch (e) {
-    status.value = String(e);
+    status.value = errorText(e);
     failed.value = true;
   }
 
   try {
     autostart.value = await autostartGet();
   } catch (e) {
-    autostartError.value = String(e);
+    autostartError.value = errorText(e);
   }
 });
 
@@ -78,7 +79,7 @@ async function toggleAutostart() {
     await autostartSet(autostart.value);
   } catch (e) {
     autostart.value = !autostart.value;
-    autostartError.value = String(e);
+    autostartError.value = errorText(e);
   }
 }
 
@@ -99,7 +100,7 @@ async function changeTheme(event) {
   } catch (e) {
     applyTheme(previous);
     form.ui.theme = previous;
-    themeError.value = String(e);
+    themeError.value = errorText(e);
   }
 }
 
@@ -116,7 +117,7 @@ async function changePalette(event) {
   } catch (e) {
     applyPalette(previous);
     form.ui.palette = previous;
-    paletteError.value = String(e);
+    paletteError.value = errorText(e);
   }
 }
 
@@ -159,7 +160,7 @@ async function checkUpdate() {
   } catch (e) {
     updateState.value = "idle";
     updateFailed.value = true;
-    updateMessage.value = String(e);
+    updateMessage.value = errorText(e);
   }
 }
 
@@ -185,7 +186,7 @@ async function installAvailable() {
   } catch (e) {
     updateState.value = "available";
     updateFailed.value = true;
-    updateMessage.value = String(e);
+    updateMessage.value = errorText(e);
   }
 }
 
@@ -203,7 +204,7 @@ async function save() {
     status.value = t("settings.saved");
     failed.value = false;
   } catch (e) {
-    status.value = String(e);
+    status.value = errorText(e);
     failed.value = true;
   } finally {
     saving.value = false;

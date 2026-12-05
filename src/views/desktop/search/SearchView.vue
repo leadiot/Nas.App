@@ -18,7 +18,7 @@ import {
 import { usePageToast } from "@/composables/useToast";
 import { FILE_KIND } from "@/enums";
 import { t } from "@/i18n";
-import { formatShortTime } from "@/utils/format";
+import { errorText, formatShortTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { docSearch } from "@/views/common/docSearch";
 import { loadFolderMap, normalizeKind, openHomeFile, recordAccess, resolveLocalPath } from "@/views/common/openFile";
@@ -89,7 +89,7 @@ async function clearHistory() {
     await searchHistoryClear();
     history.value = [];
   } catch (e) {
-    error.value = String(e);
+    error.value = errorText(e);
   }
 }
 
@@ -144,7 +144,7 @@ async function performSearch(value = keyword.value) {
     // 搜索完成后默认选中第一条，方便直接 Enter 打开
     activeIndex.value = results.value.length ? 0 : -1;
   } catch (e) {
-    error.value = String(e);
+    error.value = errorText(e);
     results.value = [];
   } finally {
     loading.value = false;

@@ -1,0 +1,9 @@
+// 简体中文文案聚合：作为默认语言随入口静态加载。
+import common from "../messages/common/zh-CN.js";
+import files from "../messages/files/zh-CN.js";
+import sync from "../messages/sync/zh-CN.js";
+import tools from "../messages/tools/zh-CN.js";
+import app from "../messages/app/zh-CN.js";
+import viewer from "../messages/viewer/zh-CN.js";
+
+export default { ...common, ...files, ...sync, ...tools, ...app, ...viewer };

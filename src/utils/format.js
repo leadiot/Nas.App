@@ -2,9 +2,32 @@
  * 通用格式化与错误展示工具。
  */
 
-/** 将异常转为可展示的文本。 */
+/** 将异常转为可展示的文本；兼容 Tauri 返回的结构化错误 { code, message }。 */
 export function errorText(error) {
-  return error instanceof Error ? error.message : String(error);
+  if (error instanceof Error) {
+    return error.message;
+  }
+  if (error && typeof error === "object" && typeof error.message === "string") {
+    return error.message;
+  }
+  return String(error);
+}
+
+/** 结构化错误中的稳定错误码；普通 Error / 字符串返回空串。 */
+export function errorCode(error) {
+  return error && typeof error === "object" && typeof error.code === "string"
+    ? error.code
+    : "";
+}
+
+/** 错误码是否为鉴权失效（Rust 侧 AppError::Unauthorized）。 */
+export function isUnauthorizedCode(code) {
+  return code === "unauthorized";
+}
+
+/** 鉴权失效（服务端 401/403）：调用方应重新登录或重新锁定私密空间。 */
+export function isUnauthorized(error) {
+  return isUnauthorizedCode(errorCode(error));
 }
 
 /** 毫秒时间戳格式化为本地时间；空值返回占位符。 */

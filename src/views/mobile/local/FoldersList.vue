@@ -243,7 +243,7 @@ function onRowKeydown(event, row) {
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <button
         type="button"
-        class="appbar-add"
+        class="appbar-btn"
         :disabled="busy"
         :title="$t('sync.folders.create')"
         :aria-label="$t('sync.folders.create')"
@@ -253,7 +253,7 @@ function onRowKeydown(event, row) {
       </button>
       <button
         type="button"
-        class="appbar-add"
+        class="appbar-btn"
         :disabled="busy"
         :title="$t('sync.folders.more')"
         :aria-label="$t('sync.folders.more')"
@@ -280,9 +280,9 @@ function onRowKeydown(event, row) {
       </button>
     </div>
 
-    <div v-if="commonOpen" class="mf-dialog-mask" @click.self="commonOpen = false">
-      <div class="mf-dialog" role="dialog" :aria-label="$t('sync.folders.commonDialogTitle')">
-        <h3 class="mf-dialog-title">{{ $t("sync.folders.commonDialogTitle") }}</h3>
+    <div v-if="commonOpen" class="dialog-mask" @click.self="commonOpen = false">
+      <div class="dialog mf-dialog" role="dialog" :aria-label="$t('sync.folders.commonDialogTitle')">
+        <h3 class="dialog-title">{{ $t("sync.folders.commonDialogTitle") }}</h3>
         <p v-if="commonLoading" class="mf-dialog-tip">{{ $t("common.loading") }}</p>
         <p v-else-if="commonError" class="mf-dialog-tip danger">{{ commonError }}</p>
         <p v-else-if="candidates.length === 0" class="mf-dialog-tip">
@@ -301,13 +301,13 @@ function onRowKeydown(event, row) {
             </span>
           </label>
         </div>
-        <div class="mf-dialog-actions">
-          <button type="button" class="mf-btn" @click="commonOpen = false">
+        <div class="dialog-actions">
+          <button type="button" class="btn" @click="commonOpen = false">
             {{ $t("common.cancel") }}
           </button>
           <button
             type="button"
-            class="mf-btn primary"
+            class="btn btn-primary"
             :disabled="selectedItems.length === 0 || busy"
             @click="confirmCommon"
           >
@@ -317,18 +317,18 @@ function onRowKeydown(event, row) {
       </div>
     </div>
 
-    <p v-if="loading && rows.length === 0" class="mf-empty">
+    <p v-if="loading && rows.length === 0" class="mobile-empty">
       {{ $t("common.loading") }}
     </p>
-    <div v-else-if="rows.length === 0" class="mf-empty-card">
-      <span class="mf-empty-icon" aria-hidden="true"><AppIcon name="folder" /></span>
-      <p class="mf-empty-text">{{ $t("sync.folders.empty") }}</p>
+    <div v-else-if="rows.length === 0" class="mobile-empty-card">
+      <span class="mobile-empty-icon" aria-hidden="true"><AppIcon name="folder" /></span>
+      <p class="mobile-empty-text">{{ $t("sync.folders.empty") }}</p>
       <button type="button" class="mf-create-btn" :disabled="busy" @click="onCreate">
         {{ $t("sync.folders.create") }}
       </button>
     </div>
-    <ul v-else class="mf-list">
-      <li v-for="row in rows" :key="row.id" class="mf-row">
+    <ul v-else class="mobile-list">
+      <li v-for="row in rows" :key="row.id" class="mobile-row">
         <SwipeRow
           :ref="(el) => setRowRef(row.id, el)"
           :actions="SWIPE_ACTIONS"
@@ -338,7 +338,7 @@ function onRowKeydown(event, row) {
           @close="openRowId = null"
         >
           <div
-            class="mf-foreground"
+            class="mobile-row-front"
             role="button"
             tabindex="0"
             :aria-label="rowAriaLabel(row)"
@@ -391,7 +391,7 @@ function onRowKeydown(event, row) {
       </li>
     </ul>
 
-    <div v-if="rows.length" class="mf-list-end">
+    <div v-if="rows.length" class="mobile-more">
       <span v-if="loading">{{ $t("common.loading") }}</span>
       <span v-else>{{ $t("common.noMore") }}</span>
     </div>
@@ -405,71 +405,6 @@ function onRowKeydown(event, row) {
   gap: 10px;
 }
 
-.appbar-add {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #ffffff;
-}
-
-.appbar-add svg {
-  width: 24px;
-  height: 24px;
-}
-
-.appbar-add:active {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.appbar-add:disabled {
-  opacity: 0.5;
-}
-
-.mf-empty {
-  padding: 36px 12px;
-  font-size: 13px;
-  color: var(--muted);
-  text-align: center;
-}
-
-.mf-empty-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 48px 24px;
-  text-align: center;
-}
-
-.mf-empty-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--brand-soft);
-  color: #ffd700;
-}
-
-.mf-empty-icon svg {
-  width: 28px;
-  height: 28px;
-}
-
-.mf-empty-text {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
 .mf-create-btn {
   padding: 8px 20px;
   border: 0;
@@ -481,53 +416,6 @@ function onRowKeydown(event, row) {
 
 .mf-create-btn:disabled {
   opacity: 0.5;
-}
-
-/* 与其他移动端列表一致：加载中显示 loading，全部加载完显示「没有更多数据了」 */
-.mf-list-end {
-  display: flex;
-  flex: none;
-  justify-content: center;
-  padding: 12px 0 16px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.mf-list {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
-}
-
-.mf-row {
-  position: relative;
-  overflow: hidden;
-  background: var(--row-bg);
-}
-
-.mf-foreground {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
-}
-
-.mf-foreground:active {
-  background: var(--panel-alt);
-}
-
-.mf-foreground:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.mf-row:last-child .mf-foreground {
-  border-bottom: 0;
 }
 
 .mf-icon {
@@ -685,32 +573,12 @@ function onRowKeydown(event, row) {
   opacity: 0.5;
 }
 
-.mf-dialog-mask {
-  position: fixed;
-  z-index: 50;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(0, 0, 0, 0.45);
-}
-
+/* 常用目录弹窗复用全局 .dialog，本块只补纵向布局与列表滚动 */
 .mf-dialog {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  width: 100%;
-  max-width: 420px;
   max-height: 76vh;
-  padding: 18px;
-  border-radius: 12px;
-  background: var(--row-bg);
-}
-
-.mf-dialog-title {
-  margin: 0;
-  font-size: 16px;
 }
 
 .mf-dialog-tip {
@@ -759,28 +627,4 @@ function onRowKeydown(event, row) {
   white-space: nowrap;
 }
 
-.mf-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.mf-btn {
-  padding: 8px 18px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  font-size: 14px;
-}
-
-.mf-btn.primary {
-  border-color: var(--brand);
-  background: var(--brand);
-  color: #ffffff;
-}
-
-.mf-btn:disabled {
-  opacity: 0.5;
-}
 </style>

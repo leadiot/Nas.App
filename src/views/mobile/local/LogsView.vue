@@ -19,10 +19,20 @@ import { useLoadMore } from "@/composables/useLoadMore";
 import { useTable } from "@/composables/useTable";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
-import { DIRECTION, FILE_TYPE, HANDLE, OPT, PAGE, RESULT } from "@/enums";
+import { DIRECTION, FILE_TYPE, PAGE, RESULT } from "@/enums";
 import { errorText, formatShortTime, formatSize } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { logFilter } from "@/views/common/logFilter";
+import {
+  DIR_TEXT,
+  HANDLE_TEXT,
+  OPT_TEXT,
+  RESULT_TEXT,
+  dirOptions,
+  handleOptions,
+  optOptions,
+  resultOptions,
+} from "@/views/common/logOptions";
 
 const PULL_THRESHOLD = 64;
 const MAX_PULL = 96;
@@ -69,51 +79,6 @@ usePageToast({ error, notice });
 
 // 触底追加下一页，对齐原生 ScmScrollAdapter + foot_item_res_file
 const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
-
-const dirOptions = [
-  { value: DIRECTION.UPLOAD, label: "common.upload" },
-  { value: DIRECTION.DOWNLOAD, label: "common.download" },
-];
-
-const optOptions = [
-  { value: OPT.DELETE, label: "common.delete" },
-  { value: OPT.RESTORE, label: "sync.logs.opt.restore" },
-  { value: OPT.CREATE, label: "sync.logs.opt.create" },
-  { value: OPT.CHANGE, label: "sync.logs.opt.modify" },
-  { value: OPT.RENAME, label: "sync.logs.opt.rename" },
-  { value: OPT.MOVE, label: "sync.logs.opt.move" },
-  { value: OPT.COPY, label: "sync.logs.opt.copy" },
-  { value: OPT.COMPRESS, label: "sync.logs.opt.compress" },
-  { value: OPT.EXTRACT, label: "sync.logs.opt.extract" },
-  { value: OPT.SHARE, label: "sync.logs.opt.share" },
-  { value: OPT.UNSHARE, label: "sync.logs.opt.unshare" },
-  { value: OPT.PRIVATE, label: "sync.logs.opt.private" },
-  { value: OPT.UNPRIVATE, label: "sync.logs.opt.unprivate" },
-];
-
-const handleOptions = [
-  { value: HANDLE.PENDING, label: "sync.logs.handle.pending" },
-  { value: HANDLE.PAUSED, label: "sync.logs.handle.paused" },
-  { value: HANDLE.RUNNING, label: "sync.logs.handle.running" },
-  { value: HANDLE.DONE, label: "sync.logs.handle.done" },
-];
-
-const resultOptions = [
-  { value: RESULT.FAILURE, label: "sync.logs.result.failed" },
-  { value: RESULT.SUCCESS, label: "sync.logs.result.success" },
-];
-
-const DIR_TEXT = {
-  [DIRECTION.UPLOAD]: "common.upload",
-  [DIRECTION.DOWNLOAD]: "common.download",
-};
-const OPT_TEXT = Object.fromEntries(optOptions.map((item) => [item.value, item.label]));
-const HANDLE_TEXT = Object.fromEntries(handleOptions.map((item) => [item.value, item.label]));
-const RESULT_TEXT = {
-  [RESULT.NONE]: "sync.logs.result.default",
-  [RESULT.FAILURE]: "sync.logs.result.failed",
-  [RESULT.SUCCESS]: "sync.logs.result.success",
-};
 
 function filterValue(value) {
   const number = Number(value || 0);
@@ -502,11 +467,11 @@ onBeforeUnmount(() => {
 
     <div v-if="selectMode" class="ml-select-hint">{{ $t("sync.logs.selectHint") }}</div>
 
-    <p v-if="loading && items.length === 0" class="ml-empty">
+    <p v-if="loading && items.length === 0" class="mobile-empty">
       {{ $t("common.loading") }}
     </p>
-    <p v-else-if="items.length === 0" class="ml-empty">{{ $t("sync.logs.empty") }}</p>
-    <ul v-else class="ml-list">
+    <p v-else-if="items.length === 0" class="mobile-empty">{{ $t("sync.logs.empty") }}</p>
+    <ul v-else class="mobile-list">
       <li
         v-for="row in items"
         :key="row.id"
@@ -554,7 +519,7 @@ onBeforeUnmount(() => {
     </ul>
 
     <!-- 对齐原生 foot_item_res_file：加载中 / 没有更多数据了 -->
-    <div ref="sentinel" class="ml-more-tip">
+    <div ref="sentinel" class="mobile-more">
       <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
       <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
     </div>
@@ -796,21 +761,6 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
-.ml-empty {
-  padding: 36px 12px;
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
-}
-
-.ml-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
-}
-
 .ml-row {
   display: flex;
   align-items: center;
@@ -962,14 +912,6 @@ onBeforeUnmount(() => {
   color: var(--muted);
 }
 
-.ml-more-tip {
-  display: flex;
-  flex: none;
-  justify-content: center;
-  padding: 12px 0 16px;
-  color: var(--muted);
-  font-size: 12px;
-}
 
 .ml-footer {
   position: sticky;

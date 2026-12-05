@@ -11,11 +11,9 @@ import { browserOpen, getAppInfo } from "@/api";
 import { bind, session } from "@/session";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
+import { DEMO_MOBILE, HELP_URL } from "@/links";
 import { errorText } from "@/utils/format";
 
-// 演示账户指向公共只读服务，走的是和手工输入完全一样的绑定流程。
-const DEMO = { host: "demo.c-nas.net", codes: "T50000000050", pass: "4qx350rijmxsrxhg" };
-const HELP_URL = "http://www.c-nas.net/help.html";
 const TERMS_DOC = { key: "bind.termsTitle", src: "/terms.html" };
 const PRIVACY_DOC = { key: "bind.privacyTitle", src: "/privacy.html" };
 
@@ -80,7 +78,7 @@ async function submit() {
 
 function useDemo() {
   // 仅填充演示账户到输入框，由用户勾选协议后点击绑定按钮提交
-  Object.assign(form, DEMO);
+  Object.assign(form, DEMO_MOBILE);
 }
 
 function openDoc(target) {

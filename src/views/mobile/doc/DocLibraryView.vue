@@ -86,10 +86,10 @@ onDeactivated(() => {
 <template>
   <div ref="root" class="dl">
     <Teleport v-if="active" to="#mobile-appbar-actions">
-      <button type="button" class="dl-action" :aria-label="$t('common.search')" @click="openSearch">
+      <button type="button" class="appbar-btn" :aria-label="$t('common.search')" @click="openSearch">
         <AppIcon name="search" />
       </button>
-      <button type="button" class="dl-action" :aria-label="$t('common.refresh')" @click="load">
+      <button type="button" class="appbar-btn" :aria-label="$t('common.refresh')" @click="load">
         <AppIcon name="refresh" />
       </button>
     </Teleport>
@@ -112,7 +112,7 @@ onDeactivated(() => {
 
     <p v-if="loading && items.length === 0" class="dl-empty">{{ $t("common.loading") }}</p>
     <p v-else-if="items.length === 0" class="dl-empty">{{ $t("common.noMore") }}</p>
-    <ul v-else class="dl-list">
+    <ul v-else class="mobile-list">
       <li v-for="row in items" :key="row.id" class="dl-row">
         <button type="button" class="dl-item" @click="onRowClick(row)">
           <span class="dl-icon" :class="{ dir: row.type === FILE_TYPE.DIR }">
@@ -140,24 +140,6 @@ onDeactivated(() => {
   flex-direction: column;
   min-height: 100%;
   background: var(--bg);
-}
-
-.dl-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #ffffff;
-}
-
-.dl-action svg {
-  width: 20px;
-  height: 20px;
 }
 
 .dl-crumbs {
@@ -195,15 +177,6 @@ onDeactivated(() => {
   color: var(--muted);
   font-size: 14px;
   text-align: center;
-}
-
-.dl-list {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
 }
 
 .dl-row {

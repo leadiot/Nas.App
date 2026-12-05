@@ -1,3 +1,4 @@
+use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 use std::fmt;
 
@@ -29,12 +30,32 @@ impl fmt::Display for AppError {
 
 impl std::error::Error for AppError {}
 
+impl AppError {
+    /// 稳定错误码：前端据此区分可编程处理的错误（如 unauthorized 触发重新登录），
+    /// 展示文案仍以 message 为准。
+    pub fn code(&self) -> &'static str {
+        match self {
+            AppError::Config(_) => "config",
+            AppError::Database(_) => "database",
+            AppError::Http(_) => "http",
+            AppError::Api(_) => "api",
+            AppError::Unauthorized(_) => "unauthorized",
+            AppError::Io(_) => "io",
+            AppError::Startup(_) => "startup",
+        }
+    }
+}
+
+/// 序列化为 { code, message }：错误码供前端分支处理，message 沿用 Display 文案。
 impl Serialize for AppError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        serializer.serialize_str(&self.to_string())
+        let mut state = serializer.serialize_struct("AppError", 2)?;
+        state.serialize_field("code", self.code())?;
+        state.serialize_field("message", &self.to_string())?;
+        state.end()
     }
 }
 
@@ -57,3 +78,18 @@ impl From<sea_orm::DbErr> for AppError {
 }
 
 pub type AppResult<T> = Result<T, AppError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serializes_as_structured_error() {
+        let value = serde_json::to_value(AppError::Unauthorized("登录状态已失效".into())).unwrap();
+        assert_eq!(value["code"], "unauthorized");
+        assert_eq!(value["message"], "未授权: 登录状态已失效");
+
+        let value = serde_json::to_value(AppError::Io("磁盘已满".into())).unwrap();
+        assert_eq!(value["code"], "io");
+    }
+}

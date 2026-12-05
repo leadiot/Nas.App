@@ -11,7 +11,13 @@ import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useTable } from "@/composables/useTable";
 import { t } from "@/i18n";
 import { FILE_TYPE, PAGE } from "@/enums";
-import { errorText, formatSize } from "@/utils/format";
+import {
+  errorCode,
+  errorText,
+  formatSize,
+  isUnauthorized,
+  isUnauthorizedCode,
+} from "@/utils/format";
 
 const COLUMN_DEFAULTS = [
   { key: "name", label: "common.name", width: 0, class: "cell-name" },
@@ -53,16 +59,16 @@ export function useRemoteExplorer(options = {}) {
   );
 
   function fail(e) {
-    const message = errorText(e);
-    table.error.value = message;
-    if (message.includes("401")) {
+    table.error.value = errorText(e);
+    table.errorKind.value = errorCode(e);
+    if (isUnauthorized(e)) {
       onUnauthorized?.();
     }
   }
 
   async function load() {
     await table.load();
-    if (table.error.value.includes("401")) {
+    if (isUnauthorizedCode(table.errorKind.value)) {
       onUnauthorized?.();
     }
   }

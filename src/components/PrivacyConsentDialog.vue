@@ -8,9 +8,7 @@
 import { computed } from "vue";
 import { browserOpen } from "@/api";
 import { t } from "@/i18n";
-
-const TERMS_URL = "http://www.c-nas.net/terms.html";
-const PRIVACY_URL = "http://www.c-nas.net/privacy.html";
+import { PRIVACY_PAGE_URL, TERMS_PAGE_URL } from "@/links";
 
 const emit = defineEmits(["agree", "disagree"]);
 
@@ -28,8 +26,8 @@ const messageHtml = computed(() => {
   const termsLabel = t("privacy.termsLabel");
   const privacyLabel = t("privacy.privacyLabel");
   let html = escapeHtml(text).replace(/\n/g, "<br/>");
-  html = html.split(termsLabel).join(`<a class="privacy-link" data-url="${TERMS_URL}">${escapeHtml(termsLabel)}</a>`);
-  html = html.split(privacyLabel).join(`<a class="privacy-link" data-url="${PRIVACY_URL}">${escapeHtml(privacyLabel)}</a>`);
+  html = html.split(termsLabel).join(`<a class="privacy-link" data-url="${TERMS_PAGE_URL}">${escapeHtml(termsLabel)}</a>`);
+  html = html.split(privacyLabel).join(`<a class="privacy-link" data-url="${PRIVACY_PAGE_URL}">${escapeHtml(privacyLabel)}</a>`);
   return html;
 });
 

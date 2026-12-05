@@ -8,11 +8,9 @@ import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { browserOpen, getAppInfo } from "@/api";
 import { bind, session } from "@/session";
 import { t } from "@/i18n";
+import { DEMO_DESKTOP, HELP_URL } from "@/links";
+import { errorText } from "@/utils/format";
 
-// 演示账户指向公共只读服务，走的是和手工输入完全一样的绑定流程。
-const DEMO = { host: "http://demo.c-nas.net", codes: "T10000000010", pass: "l8mm0pjmnctft7u2" };
-
-const HELP_URL = "http://www.c-nas.net/help.html";
 // 协议与条款随应用打包（public/），绑定前离线可读，也不依赖站点是否可达。
 const TERMS_DOC = { key: "bind.termsTitle", src: "/terms.html" };
 const PRIVACY_DOC = { key: "bind.privacyTitle", src: "/privacy.html" };
@@ -55,7 +53,7 @@ async function doBind(input) {
   try {
     await bind(input);
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = errorText(e);
   } finally {
     submitting.value = false;
   }
@@ -79,7 +77,7 @@ async function useDemo() {
   }
 
   // 不回填表单，避免用户误以为是自己输入的配置。
-  await doBind(DEMO);
+  await doBind(DEMO_DESKTOP);
 }
 
 function openDoc(target) {
@@ -93,7 +91,7 @@ async function openLink(url) {
   try {
     await browserOpen(url);
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = errorText(e);
   }
 }
 
@@ -141,7 +139,7 @@ async function scanImage(source) {
       error.value = "";
     }
   } catch (e) {
-    scan.error = e instanceof Error ? e.message : String(e);
+    scan.error = errorText(e);
   } finally {
     scan.busy = false;
   }
@@ -154,7 +152,7 @@ async function pickImage() {
     path = await pickFile({ multiple: false, filters: IMAGE_FILTERS });
   } catch (e) {
     // 权限缺失或运行时不支持时，选择框本身就会失败，要把原因留在弹窗里。
-    scan.error = e instanceof Error ? e.message : String(e);
+    scan.error = errorText(e);
     return;
   }
   if (typeof path !== "string" || path === "") return;

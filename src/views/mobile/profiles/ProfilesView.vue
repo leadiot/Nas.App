@@ -7,9 +7,11 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
+import ChoiceDialog from "@/views/mobile/profiles/ChoiceDialog.vue";
 import { getAppInfo, getConfig } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { usePageToast } from "@/composables/useToast";
+import { HELP_URL, SITE_URL } from "@/links";
 import { openMobilePage } from "@/mobileNav";
 import { logout, session } from "@/session";
 import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
@@ -17,11 +19,9 @@ import { updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
 import { errorText } from "@/utils/format";
 
-const SITE_URL = "http://www.c-nas.net";
-
 // 协议与隐私随应用打包（public/），帮助页只有线上地址。
 const DOCS = {
-  help: { titleKey: "mine.help", src: "http://www.c-nas.net/help.html" },
+  help: { titleKey: "mine.help", src: HELP_URL },
   terms: { titleKey: "mine.terms", src: "/terms.html" },
   privacy: { titleKey: "mine.privacy", src: "/privacy.html" },
 };
@@ -72,6 +72,20 @@ const languageLabel = computed(() => {
   const option = localeOptions.find((item) => item.value === localePreference.value);
   return option ? (option.label ?? t(option.labelKey)) : t("settings.followSystem");
 });
+
+// 三个选择弹窗只负责展示，label 在此按当前语言展开
+const themeChoices = computed(() =>
+  THEME_OPTIONS.map((option) => ({ value: option.value, label: t(option.titleKey) })),
+);
+const paletteChoices = computed(() =>
+  paletteOptions.map((option) => ({ value: option.value, label: t(option.labelKey) })),
+);
+const languageChoices = computed(() =>
+  localeOptions.map((option) => ({
+    value: option.value,
+    label: option.label ?? t(option.labelKey),
+  })),
+);
 
 onMounted(loadInfo);
 
@@ -314,77 +328,32 @@ async function handleLogout() {
       {{ $t("layout.logout") }}
     </button>
 
-    <div v-if="themeOpen" class="dialog-mask" @click.self="themeOpen = false">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t("mine.appearance") }}</h3>
-        <div class="choice-options">
-          <button
-            v-for="option in THEME_OPTIONS"
-            :key="option.value"
-            type="button"
-            class="choice-option"
-            :class="{ active: themePreference === option.value }"
-            @click="chooseTheme(option.value)"
-          >
-            <span>{{ $t(option.titleKey) }}</span>
-            <AppIcon v-if="themePreference === option.value" class="choice-check" name="check" />
-          </button>
-        </div>
-        <div class="dialog-actions">
-          <button type="button" class="btn" @click="themeOpen = false">
-            {{ $t("common.cancel") }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ChoiceDialog
+      v-if="themeOpen"
+      :title="$t('mine.appearance')"
+      :options="themeChoices"
+      :value="themePreference"
+      @close="themeOpen = false"
+      @select="chooseTheme"
+    />
 
-    <div v-if="paletteOpen" class="dialog-mask" @click.self="paletteOpen = false">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t("settings.accentColor") }}</h3>
-        <div class="choice-options">
-          <button
-            v-for="option in paletteOptions"
-            :key="option.value"
-            type="button"
-            class="choice-option"
-            :class="{ active: palettePreference === option.value }"
-            @click="choosePalette(option.value)"
-          >
-            <span>{{ $t(option.labelKey) }}</span>
-            <AppIcon v-if="palettePreference === option.value" class="choice-check" name="check" />
-          </button>
-        </div>
-        <div class="dialog-actions">
-          <button type="button" class="btn" @click="paletteOpen = false">
-            {{ $t("common.cancel") }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ChoiceDialog
+      v-if="paletteOpen"
+      :title="$t('settings.accentColor')"
+      :options="paletteChoices"
+      :value="palettePreference"
+      @close="paletteOpen = false"
+      @select="choosePalette"
+    />
 
-    <div v-if="languageOpen" class="dialog-mask" @click.self="languageOpen = false">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t("settings.language") }}</h3>
-        <div class="choice-options">
-          <button
-            v-for="option in localeOptions"
-            :key="option.value"
-            type="button"
-            class="choice-option"
-            :class="{ active: localePreference === option.value }"
-            @click="chooseLanguage(option.value)"
-          >
-            <span>{{ option.label ?? $t(option.labelKey) }}</span>
-            <AppIcon v-if="localePreference === option.value" class="choice-check" name="check" />
-          </button>
-        </div>
-        <div class="dialog-actions">
-          <button type="button" class="btn" @click="languageOpen = false">
-            {{ $t("common.cancel") }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ChoiceDialog
+      v-if="languageOpen"
+      :title="$t('settings.language')"
+      :options="languageChoices"
+      :value="localePreference"
+      @close="languageOpen = false"
+      @select="chooseLanguage"
+    />
 
     <div v-if="updateOpen" class="dialog-mask" @click.self="updateOpen = false">
       <div class="dialog">
@@ -577,40 +546,6 @@ async function handleLogout() {
   width: 18px;
   height: 18px;
   color: var(--muted);
-}
-
-.choice-options {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.choice-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--text);
-  font-size: 14px;
-  text-align: left;
-}
-
-.choice-option.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.choice-check {
-  flex: none;
-  width: 18px;
-  height: 18px;
 }
 
 .config-field {

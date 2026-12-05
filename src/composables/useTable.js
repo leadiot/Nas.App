@@ -1,6 +1,7 @@
 // 列表页通用状态机：分页、加载、错误、多选。
 // 只负责数据与状态，不涉及任何表格渲染，渲染交给视图或 DataTable 组件。
 import { computed, ref } from "vue";
+import { errorCode, errorText } from "@/utils/format";
 
 // 把不同接口的返回结构归一为 { items, total }
 // 兼容：{ items, total }、{ items, totalItems }、纯数组
@@ -45,6 +46,8 @@ export function useTable(options = {}) {
   const size = ref(pageSize);
   const loading = ref(false);
   const error = ref("");
+  // 最近一次请求失败的结构化错误码（如 unauthorized），error 只保留展示文案
+  const errorKind = ref("");
   const selectedIds = ref([]);
   // 请求序号：后发起的请求生效，过期响应直接丢弃
   let requestSeq = 0;
@@ -72,6 +75,7 @@ export function useTable(options = {}) {
     if (!silent) {
       loading.value = true;
       error.value = "";
+      errorKind.value = "";
     }
 
     try {
@@ -95,7 +99,8 @@ export function useTable(options = {}) {
       }
 
       if (!silent) {
-        error.value = e instanceof Error ? e.message : String(e);
+        error.value = errorText(e);
+        errorKind.value = errorCode(e);
         if (!merge) {
           items.value = [];
           total.value = 0;
@@ -223,6 +228,7 @@ export function useTable(options = {}) {
     // 状态
     loading,
     error,
+    errorKind,
     // 选择
     selectedIds,
     allSelected,
