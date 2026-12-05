@@ -67,7 +67,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         )
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .tooltip("Nas.Net")
+        .tooltip("松果（Nas.Net）")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
             "quit" => app.exit(0),

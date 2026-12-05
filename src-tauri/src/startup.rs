@@ -84,7 +84,7 @@ fn popup(text: &str) {
     use windows::Win32::UI::WindowsAndMessaging::{MB_OK, MessageBoxW};
 
     let text = windows::core::HSTRING::from(text);
-    let caption = windows::core::HSTRING::from("Nas.Net");
+    let caption = windows::core::HSTRING::from("松果（Nas.Net）");
     unsafe { MessageBoxW(None, &text, &caption, MB_OK) };
 }
 
