@@ -249,7 +249,7 @@ onDeactivated(() => {
     </Teleport>
 
     <template v-if="!editor && !detail">
-      <div class="ap-list contacts-list">
+      <div class="ap-list">
         <div v-for="row in rows" :key="row.id" class="ap-row contacts-row">
           <div class="ap-row-btn" @click="selectMode ? toggleSelect(row) : detail = row">
             <input v-if="selectMode" type="checkbox" class="ap-check contacts-check"
@@ -484,10 +484,6 @@ onDeactivated(() => {
 .contacts-home {
   position: relative;
   padding-bottom: 0;
-}
-
-.contacts-list {
-  padding-bottom: 80px;
 }
 
 .contacts-row {

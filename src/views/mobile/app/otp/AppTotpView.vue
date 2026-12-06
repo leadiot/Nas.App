@@ -361,7 +361,7 @@ function openUri() {
         uriText.value = text;
       }
     })
-    .catch(() => {});
+    .catch(() => { });
   view.value = "uri";
 }
 
@@ -592,7 +592,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mobile-page">
+  <div class="mobile-page totp-home">
     <Teleport v-if="active && view === 'list'" to="#mobile-appbar-actions">
       <AppBarMenu :items="menuItems" @action="onMenu" />
     </Teleport>
@@ -600,16 +600,9 @@ onBeforeUnmount(() => {
     <!-- 列表：对应 activity_app_totp + item_app_totp -->
     <template v-if="view === 'list'">
       <div class="ap-card-list totp-list">
-        <div v-for="row in rows" :key="row.id" class="mobile-card totp-card">
-          <button
-            type="button"
-            class="ap-card-btn totp-row"
-            @click="openInfo(row)"
-            @touchstart.passive="onRowDown(row)"
-            @touchend="onRowUp"
-            @touchcancel="onRowUp"
-            @contextmenu.prevent="requestDelete(row)"
-          >
+        <div v-for="row in rows" :key="row.id" class="mobile-card">
+          <button type="button" class="ap-card-btn totp-row" @click="openInfo(row)" @touchstart.passive="onRowDown(row)"
+            @touchend="onRowUp" @touchcancel="onRowUp" @contextmenu.prevent="requestDelete(row)">
             <span class="cell-icon totp-initial">{{ initial(row) }}</span>
             <span class="cell-body">
               <span class="cell-title">{{ row.issuer || $t("app.totp.untitled") }}</span>
@@ -682,14 +675,8 @@ onBeforeUnmount(() => {
         </label>
         <label class="totp-field">
           <span class="totp-label danger">{{ $t("app.totp.secret") }}</span>
-          <input
-            v-model="form.secret"
-            class="totp-input totp-secret"
-            :placeholder="$t('app.totp.secretHint')"
-            maxlength="128"
-            autocapitalize="characters"
-            spellcheck="false"
-          />
+          <input v-model="form.secret" class="totp-input totp-secret" :placeholder="$t('app.totp.secretHint')"
+            maxlength="128" autocapitalize="characters" spellcheck="false" />
           <span v-if="formError.secret" class="totp-error">{{ formError.secret }}</span>
           <span class="totp-helper">{{ $t("app.totp.secretHelper") }}</span>
         </label>
@@ -711,16 +698,8 @@ onBeforeUnmount(() => {
         </label>
         <label class="totp-field">
           <span class="totp-label">{{ $t("app.totp.period") }}</span>
-          <input
-            v-model="form.period"
-            class="totp-input"
-            type="number"
-            inputmode="numeric"
-            min="1"
-            max="999"
-            maxlength="3"
-            :placeholder="$t('app.totp.periodHint')"
-          />
+          <input v-model="form.period" class="totp-input" type="number" inputmode="numeric" min="1" max="999"
+            maxlength="3" :placeholder="$t('app.totp.periodHint')" />
         </label>
       </div>
       <div class="totp-footer">
@@ -740,19 +719,15 @@ onBeforeUnmount(() => {
       <div class="totp-form">
         <label class="totp-field">
           <span class="totp-label">{{ $t("app.totp.uriLabel") }}</span>
-          <textarea
-            v-model="uriText"
-            class="totp-input totp-uri"
-            rows="4"
-            :placeholder="$t('app.totp.uriHint')"
-            spellcheck="false"
-          ></textarea>
+          <textarea v-model="uriText" class="totp-input totp-uri" rows="4" :placeholder="$t('app.totp.uriHint')"
+            spellcheck="false"></textarea>
           <span v-if="uriError" class="totp-error">{{ uriError }}</span>
           <span class="totp-helper">{{ $t("app.totp.uriHelper") }}</span>
         </label>
       </div>
       <div class="totp-footer">
-        <button type="button" class="btn btn-primary btn-block totp-save" @click="addFromUri">{{ $t("app.totp.add") }}</button>
+        <button type="button" class="btn btn-primary btn-block totp-save" @click="addFromUri">{{ $t("app.totp.add")
+        }}</button>
       </div>
     </div>
 
@@ -797,16 +772,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 列表：RecyclerView paddingTop 4 / paddingBottom 80，item margin 12×4 */
-.totp-list {
-  gap: 0;
-  padding: 4px 0 80px;
+.totp-home {
+  position: relative;
+  padding: 12px;
 }
 
-.totp-card {
-  margin: 4px 12px;
-  border: 0.5px solid var(--border);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+/* 列表：RecyclerView paddingTop 4 / paddingBottom 80，item margin 12×4 */
+.totp-list {
+  gap: 12px;
 }
 
 .totp-row {
@@ -900,7 +873,7 @@ onBeforeUnmount(() => {
   background: var(--border);
 }
 
-.totp-progress > i {
+.totp-progress>i {
   display: block;
   height: 100%;
   background: var(--brand);

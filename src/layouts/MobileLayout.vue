@@ -81,15 +81,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="shell mobile">
+  <div class="mobile shell">
     <header v-if="!immersive" class="appbar">
-      <button
-        v-if="isChildPage"
-        type="button"
-        class="appbar-back"
-        :aria-label="$t('common.back')"
-        @click="goBack"
-      >
+      <button v-if="isChildPage" type="button" class="appbar-back" :aria-label="$t('common.back')" @click="goBack">
         <AppIcon name="arrow-back" />
       </button>
       <h1 class="title">{{ titleText }}</h1>
@@ -97,14 +91,8 @@ onBeforeUnmount(() => {
     </header>
 
     <nav v-if="!isChildPage && !immersive && currentSection.items.length > 1" class="segments">
-      <button
-        v-for="item in currentSection.items"
-        :key="item.key"
-        type="button"
-        class="segment"
-        :class="{ active: item.key === mobileNav.pageKey }"
-        @click="selectPage(item.key)"
-      >
+      <button v-for="item in currentSection.items" :key="item.key" type="button" class="segment"
+        :class="{ active: item.key === mobileNav.pageKey }" @click="selectPage(item.key)">
         {{ $t(item.titleKey) }}
       </button>
     </nav>
@@ -118,18 +106,15 @@ onBeforeUnmount(() => {
 
     <!-- 底部标签只在四个分区首页显示；快捷入口/二级页作为独立页面，返回即可，不占导航 -->
     <nav v-if="!isChildPage && !immersive" class="tabbar">
-      <button
-        v-for="section in mobileSections"
-        :key="section.key"
-        type="button"
-        class="tab"
-        :class="{ active: section.key === currentSection.key }"
-        @click="selectSection(section)"
-      >
+      <button v-for="section in mobileSections" :key="section.key" type="button" class="tab"
+        :class="{ active: section.key === currentSection.key }" @click="selectSection(section)">
         <AppIcon class="tab-icon" :name="section.icon" />
         <span class="tab-label">{{ $t(section.titleKey) }}</span>
       </button>
     </nav>
+
+    <!-- 底部安全区域 -->
+    <div style="height: var(--inset-bottom);"></div>
 
     <ToastHost />
 
@@ -139,13 +124,7 @@ onBeforeUnmount(() => {
         <p class="ap-hint">{{ $t("common.exitMessage") }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="exitConfirm = false">{{ $t("common.cancel") }}</button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            :loading="exiting"
-            :aria-busy="exiting"
-            @click="confirmExit"
-          >
+          <button type="button" class="btn btn-primary" :loading="exiting" :aria-busy="exiting" @click="confirmExit">
             {{ $t("common.confirm") }}
           </button>
         </div>
@@ -254,13 +233,11 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 12px 14px 16px;
-  background: var(--panel);
 }
 
 /* 满宽列表页：去掉四周边衬，让白色数据区直接贴边；浅灰页面底色用于衬托白色行 */
 .view.flush {
   padding: 0;
-  background: var(--bg);
 }
 
 /* 预览页：深色铺满可用区，隐藏滚动条，内容由查看器自行管理 */
@@ -272,8 +249,7 @@ onBeforeUnmount(() => {
 .tabbar {
   display: flex;
   flex: none;
-  height: calc(56px + var(--inset-bottom));
-  padding-bottom: var(--inset-bottom);
+  height: 56px;
   border-top: 1px solid var(--border);
   background: var(--panel);
 }

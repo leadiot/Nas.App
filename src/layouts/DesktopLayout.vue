@@ -103,7 +103,7 @@ async function handleLogout() {
 </script>
 
 <template>
-  <div class="shell">
+  <div class="shell desktop">
     <header class="topbar">
       <div class="brand">
         <img class="brand-mark" src="/logo.png" alt="" />
@@ -206,7 +206,6 @@ async function handleLogout() {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--bg);
 }
 
 .topbar {

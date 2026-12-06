@@ -22,8 +22,9 @@ export const QUICK_ENTRIES = [
 
 export const ALL_APP_ENTRIES = [
   ...QUICK_ENTRIES.filter((entry) => entry.code !== "more"),
-  { code: "music", icon: "app-music", titleKey: "quick.music", page: PAGE_KEYS.music },
-  { code: "photo", icon: "image", titleKey: "app.photo", page: PAGE_KEYS.photo },
-  { code: "calllog", icon: "app-calllog", titleKey: "app.calllog", page: PAGE_KEYS.calllog },
+  // 音乐/相册/通话记录：功能有待完善
+  // { code: "music", icon: "app-music", titleKey: "quick.music", page: PAGE_KEYS.music },
+  // { code: "photo", icon: "image", titleKey: "app.photo", page: PAGE_KEYS.photo },
+  // { code: "calllog", icon: "app-calllog", titleKey: "app.calllog", page: PAGE_KEYS.calllog },
   { code: "game2048", icon: "game", titleKey: "app.game2048", page: PAGE_KEYS.game2048 },
 ];

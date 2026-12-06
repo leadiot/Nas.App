@@ -416,7 +416,7 @@ onDeactivated(() => {
 
     <template v-if="!editor">
       <div class="ap-card-list notes-list">
-        <div v-for="row in visible" :key="row.id" class="mobile-card notes-card">
+        <div v-for="row in visible" :key="row.id" class="mobile-card">
           <span
             class="cell-rail"
             :class="row.pinned ? 'accent' : Number(row.priority) >= 2 ? 'danger' : Number(row.priority) === 1 ? 'brand' : ''"
@@ -534,23 +534,11 @@ onDeactivated(() => {
 <style scoped>
 .notes-home {
   position: relative;
-  padding-bottom: 0;
+  padding: 12px;
 }
 
 .notes-list {
-  gap: 0;
-  padding: 4px 0 80px;
-}
-
-.notes-card {
-  margin: 4px 12px;
-  border: 0.5px solid var(--border);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-
-.notes-card .ap-card-btn {
-  min-height: 0;
-  padding: 12px;
+  gap: 12px;
 }
 
 .notes-title {

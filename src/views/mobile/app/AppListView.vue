@@ -23,7 +23,7 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
 <style scoped>
 /* 该页在 FLUSH_PAGE_KEYS 中（布局不加四周边衬），页面留白由列表自己提供 */
 .app-list-page {
-  padding: 12px 12px calc(16px + var(--inset-bottom));
+  padding: 12px;
 }
 
 .app-list {

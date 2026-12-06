@@ -246,8 +246,7 @@ onActivated(loadRecent);
 
 <style scoped>
 .home {
-  padding: 16px 16px 40px;
-  color: var(--text);
+  padding: 16px 16px;
 }
 
 .home-card,

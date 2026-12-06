@@ -380,6 +380,7 @@ onDeactivated(() => {
   display: flex;
   flex-direction: column;
   padding: 16px;
+  gap: 6px;
 }
 
 /* ── 快速添加卡片（12dp 圆角 + 1dp 描边，elevation 0） ── */
@@ -466,7 +467,6 @@ onDeactivated(() => {
   flex-direction: column;
   gap: 6px;
   margin-top: 8px;
-  padding: 2px 0 8px;
 }
 
 .gtd-task {

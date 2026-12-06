@@ -241,7 +241,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 .game-page {
   display: flex;
   flex-direction: column;
-  padding: 12px 16px calc(16px + var(--inset-bottom));
+  padding: 16px;
 }
 
 .game-scores {
