@@ -984,7 +984,7 @@ function chooseRemotePath() {
         <button v-if="!mobile" type="button" class="btn" :disabled="busy" @click="close">
           {{ $t("common.cancel") }}
         </button>
-        <button type="button" class="btn btn-primary" :disabled="busy || running" @click="save">
+        <button type="button" class="btn btn-primary" :disabled="busy || running" :loading="busy || running" :aria-busy="busy || running" @click="save">
           {{ $t("common.save") }}
         </button>
       </div>

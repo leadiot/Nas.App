@@ -301,7 +301,7 @@ onBeforeUnmount(() => {
 
     <!-- 对齐原生 activity_res_local 底部固定的「返回上层」大按钮 -->
     <div class="ms-footer">
-      <button type="button" class="ms-up-btn" @click="goUp">
+      <button type="button" class="btn btn-primary btn-block ms-up-btn" @click="goUp">
         <AppIcon name="go-up" />
         <span>{{ $t("files.remote.goUp") }}</span>
       </button>
@@ -455,16 +455,9 @@ onBeforeUnmount(() => {
 }
 
 .ms-up-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   gap: 8px;
-  width: 100%;
-  padding: 10px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--brand);
-  color: #ffffff;
+  height: 44px;
+  padding: 0 12px;
   font-size: 14px;
 }
 

@@ -263,8 +263,7 @@ button {
 }
 
 /* 默认按钮直接使用 .btn；类型类采用 btn-primary / btn-success 等命名。 */
-.btn-primary,
-.btn.primary {
+.btn-primary {
   --btn-type: var(--accent);
   --btn-type-strong: var(--accent-strong);
   --btn-soft: var(--accent-soft);
@@ -273,15 +272,13 @@ button {
   color: var(--accent-contrast);
 }
 
-.btn-primary:not(:disabled):hover,
-.btn.primary:not(:disabled):hover {
+.btn-primary:not(:disabled):hover {
   border-color: var(--accent-strong);
   background: var(--accent-strong);
   color: var(--accent-contrast);
 }
 
-.btn-primary:not(:disabled):active,
-.btn.primary:not(:disabled):active {
+.btn-primary:not(:disabled):active {
   border-color: var(--accent-strong);
   background: var(--accent-strong);
   color: var(--accent-contrast);
@@ -291,8 +288,7 @@ button {
 .btn-success,
 .btn-info,
 .btn-warning,
-.btn-danger,
-.btn.danger {
+.btn-danger {
   color: #fff;
 }
 
@@ -320,8 +316,7 @@ button {
   background: var(--notice-text);
 }
 
-.btn-danger,
-.btn.danger {
+.btn-danger {
   --btn-type: var(--danger);
   --btn-type-strong: var(--danger);
   --btn-soft: var(--danger-soft);
@@ -332,8 +327,7 @@ button {
 .btn-success:not(:disabled):hover,
 .btn-info:not(:disabled):hover,
 .btn-warning:not(:disabled):hover,
-.btn-danger:not(:disabled):hover,
-.btn.danger:not(:disabled):hover {
+.btn-danger:not(:disabled):hover {
   border-color: transparent;
   color: #fff;
   filter: brightness(0.9);
@@ -342,8 +336,7 @@ button {
 .btn-success:not(:disabled):active,
 .btn-info:not(:disabled):active,
 .btn-warning:not(:disabled):active,
-.btn-danger:not(:disabled):active,
-.btn.danger:not(:disabled):active {
+.btn-danger:not(:disabled):active {
   border-color: transparent;
   color: #fff;
   filter: brightness(0.8);

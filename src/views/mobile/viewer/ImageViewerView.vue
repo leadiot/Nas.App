@@ -457,7 +457,7 @@ onBeforeUnmount(() => {
       <div v-if="loading" class="state">{{ $t("common.loading") }}</div>
       <div v-else-if="failed" class="state state-error">
         <span>{{ $t("imageViewer.loadFailed") }}</span>
-        <button type="button" class="retry-btn" @click="retryLoad">
+        <button type="button" class="btn btn-round retry-btn" @click="retryLoad">
           {{ $t("common.retry") }}
         </button>
       </div>
@@ -525,7 +525,7 @@ onBeforeUnmount(() => {
           <button type="button" class="btn confirm-btn" @click="confirmOpen = false">
             {{ $t("common.cancel") }}
           </button>
-          <button type="button" class="btn btn-danger confirm-btn" :disabled="busy" @click="removeCurrent">
+          <button type="button" class="btn btn-danger confirm-btn" :disabled="busy" :loading="busy" :aria-busy="busy" @click="removeCurrent">
             {{ $t("common.delete") }}
           </button>
         </div>
@@ -585,12 +585,18 @@ onBeforeUnmount(() => {
 }
 
 .retry-btn {
-  padding: 6px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 16px;
+  padding: 0 16px;
+  border-color: rgba(255, 255, 255, 0.35);
   background: transparent;
   color: #ffffff;
   font-size: 13px;
+}
+
+.retry-btn:not(:disabled):hover,
+.retry-btn:not(:disabled):active {
+  border-color: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
 }
 
 .top-bar,

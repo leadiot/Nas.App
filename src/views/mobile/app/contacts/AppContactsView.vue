@@ -238,14 +238,11 @@ onDeactivated(() => {
       <div class="ap-list contacts-list">
         <div v-for="row in rows" :key="row.id" class="ap-row contacts-row">
           <div class="ap-row-btn" @click="selectMode ? toggleSelect(row) : detail = row">
-            <input
-              v-if="selectMode"
-              type="checkbox"
-              class="ap-check contacts-check"
-              :checked="selected.includes(row.id)"
-              @click.stop="toggleSelect(row)"
-            />
-            <span class="ap-icon contacts-list-icon"><AppIcon name="app-contacts" /></span>
+            <input v-if="selectMode" type="checkbox" class="ap-check contacts-check"
+              :checked="selected.includes(row.id)" @click.stop="toggleSelect(row)" />
+            <span class="ap-icon contacts-list-icon">
+              <AppIcon name="app-contacts" />
+            </span>
             <span class="ap-body">
               <span class="ap-name contacts-name">{{ row.name }}</span>
               <span class="contacts-subline">
@@ -259,7 +256,7 @@ onDeactivated(() => {
       <p v-if="!rows.length" class="ap-empty contacts-empty" @click="requestSystemImport">
         {{ $t("app.contacts.empty") }}
       </p>
-      <button v-if="!selectMode" type="button" class="ap-fab contacts-fab" :aria-label="$t('app.contacts.add')" @click="openCreate">
+      <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.contacts.add')" @click="openCreate">
         <AppIcon name="plus" />
       </button>
       <input ref="fileInput" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden @change="importFile" />
@@ -267,7 +264,9 @@ onDeactivated(() => {
 
     <div v-else-if="detail && !editor" class="ap-subview">
       <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.back')" @click="detail = null"><AppIcon name="arrow-back" /></button>
+        <button type="button" :aria-label="$t('common.back')" @click="detail = null">
+          <AppIcon name="arrow-back" />
+        </button>
         <span class="ap-subtitle">{{ $t("app.contacts.detail") }}</span>
       </div>
       <div class="ap-subbody contacts-detail-body">
@@ -285,12 +284,8 @@ onDeactivated(() => {
             <div class="contacts-detail-card">
               <template v-for="(item, index) in fieldEntries(detail, group)" :key="`${group.key}-${index}`">
                 <div v-if="index" class="contacts-card-divider"></div>
-                <component
-                  :is="group.prefix ? 'a' : 'div'"
-                  class="contacts-detail-row"
-                  :class="{ linked: group.prefix }"
-                  :href="fieldHref(group, item.value)"
-                >
+                <component :is="group.prefix ? 'a' : 'div'" class="contacts-detail-row"
+                  :class="{ linked: group.prefix }" :href="fieldHref(group, item.value)">
                   <AppIcon :name="group.icon" />
                   <span class="contacts-detail-copy">
                     <span class="contacts-detail-type">{{ typeLabel(group, item.type) }}</span>
@@ -308,13 +303,9 @@ onDeactivated(() => {
           <div class="contacts-detail-card">
             <template v-for="(item, index) in section.rows" :key="item.label">
               <div v-if="index" class="contacts-card-divider"></div>
-              <component
-                :is="item.website ? 'a' : 'div'"
-                class="contacts-detail-row"
-                :class="{ linked: item.website }"
+              <component :is="item.website ? 'a' : 'div'" class="contacts-detail-row" :class="{ linked: item.website }"
                 :href="item.website ? websiteHref(item.value) : null"
-                @click.prevent="item.website && openWebsite(item.value)"
-              >
+                @click.prevent="item.website && openWebsite(item.value)">
                 <AppIcon :name="item.icon" />
                 <span class="contacts-detail-copy">
                   <span class="contacts-detail-type">{{ item.label }}</span>
@@ -327,19 +318,25 @@ onDeactivated(() => {
         </template>
       </div>
       <div class="ap-bottom-actions contacts-bottom-actions">
-        <button type="button" class="btn primary" @click="openEdit(detail)">{{ $t("common.edit") }}</button>
+        <button type="button" class="btn btn-primary" @click="openEdit(detail)">{{ $t("common.edit") }}</button>
         <button type="button" class="btn btn-danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</button>
       </div>
     </div>
 
     <div v-else class="ap-subview">
       <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.back')" @click="requestCloseEditor"><AppIcon name="arrow-back" /></button>
+        <button type="button" :aria-label="$t('common.back')" @click="requestCloseEditor">
+          <AppIcon name="arrow-back" />
+        </button>
         <span class="ap-subtitle">{{ form.id ? $t("app.contacts.edit") : $t("app.contacts.add") }}</span>
-        <button type="button" :aria-label="$t('common.save')" @click="save"><AppIcon name="check" /></button>
+        <button type="button" :aria-label="$t('common.save')" @click="save">
+          <AppIcon name="check" />
+        </button>
       </div>
       <div class="ap-subbody contacts-edit-body">
-        <div class="contacts-edit-avatar"><AppIcon name="app-contacts" /></div>
+        <div class="contacts-edit-avatar">
+          <AppIcon name="app-contacts" />
+        </div>
         <div class="contacts-name-card">
           <AppIcon name="app-contacts" />
           <input v-model="form.name" :placeholder="$t('app.contacts.name')" maxlength="256" />
@@ -356,23 +353,32 @@ onDeactivated(() => {
                   <option v-for="[value, label] in group.types" :key="value" :value="value">{{ $t(label) }}</option>
                 </select>
                 <input v-model="item.value" :placeholder="$t(group.label)" />
-                <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.delete')" @click="removeField(group, index)">
+                <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.delete')"
+                  @click="removeField(group, index)">
                   <AppIcon name="trash" />
                 </button>
               </div>
             </template>
-            <button type="button" class="contacts-add-field" @click="addField(group)">+&nbsp; {{ $t("app.contacts.addField") }}</button>
+            <button type="button" class="btn btn-primary btn-plain contacts-add-field" @click="addField(group)">+&nbsp;
+              {{
+                $t("app.contacts.addField") }}</button>
           </div>
         </template>
 
         <div v-show="moreExpanded">
           <div class="contacts-section-title">{{ $t("app.contacts.organization") }}</div>
           <div class="contacts-edit-card">
-            <div class="contacts-static-input"><AppIcon name="office" /><input v-model="form.company" :placeholder="$t('app.contacts.company')" /></div>
+            <div class="contacts-static-input">
+              <AppIcon name="office" /><input v-model="form.company" :placeholder="$t('app.contacts.company')" />
+            </div>
             <div class="contacts-card-divider"></div>
-            <div class="contacts-static-input"><AppIcon name="doc-text" /><input v-model="form.title" :placeholder="$t('app.contacts.jobTitle')" /></div>
+            <div class="contacts-static-input">
+              <AppIcon name="doc-text" /><input v-model="form.title" :placeholder="$t('app.contacts.jobTitle')" />
+            </div>
             <div class="contacts-card-divider"></div>
-            <div class="contacts-static-input"><AppIcon name="users" /><input v-model="form.department" :placeholder="$t('app.contacts.department')" /></div>
+            <div class="contacts-static-input">
+              <AppIcon name="users" /><input v-model="form.department" :placeholder="$t('app.contacts.department')" />
+            </div>
           </div>
 
           <template v-for="group in moreGroups" :key="group.key">
@@ -386,22 +392,34 @@ onDeactivated(() => {
                     <option v-for="[value, label] in group.types" :key="value" :value="value">{{ $t(label) }}</option>
                   </select>
                   <input v-model="item.value" :placeholder="$t(group.label)" />
-                  <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.delete')" @click="removeField(group, index)">
+                  <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.delete')"
+                    @click="removeField(group, index)">
                     <AppIcon name="trash" />
                   </button>
                 </div>
               </template>
-              <button type="button" class="contacts-add-field" @click="addField(group)">+&nbsp; {{ $t("app.contacts.addField") }}</button>
+              <button type="button" class="btn btn-primary btn-plain contacts-add-field"
+                @click="addField(group)">+&nbsp; {{
+                  $t("app.contacts.addField") }}</button>
             </div>
           </template>
 
           <div class="contacts-section-title">{{ $t("app.contacts.personal") }}</div>
           <div class="contacts-edit-card">
-            <div class="contacts-static-input"><AppIcon name="app-contacts" /><input v-model="form.nickname" :placeholder="$t('app.contacts.nickname')" /></div>
+            <div class="contacts-static-input">
+              <AppIcon name="app-contacts" /><input v-model="form.nickname"
+                :placeholder="$t('app.contacts.nickname')" />
+            </div>
             <div class="contacts-card-divider"></div>
-            <div class="contacts-static-input"><AppIcon name="globe" /><input v-model="form.website" :placeholder="$t('app.contacts.website')" inputmode="url" /></div>
+            <div class="contacts-static-input">
+              <AppIcon name="globe" /><input v-model="form.website" :placeholder="$t('app.contacts.website')"
+                inputmode="url" />
+            </div>
             <div class="contacts-card-divider"></div>
-            <div class="contacts-static-input contacts-note-input"><AppIcon name="doc-text" /><textarea v-model="form.note" :placeholder="$t('app.contacts.note')" rows="4"></textarea></div>
+            <div class="contacts-static-input contacts-note-input">
+              <AppIcon name="doc-text" /><textarea v-model="form.note" :placeholder="$t('app.contacts.note')"
+                rows="4"></textarea>
+            </div>
           </div>
         </div>
 
@@ -418,7 +436,7 @@ onDeactivated(() => {
         <p class="ap-hint">{{ $t("app.contacts.deleteConfirm") }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
         </div>
       </div>
     </div>
@@ -428,7 +446,8 @@ onDeactivated(() => {
         <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</button>
+          <button type="button" class="btn btn-danger" @click="dialog = null; editor = false">{{ $t("app.discard")
+            }}</button>
           <button type="button" class="btn" @click="dialog = null; save()">{{ $t("common.save") }}</button>
         </div>
       </div>
@@ -440,7 +459,7 @@ onDeactivated(() => {
         <p class="ap-hint">{{ $t("app.contacts.importSystemConfirm") }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</button>
+          <button type="button" class="btn btn-primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</button>
         </div>
       </div>
     </div>
@@ -531,10 +550,6 @@ onDeactivated(() => {
   font-size: 16px;
 }
 
-.contacts-fab {
-  bottom: calc(72px + var(--inset-bottom));
-}
-
 .contacts-detail-body,
 .contacts-edit-body {
   padding: 0 16px 24px;
@@ -596,12 +611,11 @@ onDeactivated(() => {
 
 .contacts-detail-row.linked:active,
 .contacts-field-row button:active,
-.contacts-add-field:active,
 .contacts-more-toggle:active {
   background: var(--hover);
 }
 
-.contacts-detail-row > svg:first-child {
+.contacts-detail-row>svg:first-child {
   flex: none;
   width: 24px;
   height: 24px;
@@ -706,8 +720,8 @@ onDeactivated(() => {
   padding: 12px 8px 12px 12px;
 }
 
-.contacts-field-row > svg,
-.contacts-static-input > svg {
+.contacts-field-row>svg,
+.contacts-static-input>svg {
   flex: none;
   width: 24px;
   height: 24px;
@@ -768,10 +782,7 @@ onDeactivated(() => {
   width: calc(100% - 24px);
   min-height: 36px;
   margin: 0 12px 12px;
-  border: 0;
   border-radius: 8px;
-  background: var(--brand-soft);
-  color: var(--brand);
   font-size: 14px;
 }
 
@@ -787,7 +798,7 @@ onDeactivated(() => {
   min-height: 96px;
 }
 
-.contacts-note-input > svg {
+.contacts-note-input>svg {
   margin-top: 2px;
 }
 

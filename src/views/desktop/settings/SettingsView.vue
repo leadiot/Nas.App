@@ -384,10 +384,10 @@ async function save() {
               </span>
             </div>
             <div class="setting-control">
-              <button type="button" class="btn" :disabled="updateBusy" @click="checkUpdate">
+              <button type="button" class="btn" :disabled="updateBusy" :loading="updateBusy" :aria-busy="updateBusy" @click="checkUpdate">
                 {{ updateState === "checking" ? $t("settings.checkingUpdate") : $t("settings.checkUpdate") }}
               </button>
-              <button v-if="available" type="button" class="btn btn-primary" :disabled="updateBusy" @click="installAvailable">
+              <button v-if="available" type="button" class="btn btn-primary" :disabled="updateBusy" :loading="updateBusy" :aria-busy="updateBusy" @click="installAvailable">
                 {{
                   updateState === "downloading"
                     ? $t("settings.updateDownloading", { percent: updateProgress })
@@ -400,7 +400,7 @@ async function save() {
       </section>
 
       <div class="settings-actions">
-        <button type="button" class="btn btn-primary" :disabled="saving" @click="save">
+        <button type="button" class="btn btn-primary" :disabled="saving" :loading="saving" :aria-busy="saving" @click="save">
           {{ saving ? $t("settings.saving") : $t("settings.saveButton") }}
         </button>
         <span class="form-status" :class="{ error: failed }">{{ status }}</span>

@@ -488,7 +488,7 @@ onDeactivated(() => {
         <p class="ap-hint">{{ $t("app.notes.deleteConfirm", { name: form.title || $t("app.notes.untitled") }) }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
         </div>
       </div>
     </div>
@@ -498,7 +498,7 @@ onDeactivated(() => {
         <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</button>
+          <button type="button" class="btn btn-danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</button>
           <button type="button" class="btn" @click="dialog = null; save()">{{ $t("common.save") }}</button>
         </div>
       </div>

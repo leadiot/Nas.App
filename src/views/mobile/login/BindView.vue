@@ -244,7 +244,7 @@ onBeforeUnmount(() => {
           </span>
         </label>
 
-        <button type="button" class="btn btn-primary btn-block bind-btn" :disabled="!canSubmit()" @click="submit">
+        <button type="button" class="btn btn-primary btn-block bind-btn" :disabled="!canSubmit()" :loading="submitting" :aria-busy="submitting" @click="submit">
           {{ submitting ? $t("bind.submitting") : $t("bind.submit") }}
         </button>
 

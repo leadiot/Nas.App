@@ -236,7 +236,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
         <p class="ap-hint">{{ $t("app.photo.deleteConfirm", { name: nameOf(dialog) }) }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
         </div>
       </div>
     </div>

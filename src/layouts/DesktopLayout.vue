@@ -130,7 +130,7 @@ async function handleLogout() {
         <span v-if="session.info" class="topbar-user">
           {{ session.info.user_names || session.info.terminal_names }}
         </span>
-        <button type="button" class="topbar-logout" @click="handleLogout">
+        <button type="button" class="btn btn-small topbar-logout" @click="handleLogout">
           {{ $t("layout.logout") }}
         </button>
       </div>
@@ -320,17 +320,13 @@ async function handleLogout() {
 }
 
 .topbar-logout {
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  border-radius: 6px;
+  border-color: rgba(255, 255, 255, 0.4);
   background: transparent;
   color: #ffffff;
-  font-size: 12px;
-  cursor: pointer;
 }
 
-.topbar-logout:hover {
+.topbar-logout:not(:disabled):hover,
+.topbar-logout:not(:disabled):active {
   border-color: #ffffff;
   background: rgba(255, 255, 255, 0.16);
   color: #ffffff;

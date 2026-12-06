@@ -278,7 +278,7 @@ onDeactivated(() => {
         <button type="button" class="btn" :disabled="busy" @click="deleting = null">
           {{ $t("common.cancel") }}
         </button>
-        <button type="button" class="btn btn-danger" :disabled="busy" @click="remove">
+        <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="remove">
           {{ $t("common.delete") }}
         </button>
       </div>

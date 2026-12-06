@@ -230,7 +230,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
           </label>
         </div>
 
-        <button type="button" class="btn btn-primary bind-submit" :disabled="!canSubmit" @click="submit">
+        <button type="button" class="btn btn-primary bind-submit" :disabled="!canSubmit" :loading="submitting" :aria-busy="submitting" @click="submit">
           {{ submitting ? $t("bind.submitting") : $t("bind.submit") }}
         </button>
 

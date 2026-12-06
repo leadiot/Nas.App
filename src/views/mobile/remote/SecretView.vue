@@ -144,7 +144,7 @@ function lock() {
       />
       <p v-if="needSetup" class="secret-hint">{{ $t("files.private.lengthHint") }}</p>
       <p v-if="message" class="secret-error" role="alert">{{ message }}</p>
-      <button type="submit" class="btn btn-primary btn-block secret-submit" :disabled="submitting">
+      <button type="submit" class="btn btn-primary btn-block secret-submit" :disabled="submitting" :loading="submitting" :aria-busy="submitting">
         {{
           submitting
             ? $t("files.private.submitting")

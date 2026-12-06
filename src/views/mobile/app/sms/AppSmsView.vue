@@ -194,14 +194,11 @@ onDeactivated(() => {
       <div class="ap-list sms-list">
         <div v-for="row in rows" :key="row.id" class="ap-row sms-row">
           <div class="ap-row-btn" @click="selectMode ? toggleSelect(row) : detail = row">
-            <input
-              v-if="selectMode"
-              type="checkbox"
-              class="ap-check sms-check"
-              :checked="selected.includes(row.id)"
-              @click.stop="toggleSelect(row)"
-            />
-            <span class="ap-icon sms-list-icon"><AppIcon name="chat" /></span>
+            <input v-if="selectMode" type="checkbox" class="ap-check sms-check" :checked="selected.includes(row.id)"
+              @click.stop="toggleSelect(row)" />
+            <span class="ap-icon sms-list-icon">
+              <AppIcon name="chat" />
+            </span>
             <span class="ap-body">
               <span class="ap-name sms-address">{{ row.address || "—" }}</span>
               <span class="sms-text">{{ row.body || "—" }}</span>
@@ -216,7 +213,7 @@ onDeactivated(() => {
       <p v-if="!rows.length" class="ap-empty sms-empty" @click="requestSystemImport">
         {{ $t("app.sms.empty") }}
       </p>
-      <button v-if="!selectMode" type="button" class="ap-fab sms-fab" :aria-label="$t('app.sms.add')" @click="openCreate">
+      <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.sms.add')" @click="openCreate">
         <AppIcon name="plus" />
       </button>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
@@ -224,7 +221,9 @@ onDeactivated(() => {
 
     <div v-else-if="detail && !editor" class="ap-subview">
       <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.back')" @click="detail = null"><AppIcon name="arrow-back" /></button>
+        <button type="button" :aria-label="$t('common.back')" @click="detail = null">
+          <AppIcon name="arrow-back" />
+        </button>
         <span class="ap-subtitle">{{ $t("app.sms.detail") }}</span>
       </div>
       <div class="ap-subbody sms-detail-body">
@@ -259,32 +258,42 @@ onDeactivated(() => {
         </div>
       </div>
       <div class="ap-bottom-actions sms-bottom-actions">
-        <button type="button" class="btn primary" @click="openEdit(detail)">{{ $t("common.edit") }}</button>
+        <button type="button" class="btn btn-primary" @click="openEdit(detail)">{{ $t("common.edit") }}</button>
         <button type="button" class="btn btn-danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</button>
       </div>
     </div>
 
     <div v-else class="ap-subview">
       <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.back')" @click="requestCloseEditor"><AppIcon name="arrow-back" /></button>
+        <button type="button" :aria-label="$t('common.back')" @click="requestCloseEditor">
+          <AppIcon name="arrow-back" />
+        </button>
         <span class="ap-subtitle">{{ form.id ? $t("app.sms.edit") : $t("app.sms.add") }}</span>
-        <button type="button" :aria-label="$t('common.save')" @click="save"><AppIcon name="check" /></button>
+        <button type="button" :aria-label="$t('common.save')" @click="save">
+          <AppIcon name="check" />
+        </button>
       </div>
       <div class="ap-subbody sms-edit-body">
         <div class="sms-card sms-edit-row">
-          <span class="sms-edit-icon"><AppIcon name="phone" /></span>
+          <span class="sms-edit-icon">
+            <AppIcon name="phone" />
+          </span>
           <input v-model="form.address" class="sms-input" inputmode="tel" :placeholder="$t('app.sms.address')" />
         </div>
 
         <div v-if="form.id" class="sms-card sms-edit-row sms-type-row" role="button" @click="typePicking = true">
-          <span class="sms-edit-icon"><AppIcon name="label" /></span>
+          <span class="sms-edit-icon">
+            <AppIcon name="label" />
+          </span>
           <span class="sms-type-value">{{ typeLabel(form.type) }}</span>
           <AppIcon class="sms-type-arrow" name="chevron-right" />
         </div>
 
         <div class="sms-card sms-body-card">
           <div class="sms-body-head">
-            <span class="sms-edit-icon"><AppIcon name="chat" /></span>
+            <span class="sms-edit-icon">
+              <AppIcon name="chat" />
+            </span>
             <textarea v-model="form.body" class="sms-textarea" :placeholder="$t('app.sms.body')" rows="6"></textarea>
           </div>
           <span class="sms-count">{{ $t("app.sms.charCount", { count: String(form.body || "").length }) }}</span>
@@ -298,7 +307,7 @@ onDeactivated(() => {
         <p class="ap-hint">{{ $t("app.sms.deleteConfirm") }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
         </div>
       </div>
     </div>
@@ -308,7 +317,8 @@ onDeactivated(() => {
         <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</button>
+          <button type="button" class="btn btn-danger" @click="dialog = null; editor = false">{{ $t("app.discard")
+          }}</button>
           <button type="button" class="btn" @click="dialog = null; save()">{{ $t("common.save") }}</button>
         </div>
       </div>
@@ -320,7 +330,7 @@ onDeactivated(() => {
         <p class="ap-hint">{{ $t("app.sms.importSystemConfirm") }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</button>
+          <button type="button" class="btn btn-primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</button>
         </div>
       </div>
     </div>
@@ -340,14 +350,8 @@ onDeactivated(() => {
       <div class="ap-dialog ap-center-dialog">
         <h3>{{ $t("app.sms.typePicker") }}</h3>
         <div class="ap-dialog-list">
-          <button
-            v-for="item in TYPES"
-            :key="item.value"
-            type="button"
-            class="ap-dialog-item"
-            :class="{ active: Number(form.type) === item.value }"
-            @click="pickType(item.value)"
-          >
+          <button v-for="item in TYPES" :key="item.value" type="button" class="ap-dialog-item"
+            :class="{ active: Number(form.type) === item.value }" @click="pickType(item.value)">
             {{ $t(item.label) }}
           </button>
         </div>
@@ -454,10 +458,6 @@ onDeactivated(() => {
   color: var(--brand);
   font-size: 16px;
   text-align: center;
-}
-
-.sms-fab {
-  bottom: calc(72px + var(--inset-bottom));
 }
 
 .sms-detail-body {

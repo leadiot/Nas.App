@@ -165,7 +165,7 @@ onDeactivated(() => {
         <label class="ap-field"><span>{{ $t("app.music.name") }}</span><input v-model="form.namec" class="ap-input" /></label>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn primary" @click="save">{{ $t("common.save") }}</button>
+          <button type="button" class="btn btn-primary" @click="save">{{ $t("common.save") }}</button>
         </div>
       </div>
     </div>
@@ -176,7 +176,7 @@ onDeactivated(() => {
         <p class="ap-hint">{{ $t("app.music.deleteConfirm", { name: form.namec }) }}</p>
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
         </div>
       </div>
     </div>

@@ -233,7 +233,7 @@ async function confirmClear() {
           <button type="button" class="btn" :disabled="busy" @click="confirmOpen = false">
             {{ $t("common.cancel") }}
           </button>
-          <button type="button" class="btn btn-danger" :disabled="busy" @click="confirmClear">
+          <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="confirmClear">
             {{ $t("files.trash.clear") }}
           </button>
         </div>

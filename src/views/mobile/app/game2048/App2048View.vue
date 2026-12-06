@@ -226,7 +226,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
           <button v-else-if="dialog === 'over'" type="button" class="btn" @click="dialog = null">
             {{ $t("common.close") }}
           </button>
-          <button type="button" class="btn primary" @click="newGame">{{ $t("app.game.new") }}</button>
+          <button type="button" class="btn btn-primary" @click="newGame">{{ $t("app.game.new") }}</button>
         </div>
       </div>
     </div>

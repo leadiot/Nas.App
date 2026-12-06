@@ -359,7 +359,7 @@ function onRowClick(row) {
           <button type="button" class="btn" :disabled="busy" @click="closeDialog">
             {{ $t("common.cancel") }}
           </button>
-          <button type="button" class="btn btn-danger" :disabled="busy" @click="confirmDialog">
+          <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="confirmDialog">
             {{ dialog.confirmText }}
           </button>
         </div>
