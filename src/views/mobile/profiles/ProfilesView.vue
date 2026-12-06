@@ -6,6 +6,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import DialogShell from "@/components/DialogShell.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import ChoiceDialog from "@/views/mobile/profiles/ChoiceDialog.vue";
 import { getAppInfo, getConfig } from "@/api";
@@ -50,7 +51,6 @@ const syncError = ref("");
 useBackHandler(themeOpen, () => { themeOpen.value = false; });
 useBackHandler(paletteOpen, () => { paletteOpen.value = false; });
 useBackHandler(languageOpen, () => { languageOpen.value = false; });
-useBackHandler(updateOpen, () => { updateOpen.value = false; });
 useBackHandler(syncOpen, () => { syncOpen.value = false; });
 useBackHandler(doc, () => { doc.value = null; });
 
@@ -345,22 +345,19 @@ async function handleLogout() {
     <ChoiceDialog v-if="languageOpen" :title="$t('settings.language')" :options="languageChoices"
       :value="localePreference" @close="languageOpen = false" @select="chooseLanguage" />
 
-    <div v-if="updateOpen" class="dialog-mask" @click.self="updateOpen = false">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t("mine.checkUpdate") }}</h3>
-        <p class="dialog-text">
-          {{ $t("mine.updateHint", { version: version || "—" }) }}
-        </p>
-        <div class="dialog-actions">
-          <button type="button" class="btn" @click="updateOpen = false">
-            {{ $t("common.cancel") }}
-          </button>
-          <button type="button" class="btn btn-primary" @click="openSite">
-            {{ $t("mine.openSite") }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <DialogShell v-model:open="updateOpen" :title="$t('mine.checkUpdate')">
+      <p class="dialog-text">
+        {{ $t("mine.updateHint", { version: version || "—" }) }}
+      </p>
+      <template #actions>
+        <button type="button" class="btn" @click="updateOpen = false">
+          {{ $t("common.cancel") }}
+        </button>
+        <button type="button" class="btn btn-primary" @click="openSite">
+          {{ $t("mine.openSite") }}
+        </button>
+      </template>
+    </DialogShell>
 
     <div v-if="syncOpen" class="dialog-mask" @click.self="syncOpen = false">
       <div class="dialog">

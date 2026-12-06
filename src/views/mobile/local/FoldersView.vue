@@ -5,6 +5,7 @@
  -->
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import DialogShell from "@/components/DialogShell.vue";
 import FoldersList from "@/views/mobile/local/FoldersList.vue";
 import SyncFolderEditor from "@/views/common/SyncFolderEditor.vue";
 import {
@@ -47,7 +48,6 @@ const deleting = ref(null);
 const terminalCodes = ref("");
 
 useBackHandler(editorOpen, () => { editorOpen.value = false; });
-useBackHandler(deleting, () => { deleting.value = null; });
 
 const editorStatus = computed(() => (editorItem.value ? statusOf(editorItem.value.id) : null));
 
@@ -272,20 +272,17 @@ onDeactivated(() => {
     @deleted="onEditorDeleted"
   />
 
-  <div v-if="deleting" class="dialog-mask" @click.self="deleting = null">
-    <div class="dialog">
-      <h3 class="dialog-title">{{ $t("sync.folders.deleteTitle") }}</h3>
-      <p class="dialog-text">
-        {{ $t("sync.folders.deleteConfirm", { name: deleting.name }) }}
-      </p>
-      <div class="dialog-actions">
-        <button type="button" class="btn" :disabled="busy" @click="deleting = null">
-          {{ $t("common.cancel") }}
-        </button>
-        <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="remove">
-          {{ $t("common.delete") }}
-        </button>
-      </div>
-    </div>
-  </div>
+  <DialogShell :open="!!deleting" :title="$t('sync.folders.deleteTitle')" @close="deleting = null">
+    <p class="dialog-text">
+      {{ $t("sync.folders.deleteConfirm", { name: deleting.name }) }}
+    </p>
+    <template #actions>
+      <button type="button" class="btn" :disabled="busy" @click="deleting = null">
+        {{ $t("common.cancel") }}
+      </button>
+      <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="remove">
+        {{ $t("common.delete") }}
+      </button>
+    </template>
+  </DialogShell>
 </template>

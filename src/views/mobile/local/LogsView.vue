@@ -8,6 +8,7 @@
 <script setup>
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import DialogShell from "@/components/DialogShell.vue";
 import {
   syncFolderList,
   syncLogClear,
@@ -48,9 +49,7 @@ const advancedOpen = ref(false);
 const active = ref(false);
 const selectMode = ref(false);
 
-// 系统返回键：最上层先关（确认框 → 详情 → 筛选抽屉 → 多选模式）
-useBackHandler(dialog, closeDialog);
-useBackHandler(detail, () => { detail.value = null; });
+// 系统返回键：筛选抽屉与多选模式（确认框 / 详情弹层由 DialogShell 接管）
 useBackHandler(advancedOpen, () => { advancedOpen.value = false; });
 useBackHandler(selectMode, toggleSelectMode);
 
@@ -515,68 +514,62 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="dialog" class="dialog-mask" @click.self="closeDialog">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t(dialog.titleKey) }}</h3>
-        <p v-if="dialog.mode === 'delete'" class="dialog-text">
-          {{ $t("sync.logs.deleteConfirm", { count: selectedIds.length }) }}
-        </p>
-        <label v-else class="dialog-field">
-          <span>{{ $t("sync.logs.clearScope") }}</span>
-          <select v-model="clearDays" class="select">
-            <option value="30">{{ $t("sync.logs.clear30") }}</option>
-            <option value="90">{{ $t("sync.logs.clear90") }}</option>
-            <option value="0">{{ $t("sync.logs.clearAll") }}</option>
-          </select>
-        </label>
-        <div class="dialog-actions">
-          <button type="button" class="btn" :disabled="busy" @click="closeDialog">
-            {{ $t("common.cancel") }}
-          </button>
-          <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy"
-            @click="confirmDialog">
-            {{ $t(dialog.confirmKey) }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <DialogShell :open="!!dialog" :title="dialog ? $t(dialog.titleKey) : ''" @close="closeDialog">
+      <p v-if="dialog.mode === 'delete'" class="dialog-text">
+        {{ $t("sync.logs.deleteConfirm", { count: selectedIds.length }) }}
+      </p>
+      <label v-else class="dialog-field">
+        <span>{{ $t("sync.logs.clearScope") }}</span>
+        <select v-model="clearDays" class="select">
+          <option value="30">{{ $t("sync.logs.clear30") }}</option>
+          <option value="90">{{ $t("sync.logs.clear90") }}</option>
+          <option value="0">{{ $t("sync.logs.clearAll") }}</option>
+        </select>
+      </label>
+      <template #actions>
+        <button type="button" class="btn" :disabled="busy" @click="closeDialog">
+          {{ $t("common.cancel") }}
+        </button>
+        <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy"
+          @click="confirmDialog">
+          {{ $t(dialog.confirmKey) }}
+        </button>
+      </template>
+    </DialogShell>
 
-    <div v-if="detail" class="dialog-mask" @click.self="detail = null">
-      <div class="dialog dialog-wide">
-        <h3 class="dialog-title">{{ detail.name }}</h3>
-        <dl class="detail-list">
-          <dt>{{ $t("sync.logs.detail.folder") }}</dt>
-          <dd>{{ detail.folderName || detail.folderId || "—" }}</dd>
-          <dt>{{ $t("common.path") }}</dt>
-          <dd>{{ detail.path || "—" }}</dd>
-          <dt>{{ $t("sync.logs.detail.source") }}</dt>
-          <dd>{{ detail.src || "—" }}</dd>
-          <dt>{{ $t("common.size") }}</dt>
-          <dd>{{ formatSize(detail.size) }}</dd>
-          <dt>{{ $t("sync.logs.detail.digest") }}</dt>
-          <dd>{{ detail.hash || "—" }}</dd>
-          <dt>{{ $t("sync.logs.detail.operationDirection") }}</dt>
-          <dd>{{ dirText(detail.dir) }} · {{ optText(detail.opt) }}</dd>
-          <dt>{{ $t("sync.logs.detail.statusResult") }}</dt>
-          <dd>{{ handleText(detail.handle) }} · {{ resultText(detail.result) }}</dd>
-          <dt>{{ $t("sync.logs.detail.retryCount") }}</dt>
-          <dd>{{ detail.retryQty }}</dd>
-          <dt>{{ $t("sync.logs.detail.message") }}</dt>
-          <dd>{{ detail.message || "—" }}</dd>
-          <dt>{{ $t("sync.logs.detail.modifyTime") }}</dt>
-          <dd>{{ formatShortTime(detail.modifyTime) }}</dd>
-          <dt>{{ $t("sync.logs.updatedAt") }}</dt>
-          <dd>{{ formatShortTime(detail.updateTime) }}</dd>
-          <dt>{{ $t("sync.logs.createdAt") }}</dt>
-          <dd>{{ formatShortTime(detail.createTime) }}</dd>
-        </dl>
-        <div class="dialog-actions">
-          <button type="button" class="btn" @click="detail = null">
-            {{ $t("common.close") }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <DialogShell :open="!!detail" :title="detail?.name ?? ''" @close="detail = null">
+      <dl class="detail-list">
+        <dt>{{ $t("sync.logs.detail.folder") }}</dt>
+        <dd>{{ detail.folderName || detail.folderId || "—" }}</dd>
+        <dt>{{ $t("common.path") }}</dt>
+        <dd>{{ detail.path || "—" }}</dd>
+        <dt>{{ $t("sync.logs.detail.source") }}</dt>
+        <dd>{{ detail.src || "—" }}</dd>
+        <dt>{{ $t("common.size") }}</dt>
+        <dd>{{ formatSize(detail.size) }}</dd>
+        <dt>{{ $t("sync.logs.detail.digest") }}</dt>
+        <dd>{{ detail.hash || "—" }}</dd>
+        <dt>{{ $t("sync.logs.detail.operationDirection") }}</dt>
+        <dd>{{ dirText(detail.dir) }} · {{ optText(detail.opt) }}</dd>
+        <dt>{{ $t("sync.logs.detail.statusResult") }}</dt>
+        <dd>{{ handleText(detail.handle) }} · {{ resultText(detail.result) }}</dd>
+        <dt>{{ $t("sync.logs.detail.retryCount") }}</dt>
+        <dd>{{ detail.retryQty }}</dd>
+        <dt>{{ $t("sync.logs.detail.message") }}</dt>
+        <dd>{{ detail.message || "—" }}</dd>
+        <dt>{{ $t("sync.logs.detail.modifyTime") }}</dt>
+        <dd>{{ formatShortTime(detail.modifyTime) }}</dd>
+        <dt>{{ $t("sync.logs.updatedAt") }}</dt>
+        <dd>{{ formatShortTime(detail.updateTime) }}</dd>
+        <dt>{{ $t("sync.logs.createdAt") }}</dt>
+        <dd>{{ formatShortTime(detail.createTime) }}</dd>
+      </dl>
+      <template #actions>
+        <button type="button" class="btn" @click="detail = null">
+          {{ $t("common.close") }}
+        </button>
+      </template>
+    </DialogShell>
 
     <div v-if="advancedOpen" class="drawer-mask" @click.self="advancedOpen = false">
       <aside class="drawer">
@@ -901,12 +894,6 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--border);
 }
 
-.dialog-wide {
-  width: min(520px, calc(100vw - 32px));
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-}
-
 .dialog-field {
   display: flex;
   flex-direction: column;
@@ -919,7 +906,9 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 84px 1fr;
   gap: 8px 12px;
+  min-height: 0;
   margin: 0;
+  overflow-y: auto;
   font-size: 12px;
 }
 

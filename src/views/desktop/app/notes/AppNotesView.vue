@@ -3,6 +3,7 @@
  */
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import DialogShell from "@/components/DialogShell.vue";
 import PageShell from "@/components/PageShell.vue";
 import { noteDelete, noteGet, noteList, noteSave, noteSync } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -421,16 +422,13 @@ onBeforeUnmount(() => {
       </section>
     </div>
 
-    <div v-if="pendingDelete" class="dialog-mask" @click.self="pendingDelete = null">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t("app.notes.deleteTitle") }}</h3>
-        <p class="dialog-text">{{ $t("app.notes.deleteConfirm", { name: displayTitle(pendingDelete) }) }}</p>
-        <div class="dialog-actions">
-          <button type="button" class="btn" @click="pendingDelete = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
-        </div>
-      </div>
-    </div>
+    <DialogShell :open="!!pendingDelete" :title="$t('app.notes.deleteTitle')" @close="pendingDelete = null">
+      <p class="dialog-text">{{ $t("app.notes.deleteConfirm", { name: displayTitle(pendingDelete) }) }}</p>
+      <template #actions>
+        <button type="button" class="btn" @click="pendingDelete = null">{{ $t("common.cancel") }}</button>
+        <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+      </template>
+    </DialogShell>
   </PageShell>
 </template>
 

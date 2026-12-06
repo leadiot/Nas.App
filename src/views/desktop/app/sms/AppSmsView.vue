@@ -3,6 +3,7 @@
 import { computed, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
 import DataTable from "@/components/DataTable.vue";
+import DialogShell from "@/components/DialogShell.vue";
 import PageShell from "@/components/PageShell.vue";
 import { formatShortTime } from "@/utils/format";
 import { SMS_TYPES, smsPayload, smsTypeLabel, useSms } from "@/composables/useSms";
@@ -103,7 +104,13 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
         <div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn btn-primary">{{ $t("common.save") }}</button></div>
       </form>
     </div>
-    <div v-if="deleteOpen" class="dialog-mask" @click.self="deleteOpen = false"><div class="dialog"><h3 class="dialog-title">{{ $t("common.delete") }}</h3><p class="dialog-text">{{ $t("app.sms.deleteConfirm") }}</p><div class="dialog-actions"><button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button><button type="button" class="btn btn-danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</button></div></div></div>
+    <DialogShell v-model:open="deleteOpen" :title="$t('common.delete')">
+      <p class="dialog-text">{{ $t("app.sms.deleteConfirm") }}</p>
+      <template #actions>
+        <button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button>
+        <button type="button" class="btn btn-danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</button>
+      </template>
+    </DialogShell>
   </PageShell>
 </template>
 

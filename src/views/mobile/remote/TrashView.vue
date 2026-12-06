@@ -4,6 +4,7 @@
 <script setup>
 import { onActivated, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import DialogShell from "@/components/DialogShell.vue";
 import { remoteList, trashClear, trashRestore } from "@/api";
 import { useLoadMore } from "@/composables/useLoadMore";
 import { useTable } from "@/composables/useTable";
@@ -42,9 +43,8 @@ const active = ref(false);
 const root = ref(null);
 const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
 
-// 系统返回键：有选中先清空选中，再处理清空确认框
+// 系统返回键：有选中先清空选中（清空确认框由 DialogShell 接管）
 useBackHandler(() => selectedIds.value.length > 0, clearSelection);
-useBackHandler(confirmOpen, () => { confirmOpen.value = false; });
 
 function scrollToTop() {
   root.value?.scrollIntoView({ block: "start" });
@@ -224,26 +224,23 @@ async function confirmClear() {
       </button>
     </div>
 
-    <div v-if="confirmOpen" class="dialog-mask" @click.self="confirmOpen = false">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t("files.trash.clear") }}</h3>
-        <p class="dialog-text">
-          {{
-            selectedIds.length === 0
-              ? $t("files.trash.confirmClearAll")
-              : $t("files.trash.confirmClearSelected")
-          }}
-        </p>
-        <div class="dialog-actions">
-          <button type="button" class="btn" :disabled="busy" @click="confirmOpen = false">
-            {{ $t("common.cancel") }}
-          </button>
-          <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="confirmClear">
-            {{ $t("files.trash.clear") }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <DialogShell v-model:open="confirmOpen" :title="$t('files.trash.clear')">
+      <p class="dialog-text">
+        {{
+          selectedIds.length === 0
+            ? $t("files.trash.confirmClearAll")
+            : $t("files.trash.confirmClearSelected")
+        }}
+      </p>
+      <template #actions>
+        <button type="button" class="btn" :disabled="busy" @click="confirmOpen = false">
+          {{ $t("common.cancel") }}
+        </button>
+        <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="confirmClear">
+          {{ $t("files.trash.clear") }}
+        </button>
+      </template>
+    </DialogShell>
   </div>
 </template>
 

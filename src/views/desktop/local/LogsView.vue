@@ -7,6 +7,7 @@ import { onActivated, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
+import DialogShell from "@/components/DialogShell.vue";
 import PageShell from "@/components/PageShell.vue";
 import {
   syncFolderList,
@@ -545,67 +546,61 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="dialog" class="dialog-mask" @click.self="closeDialog">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t(dialog.titleKey) }}</h3>
-        <p v-if="dialog.mode === 'delete'" class="dialog-text">
-          {{ $t("sync.logs.deleteConfirm", { count: selectedIds.length }) }}
-        </p>
-        <label v-else class="dialog-field">
-          <span>{{ $t("sync.logs.clearScope") }}</span>
-          <select v-model="clearDays" class="select">
-            <option value="30">{{ $t("sync.logs.clear30") }}</option>
-            <option value="90">{{ $t("sync.logs.clear90") }}</option>
-            <option value="0">{{ $t("sync.logs.clearAll") }}</option>
-          </select>
-        </label>
-        <div class="dialog-actions">
-          <button type="button" class="btn" :disabled="busy" @click="closeDialog">
-            {{ $t("common.cancel") }}
-          </button>
-          <button type="button" class="btn btn-danger" :disabled="busy" @click="confirmDialog">
-            {{ $t(dialog.confirmKey) }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <DialogShell :open="!!dialog" :title="dialog ? $t(dialog.titleKey) : ''" @close="closeDialog">
+      <p v-if="dialog.mode === 'delete'" class="dialog-text">
+        {{ $t("sync.logs.deleteConfirm", { count: selectedIds.length }) }}
+      </p>
+      <label v-else class="dialog-field">
+        <span>{{ $t("sync.logs.clearScope") }}</span>
+        <select v-model="clearDays" class="select">
+          <option value="30">{{ $t("sync.logs.clear30") }}</option>
+          <option value="90">{{ $t("sync.logs.clear90") }}</option>
+          <option value="0">{{ $t("sync.logs.clearAll") }}</option>
+        </select>
+      </label>
+      <template #actions>
+        <button type="button" class="btn" :disabled="busy" @click="closeDialog">
+          {{ $t("common.cancel") }}
+        </button>
+        <button type="button" class="btn btn-danger" :disabled="busy" @click="confirmDialog">
+          {{ $t(dialog.confirmKey) }}
+        </button>
+      </template>
+    </DialogShell>
 
-    <div v-if="detail" class="dialog-mask" @click.self="detail = null">
-      <div class="dialog dialog-wide">
-        <h3 class="dialog-title">{{ detail.name }}</h3>
-        <dl class="detail-list">
-          <dt>{{ $t("sync.logs.detail.folder") }}</dt>
-          <dd>{{ detail.folderName || detail.folderId || "—" }}</dd>
-          <dt>{{ $t("common.path") }}</dt>
-          <dd>{{ detail.path || "—" }}</dd>
-          <dt>{{ $t("sync.logs.detail.source") }}</dt>
-          <dd>{{ detail.src || "—" }}</dd>
-          <dt>{{ $t("common.size") }}</dt>
-          <dd>{{ formatSize(detail.size) }}</dd>
-          <dt>{{ $t("sync.logs.detail.digest") }}</dt>
-          <dd>{{ detail.hash || "—" }}</dd>
-          <dt>{{ $t("sync.logs.detail.operationDirection") }}</dt>
-          <dd>{{ dirText(detail.dir) }} · {{ optText(detail.opt) }}</dd>
-          <dt>{{ $t("sync.logs.detail.statusResult") }}</dt>
-          <dd>{{ handleText(detail.handle) }} · {{ resultText(detail.result) }}</dd>
-          <dt>{{ $t("sync.logs.detail.retryCount") }}</dt>
-          <dd>{{ detail.retryQty }}</dd>
-          <dt>{{ $t("sync.logs.detail.message") }}</dt>
-          <dd>{{ detail.message || "—" }}</dd>
-          <dt>{{ $t("sync.logs.detail.modifyTime") }}</dt>
-          <dd>{{ formatTime(detail.modifyTime) }}</dd>
-          <dt>{{ $t("sync.logs.updatedAt") }}</dt>
-          <dd>{{ formatTime(detail.updateTime) }}</dd>
-          <dt>{{ $t("sync.logs.createdAt") }}</dt>
-          <dd>{{ formatTime(detail.createTime) }}</dd>
-        </dl>
-        <div class="dialog-actions">
-          <button type="button" class="btn" @click="detail = null">
-            {{ $t("common.close") }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <DialogShell :open="!!detail" :title="detail?.name ?? ''" @close="detail = null">
+      <dl class="detail-list">
+        <dt>{{ $t("sync.logs.detail.folder") }}</dt>
+        <dd>{{ detail.folderName || detail.folderId || "—" }}</dd>
+        <dt>{{ $t("common.path") }}</dt>
+        <dd>{{ detail.path || "—" }}</dd>
+        <dt>{{ $t("sync.logs.detail.source") }}</dt>
+        <dd>{{ detail.src || "—" }}</dd>
+        <dt>{{ $t("common.size") }}</dt>
+        <dd>{{ formatSize(detail.size) }}</dd>
+        <dt>{{ $t("sync.logs.detail.digest") }}</dt>
+        <dd>{{ detail.hash || "—" }}</dd>
+        <dt>{{ $t("sync.logs.detail.operationDirection") }}</dt>
+        <dd>{{ dirText(detail.dir) }} · {{ optText(detail.opt) }}</dd>
+        <dt>{{ $t("sync.logs.detail.statusResult") }}</dt>
+        <dd>{{ handleText(detail.handle) }} · {{ resultText(detail.result) }}</dd>
+        <dt>{{ $t("sync.logs.detail.retryCount") }}</dt>
+        <dd>{{ detail.retryQty }}</dd>
+        <dt>{{ $t("sync.logs.detail.message") }}</dt>
+        <dd>{{ detail.message || "—" }}</dd>
+        <dt>{{ $t("sync.logs.detail.modifyTime") }}</dt>
+        <dd>{{ formatTime(detail.modifyTime) }}</dd>
+        <dt>{{ $t("sync.logs.updatedAt") }}</dt>
+        <dd>{{ formatTime(detail.updateTime) }}</dd>
+        <dt>{{ $t("sync.logs.createdAt") }}</dt>
+        <dd>{{ formatTime(detail.createTime) }}</dd>
+      </dl>
+      <template #actions>
+        <button type="button" class="btn" @click="detail = null">
+          {{ $t("common.close") }}
+        </button>
+      </template>
+    </DialogShell>
     <div v-if="advancedOpen" class="drawer-mask" @click.self="advancedOpen = false">
       <aside class="drawer">
         <header class="drawer-head">
@@ -797,10 +792,6 @@ onBeforeUnmount(() => {
   color: var(--muted);
 }
 
-.dialog-wide {
-  width: 520px;
-}
-
 .dialog-field {
   display: flex;
   flex-direction: column;
@@ -813,7 +804,9 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 88px 1fr;
   gap: 8px 12px;
+  min-height: 0;
   margin: 0;
+  overflow-y: auto;
   font-size: 13px;
 }
 

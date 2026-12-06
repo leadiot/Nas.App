@@ -3,6 +3,7 @@
 import { computed, onActivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import DataTable from "@/components/DataTable.vue";
+import DialogShell from "@/components/DialogShell.vue";
 import PageShell from "@/components/PageShell.vue";
 import { useLocalBrowser } from "@/composables/useLocalBrowser";
 import { showToast } from "@/composables/useToast";
@@ -174,21 +175,18 @@ onActivated(() => {
       </div>
     </div>
 
-    <div v-if="detail" class="dialog-mask" @click.self="detail = null">
-      <div class="dialog dialog-wide">
-        <h3 class="dialog-title">{{ $t("files.remote.detail") }}</h3>
-        <dl class="detail-list">
-          <dt>{{ $t("common.name") }}</dt><dd>{{ detail.name }}</dd>
-          <dt>{{ $t("common.type") }}</dt><dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
-          <dt>{{ $t("common.path") }}</dt><dd>{{ detail.path }}</dd>
-          <dt>{{ $t("common.size") }}</dt><dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
-          <dt>{{ $t("common.modified") }}</dt><dd>{{ formatTime(detail.modified) }}</dd>
-        </dl>
-        <div class="dialog-actions">
-          <button type="button" class="btn" @click="detail = null">{{ $t("common.close") }}</button>
-        </div>
-      </div>
-    </div>
+    <DialogShell :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
+      <dl class="detail-list">
+        <dt>{{ $t("common.name") }}</dt><dd>{{ detail.name }}</dd>
+        <dt>{{ $t("common.type") }}</dt><dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
+        <dt>{{ $t("common.path") }}</dt><dd>{{ detail.path }}</dd>
+        <dt>{{ $t("common.size") }}</dt><dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
+        <dt>{{ $t("common.modified") }}</dt><dd>{{ formatTime(detail.modified) }}</dd>
+      </dl>
+      <template #actions>
+        <button type="button" class="btn" @click="detail = null">{{ $t("common.close") }}</button>
+      </template>
+    </DialogShell>
   </PageShell>
 </template>
 
@@ -210,7 +208,6 @@ onActivated(() => {
 .current-path { min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .table-body :deep(.col-actions) { white-space: nowrap; }
-.dialog-wide { width: 540px; }
 .detail-list { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px 14px; margin: 0; font-size: 13px; }
 .detail-list dt { color: var(--muted); }
 .detail-list dd { margin: 0; word-break: break-all; }

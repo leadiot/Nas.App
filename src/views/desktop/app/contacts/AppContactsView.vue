@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import DataTable from "@/components/DataTable.vue";
+import DialogShell from "@/components/DialogShell.vue";
 import PageShell from "@/components/PageShell.vue";
 import { t } from "@/i18n";
 import {
@@ -240,9 +241,13 @@ function chooseFile(event) {
       </form>
     </div>
 
-    <div v-if="deleteOpen" class="dialog-mask" @click.self="deleteOpen = false">
-      <div class="dialog"><h3 class="dialog-title">{{ $t("common.delete") }}</h3><p class="dialog-text">{{ $t("app.contacts.deleteConfirm") }}</p><div class="dialog-actions"><button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button><button type="button" class="btn btn-danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</button></div></div>
-    </div>
+    <DialogShell v-model:open="deleteOpen" :title="$t('common.delete')">
+      <p class="dialog-text">{{ $t("app.contacts.deleteConfirm") }}</p>
+      <template #actions>
+        <button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button>
+        <button type="button" class="btn btn-danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</button>
+      </template>
+    </DialogShell>
   </PageShell>
 </template>
 

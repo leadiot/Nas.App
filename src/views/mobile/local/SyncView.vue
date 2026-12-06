@@ -9,6 +9,7 @@
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import DialogShell from "@/components/DialogShell.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
 import { useLocalBrowser } from "@/composables/useLocalBrowser";
@@ -51,8 +52,7 @@ usePageToast({ error });
 const active = ref(false); // 控制顶栏 Teleport 的刷新按钮
 const detail = ref(null); // 左滑「详情」弹窗的条目
 
-// 系统返回键：先关详情弹层，目录下钻时回上一级，根目录交由布局退页面
-useBackHandler(detail, () => { detail.value = null; });
+// 系统返回键：目录下钻时回上一级，根目录交由布局退页面（详情弹层由 DialogShell 接管）
 useBackHandler(() => stack.value.length > 1, () => goToCrumb(stack.value.length - 2));
 
 const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
@@ -295,28 +295,25 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 左滑「详情」：只读展示文件属性（原生另一项「删除」涉及物理删除，本工程暂不提供） -->
-    <div v-if="detail" class="dialog-mask" @click.self="detail = null">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t("files.remote.detail") }}</h3>
-        <dl class="ms-detail">
-          <dt>{{ $t("common.name") }}</dt>
-          <dd>{{ detail.name }}</dd>
-          <dt>{{ $t("common.type") }}</dt>
-          <dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
-          <dt>{{ $t("common.path") }}</dt>
-          <dd>{{ detail.path }}</dd>
-          <dt>{{ $t("common.size") }}</dt>
-          <dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
-          <dt>{{ $t("common.modified") }}</dt>
-          <dd>{{ formatTime(detail.modified) }}</dd>
-        </dl>
-        <div class="dialog-actions">
-          <button type="button" class="btn" @click="detail = null">
-            {{ $t("common.close") }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <DialogShell :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
+      <dl class="ms-detail">
+        <dt>{{ $t("common.name") }}</dt>
+        <dd>{{ detail.name }}</dd>
+        <dt>{{ $t("common.type") }}</dt>
+        <dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
+        <dt>{{ $t("common.path") }}</dt>
+        <dd>{{ detail.path }}</dd>
+        <dt>{{ $t("common.size") }}</dt>
+        <dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
+        <dt>{{ $t("common.modified") }}</dt>
+        <dd>{{ formatTime(detail.modified) }}</dd>
+      </dl>
+      <template #actions>
+        <button type="button" class="btn" @click="detail = null">
+          {{ $t("common.close") }}
+        </button>
+      </template>
+    </DialogShell>
   </div>
 </template>
 
