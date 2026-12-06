@@ -266,7 +266,7 @@ onDeactivated(() => {
           <p class="sms-body-text">{{ detail.body || "—" }}</p>
         </div>
       </div>
-      <div class="ap-bottom-actions sms-bottom-actions">
+      <div class="ap-bottom-actions">
         <button type="button" class="btn btn-primary" @click="openEdit(detail)">{{ $t("common.edit") }}</button>
         <button type="button" class="btn btn-danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</button>
       </div>
@@ -492,12 +492,6 @@ onDeactivated(() => {
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
-}
-
-.sms-bottom-actions {
-  gap: 16px;
-  padding: 8px 16px calc(8px + var(--inset-bottom));
-  border-top: 0;
 }
 
 .sms-edit-body {

@@ -331,7 +331,7 @@ onDeactivated(() => {
           </div>
         </template>
       </div>
-      <div class="ap-bottom-actions contacts-bottom-actions">
+      <div class="ap-bottom-actions">
         <button type="button" class="btn btn-primary" @click="openEdit(detail)">{{ $t("common.edit") }}</button>
         <button type="button" class="btn btn-danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</button>
       </div>
@@ -632,12 +632,6 @@ onDeactivated(() => {
   height: 1px;
   margin: 0 12px 0 56px;
   background: var(--border);
-}
-
-.contacts-bottom-actions {
-  gap: 16px;
-  padding: 8px 16px calc(8px + var(--inset-bottom));
-  border-top: 0;
 }
 
 .contacts-edit-avatar {
