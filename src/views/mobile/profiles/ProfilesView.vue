@@ -240,7 +240,7 @@ async function handleLogout() {
 
 <template>
   <div class="mine">
-    <section class="card profile">
+    <section class="mobile-card profile">
       <span class="avatar">
         <AppIcon name="avatar" />
       </span>
@@ -250,7 +250,7 @@ async function handleLogout() {
       </div>
     </section>
 
-    <section class="card">
+    <section class="mobile-card">
       <div class="row">
         <span class="label">{{ $t("mine.terminalName") }}</span>
         <span class="value">{{ terminalName || "—" }}</span>
@@ -267,7 +267,7 @@ async function handleLogout() {
 
     <section class="group">
       <h2 class="group-title">{{ $t("menu.group.sync") }}</h2>
-      <div class="card">
+      <div class="mobile-card">
         <button type="button" class="row action" @click="openSync">
           <span class="label">{{ $t("sync.config.title") }}</span>
           <AppIcon class="chevron" name="chevron-right" />
@@ -277,7 +277,7 @@ async function handleLogout() {
 
     <section class="group">
       <h2 class="group-title">{{ $t("mine.group.general") }}</h2>
-      <div class="card">
+      <div class="mobile-card">
         <button type="button" class="row action" @click="openTheme">
           <span class="label">{{ $t("mine.appearance") }}</span>
           <span class="row-side">
@@ -304,7 +304,7 @@ async function handleLogout() {
 
     <section class="group">
       <h2 class="group-title">{{ $t("menu.about") }}</h2>
-      <div class="card">
+      <div class="mobile-card">
         <button type="button" class="row action" @click="openPage('about')">
           <span class="label">{{ $t("menu.about") }}</span>
           <AppIcon class="chevron" name="chevron-right" />
@@ -411,14 +411,6 @@ async function handleLogout() {
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
-}
-
-.card {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel-alt);
-  padding: 4px 10px;
 }
 
 .profile {

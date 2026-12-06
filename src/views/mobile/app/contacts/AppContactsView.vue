@@ -295,7 +295,7 @@ onDeactivated(() => {
         <template v-for="group in FIELD_GROUPS" :key="group.key">
           <template v-if="fieldEntries(detail, group).length">
             <div class="contacts-section-title">{{ $t(group.label) }}</div>
-            <div class="contacts-detail-card">
+            <div class="mobile-card contacts-detail-card">
               <template v-for="(item, index) in fieldEntries(detail, group)" :key="`${group.key}-${index}`">
                 <div v-if="index" class="contacts-card-divider"></div>
                 <component :is="group.prefix ? 'a' : 'div'" class="contacts-detail-row"
@@ -314,7 +314,7 @@ onDeactivated(() => {
 
         <template v-for="section in staticSections" :key="section.key">
           <div class="contacts-section-title">{{ section.title }}</div>
-          <div class="contacts-detail-card">
+          <div class="mobile-card contacts-detail-card">
             <template v-for="(item, index) in section.rows" :key="item.label">
               <div v-if="index" class="contacts-card-divider"></div>
               <component :is="item.website ? 'a' : 'div'" class="contacts-detail-row" :class="{ linked: item.website }"
@@ -351,14 +351,14 @@ onDeactivated(() => {
         <div class="contacts-edit-avatar">
           <AppIcon name="app-contacts" />
         </div>
-        <div class="contacts-name-card">
+        <div class="mobile-card contacts-name-card">
           <AppIcon name="app-contacts" />
           <input v-model="form.name" :placeholder="$t('app.contacts.name')" maxlength="256" />
         </div>
 
         <template v-for="group in baseGroups" :key="group.key">
           <div class="contacts-section-title">{{ $t(group.label) }}</div>
-          <div class="contacts-edit-card">
+          <div class="mobile-card contacts-edit-card">
             <template v-for="(item, index) in form[group.key]" :key="index">
               <div v-if="index" class="contacts-card-divider"></div>
               <div class="contacts-field-row">
@@ -381,7 +381,7 @@ onDeactivated(() => {
 
         <div v-show="moreExpanded">
           <div class="contacts-section-title">{{ $t("app.contacts.organization") }}</div>
-          <div class="contacts-edit-card">
+          <div class="mobile-card contacts-edit-card">
             <div class="contacts-static-input">
               <AppIcon name="office" /><input v-model="form.company" :placeholder="$t('app.contacts.company')" />
             </div>
@@ -397,7 +397,7 @@ onDeactivated(() => {
 
           <template v-for="group in moreGroups" :key="group.key">
             <div class="contacts-section-title">{{ $t(group.label) }}</div>
-            <div class="contacts-edit-card">
+            <div class="mobile-card contacts-edit-card">
               <template v-for="(item, index) in form[group.key]" :key="index">
                 <div v-if="index" class="contacts-card-divider"></div>
                 <div class="contacts-field-row">
@@ -419,7 +419,7 @@ onDeactivated(() => {
           </template>
 
           <div class="contacts-section-title">{{ $t("app.contacts.personal") }}</div>
-          <div class="contacts-edit-card">
+          <div class="mobile-card contacts-edit-card">
             <div class="contacts-static-input">
               <AppIcon name="app-contacts" /><input v-model="form.nickname"
                 :placeholder="$t('app.contacts.nickname')" />
@@ -568,15 +568,6 @@ onDeactivated(() => {
   font-size: 14px;
   font-weight: 700;
   line-height: 1.25;
-}
-
-.contacts-detail-card,
-.contacts-edit-card,
-.contacts-name-card {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
 }
 
 .contacts-detail-row {

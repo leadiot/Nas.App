@@ -184,7 +184,7 @@ onActivated(async () => {
     <p v-if="kindTitle" class="kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>
 
     <template v-if="!searched">
-      <section v-if="history.length" class="panel history">
+      <section v-if="history.length" class="mobile-card panel history">
         <div class="panel-head">
           <span>{{ $t("search.history") }}</span>
           <button type="button" class="text-button" @click="clearHistory">
@@ -212,7 +212,7 @@ onActivated(async () => {
 
       <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
       <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
-      <div v-else class="panel result-list">
+      <div v-else class="mobile-card panel result-list">
         <button v-for="row in results" :key="row.key" type="button" class="result-row" @click="openResult(row)">
           <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }">
             <AppIcon :name="fileIconName(row)" />
@@ -294,8 +294,6 @@ onActivated(async () => {
 
 .panel {
   margin-top: 12px;
-  border-radius: 12px;
-  background: var(--panel);
 }
 
 .panel-head {

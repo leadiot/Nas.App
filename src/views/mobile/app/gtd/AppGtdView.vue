@@ -266,7 +266,7 @@ onDeactivated(() => {
     </Teleport>
 
     <!-- 快速添加：MaterialCardView + EditText + 圆形主色按钮 -->
-    <div class="gtd-quick-add">
+    <div class="mobile-card gtd-quick-add">
       <input v-model="draft" class="gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
         @keyup.enter="quickAdd" />
       <button type="button" class="gtd-add-btn" :aria-label="$t('app.add')" @click="quickAdd">
@@ -284,7 +284,7 @@ onDeactivated(() => {
 
     <!-- 任务列表 -->
     <div v-if="visible.length" class="gtd-list">
-      <div v-for="row in visible" :key="row.id" class="gtd-task" :class="{ done: row.handle === GTD_HANDLE.DONE }">
+      <div v-for="row in visible" :key="row.id" class="mobile-card gtd-task" :class="{ done: row.handle === GTD_HANDLE.DONE }">
         <span class="cell-rail" :class="priorityRail(row.priority)"></span>
         <button type="button" class="gtd-check" :class="`h${row.handle}`" :aria-label="handleText(row.handle)"
           @click="toggle(row)">
@@ -320,7 +320,7 @@ onDeactivated(() => {
       <div class="ap-dialog gtd-edit-dialog">
         <h3>{{ form.id ? $t("common.edit") : $t("app.gtd.add") }}</h3>
 
-        <div class="gtd-card">
+        <div class="mobile-card gtd-card">
           <label class="gtd-field">
             <span>{{ $t("app.gtd.titleLabel") }}</span>
             <input v-model="form.title" class="ap-input" :placeholder="$t('app.gtd.addPlaceholder')" />
@@ -347,7 +347,7 @@ onDeactivated(() => {
           </label>
         </div>
 
-        <div class="gtd-card">
+        <div class="mobile-card gtd-card">
           <label class="gtd-field">
             <span>{{ $t("app.gtd.remark") }}</span>
             <textarea v-model="form.remark" class="ap-textarea" :placeholder="$t('app.gtd.remark')" />
@@ -391,9 +391,6 @@ onDeactivated(() => {
   align-items: center;
   gap: 8px;
   padding: 8px 8px 8px 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
 }
 
 .gtd-quick-input {
@@ -475,14 +472,9 @@ onDeactivated(() => {
 }
 
 .gtd-task {
-  position: relative;
   display: flex;
   align-items: center;
   padding: 12px 16px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
 }
 
 .gtd-task:active {
@@ -597,9 +589,6 @@ onDeactivated(() => {
 .gtd-edit-dialog .gtd-card {
   margin-bottom: 12px;
   padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
 }
 
 .gtd-field {

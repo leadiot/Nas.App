@@ -237,7 +237,7 @@ onDeactivated(() => {
       </div>
       <div class="ap-subbody sms-detail-body">
         <div class="sms-section-title">{{ $t("app.sms.basic") }}</div>
-        <div class="sms-card">
+        <div class="mobile-card">
           <a class="sms-detail-row linked" :href="fieldHref(detail.address)" @click.prevent="openSms(detail.address)">
             <span class="sms-detail-copy">
               <span class="sms-detail-label">{{ $t("app.sms.address") }}</span>
@@ -262,7 +262,7 @@ onDeactivated(() => {
         </div>
 
         <div class="sms-section-title">{{ $t("app.sms.body") }}</div>
-        <div class="sms-card sms-body-card">
+        <div class="mobile-card sms-body-card">
           <p class="sms-body-text">{{ detail.body || "—" }}</p>
         </div>
       </div>
@@ -283,14 +283,14 @@ onDeactivated(() => {
         </button>
       </div>
       <div class="ap-subbody sms-edit-body">
-        <div class="sms-card sms-edit-row">
+        <div class="mobile-card sms-edit-row">
           <span class="sms-edit-icon">
             <AppIcon name="phone" />
           </span>
           <input v-model="form.address" class="sms-input" inputmode="tel" :placeholder="$t('app.sms.address')" />
         </div>
 
-        <div v-if="form.id" class="sms-card sms-edit-row sms-type-row" role="button" @click="typePicking = true">
+        <div v-if="form.id" class="mobile-card sms-edit-row sms-type-row" role="button" @click="typePicking = true">
           <span class="sms-edit-icon">
             <AppIcon name="label" />
           </span>
@@ -298,7 +298,7 @@ onDeactivated(() => {
           <AppIcon class="sms-type-arrow" name="chevron-right" />
         </div>
 
-        <div class="sms-card sms-body-card">
+        <div class="mobile-card sms-body-card">
           <div class="sms-body-head">
             <span class="sms-edit-icon">
               <AppIcon name="chat" />
@@ -432,13 +432,6 @@ onDeactivated(() => {
   font-size: 14px;
   font-weight: 700;
   line-height: 1.25;
-}
-
-.sms-card {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
 }
 
 .sms-detail-row {

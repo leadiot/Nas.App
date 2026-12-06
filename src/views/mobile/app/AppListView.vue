@@ -9,7 +9,7 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
   <div class="app-list-page">
     <ul v-if="ALL_APP_ENTRIES.length" class="app-list">
       <li v-for="entry in ALL_APP_ENTRIES" :key="entry.code">
-        <button type="button" class="app-item" @click="goTo(entry.page)">
+        <button type="button" class="mobile-card app-item" @click="goTo(entry.page)">
           <span class="app-icon"><AppIcon :name="entry.icon" /></span>
           <span class="app-name">{{ $t(entry.titleKey) }}</span>
           <AppIcon class="app-arrow" name="chevron-right" />
@@ -44,9 +44,6 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
   width: 100%;
   min-height: 60px;
   padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
   color: var(--text);
   text-align: left;
 }

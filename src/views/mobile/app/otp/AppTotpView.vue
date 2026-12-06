@@ -639,7 +639,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <div class="ap-subbody totp-info-body">
-        <div class="totp-info-card">
+        <div class="mobile-card totp-info-card">
           <span class="ap-avatar totp-hero-avatar">{{ initial(current) }}</span>
           <span class="totp-hero-issuer">{{ current?.issuer || $t("app.totp.untitled") }}</span>
           <span class="totp-hero-account">{{ current?.account }}</span>
@@ -852,9 +852,7 @@ onBeforeUnmount(() => {
   align-items: center;
   margin: 16px 16px 0;
   padding: 24px 20px;
-  border: 0.5px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
+  border-width: 0.5px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   text-align: center;
 }
