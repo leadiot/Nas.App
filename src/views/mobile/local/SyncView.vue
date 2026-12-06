@@ -23,6 +23,7 @@ import { mediaKind } from "@/utils/media";
 import { activeFolder } from "@/views/common/folderFiles";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 import { recordAccess } from "@/views/common/openFile";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 // 仅文件项可左滑，露出一个「详情」按钮（对齐 ResLocalFileAdapter：目录项不参与滑动）
 const SWIPE_ACTIONS = computed(() => [{ key: "detail", label: t("files.remote.detail") }]);
@@ -49,6 +50,10 @@ usePageToast({ error });
 
 const active = ref(false); // 控制顶栏 Teleport 的刷新按钮
 const detail = ref(null); // 左滑「详情」弹窗的条目
+
+// 系统返回键：先关详情弹层，目录下钻时回上一级，根目录交由布局退页面
+useBackHandler(detail, () => { detail.value = null; });
+useBackHandler(() => stack.value.length > 1, () => goToCrumb(stack.value.length - 2));
 
 const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
 const crumbs = computed(() => stack.value);

@@ -12,6 +12,7 @@ import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
 import { errorText } from "@/utils/format";
 import { previewRequest } from "@/views/common/filePreview";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const loading = ref(false);
 const editing = ref(false);
@@ -24,6 +25,9 @@ const notice = ref("");
 const input = ref(null);
 
 usePageToast({ error, notice });
+
+// 系统返回键：编辑模式先取消编辑（保留未保存确认），再由布局退页面
+useBackHandler(editing, cancelEdit);
 
 // 激活时的请求快照：KeepAlive 失活期间其它查看器会改写全局预览请求，
 // 直接读全局对象会把图片/音频地址当文本加载。

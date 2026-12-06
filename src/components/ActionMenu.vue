@@ -1,5 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 defineProps({
   label: { type: String, required: true },
@@ -9,6 +10,9 @@ defineProps({
 const emit = defineEmits(["select"]);
 const open = ref(false);
 const root = ref(null);
+useBackHandler(open, () => {
+  open.value = false;
+});
 
 function choose(item) {
   if (item.disabled) return;

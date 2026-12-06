@@ -7,6 +7,7 @@ import { browserOpen } from "@/api";
 import { SMS_TYPES as TYPES, smsPayload as payload, smsTypeLabel as typeLabel, useSms } from "@/composables/useSms";
 import { t } from "@/i18n";
 import { errorText, formatShortTime } from "@/utils/format";
+import { useBackHandler } from "@/composables/useBackHandler";
 import "../app.css";
 
 const { rows, selected, busy, error, notice, load, sync, save: saveSms, remove, systemImport, importFile: importSms, systemExport, exportFile: exportSms } = useSms();
@@ -20,6 +21,14 @@ const form = ref({});
 const original = ref("");
 const deleteTarget = ref(null);
 const typePicking = ref(false);
+
+// 系统返回键：最上层先关（确认框 → 类型选择 → 编辑器 → 详情 → 多选），
+// 编辑器复用 requestCloseEditor 以保留未保存丢弃确认。
+useBackHandler(dialog, () => { dialog.value = null; });
+useBackHandler(typePicking, () => { typePicking.value = false; });
+useBackHandler(editor, requestCloseEditor);
+useBackHandler(detail, () => { detail.value = null; });
+useBackHandler(selectMode, exitSelect);
 
 const menuItems = computed(() => {
   if (selectMode.value) {

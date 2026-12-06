@@ -1,6 +1,7 @@
 <!-- 2048：对应 Nas.Android App2048Activity / Game2048View。 -->
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const BEST_KEY = "game_2048.best_score";
 const SIZE = 4;
@@ -12,6 +13,8 @@ const best = ref(0);
 const won = ref(false);
 const dialog = ref(null);
 const start = ref({ x: 0, y: 0 });
+
+useBackHandler(dialog, () => { dialog.value = null; });
 
 function emptyBoard() {
   return Array.from({ length: SIZE }, () => Array(SIZE).fill(0));

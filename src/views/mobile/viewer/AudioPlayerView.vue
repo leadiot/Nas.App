@@ -13,6 +13,7 @@ import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { previewRequest } from "@/views/common/filePreview";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const PLAY_MODES = [
   { key: "audioPlayer.mode.sequential", icon: "list" },
@@ -40,6 +41,10 @@ const timerMenuOpen = ref(false);
 const timerMode = ref(""); // "" 无定时 / current 播完当前 / "30" "60" "90" 分钟
 const timerRemaining = ref(0);
 const autoPlayNext = ref(true);
+
+// 系统返回键：定时菜单与播放列表先关闭
+useBackHandler(timerMenuOpen, () => { timerMenuOpen.value = false; });
+useBackHandler(playlistVisible, () => { playlistVisible.value = false; });
 
 // 本地队列快照：KeepAlive 缓存的播放器失活后，全局 previewFile 会被随后打开的
 // 图片/文本等查看器改写。若继续直接订阅全局对象，<audio> 会被塞入非音频地址并

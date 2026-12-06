@@ -13,6 +13,7 @@ import { GTD_HANDLE, GTD_CRITICALITY, GTD_PRIORITY } from "@/enums";
 import { t } from "@/i18n";
 import { errorText, formatDateTime } from "@/utils/format";
 import "../app.css";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const FILTERS = [
   { value: null, label: "common.all" },
@@ -56,6 +57,8 @@ const form = ref({
   handle: GTD_HANDLE.TODO,
 });
 usePageToast({ error, notice });
+
+useBackHandler(dialog, () => { dialog.value = null; });
 
 const menuItems = computed(() => [
   { key: "sync", label: t("app.gtd.sync") },

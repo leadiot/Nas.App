@@ -18,6 +18,7 @@ import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
 import { updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
 import { errorText } from "@/utils/format";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 // 协议与隐私随应用打包（public/），帮助页只有线上地址。
 const DOCS = {
@@ -45,6 +46,13 @@ const updateOpen = ref(false);
 const syncOpen = ref(false);
 const syncSaving = ref(false);
 const syncError = ref("");
+
+useBackHandler(themeOpen, () => { themeOpen.value = false; });
+useBackHandler(paletteOpen, () => { paletteOpen.value = false; });
+useBackHandler(languageOpen, () => { languageOpen.value = false; });
+useBackHandler(updateOpen, () => { updateOpen.value = false; });
+useBackHandler(syncOpen, () => { syncOpen.value = false; });
+useBackHandler(doc, () => { doc.value = null; });
 
 usePageToast({ themeError, paletteError, syncError });
 const syncForm = reactive({

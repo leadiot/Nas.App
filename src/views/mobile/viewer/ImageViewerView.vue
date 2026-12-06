@@ -16,6 +16,7 @@ import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { errorText } from "@/utils/format";
 import { previewFile, removePreviewEntry, setPreviewIndex } from "@/views/common/filePreview";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 8;
@@ -32,6 +33,10 @@ const barsVisible = ref(true);
 const fullscreen = ref(false);
 const confirmOpen = ref(false);
 const busy = ref(false);
+
+// 系统返回键：先关删除确认框，再退出全屏（都关不掉时由布局退页面）
+useBackHandler(confirmOpen, () => { confirmOpen.value = false; });
+useBackHandler(fullscreen, exitFullscreen);
 
 // 原生按 resId 在目录列表里反查当前位置；这里用打开时算好的 index。
 const images = computed(() => {

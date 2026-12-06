@@ -33,6 +33,7 @@ import {
   optOptions,
   resultOptions,
 } from "@/views/common/logOptions";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const PULL_THRESHOLD = 64;
 const MAX_PULL = 96;
@@ -46,6 +47,12 @@ const clearDays = ref("30");
 const advancedOpen = ref(false);
 const active = ref(false);
 const selectMode = ref(false);
+
+// 系统返回键：最上层先关（确认框 → 详情 → 筛选抽屉 → 多选模式）
+useBackHandler(dialog, closeDialog);
+useBackHandler(detail, () => { detail.value = null; });
+useBackHandler(advancedOpen, () => { advancedOpen.value = false; });
+useBackHandler(selectMode, toggleSelectMode);
 
 const filters = reactive({
   folderId: "",

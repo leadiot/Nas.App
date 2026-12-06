@@ -15,6 +15,7 @@ import { appDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
 import { asArray, pageOf } from "../shared";
 import "../app.css";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const SWIPE_ACTIONS = [{ key: "delete", label: t("common.delete") }];
 
@@ -28,6 +29,8 @@ const notice = ref("");
 const dialog = ref(null);
 const candidates = ref([]);
 usePageToast({ error, notice });
+
+useBackHandler(dialog, () => { dialog.value = null; });
 
 async function load(reset = false) {
   if (!appDetail.headerId || loading.value) {

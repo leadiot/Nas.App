@@ -8,6 +8,7 @@ import { t } from "@/i18n";
 import { errorText, formatShortTime } from "@/utils/format";
 import { asArray, downloadText, readJsonFile } from "../shared";
 import "../app.css";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const CACHE_KEY = "app.calllog.cache";
 
@@ -18,6 +19,7 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const fileInput = ref(null);
+useBackHandler(dialog, () => { dialog.value = null; });
 usePageToast({ error, notice });
 
 const menuItems = computed(() => [

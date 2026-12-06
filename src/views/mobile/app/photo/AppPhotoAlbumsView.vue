@@ -13,6 +13,7 @@ import { openAppDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
 import { pageOf } from "../shared";
 import "../app.css";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const TABS = [
   { kind: 0, label: "app.photo.month", icon: "calendar", list: "/NasDocImageDate/Pages", images: "/NasDocImageDate/Images" },
@@ -36,6 +37,7 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const form = ref({ id: "", namec: "" });
+useBackHandler(dialog, () => { dialog.value = null; });
 usePageToast({ error, notice });
 
 const current = () => TABS.find((item) => item.kind === tab.value) ?? TABS[0];

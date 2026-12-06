@@ -9,6 +9,7 @@ import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
 import { formatCode, generateCode, isValidSecret, parseOtpAuthUri, remainingSeconds } from "./totp";
 import "../app.css";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const LEGACY_KEY = "app.totp.entries";
 const MIGRATED_KEY = "app.totp.migrated";
@@ -33,6 +34,17 @@ const scanBusy = ref(false);
 const scanError = ref("");
 const scanVideo = ref(null);
 usePageToast({ error, notice });
+
+// 系统返回键：扫码层与确认框先关闭，再退出子视图（编辑/详情/导入）回列表
+useBackHandler(dialog, () => { dialog.value = null; });
+useBackHandler(scanVisible, closeScan);
+useBackHandler(() => view.value !== "list", () => {
+  if (view.value === "edit") {
+    closeEditor();
+  } else {
+    backToList();
+  }
+});
 
 let scanStream = null;
 let scanFrameId = 0;

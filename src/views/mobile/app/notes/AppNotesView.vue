@@ -10,6 +10,7 @@ import { errorText, formatShortTime } from "@/utils/format";
 import { markdownToPlainText, prefixLines, renderMarkdown, wrapSelection } from "@/utils/markdown";
 import { downloadText, readJsonFile } from "../shared";
 import "../app.css";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const PAGE_SIZE = 20;
 
@@ -60,6 +61,13 @@ function prefixLine(prefix) {
   applyEdit(prefixLines(form.value.content, el.selectionStart, el.selectionEnd, prefix));
 }
 usePageToast({ error, notice });
+
+// 系统返回键：最上层先关（确认框 → 预览模式 → 编辑器 → 多选），
+// 编辑器复用 requestCloseEditor 以保留未保存丢弃确认。
+useBackHandler(dialog, () => { dialog.value = null; });
+useBackHandler(previewMode, () => { previewMode.value = false; });
+useBackHandler(editor, requestCloseEditor);
+useBackHandler(selectMode, exitSelect);
 
 const visible = computed(() => {
   const key = keyword.value.trim().toLowerCase();

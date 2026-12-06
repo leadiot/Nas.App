@@ -13,6 +13,7 @@ import { openAppDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
 import { pageOf } from "../shared";
 import "../app.css";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const SWIPE_ACTIONS = [
   { key: "edit", label: t("common.edit") },
@@ -29,6 +30,8 @@ const notice = ref("");
 const dialog = ref(null);
 const form = ref({ id: "", namec: "" });
 usePageToast({ error, notice });
+
+useBackHandler(dialog, () => { dialog.value = null; });
 
 async function load(reset = false) {
   if (reset) {

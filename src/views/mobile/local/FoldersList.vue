@@ -13,6 +13,7 @@ import { ensureStoragePermission } from "@/composables/useStoragePermission";
 import { watchStatusText } from "@/composables/useSyncStatus";
 import { WATCH } from "@/enums";
 import { errorText } from "@/utils/format";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 defineProps({
   rows: { type: Array, default: () => [] },
@@ -133,6 +134,9 @@ const commonLoading = ref(false);
 const commonError = ref("");
 const candidates = ref([]);
 const selected = ref({});
+
+useBackHandler(menuOpen, () => { menuOpen.value = false; });
+useBackHandler(commonOpen, () => { commonOpen.value = false; });
 
 const selectedItems = computed(() =>
   candidates.value.filter((item) => selected.value[item.path]),

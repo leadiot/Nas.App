@@ -13,6 +13,7 @@ import {
 } from "@/composables/useContacts";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
+import { useBackHandler } from "@/composables/useBackHandler";
 import "../app.css";
 
 const baseGroups = FIELD_GROUPS.slice(0, 3);
@@ -28,6 +29,13 @@ const fileInput = ref(null);
 const form = ref({});
 const original = ref("");
 const deleteTarget = ref(null);
+
+// 系统返回键：最上层先关（确认框 → 编辑器 → 详情 → 多选），
+// 编辑器复用 requestCloseEditor 以保留未保存丢弃确认。
+useBackHandler(dialog, () => { dialog.value = null; });
+useBackHandler(editor, requestCloseEditor);
+useBackHandler(detail, () => { detail.value = null; });
+useBackHandler(selectMode, exitSelect);
 
 const menuItems = computed(() => {
   if (selectMode.value) {

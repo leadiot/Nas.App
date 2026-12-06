@@ -2,6 +2,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 defineProps({
   items: { type: Array, default: () => [] },
@@ -9,6 +10,9 @@ defineProps({
 const emit = defineEmits(["action"]);
 
 const open = ref(false);
+useBackHandler(open, () => {
+  open.value = false;
+});
 
 function onDocumentClick(event) {
   if (!event.target.closest?.(".ap-menu")) {

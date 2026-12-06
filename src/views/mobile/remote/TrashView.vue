@@ -12,6 +12,7 @@ import { t } from "@/i18n";
 import { FILE_TYPE, PAGE } from "@/enums";
 import { errorText } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const {
   items,
@@ -40,6 +41,10 @@ const confirmOpen = ref(false);
 const active = ref(false);
 const root = ref(null);
 const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
+
+// 系统返回键：有选中先清空选中，再处理清空确认框
+useBackHandler(() => selectedIds.value.length > 0, clearSelection);
+useBackHandler(confirmOpen, () => { confirmOpen.value = false; });
 
 function scrollToTop() {
   root.value?.scrollIntoView({ block: "start" });

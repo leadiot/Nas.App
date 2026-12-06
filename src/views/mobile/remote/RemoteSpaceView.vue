@@ -19,6 +19,7 @@ import { FILE_TYPE } from "@/enums";
 import { errorText, formatSize } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
 import { fileIconName } from "@/utils/fileIcon";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const props = defineProps({
   // devices / public / secret
@@ -179,6 +180,12 @@ function resetSearch() {
 const mediaUrls = reactive(new Map());
 const opening = ref(false);
 const unknownRow = ref(null);
+
+// 系统返回键：最上层弹层先关，再回上级目录（canGoUp 为真时）
+useBackHandler(dialog, closeDialog);
+useBackHandler(infoRow, () => { infoRow.value = null; });
+useBackHandler(unknownRow, () => { unknownRow.value = null; });
+useBackHandler(canGoUp, goUp);
 
 // Vf 只用于图片预览；音视频用 Df 下载地址，与原生播放器一致。
 function mediaCacheKey(row, kind) {

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import ToastHost from "@/components/ToastHost.vue";
 import {
@@ -13,6 +13,8 @@ import {
 } from "@/mobileNav";
 import { t } from "@/i18n";
 import { FLUSH_PAGE_KEYS, VIEWER_KEYS } from "@/pageKeys";
+import { consumeBack, useBackHandler } from "@/composables/useBackHandler";
+import { quitApp } from "@/privacy";
 
 // 二级页（如从“详情”进入的同步日志、首页进入的文本库与其查看器）
 // 显示页面自己的标题并隐藏分段栏；返回栈非空即视为二级页，避免查看器返回后
@@ -31,6 +33,20 @@ const flushView = computed(() => FLUSH_PAGE_KEYS.has(currentPage.value.key));
 // 四类查看器页独占全屏（无分段栏与底部标签），对齐原生全屏预览 Activity
 const immersive = computed(() => VIEWER_KEYS.has(currentPage.value.key));
 
+// 根页系统返回时的退出确认：确认框本身也注册为返回键消费方，
+// 再次按返回 = 关闭确认框（取消退出），不会递归弹出或直接退出。
+const exitConfirm = ref(false);
+const exiting = ref(false);
+useBackHandler(exitConfirm, () => {
+  exitConfirm.value = false;
+});
+
+function confirmExit() {
+  if (exiting.value) return;
+  exiting.value = true;
+  quitApp();
+}
+
 // 分发壳移除后，由布局统一处理沉浸式查看器页的 Esc 返回；
 // 视频播放器全屏时由其自身优先处理（body 上标记），避免同时退出页面。
 function onKeydown(event) {
@@ -43,17 +59,13 @@ function onKeydown(event) {
   }
 }
 
-// Android 系统返回复用页面的 Esc 语义（退出全屏、取消编辑等），未消费时走二级页返回栈。
-// 返回 false 表示已在分区根页面，由原生层恢复默认返回行为。
+// Android 系统返回：先让最上层弹层消费（管理器栈），再走二级页返回栈，
+// 分区根页未消费则弹退出确认；始终返回 true，避免原生 fallback 把应用藏到后台。
 function onSystemBack() {
-  const target = document.activeElement || document;
-  const event = new KeyboardEvent("keydown", {
-    key: "Escape",
-    bubbles: true,
-    cancelable: true,
-  });
-  target.dispatchEvent(event);
-  return event.defaultPrevented || goBack();
+  if (consumeBack()) return true;
+  if (goBack()) return true;
+  exitConfirm.value = true;
+  return true;
 }
 
 onMounted(() => {
@@ -120,6 +132,25 @@ onBeforeUnmount(() => {
     </nav>
 
     <ToastHost />
+
+    <div v-if="exitConfirm" class="ap-dialog-mask ap-center-mask" @click.self="exitConfirm = false">
+      <div class="ap-dialog ap-center-dialog">
+        <h3>{{ $t("common.exit") }}</h3>
+        <p class="ap-hint">{{ $t("common.exitMessage") }}</p>
+        <div class="ap-dialog-actions">
+          <button type="button" class="btn" @click="exitConfirm = false">{{ $t("common.cancel") }}</button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            :loading="exiting"
+            :aria-busy="exiting"
+            @click="confirmExit"
+          >
+            {{ $t("common.confirm") }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 

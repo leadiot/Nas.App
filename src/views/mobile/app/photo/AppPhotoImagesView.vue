@@ -13,6 +13,7 @@ import { appDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
 import { asArray, pageOf } from "../shared";
 import "../app.css";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const rows = ref([]);
 const urls = ref({});
@@ -24,6 +25,7 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const candidates = ref([]);
+useBackHandler(dialog, () => { dialog.value = null; });
 usePageToast({ error, notice });
 
 let longPressTimer = null;

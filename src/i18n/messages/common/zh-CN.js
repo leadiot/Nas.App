@@ -8,6 +8,8 @@ export default {
   "common.edit": "编辑",
   "common.confirm": "确定",
   "common.close": "关闭",
+  "common.exit": "退出应用",
+  "common.exitMessage": "确定要退出松果（Nas.Net）吗？",
   "common.refresh": "刷新",
   "common.search": "搜索",
   "common.loading": "加载中...",

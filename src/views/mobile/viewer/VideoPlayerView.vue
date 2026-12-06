@@ -22,6 +22,7 @@ import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { previewRequest } from "@/views/common/filePreview";
+import { useBackHandler } from "@/composables/useBackHandler";
 
 const pageEl = ref(null);
 const videoEl = ref(null);
@@ -33,6 +34,9 @@ const seeking = ref(false);
 const fullscreen = ref(false);
 const controlsVisible = ref(true);
 const hint = ref("");
+
+// 系统返回键：全屏时先退全屏，再由布局退页面
+useBackHandler(fullscreen, exitFullscreen);
 
 // 本地路径快照：与音频播放器同理，失活期间 previewFile 会被其它查看器改写，
 // 若 src 直接依赖全局 path，缓存的视频会被 load 成非视频地址并误报播放失败。
