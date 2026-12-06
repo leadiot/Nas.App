@@ -6,6 +6,7 @@
 import { computed, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
+import DialogShell from "@/components/DialogShell.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
 import { syncCommonFolderCandidates } from "@/api";
 import { t } from "@/i18n";
@@ -136,7 +137,7 @@ const candidates = ref([]);
 const selected = ref({});
 
 useBackHandler(menuOpen, () => { menuOpen.value = false; });
-useBackHandler(commonOpen, () => { commonOpen.value = false; });
+// 「常用目录」对话框由 DialogShell 内部接管返回键关闭
 
 const selectedItems = computed(() =>
   candidates.value.filter((item) => selected.value[item.path]),
@@ -284,42 +285,39 @@ function onRowKeydown(event, row) {
       </button>
     </div>
 
-    <div v-if="commonOpen" class="dialog-mask" @click.self="commonOpen = false">
-      <div class="dialog mf-dialog" role="dialog" :aria-label="$t('sync.folders.commonDialogTitle')">
-        <h3 class="dialog-title">{{ $t("sync.folders.commonDialogTitle") }}</h3>
-        <p v-if="commonLoading" class="mf-dialog-tip">{{ $t("common.loading") }}</p>
-        <p v-else-if="commonError" class="mf-dialog-tip danger">{{ commonError }}</p>
-        <p v-else-if="candidates.length === 0" class="mf-dialog-tip">
-          {{ $t("sync.folders.commonEmpty") }}
-        </p>
-        <div v-else class="mf-dialog-list">
-          <label v-for="item in candidates" :key="item.path" class="mf-dialog-item">
-            <input
-              type="checkbox"
-              :checked="!!selected[item.path]"
-              @change="toggleCandidate(item.path)"
-            />
-            <span class="mf-dialog-texts">
-              <span class="mf-dialog-name">{{ item.name }}</span>
-              <span class="mf-dialog-path">{{ item.path }}</span>
-            </span>
-          </label>
-        </div>
-        <div class="dialog-actions">
-          <button type="button" class="btn" @click="commonOpen = false">
-            {{ $t("common.cancel") }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            :disabled="selectedItems.length === 0 || busy"
-            @click="confirmCommon"
-          >
-            {{ $t("common.confirm") }}
-          </button>
-        </div>
+    <DialogShell v-model:open="commonOpen" :title="$t('sync.folders.commonDialogTitle')">
+      <p v-if="commonLoading" class="mf-dialog-tip">{{ $t("common.loading") }}</p>
+      <p v-else-if="commonError" class="mf-dialog-tip danger">{{ commonError }}</p>
+      <p v-else-if="candidates.length === 0" class="mf-dialog-tip">
+        {{ $t("sync.folders.commonEmpty") }}
+      </p>
+      <div v-else class="mf-dialog-list">
+        <label v-for="item in candidates" :key="item.path" class="mf-dialog-item">
+          <input
+            type="checkbox"
+            :checked="!!selected[item.path]"
+            @change="toggleCandidate(item.path)"
+          />
+          <span class="mf-dialog-texts">
+            <span class="mf-dialog-name">{{ item.name }}</span>
+            <span class="mf-dialog-path">{{ item.path }}</span>
+          </span>
+        </label>
       </div>
-    </div>
+      <template #actions>
+        <button type="button" class="btn" @click="commonOpen = false">
+          {{ $t("common.cancel") }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="selectedItems.length === 0 || busy"
+          @click="confirmCommon"
+        >
+          {{ $t("common.confirm") }}
+        </button>
+      </template>
+    </DialogShell>
 
     <p v-if="loading && rows.length === 0" class="mobile-empty">
       {{ $t("common.loading") }}
@@ -544,14 +542,7 @@ function onRowKeydown(event, row) {
   opacity: 0.5;
 }
 
-/* 常用目录弹窗复用全局 .dialog，本块只补纵向布局与列表滚动 */
-.mf-dialog {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-height: 76vh;
-}
-
+/* 常用目录弹窗的纵向布局与高度由 DialogShell 提供，本块只补列表与文本样式 */
 .mf-dialog-tip {
   margin: 0;
   color: var(--muted);
