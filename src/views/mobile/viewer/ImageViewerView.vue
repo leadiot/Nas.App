@@ -625,7 +625,7 @@ onBeforeUnmount(() => {
 .bottom-bar {
   bottom: 0;
   justify-content: space-around;
-  padding: 12px 8px calc(var(--inset-bottom) + 8px);
+  padding: 12px 8px;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0));
 }
 

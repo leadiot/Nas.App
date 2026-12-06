@@ -955,7 +955,7 @@ onBeforeUnmount(() => {
 
 .totp-footer {
   flex: none;
-  padding: 8px 16px calc(8px + var(--inset-bottom));
+  padding: 8px 16px;
   background: var(--bg);
 }
 

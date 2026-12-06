@@ -427,7 +427,6 @@ onBeforeUnmount(clearTimer);
   box-sizing: border-box;
   height: 100%;
   min-height: 0;
-  padding-bottom: var(--inset-bottom);
   background: var(--bg);
   color: var(--text);
 }

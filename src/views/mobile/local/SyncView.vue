@@ -373,7 +373,7 @@ onBeforeUnmount(() => {
   bottom: 0;
   z-index: 2;
   margin-top: auto;
-  padding: 10px 14px calc(10px + var(--inset-bottom));
+  padding: 10px 14px;
   border-top: 1px solid var(--border);
   background: var(--panel);
 }

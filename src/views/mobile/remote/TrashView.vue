@@ -322,7 +322,7 @@ async function confirmClear() {
   z-index: 2;
   display: flex;
   margin-top: auto;
-  padding: 8px 14px calc(12px + var(--inset-bottom));
+  padding: 8px 14px;
   background: var(--row-bg);
 }
 

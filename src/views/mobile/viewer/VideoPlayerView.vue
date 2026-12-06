@@ -550,7 +550,7 @@ onBeforeUnmount(() => {
 .controls-bar {
   bottom: 0;
   gap: 4px;
-  padding: 16px 8px calc(var(--inset-bottom) + 8px);
+  padding: 16px 8px;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.68), rgba(0, 0, 0, 0));
 }
 

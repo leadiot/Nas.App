@@ -822,7 +822,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 8px;
   margin-top: auto;
-  padding: 10px 14px calc(10px + var(--inset-bottom));
+  padding: 10px 14px;
   border-top: 1px solid var(--border);
   background: var(--panel);
 }

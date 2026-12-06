@@ -350,7 +350,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
 
 .tv-info {
   flex: none;
-  padding: 16px 16px calc(16px + var(--inset-bottom));
+  padding: 16px 16px;
   border-top: 1px solid var(--border);
   background: var(--panel);
   color: var(--text-soft);
