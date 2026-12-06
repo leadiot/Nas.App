@@ -106,6 +106,7 @@ export const FLUSH_PAGE_KEYS = Object.freeze(
     ...APP_PAGE_KEYS,
     PAGE_KEYS.notes,
     PAGE_KEYS.gtd,
+    PAGE_KEYS.mine,
     ...VIEWER_KEYS,
   ]),
 );

@@ -177,7 +177,7 @@ onActivated(loadRecent);
 </script>
 
 <template>
-  <div class="home">
+  <div class="mobile-page home">
     <button type="button" class="search-bar" @click="openSearch">
       <AppIcon name="search" class="search-icon" />
       <span class="search-hint">{{ $t("home.searchHint") }}</span>
@@ -248,7 +248,6 @@ onActivated(loadRecent);
 .home {
   /* 统一映射到全局主题变量：切换界面主题色板时图标、渐变、按钮会一起跟随。
      强调色用 --accent 而不是 --brand，深色下 --accent 会提亮，保证图标可读。 */
-  --home-bg: var(--bg);
   --home-surface: var(--panel);
   --home-text: var(--text);
   --home-secondary: var(--text-soft);
@@ -258,9 +257,7 @@ onActivated(loadRecent);
   --home-primary-100: var(--accent-border);
   --home-pressed: var(--hover);
   --home-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  min-height: 100%;
   padding: 16px 16px 40px;
-  background: var(--home-bg);
   color: var(--home-text);
 }
 

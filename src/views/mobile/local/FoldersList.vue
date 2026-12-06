@@ -243,7 +243,7 @@ function onRowKeydown(event, row) {
 </script>
 
 <template>
-  <div class="mobile-folders">
+  <div class="mobile-page mobile-folders">
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <button
         type="button"

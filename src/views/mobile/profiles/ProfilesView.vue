@@ -239,7 +239,7 @@ async function handleLogout() {
 </script>
 
 <template>
-  <div class="mine">
+  <div class="mobile-page mine">
     <section class="mobile-card profile">
       <span class="avatar">
         <AppIcon name="avatar" />
@@ -411,6 +411,7 @@ async function handleLogout() {
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
+  padding: 10px 12px 24px;
 }
 
 .profile {
