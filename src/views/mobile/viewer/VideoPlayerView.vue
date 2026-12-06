@@ -7,6 +7,7 @@
 <script setup>
 import {
   computed,
+  nextTick,
   onActivated,
   onBeforeUnmount,
   onDeactivated,
@@ -71,14 +72,17 @@ function formatTime(seconds) {
   return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 }
 
-async function playVideo() {
+async function playVideo(silent = false) {
   if (!videoEl.value || !src.value) {
     return;
   }
   try {
     await videoEl.value.play();
   } catch {
-    showToast(t("videoPlayer.error"));
+    // 打开媒体后的自动播放可能被 WebView 策略拒绝，静默降级为手动点击，不打扰用户
+    if (!silent) {
+      showToast(t("videoPlayer.error"));
+    }
   }
 }
 
@@ -97,6 +101,11 @@ function togglePlay() {
 function onLoadedMetadata() {
   const value = videoEl.value?.duration;
   duration.value = Number.isFinite(value) ? value : 0;
+  // 打开新媒体后默认自动播放；仅消费一次，手动暂停/重载不会反复触发
+  if (autoPlay) {
+    autoPlay = false;
+    playVideo(true);
+  }
 }
 
 function onTimeUpdate() {
@@ -314,17 +323,28 @@ function close() {
 }
 
 let lastToken = -1;
+// 新打开媒体后置真，待 loadedmetadata 触发一次自动播放
+let autoPlay = false;
+
+// 重置播放状态并在 DOM 应用新 src 后重新加载（load 会重新触发 loadedmetadata）
+function resetAndLoad() {
+  currentTime.value = 0;
+  duration.value = 0;
+  seekValue.value = 0;
+  seeking.value = false;
+  nextTick(() => {
+    if (videoEl.value && src.value) {
+      videoEl.value.load();
+    }
+  });
+}
 
 // src 来自本地快照，失活时其它查看器改写 previewFile 不会触发这里。
 watch(src, () => {
   if (!src.value) {
     return;
   }
-  currentTime.value = 0;
-  duration.value = 0;
-  seekValue.value = 0;
-  seeking.value = false;
-  videoEl.value?.load();
+  resetAndLoad();
 });
 
 // 不再监听全局 token；改为激活时按请求快照判断是否需要同步新文件。
@@ -336,11 +356,17 @@ onActivated(() => {
     return;
   }
   lastToken = request.token;
+  // 同一文件重新打开时 src 未变、不会触发上面 watch，这里手动重置并重新加载
+  const sameSource = sourcePath.value === (request.path || "") && sourceName.value === (request.name || "");
   syncSource(request);
   if (fullscreen.value) {
     exitFullscreen();
   }
   controlsVisible.value = true;
+  autoPlay = true;
+  if (sameSource) {
+    resetAndLoad();
+  }
 });
 
 // KeepAlive 缓存的播放器切到后台时必须停播并释放常亮锁，否则返回后仍会在后台播放。

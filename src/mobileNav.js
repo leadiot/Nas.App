@@ -135,7 +135,9 @@ const SECTION_DEFS = [
     titleKey: "mobile.nav.remote",
     icon: "nav-remote",
     pages: [PAGE_KEYS.remote],
-    extras: [PAGE_KEYS.devices, PAGE_KEYS.public, PAGE_KEYS.secret, PAGE_KEYS.trash],
+    // 设备 / 公共 / 私密 / 回收站里打开的图片、文本、音视频查看器同样作为本分区二级页，
+    // 返回回到来源空间；缺少这些键会让 openMobilePage 回退到首页分区，返回错误地落到首页。
+    extras: [PAGE_KEYS.devices, PAGE_KEYS.public, PAGE_KEYS.secret, PAGE_KEYS.trash, ...VIEWER_KEYS],
   },
   {
     key: PAGE_KEYS.mine,
