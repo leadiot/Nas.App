@@ -324,36 +324,18 @@ async function handleLogout() {
       </div>
     </section>
 
-    <button type="button" class="logout" @click="handleLogout">
+    <button type="button" class="btn btn-primary btn-block" @click="handleLogout">
       {{ $t("layout.logout") }}
     </button>
 
-    <ChoiceDialog
-      v-if="themeOpen"
-      :title="$t('mine.appearance')"
-      :options="themeChoices"
-      :value="themePreference"
-      @close="themeOpen = false"
-      @select="chooseTheme"
-    />
+    <ChoiceDialog v-if="themeOpen" :title="$t('mine.appearance')" :options="themeChoices" :value="themePreference"
+      @close="themeOpen = false" @select="chooseTheme" />
 
-    <ChoiceDialog
-      v-if="paletteOpen"
-      :title="$t('settings.accentColor')"
-      :options="paletteChoices"
-      :value="palettePreference"
-      @close="paletteOpen = false"
-      @select="choosePalette"
-    />
+    <ChoiceDialog v-if="paletteOpen" :title="$t('settings.accentColor')" :options="paletteChoices"
+      :value="palettePreference" @close="paletteOpen = false" @select="choosePalette" />
 
-    <ChoiceDialog
-      v-if="languageOpen"
-      :title="$t('settings.language')"
-      :options="languageChoices"
-      :value="localePreference"
-      @close="languageOpen = false"
-      @select="chooseLanguage"
-    />
+    <ChoiceDialog v-if="languageOpen" :title="$t('settings.language')" :options="languageChoices"
+      :value="localePreference" @close="languageOpen = false" @select="chooseLanguage" />
 
     <div v-if="updateOpen" class="dialog-mask" @click.self="updateOpen = false">
       <div class="dialog">
@@ -377,22 +359,12 @@ async function handleLogout() {
         <h3 class="dialog-title">{{ $t("sync.config.title") }}</h3>
         <label class="config-field">
           <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
-          <input
-            v-model.number="syncForm.concurrency"
-            class="dialog-input"
-            type="number"
-            min="1"
-          />
+          <input v-model.number="syncForm.concurrency" class="dialog-input" type="number" min="1" />
           <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
         </label>
         <label class="config-field">
           <span class="config-label">{{ $t("settings.chunkSize") }}</span>
-          <input
-            v-model.number="syncForm.chunk_size_mb"
-            class="dialog-input"
-            type="number"
-            min="1"
-          />
+          <input v-model.number="syncForm.chunk_size_mb" class="dialog-input" type="number" min="1" />
           <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
         </label>
         <label class="config-field">
@@ -404,14 +376,8 @@ async function handleLogout() {
         </label>
         <label class="config-field">
           <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
-          <input
-            v-model.number="syncForm.retain_days"
-            class="dialog-input"
-            type="number"
-            min="1"
-            max="365"
-            :disabled="!syncForm.auto_clean"
-          />
+          <input v-model.number="syncForm.retain_days" class="dialog-input" type="number" min="1" max="365"
+            :disabled="!syncForm.auto_clean" />
           <span class="config-hint">{{ $t("settings.backupRetainDaysHint") }}</span>
         </label>
         <div class="dialog-actions">
@@ -511,7 +477,7 @@ async function handleLogout() {
   text-align: left;
 }
 
-.row + .row {
+.row+.row {
   border-top: 1px solid var(--border);
 }
 
@@ -558,7 +524,7 @@ async function handleLogout() {
   gap: 6px;
 }
 
-.config-field + .config-field {
+.config-field+.config-field {
   margin-top: 12px;
 }
 
@@ -583,19 +549,5 @@ async function handleLogout() {
   font-size: 12px;
   line-height: 1.4;
   color: var(--muted);
-}
-
-.logout {
-  height: 44px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
-  color: var(--danger);
-  font-size: 14px;
-}
-
-.logout:active {
-  background: var(--danger-soft);
-  border-color: var(--danger);
 }
 </style>

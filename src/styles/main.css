@@ -233,6 +233,7 @@ button {
 .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 32px;
   padding: 0 14px;
@@ -240,18 +241,28 @@ button {
   border-radius: 6px;
   background: var(--panel);
   color: var(--text);
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,
-    color 0.15s ease;
+    color 0.15s ease,
+    filter 0.15s ease,
+    transform 0.1s ease;
 }
 
-.btn:hover {
+.btn:not(:disabled):hover {
   border-color: var(--accent);
   color: var(--accent);
 }
 
+.btn:not(:disabled):active {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateY(1px);
+}
+
+/* 默认按钮直接使用 .btn；类型类采用 btn-primary / btn-success 等命名。 */
 .btn-primary,
 .btn.primary {
   border-color: var(--accent);
@@ -259,15 +270,90 @@ button {
   color: var(--accent-contrast);
 }
 
-.btn-primary:hover,
-.btn.primary:hover {
+.btn-primary:not(:disabled):hover,
+.btn.primary:not(:disabled):hover {
+  border-color: var(--accent-strong);
   background: var(--accent-strong);
   color: var(--accent-contrast);
+}
+
+.btn-primary:not(:disabled):active,
+.btn.primary:not(:disabled):active {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+  color: var(--accent-contrast);
+  filter: brightness(0.88);
+}
+
+.btn-success,
+.btn-info,
+.btn-warning,
+.btn-danger {
+  color: #fff;
+}
+
+.btn-success {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.btn-info {
+  border-color: var(--muted);
+  background: var(--muted);
+}
+
+.btn-warning {
+  border-color: var(--notice-text);
+  background: var(--notice-text);
+}
+
+.btn-danger {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+.btn-success:not(:disabled):hover,
+.btn-info:not(:disabled):hover,
+.btn-warning:not(:disabled):hover,
+.btn-danger:not(:disabled):hover {
+  border-color: transparent;
+  color: #fff;
+  filter: brightness(0.9);
+}
+
+.btn-success:not(:disabled):active,
+.btn-info:not(:disabled):active,
+.btn-warning:not(:disabled):active,
+.btn-danger:not(:disabled):active {
+  border-color: transparent;
+  color: #fff;
+  filter: brightness(0.8);
+}
+
+/* 宽度铺满：类名与原生 block 属性均可。 */
+.btn-block,
+.btn[block] {
+  display: flex;
+  width: 100%;
+}
+
+/* 图标沿用 AppIcon，也可直接放置 img 图片。 */
+.btn > svg,
+.btn > img {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.btn > img {
+  border-radius: 2px;
 }
 
 .btn:disabled {
   cursor: not-allowed;
   opacity: 0.6;
+  filter: none;
 }
 
 /* =================== 卡片 =================== */
@@ -744,12 +830,6 @@ button {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
-}
-
-.btn-danger {
-  color: #fff;
-  background: #d92d20;
-  border-color: #d92d20;
 }
 
 /* =================== 列表页骨架 =================== */
