@@ -120,6 +120,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 40px 圆形图标：目录统一金色，文件统一强调色 */
+.cell-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--accent);
+}
+
+.cell-icon.dir {
+  color: #ffd700;
+}
+
+.cell-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
 /* ── 空状态与列表尾部提示 ── */
 .mobile-empty {
   padding: 36px 12px;
@@ -366,7 +388,7 @@
   margin-bottom: 12px;
 }
 
-.ap-field > span {
+.ap-field>span {
   color: var(--muted);
   font-size: 12px;
 }

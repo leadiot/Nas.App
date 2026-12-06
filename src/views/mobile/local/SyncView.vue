@@ -125,8 +125,8 @@ function openPreview(entry) {
   // 原生图片/音频播放器会重建同目录同类列表并按当前文件定位索引，这里对齐该行为
   const entries = ["image", "audio"].includes(kind)
     ? current.value.entries
-        .filter((item) => !item.isDir && mediaKind(item.name) === kind)
-        .map((item) => ({ path: item.path, name: item.name }))
+      .filter((item) => !item.isDir && mediaKind(item.name) === kind)
+      .map((item) => ({ path: item.path, name: item.name }))
     : [];
   recordAccess({
     resType: 0,
@@ -231,13 +231,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="root" class="ms-page">
     <Teleport v-if="active" to="#mobile-appbar-actions">
-      <button
-        type="button"
-        class="appbar-btn"
-        :aria-label="$t('common.refresh')"
-        :disabled="loading"
-        @click="refresh"
-      >
+      <button type="button" class="appbar-btn" :aria-label="$t('common.refresh')" :disabled="loading" @click="refresh">
         <AppIcon name="refresh" />
       </button>
     </Teleport>
@@ -245,12 +239,7 @@ onBeforeUnmount(() => {
     <div class="ms-header">
       <div class="ms-crumbs">
         <template v-for="(crumb, index) in crumbs" :key="crumb.path">
-          <button
-            v-if="index < crumbs.length - 1"
-            type="button"
-            class="ms-crumb"
-            @click="goToCrumb(index)"
-          >
+          <button v-if="index < crumbs.length - 1" type="button" class="ms-crumb" @click="goToCrumb(index)">
             {{ crumb.name }}
           </button>
           <span v-else class="ms-crumb current">{{ crumb.name }}</span>
@@ -265,25 +254,18 @@ onBeforeUnmount(() => {
       {{ $t("common.loading") }}
     </p>
     <div v-else-if="current.entries.length === 0" class="mobile-empty-card">
-      <span class="mobile-empty-icon" aria-hidden="true"><AppIcon name="folder" /></span>
+      <span class="mobile-empty-icon" aria-hidden="true">
+        <AppIcon name="folder" />
+      </span>
       <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
     </div>
     <ul v-else class="mobile-list">
       <li v-for="entry in current.entries" :key="entry.path" class="mobile-row">
-        <SwipeRow
-          :actions="entry.isDir ? [] : SWIPE_ACTIONS"
-          :width="88"
-          @action="showDetail(entry)"
-          @click="onRowClick(entry)"
-        >
-          <div
-            class="mobile-row-front"
-            role="button"
-            tabindex="0"
-            :aria-label="rowAriaLabel(entry)"
-            @keydown="onRowKeydown($event, entry)"
-          >
-            <span class="ms-icon" :class="{ file: !entry.isDir }" aria-hidden="true">
+        <SwipeRow :actions="entry.isDir ? [] : SWIPE_ACTIONS" :width="88" @action="showDetail(entry)"
+          @click="onRowClick(entry)">
+          <div class="mobile-row-front" role="button" tabindex="0" :aria-label="rowAriaLabel(entry)"
+            @keydown="onRowKeydown($event, entry)">
+            <span class="cell-icon" :class="{ dir: entry.isDir }" aria-hidden="true">
               <AppIcon :name="fileIconName(entry)" />
             </span>
 
@@ -393,28 +375,6 @@ onBeforeUnmount(() => {
   margin-top: 2px;
   color: var(--muted);
   font-size: 12px;
-}
-
-.ms-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--brand-soft);
-  color: #ffd700;
-}
-
-.ms-icon.file {
-  background: var(--hover);
-  color: var(--muted);
-}
-
-.ms-icon svg {
-  width: 22px;
-  height: 22px;
 }
 
 .ms-footer {

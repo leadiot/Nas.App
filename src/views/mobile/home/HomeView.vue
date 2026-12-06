@@ -186,15 +186,11 @@ onActivated(loadRecent);
     <section class="ticker-panel home-card">
       <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
         <div v-for="(card, index) in cards" :key="index" class="ticker-card">
-          <img
-            v-if="card.image"
-            :src="card.image"
-            class="ticker-image"
-            alt=""
-            @error="onTickerImageError(index)"
-          />
+          <img v-if="card.image" :src="card.image" class="ticker-image" alt="" @error="onTickerImageError(index)" />
           <div v-if="!card.fullImage" class="ticker-content">
-            <span class="ticker-icon-wrap"><AppIcon :name="card.icon || 'file'" /></span>
+            <span class="ticker-icon-wrap">
+              <AppIcon :name="card.icon || 'file'" />
+            </span>
             <span class="ticker-copy">
               <span class="ticker-label">{{ card.label }}</span>
               <span class="ticker-value">{{ card.value }}</span>
@@ -203,46 +199,28 @@ onActivated(loadRecent);
         </div>
       </div>
       <div v-if="cards.length > 1" class="ticker-dots" aria-hidden="true">
-        <span
-          v-for="(card, index) in cards"
-          :key="index"
-          class="ticker-dot"
-          :class="{ active: index === activeDot }"
-        />
+        <span v-for="(card, index) in cards" :key="index" class="ticker-dot" :class="{ active: index === activeDot }" />
       </div>
     </section>
 
     <section class="quick-card home-card">
       <div class="quick-grid">
-        <button
-          v-for="entry in QUICK_ENTRIES"
-          :key="entry.code"
-          type="button"
-          class="quick-entry"
-          @click="openQuick(entry)"
-        >
-          <span class="quick-icon"><AppIcon :name="entry.icon" /></span>
+        <button v-for="entry in QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
+          @click="openQuick(entry)">
+          <span class="quick-icon">
+            <AppIcon :name="entry.icon" />
+          </span>
           <span class="quick-name">{{ $t(entry.titleKey) }}</span>
         </button>
       </div>
     </section>
 
     <div class="recent-tabs">
-      <button
-        type="button"
-        class="recent-tab"
-        :class="{ active: tab === 'viewed' }"
-        @click="switchTab('viewed')"
-      >
+      <button type="button" class="recent-tab" :class="{ active: tab === 'viewed' }" @click="switchTab('viewed')">
         <span class="recent-tab-label">{{ $t("home.tab.viewed") }}</span>
         <span class="recent-tab-indicator" />
       </button>
-      <button
-        type="button"
-        class="recent-tab"
-        :class="{ active: tab === 'saved' }"
-        @click="switchTab('saved')"
-      >
+      <button type="button" class="recent-tab" :class="{ active: tab === 'saved' }" @click="switchTab('saved')">
         <span class="recent-tab-label">{{ $t("home.tab.saved") }}</span>
         <span class="recent-tab-indicator" />
       </button>
@@ -250,19 +228,16 @@ onActivated(loadRecent);
 
     <section v-if="recent.length" class="recent-card home-card">
       <div class="recent-list">
-        <button
-          v-for="(row, index) in recent"
-          :key="row.id || index"
-          type="button"
-          class="recent-row"
-          @click="openRecent(row)"
-        >
-          <span class="recent-icon"><AppIcon :name="fileIconName(row)" /></span>
-          <span class="recent-copy">
-            <span class="recent-name">{{ row.name }}</span>
-            <span class="recent-time">{{ formatShortTime(row.time) }}</span>
+        <button v-for="(row, index) in recent" :key="row.id || index" type="button" class="recent-row"
+          @click="openRecent(row)">
+          <span class="cell-icon">
+            <AppIcon :name="fileIconName(row)" />
           </span>
-          <AppIcon name="chevron-right" class="recent-arrow" />
+          <span class="cell-body">
+            <span class="cell-title">{{ row.name }}</span>
+            <span class="cell-sub">{{ formatShortTime(row.time) }}</span>
+          </span>
+          <AppIcon name="chevron-right" class="ap-arrow" />
         </button>
       </div>
     </section>
@@ -566,56 +541,5 @@ onActivated(loadRecent);
   color: var(--home-text);
   cursor: pointer;
   text-align: left;
-}
-
-.recent-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 4px;
-  border-radius: 8px;
-  background: var(--home-primary-50);
-  color: var(--home-primary);
-}
-
-.recent-icon svg {
-  width: 28px;
-  height: 28px;
-}
-
-.recent-copy {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-}
-
-.recent-name,
-.recent-time {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.recent-name {
-  color: var(--home-text);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.recent-time {
-  color: var(--home-secondary);
-  font-size: 10px;
-  line-height: 15px;
-}
-
-.recent-arrow {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  color: var(--home-secondary);
 }
 </style>

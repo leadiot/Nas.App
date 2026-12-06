@@ -419,24 +419,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div
-    ref="root"
-    class="ml-page"
-    @touchstart.passive="onPullStart"
-    @touchmove="onPullMove"
-    @touchend="onPullEnd"
-    @touchcancel="onPullEnd"
-  >
+  <div ref="root" class="ml-page" @touchstart.passive="onPullStart" @touchmove="onPullMove" @touchend="onPullEnd"
+    @touchcancel="onPullEnd">
     <Teleport v-if="active" to="#mobile-appbar-actions">
-      <button
-        type="button"
-        class="appbar-select"
-        :class="{ active: selectMode }"
-        :title="$t('sync.logs.select')"
-        :aria-label="$t('sync.logs.select')"
-        :aria-pressed="selectMode"
-        @click="toggleSelectMode"
-      >
+      <button type="button" class="appbar-select" :class="{ active: selectMode }" :title="$t('sync.logs.select')"
+        :aria-label="$t('sync.logs.select')" :aria-pressed="selectMode" @click="toggleSelectMode">
         {{ $t("sync.logs.select") }}
       </button>
     </Teleport>
@@ -449,13 +436,8 @@ onBeforeUnmount(() => {
 
     <div class="ml-tools">
       <div class="ml-search">
-        <input
-          v-model="filters.keyword"
-          class="input"
-          type="search"
-          :placeholder="$t('sync.logs.keywordPlaceholder')"
-          @keyup.enter="search"
-        />
+        <input v-model="filters.keyword" class="input" type="search" :placeholder="$t('sync.logs.keywordPlaceholder')"
+          @keyup.enter="search" />
         <button type="button" class="btn" :disabled="loading" @click="search">
           {{ $t("common.search") }}
         </button>
@@ -479,26 +461,13 @@ onBeforeUnmount(() => {
     </p>
     <p v-else-if="items.length === 0" class="mobile-empty">{{ $t("sync.logs.empty") }}</p>
     <ul v-else class="mobile-list">
-      <li
-        v-for="row in items"
-        :key="row.id"
-        class="ml-row"
-        :class="{ selected: selectMode && isSelected(row) }"
-        role="button"
-        tabindex="0"
-        :aria-label="row.name"
-        @click="onRowClick(row)"
-        @keydown="onRowKeydown($event, row)"
-      >
+      <li v-for="row in items" :key="row.id" class="ml-row" :class="{ selected: selectMode && isSelected(row) }"
+        role="button" tabindex="0" :aria-label="row.name" @click="onRowClick(row)" @keydown="onRowKeydown($event, row)">
         <span v-if="selectMode" class="ml-check" :class="{ on: isSelected(row) }" aria-hidden="true">
           <AppIcon :name="isSelected(row) ? 'check' : 'circle'" />
         </span>
 
-        <span
-          class="ml-icon"
-          :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'"
-          aria-hidden="true"
-        >
+        <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }" aria-hidden="true">
           <AppIcon :name="rowIconName(row)" />
         </span>
 
@@ -534,20 +503,10 @@ onBeforeUnmount(() => {
     <div v-if="selectMode" class="ml-footer">
       <span class="ml-selected">{{ $t("common.selected", { count: selectedIds.length }) }}</span>
       <div class="ml-footer-actions">
-        <button
-          type="button"
-          class="btn"
-          :disabled="busy || selectedIds.length === 0"
-          @click="retrySelected"
-        >
+        <button type="button" class="btn" :disabled="busy || selectedIds.length === 0" @click="retrySelected">
           {{ $t("common.retry") }}
         </button>
-        <button
-          type="button"
-          class="btn btn-danger"
-          :disabled="busy || selectedIds.length === 0"
-          @click="openDelete"
-        >
+        <button type="button" class="btn btn-danger" :disabled="busy || selectedIds.length === 0" @click="openDelete">
           {{ $t("common.delete") }}
         </button>
         <button type="button" class="btn" :disabled="busy" @click="openClear">
@@ -574,7 +533,8 @@ onBeforeUnmount(() => {
           <button type="button" class="btn" :disabled="busy" @click="closeDialog">
             {{ $t("common.cancel") }}
           </button>
-          <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="confirmDialog">
+          <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy"
+            @click="confirmDialog">
             {{ $t(dialog.confirmKey) }}
           </button>
         </div>
@@ -622,12 +582,7 @@ onBeforeUnmount(() => {
       <aside class="drawer">
         <header class="drawer-head">
           <h3 class="drawer-title">{{ $t("sync.logs.advancedTitle") }}</h3>
-          <button
-            type="button"
-            class="icon-btn"
-            :aria-label="$t('common.close')"
-            @click="advancedOpen = false"
-          >
+          <button type="button" class="icon-btn" :aria-label="$t('common.close')" @click="advancedOpen = false">
             <AppIcon name="close" />
           </button>
         </header>
@@ -817,27 +772,6 @@ onBeforeUnmount(() => {
 .ml-check.on {
   background: var(--brand);
   color: #ffffff;
-}
-
-.ml-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--brand);
-}
-
-.ml-icon.dir {
-  color: #ffb300;
-}
-
-.ml-icon svg {
-  width: 22px;
-  height: 22px;
 }
 
 .ml-dir {

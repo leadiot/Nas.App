@@ -14,7 +14,7 @@ import {
   searchHistoryList,
 } from "@/api";
 import { usePageToast } from "@/composables/useToast";
-import { FILE_KIND } from "@/enums";
+import { FILE_KIND, FILE_TYPE } from "@/enums";
 import { t } from "@/i18n";
 import { errorText, formatShortTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
@@ -172,20 +172,10 @@ onActivated(async () => {
   <div class="search-page">
     <form class="search-form" @submit.prevent="performSearch()">
       <AppIcon name="search" class="search-icon" />
-      <input
-        v-model="keyword"
-        type="text"
-        class="search-input"
-        :placeholder="$t('home.searchHint')"
-        :aria-label="$t('home.searchHint')"
-      />
-      <button
-        v-if="keyword"
-        type="button"
-        class="clear-button"
-        :aria-label="$t('common.clear')"
-        @click="keyword = ''; searched = false; results = []"
-      >
+      <input v-model="keyword" type="text" class="search-input" :placeholder="$t('home.searchHint')"
+        :aria-label="$t('home.searchHint')" />
+      <button v-if="keyword" type="button" class="clear-button" :aria-label="$t('common.clear')"
+        @click="keyword = ''; searched = false; results = []">
         <AppIcon name="close" />
       </button>
       <button type="submit" class="btn btn-primary search-button">{{ $t("common.search") }}</button>
@@ -202,13 +192,7 @@ onActivated(async () => {
           </button>
         </div>
         <div class="history-chips">
-          <button
-            v-for="item in history"
-            :key="item.id"
-            type="button"
-            class="history-chip"
-            @click="useHistory(item)"
-          >
+          <button v-for="item in history" :key="item.id" type="button" class="history-chip" @click="useHistory(item)">
             {{ item.keyword }}
           </button>
         </div>
@@ -218,20 +202,10 @@ onActivated(async () => {
 
     <template v-else>
       <div class="tabs">
-        <button
-          type="button"
-          class="tab"
-          :class="{ active: tab === 'local' }"
-          @click="switchTab('local')"
-        >
+        <button type="button" class="tab" :class="{ active: tab === 'local' }" @click="switchTab('local')">
           {{ $t("search.local") }}
         </button>
-        <button
-          type="button"
-          class="tab"
-          :class="{ active: tab === 'remote' }"
-          @click="switchTab('remote')"
-        >
+        <button type="button" class="tab" :class="{ active: tab === 'remote' }" @click="switchTab('remote')">
           {{ $t("search.remote") }}
         </button>
       </div>
@@ -239,21 +213,18 @@ onActivated(async () => {
       <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
       <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
       <div v-else class="panel result-list">
-        <button
-          v-for="row in results"
-          :key="row.key"
-          type="button"
-          class="result-row"
-          @click="openResult(row)"
-        >
-          <span class="result-icon"><AppIcon :name="fileIconName(row)" /></span>
-          <span class="result-copy">
-            <span class="result-name">{{ row.name }}</span>
-            <span class="result-meta">
-              {{ row.meta || $t("files.file") }} · {{ formatShortTime(row.time) }}
-            </span>
+        <button v-for="row in results" :key="row.key" type="button" class="result-row" @click="openResult(row)">
+          <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }">
+            <AppIcon :name="fileIconName(row)" />
           </span>
-          <AppIcon name="chevron-right" class="result-arrow" />
+          <span class="cell-body">
+            <span class="cell-title">{{ row.name }}</span>
+            <span class="cell-sub">
+              {{ row.meta || $t("files.file") }}
+            </span>
+            <span class="cell-meta">{{ formatShortTime(row.time) }}</span>
+          </span>
+          <AppIcon name="chevron-right" class="ap-arrow" />
         </button>
       </div>
     </template>
@@ -408,52 +379,5 @@ onActivated(async () => {
 
 .result-row:active {
   background: var(--panel-alt);
-}
-
-.result-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--panel-alt);
-  color: var(--accent);
-}
-
-.result-icon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.result-copy {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.result-name {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.result-meta {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.result-arrow {
-  width: 16px;
-  height: 16px;
-  color: var(--muted);
 }
 </style>

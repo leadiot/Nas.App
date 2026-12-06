@@ -265,12 +265,8 @@ onDeactivated(() => {
 
     <!-- 快速添加：MaterialCardView + EditText + 圆形主色按钮 -->
     <div class="gtd-quick-add">
-      <input
-        v-model="draft"
-        class="gtd-quick-input"
-        :placeholder="$t('app.gtd.addPlaceholder')"
-        @keyup.enter="quickAdd"
-      />
+      <input v-model="draft" class="gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
+        @keyup.enter="quickAdd" />
       <button type="button" class="gtd-add-btn" :aria-label="$t('app.add')" @click="quickAdd">
         <AppIcon name="plus" />
       </button>
@@ -278,48 +274,32 @@ onDeactivated(() => {
 
     <!-- 筛选标签：药丸 Chip，选中仅文字与描边变主题色（底色保持白） -->
     <div class="gtd-chips">
-      <button
-        v-for="item in FILTERS"
-        :key="item.value ?? 'all'"
-        type="button"
-        class="gtd-chip"
-        :class="{ active: filter === item.value }"
-        @click="selectFilter(item.value)"
-      >
+      <button v-for="item in FILTERS" :key="item.value ?? 'all'" type="button" class="gtd-chip"
+        :class="{ active: filter === item.value }" @click="selectFilter(item.value)">
         {{ $t(item.label) }}
       </button>
     </div>
 
     <!-- 任务列表 -->
     <div v-if="visible.length" class="gtd-list">
-      <div
-        v-for="row in visible"
-        :key="row.id"
-        class="gtd-task"
-        :class="{ done: row.handle === GTD_HANDLE.DONE }"
-      >
-        <button
-          type="button"
-          class="gtd-check"
-          :class="`h${row.handle}`"
-          :aria-label="handleText(row.handle)"
-          @click="toggle(row)"
-        >
+      <div v-for="row in visible" :key="row.id" class="gtd-task" :class="{ done: row.handle === GTD_HANDLE.DONE }">
+        <button type="button" class="gtd-check" :class="`h${row.handle}`" :aria-label="handleText(row.handle)"
+          @click="toggle(row)">
           <AppIcon :name="HANDLE_ICONS[row.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
         </button>
 
-        <button type="button" class="gtd-task-main" @click="openEdit(row)">
+        <button type="button" class="gtd-task-main cell-body" @click="openEdit(row)">
           <span class="gtd-task-title">
             <span class="gtd-tag" :style="{ background: priorityColor(row.priority) }">
               {{ priorityText(row.priority) }}
             </span>
-            <span class="gtd-task-name">{{ row.title }}</span>
+            <span class="cell-title gtd-task-name">{{ row.title }}</span>
           </span>
-          <span class="gtd-task-meta">
+          <span class="cell-meta">
             <span class="gtd-tag" :style="{ background: criticalityColor(row.criticality) }">
               {{ criticalityText(row.criticality) }}
             </span>
-            <span class="gtd-task-time">{{ formatDateTime(row.modifyTime, "") }}</span>
+            <span>{{ formatDateTime(row.modifyTime, "") }}</span>
           </span>
         </button>
 
@@ -561,30 +541,11 @@ onDeactivated(() => {
   align-items: center;
   gap: 4px;
   overflow: hidden;
-  color: var(--text);
-  font-size: 16px;
-  font-weight: 500;
-  white-space: nowrap;
 }
 
-.gtd-task-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.gtd-task.done .gtd-task-title {
+.gtd-task.done .gtd-task-name {
   color: var(--muted);
   text-decoration: line-through;
-}
-
-.gtd-task-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin-top: 4px;
 }
 
 .gtd-tag {
@@ -594,14 +555,6 @@ onDeactivated(() => {
   color: #ffffff;
   font-size: 11px;
   line-height: 16px;
-}
-
-.gtd-task-time {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* 删除按钮：原生 list_item_menu_size 20dp */
@@ -676,7 +629,7 @@ onDeactivated(() => {
   margin-bottom: 0;
 }
 
-.gtd-field > span {
+.gtd-field>span {
   color: var(--muted);
   font-size: 12px;
 }

@@ -205,14 +205,14 @@ onDeactivated(() => {
           <div class="ap-row-btn" @click="selectMode ? toggleSelect(row) : detail = row">
             <input v-if="selectMode" type="checkbox" class="ap-check sms-check" :checked="selected.includes(row.id)"
               @click.stop="toggleSelect(row)" />
-            <span class="ap-icon sms-list-icon">
+            <span class="cell-icon">
               <AppIcon name="chat" />
             </span>
-            <span class="ap-body">
-              <span class="ap-name sms-address">{{ row.address || "—" }}</span>
-              <span class="sms-text">{{ row.body || "—" }}</span>
-              <span class="sms-meta">
-                <span class="sms-date">{{ formatShortTime(row.date) }}</span>
+            <span class="cell-body">
+              <span class="cell-title">{{ row.address || "—" }}</span>
+              <span class="cell-sub">{{ row.body || "—" }}</span>
+              <span class="cell-meta">
+                <span>{{ formatShortTime(row.date) }}</span>
                 <span v-if="row.source" class="ap-tag sms-source">{{ row.source }}</span>
               </span>
             </span>
@@ -327,7 +327,7 @@ onDeactivated(() => {
         <div class="ap-dialog-actions">
           <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
           <button type="button" class="btn btn-danger" @click="dialog = null; editor = false">{{ $t("app.discard")
-          }}</button>
+            }}</button>
           <button type="button" class="btn" @click="dialog = null; save()">{{ $t("common.save") }}</button>
         </div>
       </div>
@@ -406,48 +406,8 @@ onDeactivated(() => {
   margin-right: 12px;
 }
 
-.sms-list-icon {
-  width: 40px;
-  height: 40px;
-  padding: 6px;
-  background: var(--brand-soft);
-  color: var(--brand);
-}
-
-.sms-row .ap-body {
-  gap: 0;
+.sms-row .cell-body {
   margin: 0 12px;
-}
-
-.sms-address {
-  font-size: 16px;
-}
-
-.sms-text {
-  display: -webkit-box;
-  overflow: hidden;
-  margin-top: 2px;
-  color: var(--text);
-  font-size: 13px;
-  line-height: 1.35;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  white-space: normal;
-  word-break: break-all;
-}
-
-.sms-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 16px;
-  margin-top: 2px;
-}
-
-.sms-date {
-  color: var(--text-soft);
-  font-size: 12px;
-  line-height: 1.2;
 }
 
 .sms-source {

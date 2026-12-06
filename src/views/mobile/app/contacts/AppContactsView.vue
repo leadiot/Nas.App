@@ -248,13 +248,13 @@ onDeactivated(() => {
           <div class="ap-row-btn" @click="selectMode ? toggleSelect(row) : detail = row">
             <input v-if="selectMode" type="checkbox" class="ap-check contacts-check"
               :checked="selected.includes(row.id)" @click.stop="toggleSelect(row)" />
-            <span class="ap-icon contacts-list-icon">
+            <span class="cell-icon">
               <AppIcon name="app-contacts" />
             </span>
-            <span class="ap-body">
-              <span class="ap-name contacts-name">{{ row.name }}</span>
-              <span class="contacts-subline">
-                <span class="contacts-phone">{{ primaryPhone(row) }}</span>
+            <span class="cell-body">
+              <span class="cell-title">{{ row.name }}</span>
+              <span class="cell-meta">
+                <span>{{ primaryPhone(row) }}</span>
                 <span v-if="row.source" class="ap-tag contacts-source">{{ row.source }}</span>
               </span>
             </span>
@@ -508,36 +508,8 @@ onDeactivated(() => {
   margin-right: 8px;
 }
 
-.contacts-list-icon {
-  width: 40px;
-  height: 40px;
-  padding: 6px;
-  background: var(--brand-soft);
-  color: var(--brand);
-}
-
-.contacts-row .ap-body {
-  gap: 0;
+.contacts-row .cell-body {
   margin: 0 12px;
-}
-
-.contacts-name {
-  font-size: 16px;
-  line-height: 1.25;
-}
-
-.contacts-subline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 16px;
-  margin-top: 4px;
-}
-
-.contacts-phone {
-  color: var(--text-soft);
-  font-size: 12px;
-  line-height: 1.2;
 }
 
 .contacts-source {

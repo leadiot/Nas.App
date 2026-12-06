@@ -115,7 +115,7 @@ onDeactivated(() => {
     <ul v-else class="mobile-list">
       <li v-for="row in items" :key="row.id" class="dl-row">
         <button type="button" class="dl-item" @click="onRowClick(row)">
-          <span class="dl-icon" :class="{ dir: row.type === FILE_TYPE.DIR }">
+          <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }">
             <AppIcon :name="rowIcon(row)" />
           </span>
           <span class="cell-body">
@@ -202,28 +202,5 @@ onDeactivated(() => {
 
 .dl-item:active {
   background: var(--brand-soft);
-}
-
-.dl-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 6px;
-  border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--brand);
-}
-
-.dl-icon.dir {
-  background: var(--panel-alt);
-  color: var(--text-soft);
-}
-
-.dl-icon svg {
-  width: 100%;
-  height: 100%;
 }
 </style>

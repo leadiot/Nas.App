@@ -266,38 +266,19 @@ function onRowClick(row) {
 <template>
   <div ref="root" class="mr">
     <Teleport v-if="active" to="#mobile-appbar-actions">
-      <button
-        type="button"
-        class="appbar-btn"
-        :disabled="busy"
-        :title="$t('files.newFolder')"
-        :aria-label="$t('files.newFolder')"
-        @click="onCreate"
-      >
+      <button type="button" class="appbar-btn" :disabled="busy" :title="$t('files.newFolder')"
+        :aria-label="$t('files.newFolder')" @click="onCreate">
         <AppIcon name="plus" />
       </button>
-      <button
-        v-if="space === 'secret'"
-        type="button"
-        class="appbar-btn"
-        :disabled="busy"
-        :title="$t('files.private.lock')"
-        :aria-label="$t('files.private.lock')"
-        @click="$emit('lock')"
-      >
+      <button v-if="space === 'secret'" type="button" class="appbar-btn" :disabled="busy"
+        :title="$t('files.private.lock')" :aria-label="$t('files.private.lock')" @click="$emit('lock')">
         <AppIcon name="lock" />
       </button>
     </Teleport>
 
     <div class="mr-search">
-      <input
-        v-model="keyword"
-        class="input"
-        type="search"
-        :placeholder="$t('files.table.searchPlaceholder')"
-        @keyup.enter="submitSearch"
-        @keyup.esc="resetSearch"
-      />
+      <input v-model="keyword" class="input" type="search" :placeholder="$t('files.table.searchPlaceholder')"
+        @keyup.enter="submitSearch" @keyup.esc="resetSearch" />
       <button type="button" class="btn" :disabled="loading" @click="submitSearch">
         {{ $t("common.search") }}
       </button>
@@ -321,7 +302,7 @@ function onRowClick(row) {
       <li v-for="row in items" :key="row.id" class="mobile-row">
         <SwipeRow :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)" @click="onRowClick(row)">
           <div class="mobile-row-front">
-            <span class="mr-icon" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'" aria-hidden="true">
+            <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }" aria-hidden="true">
               <AppIcon :name="fileIconName(row)" />
             </span>
 
@@ -353,20 +334,15 @@ function onRowClick(row) {
         <p v-if="dialog.mode === 'delete'" class="dialog-text">
           {{ $t("files.remote.deleteConfirm", { count: selectedIds.length }) }}
         </p>
-        <input
-          v-else
-          v-model="dialogValue"
-          class="dialog-input"
-          :placeholder="dialog.mode === 'create'
-            ? $t('files.folderNamePlaceholder')
-            : $t('files.newNamePlaceholder')"
-          @keyup.enter="confirmDialog"
-        />
+        <input v-else v-model="dialogValue" class="dialog-input" :placeholder="dialog.mode === 'create'
+          ? $t('files.folderNamePlaceholder')
+          : $t('files.newNamePlaceholder')" @keyup.enter="confirmDialog" />
         <div class="dialog-actions">
           <button type="button" class="btn" :disabled="busy" @click="closeDialog">
             {{ $t("common.cancel") }}
           </button>
-          <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="confirmDialog">
+          <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy"
+            @click="confirmDialog">
             {{ dialog.confirmText }}
           </button>
         </div>
@@ -446,31 +422,6 @@ function onRowClick(row) {
 
 .mr-crumbs .crumb {
   flex: none;
-}
-
-.mr-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-}
-
-.mr-icon svg {
-  width: 22px;
-  height: 22px;
-}
-
-.mr-icon.dir {
-  background: var(--brand-soft);
-  color: #ffd700;
-}
-
-.mr-icon.doc {
-  background: var(--brand-soft);
-  color: var(--accent);
 }
 
 .mr-chevron {
