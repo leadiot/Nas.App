@@ -335,7 +335,7 @@ function onRowClick(row) {
     </div>
 
     <div v-if="canGoUp" class="mr-up">
-      <button type="button" class="btn" :disabled="loading" @click="onGoUp">
+      <button type="button" class="btn btn-primary" :disabled="loading" @click="onGoUp">
         {{ $t("files.remote.goUp") }}
       </button>
     </div>

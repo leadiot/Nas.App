@@ -306,13 +306,15 @@ onDeactivated(() => {
         </button>
 
         <button type="button" class="gtd-task-main" @click="openEdit(row)">
-          <span class="gtd-task-title">{{ row.title }}</span>
+          <span class="gtd-task-title">
+            <span class="gtd-tag" :style="{ background: priorityColor(row.priority) }">
+              {{ priorityText(row.priority) }}
+            </span>
+            <span class="gtd-task-name">{{ row.title }}</span>
+          </span>
           <span class="gtd-task-meta">
             <span class="gtd-tag" :style="{ background: criticalityColor(row.criticality) }">
               {{ criticalityText(row.criticality) }}
-            </span>
-            <span class="gtd-tag" :style="{ background: priorityColor(row.priority) }">
-              {{ priorityText(row.priority) }}
             </span>
             <span class="gtd-task-time">{{ formatDateTime(row.modifyTime, "") }}</span>
           </span>
@@ -552,10 +554,19 @@ onDeactivated(() => {
 }
 
 .gtd-task-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   overflow: hidden;
   color: var(--text);
   font-size: 16px;
   font-weight: 500;
+  white-space: nowrap;
+}
+
+.gtd-task-name {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
