@@ -213,7 +213,7 @@ onDeactivated(() => {
               <span class="cell-sub">{{ row.body || "—" }}</span>
               <span class="cell-meta">
                 <span>{{ formatShortTime(row.date) }}</span>
-                <span v-if="row.source" class="ap-tag sms-source">{{ row.source }}</span>
+                <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
               </span>
             </span>
           </div>
@@ -408,13 +408,6 @@ onDeactivated(() => {
 
 .sms-row .cell-body {
   margin: 0 12px;
-}
-
-.sms-source {
-  min-height: 0;
-  padding: 2px 6px;
-  font-size: 10px;
-  line-height: 1.2;
 }
 
 .sms-empty {

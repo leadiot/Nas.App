@@ -431,7 +431,7 @@ onDeactivated(() => {
               <span class="ap-desc notes-desc">{{ previewText(row.content) || "—" }}</span>
               <span class="notes-meta">
                 <span class="notes-date">{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
-                <span v-if="row.source" class="ap-tag notes-source">{{ row.source }}</span>
+                <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
               </span>
             </div>
           </div>
@@ -590,12 +590,6 @@ onDeactivated(() => {
 .notes-date {
   color: var(--muted);
   font-size: 11px;
-  line-height: 1.2;
-}
-
-.notes-source {
-  min-height: 0;
-  padding: 2px 6px;
   line-height: 1.2;
 }
 

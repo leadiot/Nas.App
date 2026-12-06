@@ -142,6 +142,24 @@
   height: 22px;
 }
 
+/* 标签：来源/类型等软标签；实色状态块（优先级等）叠加 .solid，背景由行内数据指定 */
+.cell-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 16px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.cell-tag.solid {
+  color: #ffffff;
+}
+
 /* ── 空状态与列表尾部提示 ── */
 .mobile-empty {
   padding: 36px 12px;

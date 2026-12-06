@@ -290,13 +290,13 @@ onDeactivated(() => {
 
         <button type="button" class="gtd-task-main cell-body" @click="openEdit(row)">
           <span class="gtd-task-title">
-            <span class="gtd-tag" :style="{ background: priorityColor(row.priority) }">
+            <span class="cell-tag solid" :style="{ background: priorityColor(row.priority) }">
               {{ priorityText(row.priority) }}
             </span>
             <span class="cell-title gtd-task-name">{{ row.title }}</span>
           </span>
           <span class="cell-meta">
-            <span class="gtd-tag" :style="{ background: criticalityColor(row.criticality) }">
+            <span class="cell-tag solid" :style="{ background: criticalityColor(row.criticality) }">
               {{ criticalityText(row.criticality) }}
             </span>
             <span>{{ formatDateTime(row.modifyTime, "") }}</span>
@@ -546,15 +546,6 @@ onDeactivated(() => {
 .gtd-task.done .gtd-task-name {
   color: var(--muted);
   text-decoration: line-through;
-}
-
-.gtd-tag {
-  flex: none;
-  padding: 0 4px;
-  border-radius: 4px;
-  color: #ffffff;
-  font-size: 11px;
-  line-height: 16px;
 }
 
 /* 删除按钮：原生 list_item_menu_size 20dp */

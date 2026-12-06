@@ -255,7 +255,7 @@ onDeactivated(() => {
               <span class="cell-title">{{ row.name }}</span>
               <span class="cell-meta">
                 <span>{{ primaryPhone(row) }}</span>
-                <span v-if="row.source" class="ap-tag contacts-source">{{ row.source }}</span>
+                <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
               </span>
             </span>
           </div>
@@ -510,13 +510,6 @@ onDeactivated(() => {
 
 .contacts-row .cell-body {
   margin: 0 12px;
-}
-
-.contacts-source {
-  min-height: 0;
-  padding: 2px 6px;
-  font-size: 10px;
-  line-height: 1.2;
 }
 
 .contacts-empty {

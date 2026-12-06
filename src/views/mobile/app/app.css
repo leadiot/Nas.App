@@ -162,17 +162,6 @@
   font-weight: 700;
 }
 
-.ap-tag {
-  display: inline-flex;
-  align-items: center;
-  min-height: 16px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--brand-soft);
-  color: var(--brand);
-  font-size: 10px;
-}
-
 .ap-priority {
   position: absolute;
   top: 0;
