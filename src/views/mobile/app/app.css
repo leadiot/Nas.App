@@ -119,15 +119,6 @@
   padding: 4px 12px 88px;
 }
 
-.ap-card {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-
 .ap-card-btn {
   display: flex;
   align-items: center;
@@ -160,27 +151,6 @@
   color: #fff;
   font-size: 17px;
   font-weight: 700;
-}
-
-.ap-priority {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 4px;
-  background: var(--border);
-}
-
-.ap-priority.high {
-  background: var(--danger);
-}
-
-.ap-priority.normal {
-  background: var(--brand);
-}
-
-.ap-priority.top {
-  background: var(--accent);
 }
 
 .ap-star {

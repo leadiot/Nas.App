@@ -128,7 +128,13 @@ onMounted(() => {
   active.value = true;
   load();
 });
-onActivated(load);
+onActivated(() => {
+  if (active.value) {
+    return;
+  }
+  active.value = true;
+  load();
+});
 onDeactivated(() => {
   active.value = false;
 });

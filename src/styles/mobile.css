@@ -69,6 +69,16 @@
   border-bottom: 0;
 }
 
+/* ── 卡片容器：列表项以独立卡片呈现时使用（圆角 + 描边 + 轻阴影） ── */
+.mobile-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
 /* ── 列表单元格文本：各页统一的标题 / 副标题 / 元信息 / 侧栏 ── */
 .cell-body {
   display: flex;
@@ -158,6 +168,28 @@
 
 .cell-tag.solid {
   color: #ffffff;
+}
+
+/* 行首竖向色条：父级需 position: relative（.mobile-card / .ap-row / li.mobile-row） */
+.cell-rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: var(--border);
+}
+
+.cell-rail.danger {
+  background: var(--danger);
+}
+
+.cell-rail.brand {
+  background: var(--brand);
+}
+
+.cell-rail.accent {
+  background: var(--accent);
 }
 
 /* ── 空状态与列表尾部提示 ── */

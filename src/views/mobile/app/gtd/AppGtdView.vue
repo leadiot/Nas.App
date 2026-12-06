@@ -35,12 +35,6 @@ const CRITICALITY_COLORS = {
   [GTD_CRITICALITY.LEVEL_4]: "#90caf9",
 };
 
-const PRIORITY_COLORS = {
-  [GTD_PRIORITY.LOW]: "#90a4ae",
-  [GTD_PRIORITY.MEDIUM]: "#42a5f5",
-  [GTD_PRIORITY.HIGH]: "#ef5350",
-};
-
 const rows = ref([]);
 const filter = ref(null);
 const draft = ref("");
@@ -149,13 +143,15 @@ function criticalityColor(value) {
   return CRITICALITY_COLORS[value] ?? CRITICALITY_COLORS[GTD_CRITICALITY.LEVEL_3];
 }
 
-function priorityText(value) {
-  const level = PRIORITY_COLORS[value] ? value : GTD_PRIORITY.MEDIUM;
-  return t(`app.gtd.priority.level${level}`);
-}
-
-function priorityColor(value) {
-  return PRIORITY_COLORS[value] ?? PRIORITY_COLORS[GTD_PRIORITY.MEDIUM];
+function priorityRail(value) {
+  const level = Number(value) || GTD_PRIORITY.MEDIUM;
+  if (level === GTD_PRIORITY.HIGH) {
+    return "danger";
+  }
+  if (level === GTD_PRIORITY.MEDIUM) {
+    return "brand";
+  }
+  return "";
 }
 
 function openEdit(row) {
@@ -251,7 +247,13 @@ onMounted(() => {
   active.value = true;
   load();
 });
-onActivated(load);
+onActivated(() => {
+  if (active.value) {
+    return;
+  }
+  active.value = true;
+  load();
+});
 onDeactivated(() => {
   active.value = false;
 });
@@ -283,18 +285,14 @@ onDeactivated(() => {
     <!-- 任务列表 -->
     <div v-if="visible.length" class="gtd-list">
       <div v-for="row in visible" :key="row.id" class="gtd-task" :class="{ done: row.handle === GTD_HANDLE.DONE }">
+        <span class="cell-rail" :class="priorityRail(row.priority)"></span>
         <button type="button" class="gtd-check" :class="`h${row.handle}`" :aria-label="handleText(row.handle)"
           @click="toggle(row)">
           <AppIcon :name="HANDLE_ICONS[row.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
         </button>
 
         <button type="button" class="gtd-task-main cell-body" @click="openEdit(row)">
-          <span class="gtd-task-title">
-            <span class="cell-tag solid" :style="{ background: priorityColor(row.priority) }">
-              {{ priorityText(row.priority) }}
-            </span>
-            <span class="cell-title gtd-task-name">{{ row.title }}</span>
-          </span>
+          <span class="cell-title">{{ row.title }}</span>
           <span class="cell-meta">
             <span class="cell-tag solid" :style="{ background: criticalityColor(row.criticality) }">
               {{ criticalityText(row.criticality) }}
@@ -477,9 +475,11 @@ onDeactivated(() => {
 }
 
 .gtd-task {
+  position: relative;
   display: flex;
   align-items: center;
   padding: 12px 16px;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--panel);
@@ -536,14 +536,7 @@ onDeactivated(() => {
   text-align: left;
 }
 
-.gtd-task-title {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow: hidden;
-}
-
-.gtd-task.done .gtd-task-name {
+.gtd-task.done .cell-title {
   color: var(--muted);
   text-decoration: line-through;
 }

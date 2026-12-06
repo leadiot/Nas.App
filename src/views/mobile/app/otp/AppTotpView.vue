@@ -600,7 +600,7 @@ onBeforeUnmount(() => {
     <!-- 列表：对应 activity_app_totp + item_app_totp -->
     <template v-if="view === 'list'">
       <div class="ap-card-list totp-list">
-        <div v-for="row in rows" :key="row.id" class="ap-card totp-card">
+        <div v-for="row in rows" :key="row.id" class="mobile-card totp-card">
           <button
             type="button"
             class="ap-card-btn totp-row"
@@ -610,7 +610,7 @@ onBeforeUnmount(() => {
             @touchcancel="onRowUp"
             @contextmenu.prevent="requestDelete(row)"
           >
-            <span class="ap-avatar totp-avatar">{{ initial(row) }}</span>
+            <span class="cell-icon totp-initial">{{ initial(row) }}</span>
             <span class="cell-body">
               <span class="cell-title">{{ row.issuer || $t("app.totp.untitled") }}</span>
               <span class="cell-sub">{{ row.account }}</span>
@@ -649,11 +649,11 @@ onBeforeUnmount(() => {
         </div>
         <p class="totp-tip">{{ $t("app.totp.detailTip") }}</p>
       </div>
-      <div class="totp-actions">
-        <button type="button" class="btn btn-primary totp-action" @click="copyCode">
+      <div class="ap-bottom-actions">
+        <button type="button" class="btn btn-primary" @click="copyCode">
           {{ $t("app.totp.copy") }}
         </button>
-        <button type="button" class="btn btn-danger totp-action" @click="requestDelete(current)">
+        <button type="button" class="btn btn-danger" @click="requestDelete(current)">
           {{ $t("common.delete") }}
         </button>
       </div>
@@ -823,10 +823,9 @@ onBeforeUnmount(() => {
   background: var(--hover);
 }
 
-.totp-avatar {
-  width: 40px;
-  height: 40px;
-  font-size: 18px;
+.totp-initial {
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .totp-empty {
@@ -920,24 +919,6 @@ onBeforeUnmount(() => {
   font-size: 12px;
   line-height: 1.6;
   text-align: center;
-}
-
-/* 底部操作栏：白底，padding 16×8，按钮高 48 */
-.totp-actions {
-  display: flex;
-  flex: none;
-  gap: 8px;
-  padding: 8px 16px calc(8px + var(--inset-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--panel);
-}
-
-.totp-action {
-  flex: 1;
-  min-height: 48px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
 }
 
 /* 编辑 / 链接：整页表单 + 底部通栏按钮 */

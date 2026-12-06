@@ -396,7 +396,13 @@ onMounted(() => {
   active.value = true;
   load();
 });
-onActivated(load);
+onActivated(() => {
+  if (active.value) {
+    return;
+  }
+  active.value = true;
+  load();
+});
 onDeactivated(() => {
   active.value = false;
 });
@@ -410,10 +416,10 @@ onDeactivated(() => {
 
     <template v-if="!editor">
       <div class="ap-card-list notes-list">
-        <div v-for="row in visible" :key="row.id" class="ap-card notes-card">
+        <div v-for="row in visible" :key="row.id" class="mobile-card notes-card">
           <span
-            class="ap-priority"
-            :class="row.pinned ? 'top' : Number(row.priority) >= 2 ? 'high' : Number(row.priority) === 1 ? 'normal' : ''"
+            class="cell-rail"
+            :class="row.pinned ? 'accent' : Number(row.priority) >= 2 ? 'danger' : Number(row.priority) === 1 ? 'brand' : ''"
           ></span>
           <div class="ap-card-btn" @click="selectMode ? toggleSelect(row) : openEdit(row)">
             <input
@@ -423,14 +429,14 @@ onDeactivated(() => {
               :checked="selected.includes(row.id)"
               @click.stop="toggleSelect(row)"
             />
-            <div class="ap-body">
+            <div class="cell-body">
               <div class="notes-title">
-                <span class="ap-name">{{ row.title || $t("app.notes.untitled") }}</span>
+                <span class="cell-title">{{ row.title || $t("app.notes.untitled") }}</span>
                 <span v-if="row.pinned" class="ap-star">★</span>
               </div>
-              <span class="ap-desc notes-desc">{{ previewText(row.content) || "—" }}</span>
-              <span class="notes-meta">
-                <span class="notes-date">{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
+              <span class="cell-sub">{{ previewText(row.content) || "—" }}</span>
+              <span class="cell-meta">
+                <span>{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
                 <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
               </span>
             </div>
@@ -458,10 +464,10 @@ onDeactivated(() => {
         <button type="button" style="width: auto; padding: 0 12px" @click="save">{{ $t("common.save") }}</button>
       </div>
       <div class="ap-subbody">
-        <div class="ap-card" style="padding: 4px 16px">
+        <div class="mobile-card" style="padding: 4px 16px">
           <input v-model="form.title" class="ap-input" style="border: 0; background: transparent; min-height: 48px" :placeholder="$t('app.notes.titleLabel')" />
         </div>
-        <div class="ap-card" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 16px; min-height: calc(100vh - 220px)">
+        <div class="mobile-card" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 16px; min-height: calc(100vh - 220px)">
           <div class="ap-md-toolbar">
             <button type="button" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
             <button type="button" :title="$t('app.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
@@ -547,22 +553,15 @@ onDeactivated(() => {
   padding: 12px;
 }
 
-.notes-card .ap-body {
-  gap: 0;
-}
-
 .notes-title {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.notes-title .ap-name {
+.notes-title .cell-title {
   flex: 1;
   min-width: 0;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.25;
 }
 
 .notes-title .ap-star {
@@ -571,26 +570,6 @@ onDeactivated(() => {
   font-size: 16px;
   line-height: 16px;
   text-align: center;
-}
-
-.notes-desc {
-  margin-top: 4px;
-  color: var(--text-soft);
-  font-size: 13px;
-  line-height: 1.2;
-}
-
-.notes-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.notes-date {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.2;
 }
 
 .notes-home .ap-fab {
