@@ -502,13 +502,13 @@ onBeforeUnmount(() => {
           <AppIcon :name="rowIconName(row)" />
         </span>
 
-        <div class="ml-texts">
-          <span class="ml-name" :title="row.name">{{ row.name }}</span>
-          <span class="ml-sub">
+        <div class="cell-body">
+          <span class="cell-title" :title="row.name">{{ row.name }}</span>
+          <span class="cell-meta">
             <span class="ml-dir" :style="{ color: dirColor(row) }">
               <AppIcon :name="dirIconName(row)" />
             </span>
-            <span class="ml-time">{{ formatShortTime(row.updateTime) }}</span>
+            <span>{{ formatShortTime(row.updateTime) }}</span>
             <span v-if="isFailed(row)" class="ml-result failed">
               {{ resultText(row.result) }}
             </span>
@@ -840,32 +840,6 @@ onBeforeUnmount(() => {
   height: 22px;
 }
 
-.ml-texts {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.ml-name {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ml-sub {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .ml-dir {
   display: inline-flex;
   flex: none;
@@ -875,10 +849,6 @@ onBeforeUnmount(() => {
 .ml-dir svg {
   width: 12px;
   height: 12px;
-}
-
-.ml-time {
-  flex: none;
 }
 
 .ml-result {

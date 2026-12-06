@@ -13,9 +13,10 @@
 
         <item name="android:windowBackground">@color/background_primary</item>
         <item name="android:colorBackground">@color/background_surface</item>
-        <item name="android:statusBarColor">@color/primary_500</item>
-        <!-- 蓝色状态栏用浅色图标；enableEdgeToEdge 会将其透明化，由前端顶栏覆盖 -->
-        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+        <!-- 状态栏透明，背景由 WebView 顶部内容透出；图标明暗由前端主题经 __nasTheme 动态校正，
+             这里的 windowLightStatusBar 仅作冷启动兜底（浅色主题用深色图标） -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o">true</item>
         <item name="android:textColorPrimary">@color/text_primary</item>

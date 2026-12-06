@@ -13,7 +13,9 @@
 
         <item name="android:windowBackground">@color/background_primary</item>
         <item name="android:colorBackground">@color/background_surface</item>
-        <item name="android:statusBarColor">@color/primary_700</item>
+        <!-- 状态栏透明，背景由 WebView 顶部内容透出；图标明暗由前端主题动态校正，
+             这里的 windowLightStatusBar 仅作冷启动兜底（深色主题用浅色图标） -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o">false</item>

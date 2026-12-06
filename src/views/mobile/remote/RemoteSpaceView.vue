@@ -325,9 +325,9 @@ function onRowClick(row) {
               <AppIcon :name="fileIconName(row)" />
             </span>
 
-            <div class="mr-texts">
-              <span class="mr-name" :title="row.name">{{ row.name }}</span>
-              <span class="mr-time">{{ formatTime(row) }}</span>
+            <div class="cell-body">
+              <span class="cell-title" :title="row.name">{{ row.name }}</span>
+              <span class="cell-sub">{{ formatTime(row) }}</span>
             </div>
 
             <AppIcon class="mr-chevron" name="chevron-right" />
@@ -471,31 +471,6 @@ function onRowClick(row) {
 .mr-icon.doc {
   background: var(--brand-soft);
   color: var(--accent);
-}
-
-.mr-texts {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.mr-name {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mr-time {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .mr-chevron {

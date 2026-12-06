@@ -69,6 +69,57 @@
   border-bottom: 0;
 }
 
+/* ── 列表单元格文本：各页统一的标题 / 副标题 / 元信息 / 侧栏 ── */
+.cell-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cell-title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-sub {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 图标 + 时间 + 状态等组成的元信息行 */
+.cell-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 右侧纵向堆叠的时长 / 时间等元信息 */
+.cell-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── 空状态与列表尾部提示 ── */
 .mobile-empty {
   padding: 36px 12px;
@@ -364,6 +415,64 @@
 }
 
 .ap-center-dialog .ap-dialog-actions .btn {
+  flex: 1;
+  justify-content: center;
+}
+
+/* ── 移动端适配：MobileLayout 根节点带 .mobile，放大触控尺寸并压缩留白 ── */
+.mobile button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile .view {
+  padding: 10px 12px 14px;
+}
+
+.mobile .btn,
+.mobile .input,
+.mobile .select {
+  height: 40px;
+}
+
+.mobile .cards {
+  grid-template-columns: 1fr;
+}
+
+.mobile .data-table th,
+.mobile .data-table td {
+  padding: 12px 10px;
+}
+
+.mobile .file-name {
+  max-width: 44vw;
+}
+
+.mobile .form {
+  max-width: none;
+}
+
+.mobile .placeholder {
+  min-height: 200px;
+  padding: 18px;
+}
+
+.mobile .seg-item,
+.mobile .chip {
+  height: 34px;
+  padding: 0 14px;
+}
+
+.mobile .icon-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.mobile .search-input {
+  width: 96px;
+}
+
+/* 对话框按钮改为等宽铺满，便于单手操作 */
+.mobile .dialog-actions .btn {
   flex: 1;
   justify-content: center;
 }

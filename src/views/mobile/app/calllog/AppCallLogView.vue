@@ -144,12 +144,12 @@ onDeactivated(() => {
       <div v-for="row in visible" :key="rowId(row)" class="ap-row">
         <div class="ap-call-row" @click="toggleSelect(row)">
           <input type="checkbox" class="ap-check" :checked="selected.includes(rowId(row))" @click.stop="toggleSelect(row)" />
-          <div class="ap-call-main">
-            <div class="ap-name" style="font-weight: 700">{{ row.name || "—" }}</div>
-            <div class="ap-desc" style="font-size: 14px">{{ row.number || "—" }}</div>
-            <div class="ap-desc" style="font-size: 12px">{{ typeText(row.type) }}</div>
+          <div class="cell-body">
+            <div class="cell-title call-name">{{ row.name || "—" }}</div>
+            <div class="cell-sub call-number">{{ row.number || "—" }}</div>
+            <div class="cell-sub">{{ typeText(row.type) }}</div>
           </div>
-          <div class="ap-call-side">
+          <div class="cell-side">
             <span>{{ durationText(row.duration) }}</span>
             <span>{{ formatShortTime(row.date) }}</span>
           </div>
@@ -181,18 +181,12 @@ onDeactivated(() => {
   background: var(--row-bg);
 }
 
-.ap-call-main {
-  flex: 1;
-  min-width: 0;
+/* 对齐原生通话记录：姓名加粗、号码比通用副标题略大 */
+.call-name {
+  font-weight: 700;
 }
 
-.ap-call-side {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 12px;
+.call-number {
+  font-size: 14px;
 }
 </style>
