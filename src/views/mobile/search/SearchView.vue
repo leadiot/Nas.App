@@ -169,7 +169,7 @@ onActivated(async () => {
 </script>
 
 <template>
-  <div class="search-page">
+  <div class="mobile-page search-page">
     <form class="search-form" @submit.prevent="performSearch()">
       <AppIcon name="search" class="search-icon" />
       <input v-model="keyword" type="text" class="search-input" :placeholder="$t('home.searchHint')"
@@ -233,9 +233,7 @@ onActivated(async () => {
 
 <style scoped>
 .search-page {
-  min-height: 100%;
   padding: 12px 14px 20px;
-  background: var(--bg);
 }
 
 .kind-hint {

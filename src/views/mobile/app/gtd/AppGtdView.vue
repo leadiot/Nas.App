@@ -260,7 +260,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="ap-page gtd-page">
+  <div class="mobile-page gtd-page">
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <AppBarMenu :items="menuItems" @action="onMenu" />
     </Teleport>
@@ -379,9 +379,7 @@ onDeactivated(() => {
 .gtd-page {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
   padding: 16px;
-  background: var(--bg);
 }
 
 /* ── 快速添加卡片（12dp 圆角 + 1dp 描边，elevation 0） ── */

@@ -592,7 +592,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="ap-page totp-page">
+  <div class="mobile-page">
     <Teleport v-if="active && view === 'list'" to="#mobile-appbar-actions">
       <AppBarMenu :items="menuItems" @action="onMenu" />
     </Teleport>
@@ -797,10 +797,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.totp-page {
-  position: relative;
-}
-
 /* 列表：RecyclerView paddingTop 4 / paddingBottom 80，item margin 12×4 */
 .totp-list {
   gap: 0;

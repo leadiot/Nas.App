@@ -264,7 +264,7 @@ function onRowClick(row) {
 </script>
 
 <template>
-  <div ref="root" class="mr">
+  <div ref="root" class="mobile-page mr">
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <button type="button" class="appbar-btn" :disabled="busy" :title="$t('files.newFolder')"
         :aria-label="$t('files.newFolder')" @click="onCreate">
@@ -393,7 +393,6 @@ function onRowClick(row) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-height: 100%;
 }
 
 .mr-search {

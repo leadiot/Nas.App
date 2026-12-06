@@ -6,7 +6,7 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
 </script>
 
 <template>
-  <div class="app-list-page">
+  <div class="mobile-page app-list-page">
     <ul v-if="ALL_APP_ENTRIES.length" class="app-list">
       <li v-for="entry in ALL_APP_ENTRIES" :key="entry.code">
         <button type="button" class="mobile-card app-item" @click="goTo(entry.page)">
@@ -23,9 +23,7 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
 <style scoped>
 /* 该页在 FLUSH_PAGE_KEYS 中（布局不加四周边衬），页面留白由列表自己提供 */
 .app-list-page {
-  min-height: 100%;
   padding: 12px 12px calc(16px + var(--inset-bottom));
-  background: var(--bg);
 }
 
 .app-list {

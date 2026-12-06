@@ -183,7 +183,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
 </script>
 
 <template>
-  <div class="ap-page">
+  <div class="mobile-page">
     <Teleport v-if="active && canManage()" to="#mobile-appbar-actions">
       <button type="button" class="appbar-btn" :aria-label="$t('app.photo.addImage')" @click="openPicker">
         <AppIcon name="plus" />

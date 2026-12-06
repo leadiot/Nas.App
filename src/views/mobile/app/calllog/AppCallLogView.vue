@@ -141,7 +141,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="ap-page">
+  <div class="mobile-page">
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <AppBarMenu :items="menuItems" @action="onMenu" />
     </Teleport>

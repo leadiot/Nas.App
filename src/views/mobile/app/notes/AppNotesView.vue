@@ -409,7 +409,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="ap-page notes-page" :class="{ 'notes-home': !editor }">
+  <div class="mobile-page" :class="{ 'notes-home': !editor }">
     <Teleport v-if="active && !editor" to="#mobile-appbar-actions">
       <AppBarMenu :items="menuItems" @action="onMenu" />
     </Teleport>

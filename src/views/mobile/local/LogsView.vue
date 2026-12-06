@@ -419,7 +419,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="ml-page" @touchstart.passive="onPullStart" @touchmove="onPullMove" @touchend="onPullEnd"
+  <div ref="root" class="mobile-page" @touchstart.passive="onPullStart" @touchmove="onPullMove" @touchend="onPullEnd"
     @touchcancel="onPullEnd">
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <button type="button" class="appbar-select" :class="{ active: selectMode }" :title="$t('sync.logs.select')"
@@ -649,12 +649,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.ml-page {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-}
-
 .appbar-select {
   display: inline-flex;
   align-items: center;

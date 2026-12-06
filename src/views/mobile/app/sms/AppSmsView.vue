@@ -194,7 +194,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="ap-page sms-page" :class="{ 'sms-home': !editor && !detail }">
+  <div class="mobile-page" :class="{ 'sms-home': !editor && !detail }">
     <Teleport v-if="active && !editor && !detail" to="#mobile-appbar-actions">
       <AppBarMenu :items="menuItems" @action="onMenu" />
     </Teleport>

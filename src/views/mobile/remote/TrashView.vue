@@ -155,7 +155,7 @@ async function confirmClear() {
 </script>
 
 <template>
-  <div ref="root" class="mt">
+  <div ref="root" class="mobile-page mt">
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <button
         type="button"
@@ -252,7 +252,6 @@ async function confirmClear() {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-height: 100%;
 }
 
 .mt-search {

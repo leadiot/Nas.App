@@ -179,7 +179,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <template>
-  <div class="game-page">
+  <div class="mobile-page game-page">
     <!-- 分数卡：两张均分整行，数值等宽居中 -->
     <div class="game-scores">
       <div class="score-card">
@@ -241,9 +241,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 .game-page {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
   padding: 12px 16px calc(16px + var(--inset-bottom));
-  background: var(--bg);
 }
 
 .game-scores {

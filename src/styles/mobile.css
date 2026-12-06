@@ -28,6 +28,13 @@
   opacity: 0.5;
 }
 
+/* ── 页面容器：全宽页统一的底色、最小高度与底部留白（配合布局的 .view.flush） ── */
+.mobile-page {
+  min-height: 100%;
+  padding-bottom: 24px;
+  background: var(--bg);
+}
+
 /* ── 全宽列表：配合 .view.flush 去掉页面边衬后直接贴边 ── */
 .mobile-list {
   margin: 0;

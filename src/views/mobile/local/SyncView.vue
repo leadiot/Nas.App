@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="ms-page">
+  <div ref="root" class="mobile-page">
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <button type="button" class="appbar-btn" :aria-label="$t('common.refresh')" :disabled="loading" @click="refresh">
         <AppIcon name="refresh" />
@@ -321,12 +321,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.ms-page {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-}
-
 /* 页面已无四周边衬，非列表区域自己补回水平留白 */
 .ms-header {
   flex: none;

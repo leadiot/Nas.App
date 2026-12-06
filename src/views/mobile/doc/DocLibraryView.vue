@@ -84,7 +84,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div ref="root" class="dl">
+  <div ref="root" class="mobile-page">
     <Teleport v-if="active" to="#mobile-appbar-actions">
       <button type="button" class="appbar-btn" :aria-label="$t('common.search')" @click="openSearch">
         <AppIcon name="search" />
@@ -135,13 +135,6 @@ onDeactivated(() => {
 </template>
 
 <style scoped>
-.dl {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-  background: var(--bg);
-}
-
 .dl-crumbs {
   display: flex;
   flex: none;
