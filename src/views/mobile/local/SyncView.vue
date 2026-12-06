@@ -287,12 +287,12 @@ onBeforeUnmount(() => {
               <AppIcon :name="fileIconName(entry)" />
             </span>
 
-            <div class="ms-texts">
-              <span class="ms-name" :title="entry.name">{{ entry.name }}</span>
-              <span class="ms-desc" :title="entryDesc(entry)">{{ entryDesc(entry) }}</span>
+            <div class="cell-body">
+              <span class="cell-title" :title="entry.name">{{ entry.name }}</span>
+              <span class="cell-sub" :title="entryDesc(entry)">{{ entryDesc(entry) }}</span>
             </div>
 
-            <AppIcon class="ms-chevron" name="chevron-right" />
+            <AppIcon class="ap-arrow" name="chevron-right" />
           </div>
         </SwipeRow>
       </li>
@@ -415,38 +415,6 @@ onBeforeUnmount(() => {
 .ms-icon svg {
   width: 22px;
   height: 22px;
-}
-
-.ms-texts {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.ms-name {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ms-desc {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ms-chevron {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--muted);
 }
 
 .ms-footer {

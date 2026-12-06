@@ -118,11 +118,11 @@ onDeactivated(() => {
           <span class="dl-icon" :class="{ dir: row.type === FILE_TYPE.DIR }">
             <AppIcon :name="rowIcon(row)" />
           </span>
-          <span class="dl-body">
-            <span class="dl-name">{{ row.name }}</span>
-            <span class="dl-desc">{{ formatShortTime(row.createTime || row.updateTime) }}</span>
+          <span class="cell-body">
+            <span class="cell-title">{{ row.name }}</span>
+            <span class="cell-sub">{{ formatShortTime(row.createTime || row.updateTime) }}</span>
           </span>
-          <AppIcon class="dl-arrow" name="chevron-right" />
+          <AppIcon class="ap-arrow" name="chevron-right" />
         </button>
       </li>
     </ul>
@@ -225,33 +225,5 @@ onDeactivated(() => {
 .dl-icon svg {
   width: 100%;
   height: 100%;
-}
-
-.dl-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  gap: 4px;
-}
-
-.dl-name {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dl-desc {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.dl-arrow {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--muted);
 }
 </style>

@@ -352,8 +352,8 @@ function onRowKeydown(event, row) {
               <AppIcon name="folder" />
             </span>
 
-            <div class="mf-texts">
-              <span class="mf-name" :title="row.name">{{ row.name }}</span>
+            <div class="cell-body">
+              <span class="cell-title" :title="row.name">{{ row.name }}</span>
               <span
                 class="mf-state"
                 :class="{
@@ -364,7 +364,7 @@ function onRowKeydown(event, row) {
               >
                 {{ rowState(row) }}
               </span>
-              <span v-if="rowMeta(row)" class="mf-meta" :title="rowMeta(row)">
+              <span v-if="rowMeta(row)" class="cell-sub" :title="rowMeta(row)">
                 {{ rowMeta(row) }}
               </span>
             </div>
@@ -432,23 +432,6 @@ function onRowKeydown(event, row) {
   height: 22px;
 }
 
-.mf-texts {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.mf-name {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .mf-state {
   display: -webkit-box;
   overflow: hidden;
@@ -465,15 +448,6 @@ function onRowKeydown(event, row) {
 
 .mf-state.running {
   color: var(--success);
-}
-
-.mf-meta {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .mf-watch {

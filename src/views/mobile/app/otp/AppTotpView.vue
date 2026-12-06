@@ -611,9 +611,9 @@ onBeforeUnmount(() => {
             @contextmenu.prevent="requestDelete(row)"
           >
             <span class="ap-avatar totp-avatar">{{ initial(row) }}</span>
-            <span class="ap-body">
-              <span class="totp-issuer">{{ row.issuer || $t("app.totp.untitled") }}</span>
-              <span class="totp-account">{{ row.account }}</span>
+            <span class="cell-body">
+              <span class="cell-title">{{ row.issuer || $t("app.totp.untitled") }}</span>
+              <span class="cell-sub">{{ row.account }}</span>
             </span>
             <AppIcon class="ap-arrow" name="chevron-right" />
           </button>
@@ -827,26 +827,6 @@ onBeforeUnmount(() => {
   width: 40px;
   height: 40px;
   font-size: 18px;
-}
-
-.totp-issuer {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.totp-account {
-  margin-top: 2px;
-  overflow: hidden;
-  color: var(--text-soft);
-  font-size: 12px;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .totp-empty {

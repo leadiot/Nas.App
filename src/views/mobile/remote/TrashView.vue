@@ -188,22 +188,22 @@ async function confirmClear() {
       {{ key ? $t("files.trash.emptyFiltered") : $t("files.trash.empty") }}
     </p>
     <ul v-else class="mobile-list">
-      <li
-        v-for="row in items"
-        :key="row.id"
-        class="mt-row"
-        :class="{ selected: isSelected(row) }"
-        @click="toggle(row)"
-      >
-        <span class="mt-check" :class="{ on: isSelected(row) }" aria-hidden="true">
-          <AppIcon v-if="isSelected(row)" name="check" />
-        </span>
-        <span class="mt-icon" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'" aria-hidden="true">
-          <AppIcon :name="fileIconName(row)" />
-        </span>
-        <div class="mt-texts">
-          <span class="mt-name" :title="row.name">{{ row.name }}</span>
-          <span class="mt-time">{{ formatTime(row) }}</span>
+      <li v-for="row in items" :key="row.id" class="mobile-row">
+        <div
+          class="mobile-row-front"
+          :class="{ selected: isSelected(row) }"
+          @click="toggle(row)"
+        >
+          <span class="mt-check" :class="{ on: isSelected(row) }" aria-hidden="true">
+            <AppIcon v-if="isSelected(row)" name="check" />
+          </span>
+          <span class="mt-icon" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'" aria-hidden="true">
+            <AppIcon :name="fileIconName(row)" />
+          </span>
+          <div class="cell-body">
+            <span class="cell-title" :title="row.name">{{ row.name }}</span>
+            <span class="cell-sub">{{ formatTime(row) }}</span>
+          </div>
         </div>
       </li>
     </ul>
@@ -268,27 +268,7 @@ async function confirmClear() {
   min-width: 0;
 }
 
-.mt-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
-  /* 长列表由浏览器跳过屏幕外行的布局与绘制，配合 useTable 的页数上限使用 */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 64px;
-}
-
-.mt-row:last-child {
-  border-bottom: 0;
-}
-
-.mt-row:active {
-  background: var(--panel-alt);
-}
-
-.mt-row.selected {
+.mobile-row-front.selected {
   background: var(--brand-soft);
 }
 
@@ -337,31 +317,6 @@ async function confirmClear() {
 .mt-icon.doc {
   background: var(--brand-soft);
   color: var(--accent);
-}
-
-.mt-texts {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.mt-name {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mt-time {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .mt-actions {
