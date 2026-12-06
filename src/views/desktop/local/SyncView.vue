@@ -1,10 +1,12 @@
-<!-- 桌面版同步文件：接收目录管理传入的目录，以表格浏览本地文件并打开桌面查看器。 -->
+<!-- 桌面版同步文件：接收目录管理传入的目录，以表格浏览本地文件，预览走桌面公共预览弹层。 -->
 <script setup>
 import { computed, onActivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import DataTable from "@/components/DataTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
+import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import PageShell from "@/components/PageShell.vue";
+import { useFilePreview } from "@/composables/useFilePreview";
 import { useLocalBrowser } from "@/composables/useLocalBrowser";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -14,7 +16,6 @@ import { formatSize, formatTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { mediaKind } from "@/utils/media";
 import { activeFolder } from "@/views/common/folderFiles";
-import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 import { recordAccess } from "@/views/common/openFile";
 
 const stack = ref([]);
@@ -27,6 +28,35 @@ const {
   open: openDir,
   reset: resetBrowser,
 } = useLocalBrowser();
+
+// 预览复用桌面公共弹层：兄弟列表取当前目录同类文件，打开后写入访问历史
+const {
+  viewer,
+  viewerImages,
+  viewerAudios,
+  viewerSrc,
+  textContent,
+  textName,
+  textLoading,
+  openMedia,
+  closeViewer,
+} = useFilePreview({
+  getSiblings: (row, kind) =>
+    entries.value.filter((item) => !item.isDir && mediaKind(item.name) === kind),
+  onOpened: async (row) => {
+    await recordAccess({
+      resType: 0,
+      resId: "",
+      kind: 0,
+      name: row.name,
+      path: row.path,
+      realPath: row.path,
+    });
+  },
+  onError: (message) => {
+    error.value = message;
+  },
+});
 
 const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
 const currentPath = computed(() => browserPath.value || stack.value.at(-1)?.path || "");
@@ -63,26 +93,12 @@ function refresh() {
   if (path) openDir(path);
 }
 
-function openPreview(entry) {
-  const kind = mediaKind(entry.name);
-  if (!kind) {
+async function openPreview(entry) {
+  // 可预览格式由弹层打开；不支持的类型提示无法预览（本地文件没有系统应用打开入口）
+  const opened = await openMedia(entry);
+  if (!opened) {
     showToast(t("files.remote.unsupported"), "error");
-    return;
   }
-  const siblings = ["image", "audio"].includes(kind)
-    ? entries.value.filter((item) => !item.isDir && mediaKind(item.name) === kind)
-        .map((item) => ({ path: item.path, name: item.name }))
-    : [];
-  recordAccess({
-    resType: 0,
-    resId: "",
-    kind: 0,
-    name: entry.name,
-    path: entry.path,
-    realPath: entry.path,
-  });
-  openFilePreview({ kind, path: entry.path, name: entry.name, local: true }, siblings);
-  goTo(VIEWER_PAGE_KEYS[kind]);
 }
 
 function openEntry(entry) {
@@ -187,6 +203,10 @@ onActivated(() => {
         <button type="button" class="btn" @click="detail = null">{{ $t("common.close") }}</button>
       </template>
     </DialogShell>
+
+    <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios"
+      :viewer-src="viewerSrc" :text-content="textContent" :text-name="textName" :text-loading="textLoading"
+      @close="closeViewer" />
   </PageShell>
 </template>
 

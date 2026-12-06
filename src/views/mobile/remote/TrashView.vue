@@ -202,7 +202,8 @@ async function confirmClear() {
           </span>
           <div class="cell-body">
             <span class="cell-title" :title="row.name">{{ row.name }}</span>
-            <span class="cell-sub">{{ formatTime(row) }}</span>
+            <span class="cell-sub" :title="row.path">{{ row.path || "—" }}</span>
+            <span class="cell-meta">{{ formatTime(row) }}</span>
           </div>
         </div>
       </li>

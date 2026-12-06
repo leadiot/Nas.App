@@ -938,7 +938,10 @@ pub async fn failure_log_file(
     } else if final_failure {
         format!("【{tag}】{message}（重试{retry}次后失败，可由恢复机制重新排队）")
     } else {
-        format!("【{tag}】{message}（第{retry}次重试，{delay} 毫秒后继续）")
+        format!(
+            "【{tag}】{message}（第{retry}次重试，{} 秒后继续）",
+            (delay + 999) / 1000
+        )
     };
 
     let mut model: nas_log_file::ActiveModel = existing.into();
