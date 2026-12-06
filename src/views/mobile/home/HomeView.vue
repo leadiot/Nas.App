@@ -183,7 +183,7 @@ onActivated(loadRecent);
       <span class="search-hint">{{ $t("home.searchHint") }}</span>
     </button>
 
-    <section class="ticker-panel home-card">
+    <section class="ticker-panel mobile-card">
       <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
         <div v-for="(card, index) in cards" :key="index" class="ticker-card">
           <img v-if="card.image" :src="card.image" class="ticker-image" alt="" @error="onTickerImageError(index)" />
@@ -203,7 +203,7 @@ onActivated(loadRecent);
       </div>
     </section>
 
-    <section class="quick-card home-card">
+    <section class="quick-card mobile-card">
       <div class="quick-grid">
         <button v-for="entry in QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
           @click="openQuick(entry)">
@@ -226,7 +226,7 @@ onActivated(loadRecent);
       </button>
     </div>
 
-    <section v-if="recent.length" class="recent-card home-card">
+    <section v-if="recent.length" class="recent-card mobile-card">
       <div class="recent-list">
         <button v-for="(row, index) in recent" :key="row.id || index" type="button" class="recent-row"
           @click="openRecent(row)">
@@ -246,32 +246,22 @@ onActivated(loadRecent);
 
 <style scoped>
 .home {
-  /* 统一映射到全局主题变量：切换界面主题色板时图标、渐变、按钮会一起跟随。
-     强调色用 --accent 而不是 --brand，深色下 --accent 会提亮，保证图标可读。 */
-  --home-surface: var(--panel);
-  --home-text: var(--text);
-  --home-secondary: var(--text-soft);
-  --home-border: var(--border);
-  --home-primary: var(--accent);
-  --home-primary-50: var(--accent-soft);
-  --home-primary-100: var(--accent-border);
-  --home-pressed: var(--hover);
-  --home-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   padding: 16px 16px 40px;
-  color: var(--home-text);
-}
-
-/* 深色下只需加深阴影，其余取值由全局变量按主题解析 */
-:global(:root[data-theme="dark"] .home) {
-  --home-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
+  color: var(--text);
 }
 
 .home-card,
 .search-bar {
   border: 0;
   border-radius: 4px;
-  background: var(--home-surface);
-  box-shadow: var(--home-shadow);
+  background: var(--panel);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* 深色下只需加深阴影，其余取值由全局变量按主题解析 */
+:global(:root[data-theme="dark"] .home) .home-card,
+:global(:root[data-theme="dark"] .home) .search-bar {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
 }
 
 .search-bar {
@@ -283,7 +273,7 @@ onActivated(loadRecent);
   margin-bottom: 8px;
   padding: 0 4px 0 8px;
   border-radius: 24px;
-  color: var(--home-secondary);
+  color: var(--text-soft);
   cursor: pointer;
   text-align: left;
 }
@@ -327,7 +317,7 @@ onActivated(loadRecent);
   height: 72px;
   overflow: hidden;
   border-radius: 12px;
-  background: var(--home-surface);
+  background: var(--panel);
   scroll-snap-align: start;
 }
 
@@ -357,8 +347,8 @@ onActivated(loadRecent);
   height: 40px;
   padding: 4px;
   border-radius: 8px;
-  background: var(--home-primary-50);
-  color: var(--home-primary);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .ticker-icon-wrap svg {
@@ -375,7 +365,7 @@ onActivated(loadRecent);
 }
 
 .ticker-label {
-  color: var(--home-secondary);
+  color: var(--text-soft);
   font-size: 10px;
   line-height: 14px;
   white-space: nowrap;
@@ -383,7 +373,7 @@ onActivated(loadRecent);
 
 .ticker-value {
   overflow: hidden;
-  color: var(--home-text);
+  color: var(--text);
   font-size: 14px;
   font-weight: 700;
   line-height: 20px;
@@ -404,11 +394,11 @@ onActivated(loadRecent);
   height: 6px;
   margin: 0 4px;
   border-radius: 50%;
-  background: var(--home-border);
+  background: var(--border);
 }
 
 .ticker-dot.active {
-  background: var(--home-primary);
+  background: var(--accent);
 }
 
 .quick-card {
@@ -430,13 +420,13 @@ onActivated(loadRecent);
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--home-text);
+  color: var(--text);
   cursor: pointer;
 }
 
 .quick-entry:active,
 .recent-row:active {
-  background: var(--home-pressed);
+  background: var(--hover);
 }
 
 .quick-icon {
@@ -447,8 +437,8 @@ onActivated(loadRecent);
   height: 40px;
   padding: 4px;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--home-primary-50), var(--home-primary-100));
-  color: var(--home-primary);
+  background: linear-gradient(135deg, var(--accent-soft), var(--accent-border));
+  color: var(--accent);
 }
 
 .quick-icon svg {
@@ -492,7 +482,7 @@ onActivated(loadRecent);
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--home-secondary);
+  color: var(--text-soft);
   cursor: pointer;
 }
 
@@ -504,7 +494,7 @@ onActivated(loadRecent);
 }
 
 .recent-tab.active {
-  color: var(--home-primary);
+  color: var(--accent);
   font-weight: 700;
 }
 
@@ -513,7 +503,7 @@ onActivated(loadRecent);
   height: 3px;
   margin-bottom: 4px;
   border-radius: 24px;
-  background: var(--home-primary);
+  background: var(--accent);
   visibility: hidden;
 }
 
@@ -535,7 +525,7 @@ onActivated(loadRecent);
   padding: 8px;
   border: 0;
   background: transparent;
-  color: var(--home-text);
+  color: var(--text);
   cursor: pointer;
   text-align: left;
 }
