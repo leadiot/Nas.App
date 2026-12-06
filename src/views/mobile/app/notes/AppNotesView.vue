@@ -436,10 +436,10 @@ onDeactivated(() => {
             </div>
           </div>
         </div>
-        <div v-if="rows.length > limit" class="ap-more">
+        <div v-if="rows.length > limit" class="mobile-more">
           <button type="button" class="btn" @click="loadMore">{{ $t("common.loadMore") }}</button>
         </div>
-        <p v-else-if="visible.length" class="ap-empty notes-footer">{{ $t("common.noMore") }}</p>
+        <p v-else-if="visible.length" class="mobile-more">{{ $t("common.noMore") }}</p>
       </div>
       <p v-if="!visible.length" class="ap-empty notes-empty" @click="fileInput?.click()">{{ $t("app.notes.empty") }}</p>
 
@@ -596,13 +596,6 @@ onDeactivated(() => {
 .notes-source {
   min-height: 0;
   padding: 2px 6px;
-  line-height: 1.2;
-}
-
-.notes-footer {
-  padding: 12px;
-  color: var(--text-soft);
-  font-size: 14px;
   line-height: 1.2;
 }
 

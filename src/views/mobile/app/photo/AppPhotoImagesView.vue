@@ -209,7 +209,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
       </button>
     </div>
     <p v-if="canManage()" class="ap-hint">{{ $t("app.photo.imageDeleteHint") }}</p>
-    <div class="ap-more">
+    <div class="mobile-more">
       <button v-if="page < totalPages" type="button" class="btn" @click="loadMore">{{ $t("common.loading") }}</button>
       <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
     </div>

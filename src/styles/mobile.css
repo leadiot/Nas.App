@@ -109,11 +109,14 @@
   line-height: 1.6;
 }
 
+/* 列表底部「加载中 / 没有更多数据了」统一容器，移动端各页共用 */
 .mobile-more {
   display: flex;
   flex: none;
   justify-content: center;
-  padding: 12px 0 16px;
+  align-items: center;
+  min-height: 44px;
+  padding: 12px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -260,15 +263,6 @@
   color: var(--muted);
   font-size: 14px;
   text-align: center;
-}
-
-.ap-more {
-  display: flex;
-  justify-content: center;
-  min-height: 44px;
-  padding: 12px;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .ap-actions {

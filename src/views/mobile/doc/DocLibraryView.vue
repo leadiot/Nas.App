@@ -127,7 +127,7 @@ onDeactivated(() => {
       </li>
     </ul>
 
-    <div ref="sentinel" class="dl-more">
+    <div ref="sentinel" class="mobile-more">
       <span v-if="loading && items.length > 0">{{ $t("common.loading") }}</span>
       <span v-else-if="!canLoadMore && items.length > 0">{{ $t("common.noMore") }}</span>
     </div>
@@ -253,15 +253,5 @@ onDeactivated(() => {
   width: 18px;
   height: 18px;
   color: var(--muted);
-}
-
-.dl-more {
-  display: flex;
-  flex: none;
-  justify-content: center;
-  min-height: 44px;
-  padding: 12px;
-  color: var(--muted);
-  font-size: 12px;
 }
 </style>
