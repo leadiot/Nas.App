@@ -690,11 +690,6 @@ onBeforeUnmount(() => {
   word-break: break-all;
 }
 
-.btn-danger {
-  color: #fff;
-  background: #d92d20;
-  border-color: #d92d20;
-}
 .note-toolbar {
   display: flex;
   align-items: center;

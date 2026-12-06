@@ -847,9 +847,4 @@ onMounted(() => load());
   resize: vertical;
 }
 
-.btn-danger:hover {
-  border-color: #b42318;
-  background: #b42318;
-  color: #ffffff;
-}
 </style>

@@ -208,7 +208,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
     </div>
     <p v-if="canManage()" class="ap-hint">{{ $t("app.photo.imageDeleteHint") }}</p>
     <div class="ap-more">
-      <button v-if="page < totalPages" type="button" class="ap-btn" @click="loadMore">{{ $t("common.loading") }}</button>
+      <button v-if="page < totalPages" type="button" class="btn" @click="loadMore">{{ $t("common.loading") }}</button>
       <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
     </div>
 
@@ -225,7 +225,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
           </li>
         </ul>
         <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
         </div>
       </div>
     </div>
@@ -235,8 +235,8 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.photo.deleteConfirm", { name: nameOf(dialog) }) }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="ap-btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <button type="button" class="btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
         </div>
       </div>
     </div>

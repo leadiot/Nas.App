@@ -188,7 +188,7 @@ onActivated(async () => {
       >
         <AppIcon name="close" />
       </button>
-      <button type="submit" class="search-button">{{ $t("common.search") }}</button>
+      <button type="submit" class="btn btn-primary search-button">{{ $t("common.search") }}</button>
     </form>
 
     <p v-if="kindTitle" class="kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>
@@ -304,10 +304,7 @@ onActivated(async () => {
   flex: none;
   height: 32px;
   padding: 0 14px;
-  border: none;
   border-radius: 16px;
-  background: var(--accent);
-  color: var(--accent-contrast);
   font-size: 13px;
 }
 

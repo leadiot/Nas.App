@@ -161,9 +161,9 @@ onDeactivated(() => {
       <div class="ap-dialog ap-center-dialog">
         <h3>{{ $t("app.exportFormat") }}</h3>
         <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="exportRows('json')">JSON</button>
-          <button type="button" class="ap-btn" @click="exportRows('csv')">CSV</button>
-          <button type="button" class="ap-btn" @click="exportRows('txt')">TXT</button>
+          <button type="button" class="btn" @click="exportRows('json')">JSON</button>
+          <button type="button" class="btn" @click="exportRows('csv')">CSV</button>
+          <button type="button" class="btn" @click="exportRows('txt')">TXT</button>
         </div>
       </div>
     </div>

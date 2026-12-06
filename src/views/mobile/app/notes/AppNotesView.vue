@@ -429,7 +429,7 @@ onDeactivated(() => {
           </div>
         </div>
         <div v-if="rows.length > limit" class="ap-more">
-          <button type="button" class="ap-btn" @click="loadMore">{{ $t("common.loadMore") }}</button>
+          <button type="button" class="btn" @click="loadMore">{{ $t("common.loadMore") }}</button>
         </div>
         <p v-else-if="visible.length" class="ap-empty notes-footer">{{ $t("common.noMore") }}</p>
       </div>
@@ -487,8 +487,8 @@ onDeactivated(() => {
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.notes.deleteConfirm", { name: form.title || $t("app.notes.untitled") }) }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="ap-btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <button type="button" class="btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
         </div>
       </div>
     </div>
@@ -497,9 +497,9 @@ onDeactivated(() => {
       <div class="ap-dialog ap-center-dialog">
         <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="ap-btn danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</button>
-          <button type="button" class="ap-btn" @click="dialog = null; save()">{{ $t("common.save") }}</button>
+          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <button type="button" class="btn danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</button>
+          <button type="button" class="btn" @click="dialog = null; save()">{{ $t("common.save") }}</button>
         </div>
       </div>
     </div>
@@ -508,9 +508,9 @@ onDeactivated(() => {
       <div class="ap-dialog ap-center-dialog">
         <h3>{{ $t("app.exportFormat") }}</h3>
         <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="exportRows('json')">JSON</button>
-          <button type="button" class="ap-btn" @click="exportRows('md')">Markdown</button>
-          <button type="button" class="ap-btn" @click="exportRows('txt')">TXT</button>
+          <button type="button" class="btn" @click="exportRows('json')">JSON</button>
+          <button type="button" class="btn" @click="exportRows('md')">Markdown</button>
+          <button type="button" class="btn" @click="exportRows('txt')">TXT</button>
         </div>
       </div>
     </div>

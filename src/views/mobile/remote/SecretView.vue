@@ -106,7 +106,7 @@ function lock() {
       </p>
     </div>
 
-    <button v-if="statusError" type="button" class="secret-submit" @click="loadStatus">
+    <button v-if="statusError" type="button" class="btn btn-primary btn-block secret-submit" @click="loadStatus">
       {{ $t("common.retry") }}
     </button>
 
@@ -144,7 +144,7 @@ function lock() {
       />
       <p v-if="needSetup" class="secret-hint">{{ $t("files.private.lengthHint") }}</p>
       <p v-if="message" class="secret-error" role="alert">{{ message }}</p>
-      <button type="submit" class="secret-submit" :disabled="submitting">
+      <button type="submit" class="btn btn-primary btn-block secret-submit" :disabled="submitting">
         {{
           submitting
             ? $t("files.private.submitting")
@@ -260,19 +260,8 @@ function lock() {
 
 .secret-submit {
   height: 48px;
-  border: 0;
   border-radius: 8px;
-  background: var(--brand);
-  color: #ffffff;
   font-size: 15px;
   font-weight: 500;
-}
-
-.secret-submit:active:not(:disabled) {
-  filter: brightness(0.94);
-}
-
-.secret-submit:disabled {
-  opacity: 0.5;
 }
 </style>

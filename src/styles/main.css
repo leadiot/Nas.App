@@ -265,6 +265,9 @@ button {
 /* 默认按钮直接使用 .btn；类型类采用 btn-primary / btn-success 等命名。 */
 .btn-primary,
 .btn.primary {
+  --btn-type: var(--accent);
+  --btn-type-strong: var(--accent-strong);
+  --btn-soft: var(--accent-soft);
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-contrast);
@@ -288,26 +291,40 @@ button {
 .btn-success,
 .btn-info,
 .btn-warning,
-.btn-danger {
+.btn-danger,
+.btn.danger {
   color: #fff;
 }
 
 .btn-success {
+  --btn-type: var(--success);
+  --btn-type-strong: var(--success);
+  --btn-soft: var(--success-soft);
   border-color: var(--success);
   background: var(--success);
 }
 
 .btn-info {
+  --btn-type: var(--muted);
+  --btn-type-strong: var(--text-soft);
+  --btn-soft: var(--hover);
   border-color: var(--muted);
   background: var(--muted);
 }
 
 .btn-warning {
+  --btn-type: var(--notice-text);
+  --btn-type-strong: var(--notice-text);
+  --btn-soft: var(--notice-soft);
   border-color: var(--notice-text);
   background: var(--notice-text);
 }
 
-.btn-danger {
+.btn-danger,
+.btn.danger {
+  --btn-type: var(--danger);
+  --btn-type-strong: var(--danger);
+  --btn-soft: var(--danger-soft);
   border-color: var(--danger);
   background: var(--danger);
 }
@@ -315,7 +332,8 @@ button {
 .btn-success:not(:disabled):hover,
 .btn-info:not(:disabled):hover,
 .btn-warning:not(:disabled):hover,
-.btn-danger:not(:disabled):hover {
+.btn-danger:not(:disabled):hover,
+.btn.danger:not(:disabled):hover {
   border-color: transparent;
   color: #fff;
   filter: brightness(0.9);
@@ -324,7 +342,8 @@ button {
 .btn-success:not(:disabled):active,
 .btn-info:not(:disabled):active,
 .btn-warning:not(:disabled):active,
-.btn-danger:not(:disabled):active {
+.btn-danger:not(:disabled):active,
+.btn.danger:not(:disabled):active {
   border-color: transparent;
   color: #fff;
   filter: brightness(0.8);
@@ -348,6 +367,127 @@ button {
 
 .btn > img {
   border-radius: 2px;
+}
+
+/* 尺寸：不设置尺寸类时为默认大小。 */
+.btn-large {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 20px;
+  font-size: 15px;
+}
+
+.btn-small {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.btn-large > svg,
+.btn-large > img {
+  width: 18px;
+  height: 18px;
+}
+
+.btn-small > svg,
+.btn-small > img {
+  width: 14px;
+  height: 14px;
+}
+
+/* 朴素按钮：类型色用于文字与边框，背景使用对应的浅色主题变量。 */
+.btn-plain {
+  border-color: var(--btn-type, var(--border));
+  background: var(--btn-soft, var(--panel));
+  color: var(--btn-type, var(--text));
+}
+
+.btn-plain:not(:disabled):hover {
+  border-color: var(--btn-type-strong, var(--accent));
+  background: var(--btn-soft, var(--panel));
+  color: var(--btn-type-strong, var(--accent));
+  filter: none;
+}
+
+.btn-plain:not(:disabled):active {
+  border-color: var(--btn-type-strong, var(--accent));
+  background: var(--btn-soft, var(--panel));
+  color: var(--btn-type-strong, var(--accent));
+  filter: brightness(0.96);
+}
+
+.btn-round {
+  border-radius: 999px;
+}
+
+.btn-dashed {
+  border-style: dashed;
+}
+
+/* 圆形按钮用于单个图标；尺寸类可同时控制圆形直径。 */
+.btn-circle {
+  flex: none;
+  gap: 0;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.btn-large.btn-circle {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+}
+
+.btn-small.btn-circle {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+}
+
+/* 加载状态：btn-loading、loading 属性或 aria-busy 均可启用。 */
+.btn-loading,
+.btn[loading]:not([loading="false"]),
+.btn[aria-busy="true"] {
+  cursor: wait;
+  pointer-events: none;
+  user-select: none;
+}
+
+.btn-loading::before,
+.btn[loading]:not([loading="false"])::before,
+.btn[aria-busy="true"]::before {
+  content: "";
+  display: block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-loading-spin 0.75s linear infinite;
+}
+
+.btn-loading > svg,
+.btn-loading > img,
+.btn[loading]:not([loading="false"]) > svg,
+.btn[loading]:not([loading="false"]) > img,
+.btn[aria-busy="true"] > svg,
+.btn[aria-busy="true"] > img {
+  display: none;
+}
+
+@keyframes btn-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .btn:disabled {

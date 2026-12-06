@@ -109,7 +109,7 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
         </div>
       </div>
       <div class="column-panel-foot">
-        <button type="button" class="panel-btn" @click="$emit('reset')">
+        <button type="button" class="btn panel-reset" @click="$emit('reset')">
           {{ resetLabel }}
         </button>
       </div>
@@ -175,6 +175,13 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
 .panel-btn:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+.panel-reset {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 12px;
 }
 
 .width-input {

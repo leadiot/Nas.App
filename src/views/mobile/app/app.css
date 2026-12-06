@@ -299,7 +299,7 @@
   background: var(--panel);
 }
 
-.ap-bottom-actions .ap-btn {
+.ap-bottom-actions .btn {
   flex: 1;
   min-height: 44px;
 }

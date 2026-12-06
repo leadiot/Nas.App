@@ -244,7 +244,7 @@ onBeforeUnmount(() => {
           </span>
         </label>
 
-        <button type="button" class="bind-btn" :disabled="!canSubmit()" @click="submit">
+        <button type="button" class="btn btn-primary btn-block bind-btn" :disabled="!canSubmit()" @click="submit">
           {{ submitting ? $t("bind.submitting") : $t("bind.submit") }}
         </button>
 
@@ -418,16 +418,9 @@ onBeforeUnmount(() => {
 .bind-btn {
   height: 48px;
   margin-top: 20px;
-  border: 0;
   border-radius: 8px;
-  background: var(--brand);
-  color: #fff;
   font-size: 16px;
   font-weight: 600;
-}
-
-.bind-btn:disabled {
-  opacity: 0.5;
 }
 
 /* 原生 bt_bind 下方：tv_scan 左对齐（drawableStart + text_link），tv_demo 右对齐（text_secondary） */

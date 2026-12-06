@@ -50,10 +50,10 @@ function onBodyClick(event) {
       </div>
 
       <div class="privacy-actions">
-        <button type="button" class="privacy-btn-secondary" @click="emit('disagree')">
+        <button type="button" class="btn" @click="emit('disagree')">
           {{ $t("privacy.disagree") }}
         </button>
-        <button type="button" class="privacy-btn-primary" @click="emit('agree')">
+        <button type="button" class="btn btn-primary" @click="emit('agree')">
           {{ $t("privacy.agree") }}
         </button>
       </div>
@@ -138,29 +138,8 @@ function onBodyClick(event) {
   padding-top: 4px;
 }
 
-/* 原生 btn_disagree: Widget.MaterialComponents.Button.TextButton，text_secondary，16sp */
-.privacy-btn-secondary {
-  border: 0;
-  background: transparent;
-  color: var(--text-soft);
-  font-size: 16px;
-  padding: 8px 16px;
-  min-height: 36px;
-}
-
-/* 原生 btn_agree: Widget.MaterialComponents.Button（主色），16sp */
-.privacy-btn-primary {
-  border: 0;
-  border-radius: 8px;
-  background: var(--brand);
-  color: #fff;
-  font-size: 16px;
-  font-weight: 500;
-  padding: 8px 20px;
+.privacy-actions .btn {
   min-height: 40px;
-}
-
-.privacy-btn-primary:active {
-  filter: brightness(0.9);
+  font-size: 16px;
 }
 </style>

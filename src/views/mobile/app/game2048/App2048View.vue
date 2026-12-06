@@ -220,13 +220,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
           }}
         </p>
         <div class="ap-dialog-actions">
-          <button v-if="dialog === 'win'" type="button" class="ap-btn" @click="dialog = null">
+          <button v-if="dialog === 'win'" type="button" class="btn" @click="dialog = null">
             {{ $t("app.game.keepPlaying") }}
           </button>
-          <button v-else-if="dialog === 'over'" type="button" class="ap-btn" @click="dialog = null">
+          <button v-else-if="dialog === 'over'" type="button" class="btn" @click="dialog = null">
             {{ $t("common.close") }}
           </button>
-          <button type="button" class="ap-btn primary" @click="newGame">{{ $t("app.game.new") }}</button>
+          <button type="button" class="btn primary" @click="newGame">{{ $t("app.game.new") }}</button>
         </div>
       </div>
     </div>

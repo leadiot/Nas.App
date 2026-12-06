@@ -327,8 +327,8 @@ onDeactivated(() => {
         </template>
       </div>
       <div class="ap-bottom-actions contacts-bottom-actions">
-        <button type="button" class="ap-btn primary" @click="openEdit(detail)">{{ $t("common.edit") }}</button>
-        <button type="button" class="ap-btn contacts-delete" @click="requestDelete(detail)">{{ $t("common.delete") }}</button>
+        <button type="button" class="btn primary" @click="openEdit(detail)">{{ $t("common.edit") }}</button>
+        <button type="button" class="btn btn-danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</button>
       </div>
     </div>
 
@@ -417,8 +417,8 @@ onDeactivated(() => {
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.contacts.deleteConfirm") }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="ap-btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <button type="button" class="btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
         </div>
       </div>
     </div>
@@ -427,9 +427,9 @@ onDeactivated(() => {
       <div class="ap-dialog ap-center-dialog">
         <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="ap-btn danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</button>
-          <button type="button" class="ap-btn" @click="dialog = null; save()">{{ $t("common.save") }}</button>
+          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <button type="button" class="btn danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</button>
+          <button type="button" class="btn" @click="dialog = null; save()">{{ $t("common.save") }}</button>
         </div>
       </div>
     </div>
@@ -439,8 +439,8 @@ onDeactivated(() => {
         <h3>{{ $t("app.contacts.importSystem") }}</h3>
         <p class="ap-hint">{{ $t("app.contacts.importSystemConfirm") }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="ap-btn primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</button>
+          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <button type="button" class="btn primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</button>
         </div>
       </div>
     </div>
@@ -654,12 +654,6 @@ onDeactivated(() => {
   gap: 16px;
   padding: 8px 16px calc(8px + var(--inset-bottom));
   border-top: 0;
-}
-
-.contacts-delete {
-  border-color: var(--danger);
-  background: var(--danger);
-  color: #fff;
 }
 
 .contacts-edit-avatar {

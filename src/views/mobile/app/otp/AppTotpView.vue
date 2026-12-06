@@ -638,10 +638,10 @@ onBeforeUnmount(() => {
         <p class="totp-tip">{{ $t("app.totp.detailTip") }}</p>
       </div>
       <div class="totp-actions">
-        <button type="button" class="ap-btn totp-action fill" @click="copyCode">
+        <button type="button" class="btn btn-primary totp-action" @click="copyCode">
           {{ $t("app.totp.copy") }}
         </button>
-        <button type="button" class="ap-btn totp-action fill danger" @click="requestDelete(current)">
+        <button type="button" class="btn btn-danger totp-action" @click="requestDelete(current)">
           {{ $t("common.delete") }}
         </button>
       </div>
@@ -712,7 +712,7 @@ onBeforeUnmount(() => {
         </label>
       </div>
       <div class="totp-footer">
-        <button type="button" class="totp-save" @click="save">{{ $t("common.save") }}</button>
+        <button type="button" class="btn btn-primary btn-block totp-save" @click="save">{{ $t("common.save") }}</button>
       </div>
     </div>
 
@@ -740,7 +740,7 @@ onBeforeUnmount(() => {
         </label>
       </div>
       <div class="totp-footer">
-        <button type="button" class="totp-save" @click="addFromUri">{{ $t("app.totp.add") }}</button>
+        <button type="button" class="btn btn-primary btn-block totp-save" @click="addFromUri">{{ $t("app.totp.add") }}</button>
       </div>
     </div>
 
@@ -776,8 +776,8 @@ onBeforeUnmount(() => {
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.totp.deleteConfirm", { title: displayTitle(current) }) }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="ap-btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="ap-btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <button type="button" class="btn danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
         </div>
       </div>
     </div>
@@ -948,18 +948,6 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.totp-action.fill {
-  border-color: var(--brand);
-  background: var(--brand);
-  color: #fff;
-}
-
-.totp-action.fill.danger {
-  border-color: var(--danger);
-  background: var(--danger);
-  color: #fff;
-}
-
 /* 编辑 / 链接：整页表单 + 底部通栏按钮 */
 .totp-form {
   flex: 1;
@@ -1032,12 +1020,8 @@ onBeforeUnmount(() => {
 }
 
 .totp-save {
-  width: 100%;
   min-height: 48px;
-  border: 0;
   border-radius: 8px;
-  background: var(--brand);
-  color: #fff;
   font-size: 15px;
   font-weight: 600;
 }

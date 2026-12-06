@@ -323,7 +323,7 @@ function onRowKeydown(event, row) {
     <div v-else-if="rows.length === 0" class="mobile-empty-card">
       <span class="mobile-empty-icon" aria-hidden="true"><AppIcon name="folder" /></span>
       <p class="mobile-empty-text">{{ $t("sync.folders.empty") }}</p>
-      <button type="button" class="mf-create-btn" :disabled="busy" @click="onCreate">
+      <button type="button" class="btn btn-primary mf-create-btn" :disabled="busy" @click="onCreate">
         {{ $t("sync.folders.create") }}
       </button>
     </div>
@@ -406,16 +406,9 @@ function onRowKeydown(event, row) {
 }
 
 .mf-create-btn {
-  padding: 8px 20px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--brand);
-  color: #ffffff;
+  height: 36px;
+  padding: 0 20px;
   font-size: 14px;
-}
-
-.mf-create-btn:disabled {
-  opacity: 0.5;
 }
 
 .mf-icon {

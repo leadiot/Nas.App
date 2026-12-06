@@ -522,10 +522,10 @@ onBeforeUnmount(() => {
           {{ $t("imageViewer.deleteConfirm", { name: current?.name || "" }) }}
         </p>
         <div class="confirm-actions">
-          <button type="button" class="confirm-btn" @click="confirmOpen = false">
+          <button type="button" class="btn confirm-btn" @click="confirmOpen = false">
             {{ $t("common.cancel") }}
           </button>
-          <button type="button" class="confirm-btn danger" :disabled="busy" @click="removeCurrent">
+          <button type="button" class="btn btn-danger confirm-btn" :disabled="busy" @click="removeCurrent">
             {{ $t("common.delete") }}
           </button>
         </div>
@@ -706,21 +706,6 @@ onBeforeUnmount(() => {
 
 .confirm-btn {
   min-width: 64px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--text);
   font-size: 14px;
-}
-
-.confirm-btn.danger {
-  border-color: #d94444;
-  background: #d94444;
-  color: #ffffff;
-}
-
-.confirm-btn:disabled {
-  opacity: 0.5;
 }
 </style>

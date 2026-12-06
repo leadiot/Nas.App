@@ -141,37 +141,6 @@
   font-size: 14px;
 }
 
-.ap-btn {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 17px;
-  background: var(--panel);
-  color: var(--text);
-  font-size: 13px;
-}
-
-.ap-btn.primary {
-  border-color: var(--brand);
-  background: var(--brand);
-  color: #fff;
-}
-
-.ap-btn.danger {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
-.ap-btn svg {
-  width: 16px;
-  height: 16px;
-}
-
 .ap-chips {
   display: flex;
   gap: 8px;
@@ -400,7 +369,7 @@
   justify-content: stretch;
 }
 
-.ap-center-dialog .ap-dialog-actions .ap-btn {
+.ap-center-dialog .ap-dialog-actions .btn {
   flex: 1;
   justify-content: center;
 }

@@ -529,7 +529,7 @@ onBeforeUnmount(() => {
       <div class="ml-footer-actions">
         <button
           type="button"
-          class="ml-act"
+          class="btn"
           :disabled="busy || selectedIds.length === 0"
           @click="retrySelected"
         >
@@ -537,13 +537,13 @@ onBeforeUnmount(() => {
         </button>
         <button
           type="button"
-          class="ml-act danger"
+          class="btn btn-danger"
           :disabled="busy || selectedIds.length === 0"
           @click="openDelete"
         >
           {{ $t("common.delete") }}
         </button>
-        <button type="button" class="ml-act" :disabled="busy" @click="openClear">
+        <button type="button" class="btn" :disabled="busy" @click="openClear">
           {{ $t("sync.logs.clear") }}
         </button>
       </div>
@@ -937,24 +937,6 @@ onBeforeUnmount(() => {
 .ml-footer-actions {
   display: flex;
   gap: 8px;
-}
-
-.ml-act {
-  padding: 7px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--text);
-  font-size: 13px;
-}
-
-.ml-act.danger {
-  border-color: var(--danger-border);
-  color: var(--danger);
-}
-
-.ml-act:disabled {
-  opacity: 0.45;
 }
 
 .field {
