@@ -188,7 +188,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
   <div class="bind">
     <div class="bind-card">
       <div class="bind-head">
-        <span class="bind-mark">N</span>
+        <img class="bind-mark" src="/logo.png" alt="" />
         <div>
           <h1>{{ $t("bind.title") }}</h1>
           <p>{{ $t("bind.subtitle") }}</p>
@@ -307,16 +307,11 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
 }
 
 .bind-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  flex: none;
   width: 34px;
   height: 34px;
-  flex: none;
   border-radius: 9px;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-weight: 700;
+  object-fit: contain;
 }
 
 .bind-head h1 {
