@@ -67,38 +67,31 @@ pub async fn list_sync_logs(
     Ok((items, total))
 }
 
-/// 是否允许操作未终结（PENDING/RUNNING）的日志。用户手动删除/清理必须限制在终态，
-/// 否则会删除正在执行的任务或让调度器拿到已消失的日志对象。
-fn terminal_condition() -> Condition {
-    Condition::any()
-        .add(nas_log_file::Column::Handle.eq(handle::DONE))
-        .add(nas_log_file::Column::Result.eq(result::FAILURE))
+/// 终态记录即 handle = DONE（处理成功或重试耗尽后的最终失败）。
+/// 删除与重新同步都只针对终态行，待处理 / 退避重排 / 进行中的行不参与。
+fn done_condition() -> Condition {
+    Condition::all().add(nas_log_file::Column::Handle.eq(handle::DONE))
 }
 
-pub async fn delete_sync_logs(
-    conn: &DatabaseConnection,
-    ids: &[i64],
-    require_terminal: bool,
-) -> Result<u64, DbErr> {
+pub async fn delete_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, DbErr> {
     if ids.is_empty() {
         return Ok(0);
     }
 
-    let mut query = nas_log_file::Entity::delete_many()
-        .filter(nas_log_file::Column::Id.is_in(ids.to_vec()));
-    if require_terminal {
-        query = query.filter(terminal_condition());
-    }
-    let result = query.exec(conn).await?;
+    let result = nas_log_file::Entity::delete_many()
+        .filter(nas_log_file::Column::Id.is_in(ids.to_vec()))
+        .filter(done_condition())
+        .exec(conn)
+        .await?;
 
     Ok(result.rows_affected)
 }
 
 /// 清理同步日志：keep_days 为空时清空全部，否则清理指定天数之前的记录。
+/// 按时间清理，不限制处理状态。
 pub async fn clear_sync_logs(
     conn: &DatabaseConnection,
     keep_days: Option<i32>,
-    require_terminal: bool,
 ) -> Result<u64, DbErr> {
     let mut query = nas_log_file::Entity::delete_many();
 
@@ -107,30 +100,23 @@ pub async fn clear_sync_logs(
         let before = now_millis() - days * 86_400_000;
         query = query.filter(nas_log_file::Column::CreateTime.lt(before));
     }
-    if require_terminal {
-        query = query.filter(terminal_condition());
-    }
 
     let result = query.exec(conn).await?;
 
     Ok(result.rows_affected)
 }
 
-/// 将选中日志重置为待处理，供同步引擎重新消费。
-pub async fn retry_sync_logs(
-    conn: &DatabaseConnection,
-    ids: &[i64],
-    require_terminal: bool,
-) -> Result<u64, DbErr> {
+/// 将选中日志重置为待处理，供同步引擎重新消费；终态（handle = DONE）的记录都可重试。
+pub async fn retry_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, DbErr> {
     let mut updated = 0;
     let time = now_millis();
 
     for id in ids {
-        let mut query = nas_log_file::Entity::find_by_id(*id);
-        if require_terminal {
-            query = query.filter(terminal_condition());
-        }
-        let Some(existing) = query.one(conn).await? else {
+        let Some(existing) = nas_log_file::Entity::find_by_id(*id)
+            .filter(done_condition())
+            .one(conn)
+            .await?
+        else {
             continue;
         };
 
@@ -1075,34 +1061,66 @@ mod log_tests {
     }
 
     #[tokio::test]
-    async fn log_maintenance_touches_terminal_rows_only() {
+    async fn log_maintenance_only_touches_finished_rows() {
         let path = std::env::temp_dir().join(format!("nas-log-terminal-{}.db", next_id()));
         let conn = init(&path).await.expect("open temp database");
         let running = insert_log_file(&conn, new_log(direction::UPLOAD))
             .await
             .expect("insert running log");
-        let done = insert_log_file(&conn, NewLogFile {
+        let pending = insert_log_file(&conn, NewLogFile {
             res_id: 3,
             ..new_log(direction::UPLOAD)
         })
         .await
+        .expect("insert pending log");
+        let done = insert_log_file(&conn, NewLogFile {
+            res_id: 4,
+            ..new_log(direction::UPLOAD)
+        })
+        .await
         .expect("insert done log");
+        let failed = insert_log_file(&conn, NewLogFile {
+            res_id: 5,
+            ..new_log(direction::UPLOAD)
+        })
+        .await
+        .expect("insert failed log");
         assert!(mark_log_doing(&conn, running.id).await.expect("claim"));
         success_log_file(&conn, done.id).await.expect("done");
+        failure_log_file(&conn, failed.id, "上传", "参数错误")
+            .await
+            .expect("failed");
 
         assert_eq!(
-            delete_sync_logs(&conn, &[running.id, done.id], true)
+            delete_sync_logs(&conn, &[running.id, pending.id, done.id, failed.id])
                 .await
-                .expect("delete terminal only"),
-            1,
-            "处理中的日志不允许被手动删除"
+                .expect("delete finished logs"),
+            2,
+            "只有终态（handle = DONE）的日志允许删除"
         );
         assert_eq!(
-            retry_sync_logs(&conn, &[running.id], true)
+            retry_sync_logs(&conn, &[running.id, pending.id])
                 .await
-                .expect("retry terminal only"),
-            0
+                .expect("retry finished only"),
+            0,
+            "进行中与待处理的日志不参与重新同步"
         );
+
+        let retried = insert_log_file(&conn, NewLogFile {
+            res_id: 6,
+            ..new_log(direction::UPLOAD)
+        })
+        .await
+        .expect("insert retry log");
+        success_log_file(&conn, retried.id).await.expect("retried done");
+        assert_eq!(
+            retry_sync_logs(&conn, &[retried.id])
+                .await
+                .expect("retry successful log"),
+            1,
+            "处理成功的日志同样允许重新同步"
+        );
+
         let saved = nas_log_file::Entity::find_by_id(running.id)
             .one(&conn)
             .await

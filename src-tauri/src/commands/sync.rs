@@ -888,7 +888,7 @@ pub async fn sync_log_delete(
         return Err(AppError::Api("请选择要删除的日志".to_string()));
     }
 
-    Ok(crate::db::delete_sync_logs(&state.db, &ids, true).await? as u32)
+    Ok(crate::db::delete_sync_logs(&state.db, &ids).await? as u32)
 }
 
 /// 清理同步日志：keep_days 为空时清空全部。
@@ -897,7 +897,7 @@ pub async fn sync_log_clear(
     state: tauri::State<'_, AppState>,
     keep_days: Option<i32>,
 ) -> AppResult<u32> {
-    Ok(crate::db::clear_sync_logs(&state.db, keep_days, true).await? as u32)
+    Ok(crate::db::clear_sync_logs(&state.db, keep_days).await? as u32)
 }
 
 /// 将选中日志重置为待处理。
@@ -911,7 +911,7 @@ pub async fn sync_log_retry(
         return Err(AppError::Api("请选择要重新同步的日志".to_string()));
     }
 
-    Ok(crate::db::retry_sync_logs(&state.db, &ids, true).await? as u32)
+    Ok(crate::db::retry_sync_logs(&state.db, &ids).await? as u32)
 }
 
 /// 分页返回同步目录的运行状态，limit 为 0 时返回全部。
