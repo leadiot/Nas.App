@@ -59,7 +59,6 @@ const {
 });
 
 const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
-const currentPath = computed(() => browserPath.value || stack.value.at(-1)?.path || "");
 const columns = [
   { key: "name", label: "common.name", width: 0 },
   { key: "type", label: "common.type", width: 100, class: "col-type" },
@@ -106,6 +105,12 @@ function openEntry(entry) {
   else openPreview(entry);
 }
 
+// 详情展示的虚拟路径：同步根对应 nas:/，按目录栈逐级拼名称，不解析平台路径分隔符
+function virtualPathOf(entry) {
+  const names = [...stack.value.slice(1).map((crumb) => crumb.name), entry.name];
+  return `nas:/${names.join("/")}`;
+}
+
 let appliedToken = -1;
 let skipFirstActivate = true;
 
@@ -142,7 +147,7 @@ onActivated(() => {
     <div class="toolbar">
       <div class="toolbar-group">
         <button type="button" class="btn" @click="goUp">{{ $t("files.remote.goUp") }}</button>
-        <button type="button" class="btn" :disabled="loading || !currentPath" @click="refresh">{{ $t("common.refresh") }}</button>
+        <button type="button" class="btn" :disabled="loading || !stack.length" @click="refresh">{{ $t("common.refresh") }}</button>
       </div>
     </div>
 
@@ -154,7 +159,6 @@ onActivated(() => {
           <span v-if="index < stack.length - 1" class="separator">/</span>
         </template>
       </div>
-      <span class="current-path" :title="currentPath">{{ currentPath || "—" }}</span>
     </div>
 
     <div v-if="error" class="notice">{{ error }}</div>
@@ -195,7 +199,8 @@ onActivated(() => {
       <dl class="detail-list">
         <dt>{{ $t("common.name") }}</dt><dd>{{ detail.name }}</dd>
         <dt>{{ $t("common.type") }}</dt><dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
-        <dt>{{ $t("common.path") }}</dt><dd>{{ detail.path }}</dd>
+        <dt>{{ $t("files.virtualPath") }}</dt><dd>{{ virtualPathOf(detail) }}</dd>
+        <dt>{{ $t("files.localPath") }}</dt><dd>{{ detail.path }}</dd>
         <dt>{{ $t("common.size") }}</dt><dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
         <dt>{{ $t("common.modified") }}</dt><dd>{{ formatTime(detail.modified) }}</dd>
       </dl>
@@ -214,7 +219,6 @@ onActivated(() => {
 .browser-location {
   display: flex;
   align-items: center;
-  gap: 16px;
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--border);
@@ -231,8 +235,4 @@ onActivated(() => {
 .detail-list { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px 14px; margin: 0; font-size: 13px; }
 .detail-list dt { color: var(--muted); }
 .detail-list dd { margin: 0; word-break: break-all; }
-@media (max-width: 760px) {
-  .browser-location { align-items: flex-start; flex-direction: column; gap: 6px; }
-  .current-path { max-width: 100%; }
-}
 </style>

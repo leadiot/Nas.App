@@ -16,6 +16,8 @@ export default {
   "files.remote.deleteSuccess": "已删除选中项",
   "files.remote.detail": "详情",
   "files.remote.goUp": "返回上层",
+  "files.virtualPath": "虚拟路径",
+  "files.localPath": "本地路径",
 
   "files.table.summary": "共 {total} 项，已选 {selected} 项",
   "files.table.pageInfo": "第 {page} / {pages} 页",

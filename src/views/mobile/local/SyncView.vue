@@ -32,19 +32,12 @@ const SWIPE_ACTIONS = computed(() => [{ key: "detail", label: t("files.remote.de
 const root = ref(null);
 const stack = ref([]); // [{ path, name }]，首项为该同步目录的根
 const {
-  path: browserPath,
-  parent: browserParent,
   entries: browserEntries,
   loading,
   error,
   open: openDir,
   reset: resetBrowser,
 } = useLocalBrowser();
-const current = computed(() => ({
-  path: browserPath.value,
-  parent: browserParent.value,
-  entries: browserEntries.value,
-}));
 
 // 移动端统一用全局 Toast 展示错误，不渲染内联提示
 usePageToast({ error });
@@ -57,8 +50,7 @@ useBackHandler(() => stack.value.length > 1, () => goToCrumb(stack.value.length 
 
 const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
 const crumbs = computed(() => stack.value);
-const currentPath = computed(() => current.value.path || stack.value.at(-1)?.path || "");
-const countText = computed(() => t("files.itemCount", { count: current.value.entries.length }));
+const countText = computed(() => t("files.itemCount", { count: browserEntries.value.length }));
 
 function entryDesc(entry) {
   if (entry.isDir) {
@@ -124,7 +116,7 @@ function openPreview(entry) {
 
   // 原生图片/音频播放器会重建同目录同类列表并按当前文件定位索引，这里对齐该行为
   const entries = ["image", "audio"].includes(kind)
-    ? current.value.entries
+    ? browserEntries.value
       .filter((item) => !item.isDir && mediaKind(item.name) === kind)
       .map((item) => ({ path: item.path, name: item.name }))
     : [];
@@ -171,6 +163,12 @@ function refresh() {
   if (path) {
     loadDir(path);
   }
+}
+
+// 详情展示的虚拟路径：同步根对应 nas:/，按目录栈逐级拼名称，不解析平台路径分隔符
+function virtualPathOf(entry) {
+  const names = [...stack.value.slice(1).map((crumb) => crumb.name), entry.name];
+  return `nas:/${names.join("/")}`;
 }
 
 // KeepAlive 缓存下按 token 区分「切换了另一个目录」与「切回同一目录」。
@@ -246,21 +244,20 @@ onBeforeUnmount(() => {
           <span v-if="index < crumbs.length - 1" class="ms-sep">/</span>
         </template>
       </div>
-      <p class="ms-path" :title="currentPath">{{ currentPath || "—" }}</p>
       <div class="ms-summary">{{ countText }}</div>
     </div>
 
-    <p v-if="loading && current.entries.length === 0" class="mobile-empty">
+    <p v-if="loading && browserEntries.length === 0" class="mobile-empty">
       {{ $t("common.loading") }}
     </p>
-    <div v-else-if="current.entries.length === 0" class="mobile-empty-card">
+    <div v-else-if="browserEntries.length === 0" class="mobile-empty-card">
       <span class="mobile-empty-icon" aria-hidden="true">
         <AppIcon name="folder" />
       </span>
       <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
     </div>
     <ul v-else class="mobile-list">
-      <li v-for="entry in current.entries" :key="entry.path" class="mobile-row">
+      <li v-for="entry in browserEntries" :key="entry.path" class="mobile-row">
         <SwipeRow :actions="entry.isDir ? [] : SWIPE_ACTIONS" :width="88" @action="showDetail(entry)"
           @click="onRowClick(entry)">
           <div class="mobile-row-front" role="button" tabindex="0" :aria-label="rowAriaLabel(entry)"
@@ -281,7 +278,7 @@ onBeforeUnmount(() => {
     </ul>
 
     <!-- 对齐原生 foot_item_res_file：一次性列完即「没有更多数据了」 -->
-    <div v-if="current.entries.length" class="mobile-more">
+    <div v-if="browserEntries.length" class="mobile-more">
       <span v-if="loading">{{ $t("common.loading") }}</span>
       <span v-else>{{ $t("common.noMore") }}</span>
     </div>
@@ -301,7 +298,9 @@ onBeforeUnmount(() => {
         <dd>{{ detail.name }}</dd>
         <dt>{{ $t("common.type") }}</dt>
         <dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
-        <dt>{{ $t("common.path") }}</dt>
+        <dt>{{ $t("files.virtualPath") }}</dt>
+        <dd>{{ virtualPathOf(detail) }}</dd>
+        <dt>{{ $t("files.localPath") }}</dt>
         <dd>{{ detail.path }}</dd>
         <dt>{{ $t("common.size") }}</dt>
         <dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
@@ -351,15 +350,6 @@ onBeforeUnmount(() => {
   padding: 0 6px;
   color: var(--muted);
   font-size: 12px;
-}
-
-.ms-path {
-  margin: 4px 0 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ms-summary {

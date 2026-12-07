@@ -16,6 +16,8 @@ export default {
   "files.remote.deleteSuccess": "Selected items deleted",
   "files.remote.detail": "Details",
   "files.remote.goUp": "Up one level",
+  "files.virtualPath": "Virtual path",
+  "files.localPath": "Local path",
 
   "files.table.summary": "{total} items, {selected} selected",
   "files.table.pageInfo": "Page {page} / {pages}",
