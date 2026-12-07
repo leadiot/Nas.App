@@ -866,6 +866,12 @@ async fn apply_created(
     let name = paths::virtual_name(path);
 
     if let Some(model) = path_map.get(path) {
+        // 台账已存在且磁盘元数据未变：典型是刚下载完的文件，扫描快照落后于台账，
+        // 不能据此再上传一次。与 full_scan 的判定保持一致，只有 size 或修改时间变化才算本地修改。
+        if !entry.is_dir && model.size == entry.size && model.modify_time == entry.modify_time {
+            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+            return Ok(());
+        }
         if !entry.is_dir {
             db::set_res_meta(conn, model.id, entry.size, entry.modify_time, scan::CHANGE).await?;
         }
