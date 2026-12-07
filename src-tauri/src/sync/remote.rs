@@ -71,7 +71,32 @@ pub async fn full_scan(
         "远端",
         format!("开始远端全量扫描：{}（{}）", folder.name, folder.remote_path),
     );
-    let mut stack = vec![root.clone()];
+    let visited = scan_subtree(conn, http, info, folder, filter, root.clone()).await?;
+
+    logger::info(
+        "远端",
+        format!("远端全量扫描完成：{}，共 {visited} 个目录", folder.name),
+    );
+
+    Ok(())
+}
+
+/// 从指定远端目录向下扫描整棵子树，返回扫描过的目录数。
+///
+/// 恢复目录时服务端只在顶层目录写一条日志，子项需要据此补齐为下载任务。
+pub async fn scan_subtree(
+    conn: &DatabaseConnection,
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    folder: &nas_cfg_folder::Model,
+    filter: &Filter,
+    start: nas_res_file::Model,
+) -> AppResult<usize> {
+    if start.nas_id <= 0 {
+        return Err(AppError::Api(format!("远端目录编号无效：{}", start.path)));
+    }
+
+    let mut stack = vec![start];
     let mut visited = std::collections::HashSet::new();
     let mut path_map = std::collections::HashMap::new();
     for model in db::list_res_all(conn, folder.id).await? {
@@ -139,12 +164,7 @@ pub async fn full_scan(
         }
     }
 
-    logger::info(
-        "远端",
-        format!("远端全量扫描完成：{}，共 {} 个目录", folder.name, visited.len()),
-    );
-
-    Ok(())
+    Ok(visited.len())
 }
 
 async fn fetch_dirs(

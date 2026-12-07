@@ -3,11 +3,13 @@ use crate::db::{self, nas_cfg_folder, nas_log_file, nas_res_file};
 use crate::error::{AppError, AppResult};
 use crate::logger;
 use crate::session::TerminalInfo;
+use crate::sync::filter::Filter;
 use crate::sync::model::{
     boolean, css, direction, dss, file_type, handle, kind, normalize_time, opt,
     scan, DEFAULT_VER, NORMAL_ID,
 };
 use crate::sync::paths;
+use crate::sync::remote;
 use crate::sync::transfer::{self, Transfer};
 use crate::sync::watcher;
 use sea_orm::DatabaseConnection;
@@ -124,7 +126,12 @@ async fn apply(
                 tokio::fs::create_dir_all(&target)
                     .await
                     .map_err(|e| AppError::Io(e.to_string()))?;
-                upsert_dir(conn, folder, root_res, &log.path).await
+                upsert_dir(conn, folder, root_res, &log.path).await?;
+                // 服务端恢复目录只写顶层一条日志，子项要按远端子树补齐。
+                if operation == opt::RESTORE {
+                    restore_subtree(conn, http, info, folder, log).await?;
+                }
+                Ok(())
             }
         }
     } else {
@@ -924,6 +931,40 @@ async fn upsert_dir(
         },
     )
     .await?;
+
+    Ok(())
+}
+
+/// 目录恢复：服务端只在顶层目录写一条日志，子项按远端子树补齐为下载任务。
+async fn restore_subtree(
+    conn: &DatabaseConnection,
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    folder: &nas_cfg_folder::Model,
+    log: &nas_log_file::Model,
+) -> AppResult<()> {
+    let Some(mut model) = db::find_res_by_path(conn, folder.id, &log.path).await? else {
+        return Ok(());
+    };
+    // 台账先绑定回服务端资源 id，子树扫描以它作为远端起始目录。
+    if log.res_id > 0 && model.nas_id != log.res_id {
+        db::set_res_nas_id(conn, model.id, log.res_id).await?;
+        model.nas_id = log.res_id;
+    }
+    if model.nas_id <= 0 {
+        logger::warn(
+            TAG,
+            format!("目录恢复缺少远端编号，跳过子树展开：{}", log.path),
+        );
+        return Ok(());
+    }
+
+    let filter = Filter::from_folder(folder);
+    let visited = remote::scan_subtree(conn, http, info, folder, &filter, model).await?;
+    logger::info(
+        TAG,
+        format!("目录恢复子树展开完成：{}，共 {visited} 个目录", log.path),
+    );
 
     Ok(())
 }
