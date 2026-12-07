@@ -9,9 +9,28 @@ Set-Location $root
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 function Invoke-Git([string[]]$arguments) {
-    git @arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "git $($arguments -join ' ') 执行失败（退出码 $LASTEXITCODE）"
+    # git 的进度与报错都走 stderr：ErrorActionPreference=Stop 时会被包装成 NativeCommandError
+    # 直接中断脚本，因此这里临时降为 Continue 合并两条流，逐行回显，
+    # 仅在非零退出时把 git 的原始输出并入异常消息。
+    $prior = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $merged = & git @arguments 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prior
+    }
+
+    $lines = @($merged | ForEach-Object { $_.ToString() })
+    $lines | ForEach-Object { Write-Host $_ }
+
+    if ($code -ne 0) {
+        $command = "git $($arguments -join ' ')"
+        $detail = ($lines -join "`n").Trim()
+        if ($detail) {
+            throw "$command 执行失败（退出码 $code）：`n$detail"
+        }
+        throw "$command 执行失败（退出码 $code）"
     }
 }
 
