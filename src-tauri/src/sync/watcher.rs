@@ -216,6 +216,11 @@ impl FolderWatcher {
                 if !is_change(&event.kind) {
                     return;
                 }
+                // `.nas` 事件（临时/备份/回收）与同步无关，放在自身写入判定与日志之前短路，
+                // 避免为每条分片写入做元数据查询；空路径事件仍需走整树校准。
+                if only_nas_paths(&event) {
+                    return;
+                }
                 // 自身写入产生的事件不触发扫描，避免下载后重复上传。
                 if !event.paths.is_empty() && event.paths.iter().all(|path| is_suppressed(path)) {
                     logger::info(
@@ -318,6 +323,11 @@ fn is_change(kind: &EventKind) -> bool {
     !matches!(kind, EventKind::Access(_))
 }
 
+/// 整条事件是否都发生在 `.nas` 内：是则与同步完全无关，可直接丢弃。
+fn only_nas_paths(event: &notify::Event) -> bool {
+    !event.paths.is_empty() && event.paths.iter().all(|path| paths::is_nas_path(path))
+}
+
 /// 事件路径摘要，最多展示 3 条，避免日志过长。
 fn display_paths(paths: &[PathBuf]) -> String {
     let shown: Vec<String> = paths
@@ -388,6 +398,28 @@ mod tests {
 
         assert_eq!(display_paths(&paths[..2]), "a0、a1");
         assert_eq!(display_paths(&paths), "a0、a1、a2 等 5 条");
+    }
+
+    #[test]
+    fn drops_events_entirely_inside_nas_dir() {
+        let root = Path::new("sync-root");
+        let event = |paths: Vec<PathBuf>| notify::Event {
+            kind: EventKind::Any,
+            paths,
+            attrs: Default::default(),
+        };
+
+        assert!(only_nas_paths(&event(vec![
+            root.join(".nas").join("trash").join("a.txt"),
+            root.join(".nas").join("tmp").join("5.chunk"),
+        ])));
+        // 空路径事件不能误判为 .nas，必须落到整树校准分支。
+        assert!(!only_nas_paths(&event(vec![])));
+        assert!(!only_nas_paths(&event(vec![root.join("a.txt")])));
+        assert!(!only_nas_paths(&event(vec![
+            root.join(".nas").join("a.txt"),
+            root.join("b.txt"),
+        ])));
     }
 
     #[test]

@@ -106,7 +106,8 @@ fn scan_tree(
         for entry in items {
             let name = entry.file_name().to_string_lossy().to_string();
             let path = entry.path();
-            if name == ".nas" {
+            // 与 paths::is_nas_path 一致按大小写不敏感匹配，命中后不再读取元数据。
+            if name.eq_ignore_ascii_case(".nas") {
                 continue;
             }
 
@@ -201,6 +202,10 @@ pub async fn full_scan(
     let mut visited: HashSet<PathBuf> = HashSet::new();
     let mut stack: Vec<(PathBuf, String, i64)> = vec![(root.clone(), String::new(), root_res.id)];
     while let Some((dir, relative_dir, parent_id)) = stack.pop() {
+        // `.nas` 为客户端自身的临时、备份与回收目录，不参与扫描。
+        if paths::is_nas_path(&dir) {
+            continue;
+        }
         // 通过规范路径去重，避免目录联接（junction）导致循环扫描。
         let key = std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
         if !visited.insert(key) {
@@ -240,7 +245,8 @@ pub async fn full_scan(
         for entry in items {
             let name = entry.file_name().to_string_lossy().to_string();
             let path = entry.path();
-            if name == ".nas" {
+            // 与 paths::is_nas_path 一致按大小写不敏感匹配，命中后不再读取元数据。
+            if name.eq_ignore_ascii_case(".nas") {
                 continue;
             }
 
