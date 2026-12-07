@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 const TAG: &str = "下载";
 
-/// 处理一批下载日志。
+/// 处理一批下载日志，返回本次成功写入磁盘的虚拟路径，供调用方回写扫描快照。
 pub async fn process(
     conn: &DatabaseConnection,
     http: &reqwest::Client,
@@ -26,11 +26,12 @@ pub async fn process(
     root_res: &nas_res_file::Model,
     transfer: &Transfer,
     limit: u64,
-) -> AppResult<()> {
+) -> AppResult<Vec<String>> {
     let logs = db::pending_logs(conn, folder.id, direction::DOWNLOAD, limit).await?;
     if !logs.is_empty() {
         logger::info(TAG, format!("待处理 {} 个下载任务", logs.len()));
     }
+    let mut written: Vec<String> = Vec::new();
     for log in logs {
         if log.handle == handle::DONE {
             continue;
@@ -64,6 +65,7 @@ pub async fn process(
         match apply(conn, http, info, folder, root_res, transfer, &log).await {
             Ok(()) => {
                 db::success_log_file(conn, log.id).await?;
+                written.push(log.path.clone());
                 logger::info(TAG, format!("下载完成：{}", log.name));
             }
             Err(error) => {
@@ -73,7 +75,7 @@ pub async fn process(
         }
     }
 
-    Ok(())
+    Ok(written)
 }
 
 async fn apply(

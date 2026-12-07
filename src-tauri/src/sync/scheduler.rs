@@ -742,7 +742,7 @@ impl SyncEngine {
             BATCH,
         )
         .await?;
-        download::process(
+        let written = download::process(
             &self.inner.db,
             &self.inner.http,
             &info,
@@ -752,6 +752,8 @@ impl SyncEngine {
             BATCH,
         )
         .await?;
+        // 下载写盘被事件抑制，回写快照后下面几轮增量扫描才不会把它们当成新增再上传。
+        local::remember_paths(&mut state.snapshot, &watch_root, &written);
 
         db::set_folder_ok(&self.inner.db, folder.id, now, next_time(&folder, now)).await?;
 

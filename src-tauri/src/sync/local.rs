@@ -177,6 +177,52 @@ fn modified(metadata: &std::fs::Metadata) -> i64 {
         .unwrap_or(0)
 }
 
+/// 下载完成后的快照回写：按磁盘实际状态更新这些虚拟路径及其缺失的父目录。
+///
+/// 下载写盘不经过文件事件（或被抑制），不回写快照会让下一次增量扫描把刚下载的文件
+/// 判为新增并回传，`apply_created` 的台账比对只能兜底，这里让基线本身保持新鲜。
+pub fn remember_paths(snapshot: &mut Snapshot, root: &Path, items: &[String]) {
+    for path in items {
+        let native = paths::to_native(root, path);
+        let Ok(metadata) = std::fs::symlink_metadata(&native) else {
+            continue;
+        };
+        snapshot.insert(
+            path.clone(),
+            SnapEntry {
+                size: if metadata.is_dir() {
+                    0
+                } else {
+                    metadata.len() as i64
+                },
+                modify_time: modified(&metadata),
+                is_dir: metadata.is_dir(),
+            },
+        );
+
+        // 跨目录下载时父目录由 create_dir_all 新建，也要补齐，否则扫描会把它们判为新增目录。
+        let mut parent = paths::parent_virtual(path);
+        while let Some(dir) = parent {
+            if snapshot.contains_key(&dir) {
+                break;
+            }
+            let native = paths::to_native(root, &dir);
+            let Ok(meta) = std::fs::symlink_metadata(&native) else {
+                break;
+            };
+            snapshot.insert(
+                dir.clone(),
+                SnapEntry {
+                    size: 0,
+                    modify_time: modified(&meta),
+                    is_dir: true,
+                },
+            );
+            parent = paths::parent_virtual(&dir);
+        }
+    }
+}
+
 /// 删除比例熔断：至少 10 条记录被判删，且占有效记录数的一半以上才触发。
 ///
 /// 小目录整体删除（例如只有 3 个文件）不应被拦；大目录被误判清空才需要保护。
@@ -1083,6 +1129,46 @@ mod tests {
             .map(|(path, _)| path.as_str())
             .collect();
         assert_eq!(paths, vec!["nas:/a", "nas:/a/b.txt"]);
+    }
+
+    #[test]
+    fn remembers_downloaded_paths_and_missing_parents() {
+        let root = std::env::temp_dir().join("nas-local-remember-test");
+        let _ = std::fs::remove_dir_all(&root);
+        let nested = root.join("a").join("b");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(nested.join("x.txt"), b"hello").unwrap();
+
+        let mut snapshot = Snapshot::new();
+        snapshot.insert(
+            paths::VIRTUAL_TAG.to_string(),
+            SnapEntry {
+                size: 0,
+                modify_time: 0,
+                is_dir: true,
+            },
+        );
+        remember_paths(&mut snapshot, &root, &["nas:/a/b/x.txt".to_string()]);
+
+        assert_eq!(
+            snapshot.get("nas:/a/b/x.txt").map(|entry| entry.size),
+            Some(5)
+        );
+        // create_dir_all 新建的父目录也要补齐，否则下次扫描会判为新增目录。
+        assert!(
+            snapshot
+                .get("nas:/a/b")
+                .map(|entry| entry.is_dir)
+                .unwrap_or(false)
+        );
+        assert!(
+            snapshot
+                .get("nas:/a")
+                .map(|entry| entry.is_dir)
+                .unwrap_or(false)
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
