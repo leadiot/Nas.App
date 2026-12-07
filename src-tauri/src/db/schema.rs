@@ -77,28 +77,27 @@ where
 
 /// 把旧版 SqlSugar 表重建为新实体结构：重命名旧表、按实体建新表、
 /// 复制同名字段，新字段使用 0 填充，最后删除旧表。
-async fn rebuild_legacy_table(
-    conn: &DatabaseConnection,
-    table: &str,
-    create_stmt: Statement,
-) -> Result<(), DbErr> {
+/// 自身不开事务，由调用方（结构升级）在事务里统一提交。
+async fn rebuild_legacy_table<C>(conn: &C, table: &str, create_stmt: Statement) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
     let old_columns = table_columns(conn, table).await?;
     if old_columns.is_empty() {
         return Ok(());
     }
 
-    let txn = conn.begin().await?;
     let legacy = format!("{table}__legacy");
 
-    drop_table(&txn, &legacy).await;
-    txn.execute(Statement::from_string(
-        txn.get_database_backend(),
+    drop_table(conn, &legacy).await;
+    conn.execute(Statement::from_string(
+        conn.get_database_backend(),
         format!("ALTER TABLE \"{table}\" RENAME TO \"{legacy}\""),
     ))
     .await?;
-    txn.execute(create_stmt).await?;
+    conn.execute(create_stmt).await?;
 
-    let new_columns = table_columns(&txn, table).await?;
+    let new_columns = table_columns(conn, table).await?;
     let quote = |name: &String| format!("\"{name}\"");
     let insert_columns = new_columns.iter().map(quote).collect::<Vec<_>>().join(", ");
     let select_columns = new_columns
@@ -113,25 +112,24 @@ async fn rebuild_legacy_table(
         .collect::<Vec<_>>()
         .join(", ");
 
-    txn.execute(Statement::from_string(
-        txn.get_database_backend(),
+    conn.execute(Statement::from_string(
+        conn.get_database_backend(),
         format!(
             "INSERT INTO \"{table}\" ({insert_columns}) SELECT {select_columns} FROM \"{legacy}\""
         ),
     ))
     .await?;
-    drop_table(&txn, &legacy).await;
+    drop_table(conn, &legacy).await;
 
-    txn.commit().await?;
     Ok(())
 }
 
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 20;
+const DB_VER: i64 = 21;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
-const DB_VER_DATE: &str = "2026-12-04";
+const DB_VER_DATE: &str = "2026-12-07";
 
 pub(super) async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
 where
@@ -156,33 +154,6 @@ where
         .await?
         .iter()
         .any(|name| name == column))
-}
-
-/// 判断列是否声明为 NOT NULL：旧版客户端导入的表把 hash 声明为 NOT NULL，
-/// 需要按当前实体重建后才能写入空 hash。
-async fn is_column_not_null<C>(conn: &C, table: &str, column: &str) -> Result<bool, DbErr>
-where
-    C: ConnectionTrait,
-{
-    if !has_table(conn, table).await? {
-        return Ok(false);
-    }
-
-    let rows = conn
-        .query_all(Statement::from_string(
-            conn.get_database_backend(),
-            format!("PRAGMA table_info(\"{table}\")"),
-        ))
-        .await?;
-    for row in rows {
-        let name: String = row.try_get("", "name").unwrap_or_default();
-        if name == column {
-            let not_null: i32 = row.try_get("", "notnull").unwrap_or(0);
-            return Ok(not_null != 0);
-        }
-    }
-
-    Ok(false)
 }
 
 pub(super) async fn exec_sql<C>(conn: &C, sql: &str) -> Result<(), DbErr>
@@ -580,6 +551,25 @@ where
         rename_column(conn, "nas_gtd_header", "priority_level", "priority").await?;
     }
 
+    if from < 21 {
+        // 旧版客户端表的 hash 为 NOT NULL，且带 create_user / update_user 审计字段；
+        // 按当前实体重建，保留同名字段数据，新字段以 0 填充，避免写入空 hash 失败。
+        let backend = conn.get_database_backend();
+        let schema = Schema::new(backend);
+        rebuild_legacy_table(
+            conn,
+            "nas_res_file",
+            backend.build(&schema.create_table_from_entity(nas_res_file::Entity)),
+        )
+        .await?;
+        rebuild_legacy_table(
+            conn,
+            "nas_log_file",
+            backend.build(&schema.create_table_from_entity(nas_log_file::Entity)),
+        )
+        .await?;
+    }
+
     Ok(())
 }
 
@@ -784,16 +774,6 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
         if !columns.is_empty() && !columns.iter().any(|name| name == "folder_id") {
             drop_table(conn, "nas_res_file").await;
         }
-    }
-
-    // 旧版客户端表的 hash 为 NOT NULL，导入后按当前实体重建，
-    // 保留同名字段数据，新字段以 0 填充，避免后续写入空 hash 失败。
-    if is_column_not_null(conn, "nas_res_file", "hash")
-        .await
-        .unwrap_or(false)
-    {
-        rebuild_legacy_table(conn, "nas_res_file", backend.build(&res_file_stmt)).await?;
-        rebuild_legacy_table(conn, "nas_log_file", backend.build(&log_file_stmt)).await?;
     }
 
     // 表已存在时忽略错误，后续可用迁移工具替代。
