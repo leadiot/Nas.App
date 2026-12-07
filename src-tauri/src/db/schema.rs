@@ -158,6 +158,33 @@ where
         .any(|name| name == column))
 }
 
+/// 判断列是否声明为 NOT NULL：旧版客户端导入的表把 hash 声明为 NOT NULL，
+/// 需要按当前实体重建后才能写入空 hash。
+async fn is_column_not_null<C>(conn: &C, table: &str, column: &str) -> Result<bool, DbErr>
+where
+    C: ConnectionTrait,
+{
+    if !has_table(conn, table).await? {
+        return Ok(false);
+    }
+
+    let rows = conn
+        .query_all(Statement::from_string(
+            conn.get_database_backend(),
+            format!("PRAGMA table_info(\"{table}\")"),
+        ))
+        .await?;
+    for row in rows {
+        let name: String = row.try_get("", "name").unwrap_or_default();
+        if name == column {
+            let not_null: i32 = row.try_get("", "notnull").unwrap_or(0);
+            return Ok(not_null != 0);
+        }
+    }
+
+    Ok(false)
+}
+
 pub(super) async fn exec_sql<C>(conn: &C, sql: &str) -> Result<(), DbErr>
 where
     C: ConnectionTrait,
@@ -759,13 +786,14 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
         }
     }
 
-    // 旧版客户端表的 hash 为 NOT NULL 且缺少审计字段，导入后按当前实体重建，
+    // 旧版客户端表的 hash 为 NOT NULL，导入后按当前实体重建，
     // 保留同名字段数据，新字段以 0 填充，避免后续写入空 hash 失败。
-    if let Ok(columns) = table_columns(conn, "nas_res_file").await {
-        if !columns.is_empty() && !columns.iter().any(|name| name == "create_user") {
-            rebuild_legacy_table(conn, "nas_res_file", backend.build(&res_file_stmt)).await?;
-            rebuild_legacy_table(conn, "nas_log_file", backend.build(&log_file_stmt)).await?;
-        }
+    if is_column_not_null(conn, "nas_res_file", "hash")
+        .await
+        .unwrap_or(false)
+    {
+        rebuild_legacy_table(conn, "nas_res_file", backend.build(&res_file_stmt)).await?;
+        rebuild_legacy_table(conn, "nas_log_file", backend.build(&log_file_stmt)).await?;
     }
 
     // 表已存在时忽略错误，后续可用迁移工具替代。

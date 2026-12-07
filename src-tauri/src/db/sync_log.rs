@@ -214,9 +214,7 @@ pub async fn ensure_root_res(
         ver: Set(DEFAULT_VER),
         row_status: Set(row_status::ENABLED),
         create_time: Set(time),
-        create_user: Set(0),
         update_time: Set(time),
-        update_user: Set(0),
     };
 
     model.insert(conn).await
@@ -339,9 +337,7 @@ pub async fn insert_res_file(
         ver: Set(input.ver),
         row_status: Set(row_status::ENABLED),
         create_time: Set(time),
-        create_user: Set(0),
         update_time: Set(time),
-        update_user: Set(0),
     };
 
     model.insert(conn).await

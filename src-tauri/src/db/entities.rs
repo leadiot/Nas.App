@@ -31,7 +31,9 @@ pub mod nas_cfg_config {
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: i64,
+        #[sea_orm(column_type = "String(StringLen::N(64))")]
         pub key: String,
+        #[sea_orm(column_type = "String(StringLen::N(512))")]
         pub value: String,
     }
 
@@ -52,10 +54,13 @@ pub mod nas_cfg_folder {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: i64,
         pub terminal_id: i64,
+        #[sea_orm(column_type = "String(StringLen::N(256))")]
         pub name: String,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub local_path: String,
         /// 远端节点，见 NasNodeEnums：4 设备 / 6 私密 / 7 公共。
         pub remote_node: i32,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub remote_path: String,
         /// 同步方向，见 NasSyncEnums。
         pub sync: i32,
@@ -76,13 +81,21 @@ pub mod nas_cfg_folder {
         pub keep_days: i32,
         /// 是否包含所有类型，见 ScmBoolEnum。
         pub include_all: i32,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub include_cats: Option<String>,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub include_exts: Option<String>,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub include_docs: Option<String>,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub include_dirs: Option<String>,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub exclude_cats: Option<String>,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub exclude_exts: Option<String>,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub exclude_docs: Option<String>,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub exclude_dirs: Option<String>,
         pub min_size: i64,
         pub max_size: i64,
@@ -91,6 +104,7 @@ pub mod nas_cfg_folder {
         pub res_id: i64,
         pub log_id: i64,
         pub error_code: i32,
+        #[sea_orm(column_type = "String(StringLen::N(256))")]
         pub error_message: Option<String>,
         /// 数据状态，见 ScmRowStatusEnum。
         pub row_status: i32,
@@ -182,8 +196,11 @@ pub mod nas_log_file {
         pub folder_id: i64,
         pub dir_id: i64,
         pub res_id: i64,
+        #[sea_orm(column_type = "String(StringLen::N(256))")]
         pub name: String,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub path: String,
+        #[sea_orm(column_type = "String(StringLen::N(64))")]
         pub hash: Option<String>,
         pub size: i64,
         pub modify_time: i64,
@@ -196,6 +213,7 @@ pub mod nas_log_file {
         pub opt: i32,
         /// 方向，见 NasDirEnums。
         pub dir: i32,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub src: Option<String>,
         /// 同步状态，见 ScmHandleEnum。
         pub handle: i32,
@@ -203,6 +221,7 @@ pub mod nas_log_file {
         pub result: i32,
         pub chunk_qty: i32,
         pub retry_qty: i32,
+        #[sea_orm(column_type = "String(StringLen::N(256))")]
         pub message: Option<String>,
         pub ver: i64,
         /// 数据状态，见 ScmRowStatusEnum。
@@ -232,10 +251,15 @@ pub mod nas_res_file {
         /// 10 目录 / 20 文件。
         #[sea_orm(column_name = "type")]
         pub file_type: i32,
+        /// 文档分类，见 ScmFileKindEnum。
         pub kind: i32,
+        #[sea_orm(column_type = "String(StringLen::N(256))")]
         pub name: String,
+        #[sea_orm(column_type = "String(StringLen::N(256))")]
         pub label: String,
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub path: String,
+        #[sea_orm(column_type = "String(StringLen::N(64))")]
         pub hash: Option<String>,
         pub size: i64,
         pub modify_time: i64,
@@ -251,9 +275,7 @@ pub mod nas_res_file {
         pub ver: i64,
         pub row_status: i32,
         pub create_time: i64,
-        pub create_user: i64,
         pub update_time: i64,
-        pub update_user: i64,
     }
 
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
