@@ -100,18 +100,29 @@ fn safe_url(url: &str) -> String {
     url.split('?').next().unwrap_or(url).to_string()
 }
 
-/// 输出网络请求日志：方法、地址与参数（敏感字段脱敏，文件内容不输出）。
-fn log_request(method: &str, url: &str, params: &str) {
+/// 输出网络请求日志：方法、地址、鉴权头与参数（鉴权值脱敏，文件内容不输出）。
+fn log_request(method: &str, url: &str, auth: Option<&TerminalInfo>, params: &str) {
     // 级别未开启时不必做 URL 脱敏与字符串拼接，请求日志只在 DEBUG 输出。
     if !logger::enabled("DEBUG") {
         return;
     }
     let url = safe_url(url);
-    if params.is_empty() {
-        logger::debug("网络", format!("{method} {url}"));
-    } else {
-        logger::debug("网络", format!("{method} {url} 参数：{params}"));
+    let mut line = format!("{method} {url}");
+    if let Some(info) = auth {
+        if logger::raw_auth_enabled() {
+            // 调试开关开启时输出原始 Authorization 头，便于排查鉴权问题。
+            line.push_str(" Authorization: ");
+            line.push_str(&build_authorization(info));
+        } else {
+            // 默认只标注头存在，凭据不落盘。
+            line.push_str(" Authorization: ***");
+        }
     }
+    if !params.is_empty() {
+        line.push_str(" 参数：");
+        line.push_str(params);
+    }
+    logger::debug("网络", line);
 }
 
 /// 序列化 JSON 请求体并脱敏敏感字段。
@@ -312,7 +323,7 @@ async fn send_json<B: Serialize>(
     body: &B,
     auth: Option<&TerminalInfo>,
 ) -> AppResult<reqwest::Response> {
-    log_request(method.as_str(), url, &log_body(body));
+    log_request(method.as_str(), url, auth, &log_body(body));
     let mut request = http.request(method, url).json(body);
     if let Some(info) = auth {
         request = request.header(TOKEN_NAME, build_authorization(info));
@@ -364,7 +375,7 @@ async fn get_query<T>(
 where
     T: DeserializeOwned,
 {
-    log_request("GET", url, &log_query(query));
+    log_request("GET", url, Some(auth), &log_query(query));
     let response = http
         .get(url)
         .header(TOKEN_NAME, build_authorization(auth))
@@ -459,7 +470,7 @@ async fn get_raw(
     url: &str,
     auth: &TerminalInfo,
 ) -> AppResult<reqwest::Response> {
-    log_request("GET", url, "");
+    log_request("GET", url, Some(auth), "");
     http.get(url)
         .header(TOKEN_NAME, build_authorization(auth))
         .send()

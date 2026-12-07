@@ -93,7 +93,7 @@ pub async fn init_folders(
     info: &TerminalInfo,
 ) -> AppResult<Vec<(String, String)>> {
     let url = api_url(&info.host, "/NasFolder/Init");
-    log_request("POST", &url, "");
+    log_request("POST", &url, Some(info), "");
     let response = http
         .post(url)
         .header(TOKEN_NAME, build_authorization(info))

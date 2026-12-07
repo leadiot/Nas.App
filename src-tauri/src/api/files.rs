@@ -171,7 +171,7 @@ pub async fn delete_items(
     ids: &[String],
 ) -> AppResult<()> {
     let url = api_url(&info.host, space.base_path());
-    log_request("DELETE", &url, &format!("ids={}", ids.join(",")));
+    log_request("DELETE", &url, Some(info), &format!("ids={}", ids.join(",")));
     let response = http
         .delete(url)
         .header(TOKEN_NAME, build_authorization(info))

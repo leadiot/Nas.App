@@ -33,7 +33,7 @@ pub async fn download_file(
     res_id: i64,
 ) -> AppResult<bytes::Bytes> {
     let url = file_url(info, &format!("/NasFile/Df/{res_id}"));
-    log_request("GET", &url, "");
+    log_request("GET", &url, Some(info), "");
     let response = http
         .get(url)
         .header(TOKEN_NAME, build_authorization(info))
@@ -62,7 +62,7 @@ pub async fn download_range(
     end: u64,
 ) -> AppResult<bytes::Bytes> {
     let url = file_url(info, &format!("/NasFile/Df/{res_id}"));
-    log_request("GET", &url, &format!("Range: bytes={start}-{end}"));
+    log_request("GET", &url, Some(info), &format!("Range: bytes={start}-{end}"));
     let response = http
         .get(url)
         .header(TOKEN_NAME, build_authorization(info))
@@ -120,6 +120,7 @@ pub async fn upload_small(
     log_request(
         "POST",
         &url,
+        Some(info),
         &format!("type=ByFile&file_name={name}&file_size={}", metadata.len()),
     );
     let response = http
@@ -183,6 +184,7 @@ pub async fn upload_chunk(
     log_request(
         "POST",
         &url,
+        Some(info),
         &format!("type=ByPart&hash={hash}&index={index}&size={size}"),
     );
     let response = http
@@ -203,7 +205,7 @@ pub async fn merge_chunks(
     hash: &str,
 ) -> AppResult<()> {
     let url = file_url(info, &format!("/NasFile/Merge/{hash}"));
-    log_request("POST", &url, "");
+    log_request("POST", &url, Some(info), "");
     let response = http
         .post(url)
         .header(TOKEN_NAME, build_authorization(info))

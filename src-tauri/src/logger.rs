@@ -117,6 +117,24 @@ pub fn error(scope: &str, message: impl AsRef<str>) {
     write("ERROR", scope, message.as_ref());
 }
 
+/// 调试开关：`NAS_LOG_RAW_AUTH=1` 开启后，请求日志输出原始 Authorization 头值。
+///
+/// 原始值含终端/用户验证码与令牌哈希，仅用于本地排查鉴权问题，生产环境请勿开启。
+/// 进程启动时读取一次并缓存，运行时修改环境变量不生效。
+pub(crate) fn raw_auth_enabled() -> bool {
+    static RAW_AUTH: OnceLock<bool> = OnceLock::new();
+    *RAW_AUTH.get_or_init(|| {
+        std::env::var("NAS_LOG_RAW_AUTH")
+            .map(|v| {
+                matches!(
+                    v.to_ascii_lowercase().as_str(),
+                    "1" | "true" | "yes" | "on"
+                )
+            })
+            .unwrap_or(false)
+    })
+}
+
 /// 兜底脱敏：即使调用方把完整 URL 或响应原文写进日志，也不落盘令牌。
 pub(crate) fn redact(message: &str) -> String {
     const KEYS: [&str; 7] = [
@@ -136,8 +154,13 @@ pub(crate) fn redact(message: &str) -> String {
             index += 7 + end;
             masked = true;
         }
+        // 调试开关开启时跳过 authorization 脱敏，其余敏感字段照常兜底。
+        let skip_auth = raw_auth_enabled();
         if !masked {
             for key in KEYS {
+                if key == "authorization" && skip_auth {
+                    continue;
+                }
                 if lower[index..].starts_with(key) {
                     let after = index + key.len();
                     let Some(sep) = message[after..].chars().next() else {
