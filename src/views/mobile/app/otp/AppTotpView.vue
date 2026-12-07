@@ -726,8 +726,9 @@ onBeforeUnmount(() => {
         </label>
       </div>
       <div class="totp-footer">
-        <button type="button" class="btn btn-primary btn-block totp-save" @click="addFromUri">{{ $t("app.totp.add")
-        }}</button>
+        <button type="button" class="btn btn-primary btn-block totp-save" @click="addFromUri">
+          {{ $t("app.totp.add") }}
+        </button>
       </div>
     </div>
 

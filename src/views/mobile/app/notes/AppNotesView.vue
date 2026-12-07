@@ -467,7 +467,7 @@ onDeactivated(() => {
         <div class="mobile-card" style="padding: 4px 16px">
           <input v-model="form.title" class="ap-input" style="border: 0; background: transparent; min-height: 48px" :placeholder="$t('app.notes.titleLabel')" />
         </div>
-        <div class="mobile-card" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 16px; min-height: calc(100vh - 220px)">
+        <div class="mobile-card notes-content" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 16px; ">
           <div class="ap-md-toolbar">
             <button type="button" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
             <button type="button" :title="$t('app.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
@@ -487,7 +487,7 @@ onDeactivated(() => {
             v-if="!previewMode"
             ref="contentEl"
             v-model="form.content"
-            style="flex: 1; width: 100%; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font-size: 15px; line-height: 1.6"
+            style="flex: 1; min-height: 0; width: 100%; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font-size: 15px; line-height: 1.6"
             :placeholder="$t('app.notes.content')"
           ></textarea>
           <div v-else class="md-body ap-md-preview" v-html="renderedContent"></div>
@@ -573,6 +573,17 @@ onDeactivated(() => {
   padding: 16px;
   color: var(--brand);
   font-size: 16px;
+}
+
+.ap-subbody {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.notes-content {
+  flex: 1;
+  min-height: 0;
 }
 
 .ap-md-toolbar {

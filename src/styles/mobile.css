@@ -248,6 +248,18 @@
   font-size: 12px;
 }
 
+/* ── 页面底部操作栏 ── */
+.mobile-footer {
+  position: absolute;
+  width: 100%;
+  bottom: 0;
+  z-index: 2;
+  margin-top: auto;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
 /* ── 应用包通用控件（原 app.css，与移动端各页同构） ── */
 .ap-bar {
   display: flex;

@@ -226,7 +226,7 @@ onActivated(loadRecent);
       </button>
     </div>
 
-    <section v-if="recent.length" class="recent-card mobile-card">
+    <section v-if="recent.length" class="mobile-card recent-card">
       <div class="recent-list">
         <button v-for="(row, index) in recent" :key="row.id || index" type="button" class="recent-row"
           @click="openRecent(row)">
@@ -508,6 +508,10 @@ onActivated(loadRecent);
 
 .recent-tab.active .recent-tab-indicator {
   visibility: visible;
+}
+
+.recent-card {
+  padding: 8px;
 }
 
 .recent-list {

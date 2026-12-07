@@ -189,18 +189,21 @@ async function enterFullscreen() {
   document.body.dataset.viewerFullscreen = "1";
 }
 
-async function exitFullscreen() {
-  try {
-    if (nativeFullscreen && document.fullscreenElement) {
-      await document.exitFullscreen();
-    }
-  } catch {
-    // 已经退出时忽略
-  }
+function exitFullscreen() {
+  // 必须先同步复位本地状态：Android WebView 上 document.exitFullscreen() 的 Promise
+  // 可能永不落定，若等它返回，fullscreen 会一直为 true，返回键被永久卡在「先退全屏」分支。
+  const native = nativeFullscreen && Boolean(document.fullscreenElement);
   nativeFullscreen = false;
   fullscreen.value = false;
   barsVisible.value = true;
   delete document.body.dataset.viewerFullscreen;
+  if (native) {
+    try {
+      document.exitFullscreen().catch(() => {});
+    } catch {
+      // 已经退出时忽略
+    }
+  }
 }
 
 function toggleFullscreen() {
@@ -229,9 +232,10 @@ function onKeydown(event) {
 }
 
 function close() {
+  // 与原生 btnBack → finish 一致：返回键一次离开查看器。
+  // 全屏在 WebView 中几乎没有视觉变化，若先退全屏再返回，用户会以为按钮失效。
   if (fullscreen.value) {
     exitFullscreen();
-    return;
   }
   if (!goBack()) {
     goTo(PAGE_KEYS.sync);
@@ -473,7 +477,7 @@ onBeforeUnmount(() => {
       <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
         <AppIcon name="arrow-back" />
       </button>
-      <span class="file-name" :title="current?.name || ''">{{ current?.name || "" }}</span>
+      <span class="iv-name" :title="current?.name || ''">{{ current?.name || "" }}</span>
       <span v-if="total > 1" class="counter">{{ indexText }}</span>
     </div>
 
@@ -618,7 +622,7 @@ onBeforeUnmount(() => {
 .top-bar {
   top: 0;
   gap: 4px;
-  padding: calc(var(--inset-top) + 4px) 8px 12px;
+  padding: calc(var(--inset-top) + 4px) 12px 12px 8px;
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.54), rgba(0, 0, 0, 0));
 }
 
@@ -666,7 +670,8 @@ onBeforeUnmount(() => {
   color: #ff6b6b;
 }
 
-.file-name {
+/* 不复用全局 .file-name：列表样式会把名字限制在 44vw 内，计数器就无法贴住窗口右侧。 */
+.iv-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -678,10 +683,8 @@ onBeforeUnmount(() => {
 
 .counter {
   flex: none;
-  padding-right: 4px;
   color: #ffffff;
   font-size: 13px;
-  opacity: 0.86;
 }
 
 .confirm-mask {
