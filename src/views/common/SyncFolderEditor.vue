@@ -62,16 +62,16 @@ const INC_OPTIONS = [
 ];
 
 const DSS_OPTIONS = [
-  { value: DELETE_STRATEGY.SKIP, label: "sync.delete.skip" },
+  // { value: DELETE_STRATEGY.SKIP, label: "sync.delete.skip" },
   { value: DELETE_STRATEGY.LOGICAL, label: "sync.delete.logical" },
   { value: DELETE_STRATEGY.PHYSICAL, label: "sync.delete.physical" },
 ];
 
 const CSS_OPTIONS = [
-  { value: CONFLICT.TIME_FIRST, label: "sync.conflict.timeFirst" },
-  { value: CONFLICT.SMART, label: "sync.conflict.smart" },
+  // { value: CONFLICT.TIME_FIRST, label: "sync.conflict.timeFirst" },
   { value: CONFLICT.LOCAL_FIRST, label: "sync.conflict.localFirst" },
   { value: CONFLICT.REMOTE_FIRST, label: "sync.conflict.remoteFirst" },
+  { value: CONFLICT.SMART, label: "sync.conflict.smart" },
 ];
 
 const FEQ_OPTIONS = [
