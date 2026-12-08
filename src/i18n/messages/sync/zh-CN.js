@@ -21,7 +21,7 @@ export default {
   "sync.feq.realtime": "实时",
   "sync.feq.interval": "每隔",
   "sync.feq.at": "每到",
-  "sync.feq.manual": "人工",
+  "sync.feq.manual": "手动",
 
   "sync.unit.second": "秒",
   "sync.unit.minute": "分",
