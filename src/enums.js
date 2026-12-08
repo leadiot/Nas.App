@@ -4,6 +4,9 @@ export const SYNC_MODE = { UPLOAD: 1, DOWNLOAD: 2, BOTH: 3 };
 
 export const WATCH = { IDLE: 0, RUNNING: 1, PAUSED: 2, STOPPED: 3 };
 
+// 手动任务（立即扫描 / 立即同步）的执行状态
+export const MANUAL = { NONE: 0, SCAN: 1, RUN: 2 };
+
 export const REMOTE_NODE = { DEVICE: 4, SECRET: 6, PUBLIC: 7 };
 
 export const BOOLEAN = { NO: 1, YES: 2 };

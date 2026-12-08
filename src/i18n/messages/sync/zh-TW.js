@@ -146,10 +146,12 @@ export default {
   "sync.tasks.state.pending": "待啟動",
   "sync.tasks.state.paused": "已暫停",
   "sync.tasks.state.stopped": "已停止",
+  "sync.tasks.state.scanning": "掃描中",
+  "sync.tasks.state.syncing": "同步中",
   "sync.tasks.notice.started": "同步任務已啟動",
   "sync.tasks.notice.stopped": "同步任務已停止",
   "sync.tasks.notice.scan": "已提交立即掃描",
-  "sync.tasks.notice.run": "佇列同步完成",
+  "sync.tasks.notice.run": "已提交立即同步",
   "sync.taskNotice": "{name}：{message}",
 
   "sync.logs.description": "檢視同步過程中的事件與錯誤記錄。",

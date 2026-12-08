@@ -6,7 +6,7 @@ use crate::session::TerminalInfo;
 use crate::sync::filter::Filter;
 use crate::sync::local::{self, Snapshot};
 use crate::sync::model::{
-    allows_download, allows_upload, direction, feq, feq_uom, row_status, watch, FolderStatus,
+    allows_download, allows_upload, direction, feq, feq_uom, manual, row_status, watch, FolderStatus,
     DEFAULT_BATCH, MAX_FEQ_QTY,
 };
 use crate::sync::remote;
@@ -39,6 +39,8 @@ const WATCH_RETRY_MAX_SECS: u64 = 300;
 const STATUS_EMIT_TICKS: u64 = 5;
 /// 手动扫描等待目录锁的最长时间（秒）。
 const SCAN_WAIT_SECS: u64 = 10;
+/// 手动任务抢不到目录锁时的提示：属于"忙"而非真错误，不写入目录错误列。
+const MANUAL_BUSY_MSG: &str = "该目录正在同步中，请稍后再试";
 /// 手动同步整轮无进展时等待退避重试的时长（秒），之后仍无进展就收尾。
 const RUN_RETRY_WAIT_SECS: u64 = 6;
 /// 令牌刷新冷却间隔（毫秒），成功和失败都计时，避免反复冲击刷新接口。
@@ -60,6 +62,8 @@ struct Inner {
     controllers: tokio::sync::Mutex<HashMap<i64, Controller>>,
     /// 每个目录一把互斥锁，调度循环与手动扫描共用，保证同目录只有一条流水线。
     gates: tokio::sync::Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
+    /// 正在执行的手动任务（目录 -> manual 取值），用于拒绝重复提交并回报进度。
+    manual: tokio::sync::Mutex<HashMap<i64, i32>>,
     /// 下次允许刷新令牌的时间（毫秒），成功和失败都按冷却期计时。
     next_renew: AtomicI64,
     /// 是否自动清理过期备份文件。
@@ -137,6 +141,7 @@ impl SyncEngine {
                 transfer: Transfer::new(chunk_size, concurrency),
                 controllers: tokio::sync::Mutex::new(HashMap::new()),
                 gates: tokio::sync::Mutex::new(HashMap::new()),
+                manual: tokio::sync::Mutex::new(HashMap::new()),
                 next_renew: AtomicI64::new(0),
                 backup_auto_clean: AtomicBool::new(backup.auto_clean),
                 backup_retain_days: AtomicU32::new(backup.retain_days.max(1)),
@@ -376,6 +381,60 @@ impl SyncEngine {
         Ok(())
     }
 
+    /// 提交一次手动扫描：登记后立即返回，实际扫描在后台执行。
+    pub async fn submit_scan(&self, folder_id: i64) -> AppResult<()> {
+        self.submit_manual(folder_id, manual::SCAN).await
+    }
+
+    /// 提交一次手动同步：登记后立即返回，队列排空在后台执行。
+    pub async fn submit_run(&self, folder_id: i64) -> AppResult<()> {
+        self.submit_manual(folder_id, manual::RUN).await
+    }
+
+    /// 手动任务只有一个槽位，重复提交直接拒绝，避免前端反复点造成排队。
+    async fn submit_manual(&self, folder_id: i64, kind: i32) -> AppResult<()> {
+        let folder = db::get_sync_folder(&self.inner.db, folder_id)
+            .await?
+            .ok_or_else(|| AppError::Api("目录配置不存在".to_string()))?;
+        {
+            let mut manual = self.inner.manual.lock().await;
+            if manual.contains_key(&folder_id) {
+                return Err(AppError::Api("该目录正在执行手动任务，请稍后再试".to_string()));
+            }
+            manual.insert(folder_id, kind);
+        }
+
+        let engine = self.clone();
+        tauri::async_runtime::spawn(async move {
+            let result = match kind {
+                manual::SCAN => engine.scan_now(folder_id).await,
+                _ => engine.run_now(folder_id).await,
+            };
+            match result {
+                // 手动任务跑通说明目录当前可用，顺手清掉此前残留的错误。
+                Ok(()) => {
+                    let _ = db::set_folder_error(&engine.inner.db, folder_id, 0, None).await;
+                }
+                Err(error) => {
+                    let message = error.to_string();
+                    logger::error("手动", format!("目录 {} 手动任务失败：{message}", folder.name));
+                    // 抢不到目录锁只是忙，不是真错误，避免污染错误列。
+                    if message != MANUAL_BUSY_MSG {
+                        let _ =
+                            db::set_folder_error(&engine.inner.db, folder_id, 1, Some(&message))
+                                .await;
+                    }
+                }
+            }
+            engine.inner.manual.lock().await.remove(&folder_id);
+            let _ = engine.inner.app.emit("sync://status", engine.status().await);
+        });
+
+        // 立刻推一次状态，前端提交后马上能显示"扫描中 / 同步中"。
+        let _ = self.inner.app.emit("sync://status", self.status().await);
+        Ok(())
+    }
+
     /// 立即执行一次全量扫描：只把变化写入队列，不处理上传/下载。
     pub async fn scan_now(&self, folder_id: i64) -> AppResult<()> {
         let info = self.fresh_info().await?;
@@ -388,7 +447,7 @@ impl SyncEngine {
         let Ok(_guard) =
             tokio::time::timeout(Duration::from_secs(SCAN_WAIT_SECS), gate.lock_owned()).await
         else {
-            return Err(AppError::Api("该目录正在同步中，请稍后再试".to_string()));
+            return Err(AppError::Api(MANUAL_BUSY_MSG.to_string()));
         };
 
         logger::info(
@@ -447,7 +506,7 @@ impl SyncEngine {
         let Ok(_guard) =
             tokio::time::timeout(Duration::from_secs(SCAN_WAIT_SECS), gate.lock_owned()).await
         else {
-            return Err(AppError::Api("该目录正在同步中，请稍后再试".to_string()));
+            return Err(AppError::Api(MANUAL_BUSY_MSG.to_string()));
         };
 
         logger::info(
@@ -574,6 +633,7 @@ impl SyncEngine {
         let counts = db::folder_pending_counts(&self.inner.db)
             .await
             .unwrap_or_default();
+        let manual_tasks = self.inner.manual.lock().await.clone();
 
         let mut result = Vec::new();
         for folder in folders {
@@ -599,6 +659,7 @@ impl SyncEngine {
                 pending_download: download_count,
                 error: folder.error_message.unwrap_or_default(),
                 last_time: folder.last_time,
+                manual: manual_tasks.get(&folder.id).copied().unwrap_or(manual::NONE),
             });
         }
 

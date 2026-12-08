@@ -206,6 +206,13 @@ pub mod watch {
     pub const STOPPED: i32 = 3;
 }
 
+/// 手动任务的执行状态（仅存于内存，进程重启即清空）。
+pub mod manual {
+    pub const NONE: i32 = 0;
+    pub const SCAN: i32 = 1;
+    pub const RUN: i32 = 2;
+}
+
 /// 周期类型，见 ScmFeqTypeEnum。
 pub mod feq {
     pub const REALTIME: i32 = 1;
@@ -318,4 +325,6 @@ pub struct FolderStatus {
     pub pending_download: u64,
     pub error: String,
     pub last_time: i64,
+    /// 该目录正在执行的手动任务，见 `manual` 模块，0 表示空闲。
+    pub manual: i32,
 }

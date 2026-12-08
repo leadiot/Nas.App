@@ -146,10 +146,12 @@ export default {
   "sync.tasks.state.pending": "Not started",
   "sync.tasks.state.paused": "Paused",
   "sync.tasks.state.stopped": "Stopped",
+  "sync.tasks.state.scanning": "Scanning",
+  "sync.tasks.state.syncing": "Syncing",
   "sync.tasks.notice.started": "Sync task started",
   "sync.tasks.notice.stopped": "Sync task stopped",
   "sync.tasks.notice.scan": "Scan requested",
-  "sync.tasks.notice.run": "Queue sync finished",
+  "sync.tasks.notice.run": "Sync requested",
   "sync.taskNotice": "{name}: {message}",
 
   "sync.logs.description": "Review events and errors recorded during sync.",

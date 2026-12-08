@@ -990,21 +990,23 @@ pub async fn sync_stop(
 }
 
 /// 立即对指定目录执行一次扫描（只把变化写入队列，不处理上传/下载）。
+/// 提交后立即返回，实际扫描在后台执行，进度由同步状态轮询体现。
 #[tauri::command]
 pub async fn sync_scan(
     engine: tauri::State<'_, crate::sync::SyncEngine>,
     folder_id: String,
 ) -> AppResult<()> {
-    engine.scan_now(parse_id(&folder_id)?).await
+    engine.submit_scan(parse_id(&folder_id)?).await
 }
 
 /// 立即处理指定目录的待同步队列（只同步，不扫描）。
+/// 提交后立即返回，实际传输在后台执行，进度由同步状态轮询体现。
 #[tauri::command]
 pub async fn sync_run(
     engine: tauri::State<'_, crate::sync::SyncEngine>,
     folder_id: String,
 ) -> AppResult<()> {
-    engine.run_now(parse_id(&folder_id)?).await
+    engine.submit_run(parse_id(&folder_id)?).await
 }
 
 #[cfg(test)]
