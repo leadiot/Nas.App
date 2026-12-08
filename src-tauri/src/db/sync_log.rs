@@ -5,7 +5,7 @@ use sea_orm::{
 use std::collections::{HashMap, HashSet};
 use crate::sync::model::{
     file_type, handle, is_transient_error, kind, result, retry_backoff_millis, row_status, scan,
-    DEFAULT_VER, MAX_RETRY, NORMAL_ID, STALE_LOG_MILLIS, VIRTUAL_TAG,
+    DEFAULT_VER, MAX_RETRY, NETWORK_RETRY_MILLIS, NORMAL_ID, STALE_LOG_MILLIS, VIRTUAL_TAG,
 };
 
 use super::entities::{nas_cfg_folder, nas_log_file, nas_res_file};
@@ -859,6 +859,35 @@ pub async fn revive_failed_logs(conn: &DatabaseConnection, folder_id: i64) -> Re
     Ok(updated.rows_affected)
 }
 
+/// 网络恢复后按需复活：只重新排队可自愈的失败（网络、鉴权、IO 等），
+/// 协议级永久错误（摘要校验、参数错误等）保持终态，避免每恢复一次就重试一遍。
+pub async fn revive_transient_failed_logs(
+    conn: &DatabaseConnection,
+    folder_id: i64,
+) -> Result<u64, DbErr> {
+    let rows = nas_log_file::Entity::find()
+        .filter(nas_log_file::Column::FolderId.eq(folder_id))
+        .filter(nas_log_file::Column::Handle.eq(handle::DONE))
+        .filter(nas_log_file::Column::Result.eq(result::FAILURE))
+        .all(conn)
+        .await?;
+    let ids: Vec<i64> = rows
+        .into_iter()
+        .filter(|row| {
+            row.message
+                .as_deref()
+                .map(is_transient_error)
+                .unwrap_or(true)
+        })
+        .map(|row| row.id)
+        .collect();
+    if ids.is_empty() {
+        return Ok(0);
+    }
+
+    retry_sync_logs(conn, &ids).await
+}
+
 /// 一次 GROUP BY 统计全部目录的待处理日志数，返回 `(folder_id, dir) -> count`。
 pub async fn folder_pending_counts(
     conn: &DatabaseConnection,
@@ -937,31 +966,52 @@ pub async fn complete_log_file(
     Ok(())
 }
 
+/// 失败类别：网络不可达不计入重试次数，避免长时间断网把任务判死。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailureKind {
+    Normal,
+    Network,
+}
+
 /// 失败计数：临时故障按指数退避重新排队，永久错误或次数耗尽才判最终失败。
 ///
 /// 退避不新增数据库列，而是复用 update_time 作为「下次可领取时间」；
 /// `claimable` 会跳过 PENDING 且 update_time 仍在未来的日志。
 /// 判死后的日志仍可由 `revive_failed_logs` 在令牌/网络恢复时重新排队。
+/// 网络类失败（`FailureKind::Network`）只做固定间隔延后，既不涨重试次数也不判死。
 pub async fn failure_log_file(
     conn: &DatabaseConnection,
     id: i64,
     tag: &str,
     message: &str,
+    kind: FailureKind,
 ) -> Result<(), DbErr> {
     let Some(existing) = nas_log_file::Entity::find_by_id(id).one(conn).await? else {
         return Err(DbErr::RecordNotFound(format!("同步日志不存在: {id}")));
     };
 
     let now = now_millis();
-    let retry = existing.retry_qty + 1;
+    let network = kind == FailureKind::Network;
+    let retry = if network {
+        existing.retry_qty
+    } else {
+        existing.retry_qty + 1
+    };
     let transient = is_transient_error(message);
-    let final_failure = !transient || retry >= MAX_RETRY;
+    let final_failure = !network && (!transient || retry >= MAX_RETRY);
     let delay = if final_failure {
         0
+    } else if network {
+        NETWORK_RETRY_MILLIS
     } else {
         retry_backoff_millis(retry, id)
     };
-    let text = if !transient {
+    let text = if network {
+        format!(
+            "【{tag}】{message}（网络不可用，{} 秒后重试）",
+            (delay + 999) / 1000
+        )
+    } else if !transient {
         format!("【{tag}】{message}（不可重试，直接结束）")
     } else if final_failure {
         format!("【{tag}】{message}（重试{retry}次后失败，可由恢复机制重新排队）")
@@ -1133,7 +1183,7 @@ mod log_tests {
         .expect("insert failed log");
         assert!(mark_log_doing(&conn, running.id).await.expect("claim"));
         success_log_file(&conn, done.id).await.expect("done");
-        failure_log_file(&conn, failed.id, "上传", "参数错误")
+        failure_log_file(&conn, failed.id, "上传", "参数错误", FailureKind::Normal)
             .await
             .expect("failed");
 
@@ -1175,7 +1225,7 @@ mod log_tests {
         assert_eq!(saved.handle, handle::RUNNING);
         assert_eq!(saved.retry_qty, 0);
 
-        let missing = failure_log_file(&conn, 999_999, "上传", "网络错误")
+        let missing = failure_log_file(&conn, 999_999, "上传", "网络错误", FailureKind::Normal)
             .await
             .expect_err("缺失日志必须报错而非静默成功");
         assert!(matches!(missing, DbErr::RecordNotFound(_)));
@@ -1200,7 +1250,7 @@ mod log_tests {
         .expect("insert done log");
 
         for _ in 0..MAX_RETRY {
-            failure_log_file(&conn, failed.id, "上传", "令牌已过期")
+            failure_log_file(&conn, failed.id, "上传", "令牌已过期", FailureKind::Normal)
                 .await
                 .expect("failure log");
         }
@@ -1249,7 +1299,7 @@ mod log_tests {
             .await
             .expect("insert log");
         let before = now_millis();
-        failure_log_file(&conn, log.id, "上传", "网络错误: 连接超时")
+        failure_log_file(&conn, log.id, "上传", "网络错误: 连接超时", FailureKind::Normal)
             .await
             .expect("record failure");
 
@@ -1287,6 +1337,36 @@ mod log_tests {
     }
 
     #[tokio::test]
+    async fn network_failure_never_exhausts_retry_budget() {
+        let path = std::env::temp_dir().join(format!("nas-log-network-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+
+        let log = insert_log_file(&conn, new_log(direction::UPLOAD))
+            .await
+            .expect("insert log");
+        // 连续断网超过重试上限：既不涨重试次数，也不判死。
+        for _ in 0..(MAX_RETRY + 2) {
+            set_log_time(&conn, log.id, now_millis() - 1).await;
+            failure_log_file(&conn, log.id, "上传", "网络错误: 连接失败", FailureKind::Network)
+                .await
+                .expect("record network failure");
+        }
+
+        let saved = nas_log_file::Entity::find_by_id(log.id)
+            .one(&conn)
+            .await
+            .expect("query log")
+            .expect("log exists");
+        assert_eq!(saved.handle, handle::PENDING, "断网不应把任务判死");
+        assert_eq!(saved.result, result::NONE);
+        assert_eq!(saved.retry_qty, 0, "网络类失败不占用重试次数");
+        assert!(saved.message.unwrap_or_default().contains("网络不可用"));
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
     async fn permanent_failure_is_final_immediately() {
         let path = std::env::temp_dir().join(format!("nas-log-permanent-{}.db", next_id()));
         let conn = init(&path).await.expect("open temp database");
@@ -1294,7 +1374,7 @@ mod log_tests {
         let log = insert_log_file(&conn, new_log(direction::DOWNLOAD))
             .await
             .expect("insert log");
-        failure_log_file(&conn, log.id, "下载", "分片下载摘要校验失败：hash 不匹配")
+        failure_log_file(&conn, log.id, "下载", "分片下载摘要校验失败：hash 不匹配", FailureKind::Normal)
             .await
             .expect("record failure");
 

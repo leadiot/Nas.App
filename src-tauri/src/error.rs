@@ -7,6 +7,9 @@ pub enum AppError {
     Config(String),
     Database(String),
     Http(String),
+    /// 连接失败、超时、DNS 失败等「网络不可达」类错误。
+    /// 与 `Http` 分开，供同步闸门与重试计数区分「网络断了」与「服务端拒绝」。
+    Network(String),
     Api(String),
     Unauthorized(String),
     Io(String),
@@ -22,6 +25,7 @@ impl fmt::Display for AppError {
             AppError::Config(msg) => write!(f, "配置错误: {msg}"),
             AppError::Database(msg) => write!(f, "数据库错误: {msg}"),
             AppError::Http(msg) => write!(f, "网络错误: {msg}"),
+            AppError::Network(msg) => write!(f, "网络错误: {msg}"),
             AppError::Api(msg) => write!(f, "接口错误: {msg}"),
             AppError::Unauthorized(msg) => write!(f, "未授权: {msg}"),
             AppError::Io(msg) => write!(f, "IO 错误: {msg}"),
@@ -41,12 +45,28 @@ impl AppError {
             AppError::Config(_) => "config",
             AppError::Database(_) => "database",
             AppError::Http(_) => "http",
+            AppError::Network(_) => "network",
             AppError::Api(_) => "api",
             AppError::Unauthorized(_) => "unauthorized",
             AppError::Io(_) => "io",
             AppError::Startup(_) => "startup",
             AppError::Stopped => "stopped",
         }
+    }
+
+    /// 由 reqwest 错误构造：连接失败 / 超时 / DNS 失败归为 `Network`，
+    /// 其余（协议、重定向、解码等）仍按 `Http` 处理。
+    pub fn from_reqwest(error: reqwest::Error) -> Self {
+        if error.is_timeout() || error.is_connect() {
+            AppError::Network(error.to_string())
+        } else {
+            AppError::Http(error.to_string())
+        }
+    }
+
+    /// 是否为网络不可达类错误（网络通则多半可自行恢复）。
+    pub fn is_network(&self) -> bool {
+        matches!(self, AppError::Network(_))
     }
 }
 

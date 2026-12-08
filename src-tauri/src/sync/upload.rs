@@ -82,7 +82,12 @@ pub async fn process(
             }
             Err(error) => {
                 logger::error(TAG, format!("上传失败：{}，原因：{error}", log.name));
-                db::failure_log_file(conn, log.id, TAG, &error.to_string()).await?;
+                let kind = if error.is_network() {
+                    db::FailureKind::Network
+                } else {
+                    db::FailureKind::Normal
+                };
+                db::failure_log_file(conn, log.id, TAG, &error.to_string(), kind).await?;
             }
         }
     }

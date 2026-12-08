@@ -119,7 +119,9 @@ pub fn run() {
         // 系统短信桥：读取与写回系统短信库。
         .plugin(plugins::sms_plugin::init())
         // 文件访问权限桥：添加映射 / 恢复目录前预检 Android 存储权限。
-        .plugin(plugins::storage_plugin::init());
+        .plugin(plugins::storage_plugin::init())
+        // 网络可用性桥：驱动「仅 WiFi 同步」闸门。
+        .plugin(plugins::network_plugin::init());
     #[cfg(desktop)]
     let builder = builder
         // 开机自启由系统拉起，工作目录不可预期，因此把本次的数据目录写进启动参数。
@@ -190,6 +192,7 @@ pub fn run() {
                 backup.clone(),
                 environment,
             );
+            engine.apply_network_config(app_config.sync.wifi_only);
             engine.bootstrap();
             app.manage(engine);
 
@@ -268,6 +271,7 @@ pub fn run() {
             commands::local_list,
             commands::local_delete,
             commands::sync_status,
+            commands::sync_net_state,
             commands::media_access_status,
             commands::media_request_access,
             commands::storage_permission_check,

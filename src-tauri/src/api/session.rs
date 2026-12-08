@@ -101,7 +101,7 @@ pub async fn init_folders(
         .form(&std::collections::HashMap::<String, String>::new())
         .send()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
+        .map_err(AppError::from_reqwest)?;
 
     let folders: Vec<InitFolder> = read_envelope(response).await?;
 

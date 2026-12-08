@@ -58,6 +58,7 @@ usePageToast({ themeError, paletteError, syncError });
 const syncForm = reactive({
   concurrency: 4,
   chunk_size_mb: 4,
+  wifi_only: true,
   auto_clean: true,
   retain_days: 30,
 });
@@ -195,6 +196,7 @@ async function openSync() {
     const config = await getConfig();
     syncForm.concurrency = config?.sync?.concurrency ?? 4;
     syncForm.chunk_size_mb = config?.sync?.chunk_size_mb ?? 4;
+    syncForm.wifi_only = config?.sync?.wifi_only ?? true;
     syncForm.auto_clean = config?.backup?.auto_clean ?? true;
     syncForm.retain_days = config?.backup?.retain_days ?? 30;
   } catch (error) {
@@ -215,6 +217,7 @@ async function saveSync() {
       sync: {
         concurrency: syncForm.concurrency,
         chunk_size_mb: syncForm.chunk_size_mb,
+        wifi_only: syncForm.wifi_only,
       },
       backup: {
         auto_clean: syncForm.auto_clean,
@@ -371,6 +374,13 @@ async function handleLogout() {
           <span class="config-label">{{ $t("settings.chunkSize") }}</span>
           <input v-model.number="syncForm.chunk_size_mb" class="dialog-input" type="number" min="1" />
           <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
+        </label>
+        <label class="config-field">
+          <span class="config-label config-check">
+            <input v-model="syncForm.wifi_only" type="checkbox" />
+            {{ $t("settings.wifiOnly") }}
+          </span>
+          <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
         </label>
         <label class="config-field">
           <span class="config-label config-check">

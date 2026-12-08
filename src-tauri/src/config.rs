@@ -19,6 +19,8 @@ pub struct AppConfig {
 pub struct SyncConfig {
     pub concurrency: u8,
     pub chunk_size_mb: u32,
+    /// 是否仅在 WiFi（不计费网络）下同步；移动端默认开启，桌面端恒为可用网络故不生效。
+    pub wifi_only: bool,
 }
 
 /// 备份文件自动清理：数据库迁移备份与同步覆盖前备份共用一套保留天数。
@@ -62,6 +64,7 @@ impl Default for SyncConfig {
         Self {
             concurrency: 4,
             chunk_size_mb: DEFAULT_CHUNK,
+            wifi_only: true,
         }
     }
 }

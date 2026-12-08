@@ -37,7 +37,7 @@ const { items, total, totalPages, page, canPrev, canNext, loading, error, load, 
   pageSize: PAGE.SIZE,
 });
 
-const { refreshStatus, startStatusTimer, stopStatusTimer, statusOf, isRunning, statusText } = useSyncStatus();
+const { gateBanner, refreshStatus, startStatusTimer, stopStatusTimer, statusOf, isRunning, statusText } = useSyncStatus();
 
 const busy = ref(false);
 const notice = ref("");
@@ -252,6 +252,8 @@ onDeactivated(stopStatusTimer);
       </div>
     </div>
 
+    <div v-if="gateBanner" class="notice sync-gate-banner">{{ gateBanner }}</div>
+
     <DataTable class="table-body" :columns="visibleColumns" :rows="items"
       :selectable="false" :loading="loading" :empty-text="$t('sync.folders.empty')">
       <template #cell-name="{ row }">
@@ -347,6 +349,7 @@ onDeactivated(stopStatusTimer);
 </template>
 
 <style scoped>
+.sync-gate-banner { margin: 0; }
 .table-body :deep(.cell-path) { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .table-body :deep(.cell-error) { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--danger); }
 .folder-link { padding: 0; border: 0; background: transparent; color: var(--brand); font-weight: 600; text-align: left; cursor: pointer; }

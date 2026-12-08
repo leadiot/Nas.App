@@ -11,7 +11,7 @@ use crate::sync::model::{
 };
 use crate::sync::remote;
 use crate::sync::transfer::Transfer;
-use crate::sync::{download, media, paths, upload, watcher};
+use crate::sync::{download, media, paths, upload, watcher, SyncGate};
 use sea_orm::DatabaseConnection;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -64,6 +64,8 @@ struct Inner {
     gates: tokio::sync::Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
     /// 正在执行的手动任务（目录 -> manual 取值），用于拒绝重复提交并回报进度。
     manual: tokio::sync::Mutex<HashMap<i64, i32>>,
+    /// 同步闸门：网络可用性与连续失败退避，全局共享一条曲线。
+    gate: SyncGate,
     /// 下次允许刷新令牌的时间（毫秒），成功和失败都按冷却期计时。
     next_renew: AtomicI64,
     /// 是否自动清理过期备份文件。
@@ -142,6 +144,7 @@ impl SyncEngine {
                 controllers: tokio::sync::Mutex::new(HashMap::new()),
                 gates: tokio::sync::Mutex::new(HashMap::new()),
                 manual: tokio::sync::Mutex::new(HashMap::new()),
+                gate: SyncGate::new(),
                 next_renew: AtomicI64::new(0),
                 backup_auto_clean: AtomicBool::new(backup.auto_clean),
                 backup_retain_days: AtomicU32::new(backup.retain_days.max(1)),
@@ -164,6 +167,17 @@ impl SyncEngine {
         self.inner
             .backup_retain_days
             .store(retain_days.max(1), Ordering::Relaxed);
+    }
+
+    /// 切换「仅 WiFi 同步」：状态变化会唤醒所有等待中的目录循环。
+    pub fn apply_network_config(&self, wifi_only: bool) {
+        self.inner.gate.set_wifi_only(wifi_only);
+        logger::info("引擎", format!("仅 WiFi 同步：{}", if wifi_only { "开启" } else { "关闭" }));
+    }
+
+    /// 当前闸门快照，供前端判断同步是否被网络/退避暂停。
+    pub fn net_state(&self) -> crate::sync::gate::GateSnapshot {
+        self.inner.gate.snapshot()
     }
 
     /// 取目录级互斥锁，锁本身常驻，成本只是一个空 Mutex。
@@ -240,9 +254,53 @@ impl SyncEngine {
         }
     }
 
+    /// 网络恢复后，把此前因重试耗尽或断网被判死的日志重新排队。
+    async fn revive_failed_logs(&self) {
+        let Ok(info) = self.fresh_info().await else {
+            return;
+        };
+        let Ok(folders) = db::list_sync_folders(&self.inner.db, info.terminal_id).await else {
+            return;
+        };
+        for folder in folders {
+            match db::revive_transient_failed_logs(&self.inner.db, folder.id).await {
+                Ok(0) => {}
+                Ok(count) => logger::info(
+                    "调度",
+                    format!("目录 {} 重新排队 {count} 条失败日志", folder.name),
+                ),
+                Err(error) => {
+                    logger::warn("调度", format!("失败日志重新排队失败：{error}"));
+                }
+            }
+        }
+    }
+
+    /// Android 端轮询系统网络状态并写入闸门；桌面端恒为可用网络，无需轮询。
+    #[cfg(target_os = "android")]
+    fn start_network_watcher(&self) {
+        let engine = self.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                match crate::plugins::network_plugin::current(&engine.inner.app).await {
+                    Ok(state) => engine.inner.gate.set_net(state),
+                    Err(error) => {
+                        logger::warn("引擎", format!("网络状态读取失败：{error}"));
+                    }
+                }
+                // 与闸门 wait_ready 的 5 秒切片对齐：切网后最迟 10 秒内恢复同步。
+                tokio::time::sleep(Duration::from_secs(10)).await;
+            }
+        });
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn start_network_watcher(&self) {}
+
     /// 启动后台巡检：未手动停止的启用目录会自动进入调度。
     pub fn bootstrap(&self) {
         logger::info("引擎", "启动后台同步巡检");
+        self.start_network_watcher();
         let engine = self.clone();
         tauri::async_runtime::spawn(async move {
             loop {
@@ -393,6 +451,10 @@ impl SyncEngine {
 
     /// 手动任务只有一个槽位，重复提交直接拒绝，避免前端反复点造成排队。
     async fn submit_manual(&self, folder_id: i64, kind: i32) -> AppResult<()> {
+        // 闸门关闭时不放行手动任务，避免用户在断网 / 计费网络下看到无意义的失败。
+        if !self.inner.gate.should_run() {
+            return Err(AppError::Api("当前网络不满足同步条件，请稍后再试".to_string()));
+        }
         let folder = db::get_sync_folder(&self.inner.db, folder_id)
             .await?
             .ok_or_else(|| AppError::Api("目录配置不存在".to_string()))?;
@@ -678,12 +740,24 @@ impl SyncEngine {
                 break;
             }
 
+            // 闸门关闭（断网、仅 WiFi 下走计费网络、全局退避窗口）时整体挂起：
+            // 不改目录状态、不写错误列，语义是「暂停」而不是「停止」。
+            if !self.inner.gate.should_run() {
+                self.inner.gate.wait_ready().await;
+                continue;
+            }
+
             // 手动扫描持锁期间等待，一个 tick 只允许一条流水线执行。
             let gate = self.gate(folder_id).await;
             let _guard = gate.lock_owned().await;
 
             match self.tick(folder_id, &mut state, &force_full).await {
                 Ok(()) => {
+                    // 网络恢复：把此前因断网判死的日志重新排队。
+                    if self.inner.gate.record_success() {
+                        logger::info("调度", "网络恢复，重新排队失败日志");
+                        self.revive_failed_logs().await;
+                    }
                     state.ticks = state.ticks.wrapping_add(1);
                     if state.ticks % STATUS_EMIT_TICKS == 0 {
                         let _ = self.inner.app.emit("sync://status", self.status().await);
@@ -702,7 +776,13 @@ impl SyncEngine {
                     logger::error("调度", format!("目录 {folder_id} 同步失败：{message}"));
                     let _ = db::set_folder_error(&self.inner.db, folder_id, 1, Some(&message)).await;
                     let _ = self.inner.app.emit("sync://status", self.status().await);
-                    tokio::time::sleep(Duration::from_secs(ERROR_RETRY_SECS)).await;
+                    // 网络不可达推进全局退避，其他错误保持固定间隔重试。
+                    let delay = if error.is_network() || matches!(&error, AppError::Http(_)) {
+                        self.inner.gate.record_failure()
+                    } else {
+                        Duration::from_secs(ERROR_RETRY_SECS)
+                    };
+                    tokio::time::sleep(delay).await;
                 }
             }
 

@@ -30,7 +30,7 @@ import { filterLogsByFolder } from "@/views/common/logFilter";
 import { ensureStoragePermission } from "@/composables/useStoragePermission";
 import { useBackHandler } from "@/composables/useBackHandler";
 
-const { folderStatus, refreshStatus, startStatusTimer, stopStatusTimer, statusOf } = useSyncStatus();
+const { folderStatus, gateBanner, refreshStatus, startStatusTimer, stopStatusTimer, statusOf } = useSyncStatus();
 
 const rows = ref([]);
 const loading = ref(false);
@@ -253,6 +253,7 @@ onDeactivated(() => {
     :loading="loading"
     :busy="busy"
     :active="active"
+    :gate-banner="gateBanner"
     @create="openCreate"
     @view="openFolderSync"
     @edit="openEdit"

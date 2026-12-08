@@ -186,6 +186,8 @@ export default {
   "settings.autostartHint": "登入系統後自動啟動用戶端。",
   "settings.syncConcurrency": "同步並行數",
   "settings.chunkSize": "分片大小（MB）",
+  "settings.wifiOnly": "僅 WiFi 同步",
+  "settings.wifiOnlyHint": "開啟後僅在 WiFi 或不計費網路下同步，行動網路下自動暫停，恢復後自動繼續。",
   "settings.backupAutoClean": "自動清理備份檔案",
   "settings.backupAutoCleanHint": "定期刪除過期的資料庫遷移備份與同步覆寫前備份。",
   "settings.backupRetainDays": "備份保留天數",

@@ -194,6 +194,8 @@ export default {
   "settings.autostartHint": "Start the client automatically after signing in.",
   "settings.syncConcurrency": "Sync concurrency",
   "settings.chunkSize": "Chunk size (MB)",
+  "settings.wifiOnly": "Sync over Wi-Fi only",
+  "settings.wifiOnlyHint": "When on, sync pauses on mobile data and resumes automatically once you're back on Wi-Fi or an unmetered network.",
   "settings.backupAutoClean": "Auto-clean backup files",
   "settings.backupAutoCleanHint": "Periodically delete expired database migration backups and pre-overwrite sync backups.",
   "settings.backupRetainDays": "Backup retention days",

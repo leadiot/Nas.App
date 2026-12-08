@@ -194,6 +194,8 @@ export default {
   "settings.autostartHint": "登录系统后自动启动客户端。",
   "settings.syncConcurrency": "同步并发数",
   "settings.chunkSize": "分片大小（MB）",
+  "settings.wifiOnly": "仅 WiFi 同步",
+  "settings.wifiOnlyHint": "开启后仅在 WiFi 或不计费网络下同步，移动数据下自动暂停，恢复后自动继续。",
   "settings.backupAutoClean": "自动清理备份文件",
   "settings.backupAutoCleanHint": "定期删除过期的数据库迁移备份与同步覆盖前备份。",
   "settings.backupRetainDays": "备份保留天数",

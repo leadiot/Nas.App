@@ -935,6 +935,14 @@ pub async fn sync_status(
     Ok(SyncStatusPage { items, total })
 }
 
+/// 当前同步闸门状态：是否在线、是否计费、是否仅 WiFi、是否被暂停及原因。
+#[tauri::command]
+pub async fn sync_net_state(
+    engine: tauri::State<'_, crate::sync::SyncEngine>,
+) -> AppResult<crate::sync::gate::GateSnapshot> {
+    Ok(engine.net_state())
+}
+
 /// 读取相册授权范围，未授权时由前端引导用户开启。
 #[tauri::command]
 pub async fn media_access_status(

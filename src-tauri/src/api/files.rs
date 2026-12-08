@@ -178,7 +178,7 @@ pub async fn delete_items(
         .query(&[("ids", ids.join(","))])
         .send()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
+        .map_err(AppError::from_reqwest)?;
 
     response_ok(response).await
 }

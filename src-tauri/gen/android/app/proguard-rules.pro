@@ -20,7 +20,7 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
-# 四个 Kotlin 插件都由 Rust 侧 register_android_plugin(包名, 类名) 通过反射实例化，
+# 五个 Kotlin 插件都由 Rust 侧 register_android_plugin(包名, 类名) 通过反射实例化，
 # R8 看不到显式引用，release 混淆时必须保留类本体与内部类（含 @InvokeArg 参数类）。
 -keep class com.scm.nas.MediaPlugin { *; }
 -keep class com.scm.nas.MediaPlugin$* { *; }
@@ -30,6 +30,8 @@
 -keep class com.scm.nas.SmsPlugin$* { *; }
 -keep class com.scm.nas.StoragePlugin { *; }
 -keep class com.scm.nas.StoragePlugin$* { *; }
+-keep class com.scm.nas.NetworkPlugin { *; }
+-keep class com.scm.nas.NetworkPlugin$* { *; }
 -keep class com.scm.nas.*Args { *; }
 
 # @TauriPlugin / @Command / @Permission / @InvokeArg 在运行时被反射读取。

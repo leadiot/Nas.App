@@ -5,5 +5,6 @@
 
 pub mod contacts_plugin;
 pub mod media_plugin;
+pub mod network_plugin;
 pub mod sms_plugin;
 pub mod storage_plugin;

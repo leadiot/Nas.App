@@ -295,7 +295,7 @@ async fn read_api_text(
     let text = response
         .text()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
+        .map_err(AppError::from_reqwest)?;
 
     if !status.is_success() {
         return Err(status_error(status, &text));
@@ -329,7 +329,7 @@ async fn send_json<B: Serialize>(
         request = request.header(TOKEN_NAME, build_authorization(info));
     }
 
-    request.send().await.map_err(|e| AppError::Http(e.to_string()))
+    request.send().await.map_err(AppError::from_reqwest)
 }
 
 /// 校验响应信封是否成功，忽略返回数据。
@@ -382,7 +382,7 @@ where
         .query(query)
         .send()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
+        .map_err(AppError::from_reqwest)?;
 
     read_envelope(response).await
 }
@@ -475,7 +475,7 @@ async fn get_raw(
         .header(TOKEN_NAME, build_authorization(auth))
         .send()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))
+        .map_err(AppError::from_reqwest)
 }
 
 async fn get_json_value_opt(

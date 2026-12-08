@@ -13,6 +13,8 @@ pub const MAX_RETRY: i32 = 8;
 /// 失败重试的基础退避（毫秒）：第 n 次为 base × 3^(n-1)，封顶 5 分钟。
 pub const RETRY_BACKOFF_BASE: i64 = 5_000;
 pub const RETRY_BACKOFF_MAX: i64 = 5 * 60 * 1000;
+/// 网络不可达类失败的固定重试间隔（毫秒）：这类失败不计入重试次数，避免断网把任务判死。
+pub const NETWORK_RETRY_MILLIS: i64 = 60_000;
 /// 定时周期的数量上限，防止超大值相乘溢出后变成「每次调度都到期」。
 pub const MAX_FEQ_QTY: i32 = 366;
 /// RUNNING 日志的领取超时（毫秒），超过即视为上次执行被中断，可重新领取。

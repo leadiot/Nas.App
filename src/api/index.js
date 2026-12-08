@@ -271,6 +271,11 @@ export function syncStatus(page = 1, limit = 0) {
   return invoke("sync_status", { page, limit });
 }
 
+/** 同步闸门状态：在线/计费/仅 WiFi/是否暂停及原因，供列表展示暂停提示。 */
+export function syncNetState() {
+  return invoke("sync_net_state");
+}
+
 /** Android 前台保活桥接：桌面端/浏览器预览没有该接口，忽略即可。 */
 function syncBridge(action) {
   try {

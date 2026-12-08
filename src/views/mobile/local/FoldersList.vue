@@ -21,6 +21,7 @@ defineProps({
   loading: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
   active: { type: Boolean, default: false },
+  gateBanner: { type: String, default: "" },
 });
 
 const emit = defineEmits(["create", "view", "edit", "logs", "toggle", "add-common", "restore"]);
@@ -319,6 +320,9 @@ function onRowKeydown(event, row) {
       </template>
     </DialogShell>
 
+    <p v-if="gateBanner" class="notice sync-gate-banner">
+      {{ gateBanner }}
+    </p>
     <p v-if="loading && rows.length === 0" class="mobile-empty">
       {{ $t("common.loading") }}
     </p>
@@ -405,6 +409,10 @@ function onRowKeydown(event, row) {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.sync-gate-banner {
+  margin: 0;
 }
 
 .mf-create-btn {

@@ -39,7 +39,7 @@ pub async fn download_file(
         .header(TOKEN_NAME, build_authorization(info))
         .send()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
+        .map_err(AppError::from_reqwest)?;
 
     let status = response.status();
     if !status.is_success() {
@@ -50,7 +50,7 @@ pub async fn download_file(
     response
         .bytes()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))
+        .map_err(AppError::from_reqwest)
 }
 
 /// 指定字节范围下载，用于分片续传。
@@ -69,7 +69,7 @@ pub async fn download_range(
         .header(reqwest::header::RANGE, format!("bytes={start}-{end}"))
         .send()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
+        .map_err(AppError::from_reqwest)?;
 
     let status = response.status();
     if !status.is_success() {
@@ -81,7 +81,7 @@ pub async fn download_range(
     let bytes = response
         .bytes()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
+        .map_err(AppError::from_reqwest)?;
 
     // 206 也可能只返回部分内容；长度不符必须报错，否则写入的分片是截断数据，
     // 拼接后覆盖目标文件且分片会被清掉，失去重试机会。
@@ -129,7 +129,7 @@ pub async fn upload_small(
         .multipart(form)
         .send()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
+        .map_err(AppError::from_reqwest)?;
 
     response_ok(response).await
 }
@@ -193,7 +193,7 @@ pub async fn upload_chunk(
         .multipart(form)
         .send()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
+        .map_err(AppError::from_reqwest)?;
 
     response_ok(response).await
 }
@@ -211,7 +211,7 @@ pub async fn merge_chunks(
         .header(TOKEN_NAME, build_authorization(info))
         .send()
         .await
-        .map_err(|e| AppError::Http(e.to_string()))?;
+        .map_err(AppError::from_reqwest)?;
 
     response_ok(response).await
 }
