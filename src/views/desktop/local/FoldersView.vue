@@ -148,20 +148,19 @@ function pendingText(row) {
   return `${info.pendingUpload ?? 0}/${info.pendingDownload ?? 0}`;
 }
 
-// 手动任务提交后在后台运行，这里按状态回报进行中的动作，顺带挡住重复点击。
-function manualText(row) {
-  const kind = task(row).manual;
-  if (kind === MANUAL.SCAN) return t("sync.tasks.state.scanning");
-  if (kind === MANUAL.RUN) return t("sync.tasks.state.syncing");
-  return "";
+// 手动任务提交后在后台运行：按钮本身显示进行中文案并转圈，同时挡住重复点击。
+const MANUAL_LABEL = {
+  [MANUAL.SCAN]: { idle: "sync.tasks.scan", busy: "sync.tasks.state.scanning" },
+  [MANUAL.RUN]: { idle: "sync.tasks.run", busy: "sync.tasks.state.syncing" },
+};
+
+function actionLabel(row, kind) {
+  const label = MANUAL_LABEL[kind];
+  return t(task(row).manual === kind ? label.busy : label.idle);
 }
 
 function isManual(row) {
   return !!task(row).manual;
-}
-
-function stateText(row) {
-  return manualText(row) || statusText(row);
 }
 
 async function run(row, kind) {
@@ -273,7 +272,7 @@ onDeactivated(stopStatusTimer);
       <template #cell-error="{ row }"><span :title="task(row).error">{{ task(row).error || "—" }}</span></template>
       <template #cell-status="{ row }">
         <div class="task-status">
-          <span class="state" :class="{ on: isRunning(row) || isManual(row) }">{{ stateText(row) }}</span>
+          <span class="state" :class="{ on: isRunning(row) }">{{ statusText(row) }}</span>
           <button
             v-if="isRunning(row)"
             type="button"
@@ -297,8 +296,14 @@ onDeactivated(stopStatusTimer);
       <template #cell-actions="{ row }">
         <div class="row-actions">
           <button type="button" class="btn" :disabled="busy || isRunning(row) || isManual(row)" @click="openEdit(row)">{{ $t("common.edit") }}</button>
-          <button type="button" class="btn" :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click="run(row, 'scan')">{{ $t("sync.tasks.scan") }}</button>
-          <button type="button" class="btn" :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click="run(row, 'sync')">{{ $t("sync.tasks.run") }}</button>
+          <button type="button" class="btn" :loading="task(row).manual === MANUAL.SCAN"
+            :aria-busy="task(row).manual === MANUAL.SCAN"
+            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED"
+            @click="run(row, 'scan')">{{ actionLabel(row, MANUAL.SCAN) }}</button>
+          <button type="button" class="btn" :loading="task(row).manual === MANUAL.RUN"
+            :aria-busy="task(row).manual === MANUAL.RUN"
+            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED"
+            @click="run(row, 'sync')">{{ actionLabel(row, MANUAL.RUN) }}</button>
         </div>
       </template>
     </DataTable>
