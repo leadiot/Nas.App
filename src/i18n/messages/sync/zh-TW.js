@@ -77,6 +77,7 @@ export default {
   "sync.folders.remotePathHint": "裝置節點預設為 /Devices/終端編碼/目錄名稱，公共節點為 /Public/目錄名稱",
   "sync.folders.syncDirection": "同步方向",
   "sync.folders.syncPolicy": "同步策略",
+  "sync.folders.twoWayFullOnly": "雙向同步固定為全量同步",
   "sync.folders.deletePolicy": "刪除策略",
   "sync.folders.deletePolicyHint": "僅上傳時無需刪除策略",
   "sync.folders.conflictPolicy": "衝突策略",

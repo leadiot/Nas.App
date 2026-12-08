@@ -77,6 +77,7 @@ export default {
   "sync.folders.remotePathHint": "Device nodes default to /Devices/<terminal code>/<folder name>; public nodes use /Public/<folder name>",
   "sync.folders.syncDirection": "Sync direction",
   "sync.folders.syncPolicy": "Sync policy",
+  "sync.folders.twoWayFullOnly": "Two-way sync always uses full sync",
   "sync.folders.deletePolicy": "Deletion policy",
   "sync.folders.deletePolicyHint": "Not needed for upload-only",
   "sync.folders.conflictPolicy": "Conflict policy",

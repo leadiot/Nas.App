@@ -2,7 +2,7 @@
  * 同步目录编辑页：桌面端以对话框展示，移动端为全屏页面（对齐原生 CfgFolderActivity）。
  -->
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import {
   mediaAccessStatus,
@@ -198,6 +198,19 @@ const keepDaysEnabled = computed(
   () =>
     form.value.sync === SYNC_MODE.UPLOAD &&
     form.value.inc === BOOLEAN.YES,
+);
+
+/** 双向同步只走全量：禁用策略选择，并把取值固定为全量同步。 */
+const incDisabled = computed(() => form.value.sync === SYNC_MODE.BOTH);
+
+watch(
+  () => form.value.sync,
+  (sync) => {
+    if (sync === SYNC_MODE.BOTH) {
+      form.value.inc = BOOLEAN.NO;
+    }
+  },
+  { immediate: true },
 );
 
 // 与原生一致：同步运行中不允许保存或删除
@@ -495,7 +508,8 @@ async function save() {
       remoteNode: current.remoteNode,
       remotePath: current.remotePath.trim(),
       sync: current.sync,
-      inc: current.inc,
+      // 双向同步固定全量：即使表单残留增量历史值也不提交。
+      inc: current.sync === SYNC_MODE.BOTH ? BOOLEAN.NO : current.inc,
       css: current.css ?? CONFLICT.SMART,
       dss: current.dss,
       feq: current.feq,
@@ -755,11 +769,12 @@ function chooseRemotePath() {
 
           <div class="form-row">
             <label>{{ $t("sync.folders.syncPolicy") }}</label>
-            <select v-model.number="form.inc" class="select">
+            <select v-model.number="form.inc" class="select" :disabled="incDisabled">
               <option v-for="item in INC_OPTIONS" :key="item.value" :value="item.value">
                 {{ $t(item.label) }}
               </option>
             </select>
+            <span v-if="incDisabled" class="hint">{{ $t("sync.folders.twoWayFullOnly") }}</span>
           </div>
 
           <div class="form-row">
