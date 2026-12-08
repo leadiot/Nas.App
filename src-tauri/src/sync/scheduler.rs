@@ -39,6 +39,8 @@ const WATCH_RETRY_MAX_SECS: u64 = 300;
 const STATUS_EMIT_TICKS: u64 = 5;
 /// 手动扫描等待目录锁的最长时间（秒）。
 const SCAN_WAIT_SECS: u64 = 10;
+/// 手动同步整轮无进展时等待退避重试的时长（秒），之后仍无进展就收尾。
+const RUN_RETRY_WAIT_SECS: u64 = 6;
 /// 令牌刷新冷却间隔（毫秒），成功和失败都计时，避免反复冲击刷新接口。
 const RENEW_COOLDOWN_MILLIS: i64 = 60_000;
 /// 一天的毫秒数。
@@ -374,7 +376,7 @@ impl SyncEngine {
         Ok(())
     }
 
-    /// 立即执行一次全量扫描。
+    /// 立即执行一次全量扫描：只把变化写入队列，不处理上传/下载。
     pub async fn scan_now(&self, folder_id: i64) -> AppResult<()> {
         let info = self.fresh_info().await?;
         let mut folder = db::get_sync_folder(&self.inner.db, folder_id)
@@ -396,7 +398,7 @@ impl SyncEngine {
         let root_nas =
             remote::resolve_root(&self.inner.db, &self.inner.http, &info, &mut folder).await?;
         let root = db::ensure_root_res(&self.inner.db, folder.id, &folder.name, root_nas).await?;
-        // 相册的手动扫描同样走媒体流水线：校准 MediaStore、导出原图再上传。
+        // 相册的扫描、导出与上传是一体的：两个手动入口都走同一媒体流水线。
         if media::is_media_folder(&folder) {
             self.tick_media(&folder, &root, &info, db::now()).await?;
             let _ = self.inner.app.emit("sync://status", self.status().await);
@@ -416,32 +418,131 @@ impl SyncEngine {
             )
             .await?;
         }
-        upload::process(
-            &self.inner.db,
-            &self.inner.http,
-            &info,
-            &folder,
-            &root,
-            &self.inner.transfer,
-            BATCH,
-        )
-        .await?;
-        download::process(
-            &self.inner.db,
-            &self.inner.http,
-            &info,
-            &folder,
-            &root,
-            &self.inner.transfer,
-            BATCH,
-        )
-        .await?;
 
         logger::info("扫描", format!("手动扫描完成：{}", folder.name));
-        // 本地快照由调度循环自己维护，手动扫描后要求它重新全量校准。
-        if let Some(controller) = self.inner.controllers.lock().await.get(&folder_id) {
-            controller.force_full.store(true, Ordering::Relaxed);
+        // 本地快照由调度循环自己维护，手动扫描后要求它重新全量校准；
+        // 人工频次没有增量扫描，快照不参与判定，也不该顺带触发队列处理。
+        if folder.feq != feq::MANUAL {
+            if let Some(controller) = self.inner.controllers.lock().await.get(&folder_id) {
+                controller.force_full.store(true, Ordering::Relaxed);
+            }
         }
+        let _ = self.inner.app.emit("sync://status", self.status().await);
+
+        Ok(())
+    }
+
+    /// 立即处理指定目录的待同步队列（只排水，不扫描）。
+    ///
+    /// 只处理触发时已存在的日志（按 id 截止）；队列排空、目录被停止或重试退避
+    /// 迟迟无进展时结束，剩余任务留给下次触发。
+    pub async fn run_now(&self, folder_id: i64) -> AppResult<()> {
+        let info = self.fresh_info().await?;
+        let mut folder = db::get_sync_folder(&self.inner.db, folder_id)
+            .await?
+            .ok_or_else(|| AppError::Api("目录配置不存在".to_string()))?;
+
+        // 与调度循环、手动扫描共用目录锁，同一目录始终只有一条流水线。
+        let gate = self.gate(folder_id).await;
+        let Ok(_guard) =
+            tokio::time::timeout(Duration::from_secs(SCAN_WAIT_SECS), gate.lock_owned()).await
+        else {
+            return Err(AppError::Api("该目录正在同步中，请稍后再试".to_string()));
+        };
+
+        logger::info(
+            "同步",
+            format!("开始手动同步：{}（{}）", folder.name, folder.local_path),
+        );
+        let root_nas =
+            remote::resolve_root(&self.inner.db, &self.inner.http, &info, &mut folder).await?;
+        let root = db::ensure_root_res(&self.inner.db, folder.id, &folder.name, root_nas).await?;
+        // 相册目录的上传队列由媒体流水线驱动，同步同样走一遍扫描-导出-上传。
+        if media::is_media_folder(&folder) {
+            self.tick_media(&folder, &root, &info, db::now()).await?;
+            let _ = self.inner.app.emit("sync://status", self.status().await);
+            return Ok(());
+        }
+
+        let Some(cutoff) = db::max_log_id(&self.inner.db, folder.id).await? else {
+            logger::info("同步", format!("同步队列为空：{}", folder.name));
+            let _ = self.inner.app.emit("sync://status", self.status().await);
+            return Ok(());
+        };
+        let total = db::unfinished_logs(&self.inner.db, folder.id, cutoff).await?;
+        let mut downloaded = false;
+        let mut waited = false;
+        loop {
+            // 处理期间用户停止目录时尽快收尾，剩余任务保持原状态。
+            let stopped = db::get_sync_folder(&self.inner.db, folder_id)
+                .await?
+                .map(|item| item.watch == watch::STOPPED || item.row_status != row_status::ENABLED)
+                .unwrap_or(true);
+            if stopped {
+                break;
+            }
+
+            let before = db::unfinished_logs(&self.inner.db, folder.id, cutoff).await?;
+            if before == 0 {
+                break;
+            }
+            upload::process(
+                &self.inner.db,
+                &self.inner.http,
+                &info,
+                &folder,
+                &root,
+                &self.inner.transfer,
+                BATCH,
+                Some(cutoff),
+            )
+            .await?;
+            let written = download::process(
+                &self.inner.db,
+                &self.inner.http,
+                &info,
+                &folder,
+                &root,
+                &self.inner.transfer,
+                BATCH,
+                Some(cutoff),
+            )
+            .await?;
+            downloaded |= !written.is_empty();
+
+            let after = db::unfinished_logs(&self.inner.db, folder.id, cutoff).await?;
+            if after == 0 {
+                break;
+            }
+            if after == before {
+                // 一批下去毫无进展：多半都在失败退避中，给一次秒级退避机会后收尾。
+                if waited {
+                    break;
+                }
+                waited = true;
+                tokio::time::sleep(Duration::from_secs(RUN_RETRY_WAIT_SECS)).await;
+            } else {
+                waited = false;
+            }
+        }
+
+        // 下载写盘无法回写调度循环的内存快照，用强制校准兜底；
+        // 人工频次没有事件侦听与增量扫描，不存在回传问题。
+        if downloaded && folder.feq != feq::MANUAL {
+            if let Some(controller) = self.inner.controllers.lock().await.get(&folder_id) {
+                controller.force_full.store(true, Ordering::Relaxed);
+            }
+        }
+        let leftover = db::unfinished_logs(&self.inner.db, folder.id, cutoff).await?;
+        logger::info(
+            "同步",
+            format!(
+                "手动同步完成：{}，处理 {} 条，遗留 {} 条待重试",
+                folder.name,
+                total.saturating_sub(leftover),
+                leftover
+            ),
+        );
         let _ = self.inner.app.emit("sync://status", self.status().await);
 
         Ok(())
@@ -740,6 +841,7 @@ impl SyncEngine {
             &root,
             &self.inner.transfer,
             BATCH,
+            None,
         )
         .await?;
         let written = download::process(
@@ -750,6 +852,7 @@ impl SyncEngine {
             &root,
             &self.inner.transfer,
             BATCH,
+            None,
         )
         .await?;
         // 下载写盘被事件抑制，回写快照后下面几轮增量扫描才不会把它们当成新增再上传。
@@ -784,6 +887,7 @@ impl SyncEngine {
             root,
             &self.inner.transfer,
             BATCH,
+            None,
         )
         .await?;
         media::cleanup_cache(&cache, folder.id);

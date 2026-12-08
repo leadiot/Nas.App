@@ -32,7 +32,7 @@ fn remote_src(folder: &nas_cfg_folder::Model, src: Option<&str>) -> String {
     }
 }
 
-/// 处理一批上传日志。
+/// 处理一批上传日志；cutoff 有值时只处理该 id 之前的日志（手动同步的队列上限）。
 pub async fn process(
     conn: &DatabaseConnection,
     http: &reqwest::Client,
@@ -41,8 +41,14 @@ pub async fn process(
     root_res: &nas_res_file::Model,
     transfer: &Transfer,
     limit: u64,
+    cutoff: Option<i64>,
 ) -> AppResult<()> {
-    let logs = db::pending_logs(conn, folder.id, direction::UPLOAD, limit).await?;
+    let logs = match cutoff {
+        Some(cutoff) => {
+            db::pending_logs_upto(conn, folder.id, direction::UPLOAD, limit, cutoff).await?
+        }
+        None => db::pending_logs(conn, folder.id, direction::UPLOAD, limit).await?,
+    };
     if !logs.is_empty() {
         logger::info(TAG, format!("待处理 {} 个上传任务", logs.len()));
     }

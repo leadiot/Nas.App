@@ -298,6 +298,11 @@ export function syncScan(folderId) {
   return invoke("sync_scan", { folderId });
 }
 
+/** 立即处理待同步队列（只同步已有队列，不扫描；成功返回时排水或遇退避结束）。 */
+export function syncRun(folderId) {
+  return invoke("sync_run", { folderId });
+}
+
 /** 相册备份授权范围：granted 为可备份，partial 表示只授权了部分照片。 */
 export function mediaAccessStatus() {
   return invoke("media_access_status");

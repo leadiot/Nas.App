@@ -275,6 +275,7 @@ pub fn run() {
             commands::sync_start,
             commands::sync_stop,
             commands::sync_scan,
+            commands::sync_run,
             commands::note_list,
             commands::note_get,
             commands::note_save,

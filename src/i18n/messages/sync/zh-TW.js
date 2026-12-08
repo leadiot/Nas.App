@@ -141,6 +141,7 @@ export default {
   "sync.tasks.start": "啟動",
   "sync.tasks.stop": "停止",
   "sync.tasks.scan": "立即掃描",
+  "sync.tasks.run": "立即同步",
   "sync.tasks.state.running": "執行中",
   "sync.tasks.state.pending": "待啟動",
   "sync.tasks.state.paused": "已暫停",
@@ -148,6 +149,7 @@ export default {
   "sync.tasks.notice.started": "同步任務已啟動",
   "sync.tasks.notice.stopped": "同步任務已停止",
   "sync.tasks.notice.scan": "已提交立即掃描",
+  "sync.tasks.notice.run": "佇列同步完成",
   "sync.taskNotice": "{name}：{message}",
 
   "sync.logs.description": "檢視同步過程中的事件與錯誤記錄。",

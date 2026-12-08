@@ -11,6 +11,8 @@ import PageShell from "@/components/PageShell.vue";
 import SyncFolderEditor from "@/views/common/SyncFolderEditor.vue";
 import {
   syncFolderList,
+  syncFolderRestore,
+  syncRun,
   syncScan,
   syncStart,
   syncStop,
@@ -49,6 +51,7 @@ const ACTIONS = {
   start: { run: syncStart, messageKey: "sync.tasks.notice.started" },
   stop: { run: syncStop, messageKey: "sync.tasks.notice.stopped" },
   scan: { run: syncScan, messageKey: "sync.tasks.notice.scan" },
+  sync: { run: syncRun, messageKey: "sync.tasks.notice.run" },
 };
 
 const editorStatus = computed(() => (editorItem.value ? statusOf(editorItem.value.id) : null));
@@ -67,7 +70,7 @@ const FOLDER_COLUMNS = [
     value: (row) => formatTime(task(row).lastTime) },
   { key: "error", label: "sync.tasks.error", width: 0, minWidth: 120, class: "cell-error",
     value: (row) => task(row).error || "—" },
-  { key: "actions", label: "common.actions", width: 220, class: "col-actions" },
+  { key: "actions", label: "common.actions", width: 260, class: "col-actions" },
 ];
 
 const { columns, visibleColumns, load: loadColumns, toggle: toggleColumn, move: moveColumn,
@@ -103,6 +106,25 @@ function openCreate() {
   notice.value = "";
   editorItem.value = null;
   editorOpen.value = true;
+}
+
+// 从服务端拉取本设备已登记的目录配置，补建本地缺失项（已存在的由后端跳过）
+async function restoreFolders() {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = "";
+  notice.value = "";
+  try {
+    const result = await syncFolderRestore();
+    notice.value = result?.restored > 0
+      ? t("sync.folders.restored", { count: result.restored })
+      : t("sync.folders.restoreNone");
+    await refresh();
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    busy.value = false;
+  }
 }
 
 function openEdit(row) {
@@ -209,6 +231,9 @@ onDeactivated(stopStatusTimer);
         <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">
           {{ $t("sync.folders.create") }}
         </button>
+        <button type="button" class="btn" :disabled="busy" @click="restoreFolders">
+          {{ $t("sync.folders.restoreFromServer") }}
+        </button>
       </div>
     </div>
 
@@ -257,6 +282,7 @@ onDeactivated(stopStatusTimer);
         <div class="row-actions">
           <button type="button" class="btn" :disabled="busy || isRunning(row)" @click="openEdit(row)">{{ $t("common.edit") }}</button>
           <button type="button" class="btn" :disabled="busy || task(row).watch === WATCH.STOPPED" @click="run(row, 'scan')">{{ $t("sync.tasks.scan") }}</button>
+          <button type="button" class="btn" :disabled="busy || task(row).watch === WATCH.STOPPED" @click="run(row, 'sync')">{{ $t("sync.tasks.run") }}</button>
         </div>
       </template>
     </DataTable>

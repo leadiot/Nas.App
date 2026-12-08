@@ -689,6 +689,13 @@ pub async fn sync_folder_restore(
             },
         )
         .await?;
+        // 恢复的目录不自动启动：置为已停止，待用户确认同步方向后手动启动。
+        crate::db::set_folder_watch(
+            &state.db,
+            config.id,
+            crate::sync::model::watch::STOPPED,
+        )
+        .await?;
         restored += 1;
     }
 
@@ -982,13 +989,22 @@ pub async fn sync_stop(
     engine.stop(parse_id(&folder_id)?).await
 }
 
-/// 立即对指定目录执行一次全量扫描。
+/// 立即对指定目录执行一次扫描（只把变化写入队列，不处理上传/下载）。
 #[tauri::command]
 pub async fn sync_scan(
     engine: tauri::State<'_, crate::sync::SyncEngine>,
     folder_id: String,
 ) -> AppResult<()> {
     engine.scan_now(parse_id(&folder_id)?).await
+}
+
+/// 立即处理指定目录的待同步队列（只同步，不扫描）。
+#[tauri::command]
+pub async fn sync_run(
+    engine: tauri::State<'_, crate::sync::SyncEngine>,
+    folder_id: String,
+) -> AppResult<()> {
+    engine.run_now(parse_id(&folder_id)?).await
 }
 
 #[cfg(test)]

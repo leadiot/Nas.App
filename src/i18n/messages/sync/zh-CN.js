@@ -141,6 +141,7 @@ export default {
   "sync.tasks.start": "启动",
   "sync.tasks.stop": "停止",
   "sync.tasks.scan": "立即扫描",
+  "sync.tasks.run": "立即同步",
   "sync.tasks.state.running": "运行中",
   "sync.tasks.state.pending": "待启动",
   "sync.tasks.state.paused": "已暂停",
@@ -148,6 +149,7 @@ export default {
   "sync.tasks.notice.started": "同步任务已启动",
   "sync.tasks.notice.stopped": "同步任务已停止",
   "sync.tasks.notice.scan": "已提交立即扫描",
+  "sync.tasks.notice.run": "队列同步完成",
   "sync.taskNotice": "{name}：{message}",
 
   "sync.logs.description": "查看同步过程中的事件与错误记录。",

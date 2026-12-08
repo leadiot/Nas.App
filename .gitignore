@@ -6,6 +6,8 @@ dist-ssr
 src-tauri/target
 src-tauri/gen/schemas
 src-tauri/data
+src-tauri/data_dev
+src-tauri/data_pub
 
 # 发布时下载的产物，只在 CI 里用
 release/artifacts

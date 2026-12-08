@@ -785,6 +785,52 @@ pub async fn pending_logs(
         .await
 }
 
+/// 与 pending_logs 相同，但只取 id 不大于 cutoff 的日志：手动同步只排空触发前的队列。
+pub async fn pending_logs_upto(
+    conn: &DatabaseConnection,
+    folder_id: i64,
+    dir: i32,
+    limit: u64,
+    cutoff: i64,
+) -> Result<Vec<nas_log_file::Model>, DbErr> {
+    nas_log_file::Entity::find()
+        .filter(nas_log_file::Column::FolderId.eq(folder_id))
+        .filter(nas_log_file::Column::Dir.eq(dir))
+        .filter(nas_log_file::Column::Id.lte(cutoff))
+        .filter(claimable(now_millis()))
+        .order_by_asc(nas_log_file::Column::Id)
+        .limit(limit.clamp(1, 200))
+        .all(conn)
+        .await
+}
+
+/// 目录当前最新的日志 id（id 为单调递增的时间戳），手动同步用作队列上限。
+pub async fn max_log_id(
+    conn: &DatabaseConnection,
+    folder_id: i64,
+) -> Result<Option<i64>, DbErr> {
+    let row = nas_log_file::Entity::find()
+        .filter(nas_log_file::Column::FolderId.eq(folder_id))
+        .order_by_desc(nas_log_file::Column::Id)
+        .one(conn)
+        .await?;
+    Ok(row.map(|item| item.id))
+}
+
+/// 截止 cutoff 内尚未终态的日志数量（含退避等待中的），用于手动同步判断是否排空。
+pub async fn unfinished_logs(
+    conn: &DatabaseConnection,
+    folder_id: i64,
+    cutoff: i64,
+) -> Result<u64, DbErr> {
+    nas_log_file::Entity::find()
+        .filter(nas_log_file::Column::FolderId.eq(folder_id))
+        .filter(nas_log_file::Column::Id.lte(cutoff))
+        .filter(nas_log_file::Column::Handle.ne(handle::DONE))
+        .count(conn)
+        .await
+}
+
 /// 重试次数用尽的失败日志重新排队，令牌或网络恢复后由调度继续处理。
 pub async fn revive_failed_logs(conn: &DatabaseConnection, folder_id: i64) -> Result<u64, DbErr> {
     let updated = nas_log_file::Entity::update_many()
