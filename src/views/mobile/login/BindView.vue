@@ -4,7 +4,7 @@
  * + 帮助链接 + 版本号底注。扫码走 WebView getUserMedia + 后置相机实时取帧。
  -->
 <script setup>
-import { onBeforeUnmount, reactive, ref } from "vue";
+import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import { browserOpen, getAppInfo } from "@/api";
@@ -22,6 +22,13 @@ const submitting = ref(false);
 const agree = ref(false);
 const version = ref("");
 const doc = ref(null);
+
+// 从主流程回到绑定页时（如离线宽限期已过需联网验证）提示原因；正常未绑定/凭证失效不提示。
+onMounted(() => {
+  if (session.error) {
+    showToast(session.error);
+  }
+});
 
 /** 相机直扫：用 MediaStream + requestAnimationFrame 逐帧 jsQR */
 const scan = reactive({

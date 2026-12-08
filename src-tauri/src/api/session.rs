@@ -182,6 +182,7 @@ pub async fn refresh(http: &reqwest::Client, info: &TerminalInfo) -> AppResult<T
     next.access_token = result.access_token;
     next.refresh_token = result.refresh_token;
     next.apply_expires(result.expires);
+    next.mark_verified();
 
     Ok(next)
 }

@@ -107,6 +107,8 @@ export default {
 
   "layout.logout": "登出",
   "layout.offline": "未連線 Tauri 執行環境",
+  "layout.offlineMode": "離線模式",
+  "layout.offlineModeHint": "目前未通過連線驗證，顯示本機快取資料，恢復連線後自動重新驗證。",
   "layout.initializing": "初始化中...",
   "layout.selectFeature": "請從左側選擇一個功能",
   "layout.closeTab": "關閉",

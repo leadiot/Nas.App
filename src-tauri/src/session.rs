@@ -12,6 +12,10 @@ use std::sync::{LazyLock, Mutex};
 
 pub const INFO_FILE: &str = "info.json";
 
+/// 离线宽限期：刷新因断网/服务不可达失败时，距上次联网验证在该时长内仍允许进入主界面。
+/// 超过宽限期仍未验证成功，则要求联网重新验证（回绑定页），避免失效凭证被无限期放行。
+pub const OFFLINE_GRACE_SECS: i64 = 7 * 24 * 3600;
+
 /// 授权文件写入串行化，避免并发刷新时互相覆盖临时文件。
 static SAVE_LOCK: Mutex<()> = Mutex::new(());
 
@@ -65,6 +69,8 @@ pub struct TerminalInfo {
     pub expires_time: i64,
     /// 最终过期时间
     pub expired_time: i64,
+    /// 最近一次联网验证（绑定/刷新成功）的 Unix 秒。0 表示尚未验证过（旧文件升级而来）。
+    pub last_verified: i64,
 }
 
 /// 返回给前端的终端信息视图。
@@ -87,6 +93,10 @@ pub struct TerminalStatusView {
     pub expires_time: i64,
     pub expired_time: i64,
     pub bound: bool,
+    /// 是否持有 refresh_token：启动判定的真正依据（access_token 过期不等于要重新绑定）。
+    pub can_refresh: bool,
+    /// 刷新失败时是否仍允许离线进入主界面（宽限期内）。
+    pub offline_ok: bool,
 }
 
 impl From<&TerminalInfo> for TerminalStatusView {
@@ -104,6 +114,8 @@ impl From<&TerminalInfo> for TerminalStatusView {
             expires_time: info.expires_time,
             expired_time: info.expired_time,
             bound: info.is_bound(),
+            can_refresh: info.has_refresh_token(),
+            offline_ok: info.offline_allowed(),
         }
     }
 }
@@ -171,6 +183,7 @@ impl TerminalInfo {
             ..Default::default()
         };
         info.apply_expires(result.expires);
+        info.mark_verified();
         info
     }
 
@@ -192,6 +205,23 @@ impl TerminalInfo {
 
     pub fn is_bound(&self) -> bool {
         !self.access_token.is_empty() && !self.is_expired()
+    }
+
+    /// 是否持有 refresh_token。access_token 过期后仍可靠它续期，不应据此要求重新绑定。
+    pub fn has_refresh_token(&self) -> bool {
+        !self.refresh_token.is_empty()
+    }
+
+    /// 记录一次成功的联网验证（绑定/刷新）。
+    pub fn mark_verified(&mut self) {
+        self.last_verified = chrono::Utc::now().timestamp();
+    }
+
+    /// 离线是否仍在宽限期内：持有 refresh_token 且距上次验证未超期。
+    /// 旧文件 `last_verified = 0` 视为从未验证，需先联网一次，避免失效凭证被无限期放行。
+    pub fn offline_allowed(&self) -> bool {
+        self.has_refresh_token()
+            && chrono::Utc::now().timestamp() - self.last_verified <= OFFLINE_GRACE_SECS
     }
 
     /// 登出后保留主机信息，清空令牌与有效期。
@@ -305,6 +335,30 @@ mod tests {
         );
 
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn offline_grace_window() {
+        let mut info = TerminalInfo {
+            refresh_token: "refresh".to_string(),
+            ..Default::default()
+        };
+        // 旧文件升级而来：从未验证，不允许离线放行，需先联网一次。
+        assert!(info.has_refresh_token());
+        assert!(!info.offline_allowed());
+
+        // 刚验证过：宽限期内允许离线进入。
+        info.mark_verified();
+        assert!(info.offline_allowed());
+
+        // 超出宽限期：不再放行。
+        info.last_verified = chrono::Utc::now().timestamp() - (OFFLINE_GRACE_SECS + 10);
+        assert!(!info.offline_allowed());
+
+        // 没有 refresh_token：一律不放行。
+        let no_refresh = TerminalInfo::default();
+        assert!(!no_refresh.has_refresh_token());
+        assert!(!no_refresh.offline_allowed());
     }
 
     #[test]

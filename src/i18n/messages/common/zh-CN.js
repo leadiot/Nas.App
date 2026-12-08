@@ -107,6 +107,8 @@ export default {
 
   "layout.logout": "退出登录",
   "layout.offline": "未连接 Tauri 运行时",
+  "layout.offlineMode": "离线模式",
+  "layout.offlineModeHint": "当前未通过联网验证，展示本地缓存数据，恢复联网后自动重新验证。",
   "layout.initializing": "初始化中...",
   "layout.selectFeature": "请从左侧选择一个功能",
   "layout.closeTab": "关闭",

@@ -107,6 +107,8 @@ export default {
 
   "layout.logout": "Sign out",
   "layout.offline": "Tauri runtime not connected",
+  "layout.offlineMode": "Offline",
+  "layout.offlineModeHint": "You're offline. Showing local cached data; it will re-verify automatically once you're back online.",
   "layout.initializing": "Initializing...",
   "layout.selectFeature": "Select a feature from the left",
   "layout.closeTab": "Close",

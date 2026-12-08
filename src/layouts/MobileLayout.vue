@@ -15,6 +15,7 @@ import { t } from "@/i18n";
 import { FLUSH_PAGE_KEYS, VIEWER_KEYS } from "@/pageKeys";
 import { consumeBack, useBackHandler } from "@/composables/useBackHandler";
 import { quitApp } from "@/privacy";
+import { session } from "@/session";
 
 // 二级页（如从“详情”进入的同步日志、首页进入的文本库与其查看器）
 // 显示页面自己的标题并隐藏分段栏；返回栈非空即视为二级页，避免查看器返回后
@@ -89,6 +90,11 @@ onBeforeUnmount(() => {
       <h1 class="title">{{ titleText }}</h1>
       <div id="mobile-appbar-actions" class="appbar-actions"></div>
     </header>
+
+    <!-- 会话离线横幅：未通过联网验证时提示展示的是本地缓存；沉浸式查看器不遮挡 -->
+    <div v-if="!immersive && session.offline" class="offline-banner">
+      <span class="offline-dot" />{{ $t("layout.offlineModeHint") }}
+    </div>
 
     <nav v-if="!isChildPage && !immersive && currentSection.items.length > 1" class="segments">
       <button v-for="item in currentSection.items" :key="item.key" type="button" class="segment"
@@ -193,6 +199,28 @@ onBeforeUnmount(() => {
   gap: 4px;
   margin-left: auto;
   padding-left: 8px;
+}
+
+/* 会话离线横幅：通栏琥珀色提示，圆点 + 一句说明 */
+.offline-banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--notice-border);
+  background: var(--notice-bg);
+  color: var(--notice-text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.offline-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .segments {

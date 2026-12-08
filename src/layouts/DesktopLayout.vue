@@ -195,6 +195,9 @@ async function handleLogout() {
       </span>
       -->
       <span class="status-spacer" />
+      <span v-if="session.offline" class="status-item offline-badge" :title="$t('layout.offlineModeHint')">
+        <span class="offline-dot" />{{ $t("layout.offlineMode") }}
+      </span>
       <span class="status-item status-clock">{{ clockText }}</span>
     </footer>
     <ToastHost />
@@ -479,6 +482,7 @@ async function handleLogout() {
   align-items: center;
   height: 26px;
   flex: none;
+  gap: 10px;
   padding: 0 12px;
   border-top: 1px solid var(--border);
   background: var(--panel-alt);
@@ -499,6 +503,23 @@ async function handleLogout() {
 /* 信息区可收缩，长消息用省略号截断，完整内容见 title */
 .status-message {
   min-width: 0;
+}
+
+/* 会话离线徽章：状态栏内联，琥珀色圆点 + 短文案，完整说明见 title */
+.offline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 10px;
+  flex: none;
+  color: var(--notice-text);
+}
+
+.offline-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 /* 等宽数字避免每秒刷新时宽度抖动 */
