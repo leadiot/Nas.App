@@ -26,7 +26,7 @@ import { useTableExport } from "@/composables/useTableExport";
 import { usePageToast } from "@/composables/useToast";
 import { MANUAL, PAGE, REMOTE_NODE, WATCH } from "@/enums";
 import { errorText, formatTime } from "@/utils/format";
-import { syncModeText } from "@/utils/sync";
+import { syncFrequencyText, syncModeText, syncPolicyText } from "@/utils/sync";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { openFolderFiles } from "@/views/common/folderFiles";
@@ -63,6 +63,8 @@ const FOLDER_COLUMNS = [
   { key: "remotePath", label: "sync.folders.remoteDir", width: 220, class: "cell-path",
     value: (row) => `${nodeLabel(row.remoteNode)} ${row.remotePath}` },
   { key: "sync", label: "sync.col.direction", width: 100, class: "col-type", value: (row) => syncModeText(row.sync) },
+  { key: "inc", label: "sync.col.policy", width: 90, class: "col-type", value: (row) => syncPolicyText(row) },
+  { key: "feq", label: "sync.col.frequency", width: 110, class: "col-type", value: (row) => syncFrequencyText(row) },
   { key: "status", label: "sync.col.status", width: 190, class: "col-status", value: (row) => statusText(row) },
   { key: "pending", label: "sync.col.pending", width: 110, class: "col-count",
     value: (row) => pendingText(row) },
@@ -267,6 +269,8 @@ onDeactivated(stopStatusTimer);
         <span :title="row.remotePath">{{ row.remotePath }}</span>
       </template>
       <template #cell-sync="{ row }">{{ syncModeText(row.sync) }}</template>
+      <template #cell-inc="{ row }">{{ syncPolicyText(row) }}</template>
+      <template #cell-feq="{ row }">{{ syncFrequencyText(row) }}</template>
       <template #cell-pending="{ row }">
         <button type="button" class="pending-link" :title="$t('menu.logs')" @click="openFolderLogs(row)">{{ pendingText(row) }}</button>
       </template>

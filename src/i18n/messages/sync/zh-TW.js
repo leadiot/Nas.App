@@ -40,6 +40,8 @@ export default {
   "sync.tab.exclude": "排除規則",
 
   "sync.col.direction": "同步方向",
+  "sync.col.policy": "同步策略",
+  "sync.col.frequency": "同步頻次",
   "sync.col.status": "同步狀態",
   "sync.col.pending": "待同步",
 

@@ -40,6 +40,8 @@ export default {
   "sync.tab.exclude": "Exclude rules",
 
   "sync.col.direction": "Sync direction",
+  "sync.col.policy": "Sync policy",
+  "sync.col.frequency": "Sync frequency",
   "sync.col.status": "Sync status",
   "sync.col.pending": "Pending",
 
