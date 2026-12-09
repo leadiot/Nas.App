@@ -182,9 +182,11 @@ jobs:
             echo "keyAlias=$ANDROID_KEY_ALIAS"
           } > src-tauri/gen/android/keystore.properties
 
-      - name: 打包（按 ABI 拆分的 APK + 通用 AAB）
+      - name: 打包（分 ABI APK + universal APK + universal AAB）
         run: |
-          # split-per-abi 会同时拆 APK 和 AAB；这里只用它出 APK，AAB 另做一次保留 universal 供商店按设备 ABI 分发
+          # 先出 universal APK 作为兜底，再出 4 个按 ABI 拆分的小 APK
+          # split-per-abi 会同时拆 AAB，所以 AAB 另做一次保留 universal 供商店按设备 ABI 分发
+          npm run tauri -- android build --ci --apk
           npm run tauri -- android build --ci --apk --split-per-abi
           npm run tauri -- android build --ci --aab
 
