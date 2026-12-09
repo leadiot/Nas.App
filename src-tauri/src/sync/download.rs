@@ -13,7 +13,7 @@ use crate::sync::paths;
 use crate::sync::remote;
 use crate::sync::transfer::{self, Transfer};
 use crate::sync::watcher;
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DbErr};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -463,10 +463,10 @@ pub async fn clean_local_files(
     };
     let mut removed = 0u64;
     let mut failed = 0u64;
-    for model in models {
+    for model in &models {
         if !should_clean_local_file(
             folder.id,
-            &model,
+            model,
             snapshot.get(&model.path),
             keep_days,
             now_ms,
@@ -475,6 +475,14 @@ pub async fn clean_local_files(
         }
         let target = paths::to_native(root, &model.path);
         let _guard = watcher::suppress(&target);
+        // 先摘台账，再删文件：留下「文件没了、行还在」的记录，切到会传播删除的模式
+        // 后会被全量扫描判成用户删除并上传；反过来只会被当成新文件重传一次，
+        // 服务端按路径幂等更新（同 id），不会产生重复资源。
+        if let Err(error) = db::delete_res(conn, model.id).await {
+            failed += 1;
+            logger::warn(TAG, format!("摘除已清理文件台账失败：{}：{error}", model.path));
+            continue;
+        }
         match tokio::fs::remove_file(&target).await {
             Ok(()) => {
                 removed += 1;
@@ -483,12 +491,41 @@ pub async fn clean_local_files(
             Err(error) => {
                 failed += 1;
                 logger::warn(TAG, format!("清理本地原始文件失败：{}：{error}", target.display()));
+                // 文件被占用时补回台账，保住「已清理候选」状态供下轮重试，
+                // 否则它会退化成普通本地文件被整份重传。
+                if let Err(rollback) = restore_res(conn, model).await {
+                    logger::error(TAG, format!("回滚台账失败：{}：{rollback}", model.path));
+                }
             }
         }
     }
     logger::info(TAG, format!("本地原始文件清理完成：删除 {removed} 个，失败 {failed} 个"));
     mark_clean(now_ms);
     failed == 0
+}
+
+/// 删文件失败时把台账补回去，保留「已清理候选」状态供下轮重试。
+/// 行 id 会重新生成：文档行没有子节点引用，nas_id / ver / 路径等业务字段保持不变即可。
+async fn restore_res(conn: &DatabaseConnection, model: &nas_res_file::Model) -> Result<(), DbErr> {
+    db::insert_res_file(
+        conn,
+        db::NewResFile {
+            folder_id: model.folder_id,
+            dir_id: model.dir_id,
+            file_type: model.file_type,
+            kind: model.kind,
+            name: model.name.clone(),
+            path: model.path.clone(),
+            hash: model.hash.clone(),
+            size: model.size,
+            modify_time: model.modify_time,
+            scan: scan::NORMAL,
+            nas_id: model.nas_id,
+            ver: model.ver,
+        },
+    )
+    .await
+    .map(|_| ())
 }
 
 /// 从副本名解析键：取第一个 `.` 前的第一段、再取 `-` 前的纯数字。
@@ -1184,6 +1221,7 @@ async fn ensure_parent(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::model::{feq, sync_mode, watch};
 
     #[test]
     fn downloads_when_local_older() {
@@ -1545,6 +1583,194 @@ mod tests {
         assert_eq!(parse_copy_key("123-1.txt"), Some(123));
         assert_eq!(std::fs::read(&first_num).unwrap(), b"first");
 
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// 清理用例的目录配置：仅上传 + 增量 + 自动清理，保留 7 天。
+    fn clean_folder(base: &Path) -> nas_cfg_folder::Model {
+        nas_cfg_folder::Model {
+            id: 7,
+            terminal_id: 1,
+            name: "清理测试".to_string(),
+            local_path: base.to_string_lossy().to_string(),
+            remote_node: 7,
+            remote_path: "/Public".to_string(),
+            sync: sync_mode::UPLOAD,
+            inc: boolean::YES,
+            css: css::SMART,
+            dss: dss::SKIP,
+            feq: feq::REALTIME,
+            feq_qty: 0,
+            feq_uom: 0,
+            last_time: 0,
+            next_time: 0,
+            auto_clean: boolean::YES,
+            keep_days: 7,
+            include_all: boolean::YES,
+            include_cats: None,
+            include_exts: None,
+            include_docs: None,
+            include_dirs: None,
+            exclude_cats: None,
+            exclude_exts: None,
+            exclude_docs: None,
+            exclude_dirs: None,
+            min_size: 0,
+            max_size: 0,
+            watch: watch::IDLE,
+            res_id: 0,
+            log_id: 0,
+            error_code: 0,
+            error_message: None,
+            row_status: row_status::ENABLED,
+            update_time: 0,
+            create_time: 0,
+        }
+    }
+
+    /// 造一个「已上传、磁盘版本与台账一致、超过保留期」的本地文件，返回磁盘实际的修改时间（毫秒）。
+    fn aged_uploaded_file(base: &Path, path: &str, size: i64, age_days: i64) -> i64 {
+        let target = paths::to_native(base, path);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).unwrap();
+        }
+        std::fs::write(&target, vec![0u8; size as usize]).unwrap();
+        let wanted = std::time::UNIX_EPOCH
+            + std::time::Duration::from_millis((db::now_millis() - age_days * DAY_MILLIS) as u64);
+        let file = std::fs::OpenOptions::new().write(true).open(&target).unwrap();
+        file.set_modified(wanted).unwrap();
+        drop(file);
+        std::fs::metadata(&target)
+            .unwrap()
+            .modified()
+            .unwrap()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64
+    }
+
+    #[tokio::test]
+    async fn clean_local_files_drops_ledger_row() {
+        let base = test_dir("clean-ledger-test");
+        // 测试库放在 .nas 下：扫描会跳过该目录，避免把库文件当成同步内容。
+        let conn = db::init(&base.join(".nas").join("test.db"))
+            .await
+            .expect("初始化测试库");
+        let folder = clean_folder(&base);
+        let modify_time = aged_uploaded_file(&base, "nas:/report.txt", 128, 8);
+        let saved = db::insert_res_file(
+            &conn,
+            db::NewResFile {
+                folder_id: folder.id,
+                dir_id: 1,
+                file_type: file_type::DOC,
+                kind: kind::NONE,
+                name: "report.txt".to_string(),
+                path: "nas:/report.txt".to_string(),
+                hash: None,
+                size: 128,
+                modify_time,
+                scan: scan::NORMAL,
+                nas_id: 9001,
+                ver: DEFAULT_VER,
+            },
+        )
+        .await
+        .expect("写入台账");
+
+        assert!(clean_local_files(&base, &conn, &folder, 7, db::now_millis()).await);
+
+        assert!(!paths::to_native(&base, "nas:/report.txt").exists(), "本地文件应被清理");
+        assert!(
+            db::list_uploaded_normal_docs(&conn, folder.id).await.unwrap().is_empty(),
+            "清理后不得留下指向已删文件的台账行"
+        );
+        assert!(db::find_res_child(&conn, folder.id, saved.dir_id, file_type::DOC, "report.txt")
+            .await
+            .unwrap()
+            .is_none());
+
+        conn.close().await.ok();
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn mode_switch_after_clean_downloads_instead_of_deleting() {
+        let base = test_dir("clean-switch-test");
+        let conn = db::init(&base.join(".nas").join("test.db"))
+            .await
+            .expect("初始化测试库");
+        let mut folder = clean_folder(&base);
+        let root = db::insert_res_file(
+            &conn,
+            db::NewResFile {
+                folder_id: folder.id,
+                dir_id: NORMAL_ID,
+                file_type: file_type::DIR,
+                kind: kind::NONE,
+                name: "root".to_string(),
+                path: paths::VIRTUAL_TAG.to_string(),
+                hash: None,
+                size: 0,
+                modify_time: 0,
+                scan: scan::NORMAL,
+                nas_id: 5000,
+                ver: DEFAULT_VER,
+            },
+        )
+        .await
+        .expect("写入根目录台账");
+        let modify_time = aged_uploaded_file(&base, "nas:/report.txt", 128, 8);
+        db::insert_res_file(
+            &conn,
+            db::NewResFile {
+                folder_id: folder.id,
+                dir_id: root.id,
+                file_type: file_type::DOC,
+                kind: kind::NONE,
+                name: "report.txt".to_string(),
+                path: "nas:/report.txt".to_string(),
+                hash: None,
+                size: 128,
+                modify_time,
+                scan: scan::NORMAL,
+                nas_id: 9001,
+                ver: DEFAULT_VER,
+            },
+        )
+        .await
+        .expect("写入文件台账");
+
+        assert!(clean_local_files(&base, &conn, &folder, 7, db::now_millis()).await);
+
+        // 切成双向同步（inc 强制为否）：清理过的文件不得变成删除候选。
+        folder.sync = sync_mode::BOTH;
+        folder.inc = boolean::NO;
+        let filter = Filter::from_folder(&folder);
+        local::full_scan(&conn, &folder, &root, &filter)
+            .await
+            .expect("全量扫描");
+
+        let deleted = db::list_res_by_scan(&conn, folder.id, scan::DELETE)
+            .await
+            .unwrap();
+        assert!(deleted.is_empty(), "清理过的文件不得被判为本地删除");
+        let uploads = db::pending_logs(&conn, folder.id, direction::UPLOAD, 50)
+            .await
+            .unwrap();
+        assert!(
+            !uploads.iter().any(|log| log.opt == opt::DELETE),
+            "不得把清理当成用户删除上传到远端"
+        );
+        assert!(
+            db::find_res_child(&conn, folder.id, root.id, file_type::DOC, "report.txt")
+                .await
+                .unwrap()
+                .is_none(),
+            "台账已摘除，远端扫描会按新增插回并触发下载"
+        );
+
+        conn.close().await.ok();
         let _ = std::fs::remove_dir_all(&base);
     }
 }

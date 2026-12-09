@@ -94,6 +94,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   - 逻辑删除改 `s_delete` / `is_delete`（`is_delete = p_delete || s_delete`，目录子记录 `p_delete`），`row_status` 仅表示记录是否有效、保持 `ENABLED`；常规查询统一补 `IsDelete.eq(0)`。顺序固定为「查 / 补建台账 → 先标记 → 再 move」，move 失败必须回滚标记；PHYSICAL 删除仍物理删行，不留无副本台账。
   - 移入副本不改文件修改时间；`clean_trash` 以 `nas_res_file.update_time`（删除发生时刻，毫秒）为依据，用 `deleted_res_times(conn, folder_ids)` 一次载入 `(folder_id, nas_id) -> time` Map 避免逐条查库；台账必须按目录下推过滤，多个同步目录共用同一本地根时一起传 folder id。查不到台账或名字不可解析的副本直接删除；**副本删除失败时本轮不 purge**，返回 false 让下轮重试。同批 `purge_deleted_res(conn, folder_ids, cutoff)` 只清指定目录的过期行；`clean_backup` 不查 DB、不依赖文件系统 mtime，顶层 `{nas_id}` 容器绝不参与时间解析。两份清理都要保留系统时钟跳变保护。
   - 清理触发：`scheduler` 用独立的 `clean_day` 记账，放在全量扫描**之前**（扫描失败当天仍重试）；删除同步目录配置时由 `sync_folder_delete` 调 `purge_folder_nas` 清掉该 root 的 `.nas`，否则该目录再无触发点。
+  - 本地原始文件过期清理（`download::clean_local_files`，仅在仅上传 + 增量且开启 auto_clean 时触发）成功后连同该文件的台账行一起摘除，不留下指向已删文件的「幽灵行」——否则切到双向同步后会被全量扫描判成用户删除并上传。删除顺序固定为「先摘台账 → 再删文件 → 失败回滚台账」：失败窗口必须朝「行没了、文件还在」的方向倒，后者只会让文件被当成新文件重传一次，服务端按路径幂等更新（同 id）不会产生重复资源；删文件失败时补回台账，保留已清理候选状态供下轮重试，不要留下「文件没了、行还在」的不一致态。后续切到可下载模式后，远端扫描会因 `find_res_child` 缺失走插入分支，自动把文件下载回来。
   - 服务端返回的远端路径包含空间目录前缀（如 `/Public/...`、`/Devices/...`、`/Secret/...`），转虚拟路径必须用 `paths::remote_to_virtual(path, folder.remote_path)` 去掉同步目录前缀，不要直接 `normalize_virtual`。
   - 远端路径与本地路径之间只通过 `sync::paths` 的 `to_virtual` / `to_native` / `to_remote` 转换。
   - 目录选择器的展示路径必须沿用用户选中的原始写法：`checked_path` 的 `canonicalize` 结果只用于访问校验，Windows 上会带 `\\?\` 前缀并还原磁盘大小写；`local_fs::list_with_display` 负责把规范路径映射到展示路径。配置读写与 `sync::paths::native_root` 不做旧 `\\?\` 路径兼容。
