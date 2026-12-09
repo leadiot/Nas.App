@@ -429,13 +429,25 @@ pub async fn full_scan(
         }
     }
 
-    let (snapshot, _) = {
+    let (snapshot, failed) = {
         let root = root.clone();
         let filter = filter.clone();
         tokio::task::spawn_blocking(move || build_snapshot(&root, &filter, None))
             .await
             .map_err(|e| AppError::Api(e.to_string()))?
     };
+    // 台账遍历与快照构建是两次独立遍历，它们之间的文件变化不会被本轮入队，
+    // 而下一轮增量只比对快照。返回前用最终快照对账，补上这段窗口内的新增与删除。
+    reconcile_snapshot(
+        conn,
+        folder,
+        &root,
+        root_res,
+        &snapshot,
+        &failed,
+        too_many_deletes,
+    )
+    .await?;
     logger::info(
         "扫描",
         format!("本地全量扫描完成：{}，共 {dir_count} 个目录", folder.name),
@@ -493,6 +505,59 @@ async fn enqueue_scanned(
         )
         .await?;
         db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+    }
+
+    Ok(())
+}
+
+/// 全量扫描末尾的台账对账：补齐「台账遍历」与「最终快照构建」之间的变化。
+///
+/// 两次遍历看到的文件状态可能不同：两遍之间新建的文件没有台账记录，删除的文件
+/// 台账仍是 NORMAL。若不在本轮落实，下一轮增量只比对快照，会认为没有差异而漏同步。
+/// 删除沿用全量扫描的保护策略：`inc` 策略、删除熔断与读取失败目录均不生成删除日志。
+async fn reconcile_snapshot(
+    conn: &DatabaseConnection,
+    folder: &nas_cfg_folder::Model,
+    root: &Path,
+    root_res: &nas_res_file::Model,
+    snapshot: &Snapshot,
+    failed: &[String],
+    too_many_deletes: bool,
+) -> AppResult<()> {
+    let mut path_map = snapshot_models(conn, folder).await?;
+
+    // 快照里有、台账里没有：两遍之间新建，补建台账并生成上传日志。
+    let mut fresh: Vec<(String, SnapEntry)> = snapshot
+        .iter()
+        .filter(|(path, _)| !path_map.contains_key(path.as_str()))
+        .map(|(path, entry)| (path.clone(), *entry))
+        .collect();
+
+    // 读取失败的目录不参与删除判定，保持台账以便下轮恢复。
+    let failed_set: HashSet<String> = failed.iter().cloned().collect();
+    let failed_top = collapse_dirs(&failed_set);
+    let missing: Vec<String> = path_map
+        .keys()
+        .filter(|path| !snapshot.contains_key(path.as_str()))
+        .filter(|path| !failed_top.iter().any(|dir| covers(dir, path)))
+        .cloned()
+        .collect();
+
+    // 与全量扫描保持一致：增量策略不同步删除；本轮已熔断或候选再次过半时不开删除。
+    let skip_delete = too_many_deletes
+        || excessive_deletes(missing.len() as u64, path_map.len() as u64)
+        || !allows_upload(folder.sync)
+        || folder.inc == boolean::YES;
+    if !skip_delete {
+        for path in missing {
+            apply_deleted(conn, folder, &mut path_map, &path).await?;
+        }
+    }
+
+    // 先建目录再建文件，保证 apply_created 能找到 parent_id。
+    fresh.sort_by_key(|(path, entry)| (entry.is_dir as u8 == 0, path.matches('/').count()));
+    for (path, entry) in fresh {
+        apply_created(conn, folder, root, &mut path_map, root_res, &path, entry).await?;
     }
 
     Ok(())
@@ -1183,6 +1248,262 @@ mod tests {
         assert!(!excessive_deletes(2, 100));
         // 无记录时不触发
         assert!(!excessive_deletes(0, 0));
+    }
+
+    use crate::sync::model::{css, dss, feq, row_status, sync_mode, watch};
+
+    async fn test_env(tag: &str) -> (DatabaseConnection, PathBuf) {
+        let base = std::env::temp_dir().join(format!(
+            "nas-local-reconcile-{tag}-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("create test root");
+        let conn = db::init(&base.join(".nas").join("test.db"))
+            .await
+            .expect("init test database");
+        (conn, base)
+    }
+
+    fn test_folder(base: &Path, inc: i32) -> nas_cfg_folder::Model {
+        nas_cfg_folder::Model {
+            id: 7,
+            terminal_id: 1,
+            name: "对账测试".to_string(),
+            local_path: base.to_string_lossy().to_string(),
+            remote_node: 7,
+            remote_path: "/Public".to_string(),
+            sync: sync_mode::UPLOAD,
+            inc,
+            css: css::SMART,
+            dss: dss::SKIP,
+            feq: feq::REALTIME,
+            feq_qty: 0,
+            feq_uom: 0,
+            last_time: 0,
+            next_time: 0,
+            auto_clean: boolean::NO,
+            keep_days: 0,
+            include_all: boolean::YES,
+            include_cats: None,
+            include_exts: None,
+            include_docs: None,
+            include_dirs: None,
+            exclude_cats: None,
+            exclude_exts: None,
+            exclude_docs: None,
+            exclude_dirs: None,
+            min_size: 0,
+            max_size: 0,
+            watch: watch::IDLE,
+            res_id: 0,
+            log_id: 0,
+            error_code: 0,
+            error_message: None,
+            row_status: row_status::ENABLED,
+            update_time: 0,
+            create_time: 0,
+        }
+    }
+
+    async fn test_root(conn: &DatabaseConnection, folder: &nas_cfg_folder::Model) -> nas_res_file::Model {
+        db::insert_res_file(
+            conn,
+            db::NewResFile {
+                folder_id: folder.id,
+                dir_id: NORMAL_ID,
+                file_type: file_type::DIR,
+                kind: kind::NONE,
+                name: "root".to_string(),
+                path: paths::VIRTUAL_TAG.to_string(),
+                hash: None,
+                size: 0,
+                modify_time: 0,
+                scan: scan::NORMAL,
+                nas_id: 5000,
+                ver: DEFAULT_VER,
+            },
+        )
+        .await
+        .expect("insert root ledger")
+    }
+
+    async fn upload_logs(
+        conn: &DatabaseConnection,
+        folder_id: i64,
+    ) -> Vec<db::nas_log_file::Model> {
+        db::pending_logs(conn, folder_id, direction::UPLOAD, 200)
+            .await
+            .expect("list pending uploads")
+    }
+
+    #[tokio::test]
+    async fn reconcile_adds_file_created_between_ledger_and_snapshot() {
+        let (conn, base) = test_env("create").await;
+        let folder = test_folder(&base, boolean::NO);
+        let root_res = test_root(&conn, &folder).await;
+        let root = paths::native_root(&folder.local_path);
+
+        // 台账遍历已过该目录，但快照构建时新文件已落盘。
+        std::fs::write(root.join("new.txt"), b"created").expect("write new file");
+        let filter = Filter::from_folder(&folder);
+        let (snapshot, failed) = build_snapshot(&root, &filter, None);
+
+        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &failed, false)
+            .await
+            .expect("reconcile");
+
+        let rows = db::list_res_all(&conn, folder.id).await.expect("list ledger");
+        let row = rows
+            .iter()
+            .find(|item| item.path == "nas:/new.txt")
+            .expect("new file must enter ledger");
+        assert_eq!(row.size, 7);
+        assert_eq!(row.file_type, file_type::DOC);
+        assert!(
+            upload_logs(&conn, folder.id)
+                .await
+                .iter()
+                .any(|log| log.res_id == row.id && log.opt == opt::CREATE),
+            "new file must be queued for upload"
+        );
+
+        conn.close().await.ok();
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn reconcile_queues_delete_when_file_vanishes_after_ledger_pass() {
+        let (conn, base) = test_env("delete").await;
+        let folder = test_folder(&base, boolean::NO);
+        let root_res = test_root(&conn, &folder).await;
+        let root = paths::native_root(&folder.local_path);
+
+        // 台账遍历时文件还在，快照构建时已被人为删除。
+        let gone = db::insert_res_file(
+            &conn,
+            db::NewResFile {
+                folder_id: folder.id,
+                dir_id: root_res.id,
+                file_type: file_type::DOC,
+                kind: kind::NONE,
+                name: "gone.txt".to_string(),
+                path: "nas:/gone.txt".to_string(),
+                hash: None,
+                size: 3,
+                modify_time: 1000,
+                scan: scan::NORMAL,
+                nas_id: 9001,
+                ver: DEFAULT_VER,
+            },
+        )
+        .await
+        .expect("insert deleted file ledger");
+
+        let filter = Filter::from_folder(&folder);
+        let (snapshot, failed) = build_snapshot(&root, &filter, None);
+        assert!(!snapshot.contains_key("nas:/gone.txt"));
+
+        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &failed, false)
+            .await
+            .expect("reconcile");
+
+        assert!(
+            upload_logs(&conn, folder.id)
+                .await
+                .iter()
+                .any(|log| log.res_id == gone.id && log.opt == opt::DELETE),
+            "vanished file must be queued for delete"
+        );
+        // 台账保留到上传阶段处理，不在扫描阶段物理删除。
+        assert!(
+            db::list_res_all(&conn, folder.id)
+                .await
+                .expect("list ledger")
+                .iter()
+                .any(|item| item.id == gone.id)
+        );
+
+        conn.close().await.ok();
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn reconcile_respects_delete_policies_and_failed_dirs() {
+        let (conn, base) = test_env("policies").await;
+        let mut folder = test_folder(&base, boolean::YES);
+        let root_res = test_root(&conn, &folder).await;
+        let root = paths::native_root(&folder.local_path);
+
+        let gone = db::insert_res_file(
+            &conn,
+            db::NewResFile {
+                folder_id: folder.id,
+                dir_id: root_res.id,
+                file_type: file_type::DOC,
+                kind: kind::NONE,
+                name: "gone.txt".to_string(),
+                path: "nas:/gone.txt".to_string(),
+                hash: None,
+                size: 3,
+                modify_time: 1000,
+                scan: scan::NORMAL,
+                nas_id: 9002,
+                ver: DEFAULT_VER,
+            },
+        )
+        .await
+        .expect("insert deleted file ledger");
+        let unreadable = db::insert_res_file(
+            &conn,
+            db::NewResFile {
+                folder_id: folder.id,
+                dir_id: root_res.id,
+                file_type: file_type::DIR,
+                kind: kind::NONE,
+                name: "broken".to_string(),
+                path: "nas:/broken".to_string(),
+                hash: None,
+                size: 0,
+                modify_time: 0,
+                scan: scan::NORMAL,
+                nas_id: 9003,
+                ver: DEFAULT_VER,
+            },
+        )
+        .await
+        .expect("insert unreadable dir ledger");
+
+        let filter = Filter::from_folder(&folder);
+        let (snapshot, _) = build_snapshot(&root, &filter, None);
+        let failed = vec!["nas:/broken".to_string()];
+
+        // 增量策略：不生成删除日志。
+        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &failed, false)
+            .await
+            .expect("reconcile incremental policy");
+        assert!(upload_logs(&conn, folder.id).await.is_empty());
+
+        // 全量扫描已熔断：即使切换为完整同步也不再补删除。
+        folder.inc = boolean::NO;
+        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &failed, true)
+            .await
+            .expect("reconcile fuse");
+        assert!(upload_logs(&conn, folder.id).await.is_empty());
+
+        // 正常情况只删 gone.txt，读取失败的目录保留台账。
+        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &failed, false)
+            .await
+            .expect("reconcile normal");
+        let logs = upload_logs(&conn, folder.id).await;
+        assert_eq!(logs.len(), 1);
+        assert_eq!(logs[0].res_id, gone.id);
+        assert_eq!(logs[0].opt, opt::DELETE);
+        assert_ne!(logs[0].res_id, unreadable.id);
+
+        conn.close().await.ok();
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
 
