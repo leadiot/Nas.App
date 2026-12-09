@@ -11,6 +11,7 @@ mod platform;
 mod plugins;
 mod secret;
 mod session;
+mod sql_log;
 mod startup;
 mod state;
 mod sync;
@@ -152,6 +153,8 @@ pub fn run() {
             // 数据库不存在时由 db::init 直接创建表结构，结构升级失败会整体回滚。
             let config_dir = data_dir.clone();
             let db_path = data_dir.join("nas.db");
+            // SQL 语句日志默认关闭，NAS_LOG_SQL=1 时才接管 sqlx 的语句事件。
+            sql_log::init();
             let db = tauri::async_runtime::block_on(db::init(&db_path)).unwrap_or_else(|error| {
                 // 迁移失败已在数据库日志里写明回滚与备份位置，这里只保证不带着半迁移的库继续跑。
                 panic!(

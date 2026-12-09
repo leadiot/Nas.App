@@ -1,6 +1,7 @@
 use crate::sync::model::{handle, legacy_handle};
 use sea_orm::{
-    ConnectionTrait, Database, DatabaseConnection, DbErr, Schema, Statement, TransactionTrait,
+    ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbErr, Schema, Statement,
+    TransactionTrait,
 };
 use std::path::{Path, PathBuf};
 
@@ -22,7 +23,25 @@ pub async fn init(db_path: &Path) -> Result<DatabaseConnection, DbErr> {
 
     // sqlx 的连接串只认 mode/cache/immutable/vfs，其余 pragma 需要显式下发。
     let url = format!("sqlite://{}?mode=rwc", db_path.to_string_lossy());
-    let conn = Database::connect(&url).await?;
+    let mut options = ConnectOptions::new(url);
+    // SQL 语句日志默认关闭：未开 NAS_LOG_SQL 时语句级别为 Off，连事件都不产生；
+    // 开启后输出 DEBUG 级别语句，超过阈值的慢查询另以 WARN 标记，便于单独筛出。
+    let sql_log = crate::logger::sql_enabled();
+    options
+        .sqlx_logging_level(if sql_log {
+            log::LevelFilter::Debug
+        } else {
+            log::LevelFilter::Off
+        })
+        .sqlx_slow_statements_logging_settings(
+            if sql_log {
+                log::LevelFilter::Warn
+            } else {
+                log::LevelFilter::Off
+            },
+            std::time::Duration::from_millis(500),
+        );
+    let conn = Database::connect(options).await?;
     enable_wal(&conn).await?;
     setup_schema(&conn, db_path).await?;
 

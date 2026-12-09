@@ -2590,6 +2590,7 @@ dependencies = [
  "bytes",
  "chrono",
  "hex",
+ "log",
  "mac_address",
  "md5",
  "notify",
@@ -2606,6 +2607,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-updater",
  "tokio",
+ "tracing",
  "windows",
 ]
 

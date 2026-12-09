@@ -135,6 +135,24 @@ pub(crate) fn raw_auth_enabled() -> bool {
     })
 }
 
+/// SQL 语句日志开关：`NAS_LOG_SQL=1` 开启后由 sql_log 接管 sqlx 的语句事件。
+///
+/// 独立于 `NAS_LOG_LEVEL`：全量语句量很大，与常规级别过滤混用会把业务日志淹没，
+/// 因此单独开关、默认关闭。进程启动时读取一次并缓存，运行时修改环境变量不生效。
+pub fn sql_enabled() -> bool {
+    static SQL: OnceLock<bool> = OnceLock::new();
+    *SQL.get_or_init(|| {
+        std::env::var("NAS_LOG_SQL")
+            .map(|v| {
+                matches!(
+                    v.to_ascii_lowercase().as_str(),
+                    "1" | "true" | "yes" | "on"
+                )
+            })
+            .unwrap_or(false)
+    })
+}
+
 /// 兜底脱敏：即使调用方把完整 URL 或响应原文写进日志，也不落盘令牌。
 pub(crate) fn redact(message: &str) -> String {
     const KEYS: [&str; 7] = [

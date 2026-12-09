@@ -22,6 +22,9 @@ tauri = { version = "2", features = ["protocol-asset"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sea-orm = { version = "1.1", features = ["sqlx-sqlite", "runtime-tokio-rustls", "macros"] }
+# sqlx 通过 tracing 输出 SQL 语句事件，由 sql_log 订阅后写入统一文件日志；log 用于连接选项的级别过滤。
+tracing = "0.1"
+log = "0.4"
 tokio = { version = "1", features = ["full"] }
 chrono = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "multipart", "stream"] }
