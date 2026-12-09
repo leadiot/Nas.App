@@ -12,6 +12,7 @@ pub struct AppConfig {
     pub sync: SyncConfig,
     pub ui: UiConfig,
     pub backup: BackupConfig,
+    pub trash: TrashConfig,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -30,6 +31,16 @@ pub struct BackupConfig {
     /// 是否自动清理过期备份文件。
     pub auto_clean: bool,
     /// 备份保留天数，超过该天数的备份文件被删除。
+    pub retain_days: u32,
+}
+
+/// 回收站（逻辑删除副本）自动清理：与覆盖备份独立配置保留天数与开关。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TrashConfig {
+    /// 是否自动清理过期的回收副本。
+    pub auto_clean: bool,
+    /// 回收副本保留天数，从删除发生时刻起算，超过即被删除。
     pub retain_days: u32,
 }
 
@@ -55,6 +66,7 @@ impl Default for AppConfig {
             sync: SyncConfig::default(),
             ui: UiConfig::default(),
             backup: BackupConfig::default(),
+            trash: TrashConfig::default(),
         }
     }
 }
@@ -70,6 +82,15 @@ impl Default for SyncConfig {
 }
 
 impl Default for BackupConfig {
+    fn default() -> Self {
+        Self {
+            auto_clean: true,
+            retain_days: 30,
+        }
+    }
+}
+
+impl Default for TrashConfig {
     fn default() -> Self {
         Self {
             auto_clean: true,

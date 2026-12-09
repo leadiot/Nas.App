@@ -72,6 +72,10 @@ struct Inner {
     backup_auto_clean: AtomicBool,
     /// 备份保留天数。
     backup_retain_days: AtomicU32,
+    /// 是否自动清理过期回收副本。
+    trash_auto_clean: AtomicBool,
+    /// 回收副本保留天数。
+    trash_retain_days: AtomicU32,
 }
 
 struct Controller {
@@ -98,8 +102,10 @@ impl Controller {
 struct FolderState {
     initialized: bool,
     day: i64,
-    /// 上次成功清理副本的日期，与扫描分开记账，扫描失败不影响清理重试。
-    clean_day: i64,
+    /// 上次成功清理回收副本的日期，与扫描分开记账，扫描失败不影响清理重试。
+    trash_clean_day: i64,
+    /// 上次执行备份清理的日期，与回收副本清理独立记账。
+    backup_clean_day: i64,
     /// 上次成功清理本目录原始文件的日期，与共用根目录的副本清理分开记账。
     local_clean_day: i64,
     snapshot: Snapshot,
@@ -128,6 +134,7 @@ impl SyncEngine {
         chunk_size: u64,
         concurrency: usize,
         backup: crate::config::BackupConfig,
+        trash: crate::config::TrashConfig,
         environment: crate::startup::AppEnvironment,
     ) -> Self {
         logger::init(&data_dir, environment.default_log_level());
@@ -150,6 +157,8 @@ impl SyncEngine {
                 next_renew: AtomicI64::new(0),
                 backup_auto_clean: AtomicBool::new(backup.auto_clean),
                 backup_retain_days: AtomicU32::new(backup.retain_days.max(1)),
+                trash_auto_clean: AtomicBool::new(trash.auto_clean),
+                trash_retain_days: AtomicU32::new(trash.retain_days.max(1)),
             }),
         }
     }
@@ -168,6 +177,14 @@ impl SyncEngine {
         self.inner.backup_auto_clean.store(auto_clean, Ordering::Relaxed);
         self.inner
             .backup_retain_days
+            .store(retain_days.max(1), Ordering::Relaxed);
+    }
+
+    /// 设置页改动回收站清理参数后立即生效，不必重启引擎。
+    pub fn apply_trash_config(&self, auto_clean: bool, retain_days: u32) {
+        self.inner.trash_auto_clean.store(auto_clean, Ordering::Relaxed);
+        self.inner
+            .trash_retain_days
             .store(retain_days.max(1), Ordering::Relaxed);
     }
 
@@ -847,29 +864,38 @@ impl SyncEngine {
 
         let full = forced || !state.initialized || state.day != day;
         if full {
-            // 副本清理独立于全量扫描：放在任何可能失败的扫描之前，并用 clean_day 单独记账。
-            // 扫描失败时当天仍会重试清理，不会因 day 已推进而等一整天。
-            if state.clean_day != day {
-                let clean_root = paths::native_root(&folder.local_path);
-                // 同一本地根可能被多个同步目录共用，副本目录也共用；一起参与台账判定与过期清理。
-                let folder_ids = match db::list_sync_folders(&self.inner.db, folder.terminal_id).await {
-                    Ok(items) => items
-                        .into_iter()
-                        .filter(|item| paths::native_root(&item.local_path) == clean_root)
-                        .map(|item| item.id)
-                        .collect::<Vec<_>>(),
-                    Err(error) => {
-                        logger::warn("扫描", format!("读取同步目录列表失败，仅清理当前目录：{error}"));
-                        vec![folder.id]
+            let clean_root = paths::native_root(&folder.local_path);
+            // 回收副本清理与备份清理各自独立：独立开关、独立保留天数、独立记账，
+            // 互不阻塞——回收副本读取台账失败不再连带跳过备份清理。
+            // 两者都放在全量扫描之前，扫描失败当天仍重试，不会因扫描失败等一整天。
+            if state.trash_clean_day != day {
+                if self.inner.trash_auto_clean.load(Ordering::Relaxed) {
+                    // 同一本地根可能被多个同步目录共用，副本目录也共用；一起参与台账判定与过期清理。
+                    let folder_ids = match db::list_sync_folders(&self.inner.db, folder.terminal_id).await {
+                        Ok(items) => items
+                            .into_iter()
+                            .filter(|item| paths::native_root(&item.local_path) == clean_root)
+                            .map(|item| item.id)
+                            .collect::<Vec<_>>(),
+                        Err(error) => {
+                            logger::warn("扫描", format!("读取同步目录列表失败，仅清理当前目录：{error}"));
+                            vec![folder.id]
+                        }
+                    };
+                    let retain = self.inner.trash_retain_days.load(Ordering::Relaxed);
+                    if download::clean_trash(&clean_root, &self.inner.db, &folder_ids, retain).await {
+                        state.trash_clean_day = day;
                     }
-                };
-                if download::clean_trash(&clean_root, &self.inner.db, &folder_ids).await {
-                    if self.inner.backup_auto_clean.load(Ordering::Relaxed) {
-                        let retain = self.inner.backup_retain_days.load(Ordering::Relaxed);
-                        download::clean_backup(&clean_root, retain).await;
-                    }
-                    state.clean_day = day;
+                } else {
+                    state.trash_clean_day = day;
                 }
+            }
+            if state.backup_clean_day != day {
+                if self.inner.backup_auto_clean.load(Ordering::Relaxed) {
+                    let retain = self.inner.backup_retain_days.load(Ordering::Relaxed);
+                    download::clean_backup(&clean_root, retain).await;
+                }
+                state.backup_clean_day = day;
             }
             // 全量扫描前的变化会被本次扫描覆盖，扫描期间的新变化继续保留。
             if let Some(current) = &state.watcher {
@@ -886,7 +912,6 @@ impl SyncEngine {
                 && folder.keep_days > 0
                 && state.local_clean_day != day
             {
-                let clean_root = paths::native_root(&folder.local_path);
                 if download::clean_local_files(
                     &clean_root,
                     &self.inner.db,

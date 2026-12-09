@@ -95,6 +95,7 @@ pub fn config_set(
     let concurrency = config.sync.concurrency.max(1) as usize;
     engine.apply_transfer_config(chunk_size, concurrency);
     engine.apply_backup_config(config.backup.auto_clean, config.backup.retain_days);
+    engine.apply_trash_config(config.trash.auto_clean, config.trash.retain_days);
     engine.apply_network_config(config.sync.wifi_only);
     Ok(())
 }

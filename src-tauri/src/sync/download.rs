@@ -370,8 +370,6 @@ enum Decision {
     KeepLocal,
 }
 
-/// 逻辑删除副本保留天数：属于用户数据，与覆盖备份分开配置。
-const TRASH_RETAIN_DAYS: i64 = 30;
 const DAY_MILLIS: i64 = 86_400_000;
 
 /// 上次成功清理时的系统时间（毫秒），用于检测时钟大幅回拨。
@@ -569,8 +567,14 @@ async fn remove_copy(path: &Path) -> bool {
 
 /// 清理逻辑删除副本：以 `nas_res_file.update_time` 为依据，查不到台账直接删。
 /// 按目录隔离台账，避免多目录并行清理时互相 purge 掉保底记录。
+/// `retain_days` 为回收站保留天数，与覆盖备份各自独立配置。
 /// 返回是否完成；读取台账失败时返回 false，让调度器下轮重试，避免误删全部副本。
-pub async fn clean_trash(root: &Path, conn: &DatabaseConnection, folder_ids: &[i64]) -> bool {
+pub async fn clean_trash(
+    root: &Path,
+    conn: &DatabaseConnection,
+    folder_ids: &[i64],
+    retain_days: u32,
+) -> bool {
     let now = db::now_millis();
     if clock_skewed(now) {
         return true;
@@ -582,7 +586,7 @@ pub async fn clean_trash(root: &Path, conn: &DatabaseConnection, folder_ids: &[i
             return false;
         }
     };
-    let retain_ms = TRASH_RETAIN_DAYS * DAY_MILLIS;
+    let retain_ms = i64::from(retain_days) * DAY_MILLIS;
     let mut removed = 0u64;
     let mut orphan = 0u64;
     let mut invalid = 0u64;

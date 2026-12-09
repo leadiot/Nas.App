@@ -22,6 +22,7 @@ import {
 const form = reactive({
   sync: { concurrency: 4, chunk_size_mb: 4 },
   backup: { auto_clean: true, retain_days: 30 },
+  trash: { auto_clean: true, retain_days: 30 },
   ui: {
     theme: "system",
     palette: "china",
@@ -59,6 +60,7 @@ onMounted(async () => {
     const config = await getConfig();
     Object.assign(form.sync, config.sync);
     Object.assign(form.backup, config.backup);
+    Object.assign(form.trash, config.trash);
     Object.assign(form.ui, config.ui);
   } catch (e) {
     status.value = errorText(e);
@@ -198,6 +200,7 @@ async function save() {
     await saveConfig({
       sync: { ...form.sync },
       backup: { ...form.backup },
+      trash: { ...form.trash },
       ui: { ...form.ui, theme: themePreference.value, palette: palettePreference.value },
     });
     await loadPreferences();
@@ -347,6 +350,41 @@ async function save() {
                 max="365"
                 :disabled="!form.backup.auto_clean"
                 :aria-label="$t('settings.backupRetainDays')"
+              />
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.trashAutoClean") }}</span>
+              <span class="setting-desc">{{ $t("settings.trashAutoCleanHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <label class="switch">
+                <input
+                  v-model="form.trash.auto_clean"
+                  type="checkbox"
+                  :aria-label="$t('settings.trashAutoClean')"
+                />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.trashRetainDays") }}</span>
+              <span class="setting-desc">{{ $t("settings.trashRetainDaysHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <input
+                v-model.number="form.trash.retain_days"
+                class="input"
+                type="number"
+                min="1"
+                max="365"
+                :disabled="!form.trash.auto_clean"
+                :aria-label="$t('settings.trashRetainDays')"
               />
             </div>
           </div>

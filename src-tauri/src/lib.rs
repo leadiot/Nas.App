@@ -171,6 +171,7 @@ pub fn run() {
             let chunk_size = (app_config.sync.chunk_size_mb.max(1) as u64) * 1024 * 1024;
             let concurrency = app_config.sync.concurrency.max(1) as usize;
             let backup = app_config.backup;
+            let trash = app_config.trash;
 
             app.manage(AppState {
                 environment,
@@ -190,6 +191,7 @@ pub fn run() {
                 chunk_size,
                 concurrency,
                 backup.clone(),
+                trash,
                 environment,
             );
             engine.apply_network_config(app_config.sync.wifi_only);
