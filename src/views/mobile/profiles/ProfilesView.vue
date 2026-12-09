@@ -56,13 +56,9 @@ useBackHandler(doc, () => { doc.value = null; });
 
 usePageToast({ themeError, paletteError, syncError });
 const syncForm = reactive({
-  concurrency: 4,
-  chunk_size_mb: 4,
-  wifi_only: true,
-  backup_auto_clean: true,
-  backup_retain_days: 30,
-  trash_auto_clean: true,
-  trash_retain_days: 30,
+  sync: { concurrency: 4, chunk_size_mb: 4, wifi_only: true },
+  backup: { auto_clean: true, retain_days: 30 },
+  trash: { auto_clean: true, retain_days: 30 },
 });
 
 const displayName = computed(
@@ -196,13 +192,9 @@ async function openSync() {
 
   try {
     const config = await getConfig();
-    syncForm.concurrency = config?.sync?.concurrency ?? 4;
-    syncForm.chunk_size_mb = config?.sync?.chunk_size_mb ?? 4;
-    syncForm.wifi_only = config?.sync?.wifi_only ?? true;
-    syncForm.backup_auto_clean = config?.backup?.auto_clean ?? true;
-    syncForm.backup_retain_days = config?.backup?.retain_days ?? 30;
-    syncForm.trash_auto_clean = config?.trash?.auto_clean ?? true;
-    syncForm.trash_retain_days = config?.trash?.retain_days ?? 30;
+    Object.assign(syncForm.sync, config?.sync);
+    Object.assign(syncForm.backup, config?.backup);
+    Object.assign(syncForm.trash, config?.trash);
   } catch (error) {
     syncError.value = errorText(error);
   }
@@ -218,19 +210,9 @@ async function saveSync() {
 
   try {
     await updateConfig({
-      sync: {
-        concurrency: syncForm.concurrency,
-        chunk_size_mb: syncForm.chunk_size_mb,
-        wifi_only: syncForm.wifi_only,
-      },
-      backup: {
-        auto_clean: syncForm.backup_auto_clean,
-        retain_days: syncForm.backup_retain_days,
-      },
-      trash: {
-        auto_clean: syncForm.trash_auto_clean,
-        retain_days: syncForm.trash_retain_days,
-      },
+      sync: { ...syncForm.sync },
+      backup: { ...syncForm.backup },
+      trash: { ...syncForm.trash },
     });
     syncOpen.value = false;
   } catch (error) {
@@ -375,45 +357,45 @@ async function handleLogout() {
         <h3 class="dialog-title">{{ $t("sync.config.title") }}</h3>
         <label class="config-field">
           <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
-          <input v-model.number="syncForm.concurrency" class="dialog-input" type="number" min="1" />
+          <input v-model.number="syncForm.sync.concurrency" class="dialog-input" type="number" min="1" />
           <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
         </label>
         <label class="config-field">
           <span class="config-label">{{ $t("settings.chunkSize") }}</span>
-          <input v-model.number="syncForm.chunk_size_mb" class="dialog-input" type="number" min="1" />
+          <input v-model.number="syncForm.sync.chunk_size_mb" class="dialog-input" type="number" min="1" />
           <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
         </label>
         <label class="config-field">
           <span class="config-label config-check">
-            <input v-model="syncForm.wifi_only" type="checkbox" />
+            <input v-model="syncForm.sync.wifi_only" type="checkbox" />
             {{ $t("settings.wifiOnly") }}
           </span>
           <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
         </label>
         <label class="config-field">
           <span class="config-label config-check">
-            <input v-model="syncForm.backup_auto_clean" type="checkbox" />
+            <input v-model="syncForm.backup.auto_clean" type="checkbox" />
             {{ $t("settings.backupAutoClean") }}
           </span>
           <span class="config-hint">{{ $t("settings.backupAutoCleanHint") }}</span>
         </label>
         <label class="config-field">
           <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
-          <input v-model.number="syncForm.backup_retain_days" class="dialog-input" type="number" min="1" max="365"
-            :disabled="!syncForm.backup_auto_clean" />
+          <input v-model.number="syncForm.backup.retain_days" class="dialog-input" type="number" min="1" max="365"
+            :disabled="!syncForm.backup.auto_clean" />
           <span class="config-hint">{{ $t("settings.backupRetainDaysHint") }}</span>
         </label>
         <label class="config-field">
           <span class="config-label config-check">
-            <input v-model="syncForm.trash_auto_clean" type="checkbox" />
+            <input v-model="syncForm.trash.auto_clean" type="checkbox" />
             {{ $t("settings.trashAutoClean") }}
           </span>
           <span class="config-hint">{{ $t("settings.trashAutoCleanHint") }}</span>
         </label>
         <label class="config-field">
           <span class="config-label">{{ $t("settings.trashRetainDays") }}</span>
-          <input v-model.number="syncForm.trash_retain_days" class="dialog-input" type="number" min="1" max="365"
-            :disabled="!syncForm.trash_auto_clean" />
+          <input v-model.number="syncForm.trash.retain_days" class="dialog-input" type="number" min="1" max="365"
+            :disabled="!syncForm.trash.auto_clean" />
           <span class="config-hint">{{ $t("settings.trashRetainDaysHint") }}</span>
         </label>
         <div class="dialog-actions">
