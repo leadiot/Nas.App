@@ -6,8 +6,8 @@ use crate::session::TerminalInfo;
 use crate::sync::filter::Filter;
 use crate::sync::local::{self, Snapshot};
 use crate::sync::model::{
-    allows_download, allows_upload, direction, feq, feq_uom, manual, row_status, watch, FolderStatus,
-    DEFAULT_BATCH, MAX_FEQ_QTY,
+    allows_download, allows_upload, boolean, direction, feq, feq_uom, manual, row_status, sync_mode,
+    watch, FolderStatus, DEFAULT_BATCH, MAX_FEQ_QTY,
 };
 use crate::sync::remote;
 use crate::sync::transfer::Transfer;
@@ -100,6 +100,8 @@ struct FolderState {
     day: i64,
     /// 上次成功清理副本的日期，与扫描分开记账，扫描失败不影响清理重试。
     clean_day: i64,
+    /// 上次成功清理本目录原始文件的日期，与共用根目录的副本清理分开记账。
+    local_clean_day: i64,
     snapshot: Snapshot,
     ticks: u64,
     /// 实时目录的文件事件监听，失败时为空并回退为定时扫描。
@@ -867,6 +869,25 @@ impl SyncEngine {
                         download::clean_backup(&clean_root, retain).await;
                     }
                     state.clean_day = day;
+                }
+            }
+            if folder.sync == sync_mode::UPLOAD
+                && folder.inc == boolean::YES
+                && folder.auto_clean == boolean::YES
+                && folder.keep_days > 0
+                && state.local_clean_day != day
+            {
+                let clean_root = paths::native_root(&folder.local_path);
+                if download::clean_local_files(
+                    &clean_root,
+                    &self.inner.db,
+                    &folder,
+                    folder.keep_days,
+                    now,
+                )
+                .await
+                {
+                    state.local_clean_day = day;
                 }
             }
             // 全量扫描前的变化会被本次扫描覆盖，扫描期间的新变化继续保留。

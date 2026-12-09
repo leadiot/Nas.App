@@ -265,6 +265,22 @@ pub async fn list_res_all(
         .await
 }
 
+/// 查询已成功上传且当前无本地变更的文件台账，供定期清理本地原始文件使用。
+pub async fn list_uploaded_normal_docs(
+    conn: &DatabaseConnection,
+    folder_id: i64,
+) -> Result<Vec<nas_res_file::Model>, DbErr> {
+    nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::FileType.eq(file_type::DOC))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
+        .filter(nas_res_file::Column::NasId.gt(0))
+        .filter(nas_res_file::Column::Scan.eq(scan::NORMAL))
+        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
+        .all(conn)
+        .await
+}
+
 pub async fn list_res_by_scan(
     conn: &DatabaseConnection,
     folder_id: i64,

@@ -4,9 +4,10 @@ use crate::error::{AppError, AppResult};
 use crate::logger;
 use crate::session::TerminalInfo;
 use crate::sync::filter::Filter;
+use crate::sync::local::{self, SnapEntry};
 use crate::sync::model::{
-    boolean, css, direction, dss, file_type, handle, kind, normalize_time, opt,
-    scan, DEFAULT_VER, NORMAL_ID,
+    boolean, css, direction, dss, file_type, handle, kind, normalize_time, opt, row_status, scan,
+    DEFAULT_VER, NORMAL_ID,
 };
 use crate::sync::paths;
 use crate::sync::remote;
@@ -391,6 +392,105 @@ fn clock_skewed(now: i64) -> bool {
 
 fn mark_clean(now: i64) {
     LAST_CLEAN_MILLIS.store(now, Ordering::Relaxed);
+}
+
+/// 判断本地原始文件是否可清理：磁盘当前版本必须与已成功上传的台账完全一致。
+fn should_clean_local_file(
+    folder_id: i64,
+    model: &nas_res_file::Model,
+    entry: Option<&SnapEntry>,
+    keep_days: i32,
+    now_ms: i64,
+) -> bool {
+    if keep_days <= 0
+        || model.folder_id != folder_id
+        || model.file_type != file_type::DOC
+        || model.is_delete != 0
+        || model.row_status == row_status::DELETED
+        || model.nas_id <= 0
+        || model.scan != scan::NORMAL
+    {
+        return false;
+    }
+    let Some(entry) = entry else {
+        return false;
+    };
+    if entry.is_dir || entry.size != model.size || entry.modify_time != model.modify_time {
+        return false;
+    }
+
+    let retain_ms = i64::from(keep_days).saturating_mul(DAY_MILLIS);
+    entry.modify_time <= now_ms.saturating_sub(retain_ms)
+}
+
+/// 定期删除已成功上传且超过保留期的本地原始文件，只删文件，保留目录与远端副本。
+/// 返回本轮是否没有删除失败；失败时保留到下一轮重试，不影响其他文件继续清理。
+pub async fn clean_local_files(
+    root: &Path,
+    conn: &DatabaseConnection,
+    folder: &nas_cfg_folder::Model,
+    keep_days: i32,
+    now_ms: i64,
+) -> bool {
+    if clock_skewed(now_ms) {
+        return true;
+    }
+
+    let scan_root = root.to_path_buf();
+    let filter = Filter::from_folder(folder);
+    let (snapshot, unreadable) = match tokio::task::spawn_blocking(move || {
+        local::build_snapshot(&scan_root, &filter, None)
+    })
+    .await
+    {
+        Ok(result) => result,
+        Err(error) => {
+            logger::warn(TAG, format!("本地原始文件扫描失败，跳过本轮清理：{error}"));
+            return false;
+        }
+    };
+    if !unreadable.is_empty() {
+        logger::warn(
+            TAG,
+            format!("本地原始文件清理有 {} 个目录读取失败，仅处理可读取文件", unreadable.len()),
+        );
+    }
+
+    let models = match db::list_uploaded_normal_docs(conn, folder.id).await {
+        Ok(models) => models,
+        Err(error) => {
+            logger::warn(TAG, format!("读取已上传文件台账失败，跳过本轮本地清理：{error}"));
+            return false;
+        }
+    };
+    let mut removed = 0u64;
+    let mut failed = 0u64;
+    for model in models {
+        if !should_clean_local_file(
+            folder.id,
+            &model,
+            snapshot.get(&model.path),
+            keep_days,
+            now_ms,
+        ) {
+            continue;
+        }
+        let target = paths::to_native(root, &model.path);
+        let _guard = watcher::suppress(&target);
+        match tokio::fs::remove_file(&target).await {
+            Ok(()) => {
+                removed += 1;
+                logger::info(TAG, format!("清理本地原始文件：{}", model.path));
+            }
+            Err(error) => {
+                failed += 1;
+                logger::warn(TAG, format!("清理本地原始文件失败：{}：{error}", target.display()));
+            }
+        }
+    }
+    logger::info(TAG, format!("本地原始文件清理完成：删除 {removed} 个，失败 {failed} 个"));
+    mark_clean(now_ms);
+    failed == 0
 }
 
 /// 从副本名解析键：取第一个 `.` 前的第一段、再取 `-` 前的纯数字。
@@ -1192,6 +1292,94 @@ mod tests {
         ));
         std::fs::create_dir_all(&base).unwrap();
         base
+    }
+
+    const LOCAL_CLEAN_NOW: i64 = 20_000 * DAY_MILLIS;
+
+    fn local_clean_case() -> (nas_res_file::Model, SnapEntry) {
+        let modify_time = LOCAL_CLEAN_NOW - 8 * DAY_MILLIS;
+        (
+            nas_res_file::Model {
+                id: 1,
+                folder_id: 7,
+                dir_id: 1,
+                file_type: file_type::DOC,
+                kind: 0,
+                name: "report.txt".to_string(),
+                label: "report.txt".to_string(),
+                path: "nas:/report.txt".to_string(),
+                hash: None,
+                size: 128,
+                modify_time,
+                scan: scan::NORMAL,
+                handle: handle::DONE,
+                p_delete: 0,
+                s_delete: 0,
+                is_delete: 0,
+                is_conflict: 0,
+                nas_id: 9001,
+                ver: DEFAULT_VER,
+                row_status: row_status::ENABLED,
+                create_time: 0,
+                update_time: 0,
+            },
+            SnapEntry {
+                size: 128,
+                modify_time,
+                is_dir: false,
+            },
+        )
+    }
+
+    fn can_clean_local(model: &nas_res_file::Model, entry: &SnapEntry) -> bool {
+        should_clean_local_file(7, model, Some(entry), 7, LOCAL_CLEAN_NOW)
+    }
+
+    #[test]
+    fn local_clean_keeps_unexpired_file() {
+        let (mut model, mut entry) = local_clean_case();
+        model.modify_time = LOCAL_CLEAN_NOW - 6 * DAY_MILLIS;
+        entry.modify_time = model.modify_time;
+        assert!(!can_clean_local(&model, &entry));
+    }
+
+    #[test]
+    fn local_clean_accepts_expired_uploaded_unchanged_file() {
+        let (model, entry) = local_clean_case();
+        assert!(can_clean_local(&model, &entry));
+        assert!(!should_clean_local_file(7, &model, None, 7, LOCAL_CLEAN_NOW));
+    }
+
+    #[test]
+    fn local_clean_keeps_file_with_pending_changes() {
+        let (mut model, entry) = local_clean_case();
+        model.scan = scan::CHANGE;
+        assert!(!can_clean_local(&model, &entry));
+    }
+
+    #[test]
+    fn local_clean_keeps_file_without_remote_id() {
+        let (mut model, entry) = local_clean_case();
+        model.nas_id = 0;
+        assert!(!can_clean_local(&model, &entry));
+    }
+
+    #[test]
+    fn local_clean_keeps_file_when_disk_version_differs() {
+        let (model, mut entry) = local_clean_case();
+        entry.size += 1;
+        assert!(!can_clean_local(&model, &entry));
+
+        let (model, mut entry) = local_clean_case();
+        entry.modify_time += 1;
+        assert!(!can_clean_local(&model, &entry));
+    }
+
+    #[test]
+    fn local_clean_never_removes_directory() {
+        let (model, mut entry) = local_clean_case();
+        entry.is_dir = true;
+        assert!(!can_clean_local(&model, &entry));
     }
 
     #[test]
