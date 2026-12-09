@@ -233,9 +233,9 @@ jobs:
             echo "Release 产物："
             sed 's|^|- `|; s|$|`|' "$RUNNER_TEMP/files.txt"
             echo
-            echo "桌面端自动更新：把 \`*-setup.exe\`、\`*.AppImage.tar.gz\` 和 \`latest.json\` 放到站点的 \`updates/\` 目录。"
-            echo "Android：APK/AAB 供手动安装与上架，Tauri 更新器不支持移动端，不写入 latest.json。"
-            echo "Windows 免安装版：解压 \`*-portable.zip\` 直接运行（需系统已有 WebView2 运行时），不参与自动更新。"
+            # echo "桌面端自动更新：把 \`*-setup.exe\`、\`*.AppImage.tar.gz\` 和 \`latest.json\` 放到站点的 \`updates/\` 目录。"
+            # echo "Android：APK/AAB 供手动安装与上架，Tauri 更新器不支持移动端，不写入 latest.json。"
+            # echo "Windows 免安装版：解压 \`*-portable.zip\` 直接运行（需系统已有 WebView2 运行时），不参与自动更新。"
           } > "$RUNNER_TEMP/body.md"
           cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
 
