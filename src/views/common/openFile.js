@@ -9,6 +9,26 @@ import { openFilePreview, VIEWER_PAGE_KEYS } from "./filePreview";
 
 const TEXT_KINDS = new Set([30, 31, 32]);
 
+/**
+ * 把同步根与虚拟相对路径拼成本地路径。
+ *
+ * 台账里的路径是 `nas:/a/b`（固定正斜杠），Windows 的同步根可能是 `D:\Nas`，
+ * 直接拼会得到 `D:\Nas/a/b` 这种混合分隔符。这里按根路径的风格统一转换：
+ * 盘符根或已含反斜杠的根用反斜杠，其余（含 Android 共享存储）用正斜杠。
+ */
+export function joinLocalPath(root, relative) {
+  const base = String(root ?? "").replace(/[\\/]+$/, "");
+  const parts = String(relative ?? "")
+    .replace(/^nas:\//i, "")
+    .split(/[\\/]+/)
+    .filter(Boolean);
+  const separator = /^[A-Za-z]:$/.test(base) || base.includes("\\") ? "\\" : "/";
+  if (!base) {
+    return parts.join(separator);
+  }
+  return parts.length ? `${base}${separator}${parts.join(separator)}` : base;
+}
+
 /** 同步日志里的相对路径拼上同步目录的本地根路径，对齐原生的 getNativePath。 */
 export function resolveLocalPath(relative, folderId, folders = []) {
   const text = String(relative ?? "")
@@ -21,8 +41,7 @@ export function resolveLocalPath(relative, folderId, folders = []) {
     return text;
   }
   const folder = folders.find((item) => String(item.id) === String(folderId));
-  const root = String(folder?.localPath ?? "").replace(/[/\\]+$/, "");
-  return root ? `${root}/${text}` : text;
+  return joinLocalPath(folder?.localPath, text);
 }
 
 export function normalizeKind(kind, name) {

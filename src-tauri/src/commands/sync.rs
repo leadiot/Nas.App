@@ -6,9 +6,10 @@ use crate::sync::model::{
     sync_mode, MAX_FEQ_QTY,
 };
 use serde::{Deserialize, Serialize};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use std::path::Path;
 
-use super::{parse_id, parse_ids, require_terminal};
+use super::{parse_id, parse_i64, parse_ids, require_terminal};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -314,6 +315,83 @@ pub async fn sync_folder_list(
         .collect();
 
     Ok(SyncFolderPage { items, total })
+}
+
+/// 同步文件列表里的一行，编号统一按字符串返回。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncFile {
+    pub id: String,
+    pub dir_id: String,
+    pub name: String,
+    /// 本地虚拟路径（`nas:/` 开头），预览时由前端拼成真实本地路径。
+    pub path: String,
+    /// 10 目录 / 20 文件。
+    pub file_type: i32,
+    pub kind: i32,
+    pub size: i64,
+    pub modify_time: i64,
+}
+
+/// 同步文件列表：读取本地资源台账 `nas_res_file`，不遍历文件系统。
+/// 目录层级由 `dir_id` 表达（根为 1），软删除记录不参与展示。
+#[tauri::command]
+pub async fn sync_file_list(
+    state: tauri::State<'_, AppState>,
+    folder_id: String,
+    dir_id: Option<String>,
+    keyword: Option<String>,
+) -> AppResult<Vec<SyncFile>> {
+    let folder_id = parse_id(&folder_id)?;
+    // 目录编号由调用方传入，同步目录根层固定为 1。
+    let dir_id = match dir_id.as_deref().map(str::trim) {
+        Some(text) if !text.is_empty() => parse_i64(text, "目录")?,
+        _ => crate::sync::model::NORMAL_ID,
+    };
+    // 1 表示根层：子记录的 dir_id 指向根记录自身的编号，
+    // 而根记录上的 dir_id=1 只是它自己的占位值，不能直接拿来查子项。
+    let dir_id = if dir_id > crate::sync::model::NORMAL_ID {
+        dir_id
+    } else {
+        match crate::db::get_root_res(&state.db, folder_id).await? {
+            Some(root) => root.id,
+            // 尚未同步过，没有台账可展示。
+            None => return Ok(Vec::new()),
+        }
+    };
+
+    let mut query = crate::db::nas_res_file::Entity::find()
+        .filter(crate::db::nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(crate::db::nas_res_file::Column::DirId.eq(dir_id))
+        .filter(crate::db::nas_res_file::Column::IsDelete.eq(0));
+    if let Some(keyword) = keyword
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+    {
+        query = query.filter(crate::db::nas_res_file::Column::Name.like(format!("%{keyword}%")));
+    }
+
+    let rows = query
+        // 目录（10）排在文件（20）前面，同级再按名称升序。
+        .order_by_asc(crate::db::nas_res_file::Column::FileType)
+        .order_by_asc(crate::db::nas_res_file::Column::Name)
+        .all(&state.db)
+        .await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|row| SyncFile {
+            id: row.id.to_string(),
+            dir_id: row.dir_id.to_string(),
+            name: row.name,
+            path: row.path,
+            file_type: row.file_type,
+            kind: row.kind,
+            size: row.size,
+            modify_time: row.modify_time,
+        })
+        .collect())
 }
 
 /// 新增或更新目录映射，返回记录编号。

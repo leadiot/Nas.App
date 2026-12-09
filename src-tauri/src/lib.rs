@@ -262,6 +262,7 @@ pub fn run() {
             commands::trash_restore,
             commands::trash_clear,
             commands::sync_folder_list,
+            commands::sync_file_list,
             commands::sync_folder_save,
             commands::sync_common_folder_candidates,
             commands::sync_folder_restore,

@@ -1,4 +1,4 @@
-<!-- 桌面版同步文件：接收目录管理传入的目录，以表格浏览本地文件，预览走桌面公共预览弹层。 -->
+<!-- 桌面版同步文件：接收目录管理传入的目录，按本地资源台账浏览已同步的文件，预览走桌面公共预览弹层。 -->
 <script setup>
 import { computed, onActivated, onMounted, ref } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
@@ -6,28 +6,31 @@ import DataTable from "@/components/DataTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import PageShell from "@/components/PageShell.vue";
+import { syncFileList } from "@/api";
 import { useFilePreview } from "@/composables/useFilePreview";
-import { useLocalBrowser } from "@/composables/useLocalBrowser";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
-import { formatSize, formatTime } from "@/utils/format";
+import { errorText, formatSize, formatTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { mediaKind } from "@/utils/media";
 import { activeFolder } from "@/views/common/folderFiles";
-import { recordAccess } from "@/views/common/openFile";
+import { joinLocalPath, recordAccess } from "@/views/common/openFile";
 
+// 目录栈：根层不带 dirId，由后端解析成根记录编号；进入子目录时按记录 id 下钻。
 const stack = ref([]);
+const entries = ref([]);
+const loading = ref(false);
+const error = ref("");
 const detail = ref(null);
-const {
-  path: browserPath,
-  entries,
-  loading,
-  error,
-  open: openDir,
-  reset: resetBrowser,
-} = useLocalBrowser();
+
+const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
+
+/** 台账里存的是虚拟路径（nas:/ 开头），预览与详情需要同步根下的真实路径。 */
+function realPathOf(row) {
+  return joinLocalPath(activeFolder.localPath, row?.path);
+}
 
 // 预览复用桌面公共弹层：兄弟列表取当前目录同类文件，打开后写入访问历史
 const {
@@ -50,7 +53,7 @@ const {
       kind: 0,
       name: row.name,
       path: row.path,
-      realPath: row.path,
+      realPath: row.realPath,
     });
   },
   onError: (message) => {
@@ -58,7 +61,6 @@ const {
   },
 });
 
-const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
 const columns = [
   { key: "name", label: "common.name", width: 0 },
   { key: "type", label: "common.type", width: 100, class: "col-type" },
@@ -67,29 +69,55 @@ const columns = [
   { key: "actions", label: "common.actions", width: 150, class: "col-actions" },
 ];
 
+async function load() {
+  const folderId = activeFolder.id;
+  if (!folderId) {
+    entries.value = [];
+    return;
+  }
+
+  const dirId = stack.value.at(-1)?.dirId ?? activeFolder.dirId ?? "1";
+  loading.value = true;
+  error.value = "";
+
+  try {
+    const rows = (await syncFileList(folderId, dirId)) ?? [];
+    entries.value = rows.map((row) => ({
+      ...row,
+      isDir: Number(row.fileType) === 10,
+      realPath: realPathOf(row),
+    }));
+  } catch (e) {
+    error.value = errorText(e);
+    entries.value = [];
+  } finally {
+    loading.value = false;
+  }
+}
+
 function enter(entry) {
-  stack.value = [...stack.value, { path: entry.path, name: entry.name }];
-  openDir(entry.path);
+  stack.value = [...stack.value, { dirId: entry.id, name: entry.name }];
+  load();
 }
 
 function goToCrumb(index) {
   if (index >= stack.value.length - 1) return;
   stack.value = stack.value.slice(0, index + 1);
-  const target = stack.value.at(-1);
-  if (target) openDir(target.path);
+  load();
 }
 
 function goUp() {
-  if (stack.value.length > 1) {
-    goToCrumb(stack.value.length - 2);
-  } else {
+  // 上钻一层；目录栈清空后回到同步目录列表。
+  stack.value = stack.value.slice(0, -1);
+  if (stack.value.length === 0) {
     goTo(PAGE_KEYS.folders);
+    return;
   }
+  load();
 }
 
 function refresh() {
-  const path = stack.value.at(-1)?.path;
-  if (path) openDir(path);
+  load();
 }
 
 async function openPreview(entry) {
@@ -105,12 +133,6 @@ function openEntry(entry) {
   else openPreview(entry);
 }
 
-// 详情展示的虚拟路径：同步根对应 nas:/，按目录栈逐级拼名称，不解析平台路径分隔符
-function virtualPathOf(entry) {
-  const names = [...stack.value.slice(1).map((crumb) => crumb.name), entry.name];
-  return `nas:/${names.join("/")}`;
-}
-
 let appliedToken = -1;
 let skipFirstActivate = true;
 
@@ -121,15 +143,14 @@ function applyFolder() {
   }
   appliedToken = activeFolder.token;
   detail.value = null;
-  const path = activeFolder.localPath;
-  if (String(path ?? "").trim().startsWith("media://")) {
+  // 相册备份走 MediaStore，没有本地台账可查。
+  if (!activeFolder.id || String(activeFolder.localPath ?? "").startsWith("media://")) {
     stack.value = [];
-    resetBrowser();
+    entries.value = [];
     return;
   }
-  stack.value = path ? [{ path, name: activeFolder.name || folderName.value }] : [];
-  resetBrowser();
-  if (path) openDir(path);
+  stack.value = [{ dirId: activeFolder.dirId || "1", name: activeFolder.name || folderName.value }];
+  load();
 }
 
 onMounted(applyFolder);
@@ -153,7 +174,7 @@ onActivated(() => {
 
     <div class="browser-location">
       <div class="crumbs">
-        <template v-for="(crumb, index) in stack" :key="crumb.path">
+        <template v-for="(crumb, index) in stack" :key="crumb.dirId">
           <button v-if="index < stack.length - 1" type="button" class="crumb" @click="goToCrumb(index)">{{ crumb.name }}</button>
           <span v-else class="crumb current">{{ crumb.name }}</span>
           <span v-if="index < stack.length - 1" class="separator">/</span>
@@ -180,7 +201,7 @@ onActivated(() => {
       </template>
       <template #cell-type="{ row }">{{ row.isDir ? $t("files.folder") : $t("files.file") }}</template>
       <template #cell-size="{ row }">{{ row.isDir ? "—" : formatSize(row.size) }}</template>
-      <template #cell-modified="{ row }">{{ formatTime(row.modified) }}</template>
+      <template #cell-modified="{ row }">{{ formatTime(row.modifyTime) }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
           <button type="button" class="btn" @click.stop="openEntry(row)">{{ $t("common.open") }}</button>
@@ -199,10 +220,10 @@ onActivated(() => {
       <dl class="detail-list">
         <dt>{{ $t("common.name") }}</dt><dd>{{ detail.name }}</dd>
         <dt>{{ $t("common.type") }}</dt><dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
-        <dt>{{ $t("files.virtualPath") }}</dt><dd>{{ virtualPathOf(detail) }}</dd>
-        <dt>{{ $t("files.localPath") }}</dt><dd>{{ detail.path }}</dd>
+        <dt>{{ $t("files.virtualPath") }}</dt><dd>{{ detail.path }}</dd>
+        <dt>{{ $t("files.localPath") }}</dt><dd>{{ detail.realPath }}</dd>
         <dt>{{ $t("common.size") }}</dt><dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
-        <dt>{{ $t("common.modified") }}</dt><dd>{{ formatTime(detail.modified) }}</dd>
+        <dt>{{ $t("common.modified") }}</dt><dd>{{ formatTime(detail.modifyTime) }}</dd>
       </dl>
       <template #actions>
         <button type="button" class="btn" @click="detail = null">{{ $t("common.close") }}</button>

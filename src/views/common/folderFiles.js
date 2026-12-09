@@ -6,13 +6,16 @@ import { reactive } from "vue";
 // token 用于 KeepAlive 缓存下区分「切换了另一个目录」与「切回同一目录」。
 export const activeFolder = reactive({
   id: "",
+  // 同步目录根层固定从 1 开始，层级下钻时由同步文件页按台账记录 id 覆盖。
+  dirId: "1",
   name: "",
   localPath: "",
   token: 0,
 });
 
-export function openFolderFiles(folder) {
+export function openFolderFiles(folder, dirId = "1") {
   activeFolder.id = String(folder?.id ?? "");
+  activeFolder.dirId = String(dirId ?? "1");
   activeFolder.name = folder?.name ?? "";
   activeFolder.localPath = folder?.localPath ?? "";
   activeFolder.token += 1;

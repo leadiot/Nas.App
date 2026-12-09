@@ -213,6 +213,11 @@ export function syncFolderList(page = 1, limit = 0) {
   return invoke("sync_folder_list", { page, limit });
 }
 
+/** 同步文件列表：直接读本地资源台账，按同步目录与父级目录过滤，不遍历文件系统。 */
+export function syncFileList(folderId, dirId = "", keyword = "") {
+  return invoke("sync_file_list", { folderId, dirId, keyword });
+}
+
 export function syncFolderSave(input) {
   return invoke("sync_folder_save", { input });
 }

@@ -170,7 +170,7 @@ function openFolderLogs(row) {
 }
 
 function openFolderSync(row) {
-  openFolderFiles(row);
+  openFolderFiles(row, "1");
   goTo(PAGE_KEYS.sync);
 }
 

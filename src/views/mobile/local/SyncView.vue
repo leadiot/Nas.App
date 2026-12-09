@@ -1,10 +1,9 @@
 <!--
  * 移动版「同步文件」：布局参照 Nas.Android 的 ResLocalActivity ——
- * 浏览某个同步目录（activeFolder.localPath）下的本地文件，目录栈下钻、
+ * 按本地资源台账浏览某个同步目录下已同步的文件，目录栈下钻、
  * 全屏原生列表（圆形图标 + 名称 + 描述 + 右箭头）、文件项左滑露出「详情」、
  * 底部固定「返回上层」大按钮。点击文件按类型压栈打开 views/mobile/viewer 下的独立查看器，
- * 列表页由 KeepAlive 保留目录层级。与桌面版 views/desktop/local/SyncView.vue
- * （同步任务列表）拆分独立；提示统一走全局 Toast。
+ * 列表页由 KeepAlive 保留目录层级。提示统一走全局 Toast。
  -->
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
@@ -12,32 +11,29 @@ import AppIcon from "@/components/AppIcon.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
-import { useLocalBrowser } from "@/composables/useLocalBrowser";
+import { syncFileList } from "@/api";
 import { showToast, usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack, setMobileTitle } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
-import { formatShortTime, formatSize, formatTime } from "@/utils/format";
+import { errorText, formatShortTime, formatSize, formatTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { mediaKind } from "@/utils/media";
 import { activeFolder } from "@/views/common/folderFiles";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
-import { recordAccess } from "@/views/common/openFile";
+import { joinLocalPath, recordAccess } from "@/views/common/openFile";
 import { useBackHandler } from "@/composables/useBackHandler";
 
 // 仅文件项可左滑，露出一个「详情」按钮（对齐 ResLocalFileAdapter：目录项不参与滑动）
 const SWIPE_ACTIONS = computed(() => [{ key: "detail", label: t("files.remote.detail") }]);
 
 const root = ref(null);
-const stack = ref([]); // [{ path, name }]，首项为该同步目录的根
-const {
-  entries: browserEntries,
-  loading,
-  error,
-  open: openDir,
-  reset: resetBrowser,
-} = useLocalBrowser();
+// 目录栈：根层不带 dirId，由后端解析成根记录编号；进入子目录时按记录 id 下钻。
+const stack = ref([]);
+const entries = ref([]);
+const loading = ref(false);
+const error = ref("");
 
 // 移动端统一用全局 Toast 展示错误，不渲染内联提示
 usePageToast({ error });
@@ -50,7 +46,12 @@ useBackHandler(() => stack.value.length > 1, () => goToCrumb(stack.value.length 
 
 const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
 const crumbs = computed(() => stack.value);
-const countText = computed(() => t("files.itemCount", { count: browserEntries.value.length }));
+const countText = computed(() => t("files.itemCount", { count: entries.value.length }));
+
+/** 台账里存的是虚拟路径（nas:/ 开头），预览与详情需要同步根下的真实路径。 */
+function realPathOf(row) {
+  return joinLocalPath(activeFolder.localPath, row?.path);
+}
 
 function entryDesc(entry) {
   if (entry.isDir) {
@@ -58,7 +59,7 @@ function entryDesc(entry) {
   }
 
   const size = formatSize(entry.size, "");
-  const time = formatShortTime(entry.modified, "");
+  const time = formatShortTime(entry.modifyTime, "");
   return [size, time].filter(Boolean).join(" · ") || t("files.file");
 }
 
@@ -66,8 +67,30 @@ function rowAriaLabel(entry) {
   return `${t("common.open")} ${entry.name}`;
 }
 
-async function loadDir(path) {
-  await openDir(path);
+async function loadDir() {
+  const folderId = activeFolder.id;
+  if (!folderId) {
+    entries.value = [];
+    return;
+  }
+
+  const dirId = stack.value.at(-1)?.dirId ?? activeFolder.dirId ?? "1";
+  loading.value = true;
+  error.value = "";
+
+  try {
+    const rows = (await syncFileList(folderId, dirId)) ?? [];
+    entries.value = rows.map((row) => ({
+      ...row,
+      isDir: Number(row.fileType) === 10,
+      realPath: realPathOf(row),
+    }));
+  } catch (e) {
+    error.value = errorText(e);
+    entries.value = [];
+  } finally {
+    loading.value = false;
+  }
 }
 
 function scrollToTop() {
@@ -75,10 +98,10 @@ function scrollToTop() {
 }
 
 function enter(entry) {
-  stack.value = [...stack.value, { path: entry.path, name: entry.name }];
+  stack.value = [...stack.value, { dirId: entry.id, name: entry.name }];
   closeOpenSwipe();
   scrollToTop();
-  loadDir(entry.path);
+  loadDir();
 }
 
 function goToCrumb(index) {
@@ -87,23 +110,26 @@ function goToCrumb(index) {
   }
 
   stack.value = stack.value.slice(0, index + 1);
-  const target = stack.value.at(-1);
   closeOpenSwipe();
   scrollToTop();
-  loadDir(target.path);
+  loadDir();
 }
 
 // 底部固定「返回上层」：子目录弹出一级，根目录退回同步目录列表
 // （对齐原生 selectLast：目录栈清空后 finish 回到配置页）
 function goUp() {
-  if (stack.value.length > 1) {
-    goToCrumb(stack.value.length - 2);
+  // 上钻一层；目录栈清空后回到同步目录列表。
+  stack.value = stack.value.slice(0, -1);
+  if (stack.value.length === 0) {
+    if (!goBack()) {
+      goTo(PAGE_KEYS.folders);
+    }
     return;
   }
 
-  if (!goBack()) {
-    goTo(PAGE_KEYS.folders);
-  }
+  closeOpenSwipe();
+  scrollToTop();
+  loadDir();
 }
 
 // 预览改为压栈打开独立页面（对齐原生启动独立 Activity），列表页由 KeepAlive 保留状态
@@ -115,10 +141,10 @@ function openPreview(entry) {
   }
 
   // 原生图片/音频播放器会重建同目录同类列表并按当前文件定位索引，这里对齐该行为
-  const entries = ["image", "audio"].includes(kind)
-    ? browserEntries.value
+  const siblings = ["image", "audio"].includes(kind)
+    ? entries.value
       .filter((item) => !item.isDir && mediaKind(item.name) === kind)
-      .map((item) => ({ path: item.path, name: item.name }))
+      .map((item) => ({ path: item.realPath, name: item.name }))
     : [];
   recordAccess({
     resType: 0,
@@ -126,9 +152,9 @@ function openPreview(entry) {
     kind: 0,
     name: entry.name,
     path: entry.path,
-    realPath: entry.path,
+    realPath: entry.realPath,
   });
-  openFilePreview({ kind, path: entry.path, name: entry.name, local: true }, entries);
+  openFilePreview({ kind, path: entry.realPath, name: entry.name, local: true }, siblings);
   // 查看器页顶栏显示文件名，返回/切页时由导航统一清空
   setMobileTitle(entry.name);
   goTo(VIEWER_PAGE_KEYS[kind]);
@@ -159,16 +185,7 @@ function showDetail(entry) {
 }
 
 function refresh() {
-  const path = stack.value.at(-1)?.path;
-  if (path) {
-    loadDir(path);
-  }
-}
-
-// 详情展示的虚拟路径：同步根对应 nas:/，按目录栈逐级拼名称，不解析平台路径分隔符
-function virtualPathOf(entry) {
-  const names = [...stack.value.slice(1).map((crumb) => crumb.name), entry.name];
-  return `nas:/${names.join("/")}`;
+  loadDir();
 }
 
 // KeepAlive 缓存下按 token 区分「切换了另一个目录」与「切回同一目录」。
@@ -186,19 +203,14 @@ function applyFolder() {
   detail.value = null;
   closeOpenSwipe();
 
-  const path = activeFolder.localPath;
-  // 相册数据源没有可浏览的本地目录，文件列表保持为空而不是报路径错误。
-  if (String(path ?? "").trim().startsWith("media://")) {
+  // 相册数据源没有本地台账，文件列表保持为空而不是报路径错误。
+  if (!activeFolder.id || String(activeFolder.localPath ?? "").trim().startsWith("media://")) {
     stack.value = [];
-    resetBrowser();
+    entries.value = [];
     return;
   }
-  stack.value = path ? [{ path, name: activeFolder.name || folderName.value }] : [];
-  resetBrowser();
-
-  if (path) {
-    loadDir(path);
-  }
+  stack.value = [{ dirId: activeFolder.dirId || "1", name: activeFolder.name || folderName.value }];
+  loadDir();
 }
 
 onMounted(() => {
@@ -236,7 +248,7 @@ onBeforeUnmount(() => {
 
     <div class="ms-header">
       <div class="ms-crumbs">
-        <template v-for="(crumb, index) in crumbs" :key="crumb.path">
+        <template v-for="(crumb, index) in crumbs" :key="crumb.dirId">
           <button v-if="index < crumbs.length - 1" type="button" class="ms-crumb" @click="goToCrumb(index)">
             {{ crumb.name }}
           </button>
@@ -247,17 +259,17 @@ onBeforeUnmount(() => {
       <div class="ms-summary">{{ countText }}</div>
     </div>
 
-    <p v-if="loading && browserEntries.length === 0" class="mobile-empty">
+    <p v-if="loading && entries.length === 0" class="mobile-empty">
       {{ $t("common.loading") }}
     </p>
-    <div v-else-if="browserEntries.length === 0" class="mobile-empty-card">
+    <div v-else-if="entries.length === 0" class="mobile-empty-card">
       <span class="mobile-empty-icon" aria-hidden="true">
         <AppIcon name="folder" />
       </span>
       <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
     </div>
     <ul v-else class="mobile-list">
-      <li v-for="entry in browserEntries" :key="entry.path" class="mobile-row">
+      <li v-for="entry in entries" :key="entry.path" class="mobile-row">
         <SwipeRow :actions="entry.isDir ? [] : SWIPE_ACTIONS" :width="88" @action="showDetail(entry)"
           @click="onRowClick(entry)">
           <div class="mobile-row-front" role="button" tabindex="0" :aria-label="rowAriaLabel(entry)"
@@ -278,7 +290,7 @@ onBeforeUnmount(() => {
     </ul>
 
     <!-- 对齐原生 foot_item_res_file：一次性列完即「没有更多数据了」 -->
-    <div v-if="browserEntries.length" class="mobile-more">
+    <div v-if="entries.length" class="mobile-more">
       <span v-if="loading">{{ $t("common.loading") }}</span>
       <span v-else>{{ $t("common.noMore") }}</span>
     </div>
@@ -299,13 +311,13 @@ onBeforeUnmount(() => {
         <dt>{{ $t("common.type") }}</dt>
         <dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
         <dt>{{ $t("files.virtualPath") }}</dt>
-        <dd>{{ virtualPathOf(detail) }}</dd>
-        <dt>{{ $t("files.localPath") }}</dt>
         <dd>{{ detail.path }}</dd>
+        <dt>{{ $t("files.localPath") }}</dt>
+        <dd>{{ detail.realPath }}</dd>
         <dt>{{ $t("common.size") }}</dt>
         <dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
         <dt>{{ $t("common.modified") }}</dt>
-        <dd>{{ formatTime(detail.modified) }}</dd>
+        <dd>{{ formatTime(detail.modifyTime) }}</dd>
       </dl>
       <template #actions>
         <button type="button" class="btn" @click="detail = null">
