@@ -871,6 +871,15 @@ impl SyncEngine {
                     state.clean_day = day;
                 }
             }
+            // 全量扫描前的变化会被本次扫描覆盖，扫描期间的新变化继续保留。
+            if let Some(current) = &state.watcher {
+                current.take_changes();
+            }
+            logger::info("扫描", format!("开始本地全量扫描：{}（{}）", folder.name, folder.local_path));
+            state.snapshot = local::full_scan(&self.inner.db, &folder, &root, &filter).await?;
+            // 本地原始文件清理放在全量扫描之后：先由扫描把本轮磁盘变更落实到台账
+            // （scan 状态 / size / mtime），再只清理 scan=NORMAL 且磁盘版本与台账
+            // 完全一致、并超过保留期的文件。扫描失败时当天不清理，下一轮重试。
             if folder.sync == sync_mode::UPLOAD
                 && folder.inc == boolean::YES
                 && folder.auto_clean == boolean::YES
@@ -890,12 +899,6 @@ impl SyncEngine {
                     state.local_clean_day = day;
                 }
             }
-            // 全量扫描前的变化会被本次扫描覆盖，扫描期间的新变化继续保留。
-            if let Some(current) = &state.watcher {
-                current.take_changes();
-            }
-            logger::info("扫描", format!("开始本地全量扫描：{}（{}）", folder.name, folder.local_path));
-            state.snapshot = local::full_scan(&self.inner.db, &folder, &root, &filter).await?;
             if allows_download(folder.sync) {
                 remote::full_scan(
                     &self.inner.db,
