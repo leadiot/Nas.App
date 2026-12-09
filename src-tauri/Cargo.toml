@@ -53,9 +53,10 @@ windows = { version = "0.62", features = [
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+# opt-level = "s" 优先缩减二进制体积（桌面安装包与 Android 原生库都受益）；若更看重运行时性能可改回 3
 [profile.release]
 codegen-units = 1
 lto = true
-opt-level = 3
+opt-level = "s"
 panic = "abort"
 strip = true
