@@ -144,8 +144,24 @@ pub use sms::*;
 pub use sync_log::*;
 
 /// 与旧库一致的雪花风格编号，保证 id > 1000。
+///
+/// 微秒时间戳在批量写入时可能相同，这里用全局单调递增兜底，避免主键冲突。
 fn next_id() -> i64 {
-    chrono::Utc::now().timestamp_micros()
+    static LAST_ID: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+    let now = chrono::Utc::now().timestamp_micros();
+    let mut last = LAST_ID.load(std::sync::atomic::Ordering::Relaxed);
+    loop {
+        let next = now.max(last.saturating_add(1));
+        match LAST_ID.compare_exchange_weak(
+            last,
+            next,
+            std::sync::atomic::Ordering::Relaxed,
+            std::sync::atomic::Ordering::Relaxed,
+        ) {
+            Ok(_) => return next,
+            Err(current) => last = current,
+        }
+    }
 }
 
 pub fn now_millis() -> i64 {

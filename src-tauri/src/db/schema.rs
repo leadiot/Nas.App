@@ -24,6 +24,15 @@ pub async fn init(db_path: &Path) -> Result<DatabaseConnection, DbErr> {
     // sqlx 的连接串只认 mode/cache/immutable/vfs，其余 pragma 需要显式下发。
     let url = format!("sqlite://{}?mode=rwc", db_path.to_string_lossy());
     let mut options = ConnectOptions::new(url);
+    // 连接级 PRAGMA：WAL 允许读写并发；synchronous=NORMAL 省掉每次提交的 fsync
+    // （掉电可能丢最后几个事务，台账可由下一次扫描对账重建）；放大页缓存并让临时表留在内存。
+    // sea-orm 的 SQLite 连接池固定为单连接，这里设置的 PRAGMA 对所有语句生效。
+    options.map_sqlx_sqlite_opts(|opts| {
+        opts.pragma("journal_mode", "WAL")
+            .pragma("synchronous", "NORMAL")
+            .pragma("cache_size", "-20000")
+            .pragma("temp_store", "MEMORY")
+    });
     // SQL 语句日志默认关闭：未开 NAS_LOG_SQL 时语句级别为 Off，连事件都不产生；
     // 开启后输出 DEBUG 级别语句，超过阈值的慢查询另以 WARN 标记，便于单独筛出。
     let sql_log = crate::logger::sql_enabled();

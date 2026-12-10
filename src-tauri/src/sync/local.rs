@@ -6,12 +6,14 @@ use crate::sync::model::{
     allows_upload, boolean, direction, file_type, kind, opt, scan, DEFAULT_VER, NORMAL_ID,
 };
 use crate::sync::paths;
-use sea_orm::DatabaseConnection;
+use sea_orm::{ConnectionTrait, DatabaseConnection, TransactionTrait};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 /// 单次局部扫描最多处理的目录数量，超过后回退整树扫描。
 const MAX_DIR_SCANS: usize = 32;
+/// 扫描写库的单批提交条数：兼顾提交次数与写锁持有时间。
+const WRITE_CHUNK: usize = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SnapEntry {
@@ -230,7 +232,8 @@ fn excessive_deletes(deleted: u64, total: u64) -> bool {
     deleted >= 10 && total >= 10 && deleted.saturating_mul(2) >= total
 }
 
-/// 本地全量扫描：以 nas_res_file 为基线，标记新增/修改/删除，并生成上传日志。
+/// 本地全量扫描：以磁盘快照与 `nas_res_file` 台账的差集为准，
+/// 标记新增/修改/删除并生成上传日志。文件系统只遍历一次，写入按块提交。
 pub async fn full_scan(
     conn: &DatabaseConnection,
     folder: &nas_cfg_folder::Model,
@@ -239,275 +242,203 @@ pub async fn full_scan(
 ) -> AppResult<Snapshot> {
     let root = paths::native_root(&folder.local_path);
     paths::ensure_nas_dirs(&root).ok();
-    db::reset_res_scan(conn, folder.id, scan::TODO).await?;
 
-    let mut known: HashMap<String, i64> = HashMap::new();
-    known.insert(paths::VIRTUAL_TAG.to_string(), root_res.id);
+    // 文件系统遍历放在阻塞线程池，随后所有判定都在内存快照上完成。
+    let (snapshot, failed) = {
+        let root = root.clone();
+        let filter = filter.clone();
+        tokio::task::spawn_blocking(move || build_snapshot(&root, &filter, Some("扫描")))
+            .await
+            .map_err(|e| AppError::Api(e.to_string()))?
+    };
 
-    let mut dir_count = 0usize;
-    let mut visited: HashSet<PathBuf> = HashSet::new();
-    let mut stack: Vec<(PathBuf, String, i64)> = vec![(root.clone(), String::new(), root_res.id)];
-    while let Some((dir, relative_dir, parent_id)) = stack.pop() {
-        // `.nas` 为客户端自身的临时、备份与回收目录，不参与扫描。
-        if paths::is_nas_path(&dir) {
+    // 全量扫描不再依赖 TODO 标记，先把上一轮残留状态复位。
+    db::normalize_res_scan(conn, folder.id).await?;
+
+    let models = db::list_res_all(conn, folder.id).await?;
+    let mut by_path: HashMap<String, nas_res_file::Model> =
+        models.iter().cloned().map(|model| (model.path.clone(), model)).collect();
+
+    // 读取失败的目录子树整棵标 ERROR，且不参与删除判定。
+    let failed_set: HashSet<String> = failed.iter().cloned().collect();
+    let failed_top = collapse_dirs(&failed_set);
+    for dir in &failed_top {
+        if let Err(error) = db::set_res_scan_subtree(conn, folder.id, dir, scan::ERROR).await {
+            logger::error("扫描", format!("标记扫描异常失败：{dir}（{error}）"));
+        }
+    }
+    let in_failed = |path: &str| failed_top.iter().any(|dir| covers(dir, path));
+
+    let mut creates: Vec<(String, SnapEntry)> = Vec::new();
+    let mut changes: Vec<(nas_res_file::Model, SnapEntry)> = Vec::new();
+    let mut older: Vec<nas_res_file::Model> = Vec::new();
+    for (path, entry) in &snapshot {
+        if path == paths::VIRTUAL_TAG {
             continue;
         }
-        // 通过规范路径去重，避免目录联接（junction）导致循环扫描。
-        let key = std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
-        if !visited.insert(key) {
-            logger::warn(
-                "扫描",
-                format!("跳过重复目录：{}（可能存在链接循环）", dir.display()),
-            );
-            continue;
-        }
-
-        dir_count += 1;
-        let virtual_dir = paths::to_virtual(&relative_dir);
-        logger::info(
-            "扫描",
-            format!("本地扫描目录：{virtual_dir}（{}）", dir.display()),
-        );
-        let entries = match std::fs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(error) => {
-                logger::warn(
-                    "扫描",
-                    format!("本地目录读取失败：{}（{error}）", dir.display()),
-                );
-                // 读取失败（权限不足 / 临时不可用）不应误判为本地删除：
-                // 将该目录及其子孙标记为 ERROR，跳过 todo_to_delete 与上传入队，等下次扫描恢复。
-                if let Err(e) =
-                    db::set_res_scan_subtree(conn, folder.id, &virtual_dir, scan::ERROR).await
+        match by_path.get(path) {
+            None => creates.push((path.clone(), *entry)),
+            Some(model) => {
+                // 目录元数据不参与比对；文件 size 与 mtime 都没变即视为未变化，不写库。
+                if entry.is_dir
+                    || (model.size == entry.size && model.modify_time == entry.modify_time)
                 {
-                    logger::error("扫描", format!("标记扫描异常失败：{virtual_dir}（{e}）"));
-                }
-                continue;
-            }
-        };
-        let mut items: Vec<_> = entries.flatten().collect();
-        items.sort_by_key(|entry| entry.file_name());
-
-        for entry in items {
-            let name = entry.file_name().to_string_lossy().to_string();
-            let path = entry.path();
-            // 与 paths::is_nas_path 一致按大小写不敏感匹配，命中后不再读取元数据。
-            if name.eq_ignore_ascii_case(".nas") {
-                continue;
-            }
-
-            let Ok(metadata) = std::fs::symlink_metadata(&path) else {
-                continue;
-            };
-            // 跳过符号链接和目录联接（junction），避免扫描到工作目录之外或形成循环。
-            if metadata.file_type().is_symlink()
-                || (metadata.is_dir() && std::fs::read_link(&path).is_ok())
-            {
-                logger::warn("扫描", format!("跳过链接目录：{}", path.display()));
-                continue;
-            }
-            if filter::is_system_file(&path, &name) {
-                continue;
-            }
-
-            let relative = if relative_dir.is_empty() {
-                name.clone()
-            } else {
-                format!("{relative_dir}/{name}")
-            };
-            let virtual_path = paths::to_virtual(&relative);
-
-            if metadata.is_dir() {
-                if !filter.accepts_dir(&relative) {
                     continue;
                 }
-                let existing =
-                    db::find_res_child(conn, folder.id, parent_id, file_type::DIR, &name).await?;
-                let id = match existing {
-                    Some(model) => {
-                        db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
-                        model.id
-                    }
-                    None => {
-                        let model = db::insert_res_file(
-                            conn,
-                            db::NewResFile {
-                                folder_id: folder.id,
-                                dir_id: parent_id,
-                                file_type: file_type::DIR,
-                                kind: kind::NONE,
-                                name,
-                                path: virtual_path.clone(),
-                                hash: None,
-                                size: 0,
-                                modify_time: modified(&metadata),
-                                scan: scan::CREATE,
-                                nas_id: 0,
-                                ver: DEFAULT_VER,
-                            },
-                        )
-                        .await?;
-                        model.id
-                    }
-                };
-                known.insert(virtual_path, id);
-                stack.push((path, relative, id));
-            } else {
-                let size = metadata.len() as i64;
-                if !filter.is_accept(&relative_dir, &name, size) {
-                    continue;
-                }
-                let time = modified(&metadata);
-                let existing =
-                    db::find_res_child(conn, folder.id, parent_id, file_type::DOC, &name).await?;
-                match existing {
-                    None => {
-                        let model = db::insert_res_file(
-                            conn,
-                            db::NewResFile {
-                                folder_id: folder.id,
-                                dir_id: parent_id,
-                                file_type: file_type::DOC,
-                                kind: filter::kind_of(&name),
-                                name,
-                                path: virtual_path.clone(),
-                                hash: None,
-                                size,
-                                modify_time: time,
-                                scan: scan::CREATE,
-                                nas_id: 0,
-                                ver: DEFAULT_VER,
-                            },
-                        )
-                        .await?;
-                        known.insert(virtual_path, model.id);
-                    }
-                    Some(model) => {
-                        if model.size == size && model.modify_time == time {
-                            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
-                        } else if time > model.modify_time {
-                            db::set_res_meta(conn, model.id, size, time, scan::CHANGE).await?;
-                            known.insert(virtual_path, model.id);
-                        } else {
-                            db::set_res_meta(conn, model.id, model.size, model.modify_time, scan::DOWNLOAD)
-                                .await?;
-                            known.insert(virtual_path, model.id);
-                        }
-                    }
+                if entry.modify_time > model.modify_time {
+                    changes.push((model.clone(), *entry));
+                } else {
+                    older.push(model.clone());
                 }
             }
         }
-
-        // 每扫描完一个目录让出执行权，避免大量目录阻塞其他异步任务。
-        tokio::task::yield_now().await;
     }
 
-    let deleted = db::todo_to_delete(conn, folder.id).await?;
-    let total = db::count_res_by_folder(conn, folder.id).await?;
+    let mut deletes: Vec<nas_res_file::Model> = models
+        .into_iter()
+        .filter(|model| {
+            model.path != paths::VIRTUAL_TAG
+                && model.dir_id != NORMAL_ID
+                && !snapshot.contains_key(&model.path)
+                && !paths::is_nas_text(&model.path)
+                && !in_failed(&model.path)
+        })
+        .collect();
     // 删除比例熔断：目录被临时卸载、权限异常或过滤规则改错时，read_dir 可能
     // 成功返回空列表，导致大量历史记录被判为「本地已删除」并上传到云端。
     // 过半记录被判删且达到一定规模时，本轮不上传任何删除操作，宁可漏删不可误删。
-    let too_many_deletes = excessive_deletes(deleted, total);
+    let total = by_path.len() as u64;
+    let too_many_deletes = excessive_deletes(deletes.len() as u64, total);
     if too_many_deletes {
         logger::error(
             "扫描",
             format!(
                 "目录「{}」本轮 {}/{} 条记录被判为删除，超过半数，已中止删除同步；请检查目录挂载与过滤规则",
-                folder.name, deleted, total
+                folder.name,
+                deletes.len(),
+                total
             ),
         );
-        db::reset_scan_state(conn, folder.id, scan::DELETE, scan::NORMAL).await?;
     }
-    enqueue_scanned(conn, folder, &root, scan::CREATE, opt::CREATE).await?;
-    enqueue_scanned(conn, folder, &root, scan::CHANGE, opt::CHANGE).await?;
+    // 只有「上传方向 + 完整策略 + 未熔断」才标记删除并生成删除日志。
+    let propagate_delete =
+        allows_upload(folder.sync) && folder.inc != boolean::YES && !too_many_deletes;
 
-    if allows_upload(folder.sync) && folder.inc != boolean::YES && !too_many_deletes {
-        enqueue_scanned(conn, folder, &root, scan::DELETE, opt::DELETE).await?;
-    } else {
-        for model in db::list_res_by_scan(conn, folder.id, scan::DELETE).await? {
-            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
+    // 待处理日志键一次性载入，块内入队不再逐条回查。
+    let mut pending = db::pending_log_keys(conn, folder.id, direction::UPLOAD).await?;
+
+    // 先建目录再建文件，保证子项能找到父目录编号。
+    creates.sort_by_key(|(path, entry)| (entry.is_dir as u8 == 0, path.matches('/').count()));
+    for chunk in creates.chunks(WRITE_CHUNK) {
+        let txn = conn.begin().await?;
+        for (path, entry) in chunk {
+            let parent_path =
+                paths::parent_virtual(path).unwrap_or_else(|| paths::VIRTUAL_TAG.to_string());
+            let parent_id = by_path
+                .get(&parent_path)
+                .map(|model| model.id)
+                .unwrap_or(root_res.id);
+            let name = paths::virtual_name(path);
+            let model = db::insert_res_file(
+                &txn,
+                db::NewResFile {
+                    folder_id: folder.id,
+                    dir_id: parent_id,
+                    file_type: if entry.is_dir {
+                        file_type::DIR
+                    } else {
+                        file_type::DOC
+                    },
+                    kind: if entry.is_dir {
+                        kind::NONE
+                    } else {
+                        filter::kind_of(&name)
+                    },
+                    name,
+                    path: path.clone(),
+                    hash: None,
+                    size: entry.size,
+                    modify_time: entry.modify_time,
+                    scan: if in_failed(path) {
+                        scan::ERROR
+                    } else {
+                        scan::CREATE
+                    },
+                    nas_id: 0,
+                    ver: DEFAULT_VER,
+                },
+            )
+            .await?;
+            by_path.insert(path.clone(), model.clone());
+            if allows_upload(folder.sync) && !in_failed(path) {
+                let native = paths::to_native(&root, path);
+                enqueue_cached(
+                    &txn,
+                    folder,
+                    &model,
+                    opt::CREATE,
+                    Some(native.to_string_lossy().to_string()),
+                    &mut pending,
+                )
+                .await?;
+            }
+        }
+        txn.commit().await?;
+    }
+
+    for chunk in changes.chunks(WRITE_CHUNK) {
+        let txn = conn.begin().await?;
+        for (model, entry) in chunk {
+            let state = if allows_upload(folder.sync) {
+                scan::CHANGE
+            } else {
+                scan::NORMAL
+            };
+            db::set_res_meta(&txn, model.id, entry.size, entry.modify_time, state).await?;
+            if allows_upload(folder.sync) {
+                let native = paths::to_native(&root, &model.path);
+                enqueue_cached(
+                    &txn,
+                    folder,
+                    model,
+                    opt::CHANGE,
+                    Some(native.to_string_lossy().to_string()),
+                    &mut pending,
+                )
+                .await?;
+            }
+        }
+        txn.commit().await?;
+    }
+
+    // 本地版本比台账更旧：标记 DOWNLOAD，避免把旧内容覆盖到远端。
+    for chunk in older.chunks(WRITE_CHUNK) {
+        let txn = conn.begin().await?;
+        for model in chunk {
+            db::set_res_meta(&txn, model.id, model.size, model.modify_time, scan::DOWNLOAD).await?;
+        }
+        txn.commit().await?;
+    }
+
+    if propagate_delete {
+        // 删除行先标记再入队；上传成功后由 upload 侧物理删行。
+        deletes.sort_by(|left, right| left.path.cmp(&right.path));
+        for chunk in deletes.chunks(WRITE_CHUNK) {
+            let txn = conn.begin().await?;
+            for model in chunk {
+                db::set_res_scan_one(&txn, model.id, scan::DELETE).await?;
+                enqueue_cached(&txn, folder, model, opt::DELETE, None, &mut pending).await?;
+            }
+            txn.commit().await?;
         }
     }
 
-    let (snapshot, failed) = {
-        let root = root.clone();
-        let filter = filter.clone();
-        tokio::task::spawn_blocking(move || build_snapshot(&root, &filter, None))
-            .await
-            .map_err(|e| AppError::Api(e.to_string()))?
-    };
-    // 台账遍历与快照构建是两次独立遍历，它们之间的文件变化不会被本轮入队，
-    // 而下一轮增量只比对快照。返回前用最终快照对账，补上这段窗口内的新增与删除。
-    reconcile_snapshot(
-        conn,
-        folder,
-        &root,
-        root_res,
-        &snapshot,
-        &failed,
-        too_many_deletes,
-    )
-    .await?;
     logger::info(
         "扫描",
-        format!("本地全量扫描完成：{}，共 {dir_count} 个目录", folder.name),
+        format!("本地全量扫描完成：{}，共 {} 项", folder.name, snapshot.len()),
     );
 
     Ok(snapshot)
-}
-
-async fn enqueue_scanned(
-    conn: &DatabaseConnection,
-    folder: &nas_cfg_folder::Model,
-    root: &Path,
-    state: i32,
-    operation: i32,
-) -> AppResult<()> {
-    let mut pending = db::pending_log_keys(conn, folder.id, direction::UPLOAD).await?;
-
-    for model in db::list_res_by_scan(conn, folder.id, state).await? {
-        if paths::is_nas_text(&model.path) {
-            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
-            continue;
-        }
-        if !allows_upload(folder.sync) {
-            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
-            continue;
-        }
-        if !pending.insert((model.id, operation)) {
-            db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
-            continue;
-        }
-
-        let src = if operation == opt::DELETE {
-            None
-        } else {
-            Some(paths::to_native(root, &model.path).to_string_lossy().to_string())
-        };
-        db::insert_log_file(
-            conn,
-            db::NewLogFile {
-                folder_id: folder.id,
-                dir_id: model.dir_id,
-                res_id: model.id,
-                name: model.name.clone(),
-                path: model.path.clone(),
-                hash: model.hash.clone(),
-                size: model.size,
-                modify_time: model.modify_time,
-                file_type: model.file_type,
-                kind: model.kind,
-                opt: operation,
-                dir: direction::UPLOAD,
-                src,
-                ver: model.ver,
-            },
-        )
-        .await?;
-        db::set_res_scan_one(conn, model.id, scan::NORMAL).await?;
-    }
-
-    Ok(())
 }
 
 /// 全量扫描末尾的台账对账：补齐「台账遍历」与「最终快照构建」之间的变化。
@@ -515,6 +446,7 @@ async fn enqueue_scanned(
 /// 两次遍历看到的文件状态可能不同：两遍之间新建的文件没有台账记录，删除的文件
 /// 台账仍是 NORMAL。若不在本轮落实，下一轮增量只比对快照，会认为没有差异而漏同步。
 /// 删除沿用全量扫描的保护策略：`inc` 策略、删除熔断与读取失败目录均不生成删除日志。
+#[cfg(test)]
 async fn reconcile_snapshot(
     conn: &DatabaseConnection,
     folder: &nas_cfg_folder::Model,
@@ -548,16 +480,18 @@ async fn reconcile_snapshot(
         || excessive_deletes(missing.len() as u64, path_map.len() as u64)
         || !allows_upload(folder.sync)
         || folder.inc == boolean::YES;
+    let mut pending = db::pending_log_keys(conn, folder.id, direction::UPLOAD).await?;
     if !skip_delete {
         for path in missing {
-            apply_deleted(conn, folder, &mut path_map, &path).await?;
+            apply_deleted(conn, folder, &mut path_map, &path, &mut pending).await?;
         }
     }
 
     // 先建目录再建文件，保证 apply_created 能找到 parent_id。
     fresh.sort_by_key(|(path, entry)| (entry.is_dir as u8 == 0, path.matches('/').count()));
     for (path, entry) in fresh {
-        apply_created(conn, folder, root, &mut path_map, root_res, &path, entry).await?;
+        apply_created(conn, folder, root, &mut path_map, root_res, &path, entry, &mut pending)
+            .await?;
     }
 
     Ok(())
@@ -890,37 +824,62 @@ async fn apply_diff(
         ),
     );
 
-    for (index, (path, _)) in deleted.iter().enumerate() {
-        if used.contains(&index) {
-            continue;
+    // 待处理日志键一次性载入，块内入队不再逐条回查。
+    let mut pending = db::pending_log_keys(conn, folder.id, direction::UPLOAD).await?;
+
+    let deleted_paths: Vec<String> = deleted
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !used.contains(index))
+        .map(|(_, (path, _))| path.clone())
+        .collect();
+    for chunk in deleted_paths.chunks(WRITE_CHUNK) {
+        let txn = conn.begin().await?;
+        for path in chunk {
+            apply_deleted(&txn, folder, &mut path_map, path, &mut pending).await?;
         }
-        apply_deleted(conn, folder, &mut path_map, path).await?;
+        txn.commit().await?;
     }
 
+    // 目录重命名会级联更新整棵子树，单条重命名独占一个事务。
     for (old_path, new_path, entry) in renames {
-        apply_rename(conn, folder, &mut path_map, &old_path, &new_path, entry).await?;
+        let txn = conn.begin().await?;
+        apply_rename(&txn, folder, &mut path_map, &old_path, &new_path, entry, &mut pending)
+            .await?;
+        txn.commit().await?;
     }
 
     fresh.sort_by_key(|(path, entry)| (entry.is_dir as u8 == 0, path.matches('/').count()));
-    for (path, entry) in fresh {
-        apply_created(conn, folder, root, &mut path_map, root_res, &path, entry).await?;
+    for chunk in fresh.chunks(WRITE_CHUNK) {
+        let txn = conn.begin().await?;
+        for (path, entry) in chunk {
+            apply_created(&txn, folder, root, &mut path_map, root_res, path, *entry, &mut pending)
+                .await?;
+        }
+        txn.commit().await?;
     }
 
-    for (path, entry) in changed {
-        if let Some(model) = path_map.get(&path) {
-            let native = paths::to_native(root, &path);
-            db::set_res_meta(conn, model.id, entry.size, entry.modify_time, scan::CHANGE).await?;
-            if allows_upload(folder.sync) {
-                enqueue_one(
-                    conn,
-                    folder,
-                    model,
-                    opt::CHANGE,
-                    Some(native.to_string_lossy().to_string()),
-                )
-                .await?;
+    for chunk in changed.chunks(WRITE_CHUNK) {
+        let txn = conn.begin().await?;
+        for (path, entry) in chunk {
+            if let Some(model) = path_map.get(path) {
+                let native = paths::to_native(root, path);
+                db::set_res_meta(&txn, model.id, entry.size, entry.modify_time, scan::CHANGE)
+                    .await?;
+                if allows_upload(folder.sync) {
+                    enqueue_cached(
+                        &txn,
+                        folder,
+                        model,
+                        opt::CHANGE,
+                        Some(native.to_string_lossy().to_string()),
+                        &mut pending,
+                    )
+                    .await?;
+                }
             }
         }
+        txn.commit().await?;
     }
 
     Ok(())
@@ -939,12 +898,16 @@ async fn snapshot_models(
     Ok(map)
 }
 
-async fn apply_deleted(
-    conn: &DatabaseConnection,
+async fn apply_deleted<C>(
+    conn: &C,
     folder: &nas_cfg_folder::Model,
     path_map: &mut HashMap<String, nas_res_file::Model>,
     path: &str,
-) -> AppResult<()> {
+    pending: &mut HashSet<(i64, i32)>,
+) -> AppResult<()>
+where
+    C: ConnectionTrait,
+{
     let model = path_map.remove(path);
     if !allows_upload(folder.sync) {
         return Ok(());
@@ -954,21 +917,25 @@ async fn apply_deleted(
     };
 
     // 删除先统一入日志队列，是否真正上传由上传阶段按同步策略判断。
-    enqueue_one(conn, folder, &model, opt::DELETE, None).await?;
+    enqueue_cached(conn, folder, &model, opt::DELETE, None, pending).await?;
     logger::info("扫描", format!("发现本地删除：{path}（已加入上传队列）"));
 
     Ok(())
 }
 
-async fn apply_created(
-    conn: &DatabaseConnection,
+async fn apply_created<C>(
+    conn: &C,
     folder: &nas_cfg_folder::Model,
     root: &Path,
     path_map: &mut HashMap<String, nas_res_file::Model>,
     root_res: &nas_res_file::Model,
     path: &str,
     entry: SnapEntry,
-) -> AppResult<()> {
+    pending: &mut HashSet<(i64, i32)>,
+) -> AppResult<()>
+where
+    C: ConnectionTrait,
+{
     let parent_path = paths::parent_virtual(path).unwrap_or_else(|| paths::VIRTUAL_TAG.to_string());
     let parent_id = path_map
         .get(&parent_path)
@@ -988,12 +955,13 @@ async fn apply_created(
         }
         if allows_upload(folder.sync) {
             let native = paths::to_native(root, path);
-            enqueue_one(
+            enqueue_cached(
                 conn,
                 folder,
                 model,
                 opt::CHANGE,
                 Some(native.to_string_lossy().to_string()),
+                pending,
             )
             .await?;
         }
@@ -1030,12 +998,13 @@ async fn apply_created(
 
     if allows_upload(folder.sync) {
         let native = paths::to_native(root, path);
-        enqueue_one(
+        enqueue_cached(
             conn,
             folder,
             &model,
             opt::CREATE,
             Some(native.to_string_lossy().to_string()),
+            pending,
         )
         .await?;
     }
@@ -1043,14 +1012,18 @@ async fn apply_created(
     Ok(())
 }
 
-async fn apply_rename(
-    conn: &DatabaseConnection,
+async fn apply_rename<C>(
+    conn: &C,
     folder: &nas_cfg_folder::Model,
     path_map: &mut HashMap<String, nas_res_file::Model>,
     old_path: &str,
     new_path: &str,
     entry: SnapEntry,
-) -> AppResult<()> {
+    pending: &mut HashSet<(i64, i32)>,
+) -> AppResult<()>
+where
+    C: ConnectionTrait,
+{
     let Some(mut model) = path_map.remove(old_path) else {
         return Ok(());
     };
@@ -1095,12 +1068,13 @@ async fn apply_rename(
         model.dir_id = parent_id;
         model.name = name;
         model.path = new_path.to_string();
-        enqueue_one(
+        enqueue_cached(
             conn,
             folder,
             &model,
             operation,
             Some(old_path.to_string()),
+            pending,
         )
         .await?;
     }
@@ -1109,14 +1083,36 @@ async fn apply_rename(
 }
 
 /// 入队去重后写入上传日志，目录同步与相册备份共用。
-pub(crate) async fn enqueue_one(
-    conn: &DatabaseConnection,
+pub(crate) async fn enqueue_one<C>(
+    conn: &C,
     folder: &nas_cfg_folder::Model,
     model: &nas_res_file::Model,
     operation: i32,
     src: Option<String>,
-) -> AppResult<()> {
+) -> AppResult<()>
+where
+    C: ConnectionTrait,
+{
     if db::has_pending_log(conn, folder.id, direction::UPLOAD, model.id, operation).await? {
+        return Ok(());
+    }
+
+    enqueue_cached(conn, folder, model, operation, src, &mut HashSet::new()).await
+}
+
+/// 用预载的待处理键去重后写入日志，供块事务内的批量入队使用。
+async fn enqueue_cached<C>(
+    conn: &C,
+    folder: &nas_cfg_folder::Model,
+    model: &nas_res_file::Model,
+    operation: i32,
+    src: Option<String>,
+    pending: &mut HashSet<(i64, i32)>,
+) -> AppResult<()>
+where
+    C: ConnectionTrait,
+{
+    if !pending.insert((model.id, operation)) {
         return Ok(());
     }
 
@@ -1501,6 +1497,125 @@ mod tests {
         assert_eq!(logs[0].res_id, gone.id);
         assert_eq!(logs[0].opt, opt::DELETE);
         assert_ne!(logs[0].res_id, unreadable.id);
+
+        conn.close().await.ok();
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn full_scan_builds_nested_ledger_once_and_skips_unchanged_writes() {
+        let (conn, base) = test_env("full-idempotent").await;
+        let folder = test_folder(&base, boolean::NO);
+        let root_res = test_root(&conn, &folder).await;
+        let root = paths::native_root(&folder.local_path);
+        std::fs::create_dir_all(root.join("sub")).expect("create sub dir");
+        std::fs::write(root.join("sub").join("a.txt"), b"abc").expect("write file");
+
+        let filter = Filter::from_folder(&folder);
+        let snapshot = full_scan(&conn, &folder, &root_res, &filter)
+            .await
+            .expect("首次全量扫描");
+        assert!(snapshot.contains_key("nas:/sub/a.txt"));
+
+        let rows = db::list_res_all(&conn, folder.id).await.expect("list ledger");
+        let sub = rows
+            .iter()
+            .find(|row| row.path == "nas:/sub")
+            .expect("目录台账");
+        assert_eq!(sub.dir_id, root_res.id);
+        let file = rows
+            .iter()
+            .find(|row| row.path == "nas:/sub/a.txt")
+            .expect("文件台账");
+        assert_eq!(file.dir_id, sub.id);
+        assert!(
+            upload_logs(&conn, folder.id)
+                .await
+                .iter()
+                .any(|log| log.res_id == file.id && log.opt == opt::CREATE)
+        );
+
+        // 模拟上传完成：文件状态回到 NORMAL 并记下 update_time。
+        db::set_res_scan_one(&conn, file.id, scan::NORMAL)
+            .await
+            .expect("mark normal");
+        let before = db::list_res_all(&conn, folder.id)
+            .await
+            .expect("list ledger")
+            .into_iter()
+            .find(|row| row.id == file.id)
+            .expect("文件台账")
+            .update_time;
+        let logs_before = upload_logs(&conn, folder.id).await.len();
+
+        // 第二次扫描：未变化文件不写库、不重复入队。
+        full_scan(&conn, &folder, &root_res, &filter)
+            .await
+            .expect("再次全量扫描");
+        let after = db::list_res_all(&conn, folder.id)
+            .await
+            .expect("list ledger")
+            .into_iter()
+            .find(|row| row.id == file.id)
+            .expect("文件台账")
+            .update_time;
+        assert_eq!(before, after, "未变化文件不应刷新 update_time");
+        assert_eq!(
+            upload_logs(&conn, folder.id).await.len(),
+            logs_before,
+            "未变化文件不应重复入队"
+        );
+
+        conn.close().await.ok();
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn full_scan_respects_incremental_delete_policy() {
+        let (conn, base) = test_env("full-delete").await;
+        let mut folder = test_folder(&base, boolean::YES);
+        let root_res = test_root(&conn, &folder).await;
+        let gone = db::insert_res_file(
+            &conn,
+            db::NewResFile {
+                folder_id: folder.id,
+                dir_id: root_res.id,
+                file_type: file_type::DOC,
+                kind: kind::NONE,
+                name: "gone.txt".to_string(),
+                path: "nas:/gone.txt".to_string(),
+                hash: None,
+                size: 3,
+                modify_time: 1000,
+                scan: scan::NORMAL,
+                nas_id: 9004,
+                ver: DEFAULT_VER,
+            },
+        )
+        .await
+        .expect("insert ledger");
+
+        let filter = Filter::from_folder(&folder);
+        full_scan(&conn, &folder, &root_res, &filter)
+            .await
+            .expect("增量策略扫描");
+        assert!(
+            upload_logs(&conn, folder.id).await.is_empty(),
+            "增量策略不应生成删除日志"
+        );
+
+        // 切换为完整策略后下一轮补发删除。
+        folder.inc = boolean::NO;
+        full_scan(&conn, &folder, &root_res, &filter)
+            .await
+            .expect("完整策略扫描");
+        assert!(
+            upload_logs(&conn, folder.id)
+                .await
+                .iter()
+                .any(|log| log.res_id == gone.id && log.opt == opt::DELETE),
+            "完整策略必须生成删除日志"
+        );
 
         conn.close().await.ok();
         let _ = std::fs::remove_dir_all(&base);

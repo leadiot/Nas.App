@@ -91,7 +91,6 @@ mod tests {
 
 /// 扫描状态，见 NasScanEnum。
 pub mod scan {
-    pub const TODO: i32 = 1;
     pub const NORMAL: i32 = 2;
     pub const DELETE: i32 = 3;
     pub const CREATE: i32 = 4;

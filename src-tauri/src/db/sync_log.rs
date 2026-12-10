@@ -281,6 +281,7 @@ pub async fn list_uploaded_normal_docs(
         .await
 }
 
+#[cfg(test)]
 pub async fn list_res_by_scan(
     conn: &DatabaseConnection,
     folder_id: i64,
@@ -311,10 +312,13 @@ pub struct NewResFile {
     pub ver: i64,
 }
 
-pub async fn insert_res_file(
-    conn: &DatabaseConnection,
+pub async fn insert_res_file<C>(
+    conn: &C,
     input: NewResFile,
-) -> Result<nas_res_file::Model, DbErr> {
+) -> Result<nas_res_file::Model, DbErr>
+where
+    C: ConnectionTrait,
+{
     let time = now_millis();
     let model = nas_res_file::ActiveModel {
         id: Set(next_id()),
@@ -345,11 +349,10 @@ pub async fn insert_res_file(
     model.insert(conn).await
 }
 
-pub async fn set_res_scan_one(
-    conn: &DatabaseConnection,
-    id: i64,
-    scan: i32,
-) -> Result<(), DbErr> {
+pub async fn set_res_scan_one<C>(conn: &C, id: i64, scan: i32) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
     let model = nas_res_file::ActiveModel {
         id: Set(id),
         scan: Set(scan),
@@ -364,14 +367,17 @@ pub async fn set_res_scan_one(
 /// 将指定目录（含其全部子孙）的 scan 状态批量更新。
 ///
 /// 用于目录读取失败等异常场景：读取不到时保持原记录、标记为 ERROR，
-/// 避免被 `todo_to_delete` 误判为本地删除而触发远端删除。
+/// 避免被删除判定误判为本地删除而触发远端删除。
 /// `dir_path` 为该目录的虚拟路径（如根目录为 `nas:/`）。
-pub async fn set_res_scan_subtree(
-    conn: &DatabaseConnection,
+pub async fn set_res_scan_subtree<C>(
+    conn: &C,
     folder_id: i64,
     dir_path: &str,
     scan: i32,
-) -> Result<u64, DbErr> {
+) -> Result<u64, DbErr>
+where
+    C: ConnectionTrait,
+{
     let prefix = if dir_path.ends_with('/') {
         dir_path.to_string()
     } else {
@@ -397,76 +403,22 @@ pub async fn set_res_scan_subtree(
     Ok(result.rows_affected)
 }
 
-pub async fn reset_res_scan(
-    conn: &DatabaseConnection,
-    folder_id: i64,
-    scan: i32,
-) -> Result<(), DbErr> {
-    nas_res_file::Entity::update_many()
-        .col_expr(nas_res_file::Column::Scan, sea_orm::sea_query::Expr::value(scan))
-        .col_expr(
-            nas_res_file::Column::UpdateTime,
-            sea_orm::sea_query::Expr::value(now_millis()),
-        )
-        .filter(nas_res_file::Column::FolderId.eq(folder_id))
-        .filter(nas_res_file::Column::IsDelete.eq(0))
-        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
-        .exec(conn)
-        .await?;
-
-    Ok(())
-}
-
-/// 扫描结束后，仍为 Todo 的记录视为本地已删除。
-pub async fn todo_to_delete(conn: &DatabaseConnection, folder_id: i64) -> Result<u64, DbErr> {
-    let result = nas_res_file::Entity::update_many()
-        .col_expr(nas_res_file::Column::Scan, sea_orm::sea_query::Expr::value(scan::DELETE))
-        .col_expr(
-            nas_res_file::Column::UpdateTime,
-            sea_orm::sea_query::Expr::value(now_millis()),
-        )
-        .filter(nas_res_file::Column::FolderId.eq(folder_id))
-        .filter(nas_res_file::Column::Scan.eq(scan::TODO))
-        .filter(nas_res_file::Column::DirId.ne(NORMAL_ID))
-        .filter(nas_res_file::Column::IsDelete.eq(0))
-        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
-        .exec(conn)
-        .await?;
-
-    Ok(result.rows_affected)
-}
-
-/// 统计目录中的有效资源记录数，供删除比例熔断使用。
-pub async fn count_res_by_folder(
-    conn: &DatabaseConnection,
-    folder_id: i64,
-) -> Result<u64, DbErr> {
-    nas_res_file::Entity::find()
-        .filter(nas_res_file::Column::FolderId.eq(folder_id))
-        .filter(nas_res_file::Column::IsDelete.eq(0))
-        .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
-        .count(conn)
-        .await
-}
-
-/// 把指定扫描状态的记录改回目标状态。
+/// 把目录内所有非 NORMAL 的扫描状态复位为 NORMAL。
 ///
-/// 与 `reset_res_scan` 不同，这里只动 `from` 一种状态，
-/// 不会抹掉同一轮扫描产生的 CREATE / CHANGE / ERROR 标记。
-pub async fn reset_scan_state(
-    conn: &DatabaseConnection,
-    folder_id: i64,
-    from: i32,
-    to: i32,
-) -> Result<u64, DbErr> {
+/// 全量扫描改为「快照差集」判定后不再依赖 TODO 标记，这里只负责清理上一轮中断
+/// 留下的 CREATE / CHANGE / DELETE / ERROR / DOWNLOAD 残留。
+pub async fn normalize_res_scan<C>(conn: &C, folder_id: i64) -> Result<u64, DbErr>
+where
+    C: ConnectionTrait,
+{
     let result = nas_res_file::Entity::update_many()
-        .col_expr(nas_res_file::Column::Scan, sea_orm::sea_query::Expr::value(to))
+        .col_expr(nas_res_file::Column::Scan, sea_orm::sea_query::Expr::value(scan::NORMAL))
         .col_expr(
             nas_res_file::Column::UpdateTime,
             sea_orm::sea_query::Expr::value(now_millis()),
         )
         .filter(nas_res_file::Column::FolderId.eq(folder_id))
-        .filter(nas_res_file::Column::Scan.eq(from))
+        .filter(nas_res_file::Column::Scan.ne(scan::NORMAL))
         .filter(nas_res_file::Column::IsDelete.eq(0))
         .filter(nas_res_file::Column::RowStatus.ne(row_status::DELETED))
         .exec(conn)
@@ -475,13 +427,16 @@ pub async fn reset_scan_state(
     Ok(result.rows_affected)
 }
 
-pub async fn set_res_meta(
-    conn: &DatabaseConnection,
+pub async fn set_res_meta<C>(
+    conn: &C,
     id: i64,
     size: i64,
     modify_time: i64,
     scan: i32,
-) -> Result<(), DbErr> {
+) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
     let model = nas_res_file::ActiveModel {
         id: Set(id),
         size: Set(size),
@@ -527,13 +482,16 @@ pub async fn set_res_nas_id(
     Ok(())
 }
 
-pub async fn set_res_parent(
-    conn: &DatabaseConnection,
+pub async fn set_res_parent<C>(
+    conn: &C,
     id: i64,
     parent_id: i64,
     name: &str,
     path: &str,
-) -> Result<(), DbErr> {
+) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
     let model = nas_res_file::ActiveModel {
         id: Set(id),
         dir_id: Set(parent_id),
@@ -694,10 +652,13 @@ pub struct NewLogFile {
     pub ver: i64,
 }
 
-pub async fn insert_log_file(
-    conn: &DatabaseConnection,
+pub async fn insert_log_file<C>(
+    conn: &C,
     input: NewLogFile,
-) -> Result<nas_log_file::Model, DbErr> {
+) -> Result<nas_log_file::Model, DbErr>
+where
+    C: ConnectionTrait,
+{
     let time = now_millis();
     let model = nas_log_file::ActiveModel {
         id: Set(next_id()),
@@ -728,13 +689,16 @@ pub async fn insert_log_file(
     model.insert(conn).await
 }
 
-pub async fn has_pending_log(
-    conn: &DatabaseConnection,
+pub async fn has_pending_log<C>(
+    conn: &C,
     folder_id: i64,
     dir: i32,
     res_id: i64,
     opt: i32,
-) -> Result<bool, DbErr> {
+) -> Result<bool, DbErr>
+where
+    C: ConnectionTrait,
+{
     let count = nas_log_file::Entity::find()
         .filter(nas_log_file::Column::FolderId.eq(folder_id))
         .filter(nas_log_file::Column::Dir.eq(dir))
