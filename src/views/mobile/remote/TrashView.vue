@@ -157,27 +157,15 @@ async function confirmClear() {
 <template>
   <div ref="root" class="mobile-page mt">
     <Teleport v-if="active" to="#mobile-appbar-actions">
-      <button
-        type="button"
-        class="appbar-btn"
-        :disabled="busy || items.length === 0"
-        :title="$t('files.trash.clear')"
-        :aria-label="$t('files.trash.clear')"
-        @click="openClear"
-      >
+      <button type="button" class="appbar-btn" :disabled="busy || items.length === 0" :title="$t('files.trash.clear')"
+        :aria-label="$t('files.trash.clear')" @click="openClear">
         <AppIcon name="trash" />
       </button>
     </Teleport>
 
     <div class="mt-search">
-      <input
-        v-model="keyword"
-        class="input"
-        type="search"
-        :placeholder="$t('files.trash.searchPlaceholder')"
-        @keyup.enter="applySearch"
-        @keyup.esc="clearSearch"
-      />
+      <input v-model="keyword" class="input" type="search" :placeholder="$t('files.trash.searchPlaceholder')"
+        @keyup.enter="applySearch" @keyup.esc="clearSearch" />
       <button type="button" class="btn" :disabled="loading" @click="applySearch">
         {{ $t("common.search") }}
       </button>
@@ -189,11 +177,7 @@ async function confirmClear() {
     </p>
     <ul v-else class="mobile-list">
       <li v-for="row in items" :key="row.id" class="mobile-row">
-        <div
-          class="mobile-row-front"
-          :class="{ selected: isSelected(row) }"
-          @click="toggle(row)"
-        >
+        <div class="mobile-row-front" :class="{ selected: isSelected(row) }" @click="toggle(row)">
           <span class="mt-check" :class="{ on: isSelected(row) }" aria-hidden="true">
             <AppIcon v-if="isSelected(row)" name="check" />
           </span>
@@ -209,18 +193,13 @@ async function confirmClear() {
       </li>
     </ul>
 
-    <div ref="sentinel" class="mobile-more">
+    <div ref="sentinel" class="mobile-more margin-tabbar">
       <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
       <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
     </div>
 
-    <div class="mt-actions">
-      <button
-        type="button"
-        class="btn btn-primary"
-        :disabled="busy || selectedIds.length === 0"
-        @click="restore"
-      >
+    <div class="mobile-footer">
+      <button type="button" class="btn btn-primary btn-block" :disabled="busy || selectedIds.length === 0" @click="restore">
         {{ $t("files.trash.restoreSelected") }} ({{ selectedIds.length }})
       </button>
     </div>
@@ -237,7 +216,8 @@ async function confirmClear() {
         <button type="button" class="btn" :disabled="busy" @click="confirmOpen = false">
           {{ $t("common.cancel") }}
         </button>
-        <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="confirmClear">
+        <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy"
+          @click="confirmClear">
           {{ $t("files.trash.clear") }}
         </button>
       </template>
@@ -314,20 +294,5 @@ async function confirmClear() {
 .mt-icon.doc {
   background: var(--brand-soft);
   color: var(--accent);
-}
-
-.mt-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  display: flex;
-  margin-top: auto;
-  padding: 8px 14px;
-  background: var(--row-bg);
-}
-
-.mt-actions .btn {
-  flex: 1;
-  justify-content: center;
 }
 </style>

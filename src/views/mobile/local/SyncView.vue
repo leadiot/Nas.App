@@ -290,14 +290,14 @@ onBeforeUnmount(() => {
     </ul>
 
     <!-- 对齐原生 foot_item_res_file：一次性列完即「没有更多数据了」 -->
-    <div v-if="entries.length" class="mobile-more">
+    <div v-if="entries.length" class="mobile-more margin-tabbar">
       <span v-if="loading">{{ $t("common.loading") }}</span>
       <span v-else>{{ $t("common.noMore") }}</span>
     </div>
 
     <!-- 对齐原生 activity_res_local 底部固定的「返回上层」大按钮 -->
     <div class="mobile-footer">
-      <button type="button" class="btn btn-primary btn-block ms-up-btn" @click="goUp">
+      <button type="button" class="btn btn-primary btn-block" @click="goUp">
         <AppIcon name="go-up" />
         <span>{{ $t("files.remote.goUp") }}</span>
       </button>
@@ -368,18 +368,6 @@ onBeforeUnmount(() => {
   margin-top: 2px;
   color: var(--muted);
   font-size: 12px;
-}
-
-.ms-up-btn {
-  gap: 8px;
-  height: 44px;
-  padding: 0 12px;
-  font-size: 14px;
-}
-
-.ms-up-btn svg {
-  width: 18px;
-  height: 18px;
 }
 
 /* 详情弹窗 */

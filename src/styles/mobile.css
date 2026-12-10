@@ -1,5 +1,8 @@
 /* 移动端共享骨架：跨页一致的顶栏按钮、全宽列表、空状态与通用控件。
    各页 scoped 样式无法互相复用，因此这些块集中在这里并在 main.js 全局引入。 */
+:root {
+  --tabbar-height: 56px;
+}
 
 /* ── 顶栏操作按钮：页面 Teleport 到 #mobile-appbar-actions 的按钮共用 ── */
 .appbar-btn {
@@ -258,6 +261,10 @@
   padding: 10px 14px;
   border-top: 1px solid var(--border);
   background: var(--panel);
+}
+
+.margin-tabbar {
+  margin-bottom: var(--tabbar-height);
 }
 
 /* ── 应用包通用控件（原 app.css，与移动端各页同构） ── */

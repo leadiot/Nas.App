@@ -317,13 +317,13 @@ function onRowClick(row) {
       </li>
     </ul>
 
-    <div ref="sentinel" class="mobile-more">
+    <div ref="sentinel" class="mobile-more margin-tabbar">
       <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
       <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
     </div>
 
-    <div v-if="canGoUp" class="mr-up">
-      <button type="button" class="btn btn-primary" :disabled="loading" @click="onGoUp">
+    <div v-if="canGoUp" class="mobile-footer">
+      <button type="button" class="btn btn-primary btn-block" :disabled="loading" @click="onGoUp">
         {{ $t("files.remote.goUp") }}
       </button>
     </div>
@@ -430,20 +430,6 @@ function onRowClick(row) {
   color: var(--muted);
 }
 
-.mr-up {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  display: flex;
-  margin-top: auto;
-  padding: 8px 14px;
-  background: var(--row-bg);
-}
-
-.mr-up .btn {
-  flex: 1;
-  justify-content: center;
-}
 
 .mr-info {
   display: grid;

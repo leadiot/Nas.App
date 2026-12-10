@@ -277,7 +277,7 @@ onBeforeUnmount(() => {
 .tabbar {
   display: flex;
   flex: none;
-  height: 56px;
+  height: var(--tabbar-height);
   border-top: 1px solid var(--border);
   background: var(--panel);
 }
