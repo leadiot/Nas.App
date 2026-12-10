@@ -35,14 +35,6 @@ jobs:
             os: ubuntu-22.04
             platform: linux
             arch: x86_64
-          - id: macos-x86_64
-            os: macos-15-intel
-            platform: macos
-            arch: x86_64
-          - id: macos-aarch64
-            os: macos-15
-            platform: macos
-            arch: aarch64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -98,21 +90,13 @@ jobs:
           fi
 
       # 一个平台一台机器：pack.ps1 会校验 -Platform 与 runner 主机一致，
-      # 并按平台自动选用 tauri.release / tauri.linux.release / tauri.macos.release 配置。
+      # 并按平台自动选用 tauri.release / tauri.linux.release 配置。
       - name: 打包（平台专用安装包 + 免安装通用包）
         if: github.event_name != 'pull_request'
         shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # 未配置 Apple 证书时用 "-" 做 ad-hoc 签名，保证 ARM 机器上产出的 app 能启动；
-          # 配置了证书则由 secrets 覆盖，并配合下面三项完成公证。
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY || '-' }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           ./scripts/pack.ps1 -Platform ${{ matrix.platform }} -Arch ${{ matrix.arch }} -OutputDir artifacts
 
@@ -251,20 +235,17 @@ jobs:
           {
             echo "## ${{ github.ref_name }}"
             echo
-            echo "桌面端 4 个平台专用版本，每个平台另附一个免安装通用包；Android 提供通用 APK / AAB 与按 ABI 拆分的专用 APK。"
+            echo "桌面端 2 个平台专用版本，每个平台另附一个免安装通用包；Android 提供通用 APK / AAB 与按 ABI 拆分的专用 APK。"
             echo
             echo "| 平台 | 平台专用安装包 | 免安装通用包 | 自动更新包 |"
             echo "| --- | --- | --- | --- |"
             echo "| Windows x86_64 | \`*-setup.exe\`（NSIS） | \`*-portable.zip\` | \`*-setup.exe\` + \`.sig\` |"
             echo "| Linux x86_64 | \`*.deb\` / \`*.AppImage\` | \`*-portable.zip\` | \`*.AppImage.tar.gz\` + \`.sig\` |"
-            echo "| macOS x86_64（Intel） | \`*.dmg\` | \`*-portable.zip\` | \`*.app.tar.gz\` + \`.sig\` |"
-            echo "| macOS aarch64（Apple Silicon） | \`*.dmg\` | \`*-portable.zip\` | \`*.app.tar.gz\` + \`.sig\` |"
             echo
             echo "- 每个发布文件均附带同名 \`.sha256\`；\`*.manifest.json\` 是机器可读的产物清单。"
             echo "- 免安装通用包解压即用，不写注册表、不装服务，但**不参与自动更新**；升级请重新下载覆盖。"
-            echo "- \`*.app.tar.gz\` / \`*.AppImage.tar.gz\` / \`*.sig\` 仅供程序内「检查更新」，普通用户无需下载。"
+            echo "- \`*.AppImage.tar.gz\` / \`*.sig\` 仅供程序内「检查更新」，普通用户无需下载。"
             echo "- 自动更新：把 \`latest.json\` 与各平台更新包及其 \`.sig\` 上传到 \`http://www.c-nas.net/updates/\` 后客户端才会收到新版本。"
-            echo "- macOS 未配置 Apple 证书时为 ad-hoc 签名，首次打开需执行 \`xattr -d com.apple.quarantine Nas.Net.app\`（详见随包 \`readme.txt\`）。"
             echo "- Android 由 CI 签名，APK/AAB 需手动分发，不参与自动更新。"
             echo
             echo "### 产物清单"
@@ -281,8 +262,6 @@ jobs:
             release/artifacts/**/*.deb
             release/artifacts/**/*.AppImage
             release/artifacts/**/*.AppImage.tar.gz
-            release/artifacts/**/*.dmg
-            release/artifacts/**/*.app.tar.gz
             release/artifacts/**/*.zip
             release/artifacts/**/*.sha256
             release/artifacts/**/*.manifest.json
@@ -294,4 +273,4 @@ jobs:
 
       # 更新真正的分发在自建站点上，上传方式定了以后在这里补一步即可（需要站点凭据，别写进仓库）。
       # - name: 上传到更新源
-      #   run: rsync -a --include='*/' --include='*.exe' --include='*.AppImage.tar.gz' --include='*.app.tar.gz' --include='latest.json' --exclude='*' release/artifacts/ deploy@www.c-nas.net:updates/
+      #   run: rsync -a --include='*/' --include='*.exe' --include='*.AppImage.tar.gz' --include='latest.json' --exclude='*' release/artifacts/ deploy@www.c-nas.net:updates/

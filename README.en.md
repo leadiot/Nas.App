@@ -27,8 +27,6 @@ Tauri 2 + Rust (edition 2024) + Vue 3 (`<script setup>` + Composition API) + Vit
 | --- | --- | --- |
 | Windows x86_64 | NSIS `*-setup.exe` + portable `*-portable.zip` | Released, built in CI |
 | Linux x86_64 | `.deb` + `.AppImage` + portable `*-portable.zip` | Built in CI |
-| macOS x86_64 (Intel) | `.dmg` + portable `*-portable.zip` | Built in CI (ad-hoc signed unless an Apple certificate is configured) |
-| macOS aarch64 (Apple Silicon) | `.dmg` + portable `*-portable.zip` | Built in CI (ad-hoc signed unless an Apple certificate is configured) |
 | Android | Universal APK + AAB + per-ABI APKs | Built in CI on tags (arm64-v8a / armeabi-v7a / x86 / x86_64); debugging below |
 | iOS | IPA | Not supported yet |
 
@@ -39,7 +37,6 @@ Tauri 2 + Rust (edition 2024) + Vue 3 (`<script setup>` + Composition API) + Vit
 - Platform dependencies:
   - Windows: Microsoft Visual C++ Build Tools, WebView2 runtime (preinstalled on Windows 11)
   - Linux: `libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
-  - macOS: Xcode Command Line Tools
   - Android: Android SDK (with NDK) and a JDK (Android Studio's bundled JBR works)
 
 ## Quick start
@@ -90,17 +87,14 @@ Debugging:
 ```powershell
 npm run build:release          # Windows (NSIS)
 npm run build:release:linux    # Linux (deb + AppImage, needs a machine with WebKitGTK)
-npm run build:release:macos    # macOS (dmg + app)
 .\scripts\pack.ps1             # One-shot packaging for the current platform: installers + portable + SHA256 + manifest
 ```
 
 `scripts/pack.ps1` is the packaging script shared by local builds and CI: it detects the host platform (Tauri cannot cross-compile, so passing another platform fails), picks the matching `tauri.*.release.conf.json`, collects platform-specific installers / updater bundles / `.sig` files, builds a portable `*-portable.zip` (extract and run, no installer, no auto-update), and emits a `.sha256` per release file plus a `*.manifest.json` inventory. Output defaults to `artifacts/`; use `-OutputDir` to override and `-SkipBuild` to repackage existing artifacts. See the bundled `readme.txt` for details on each package.
 
-A pull request against `master` triggers `.github/workflows/release.yml` for the frontend build and Rust unit tests (no packaging or publishing). Pushing a `vX.Y.Z` tag additionally builds Windows x86_64, Linux x86_64, macOS x86_64 and macOS aarch64 on four runners in parallel (Tauri cannot cross-compile, so one platform needs one machine), plus Android separately. `scripts/gen-latest-json.mjs` collects the desktop artifacts and their `.sig` files into `latest.json`, and all installers, portable bundles and checksums are attached to a GitHub Release.
+A pull request against `master` triggers `.github/workflows/release.yml` for the frontend build and Rust unit tests (no packaging or publishing). Pushing a `vX.Y.Z` tag additionally builds Windows x86_64 and Linux x86_64 on two runners in parallel (Tauri cannot cross-compile, so one platform needs one machine), plus Android separately. `scripts/gen-latest-json.mjs` collects the desktop artifacts and their `.sig` files into `latest.json`, and all installers, portable bundles and checksums are attached to a GitHub Release.
 
 Android release builds are signed in CI: configure the repository secrets `ANDROID_KEY_BASE64` (base64 of the upload keystore), `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. For local release builds, generate a keystore as described in the Tauri docs, write `src-tauri/gen/android/keystore.properties`, then run `npm run tauri android build`; without that file the output is unsigned. Android does not take part in auto-updates, so APK/AAB files must be distributed manually.
-
-Without an Apple certificate the macOS app is ad-hoc signed; on first launch run `xattr -d com.apple.quarantine /path/to/Nas.Net.app`. Configure `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` to enable proper signing and notarization in CI.
 
 Configure `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as repository secrets — one minisign key signs every platform, and its public key is embedded in `tauri.conf.json`. Set `TAURI_SIGNING_PRIVATE_KEY` to the complete `.key` file (both lines, including the `untrusted comment: …` line) or its base64; pasting only the second line makes the build fail with `Missing comment in secret key`. Leave the password secret empty if the key has none. The tag version must match `version` in `src-tauri/tauri.conf.json`.
 

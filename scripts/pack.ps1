@@ -17,18 +17,16 @@
     产物命名：Nas.Net_<版本>_<平台>-<架构>_<用途>.<后缀>
       windows-x86_64 : -setup.exe（NSIS，兼自动更新包）、-portable.zip
       linux-x86_64   : .deb、.AppImage、.AppImage.tar.gz（自动更新包）、-portable.zip
-      macos-x86_64   : .dmg、.app.tar.gz（自动更新包）、-portable.zip
-      macos-aarch64  : 同上
     每个发布文件另有同名 .sha256；更新包的 .sig 由 Tauri 生成，原样一并复制。
     *-portable.zip 是不含安装程序的免安装通用包，解压即用，不参与自动更新。
 
 .PARAMETER Platform
-    目标平台：auto（默认，取当前主机）/ windows / linux / macos。
+    目标平台：auto（默认，取当前主机）/ windows / linux。
     传入与当前主机不一致的值会直接报错，因为 Tauri 不支持交叉编译。
 
 .PARAMETER Arch
     目标架构：auto（默认，取当前主机）/ x86_64 / aarch64。
-    仅用于产物命名；与主机不一致时给出警告（CI 的 macOS 两个 runner 会显式传值）。
+    仅用于产物命名；与主机不一致时给出警告（CI 的各平台 runner 会显式传值）。
 
 .PARAMETER Version
     版本号 x.y.z。不传则读取 src-tauri/tauri.conf.json 的 version。
@@ -47,11 +45,11 @@
     .\scripts\pack.ps1 -Version 2.0.13 -OutputDir D:\Release\Nas.Net
 
 .EXAMPLE
-    .\scripts\pack.ps1 -Platform macos -Arch aarch64 -SkipBuild
+    .\scripts\pack.ps1 -Platform windows -Arch x86_64 -SkipBuild
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('auto', 'windows', 'linux', 'macos')]
+    [ValidateSet('auto', 'windows', 'linux')]
     [string]$Platform = 'auto',
     [ValidateSet('auto', 'x86_64', 'aarch64')]
     [string]$Arch = 'auto',
@@ -69,7 +67,6 @@ function Get-HostPlatform {
     if ($PSVersionTable.PSVersion.Major -ge 6) {
         if ($IsWindows) { return 'windows' }
         if ($IsLinux) { return 'linux' }
-        if ($IsMacOS) { return 'macos' }
         throw "无法识别的操作系统：$([System.Environment]::OSVersion)"
     }
     # PowerShell 5.1 只运行在 Windows 上
@@ -123,7 +120,6 @@ $rid = "$Platform-$Arch"
 $configByPlatform = @{
     windows = 'src-tauri/tauri.release.conf.json'
     linux   = 'src-tauri/tauri.linux.release.conf.json'
-    macos   = 'src-tauri/tauri.macos.release.conf.json'
 }
 $config = $configByPlatform[$Platform]
 
@@ -226,15 +222,6 @@ switch ($Platform) {
         if ($f) { Copy-ReleaseFile $f.FullName "${prefix}.AppImage.tar.gz" 'updater' }
         else { Write-Warning 'appimage 目录下未找到 *.AppImage.tar.gz' }
     }
-    'macos' {
-        $f = Find-First (Join-Path $bundleDir 'dmg') '*.dmg'
-        if ($f) { Copy-ReleaseFile $f.FullName "${prefix}.dmg" 'installer' }
-        else { Write-Warning 'dmg 目录下未找到 *.dmg' }
-
-        $f = Find-First (Join-Path $bundleDir 'macos') '*.app.tar.gz'
-        if ($f) { Copy-ReleaseFile $f.FullName "${prefix}.app.tar.gz" 'updater' }
-        else { Write-Warning 'macos 目录下未找到 *.app.tar.gz' }
-    }
 }
 
 # ---------------------------------------------------------------------------
@@ -263,16 +250,6 @@ switch ($Platform) {
         if (-not $bin) { throw "未找到主程序二进制：$releaseDir/Nas.Net" }
         Copy-Item -LiteralPath $bin -Destination (Join-Path $payload 'Nas.Net') -Force
     }
-    'macos' {
-        $appDir = $null
-        $macosBundle = Join-Path $bundleDir 'macos'
-        if (Test-Path -LiteralPath $macosBundle) {
-            $appDir = Get-ChildItem -LiteralPath $macosBundle -Filter '*.app' -Directory |
-                Select-Object -First 1
-        }
-        if (-not $appDir) { throw "未找到 .app 目录：$macosBundle" }
-        Copy-Item -LiteralPath $appDir.FullName -Destination (Join-Path $payload 'Nas.Net.app') -Recurse -Force
-    }
 }
 
 Add-Type -AssemblyName System.IO.Compression -ErrorAction SilentlyContinue
@@ -286,14 +263,13 @@ if (Test-Path -LiteralPath $zipPath) { [IO.File]::Delete($zipPath) }
     [System.IO.Compression.CompressionLevel]::Optimal, $false)
 
 # Windows 上创建 zip 不写 Unix 权限位，解压后 Linux 二进制会变成 0644 无法执行；
-# macOS .app 内的可执行文件同理。这里补写 0100755 << 16。
+# 这里补写 0100755 << 16。
 # Windows PowerShell 5.1 用反斜杠作条目名，pwsh 7 用正斜杠，统一替换后判断。
 $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Update)
 try {
     foreach ($entry in $zip.Entries) {
         $n = $entry.FullName.Replace('\', '/')
-        $isExec = ($Platform -eq 'linux' -and $n -eq 'Nas.Net') -or
-                  ($Platform -eq 'macos' -and $n -match '\.app/Contents/MacOS/[^/]+$')
+        $isExec = ($Platform -eq 'linux' -and $n -eq 'Nas.Net')
         if ($isExec) { $entry.ExternalAttributes = [int](0x81ED0000) }
     }
 } finally { $zip.Dispose() }

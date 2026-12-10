@@ -34,7 +34,6 @@ const ARCH = [
 const KINDS = [
   { suffix: "-setup.exe", key: (arch) => `windows-${arch}` },
   { suffix: ".AppImage.tar.gz", key: (arch) => `linux-${arch}` },
-  { suffix: ".app.tar.gz", key: (arch) => `darwin-${arch}` },
 ];
 
 function platformKey(name) {

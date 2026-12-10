@@ -98,7 +98,7 @@ Write-Host '[3/6] 版本文件已更新'
 
 # 5. 提交版本变更：tag 必须指向包含新版本的提交，否则 CI 校验不通过
 Invoke-Git 'add', 'scripts/version.txt', 'package.json', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'src-tauri/tauri.conf.json'
-Invoke-Git 'commit', '-m', "发布 v$newVersion"
+Invoke-Git 'commit', '-m', "Set version to v$newVersion"
 Write-Host '[4/6] 版本变更已提交'
 
 # 6. 打标签并推送分支与标签
