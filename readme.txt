@@ -28,10 +28,10 @@
 【免安装通用包（portable）怎么用】
   这是与平台专用安装包并列的「通用版本」：不含安装程序，不修改系统设置，
   解压到任意目录即可运行，适合 U 盘随身带、多实例、或无管理员权限的环境。
-  包内顶层内容：
+  压缩包内为 Nas.Net/ 目录，其下内容：
     Windows  Nas.Net.exe + readme.txt
     Linux    Nas.Net（可执行文件，zip 内已写入 0755 权限）+ readme.txt
-  启动方式：
+  启动方式（进入 Nas.Net/ 目录后）：
     Windows  双击 Nas.Net.exe
     Linux    ./Nas.Net        （若提示 Permission denied：chmod +x Nas.Net）
   数据默认写在启动目录下的 data/，可用 --app-data <路径> 或环境变量

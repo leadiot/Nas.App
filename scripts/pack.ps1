@@ -7,7 +7,7 @@
       1. 读取 src-tauri/tauri.conf.json 的版本号（或由 -Version 显式指定）；
       2. 识别当前主机平台与架构，按平台选用对应的 release 配置执行 Tauri 构建；
       3. 整理平台专用安装包 / 更新包及其 .sig 签名，统一命名；
-      4. 生成免安装通用包（-portable.zip），包内附 readme.txt，Unix 可执行文件补 0755 权限；
+      4. 生成免安装通用包（-portable.zip）：解压后为 Nas.Net/ 目录，内含主程序与 readme.txt，Unix 可执行文件补 0755 权限；
       5. 为每个发布文件生成 .sha256 校验文件，并输出 manifest.json 产物清单。
 
     重要约束（与项目 AGENTS.md 一致）：Tauri 不能交叉编译，一个平台必须一台机器。
@@ -229,7 +229,9 @@ switch ($Platform) {
 # ---------------------------------------------------------------------------
 Write-Host '[3/4] 生成免安装通用包 ...'
 if (Test-Path -LiteralPath $workDir) { [IO.Directory]::Delete($workDir, $true) }
-$payload = Join-Path $workDir 'payload'
+# 压缩包顶层为 Nas.Net/，其下放主程序与 readme.txt；解压后不会散落一地。
+$payloadName = 'Nas.Net'
+$payload = Join-Path $workDir $payloadName
 New-Item -ItemType Directory -Force -Path $payload | Out-Null
 Copy-Item -LiteralPath $readme -Destination (Join-Path $payload 'readme.txt') -Force
 
@@ -260,7 +262,7 @@ $zipPath = Join-Path $OutputDir $zipName
 if (Test-Path -LiteralPath $zipPath) { [IO.File]::Delete($zipPath) }
 [System.IO.Compression.ZipFile]::CreateFromDirectory(
     $payload, $zipPath,
-    [System.IO.Compression.CompressionLevel]::Optimal, $false)
+    [System.IO.Compression.CompressionLevel]::Optimal, $true)
 
 # Windows 上创建 zip 不写 Unix 权限位，解压后 Linux 二进制会变成 0644 无法执行；
 # 这里补写 0100755 << 16。
@@ -269,7 +271,7 @@ $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.Zi
 try {
     foreach ($entry in $zip.Entries) {
         $n = $entry.FullName.Replace('\', '/')
-        $isExec = ($Platform -eq 'linux' -and $n -eq 'Nas.Net')
+        $isExec = ($Platform -eq 'linux' -and $n -eq "$payloadName/Nas.Net")
         if ($isExec) { $entry.ExternalAttributes = [int](0x81ED0000) }
     }
 } finally { $zip.Dispose() }
