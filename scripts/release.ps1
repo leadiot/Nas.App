@@ -2,9 +2,11 @@
 # 版本号取本目录的 version.txt（x.y.z），默认第三段加一，然后同步到 package.json、
 # src-tauri/Cargo.toml、src-tauri/Cargo.lock 与 src-tauri/tauri.conf.json。
 # 注意：CI 会校验 tag 与 tauri.conf.json 的版本一致，版本变更必须先提交再打标签。
+# 推送 tag 后由 .github/workflows/release.yml 分平台产出桌面专用安装包、免安装
+# 通用包与 Android 包，并生成 latest.json 与 GitHub Release。
 
 $ErrorActionPreference = 'Stop'
-# 脚本位于 release/，除 version.txt 外的路径都相对仓库根目录解析
+# 脚本位于 scripts/，除 version.txt 外的路径都相对仓库根目录解析
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
@@ -67,7 +69,11 @@ if (Test-Path $versionPath) {
     $current = ([IO.File]::ReadAllText($versionPath)).Trim()
 }
 if (-not $current) {
-    $current = (Get-Content (Join-Path $root 'src-tauri/tauri.conf.json') -Raw | ConvertFrom-Json).version
+    # 显式按 UTF-8 读取：PowerShell 5.1 的 Get-Content 会把无 BOM 的 UTF-8 当 ANSI 读，
+    # tauri.conf.json 含中文窗口标题时会乱码并让 ConvertFrom-Json 失败。
+    $conf = [IO.File]::ReadAllText(
+        (Join-Path $root 'src-tauri/tauri.conf.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json
+    $current = $conf.version
     Write-Host "version.txt 为空，以 tauri.conf.json 的 $current 作为当前版本"
 }
 
@@ -91,7 +97,7 @@ Set-VersionField (Join-Path $root 'src-tauri/tauri.conf.json') '("version"\s*:\s
 Write-Host '[3/6] 版本文件已更新'
 
 # 5. 提交版本变更：tag 必须指向包含新版本的提交，否则 CI 校验不通过
-Invoke-Git 'add', 'release/version.txt', 'package.json', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'src-tauri/tauri.conf.json'
+Invoke-Git 'add', 'scripts/version.txt', 'package.json', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'src-tauri/tauri.conf.json'
 Invoke-Git 'commit', '-m', "发布 v$newVersion"
 Write-Host '[4/6] 版本变更已提交'
 

@@ -13,6 +13,9 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 env:
   # 更新源与产物目录，latest.json 里的下载地址按它拼
   UPDATE_BASE_URL: http://www.c-nas.net/updates/
@@ -26,10 +29,20 @@ jobs:
         include:
           - id: windows-x86_64
             os: windows-latest
-            config: src-tauri/tauri.release.conf.json
+            platform: windows
+            arch: x86_64
           - id: linux-x86_64
             os: ubuntu-22.04
-            config: src-tauri/tauri.linux.release.conf.json
+            platform: linux
+            arch: x86_64
+          - id: macos-x86_64
+            os: macos-15-intel
+            platform: macos
+            arch: x86_64
+          - id: macos-aarch64
+            os: macos-15
+            platform: macos
+            arch: aarch64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -55,7 +68,7 @@ jobs:
           workspaces: src-tauri
 
       - name: 安装 Linux 构建依赖
-        if: matrix.id == 'linux-x86_64'
+        if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -84,71 +97,35 @@ jobs:
             exit 1
           fi
 
-      - name: 打包
+      # 一个平台一台机器：pack.ps1 会校验 -Platform 与 runner 主机一致，
+      # 并按平台自动选用 tauri.release / tauri.linux.release / tauri.macos.release 配置。
+      - name: 打包（平台专用安装包 + 免安装通用包）
         if: github.event_name != 'pull_request'
+        shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npm run tauri -- build --config ${{ matrix.config }}
-
-      - name: 打包 portable（Windows 免安装版）
-        if: matrix.id == 'windows-x86_64' && github.event_name != 'pull_request'
-        shell: pwsh
+          # 未配置 Apple 证书时用 "-" 做 ad-hoc 签名，保证 ARM 机器上产出的 app 能启动；
+          # 配置了证书则由 secrets 覆盖，并配合下面三项完成公证。
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY || '-' }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          $version = node -p "require('./src-tauri/tauri.conf.json').version"
-          # mainBinaryName 在部分 CLI 版本下不改写 cargo 产物名，两种都认
-          $bin = @("Nas.Net", "nas-net") | ForEach-Object { "src-tauri/target/release/$_.exe" } |
-            Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $bin) { throw "未找到主程序 exe" }
-          $dir = "src-tauri/target/release/bundle/portable"
-          New-Item -ItemType Directory -Force -Path $dir | Out-Null
-          Copy-Item $bin "$dir/Nas.Net.exe" -Force
-          Compress-Archive -Path "$dir/Nas.Net.exe" `
-            -DestinationPath "$dir/Nas.Net_${version}_windows-x64-portable.zip" -Force
+          ./scripts/pack.ps1 -Platform ${{ matrix.platform }} -Arch ${{ matrix.arch }} -OutputDir artifacts
 
-      - name: 整理产物（文件名带平台字样）
+      - name: 产物清单
         if: github.event_name != 'pull_request'
         shell: bash
-        run: |
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          bundle=src-tauri/target/release/bundle
-          mkdir -p release/desktop
-          # 新文件名保留后缀（-setup.exe / .AppImage.tar.gz）与架构字样（x86_64），gen-latest-json.mjs 据此识别平台与更新包
-          if [ "${{ matrix.id }}" = "windows-x86_64" ]; then
-            for f in "$bundle"/nsis/*-setup.exe; do
-              [ -f "$f" ] || continue
-              cp "$f" "release/desktop/Nas.Net_${version}_windows-x86_64-setup.exe"
-              [ -f "$f.sig" ] && cp "$f.sig" "release/desktop/Nas.Net_${version}_windows-x86_64-setup.exe.sig"
-            done
-            # 免安装版原名为 windows-x64，统一成 windows-x86_64
-            for f in "$bundle"/portable/*.zip; do
-              [ -f "$f" ] || continue
-              cp "$f" "release/desktop/Nas.Net_${version}_windows-x86_64-portable.zip"
-            done
-          else
-            for f in "$bundle"/appimage/*.AppImage; do
-              [ -f "$f" ] || continue
-              cp "$f" "release/desktop/Nas.Net_${version}_linux-x86_64.AppImage"
-            done
-            for f in "$bundle"/appimage/*.AppImage.tar.gz; do
-              [ -f "$f" ] || continue
-              cp "$f" "release/desktop/Nas.Net_${version}_linux-x86_64.AppImage.tar.gz"
-              [ -f "$f.sig" ] && cp "$f.sig" "release/desktop/Nas.Net_${version}_linux-x86_64.AppImage.tar.gz.sig"
-            done
-            for f in "$bundle"/deb/*.deb; do
-              [ -f "$f" ] || continue
-              cp "$f" "release/desktop/Nas.Net_${version}_linux-x86_64.deb"
-            done
-          fi
-          echo "整理后产物："
-          ls -1 release/desktop
+        run: ls -lh artifacts
 
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: bundle-${{ matrix.id }}
-          # 只上传整理后的最终安装包：appimage 目录里还有解包 deb 留下的中间产物（data.tar.gz、usr 下的 .so 等），不能整目录上传
-          path: release/desktop/*
+          path: artifacts/*
           if-no-files-found: error
 
   android:
@@ -224,16 +201,19 @@ jobs:
         run: |
           version=$(node -p "require('./src-tauri/tauri.conf.json').version")
           mkdir -p release/android
-          # 每个 ABI 一个 APK，输出目录名即 ABI（arm64-v8a / armeabi-v7a / x86 / x86_64）
-          # 用通配符而非写死 ABI，避免 CLI 版本改动命名规则时漏收产物
           for apk in src-tauri/gen/android/app/build/outputs/apk/*/release/*.apk; do
             [ -f "$apk" ] || continue
             abi=$(basename "$(dirname "$(dirname "$apk")")")
             cp "$apk" "release/android/Nas.Net_${version}_android-${abi}.apk"
           done
-          # 通用 AAB 供 Google Play 上架，商店会按设备 ABI 自动分发
           cp src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab \
             "release/android/Nas.Net_${version}_android-universal.aab"
+          # Android 产物同样给出 SHA256，与桌面端保持一致
+          cd release/android
+          for f in *.apk *.aab; do
+            [ -f "$f" ] || continue
+            sha256sum "$f" > "$f.sha256"
+          done
 
       - uses: actions/upload-artifact@v7
         with:
@@ -242,7 +222,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: 合并 latest.json
+    name: 合并 latest.json 并发 Release
     needs: [build, android]
     # 只有 vX.Y.Z 标签才发 Release；手动触发仅留构建产物
     if: startsWith(github.ref, 'refs/tags/v')
@@ -265,18 +245,31 @@ jobs:
             --base-url "$UPDATE_BASE_URL" \
             --notes "${{ github.ref_name }} 由 GitHub Actions 构建。"
 
-      - name: 产物清单
+      - name: 生成 Release Notes
         run: |
-          find release -type f \( -name '*.exe' -o -name '*.sig' -o -name '*.deb' -o -name '*.AppImage*' -o -name '*.apk' -o -name '*.aab' -o -name '*-portable.zip' -o -name 'latest.json' \) | sort > "$RUNNER_TEMP/files.txt"
+          find release/artifacts -type f | sort > "$RUNNER_TEMP/files.txt"
           {
-            echo "${{ github.ref_name }}"
+            echo "## ${{ github.ref_name }}"
             echo
-            echo "Release 产物："
+            echo "桌面端 4 个平台专用版本，每个平台另附一个免安装通用包；Android 提供通用 APK / AAB 与按 ABI 拆分的专用 APK。"
+            echo
+            echo "| 平台 | 平台专用安装包 | 免安装通用包 | 自动更新包 |"
+            echo "| --- | --- | --- | --- |"
+            echo "| Windows x86_64 | \`*-setup.exe\`（NSIS） | \`*-portable.zip\` | \`*-setup.exe\` + \`.sig\` |"
+            echo "| Linux x86_64 | \`*.deb\` / \`*.AppImage\` | \`*-portable.zip\` | \`*.AppImage.tar.gz\` + \`.sig\` |"
+            echo "| macOS x86_64（Intel） | \`*.dmg\` | \`*-portable.zip\` | \`*.app.tar.gz\` + \`.sig\` |"
+            echo "| macOS aarch64（Apple Silicon） | \`*.dmg\` | \`*-portable.zip\` | \`*.app.tar.gz\` + \`.sig\` |"
+            echo
+            echo "- 每个发布文件均附带同名 \`.sha256\`；\`*.manifest.json\` 是机器可读的产物清单。"
+            echo "- 免安装通用包解压即用，不写注册表、不装服务，但**不参与自动更新**；升级请重新下载覆盖。"
+            echo "- \`*.app.tar.gz\` / \`*.AppImage.tar.gz\` / \`*.sig\` 仅供程序内「检查更新」，普通用户无需下载。"
+            echo "- 自动更新：把 \`latest.json\` 与各平台更新包及其 \`.sig\` 上传到 \`http://www.c-nas.net/updates/\` 后客户端才会收到新版本。"
+            echo "- macOS 未配置 Apple 证书时为 ad-hoc 签名，首次打开需执行 \`xattr -d com.apple.quarantine Nas.Net.app\`（详见随包 \`readme.txt\`）。"
+            echo "- Android 由 CI 签名，APK/AAB 需手动分发，不参与自动更新。"
+            echo
+            echo "### 产物清单"
+            echo
             sed 's|^|- `|; s|$|`|' "$RUNNER_TEMP/files.txt"
-            echo
-            # echo "桌面端自动更新：把 \`*-setup.exe\`、\`*.AppImage.tar.gz\` 和 \`latest.json\` 放到站点的 \`updates/\` 目录。"
-            # echo "Android：APK/AAB 供手动安装与上架，Tauri 更新器不支持移动端，不写入 latest.json。"
-            # echo "Windows 免安装版：解压 \`*-portable.zip\` 直接运行（需系统已有 WebView2 运行时），不参与自动更新。"
           } > "$RUNNER_TEMP/body.md"
           cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
 
@@ -288,12 +281,17 @@ jobs:
             release/artifacts/**/*.deb
             release/artifacts/**/*.AppImage
             release/artifacts/**/*.AppImage.tar.gz
+            release/artifacts/**/*.dmg
+            release/artifacts/**/*.app.tar.gz
+            release/artifacts/**/*.zip
+            release/artifacts/**/*.sha256
+            release/artifacts/**/*.manifest.json
             release/artifacts/**/*.apk
             release/artifacts/**/*.aab
-            release/artifacts/**/*-portable.zip
             release/latest.json
+            readme.txt
           body_path: ${{ runner.temp }}/body.md
 
       # 更新真正的分发在自建站点上，上传方式定了以后在这里补一步即可（需要站点凭据，别写进仓库）。
       # - name: 上传到更新源
-      #   run: rsync -a --include='*/' --include='*.exe' --include='*.AppImage.tar.gz' --include='latest.json' --exclude='*' release/artifacts/ deploy@www.c-nas.net:updates/
+      #   run: rsync -a --include='*/' --include='*.exe' --include='*.AppImage.tar.gz' --include='*.app.tar.gz' --include='latest.json' --exclude='*' release/artifacts/ deploy@www.c-nas.net:updates/

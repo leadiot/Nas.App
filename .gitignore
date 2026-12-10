@@ -9,6 +9,9 @@ src-tauri/data
 src-tauri/data_dev
 src-tauri/data_pub
 
+# 本地打包输出（scripts/pack.ps1 默认目录）
+artifacts/
+
 # 发布时下载的产物，只在 CI 里用
 release/artifacts
 release/android
