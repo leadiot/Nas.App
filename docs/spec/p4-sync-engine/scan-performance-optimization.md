@@ -1,6 +1,6 @@
 # 本地扫描性能与事务化方案
 
-> 状态：**阶段 1~6 已实施（2026-12-10）**，实施差异见第 10 节；手工回归待执行。
+> 状态：**阶段 1~6 已实施（2026-12-10）**，实施差异见第 10 节；远端 A~E 已实施（2026-12-11），见第 12 节。手工回归待执行。
 > 日期：2026-12-10
 > 关联：`spec.md`（同步引擎总规格）、AGENTS.md「同步引擎」「数据库」约定。
 > 结论：分块事务可行且收益明显，但**不能开大事务**；真正需要先解决的是「块事务回滚后残留 TODO 被判为删除」的误删风险，以及未变化文件的无效写入。手动扫描与调度循环的交互另见第 9 节。
@@ -293,3 +293,87 @@ sea-orm 的 `conn.begin()` 项目内已有用例（`db/folders.rs:22`、`db/sms.
 ### 10.4 待办
 
 - 按第 6 节做手工回归（重启 `npm run tauri dev`，重点验证多目录并发扫描、失败目录恢复、扫描期间文件变化、手动扫描）。
+
+## 11. 远端扫描优化方案
+
+> 日期：2026-12-11。与本地扫描同构的问题，外加网络全串行。
+
+### 11.1 现状成本拆解
+
+以 10 万文件、无变化的一轮远端全量扫描（`remote::full_scan` → `scan_subtree`）为例：
+
+| 环节 | 现状 | 位置 |
+| --- | --- | --- |
+| 台账载入 | `list_res_all` 全量载入一次，但 `path_map` **只写不读**：建好后只有 `insert`，没有任何 `get`，这次载入等于白做 | `sync/remote.rs:101-104`、`354` |
+| 每个条目查台账 | 仍逐条 `find_res_child`，约 10 万条 SELECT | `sync/remote.rs:281` |
+| 每个已存在条目回写 | **2 条无条件 UPDATE**：`set_res_nas_id`（nas_id 没变也写）+ else 分支 `set_res_meta(NORMAL)`（size/mtime 没变也写），约 20 万条 | `sync/remote.rs:311`、`344` |
+| 下载入队去重 | 每条一次 `has_pending_log` SELECT；`poll_logs` 已改为预载键，此处未跟上 | `sync/remote.rs:384` |
+| 网络 | 每个目录 `fetch_dirs` 完成后才 `fetch_docs`，目录之间也串行；D 个目录至少 2D 个请求，高 RTT 下是主要耗时 | `sync/remote.rs:125-147` |
+
+### 11.2 分阶段方案
+
+**A. 内存比对，删除逐条 SELECT**
+`path_map` 改为 `HashMap<String, Model>`，`upsert` 直接 `path_map.get(&path)` 判已存在。路径唯一，与 `find_res_child(parent_id, file_type, name)` 语义等价，同时消除「白载入」。
+
+**B. 条件写入，未变化文件零写入**
+- `set_res_nas_id` 只在 `model.nas_id != item.id` 时执行——nas_id 回填语义保留，只是不重复写相同值。
+- else 分支只在 `size` 或 `modify_time` 确实不同时才 `set_res_meta`；一致不写。
+- 未变化远端文件从 2 条 UPDATE 降为 0。
+
+**C. 下载方向入队去重预载**
+`enqueue_download` 改用 `pending_log_keys(folder.id, DOWNLOAD)` 预载 + 内存判重，与 `poll_logs` 对齐；上传方向（`local_newer` 分支）同样预载。
+
+**D. 分块事务**
+条目先进入缓冲区，满 200 条（`WRITE_CHUNK`）在事务里 flush：事务内只做 `upsert` 写库与入队，网络请求在事务外。`upsert` / `enqueue_download` 泛化为 `ConnectionTrait`，`set_res_nas_id` 同步泛化。事务失败仅本轮中止，不产生删除日志（远端扫描本就不做删除判定）。
+
+**E. 网络并发**
+- 同一目录的 `fetch_dirs` / `fetch_docs` 用 `tokio::try_join!` 并发，两者无依赖。
+- 目录级有限并发：每轮从 stack 取至多 4 个目录（`FETCH_BATCH`），用 `JoinSet` 并发拉取，随后串行 upsert。stack 模式保证父目录已 upsert、`parent.id` 已知；`visited` 去重不变；任一目录失败即中止本轮。
+- DB 写入保持串行（path_map 无需锁），只有网络并发。
+
+**F. 依赖服务端的协议层优化（不在本次范围）**
+更大的 `PAGE_LIMIT`（1000 → 5000）、递归列举接口或目录版本号（未变化子树整棵跳过）。没有这类协议，每轮全量必须逐目录列举，这是客户端优化的天花板。
+
+### 11.3 必须保持的语义
+
+- nas_id 回填：`model.nas_id = item.id` 的回填与条件写库都不能省。
+- `local_newer` 且允许上传时生成上传 CHANGE 日志；`remote_newer` 时 `set_res_meta(DOWNLOAD)` + 下载入队。
+- `enqueue_download` 的键：`nas_id > 0` 用 nas_id，否则用本地 `model.id`。
+- `.nas` 条目忽略、`filter.is_accept` 过滤、空名条目跳过（这些检查统一收进 `upsert`，外层不再重复）。
+- 目录处理顺序可因并发改变，但 upsert 之间无依赖，visited 去重保证不重复扫描。
+
+### 11.4 验收
+
+- `cargo check` 无告警、`cargo test --lib` 通过（含新增 upsert 条件写入测试）。
+- 未变化条目：二次扫描不刷新 `update_time`、不重复产生下载日志。
+- nas_id 从 0 回填、remote_newer 生成下载 CHANGE、local_newer 生成上传 CHANGE 各有覆盖。
+- 手工回归：大目录首次远端扫描（并发拉取可见提速）、二次扫描无明显写入、断网时本轮中止且不推进状态。
+
+## 12. 远端扫描实施记录（2026-12-11）
+
+A~E 已落地，校验结果：`cargo check` 无告警、`cargo test --lib` 188 通过、`npm run build` 通过。手工回归尚未执行。
+
+### 12.1 实际改动
+
+| 阶段 | 改动 |
+| --- | --- |
+| A | `scan_subtree` 的 `path_map` 改为 `HashMap<String, Model>`，`upsert` 直接 `path_map.get(&path)` 内存比对，删除逐条 `find_res_child`（该函数仅剩测试使用，标 `#[cfg(test)]`） |
+| B | `set_res_nas_id` 只在 `model.nas_id != item.id` 时执行；else 分支只在 `size` / `modify_time` 不同时才 `set_res_meta`，完全一致不写库 |
+| C | 新增 `PendingSets { upload, download }`，两个方向各预载一次 `pending_log_keys`；`enqueue_download` 与 `local_newer` 上传入队都改为内存判重 |
+| D | 条目先入缓冲区，满 200 条（`WRITE_CHUNK`）由 `flush_buffer` 在事务里写入；`upsert` / `enqueue_download` / `set_res_nas_id` 泛化为 `ConnectionTrait`；网络请求在事务外 |
+| E | `fetch_batch`：同一目录 dirs/docs 用 `tokio::try_join!` 并发，每轮至多 4 个目录（`FETCH_BATCH`）用 `JoinSet` 并发拉取，随后串行 upsert；DB 写入保持串行 |
+
+### 12.2 与方案的差异
+
+- 条目过滤（空名、`.nas`、filter）统一收进 `upsert`，外层不再重复检查，与方案 11.3 一致。
+- 目录处理顺序随并发完成顺序变化，upsert 之间无依赖，`visited` 去重不变；任一目录拉取失败即中止本轮，与串行版错误语义一致。
+
+### 12.3 新增测试
+
+- `upsert_leaves_unchanged_row_untouched`：未变化条目不刷新 `update_time`、不产生任何上传/下载日志。
+- `upsert_backfills_nas_id_only_when_changed`：nas_id 从 0 回填后，再次 upsert 不再写库。
+- `upsert_enqueues_change_for_newer_side`：remote_newer 标 DOWNLOAD 并生成下载 CHANGE，local_newer 生成上传 CHANGE。
+
+### 12.4 待办
+
+- 手工回归：大目录首次远端全量扫描（观察并发拉取与耗时）、二次扫描（应无重复写入与日志）、断网/服务端异常时本轮中止、与本地扫描叠加的多目录并发。

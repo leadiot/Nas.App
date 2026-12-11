@@ -9,7 +9,8 @@ use crate::sync::model::{
     DEFAULT_VER, NONE_ID,
 };
 use crate::sync::paths;
-use sea_orm::DatabaseConnection;
+use sea_orm::{ConnectionTrait, DatabaseConnection, TransactionTrait};
+use std::collections::{HashMap, HashSet};
 
 const PAGE_LIMIT: u32 = 1000;
 const LOG_LIMIT: u32 = 200;
@@ -17,6 +18,16 @@ const LOG_LIMIT: u32 = 200;
 const MAX_PAGES: u32 = 1000;
 /// 增量日志分页的最大页数。
 const LOG_MAX_PAGES: u32 = 500;
+/// 扫描写库的单批提交条数，与本地扫描一致。
+const WRITE_CHUNK: usize = 200;
+/// 每轮并发拉取的目录数；每个目录再并发 dirs/docs 两个请求。
+const FETCH_BATCH: usize = 4;
+
+/// 上传/下载两个方向的待处理日志键，扫描期间一次预载，块内入队在内存判重。
+struct PendingSets {
+    upload: HashSet<(i64, i32)>,
+    download: HashSet<(i64, i32)>,
+}
 
 /// 解析目录配置对应的远端根目录编号。
 pub async fn resolve_root(
@@ -97,74 +108,124 @@ pub async fn scan_subtree(
     }
 
     let mut stack = vec![start];
-    let mut visited = std::collections::HashSet::new();
-    let mut path_map = std::collections::HashMap::new();
+    let mut visited = HashSet::new();
+    // 台账一次载入，upsert 直接内存比对，不再逐条 find_res_child。
+    let mut path_map: HashMap<String, nas_res_file::Model> = HashMap::new();
     for model in db::list_res_all(conn, folder.id).await? {
-        path_map.insert(model.path, model.id);
+        path_map.insert(model.path.clone(), model);
     }
+    // 两个方向的待处理键各预载一次，块内入队不再逐条回查。
+    let mut pending = PendingSets {
+        upload: db::pending_log_keys(conn, folder.id, direction::UPLOAD).await?,
+        download: db::pending_log_keys(conn, folder.id, direction::DOWNLOAD).await?,
+    };
+    // 待写入条目缓冲：满 WRITE_CHUNK 在事务里 flush，网络请求不占用事务。
+    let mut buffer: Vec<(nas_res_file::Model, api::SyncEntry, i32, i32)> = Vec::new();
 
-    while let Some(parent) = stack.pop() {
-        let marker = if parent.nas_id > 0 {
-            parent.nas_id
-        } else {
-            parent.id
-        };
-        if !visited.insert(marker) {
-            continue;
-        }
-
-        logger::info(
-            "远端",
-            format!(
-                "远端扫描目录：{}（{}）",
-                parent.path,
-                paths::to_remote(&folder.remote_path, &parent.path)
-            ),
-        );
-
-        let dirs = fetch_dirs(http, info, parent.nas_id).await?;
-        for item in dirs {
-            let name = item_name(&item);
-            if name.is_empty() || name == ".nas" {
+    while !stack.is_empty() {
+        // 每轮取至多 FETCH_BATCH 个目录并发拉取；stack 模式保证父目录已 upsert。
+        let mut batch = Vec::new();
+        while batch.len() < FETCH_BATCH {
+            let Some(parent) = stack.pop() else {
+                break;
+            };
+            let marker = if parent.nas_id > 0 {
+                parent.nas_id
+            } else {
+                parent.id
+            };
+            if !visited.insert(marker) {
                 continue;
             }
+            logger::info(
+                "远端",
+                format!(
+                    "远端扫描目录：{}（{}）",
+                    parent.path,
+                    paths::to_remote(&folder.remote_path, &parent.path)
+                ),
+            );
+            batch.push(parent);
+        }
+        if batch.is_empty() {
+            break;
+        }
+
+        let results = fetch_batch(http, info, batch).await?;
+        for (parent, dirs, docs) in results {
+            for item in dirs {
+                buffer.push((parent.clone(), item, file_type::DIR, kind::NONE));
+            }
+            for item in docs {
+                let kind_type = filter::kind_of(&item_name(&item));
+                buffer.push((parent.clone(), item, file_type::DOC, kind_type));
+            }
+        }
+        if buffer.len() >= WRITE_CHUNK {
+            flush_buffer(conn, folder, filter, &mut path_map, &mut pending, &mut buffer, &mut stack)
+                .await?;
+        }
+    }
+    flush_buffer(conn, folder, filter, &mut path_map, &mut pending, &mut buffer, &mut stack).await?;
+
+    Ok(visited.len())
+}
+
+/// 并发拉取一批目录的子项：同一目录的 dirs/docs 用 try_join! 并发，目录之间用 JoinSet 并发。
+/// 任一目录失败即整体中止，与原先串行处理的错误语义一致。
+async fn fetch_batch(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    batch: Vec<nas_res_file::Model>,
+) -> AppResult<Vec<(nas_res_file::Model, Vec<api::SyncEntry>, Vec<api::SyncEntry>)>> {
+    let mut set = tokio::task::JoinSet::new();
+    for parent in batch {
+        let http = http.clone();
+        let info = info.clone();
+        set.spawn(async move {
+            let (dirs, docs) = tokio::try_join!(
+                fetch_dirs(&http, &info, parent.nas_id),
+                fetch_docs(&http, &info, parent.nas_id)
+            )?;
+            Ok::<_, AppError>((parent, dirs, docs))
+        });
+    }
+    let mut results = Vec::new();
+    while let Some(joined) = set.join_next().await {
+        results.push(joined.map_err(|e| AppError::Api(e.to_string()))??);
+    }
+    Ok(results)
+}
+
+/// 把缓冲的条目按块写入：每块一个事务，块内只做 DB 写入与入队。
+/// 目录条目 upsert 成功后压回 stack，等待下一轮拉取。
+#[allow(clippy::too_many_arguments)]
+async fn flush_buffer(
+    conn: &DatabaseConnection,
+    folder: &nas_cfg_folder::Model,
+    filter: &Filter,
+    path_map: &mut HashMap<String, nas_res_file::Model>,
+    pending: &mut PendingSets,
+    buffer: &mut Vec<(nas_res_file::Model, api::SyncEntry, i32, i32)>,
+    stack: &mut Vec<nas_res_file::Model>,
+) -> AppResult<()> {
+    for chunk in buffer.chunks(WRITE_CHUNK) {
+        let txn = conn.begin().await?;
+        for (parent, item, kind_type, kind) in chunk {
             if let Some(model) = upsert(
-                conn,
-                folder,
-                &parent,
-                &item,
-                file_type::DIR,
-                kind::NONE,
-                filter,
-                &mut path_map,
+                &txn, folder, parent, item, *kind_type, *kind, filter, path_map, pending,
             )
             .await?
             {
-                stack.push(model);
+                if *kind_type == file_type::DIR {
+                    stack.push(model);
+                }
             }
         }
-
-        let docs = fetch_docs(http, info, parent.nas_id).await?;
-        for item in docs {
-            let name = item_name(&item);
-            if name.is_empty() {
-                continue;
-            }
-            let _ = upsert(
-                conn,
-                folder,
-                &parent,
-                &item,
-                file_type::DOC,
-                filter::kind_of(&name),
-                filter,
-                &mut path_map,
-            )
-            .await?;
-        }
+        txn.commit().await?;
     }
-
-    Ok(visited.len())
+    buffer.clear();
+    Ok(())
 }
 
 async fn fetch_dirs(
@@ -252,16 +313,20 @@ fn item_path(
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn upsert(
-    conn: &DatabaseConnection,
+async fn upsert<C>(
+    conn: &C,
     folder: &nas_cfg_folder::Model,
     parent: &nas_res_file::Model,
     item: &api::SyncEntry,
     kind_type: i32,
     kind: i32,
     filter: &Filter,
-    path_map: &mut std::collections::HashMap<String, i64>,
-) -> AppResult<Option<nas_res_file::Model>> {
+    path_map: &mut HashMap<String, nas_res_file::Model>,
+    pending: &mut PendingSets,
+) -> AppResult<Option<nas_res_file::Model>>
+where
+    C: ConnectionTrait,
+{
     let name = item_name(item);
     if name.is_empty() {
         return Ok(None);
@@ -278,7 +343,8 @@ async fn upsert(
     }
 
     let modify_time = normalize_time(item.modify_time);
-    let existing = db::find_res_child(conn, folder.id, parent.id, kind_type, &name).await?;
+    // 台账已一次载入，路径唯一，直接内存比对，不再逐条 find_res_child。
+    let existing = path_map.get(&path).cloned();
     let model = match existing {
         None => {
             let hash = if item.hash.trim().is_empty() {
@@ -304,11 +370,14 @@ async fn upsert(
                 },
             )
             .await?;
-            enqueue_download(conn, folder, &model, opt::CREATE).await?;
+            enqueue_download(conn, folder, &model, opt::CREATE, pending).await?;
             model
         }
         Some(mut model) => {
-            db::set_res_nas_id(conn, model.id, item.id).await?;
+            // nas_id 只在变化时回填，未变化条目不再每次扫描都写库。
+            if model.nas_id != item.id {
+                db::set_res_nas_id(conn, model.id, item.id).await?;
+            }
             let remote_newer = modify_time > model.modify_time + 1;
             let local_newer = model.modify_time > modify_time + 1;
 
@@ -316,31 +385,34 @@ async fn upsert(
                 db::set_res_meta(conn, model.id, item.size, modify_time, scan::DOWNLOAD).await?;
                 model.size = item.size;
                 model.modify_time = modify_time;
-                enqueue_download(conn, folder, &model, opt::CHANGE).await?;
+                enqueue_download(conn, folder, &model, opt::CHANGE, pending).await?;
             } else if local_newer && allows_upload(folder.sync) {
-                let native = paths::to_native(&paths::native_root(&folder.local_path), &model.path);
-                let log = db::NewLogFile {
-                    folder_id: folder.id,
-                    dir_id: model.dir_id,
-                    res_id: model.id,
-                    name: model.name.clone(),
-                    path: model.path.clone(),
-                    hash: model.hash.clone(),
-                    size: model.size,
-                    modify_time: model.modify_time,
-                    file_type: model.file_type,
-                    kind: model.kind,
-                    opt: opt::CHANGE,
-                    dir: direction::UPLOAD,
-                    src: Some(native.to_string_lossy().to_string()),
-                    ver: model.ver,
-                };
-                if !db::has_pending_log(conn, folder.id, direction::UPLOAD, model.id, opt::CHANGE)
-                    .await?
-                {
-                    db::insert_log_file(conn, log).await?;
+                if pending.upload.insert((model.id, opt::CHANGE)) {
+                    let native =
+                        paths::to_native(&paths::native_root(&folder.local_path), &model.path);
+                    db::insert_log_file(
+                        conn,
+                        db::NewLogFile {
+                            folder_id: folder.id,
+                            dir_id: model.dir_id,
+                            res_id: model.id,
+                            name: model.name.clone(),
+                            path: model.path.clone(),
+                            hash: model.hash.clone(),
+                            size: model.size,
+                            modify_time: model.modify_time,
+                            file_type: model.file_type,
+                            kind: model.kind,
+                            opt: opt::CHANGE,
+                            dir: direction::UPLOAD,
+                            src: Some(native.to_string_lossy().to_string()),
+                            ver: model.ver,
+                        },
+                    )
+                    .await?;
                 }
-            } else {
+            } else if model.size != item.size || model.modify_time != modify_time {
+                // 时间一致但元数据不同：对齐台账；完全一致则不写库。
                 db::set_res_meta(conn, model.id, item.size, modify_time, scan::NORMAL).await?;
                 model.size = item.size;
                 model.modify_time = modify_time;
@@ -351,7 +423,7 @@ async fn upsert(
         }
     };
 
-    path_map.insert(path, model.id);
+    path_map.insert(path, model.clone());
 
     Ok(Some(model))
 }
@@ -364,12 +436,16 @@ fn relative_dir(path: &str) -> String {
         .to_string()
 }
 
-async fn enqueue_download(
-    conn: &DatabaseConnection,
+async fn enqueue_download<C>(
+    conn: &C,
     folder: &nas_cfg_folder::Model,
     model: &nas_res_file::Model,
     operation: i32,
-) -> AppResult<()> {
+    pending: &mut PendingSets,
+) -> AppResult<()>
+where
+    C: ConnectionTrait,
+{
     if !allows_download(folder.sync) {
         return Ok(());
     }
@@ -381,7 +457,8 @@ async fn enqueue_download(
     } else {
         model.id
     };
-    if db::has_pending_log(conn, folder.id, direction::DOWNLOAD, key, operation).await? {
+    // 预载键内存判重，新建键同步写回集合；与 poll_logs 的做法一致。
+    if !pending.download.insert((key, operation)) {
         return Ok(());
     }
 
@@ -542,8 +619,10 @@ pub async fn poll_logs(
 
 #[cfg(test)]
 mod tests {
-    use super::{item_name, relative_dir};
+    use super::*;
     use crate::api::SyncEntry;
+    use crate::sync::model::{boolean, css, dss, feq, row_status, sync_mode, watch, NORMAL_ID};
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn item_name_prefers_trimmed_server_name() {
@@ -559,5 +638,260 @@ mod tests {
     fn relative_dir_strips_virtual_prefix() {
         assert_eq!(relative_dir("nas:/照片/2026/a.jpg"), "照片/2026");
         assert_eq!(relative_dir("nas:/a.jpg"), "");
+    }
+
+    async fn test_env(tag: &str) -> (DatabaseConnection, PathBuf) {
+        let base = std::env::temp_dir().join(format!(
+            "nas-remote-upsert-{tag}-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("create test root");
+        let conn = db::init(&base.join(".nas").join("test.db"))
+            .await
+            .expect("init test database");
+        (conn, base)
+    }
+
+    fn test_folder(base: &Path) -> nas_cfg_folder::Model {
+        nas_cfg_folder::Model {
+            id: 7,
+            terminal_id: 1,
+            name: "远端测试".to_string(),
+            local_path: base.to_string_lossy().to_string(),
+            remote_node: 7,
+            remote_path: "/Public".to_string(),
+            sync: sync_mode::BOTH,
+            inc: boolean::NO,
+            css: css::SMART,
+            dss: dss::SKIP,
+            feq: feq::REALTIME,
+            feq_qty: 0,
+            feq_uom: 0,
+            last_time: 0,
+            next_time: 0,
+            auto_clean: boolean::NO,
+            keep_days: 0,
+            include_all: boolean::YES,
+            include_cats: None,
+            include_exts: None,
+            include_docs: None,
+            include_dirs: None,
+            exclude_cats: None,
+            exclude_exts: None,
+            exclude_docs: None,
+            exclude_dirs: None,
+            min_size: 0,
+            max_size: 0,
+            watch: watch::IDLE,
+            res_id: 0,
+            log_id: 0,
+            error_code: 0,
+            error_message: None,
+            row_status: row_status::ENABLED,
+            update_time: 0,
+            create_time: 0,
+        }
+    }
+
+    async fn test_root(conn: &DatabaseConnection, folder: &nas_cfg_folder::Model) -> nas_res_file::Model {
+        db::insert_res_file(
+            conn,
+            db::NewResFile {
+                folder_id: folder.id,
+                dir_id: NORMAL_ID,
+                file_type: file_type::DIR,
+                kind: kind::NONE,
+                name: "root".to_string(),
+                path: paths::VIRTUAL_TAG.to_string(),
+                hash: None,
+                size: 0,
+                modify_time: 0,
+                scan: scan::NORMAL,
+                nas_id: 5000,
+                ver: DEFAULT_VER,
+            },
+        )
+        .await
+        .expect("insert root ledger")
+    }
+
+    async fn insert_doc(
+        conn: &DatabaseConnection,
+        folder: &nas_cfg_folder::Model,
+        parent_id: i64,
+        name: &str,
+        size: i64,
+        modify_time: i64,
+        nas_id: i64,
+    ) -> nas_res_file::Model {
+        db::insert_res_file(
+            conn,
+            db::NewResFile {
+                folder_id: folder.id,
+                dir_id: parent_id,
+                file_type: file_type::DOC,
+                kind: kind::NONE,
+                name: name.to_string(),
+                path: format!("nas:/{name}"),
+                hash: None,
+                size,
+                modify_time,
+                scan: scan::NORMAL,
+                nas_id,
+                ver: DEFAULT_VER,
+            },
+        )
+        .await
+        .expect("insert doc ledger")
+    }
+
+    fn pending_sets() -> PendingSets {
+        PendingSets {
+            upload: HashSet::new(),
+            download: HashSet::new(),
+        }
+    }
+
+    async fn path_map(
+        conn: &DatabaseConnection,
+        folder_id: i64,
+    ) -> HashMap<String, nas_res_file::Model> {
+        db::list_res_all(conn, folder_id)
+            .await
+            .expect("list ledger")
+            .into_iter()
+            .map(|model| (model.path.clone(), model))
+            .collect()
+    }
+
+    fn entry(id: i64, name: &str, size: i64, modify_time: i64) -> SyncEntry {
+        SyncEntry {
+            id,
+            name: name.to_string(),
+            size,
+            modify_time,
+            ..Default::default()
+        }
+    }
+
+    async fn ledger_row(conn: &DatabaseConnection, folder_id: i64, id: i64) -> nas_res_file::Model {
+        db::list_res_all(conn, folder_id)
+            .await
+            .expect("list ledger")
+            .into_iter()
+            .find(|model| model.id == id)
+            .expect("ledger row")
+    }
+
+    #[tokio::test]
+    async fn upsert_leaves_unchanged_row_untouched() {
+        let (conn, base) = test_env("unchanged").await;
+        let folder = test_folder(&base);
+        let root_res = test_root(&conn, &folder).await;
+        let time = 1_000_000_000_000i64;
+        let doc = insert_doc(&conn, &folder, root_res.id, "a.txt", 3, time, 9001).await;
+        let filter = Filter::from_folder(&folder);
+        let mut map = path_map(&conn, folder.id).await;
+        let mut pending = pending_sets();
+        let item = entry(9001, "a.txt", 3, time);
+
+        upsert(&conn, &folder, &root_res, &item, file_type::DOC, kind::NONE, &filter, &mut map, &mut pending)
+            .await
+            .expect("upsert unchanged");
+
+        let after = ledger_row(&conn, folder.id, doc.id).await;
+        assert_eq!(doc.update_time, after.update_time, "未变化条目不应写库");
+        assert_eq!(after.scan, scan::NORMAL);
+        assert!(pending.upload.is_empty() && pending.download.is_empty());
+        assert!(db::pending_logs(&conn, folder.id, direction::DOWNLOAD, 10)
+            .await
+            .expect("download logs")
+            .is_empty());
+        assert!(db::pending_logs(&conn, folder.id, direction::UPLOAD, 10)
+            .await
+            .expect("upload logs")
+            .is_empty());
+
+        conn.close().await.ok();
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn upsert_backfills_nas_id_only_when_changed() {
+        let (conn, base) = test_env("backfill").await;
+        let folder = test_folder(&base);
+        let root_res = test_root(&conn, &folder).await;
+        let time = 1_000_000_000_000i64;
+        let doc = insert_doc(&conn, &folder, root_res.id, "a.txt", 3, time, 0).await;
+        let filter = Filter::from_folder(&folder);
+        let mut map = path_map(&conn, folder.id).await;
+        let mut pending = pending_sets();
+        let item = entry(9001, "a.txt", 3, time);
+
+        // nas_id 从 0 回填为 9001。
+        upsert(&conn, &folder, &root_res, &item, file_type::DOC, kind::NONE, &filter, &mut map, &mut pending)
+            .await
+            .expect("upsert backfill");
+        let after = ledger_row(&conn, folder.id, doc.id).await;
+        assert_eq!(after.nas_id, 9001);
+
+        // 再次 upsert：nas_id 已一致，不再写库。
+        upsert(&conn, &folder, &root_res, &item, file_type::DOC, kind::NONE, &filter, &mut map, &mut pending)
+            .await
+            .expect("upsert unchanged");
+        let again = ledger_row(&conn, folder.id, doc.id).await;
+        assert_eq!(after.update_time, again.update_time, "nas_id 一致后不应再写库");
+
+        conn.close().await.ok();
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn upsert_enqueues_change_for_newer_side() {
+        let (conn, base) = test_env("newer").await;
+        let folder = test_folder(&base);
+        let root_res = test_root(&conn, &folder).await;
+        let time = 1_000_000_000_000i64;
+        let filter = Filter::from_folder(&folder);
+        let mut map = path_map(&conn, folder.id).await;
+        let mut pending = pending_sets();
+
+        // 远端更新：标记 DOWNLOAD 并生成下载 CHANGE 日志。
+        let remote = insert_doc(&conn, &folder, root_res.id, "r.txt", 3, time, 9001).await;
+        map.insert(remote.path.clone(), remote.clone());
+        let item = entry(9001, "r.txt", 4, time + 2000);
+        upsert(&conn, &folder, &root_res, &item, file_type::DOC, kind::NONE, &filter, &mut map, &mut pending)
+            .await
+            .expect("upsert remote newer");
+        let after = ledger_row(&conn, folder.id, remote.id).await;
+        assert_eq!(after.scan, scan::DOWNLOAD);
+        assert_eq!(after.size, 4);
+        assert_eq!(after.modify_time, time + 2000);
+        assert!(pending.download.contains(&(9001, opt::CHANGE)));
+        let downloads = db::pending_logs(&conn, folder.id, direction::DOWNLOAD, 10)
+            .await
+            .expect("download logs");
+        assert_eq!(downloads.len(), 1);
+        assert_eq!(downloads[0].opt, opt::CHANGE);
+
+        // 本地更新：生成上传 CHANGE 日志。
+        let local = insert_doc(&conn, &folder, root_res.id, "l.txt", 3, time + 5000, 9002).await;
+        map.insert(local.path.clone(), local.clone());
+        let item = entry(9002, "l.txt", 3, time);
+        upsert(&conn, &folder, &root_res, &item, file_type::DOC, kind::NONE, &filter, &mut map, &mut pending)
+            .await
+            .expect("upsert local newer");
+        assert!(pending.upload.contains(&(local.id, opt::CHANGE)));
+        let uploads = db::pending_logs(&conn, folder.id, direction::UPLOAD, 10)
+            .await
+            .expect("upload logs");
+        assert_eq!(uploads.len(), 1);
+        assert_eq!(uploads[0].res_id, local.id);
+        assert_eq!(uploads[0].opt, opt::CHANGE);
+
+        conn.close().await.ok();
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

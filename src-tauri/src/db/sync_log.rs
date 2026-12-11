@@ -206,6 +206,7 @@ pub async fn ensure_root_res(
     model.insert(conn).await
 }
 
+#[cfg(test)]
 pub async fn find_res_child(
     conn: &DatabaseConnection,
     folder_id: i64,
@@ -466,11 +467,10 @@ pub async fn set_res_hash(
     Ok(())
 }
 
-pub async fn set_res_nas_id(
-    conn: &DatabaseConnection,
-    id: i64,
-    nas_id: i64,
-) -> Result<(), DbErr> {
+pub async fn set_res_nas_id<C>(conn: &C, id: i64, nas_id: i64) -> Result<(), DbErr>
+where
+    C: ConnectionTrait,
+{
     let model = nas_res_file::ActiveModel {
         id: Set(id),
         nas_id: Set(nas_id),
