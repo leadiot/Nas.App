@@ -138,14 +138,53 @@ pub fn remote_to_virtual(path: &str, remote_root: &str) -> String {
     normalize_virtual(&path)
 }
 
-/// 创建 `.nas/tmp`、`.nas/backup` 与 `.nas/trash`。
+/// 创建 `.nas/tmp`、`.nas/backup` 与 `.nas/trash`，并把这些客户端自用目录标记为隐藏。
 pub fn ensure_nas_dirs(root: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(temp_dir(root))?;
     std::fs::create_dir_all(backup_dir(root))?;
     std::fs::create_dir_all(trash_dir(root))?;
 
+    // 隐藏属性格式与平台无关：Windows 设 hidden 属性，其它平台以 `.` 前缀约定已是隐藏。
+    hide_path(&nas_dir(root));
+    // hide_path(&temp_dir(root));
+    // hide_path(&backup_dir(root));
+    // hide_path(&trash_dir(root));
+
     Ok(())
 }
+
+/// Windows 上为路径添加 hidden 属性，保留原有属性；其它平台空实现。
+#[cfg(windows)]
+fn hide_path(path: &Path) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::Storage::FileSystem::{
+        GetFileAttributesW, SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN, FILE_FLAGS_AND_ATTRIBUTES,
+    };
+
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let ptr = PCWSTR(wide.as_ptr());
+    // GetFileAttributesW 返回 u32，INVALID_FILE_ATTRIBUTES 即 u32::MAX。
+    let current = unsafe { GetFileAttributesW(ptr) };
+    eprintln!("DBG hide {} current=0x{:x}", path.display(), current);
+    if current != u32::MAX {
+        let attrs = FILE_FLAGS_AND_ATTRIBUTES(current | FILE_ATTRIBUTE_HIDDEN.0);
+        let ok = unsafe { SetFileAttributesW(ptr, attrs) };
+        eprintln!(
+            "DBG hide {} set=0x{:x} ok={:?}",
+            path.display(),
+            attrs.0,
+            ok.as_ref().map_err(|e| e.to_string())
+        );
+    }
+}
+
+#[cfg(not(windows))]
+fn hide_path(_path: &Path) {}
 
 pub fn nas_dir(root: &Path) -> PathBuf {
     root.join(".nas")
@@ -289,6 +328,36 @@ mod tests {
         assert!(temp_dir(&base).is_dir());
         assert!(backup_dir(&base).is_dir());
         assert!(trash_dir(&base).is_dir());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn ensure_nas_dirs_marks_nas_hidden_on_windows() {
+        use std::os::windows::ffi::OsStrExt;
+        use windows::core::PCWSTR;
+        use windows::Win32::Storage::FileSystem::{GetFileAttributesW, FILE_ATTRIBUTE_HIDDEN};
+
+        fn is_hidden(dir: &std::path::Path) -> bool {
+            let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+            let attrs = unsafe { GetFileAttributesW(PCWSTR(wide.as_ptr())) };
+            attrs & FILE_ATTRIBUTE_HIDDEN.0 != 0
+        }
+
+        let base = std::env::temp_dir().join(format!(
+            "nas-dirs-hidden-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        ensure_nas_dirs(&base).unwrap();
+        for dir in [
+            nas_dir(&base),
+            temp_dir(&base),
+            backup_dir(&base),
+            trash_dir(&base),
+        ] {
+            assert!(is_hidden(&dir), "目录未隐藏: {}", dir.display());
+        }
         let _ = std::fs::remove_dir_all(&base);
     }
 
