@@ -1,6 +1,6 @@
 /**
- * 设备空间（桌面端）：表格浏览与新建 / 重命名 / 删除。
- */
+* 设备空间（桌面端）：表格浏览与新建 / 重命名 / 删除。
+*/
 <script setup>
 import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
@@ -17,7 +17,7 @@ import { fileIconName } from "@/utils/fileIcon";
 import { mediaKind } from "@/utils/media";
 
 const {
-  crumbs,
+  stack,
   canGoUp,
   items,
   total,
@@ -139,30 +139,23 @@ onMounted(async () => {
 
 <template>
   <PageShell fill :title="$t('files.remote.devices')" :description="$t('files.remote.description')">
-    <template #breadcrumb>
-      <div class="crumbs">
-        <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
-          <span v-if="index > 0" class="crumb-sep">/</span>
-          <span v-if="node.gap" class="crumb-sep">…</span>
-          <button v-else type="button" class="crumb" :class="{ current: node.current }" @click="goTo(node.index)">
-            {{ node.index === 0 ? $t("files.rootDir") : node.name }}
-          </button>
-        </template>
-      </div>
-    </template>
-
     <div class="toolbar">
       <div class="toolbar-group">
         <button type="button" class="btn" :disabled="!canGoUp || loading" @click="goUp">
           {{ $t("common.up") }}
         </button>
+        <button type="button" class="btn" :disabled="loading" @click="load">
+          {{ $t("common.refresh") }}
+        </button>
         <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">
           {{ $t("files.newFolder") }}
         </button>
-        <button type="button" class="btn" :disabled="busy || selectedIds.length !== 1" @click="openRename">
+        <button type="button" class="btn" :disabled="busy || selectedIds.length !== 1" @click="openRename"
+          style="display: none;">
           {{ $t("common.rename") }}
         </button>
-        <button type="button" class="btn btn-danger" :disabled="busy || selectedIds.length === 0" @click="openDelete">
+        <button type="button" class="btn btn-danger" :disabled="busy || selectedIds.length === 0" @click="openDelete"
+          style="display: none;">
           {{ $t("common.delete") }}
         </button>
       </div>
@@ -177,12 +170,23 @@ onMounted(async () => {
       </div>
     </div>
 
+    <div class="browser-location">
+      <div class="crumbs">
+        <template v-for="(node, index) in stack" :key="node.id || 'root'">
+          <button v-if="index < stack.length - 1" type="button" class="crumb" @click="goTo(index)">
+            {{ index === 0 ? $t("files.rootDir") : node.name }}
+          </button>
+          <span v-else class="crumb current">{{ index === 0 ? $t("files.rootDir") : node.name }}</span>
+          <span v-if="index < stack.length - 1" class="separator">/</span>
+        </template>
+      </div>
+    </div>
+
     <div v-if="error" class="notice">{{ error }}</div>
     <div v-else-if="notice" class="notice">{{ notice }}</div>
 
     <DataTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items" :loading="loading"
-      :row-class="rowClass"
-      :empty-text="key ? $t('files.table.emptyFiltered') : $t('files.currentEmpty')"
+      :row-class="rowClass" :empty-text="key ? $t('files.table.emptyFiltered') : $t('files.currentEmpty')"
       @row-click="toggle" @row-dblclick="onRowDblclick">
       <template #cell-name="{ row }">
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
@@ -219,8 +223,8 @@ onMounted(async () => {
       <div class="footer-tools">
         <ColumnSettings v-model:open="columnPanelOpen" :columns="columns" :visible-count="visibleColumns.length"
           :title="$t('files.table.columns')" :auto-label="$t('files.table.columnAuto')"
-          :reset-label="$t('files.table.columnReset')" @toggle="toggleColumn" @move="moveColumn"
-          @width="setColumnWidth" @reset="resetColumns" />
+          :reset-label="$t('files.table.columnReset')" @toggle="toggleColumn" @move="moveColumn" @width="setColumnWidth"
+          @reset="resetColumns" />
       </div>
     </div>
 
@@ -260,7 +264,8 @@ onMounted(async () => {
       </div>
     </div>
 
-    <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
-      :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" />
+    <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios"
+      :viewer-src="viewerSrc" :text-content="textContent" :text-name="textName" :text-loading="textLoading"
+      @close="closeViewer" />
   </PageShell>
 </template>

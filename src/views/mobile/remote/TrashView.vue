@@ -157,6 +157,10 @@ async function confirmClear() {
 <template>
   <div ref="root" class="mobile-page mt">
     <Teleport v-if="active" to="#mobile-appbar-actions">
+      <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.refresh')"
+        :aria-label="$t('common.refresh')" @click="load">
+        <AppIcon name="refresh" />
+      </button>
       <button type="button" class="appbar-btn" :disabled="busy || items.length === 0" :title="$t('files.trash.clear')"
         :aria-label="$t('files.trash.clear')" @click="openClear">
         <AppIcon name="trash" />

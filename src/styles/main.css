@@ -676,6 +676,37 @@ button {
   color: var(--muted);
 }
 
+/* 路径导航条：同步文件 / 远端空间共用，完整层级不折叠；限定容器作用域，不影响移动端 crumbs */
+.browser-location {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.browser-location .crumbs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  white-space: nowrap;
+}
+.browser-location .crumb {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+}
+.browser-location .crumb.current {
+  color: var(--text);
+  font-weight: 600;
+}
+.browser-location .separator {
+  padding: 0 7px;
+  color: var(--muted);
+}
+
 .pager {
   display: flex;
   align-items: center;

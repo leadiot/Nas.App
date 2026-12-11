@@ -237,19 +237,6 @@ onActivated(() => {
 </template>
 
 <style scoped>
-.browser-location {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-.crumbs { display: flex; flex: none; align-items: center; white-space: nowrap; }
-.crumb { padding: 0; border: 0; background: transparent; color: var(--brand); }
-.crumb.current { color: var(--text); font-weight: 600; }
-.separator { padding: 0 7px; color: var(--muted); }
 .current-path { min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .table-body :deep(.col-actions) { white-space: nowrap; }

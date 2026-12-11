@@ -266,6 +266,10 @@ function onRowClick(row) {
 <template>
   <div ref="root" class="mobile-page mr">
     <Teleport v-if="active" to="#mobile-appbar-actions">
+      <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.refresh')"
+        :aria-label="$t('common.refresh')" @click="load">
+        <AppIcon name="refresh" />
+      </button>
       <button type="button" class="appbar-btn" :disabled="busy" :title="$t('files.newFolder')"
         :aria-label="$t('files.newFolder')" @click="onCreate">
         <AppIcon name="plus" />

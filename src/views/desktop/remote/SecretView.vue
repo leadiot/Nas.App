@@ -21,7 +21,7 @@ const locked = ref(true);
 const token = ref("");
 
 const {
-  crumbs,
+  stack,
   canGoUp,
   items,
   total,
@@ -46,6 +46,7 @@ const {
   setColumnWidth,
   resetColumns,
   reset,
+  load,
   enter,
   goTo,
   goUp,
@@ -163,18 +164,6 @@ function lock() {
       </button>
     </template>
 
-    <template #breadcrumb>
-      <div v-if="!locked" class="crumbs">
-        <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
-          <span v-if="index > 0" class="crumb-sep">/</span>
-          <span v-if="node.gap" class="crumb-sep">…</span>
-          <button v-else type="button" class="crumb" :class="{ current: node.current }" @click="goTo(node.index)">
-            {{ node.index === 0 ? $t("files.rootDir") : node.name }}
-          </button>
-        </template>
-      </div>
-    </template>
-
     <SecretLockCard v-if="locked" @unlocked="onUnlocked" />
 
     <template v-else>
@@ -183,13 +172,16 @@ function lock() {
           <button type="button" class="btn" :disabled="!canGoUp || loading" @click="goUp">
             {{ $t("common.up") }}
           </button>
+          <button type="button" class="btn" :disabled="loading" @click="load">
+            {{ $t("common.refresh") }}
+          </button>
           <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">
             {{ $t("files.newFolder") }}
           </button>
-          <button type="button" class="btn" :disabled="busy || selectedIds.length !== 1" @click="openRename">
+          <button type="button" class="btn" :disabled="busy || selectedIds.length !== 1" @click="openRename" style="display: none;">
             {{ $t("common.rename") }}
           </button>
-          <button type="button" class="btn btn-danger" :disabled="busy || selectedIds.length === 0" @click="openDelete">
+          <button type="button" class="btn btn-danger" :disabled="busy || selectedIds.length === 0" @click="openDelete" style="display: none;">
             {{ $t("common.delete") }}
           </button>
         </div>
@@ -201,6 +193,18 @@ function lock() {
               {{ $t("common.search") }}
             </button>
           </div>
+        </div>
+      </div>
+
+      <div class="browser-location">
+        <div class="crumbs">
+          <template v-for="(node, index) in stack" :key="node.id || 'root'">
+            <button v-if="index < stack.length - 1" type="button" class="crumb" @click="goTo(index)">
+              {{ index === 0 ? $t("files.rootDir") : node.name }}
+            </button>
+            <span v-else class="crumb current">{{ index === 0 ? $t("files.rootDir") : node.name }}</span>
+            <span v-if="index < stack.length - 1" class="separator">/</span>
+          </template>
         </div>
       </div>
 
