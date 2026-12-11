@@ -119,8 +119,8 @@ pub async fn scan_subtree(
         upload: db::pending_log_keys(conn, folder.id, direction::UPLOAD).await?,
         download: db::pending_log_keys(conn, folder.id, direction::DOWNLOAD).await?,
     };
-    // 待写入条目缓冲：满 WRITE_CHUNK 在事务里 flush，网络请求不占用事务。
-    let mut buffer: Vec<(nas_res_file::Model, api::SyncEntry, i32, i32)> = Vec::new();
+    // 待写入条目缓冲：只存父目录编号与路径，不整份克隆父记录；满 WRITE_CHUNK 在事务里 flush。
+    let mut buffer: Vec<(i64, String, api::SyncEntry, i32, i32)> = Vec::new();
 
     while !stack.is_empty() {
         // 每轮取至多 FETCH_BATCH 个目录并发拉取；stack 模式保证父目录已 upsert。
@@ -154,11 +154,11 @@ pub async fn scan_subtree(
         let results = fetch_batch(http, info, batch).await?;
         for (parent, dirs, docs) in results {
             for item in dirs {
-                buffer.push((parent.clone(), item, file_type::DIR, kind::NONE));
+                buffer.push((parent.id, parent.path.clone(), item, file_type::DIR, kind::NONE));
             }
             for item in docs {
                 let kind_type = filter::kind_of(&item_name(&item));
-                buffer.push((parent.clone(), item, file_type::DOC, kind_type));
+                buffer.push((parent.id, parent.path.clone(), item, file_type::DOC, kind_type));
             }
         }
         if buffer.len() >= WRITE_CHUNK {
@@ -206,14 +206,23 @@ async fn flush_buffer(
     filter: &Filter,
     path_map: &mut HashMap<String, nas_res_file::Model>,
     pending: &mut PendingSets,
-    buffer: &mut Vec<(nas_res_file::Model, api::SyncEntry, i32, i32)>,
+    buffer: &mut Vec<(i64, String, api::SyncEntry, i32, i32)>,
     stack: &mut Vec<nas_res_file::Model>,
 ) -> AppResult<()> {
     for chunk in buffer.chunks(WRITE_CHUNK) {
         let txn = conn.begin().await?;
-        for (parent, item, kind_type, kind) in chunk {
+        for (parent_id, parent_path, item, kind_type, kind) in chunk {
             if let Some(model) = upsert(
-                &txn, folder, parent, item, *kind_type, *kind, filter, path_map, pending,
+                &txn,
+                folder,
+                *parent_id,
+                parent_path,
+                item,
+                *kind_type,
+                *kind,
+                filter,
+                path_map,
+                pending,
             )
             .await?
             {
@@ -252,6 +261,13 @@ async fn fetch_dirs(
         }
         page += 1;
         if page > MAX_PAGES {
+            logger::warn(
+                "远端",
+                format!(
+                    "目录分页超过 {MAX_PAGES} 页（已拉取 {} 条），后续子目录本轮未扫描：dir_id={dir_id}",
+                    items.len()
+                ),
+            );
             break;
         }
     }
@@ -283,6 +299,13 @@ async fn fetch_docs(
         }
         page += 1;
         if page > MAX_PAGES {
+            logger::warn(
+                "远端",
+                format!(
+                    "文件分页超过 {MAX_PAGES} 页（已拉取 {} 条），后续文件本轮未扫描：dir_id={dir_id}",
+                    items.len()
+                ),
+            );
             break;
         }
     }
@@ -300,12 +323,12 @@ fn item_name(item: &api::SyncEntry) -> String {
 
 fn item_path(
     folder: &nas_cfg_folder::Model,
-    parent: &nas_res_file::Model,
+    parent_path: &str,
     item: &api::SyncEntry,
     name: &str,
 ) -> String {
     if item.path.trim().is_empty() {
-        paths::join_virtual(&parent.path, name)
+        paths::join_virtual(parent_path, name)
     } else {
         // 服务端路径带有空间目录和同步目录前缀，需先移除再转虚拟路径
         paths::remote_to_virtual(&item.path, &folder.remote_path)
@@ -316,7 +339,8 @@ fn item_path(
 async fn upsert<C>(
     conn: &C,
     folder: &nas_cfg_folder::Model,
-    parent: &nas_res_file::Model,
+    parent_id: i64,
+    parent_path: &str,
     item: &api::SyncEntry,
     kind_type: i32,
     kind: i32,
@@ -331,7 +355,7 @@ where
     if name.is_empty() {
         return Ok(None);
     }
-    let path = item_path(folder, parent, item, &name);
+    let path = item_path(folder, parent_path, item, &name);
     // `.nas` 属于客户端自身的临时、备份与回收目录，远端返回的对应条目一律忽略。
     if paths::is_nas_text(&path) {
         return Ok(None);
@@ -356,7 +380,7 @@ where
                 conn,
                 db::NewResFile {
                     folder_id: folder.id,
-                    dir_id: parent.id,
+                    dir_id: parent_id,
                     file_type: kind_type,
                     kind,
                     name,
@@ -797,7 +821,18 @@ mod tests {
         let mut pending = pending_sets();
         let item = entry(9001, "a.txt", 3, time);
 
-        upsert(&conn, &folder, &root_res, &item, file_type::DOC, kind::NONE, &filter, &mut map, &mut pending)
+        upsert(
+            &conn,
+            &folder,
+            root_res.id,
+            &root_res.path,
+            &item,
+            file_type::DOC,
+            kind::NONE,
+            &filter,
+            &mut map,
+            &mut pending,
+        )
             .await
             .expect("upsert unchanged");
 
@@ -831,14 +866,36 @@ mod tests {
         let item = entry(9001, "a.txt", 3, time);
 
         // nas_id 从 0 回填为 9001。
-        upsert(&conn, &folder, &root_res, &item, file_type::DOC, kind::NONE, &filter, &mut map, &mut pending)
+        upsert(
+            &conn,
+            &folder,
+            root_res.id,
+            &root_res.path,
+            &item,
+            file_type::DOC,
+            kind::NONE,
+            &filter,
+            &mut map,
+            &mut pending,
+        )
             .await
             .expect("upsert backfill");
         let after = ledger_row(&conn, folder.id, doc.id).await;
         assert_eq!(after.nas_id, 9001);
 
         // 再次 upsert：nas_id 已一致，不再写库。
-        upsert(&conn, &folder, &root_res, &item, file_type::DOC, kind::NONE, &filter, &mut map, &mut pending)
+        upsert(
+            &conn,
+            &folder,
+            root_res.id,
+            &root_res.path,
+            &item,
+            file_type::DOC,
+            kind::NONE,
+            &filter,
+            &mut map,
+            &mut pending,
+        )
             .await
             .expect("upsert unchanged");
         let again = ledger_row(&conn, folder.id, doc.id).await;
@@ -862,7 +919,18 @@ mod tests {
         let remote = insert_doc(&conn, &folder, root_res.id, "r.txt", 3, time, 9001).await;
         map.insert(remote.path.clone(), remote.clone());
         let item = entry(9001, "r.txt", 4, time + 2000);
-        upsert(&conn, &folder, &root_res, &item, file_type::DOC, kind::NONE, &filter, &mut map, &mut pending)
+        upsert(
+            &conn,
+            &folder,
+            root_res.id,
+            &root_res.path,
+            &item,
+            file_type::DOC,
+            kind::NONE,
+            &filter,
+            &mut map,
+            &mut pending,
+        )
             .await
             .expect("upsert remote newer");
         let after = ledger_row(&conn, folder.id, remote.id).await;
@@ -880,7 +948,18 @@ mod tests {
         let local = insert_doc(&conn, &folder, root_res.id, "l.txt", 3, time + 5000, 9002).await;
         map.insert(local.path.clone(), local.clone());
         let item = entry(9002, "l.txt", 3, time);
-        upsert(&conn, &folder, &root_res, &item, file_type::DOC, kind::NONE, &filter, &mut map, &mut pending)
+        upsert(
+            &conn,
+            &folder,
+            root_res.id,
+            &root_res.path,
+            &item,
+            file_type::DOC,
+            kind::NONE,
+            &filter,
+            &mut map,
+            &mut pending,
+        )
             .await
             .expect("upsert local newer");
         assert!(pending.upload.contains(&(local.id, opt::CHANGE)));

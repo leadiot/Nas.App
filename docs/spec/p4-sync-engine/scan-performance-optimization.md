@@ -377,3 +377,9 @@ A~E 已落地，校验结果：`cargo check` 无告警、`cargo test --lib` 188 
 ### 12.4 待办
 
 - 手工回归：大目录首次远端全量扫描（观察并发拉取与耗时）、二次扫描（应无重复写入与日志）、断网/服务端异常时本轮中止、与本地扫描叠加的多目录并发。
+
+### 12.5 补充：分页边界与缓冲内存
+
+- `fetch_dirs` / `fetch_docs` 达到 `MAX_PAGES`（1000 页）截断时改为 `logger::warn`，输出已拉取条数与 `dir_id`，不再静默漏扫。
+- 写入缓冲由 `(Model, SyncEntry, ...)` 改为 `(parent_id, parent_path, SyncEntry, ...)`，`upsert` / `item_path` 改为接收 `parent_id` 与 `parent_path`。单目录十万文件时不再逐条深拷贝父记录（约 20 个字段），每条只保留一个路径字符串。
+- 分页语义不变：同一目录的页仍严格串行，并发只发生在目录之间以及同目录的 dirs/docs 两个请求。
