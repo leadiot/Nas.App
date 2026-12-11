@@ -3,7 +3,7 @@ use crate::error::{AppError, AppResult};
 use crate::logger;
 use crate::sync::filter::{self, Filter};
 use crate::sync::model::{
-    allows_upload, boolean, direction, file_type, kind, opt, scan, DEFAULT_VER, NORMAL_ID,
+    DEFAULT_VER, NORMAL_ID, allows_upload, boolean, direction, file_type, kind, opt, scan,
 };
 use crate::sync::paths;
 use sea_orm::{ConnectionTrait, DatabaseConnection, TransactionTrait};
@@ -59,8 +59,7 @@ fn scan_tree(
 ) -> (Snapshot, Vec<String>) {
     let mut snapshot = Snapshot::new();
     let mut failed: Vec<String> = Vec::new();
-    let mut stack: Vec<(PathBuf, String)> =
-        vec![(start.to_path_buf(), start_relative.to_string())];
+    let mut stack: Vec<(PathBuf, String)> = vec![(start.to_path_buf(), start_relative.to_string())];
     let mut visited: HashSet<PathBuf> = HashSet::new();
     while let Some((dir, relative_dir)) = stack.pop() {
         // `.nas` 为客户端自身的临时、备份与回收目录，不参与扫描。
@@ -80,7 +79,7 @@ fn scan_tree(
         }
 
         if let Some(scope) = log_scope {
-            logger::info(
+            logger::debug(
                 scope,
                 format!(
                     "本地扫描目录：{}（{}）",
@@ -256,8 +255,11 @@ pub async fn full_scan(
     db::normalize_res_scan(conn, folder.id).await?;
 
     let models = db::list_res_all(conn, folder.id).await?;
-    let mut by_path: HashMap<String, nas_res_file::Model> =
-        models.iter().cloned().map(|model| (model.path.clone(), model)).collect();
+    let mut by_path: HashMap<String, nas_res_file::Model> = models
+        .iter()
+        .cloned()
+        .map(|model| (model.path.clone(), model))
+        .collect();
 
     // 读取失败的目录子树整棵标 ERROR，且不参与删除判定。
     let failed_set: HashSet<String> = failed.iter().cloned().collect();
@@ -415,7 +417,14 @@ pub async fn full_scan(
     for chunk in older.chunks(WRITE_CHUNK) {
         let txn = conn.begin().await?;
         for model in chunk {
-            db::set_res_meta(&txn, model.id, model.size, model.modify_time, scan::DOWNLOAD).await?;
+            db::set_res_meta(
+                &txn,
+                model.id,
+                model.size,
+                model.modify_time,
+                scan::DOWNLOAD,
+            )
+            .await?;
         }
         txn.commit().await?;
     }
@@ -435,7 +444,11 @@ pub async fn full_scan(
 
     logger::info(
         "扫描",
-        format!("本地全量扫描完成：{}，共 {} 项", folder.name, snapshot.len()),
+        format!(
+            "本地全量扫描完成：{}，共 {} 项",
+            folder.name,
+            snapshot.len()
+        ),
     );
 
     Ok(snapshot)
@@ -490,8 +503,17 @@ async fn reconcile_snapshot(
     // 先建目录再建文件，保证 apply_created 能找到 parent_id。
     fresh.sort_by_key(|(path, entry)| (entry.is_dir as u8 == 0, path.matches('/').count()));
     for (path, entry) in fresh {
-        apply_created(conn, folder, root, &mut path_map, root_res, &path, entry, &mut pending)
-            .await?;
+        apply_created(
+            conn,
+            folder,
+            root,
+            &mut path_map,
+            root_res,
+            &path,
+            entry,
+            &mut pending,
+        )
+        .await?;
     }
 
     Ok(())
@@ -515,8 +537,18 @@ pub async fn incremental(
             .map_err(|e| AppError::Api(e.to_string()))?
     };
 
-    apply_diff(conn, folder, &root, root_res, snapshot, &next, hints, "本地增量扫描", &failed)
-        .await?;
+    apply_diff(
+        conn,
+        folder,
+        &root,
+        root_res,
+        snapshot,
+        &next,
+        hints,
+        "本地增量扫描",
+        &failed,
+    )
+    .await?;
     // 扫描失败的目录保留旧快照子树，维持比对基线，等下次扫描恢复。
     preserve_failed(&mut next, snapshot, &failed);
     *snapshot = next;
@@ -761,12 +793,15 @@ async fn apply_diff(
         let Some((_, entry)) = created.iter().find(|(path, _)| path == new_hint) else {
             continue;
         };
-        let index = deleted.iter().enumerate().find_map(|(index, (path, old_entry))| {
-            if used.contains(&index) || path != old_hint || old_entry.is_dir != entry.is_dir {
-                return None;
-            }
-            Some(index)
-        });
+        let index = deleted
+            .iter()
+            .enumerate()
+            .find_map(|(index, (path, old_entry))| {
+                if used.contains(&index) || path != old_hint || old_entry.is_dir != entry.is_dir {
+                    return None;
+                }
+                Some(index)
+            });
         let Some(index) = index else {
             continue;
         };
@@ -844,8 +879,16 @@ async fn apply_diff(
     // 目录重命名会级联更新整棵子树，单条重命名独占一个事务。
     for (old_path, new_path, entry) in renames {
         let txn = conn.begin().await?;
-        apply_rename(&txn, folder, &mut path_map, &old_path, &new_path, entry, &mut pending)
-            .await?;
+        apply_rename(
+            &txn,
+            folder,
+            &mut path_map,
+            &old_path,
+            &new_path,
+            entry,
+            &mut pending,
+        )
+        .await?;
         txn.commit().await?;
     }
 
@@ -853,8 +896,17 @@ async fn apply_diff(
     for chunk in fresh.chunks(WRITE_CHUNK) {
         let txn = conn.begin().await?;
         for (path, entry) in chunk {
-            apply_created(&txn, folder, root, &mut path_map, root_res, path, *entry, &mut pending)
-                .await?;
+            apply_created(
+                &txn,
+                folder,
+                root,
+                &mut path_map,
+                root_res,
+                path,
+                *entry,
+                &mut pending,
+            )
+            .await?;
         }
         txn.commit().await?;
     }
@@ -1303,7 +1355,10 @@ mod tests {
         }
     }
 
-    async fn test_root(conn: &DatabaseConnection, folder: &nas_cfg_folder::Model) -> nas_res_file::Model {
+    async fn test_root(
+        conn: &DatabaseConnection,
+        folder: &nas_cfg_folder::Model,
+    ) -> nas_res_file::Model {
         db::insert_res_file(
             conn,
             db::NewResFile {
@@ -1350,7 +1405,9 @@ mod tests {
             .await
             .expect("reconcile");
 
-        let rows = db::list_res_all(&conn, folder.id).await.expect("list ledger");
+        let rows = db::list_res_all(&conn, folder.id)
+            .await
+            .expect("list ledger");
         let row = rows
             .iter()
             .find(|item| item.path == "nas:/new.txt")
@@ -1517,7 +1574,9 @@ mod tests {
             .expect("首次全量扫描");
         assert!(snapshot.contains_key("nas:/sub/a.txt"));
 
-        let rows = db::list_res_all(&conn, folder.id).await.expect("list ledger");
+        let rows = db::list_res_all(&conn, folder.id)
+            .await
+            .expect("list ledger");
         let sub = rows
             .iter()
             .find(|row| row.path == "nas:/sub")
@@ -1621,4 +1680,3 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 }
-
