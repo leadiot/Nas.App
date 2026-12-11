@@ -146,9 +146,9 @@ pub fn ensure_nas_dirs(root: &Path) -> std::io::Result<()> {
 
     // 隐藏属性格式与平台无关：Windows 设 hidden 属性，其它平台以 `.` 前缀约定已是隐藏。
     hide_path(&nas_dir(root));
-    // hide_path(&temp_dir(root));
-    // hide_path(&backup_dir(root));
-    // hide_path(&trash_dir(root));
+    hide_path(&temp_dir(root));
+    hide_path(&backup_dir(root));
+    hide_path(&trash_dir(root));
 
     Ok(())
 }
@@ -170,16 +170,9 @@ fn hide_path(path: &Path) {
     let ptr = PCWSTR(wide.as_ptr());
     // GetFileAttributesW 返回 u32，INVALID_FILE_ATTRIBUTES 即 u32::MAX。
     let current = unsafe { GetFileAttributesW(ptr) };
-    eprintln!("DBG hide {} current=0x{:x}", path.display(), current);
     if current != u32::MAX {
         let attrs = FILE_FLAGS_AND_ATTRIBUTES(current | FILE_ATTRIBUTE_HIDDEN.0);
-        let ok = unsafe { SetFileAttributesW(ptr, attrs) };
-        eprintln!(
-            "DBG hide {} set=0x{:x} ok={:?}",
-            path.display(),
-            attrs.0,
-            ok.as_ref().map_err(|e| e.to_string())
-        );
+        let _ = unsafe { SetFileAttributesW(ptr, attrs) };
     }
 }
 

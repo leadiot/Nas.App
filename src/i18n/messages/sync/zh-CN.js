@@ -47,6 +47,7 @@ export default {
 
   "sync.folders.description": "配置本地目录与远端目录的对应关系，供同步任务使用。",
   "sync.folders.create": "新建同步",
+  "sync.folders.openFolder": "同步目录",
   "sync.folders.total": "共 {count} 条映射",
   "sync.folders.localDir": "本地目录",
   "sync.folders.remoteDir": "远端目录",

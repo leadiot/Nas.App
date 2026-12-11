@@ -47,6 +47,7 @@ export default {
 
   "sync.folders.description": "設定本機目錄與遠端目錄的對應關係，供同步任務使用。",
   "sync.folders.create": "新增同步",
+  "sync.folders.openFolder": "同步目錄",
   "sync.folders.total": "共 {count} 筆映射",
   "sync.folders.localDir": "本機目錄",
   "sync.folders.remoteDir": "遠端目錄",

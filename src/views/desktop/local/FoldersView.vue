@@ -150,6 +150,11 @@ function pendingText(row) {
   return `${info.pendingUpload ?? 0}/${info.pendingDownload ?? 0}`;
 }
 
+// 列里显示「待上传/待下载」两个数字，悬停提示说明各自含义
+const pendingTitle = computed(() =>
+  `${t("sync.tasks.pendingUpload")}/${t("sync.tasks.pendingDownload")}`,
+);
+
 // 手动任务提交后在后台运行：按钮本身显示进行中文案并转圈，同时挡住重复点击。
 const MANUAL_LABEL = {
   [MANUAL.SCAN]: { idle: "sync.tasks.scan", busy: "sync.tasks.state.scanning" },
@@ -259,7 +264,7 @@ onDeactivated(stopStatusTimer);
     <DataTable class="table-body" :columns="visibleColumns" :rows="items"
       :selectable="false" :loading="loading" :empty-text="$t('sync.folders.empty')">
       <template #cell-name="{ row }">
-        <button type="button" class="folder-link" :title="$t('menu.syncFiles')" @click="openFolderSync(row)">{{ row.name }}</button>
+        <button type="button" class="folder-link" :title="$t('sync.folders.openFolder')" @click="openFolderSync(row)">{{ row.name }}</button>
       </template>
       <template #cell-localPath="{ row }">
         <span :title="row.localPath">{{ localPathText(row.localPath) }}</span>
@@ -272,7 +277,7 @@ onDeactivated(stopStatusTimer);
       <template #cell-inc="{ row }">{{ syncPolicyText(row) }}</template>
       <template #cell-feq="{ row }">{{ syncFrequencyText(row) }}</template>
       <template #cell-pending="{ row }">
-        <button type="button" class="pending-link" :title="$t('menu.logs')" @click="openFolderLogs(row)">{{ pendingText(row) }}</button>
+        <button type="button" class="pending-link" :title="pendingTitle" @click="openFolderLogs(row)">{{ pendingText(row) }}</button>
       </template>
       <template #cell-lastTime="{ row }">{{ formatTime(task(row).lastTime) }}</template>
       <template #cell-error="{ row }"><span :title="task(row).error">{{ task(row).error || "—" }}</span></template>

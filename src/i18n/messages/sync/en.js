@@ -47,6 +47,7 @@ export default {
 
   "sync.folders.description": "Configure mappings between local and remote folders for sync tasks.",
   "sync.folders.create": "New sync",
+  "sync.folders.openFolder": "Sync folder",
   "sync.folders.total": "{count} mappings",
   "sync.folders.localDir": "Local folder",
   "sync.folders.remoteDir": "Remote folder",
