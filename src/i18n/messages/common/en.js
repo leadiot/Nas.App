@@ -101,6 +101,8 @@ export default {
   "mine.checkUpdate": "Check for updates",
   "mine.updateHint": "Current version {version}. In-app updates are not available on mobile; download the latest version from the official website.",
   "mine.openSite": "Visit website",
+  "mine.debugOn": "Debug mode enabled, log level set to DEBUG",
+  "mine.debugOff": "Debug mode disabled",
   "mine.help": "Help",
   "mine.terms": "Terms of Service",
   "mine.privacy": "Privacy Policy",

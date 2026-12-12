@@ -138,6 +138,10 @@ impl SyncEngine {
         environment: crate::startup::AppEnvironment,
     ) -> Self {
         logger::init(&data_dir, environment.default_log_level());
+        // 调试模式持久化在配置里，启动后恢复；显式设置 NAS_LOG_LEVEL 时以其为准
+        if std::env::var("NAS_LOG_LEVEL").is_err() && crate::config::load(&data_dir).debug.enabled {
+            logger::set_level("DEBUG");
+        }
         logger::info(
             "引擎",
             format!("同步引擎初始化，数据目录 {}", data_dir.display()),

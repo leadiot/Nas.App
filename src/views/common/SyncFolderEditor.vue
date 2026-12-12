@@ -716,11 +716,11 @@ function chooseRemotePath() {
                 {{ $t("sync.folders.choose") }}
               </button>
             </div>
-            <div v-if="mobile && !mediaSource" class="album-row">
+            <!-- <div v-if="mobile && !mediaSource" class="album-row">
               <button type="button" class="btn" :disabled="busy" @click="chooseAlbum">
                 {{ $t("sync.folders.useAlbum") }}
               </button>
-            </div>
+            </div> -->
             <span v-if="mediaSource" class="hint">{{ albumHint }}</span>
           </div>
 

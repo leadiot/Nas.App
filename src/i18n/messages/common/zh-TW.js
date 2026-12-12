@@ -101,6 +101,8 @@ export default {
   "mine.checkUpdate": "檢查更新",
   "mine.updateHint": "目前版本 {version}。行動端暫不支援應用內更新，請前往官網下載最新版本。",
   "mine.openSite": "前往官網",
+  "mine.debugOn": "除錯模式已開啟，日誌等級切換為 DEBUG",
+  "mine.debugOff": "除錯模式已關閉",
   "mine.help": "使用說明",
   "mine.terms": "使用者服務協議",
   "mine.privacy": "隱私政策",

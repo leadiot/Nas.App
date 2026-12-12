@@ -7,6 +7,7 @@ import ToastHost from "@/components/ToastHost.vue";
 import { openAppDir } from "@/api";
 import { isMobile } from "@/platform";
 import { preferences, loadPreferences } from "@/preferences";
+import { loadDebugMode } from "@/debug";
 import { bootstrap, session } from "@/session";
 import { isAgreed, markAgreed, quitApp } from "@/privacy";
 
@@ -94,6 +95,7 @@ onMounted(async () => {
       if (!agreed) {
         showPrivacy.value = true;
         loadPreferences();
+        loadDebugMode();
         window.addEventListener("keydown", onKeydown);
         return;
       }
@@ -104,6 +106,7 @@ onMounted(async () => {
 
   bootstrap();
   loadPreferences();
+  loadDebugMode();
   window.addEventListener("keydown", onKeydown);
 });
 

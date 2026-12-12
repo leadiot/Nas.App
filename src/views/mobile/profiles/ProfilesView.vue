@@ -11,7 +11,8 @@ import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import ChoiceDialog from "@/views/mobile/profiles/ChoiceDialog.vue";
 import { getAppInfo, getConfig } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
-import { usePageToast } from "@/composables/useToast";
+import { usePageToast, toastError } from "@/composables/useToast";
+import { noteDebugTap } from "@/debug";
 import { HELP_URL, SITE_URL } from "@/links";
 import { openMobilePage } from "@/mobileNav";
 import { logout, session } from "@/session";
@@ -35,6 +36,7 @@ const THEME_OPTIONS = [
 ];
 
 const version = ref("");
+const notice = ref("");
 const doc = ref(null);
 const themeOpen = ref(false);
 const themeSaving = ref(false);
@@ -54,7 +56,7 @@ useBackHandler(languageOpen, () => { languageOpen.value = false; });
 useBackHandler(syncOpen, () => { syncOpen.value = false; });
 useBackHandler(doc, () => { doc.value = null; });
 
-usePageToast({ themeError, paletteError, syncError });
+usePageToast({ themeError, paletteError, syncError, notice });
 const syncForm = reactive({
   sync: { concurrency: 4, chunk_size_mb: 4, wifi_only: true },
   backup: { auto_clean: true, retain_days: 30 },
@@ -222,6 +224,19 @@ async function saveSync() {
   }
 }
 
+// 版本号连点 5 次切换调试模式：开启后后端日志级别变为 DEBUG
+async function onVersionTap() {
+  try {
+    const enabled = await noteDebugTap();
+    if (enabled === null) {
+      return;
+    }
+    notice.value = t(enabled ? "mine.debugOn" : "mine.debugOff");
+  } catch (error) {
+    toastError(errorText(error));
+  }
+}
+
 async function handleLogout() {
   try {
     await logout();
@@ -318,7 +333,7 @@ async function handleLogout() {
           <span class="label">{{ $t("mine.checkUpdate") }}</span>
           <AppIcon class="chevron" name="chevron-right" />
         </button>
-        <div class="row">
+        <div class="row" @click="onVersionTap">
           <span class="label">{{ $t("mine.version") }}</span>
           <span class="value">{{ version || "—" }}</span>
         </div>
@@ -402,7 +417,8 @@ async function handleLogout() {
           <button type="button" class="btn" :disabled="syncSaving" @click="syncOpen = false">
             {{ $t("common.cancel") }}
           </button>
-          <button type="button" class="btn btn-primary" :disabled="syncSaving" :loading="syncSaving" :aria-busy="syncSaving" @click="saveSync">
+          <button type="button" class="btn btn-primary" :disabled="syncSaving" :loading="syncSaving"
+            :aria-busy="syncSaving" @click="saveSync">
             {{ syncSaving ? $t("settings.saving") : $t("common.save") }}
           </button>
         </div>
@@ -426,6 +442,7 @@ async function handleLogout() {
 
 .profile {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 12px;
   padding: 16px 14px;

@@ -13,6 +13,7 @@ pub struct AppConfig {
     pub ui: UiConfig,
     pub backup: BackupConfig,
     pub trash: TrashConfig,
+    pub debug: DebugConfig,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,6 +45,14 @@ pub struct TrashConfig {
     pub retain_days: u32,
 }
 
+/// 调试模式：全局统一开关，开启后日志最低输出级别降为 DEBUG，
+/// 前端入口为「我的 → 版本号」连续点击 5 次，状态持久化在这里。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DebugConfig {
+    pub enabled: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UiConfig {
@@ -67,6 +76,7 @@ impl Default for AppConfig {
             ui: UiConfig::default(),
             backup: BackupConfig::default(),
             trash: TrashConfig::default(),
+            debug: DebugConfig::default(),
         }
     }
 }
@@ -96,6 +106,12 @@ impl Default for TrashConfig {
             auto_clean: true,
             retain_days: 30,
         }
+    }
+}
+
+impl Default for DebugConfig {
+    fn default() -> Self {
+        Self { enabled: false }
     }
 }
 

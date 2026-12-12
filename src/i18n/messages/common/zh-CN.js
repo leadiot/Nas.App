@@ -101,6 +101,8 @@ export default {
   "mine.checkUpdate": "检测更新",
   "mine.updateHint": "当前版本 {version}。移动端暂不支持应用内更新，请前往官网下载最新版本。",
   "mine.openSite": "前往官网",
+  "mine.debugOn": "调试模式已开启，日志级别切换为 DEBUG",
+  "mine.debugOff": "调试模式已关闭",
   "mine.help": "使用帮助",
   "mine.terms": "用户服务协议",
   "mine.privacy": "隐私政策",
