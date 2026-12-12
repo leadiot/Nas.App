@@ -368,51 +368,94 @@ async function handleLogout() {
     </DialogShell>
 
     <div v-if="syncOpen" class="dialog-mask" @click.self="syncOpen = false">
-      <div class="dialog">
+      <div class="dialog sync-dialog">
         <h3 class="dialog-title">{{ $t("sync.config.title") }}</h3>
-        <label class="config-field">
-          <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
-          <input v-model.number="syncForm.sync.concurrency" class="dialog-input" type="number" min="1" />
-          <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
-        </label>
-        <label class="config-field">
-          <span class="config-label">{{ $t("settings.chunkSize") }}</span>
-          <input v-model.number="syncForm.sync.chunk_size_mb" class="dialog-input" type="number" min="1" />
-          <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
-        </label>
-        <label class="config-field">
-          <span class="config-label config-check">
-            <input v-model="syncForm.sync.wifi_only" type="checkbox" />
-            {{ $t("settings.wifiOnly") }}
-          </span>
-          <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
-        </label>
-        <label class="config-field">
-          <span class="config-label config-check">
-            <input v-model="syncForm.backup.auto_clean" type="checkbox" />
-            {{ $t("settings.backupAutoClean") }}
-          </span>
-          <span class="config-hint">{{ $t("settings.backupAutoCleanHint") }}</span>
-        </label>
-        <label class="config-field">
-          <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
-          <input v-model.number="syncForm.backup.retain_days" class="dialog-input" type="number" min="1" max="365"
-            :disabled="!syncForm.backup.auto_clean" />
-          <span class="config-hint">{{ $t("settings.backupRetainDaysHint") }}</span>
-        </label>
-        <label class="config-field">
-          <span class="config-label config-check">
-            <input v-model="syncForm.trash.auto_clean" type="checkbox" />
-            {{ $t("settings.trashAutoClean") }}
-          </span>
-          <span class="config-hint">{{ $t("settings.trashAutoCleanHint") }}</span>
-        </label>
-        <label class="config-field">
-          <span class="config-label">{{ $t("settings.trashRetainDays") }}</span>
-          <input v-model.number="syncForm.trash.retain_days" class="dialog-input" type="number" min="1" max="365"
-            :disabled="!syncForm.trash.auto_clean" />
-          <span class="config-hint">{{ $t("settings.trashRetainDaysHint") }}</span>
-        </label>
+
+        <div class="sync-body">
+          <section class="config-section">
+            <h4 class="section-title">{{ $t("sync.config.section.transfer") }}</h4>
+            <div class="config-row">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
+                <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
+              </div>
+              <input v-model.number="syncForm.sync.concurrency" class="config-number"
+                type="number" min="1" inputmode="numeric"
+                :aria-label="$t('settings.syncConcurrency')" />
+            </div>
+            <div class="config-row">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.chunkSize") }}</span>
+                <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
+              </div>
+              <input v-model.number="syncForm.sync.chunk_size_mb" class="config-number"
+                type="number" min="1" inputmode="numeric"
+                :aria-label="$t('settings.chunkSize')" />
+            </div>
+            <div class="config-row">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.wifiOnly") }}</span>
+                <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
+              </div>
+              <label class="switch">
+                <input v-model="syncForm.sync.wifi_only" type="checkbox"
+                  :aria-label="$t('settings.wifiOnly')" />
+                <span class="track" />
+              </label>
+            </div>
+          </section>
+
+          <section class="config-section">
+            <h4 class="section-title">{{ $t("sync.config.section.backup") }}</h4>
+            <div class="config-row">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.backupAutoClean") }}</span>
+              </div>
+              <label class="switch">
+                <input v-model="syncForm.backup.auto_clean" type="checkbox"
+                  :aria-label="$t('settings.backupAutoClean')" />
+                <span class="track" />
+              </label>
+            </div>
+            <div class="config-row" :class="{ off: !syncForm.backup.auto_clean }">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
+              </div>
+              <span class="unit-field">
+                <input v-model.number="syncForm.backup.retain_days" class="config-number"
+                  type="number" min="1" max="365" inputmode="numeric"
+                  :disabled="!syncForm.backup.auto_clean" />
+                <span class="unit">{{ $t("sync.config.days") }}</span>
+              </span>
+            </div>
+          </section>
+
+          <section class="config-section">
+            <h4 class="section-title">{{ $t("sync.config.section.trash") }}</h4>
+            <div class="config-row">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.trashAutoClean") }}</span>
+              </div>
+              <label class="switch">
+                <input v-model="syncForm.trash.auto_clean" type="checkbox"
+                  :aria-label="$t('settings.trashAutoClean')" />
+                <span class="track" />
+              </label>
+            </div>
+            <div class="config-row" :class="{ off: !syncForm.trash.auto_clean }">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.trashRetainDays") }}</span>
+              </div>
+              <span class="unit-field">
+                <input v-model.number="syncForm.trash.retain_days" class="config-number"
+                  type="number" min="1" max="365" inputmode="numeric"
+                  :disabled="!syncForm.trash.auto_clean" />
+                <span class="unit">{{ $t("sync.config.days") }}</span>
+              </span>
+            </div>
+          </section>
+        </div>
+
         <div class="dialog-actions">
           <button type="button" class="btn" :disabled="syncSaving" @click="syncOpen = false">
             {{ $t("common.cancel") }}
@@ -546,36 +589,141 @@ async function handleLogout() {
   color: var(--muted);
 }
 
-.config-field {
+/* 同步配置弹窗：内容按传输 / 备份 / 回收站分组，超长时可滚动，操作按钮固定底部 */
+.sync-dialog {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100vh - 80px);
 }
 
-.config-field+.config-field {
-  margin-top: 12px;
+.sync-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  margin: 0 -4px;
+  padding: 4px;
+}
+
+.config-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-alt);
+}
+
+.section-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.config-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.config-row.off {
+  opacity: 0.55;
+}
+
+.row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 
 .config-label {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text);
-}
-
-.config-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.config-check input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
 }
 
 .config-hint {
   font-size: 12px;
   line-height: 1.4;
   color: var(--muted);
+}
+
+.config-number {
+  flex: none;
+  width: 72px;
+  height: 34px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+  text-align: center;
+}
+
+.config-number:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.unit-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.unit {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+}
+
+.switch .track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background 0.15s;
+}
+
+.switch .track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+
+.switch input:checked + .track {
+  background: var(--accent);
+}
+
+.switch input:checked + .track::after {
+  transform: translateX(18px);
 }
 </style>

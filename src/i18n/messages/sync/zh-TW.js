@@ -6,6 +6,10 @@ export default {
   "sync.node.unknown": "節點 {node}",
 
   "sync.config.title": "同步設定",
+  "sync.config.section.transfer": "傳輸",
+  "sync.config.section.backup": "備份",
+  "sync.config.section.trash": "回收站",
+  "sync.config.days": "天",
 
   "sync.direction.uploadOnly": "僅上傳",
   "sync.direction.downloadOnly": "僅下載",

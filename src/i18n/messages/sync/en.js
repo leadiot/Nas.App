@@ -6,6 +6,10 @@ export default {
   "sync.node.unknown": "Node {node}",
 
   "sync.config.title": "Sync settings",
+  "sync.config.section.transfer": "Transfer",
+  "sync.config.section.backup": "Backup",
+  "sync.config.section.trash": "Trash",
+  "sync.config.days": "days",
 
   "sync.direction.uploadOnly": "Upload only",
   "sync.direction.downloadOnly": "Download only",
