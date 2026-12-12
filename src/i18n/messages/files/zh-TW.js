@@ -94,6 +94,7 @@ export default {
   "imageViewer.loadFailed": "圖片載入失敗，請檢查網路後重試",
 
   "audioPlayer.unknownArtist": "未知藝術家",
+  "audioPlayer.title": "音訊播放器",
   "audioPlayer.playlist": "播放清單",
   "audioPlayer.playlistEmpty": "播放清單為空",
   "audioPlayer.removeFromList": "移出清單",

@@ -65,12 +65,6 @@ const PRIORITY_KEYS = {
   [GTD_PRIORITY.HIGH]: "app.gtd.priority.level3",
 };
 
-const PRIORITY_COLOR = {
-  [GTD_PRIORITY.LOW]: "#90a4ae",
-  [GTD_PRIORITY.MEDIUM]: "#42a5f5",
-  [GTD_PRIORITY.HIGH]: "#ef5350",
-};
-
 const REMIND_KEYS = {
   [GTD_REMIND.CLOSE]: "app.gtd.remind.close",
   [GTD_REMIND.OPEN]: "app.gtd.remind.open",
@@ -159,6 +153,18 @@ function criticalityText(value) {
 
 function priorityText(value) {
   return t(PRIORITY_KEYS[value] ?? PRIORITY_KEYS[GTD_PRIORITY.MEDIUM]);
+}
+
+/** 优先级改用行首竖向色条，与移动端保持一致的语义映射。 */
+function priorityRail(value) {
+  const level = Number(value) || GTD_PRIORITY.MEDIUM;
+  if (level === GTD_PRIORITY.HIGH) {
+    return "danger";
+  }
+  if (level === GTD_PRIORITY.MEDIUM) {
+    return "brand";
+  }
+  return "";
 }
 
 function criticalityColor(value) {
@@ -443,6 +449,9 @@ onMounted(() => load());
       <p v-else-if="tasks.length === 0" class="gtd-empty">{{ $t("app.gtd.empty") }}</p>
       <template v-else>
         <article v-for="task in tasks" :key="task.id" class="gtd-item">
+          <span class="cell-rail" :class="priorityRail(task.priority)"
+            :title="`${$t('app.gtd.priority')} ${priorityText(task.priority)}`"
+            :aria-label="`${$t('app.gtd.priority')} ${priorityText(task.priority)}`" />
           <button type="button" class="gtd-status" :class="`h${task.handle}`"
             :title="$t('app.gtd.toggleTitle', { status: statusText(HANDLE_NEXT[task.handle] ?? GTD_HANDLE.TODO) })"
             :aria-label="statusText(task.handle)" @click="toggleStatus(task)">
@@ -462,10 +471,6 @@ onMounted(() => load());
             <div class="gtd-meta">
               <span class="gtd-criticality" :style="{ background: criticalityColor(task.criticality) }">
                 {{ criticalityText(task.criticality) }}
-              </span>
-              <span class="gtd-priority"
-                :style="{ background: PRIORITY_COLOR[task.priority] || PRIORITY_COLOR[GTD_PRIORITY.MEDIUM] }">
-                {{ priorityText(task.priority) }}
               </span>
               <span>{{ formatDateTime(task.modifyTime, "") }}</span>
               <span v-if="task.nextTime">{{ $t("app.gtd.due", { date: formatDateTime(task.nextTime) }) }}</span>
@@ -608,9 +613,11 @@ onMounted(() => load());
 }
 
 .gtd-item {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  overflow: hidden;
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -680,8 +687,7 @@ onMounted(() => load());
   text-decoration: line-through;
 }
 
-.gtd-criticality,
-.gtd-priority {
+.gtd-criticality {
   flex: none;
   padding: 0 6px;
   border-radius: 4px;

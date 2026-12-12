@@ -29,6 +29,14 @@ const TIMER_OPTIONS = [
   { value: "90", key: "audioPlayer.timer.minutes", count: 90 },
 ];
 
+// 封面底部的装饰性均衡器：不读取音频数据（远端 Df 直链跨域无法做 Web Audio 分析），
+// 只按固定参数错峰动画，随播放状态起伏、暂停时收回，视觉上接近实时频谱。
+const BARS = Array.from({ length: 18 }, (_, i) => ({
+  peak: (0.35 + ((i * 7) % 13) / 20).toFixed(2),
+  duration: `${(0.9 + ((i * 5) % 9) / 10).toFixed(1)}s`,
+  delay: `${-(i * 0.17).toFixed(2)}s`,
+}));
+
 const audioEl = ref(null);
 const playing = ref(false);
 const currentTime = ref(0);
@@ -342,7 +350,7 @@ onBeforeUnmount(clearTimer);
       <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
         <AppIcon name="arrow-back" />
       </button>
-      <span class="top-title">{{ $t("menu.filePreview") }}</span>
+      <span class="top-title">{{ $t("audioPlayer.title") }}</span>
       <span v-if="timerText" class="timer-left">{{ $t("audioPlayer.timer.active", { time: timerText }) }}</span>
       <div class="timer-wrap">
         <button type="button" class="bar-btn" :aria-label="$t('audioPlayer.timer')"
@@ -362,6 +370,10 @@ onBeforeUnmount(clearTimer);
       @touchend="onPanelTouchEnd">
       <div class="album-art">
         <AppIcon name="music" />
+        <div class="equalizer" :class="{ active: playing }" aria-hidden="true">
+          <span v-for="(bar, i) in BARS" :key="i"
+            :style="{ '--peak': bar.peak, '--dur': bar.duration, '--delay': bar.delay }" />
+        </div>
       </div>
       <p class="song-title" :title="current?.name || ''">{{ current?.name || "" }}</p>
       <p class="song-artist">{{ $t("audioPlayer.unknownArtist") }}</p>
@@ -541,12 +553,14 @@ onBeforeUnmount(clearTimer);
 }
 
 .album-art {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 180px;
   height: 180px;
   margin-bottom: 20px;
+  overflow: hidden;
   border-radius: 16px;
   background: linear-gradient(135deg, var(--brand), var(--brand-soft));
   color: #ffffff;
@@ -560,6 +574,48 @@ onBeforeUnmount(clearTimer);
 .album-art svg {
   width: 84px;
   height: 84px;
+}
+
+.equalizer {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  left: 18px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 34px;
+  pointer-events: none;
+}
+
+.equalizer span {
+  flex: 1;
+  height: 100%;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.85);
+  transform: scaleY(0.12);
+  transform-origin: bottom;
+  transition: transform 0.3s ease;
+}
+
+.equalizer.active span {
+  animation: eq-bounce var(--dur) ease-in-out var(--delay) infinite alternate;
+}
+
+@keyframes eq-bounce {
+  from {
+    transform: scaleY(0.12);
+  }
+  to {
+    transform: scaleY(var(--peak));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .equalizer.active span {
+    animation: none;
+    transform: scaleY(0.35);
+  }
 }
 
 .song-title {

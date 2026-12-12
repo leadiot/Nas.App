@@ -380,7 +380,7 @@ function handleClose() {
 
   <div v-else class="audio-player">
     <div class="au-top">
-      <span class="au-title">{{ $t("viewer.audioTitle") }}</span>
+      <span class="au-title">{{ $t("audioPlayer.title") }}</span>
       <span class="au-count">{{ $t("viewer.audioCount", { count: playlist.length }) }}</span>
       <span class="au-spacer"></span>
       <button type="button" class="au-close" :aria-label="$t('common.close')" @click="handleClose">

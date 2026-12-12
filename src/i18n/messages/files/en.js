@@ -94,6 +94,7 @@ export default {
   "imageViewer.loadFailed": "Failed to load image. Check your network and try again",
 
   "audioPlayer.unknownArtist": "Unknown artist",
+  "audioPlayer.title": "Audio player",
   "audioPlayer.playlist": "Playlist",
   "audioPlayer.playlistEmpty": "The playlist is empty",
   "audioPlayer.removeFromList": "Remove from list",
