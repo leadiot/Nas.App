@@ -93,6 +93,11 @@ export function openAppDir(kind) {
   return invoke("open_app_dir", { kind });
 }
 
+/** 开发者工具开关，仅桌面端有效；移动端命令不存在，调用方需忽略失败。 */
+export function setDevtools(enabled) {
+  return invoke("set_devtools", { enabled });
+}
+
 /** 切换托盘菜单文案，仅桌面端有效；移动端命令不存在，调用方需忽略失败。 */
 export function setTrayLanguage(locale) {
   return invoke("tray_set_language", { locale });

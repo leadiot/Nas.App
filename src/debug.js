@@ -3,7 +3,7 @@
  * 隐藏入口为「我的 → 版本号」连续点击 5 次，开启状态持久化在系统配置 config.debug。
  */
 import { ref } from "vue";
-import { getConfig } from "@/api";
+import { getConfig, setDevtools } from "@/api";
 import { updateConfig } from "@/preferences";
 
 /** 触发切换所需的连击次数与连击有效时间窗（毫秒） */
@@ -23,12 +23,26 @@ export async function loadDebugMode() {
   } catch {
     debugMode.value = false;
   }
+  await applyDevtools();
 }
 
 /** 切换调试模式并落配置：后端保存配置时会把日志级别同步切成 DEBUG / 环境默认值。 */
 export async function setDebugMode(enabled) {
   debugMode.value = Boolean(enabled);
+  await applyDevtools();
   await updateConfig({ debug: { enabled: debugMode.value } });
+}
+
+/**
+ * 开发者工具（F12 / Ctrl+Shift+I）跟随调试模式：WebView2 的快捷键在原生层处理，
+ * 页面拦不住，必须由后端改 AreDevToolsEnabled。移动端与浏览器预览没有该命令，忽略失败。
+ */
+async function applyDevtools() {
+  try {
+    await setDevtools(debugMode.value);
+  } catch {
+    // 非桌面环境或旧版本后端没有该命令，保持 WebView 默认行为
+  }
 }
 
 /**

@@ -28,8 +28,6 @@ const form = reactive({
     palette: "china",
     remember_window: true,
     context_menu: false,
-    browser_shortcuts: false,
-    app_shortcuts: true,
   },
 });
 

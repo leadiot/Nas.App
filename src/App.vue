@@ -6,8 +6,8 @@ import PrivacyConsentDialog from "@/components/PrivacyConsentDialog.vue";
 import ToastHost from "@/components/ToastHost.vue";
 import { openAppDir } from "@/api";
 import { isMobile } from "@/platform";
-import { preferences, loadPreferences } from "@/preferences";
-import { loadDebugMode } from "@/debug";
+import { loadPreferences } from "@/preferences";
+import { debugMode, loadDebugMode } from "@/debug";
 import { bootstrap, session } from "@/session";
 import { isAgreed, markAgreed, quitApp } from "@/privacy";
 
@@ -56,19 +56,21 @@ function isBrowserShortcut(event) {
 }
 
 function onKeydown(event) {
+  // 系统快捷键（Ctrl+1 / Ctrl+2 打开目录、WebView 自带刷新与开发者工具）属于调试工具，
+  // 仅在调试模式（关于页 / 我的页版本号连点 5 次）下放行，避免普通用户误触。
+  if (!debugMode.value) {
+    if (isBrowserShortcut(event)) {
+      event.preventDefault();
+    }
+    return;
+  }
+
   if (!event.altKey && !event.shiftKey && !event.metaKey && event.ctrlKey) {
     const kind = event.key === "1" ? "exe" : event.key === "2" ? "data" : "";
     if (kind) {
-      if (preferences.appShortcuts) {
-        event.preventDefault();
-        openAppDir(kind).catch((error) => console.error(error));
-      }
-      return;
+      event.preventDefault();
+      openAppDir(kind).catch((error) => console.error(error));
     }
-  }
-
-  if (!preferences.browserShortcuts && isBrowserShortcut(event)) {
-    event.preventDefault();
   }
 }
 

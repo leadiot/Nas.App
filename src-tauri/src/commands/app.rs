@@ -79,6 +79,48 @@ pub fn open_app_dir(state: tauri::State<'_, AppState>, kind: String) -> AppResul
     tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| AppError::Api(e.to_string()))
 }
 
+/// 开发者工具开关：与调试模式联动，关闭时屏蔽 F12 / Ctrl+Shift+I。
+///
+/// WebView2 的开发者工具快捷键由浏览器进程处理，页面 preventDefault 拦不住，
+/// 只能改原生的 AreDevToolsEnabled；其它平台没有等价开关，调用视为成功。
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn set_devtools(app: AppHandle, enabled: bool) -> AppResult<()> {
+    #[cfg(windows)]
+    {
+        let window = app
+            .get_webview_window("main")
+            .ok_or_else(|| AppError::Api("主窗口不存在".to_string()))?;
+
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        window
+            .with_webview(move |webview| {
+                let result = unsafe {
+                    webview
+                        .controller()
+                        .CoreWebView2()
+                        .and_then(|core| core.Settings())
+                        .and_then(|settings| settings.SetAreDevToolsEnabled(enabled))
+                        .map_err(|e| e.to_string())
+                };
+                let _ = tx.send(result);
+            })
+            .map_err(|e| AppError::Api(e.to_string()))?;
+
+        return match rx.await {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(message)) => Err(AppError::Api(message)),
+            Err(_) => Err(AppError::Api("开发者工具开关未生效".to_string())),
+        };
+    }
+
+    #[cfg(not(windows))]
+    {
+        let _ = (app, enabled);
+        Ok(())
+    }
+}
+
 #[tauri::command]
 pub fn config_get(state: tauri::State<'_, AppState>) -> AppConfig {
     config::load(&state.config_dir)

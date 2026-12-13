@@ -8,8 +8,6 @@ import { applyTheme } from "@/theme";
 
 export const preferences = reactive({
   contextMenu: false,
-  browserShortcuts: false,
-  appShortcuts: true,
 });
 
 /**
@@ -37,8 +35,6 @@ export async function loadPreferences() {
     const config = await getConfig();
     const ui = config?.ui ?? {};
     preferences.contextMenu = Boolean(ui.context_menu);
-    preferences.browserShortcuts = Boolean(ui.browser_shortcuts);
-    preferences.appShortcuts = ui.app_shortcuts !== false;
     applyTheme(ui.theme);
     applyPalette(ui.palette);
   } catch {

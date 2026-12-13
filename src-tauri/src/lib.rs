@@ -232,6 +232,8 @@ pub fn run() {
             #[cfg(desktop)]
             commands::open_app_dir,
             #[cfg(desktop)]
+            commands::set_devtools,
+            #[cfg(desktop)]
             commands::tray_set_language,
             commands::config_get,
             commands::config_set,
