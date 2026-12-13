@@ -2608,6 +2608,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "tracing",
+ "webview2-com",
  "windows",
 ]
 

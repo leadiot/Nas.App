@@ -81,36 +81,34 @@ pub fn open_app_dir(state: tauri::State<'_, AppState>, kind: String) -> AppResul
 
 /// 开发者工具开关：与调试模式联动，关闭时屏蔽 F12 / Ctrl+Shift+I。
 ///
-/// WebView2 的开发者工具快捷键由浏览器进程处理，页面 preventDefault 拦不住，
-/// 只能改原生的 AreDevToolsEnabled；其它平台没有等价开关，调用视为成功。
+/// WebView2 的开发者工具快捷键在浏览器进程里处理，页面 preventDefault 拦不住；
+/// 只改 AreDevToolsEnabled 在部分版本上拦不住快捷键，因此同时在 AcceleratorKeyPressed
+/// 阶段把按键标记为已处理。其它平台没有等价开关，调用视为成功。
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn set_devtools(app: AppHandle, enabled: bool) -> AppResult<()> {
     #[cfg(windows)]
     {
-        let window = app
-            .get_webview_window("main")
-            .ok_or_else(|| AppError::Api("主窗口不存在".to_string()))?;
+        devtools_guard::set_allowed(enabled);
+        let windows = app.webview_windows();
+        crate::logger::info(
+            "devtools",
+            format!("set_devtools enabled={enabled}, 目标窗口数={}", windows.len()),
+        );
+        if windows.is_empty() {
+            return Err(AppError::Api("没有可用的窗口".to_string()));
+        }
 
-        let (tx, rx) = tokio::sync::oneshot::channel();
-        window
-            .with_webview(move |webview| {
-                let result = unsafe {
-                    webview
-                        .controller()
-                        .CoreWebView2()
-                        .and_then(|core| core.Settings())
-                        .and_then(|settings| settings.SetAreDevToolsEnabled(enabled))
-                        .map_err(|e| e.to_string())
-                };
-                let _ = tx.send(result);
-            })
-            .map_err(|e| AppError::Api(e.to_string()))?;
+        let mut failure = None;
+        for (label, window) in windows {
+            if let Err(error) = apply_devtools(&window, &label, enabled) {
+                failure = Some(error);
+            }
+        }
 
-        return match rx.await {
-            Ok(Ok(())) => Ok(()),
-            Ok(Err(message)) => Err(AppError::Api(message)),
-            Err(_) => Err(AppError::Api("开发者工具开关未生效".to_string())),
+        return match failure {
+            Some(message) => Err(AppError::Api(message)),
+            None => Ok(()),
         };
     }
 
@@ -118,6 +116,104 @@ pub async fn set_devtools(app: AppHandle, enabled: bool) -> AppResult<()> {
     {
         let _ = (app, enabled);
         Ok(())
+    }
+}
+
+/// 关闭开发者工具并注册按键拦截；可在任意窗口创建后调用，重复调用无副作用。
+#[cfg(windows)]
+fn apply_devtools(window: &tauri::WebviewWindow, label: &str, enabled: bool) -> Result<(), String> {
+    let label = label.to_string();
+    window
+        .with_webview(move |webview| {
+            let controller = webview.controller();
+            devtools_guard::ensure(&controller, &label);
+            let result = unsafe {
+                controller.CoreWebView2().map_err(|e| e.to_string()).and_then(|core| {
+                    core.Settings()
+                        .map_err(|e| e.to_string())
+                        .and_then(|settings| {
+                            settings.SetAreDevToolsEnabled(enabled).map_err(|e| e.to_string())
+                        })
+                })
+            };
+            match result {
+                Ok(()) => crate::logger::info("devtools", format!("{label}: enabled={enabled}")),
+                Err(message) => {
+                    crate::logger::warn("devtools", format!("{label}: 设置失败 {message}"));
+                }
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
+/// 调试模式关闭时在 WebView2 按键阶段拦掉开发者工具快捷键。
+///
+/// WebView2 的 AcceleratorKeyPressed 早于浏览器进程处理快捷键，标记 Handled 后
+/// F12 / Ctrl+Shift+I 不会再打开 DevTools；调试模式打开时直接放行。
+#[cfg(windows)]
+mod devtools_guard {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use webview2_com::{
+        AcceleratorKeyPressedEventHandler,
+        Microsoft::Web::WebView2::Win32::ICoreWebView2Controller,
+    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_SHIFT};
+
+    /// 是否放行开发者工具，由前端按调试模式同步。
+    static ALLOWED: AtomicBool = AtomicBool::new(false);
+    /// 已注册按键拦截的窗口 label，避免同一窗口重复注册事件处理器。
+    static GUARDED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    pub fn set_allowed(allowed: bool) {
+        ALLOWED.store(allowed, Ordering::Relaxed);
+    }
+
+    pub fn is_allowed() -> bool {
+        ALLOWED.load(Ordering::Relaxed)
+    }
+
+    pub fn ensure(controller: &ICoreWebView2Controller, label: &str) {
+        let Ok(mut guarded) = GUARDED.lock() else {
+            return;
+        };
+        if guarded.iter().any(|item| item == label) {
+            return;
+        }
+
+        let handler = AcceleratorKeyPressedEventHandler::create(Box::new(|_sender, args| {
+            if let Some(args) = args {
+                let mut virtual_key = 0u32;
+                unsafe { args.VirtualKey(&mut virtual_key)? };
+                if !is_allowed() && is_devtools_hotkey(virtual_key) {
+                    unsafe { args.SetHandled(true)? };
+                    crate::logger::info(
+                        "devtools",
+                        format!("拦截开发者工具快捷键 vk={virtual_key}"),
+                    );
+                }
+            }
+            Ok(())
+        }));
+
+        let mut token = 0;
+        if unsafe { controller.add_AcceleratorKeyPressed(&handler, &mut token) }.is_ok() {
+            guarded.push(label.to_string());
+        }
+    }
+
+    /// F12 与 Ctrl+Shift+C / I / J 都是开发者工具入口。
+    fn is_devtools_hotkey(virtual_key: u32) -> bool {
+        match virtual_key {
+            0x7B => true,
+            0x43 | 0x49 | 0x4A => {
+                let ctrl = unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0;
+                let shift = unsafe { GetKeyState(VK_SHIFT.0 as i32) } < 0;
+                ctrl && shift
+            }
+            _ => false,
+        }
     }
 }
 
@@ -338,11 +434,17 @@ pub async fn browser_open(app: AppHandle, url: String) -> AppResult<()> {
         return Ok(());
     }
 
-    tauri::WebviewWindowBuilder::new(&app, "browser", tauri::WebviewUrl::External(url))
+    let window = tauri::WebviewWindowBuilder::new(&app, "browser", tauri::WebviewUrl::External(url))
         .title("浏览器")
         .inner_size(1100.0, 760.0)
         .build()
         .map_err(|e| AppError::Api(e.to_string()))?;
+
+    // 内嵌浏览窗口是后创建的，需要单独套用开发者工具开关；失败只记日志，不影响开窗
+    #[cfg(windows)]
+    if let Err(message) = apply_devtools(&window, window.label(), devtools_guard::is_allowed()) {
+        crate::logger::warn("devtools", format!("browser: {message}"));
+    }
 
     Ok(())
 }
