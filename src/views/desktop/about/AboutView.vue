@@ -7,6 +7,7 @@ import { computed, onMounted, ref } from "vue";
 import PageShell from "@/components/PageShell.vue";
 import { browserOpen, getAppInfo } from "@/api";
 import { noteDebugTap } from "@/debug";
+import { RELEASE_DATE } from "@/release";
 import { t } from "@/i18n";
 import { usePageToast, toastError } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
@@ -85,15 +86,13 @@ async function onVersionTap() {
         <dl class="about-grid">
           <div class="about-cell">
             <dt>{{ $t("about.version") }}</dt>
-            <dd>
-              <button type="button" class="about-version-link" :title="$t('about.versionHint')" @click="onVersionTap">
-                {{ versionText }}
-              </button>
+            <dd @click="onVersionTap">
+              {{ versionText }}
             </dd>
           </div>
           <div class="about-cell">
-            <dt>{{ $t("about.platform") }}</dt>
-            <dd>{{ platformText || "—" }}</dd>
+            <dt>{{ $t("about.releaseDate") }}</dt>
+            <dd>{{ RELEASE_DATE || "—" }}</dd>
           </div>
           <div class="about-cell">
             <dt>{{ $t("about.platform") }}</dt>
@@ -116,7 +115,7 @@ async function onVersionTap() {
       </section>
 
       <section class="about-card">
-        <h3 class="about-card-title">{{ $t("about.infoTitle") }}</h3>
+        <h3 class="about-card-title">{{ $t("about.introTitle") }}</h3>
         <p class="about-intro">{{ $t("about.intro") }}</p>
       </section>
 
@@ -153,21 +152,6 @@ async function onVersionTap() {
   gap: 16px;
   max-width: 760px;
   color: var(--text-soft);
-}
-
-.about-version-link {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 13px;
-  font: inherit;
-  cursor: pointer;
-}
-
-.about-version-link:hover {
-  color: var(--brand);
-  text-decoration: underline;
 }
 
 .about-card {

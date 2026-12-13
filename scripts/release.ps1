@@ -94,10 +94,14 @@ Set-VersionField (Join-Path $root 'package.json') '("version"\s*:\s*")[^"]*(")' 
 Set-VersionField (Join-Path $root 'src-tauri/Cargo.toml') '^(version\s*=\s*")[^"]*(")' $newVersion
 Set-VersionField (Join-Path $root 'src-tauri/Cargo.lock') '(name = "nas-net"\r?\nversion = ")[^"]*(")' $newVersion
 Set-VersionField (Join-Path $root 'src-tauri/tauri.conf.json') '("version"\s*:\s*")[^"]*(")' $newVersion
-Write-Host '[3/6] 版本文件已更新'
+# 发行日期：发布当天写入前端常量 src/release.js，「关于」页直接引用；
+# 与版本号同一次提交，确保 CI 分平台重建时读到的是同一发行日。
+$releaseDate = Get-Date -Format 'yyyy-MM-dd'
+Set-VersionField (Join-Path $root 'src/release.js') '^(export\s+const\s+RELEASE_DATE\s*=\s*")[^"]*(")' $releaseDate
+Write-Host "[3/6] 版本文件已更新，发行日期：$releaseDate"
 
 # 5. 提交版本变更：tag 必须指向包含新版本的提交，否则 CI 校验不通过
-Invoke-Git 'add', 'scripts/version.txt', 'package.json', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'src-tauri/tauri.conf.json'
+Invoke-Git 'add', 'scripts/version.txt', 'package.json', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'src-tauri/tauri.conf.json', 'src/release.js'
 Invoke-Git 'commit', '-m', "Set version to v$newVersion"
 Write-Host '[4/6] 版本变更已提交'
 
