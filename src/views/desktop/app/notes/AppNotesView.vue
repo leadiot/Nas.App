@@ -754,37 +754,6 @@ onBeforeUnmount(() => {
   word-break: break-all;
 }
 
-.note-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel-alt);
-}
-
-.md-btn {
-  min-width: 28px;
-  height: 26px;
-  padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text-soft);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.md-btn:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.md-spacer {
-  flex: 1;
-}
-
 .note-preview {
   flex: 1;
   min-height: 0;

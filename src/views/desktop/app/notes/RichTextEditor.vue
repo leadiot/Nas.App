@@ -6,6 +6,7 @@
 -->
 <script setup>
 import { ref, watch, onMounted } from "vue";
+import AppIcon from "@/components/AppIcon.vue";
 
 const props = defineProps({
   modelValue: { type: String, default: "" },
@@ -20,7 +21,6 @@ const editorEl = ref(null);
 const textColor = ref("#333333");
 const bgColor = ref("#fff59d");
 const savedRange = ref(null);
-const fontSizeEl = ref(null);
 
 /** 把 DOM 内容同步给父组件。 */
 function syncFromDom() {
@@ -121,51 +121,62 @@ defineExpose({ focus: focusEditor });
 <template>
   <div class="rt-wrap">
     <div class="note-toolbar rt-toolbar">
-      <select
-        ref="fontSizeEl"
-        class="input rt-select"
-        :title="$t('app.notes.rtFontSize')"
-        @mousedown="saveRange"
-        @change="onFontSizeChange"
-      >
+      <select class="md-btn rt-select" :title="$t('app.notes.rtFontSize')" @mousedown="saveRange"
+        @change="onFontSizeChange">
         <option value="">{{ $t("app.notes.rtFontSize") }}</option>
         <option v-for="size in FONT_SIZES" :key="size" :value="size">{{ size }}px</option>
       </select>
-      <span class="rt-divider"></span>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtBold')" @mousedown.prevent="exec('bold')"><strong>B</strong></button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtItalic')" @mousedown.prevent="exec('italic')"><em>I</em></button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtUnderline')" @mousedown.prevent="exec('underline')"><u>U</u></button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtStrike')" @mousedown.prevent="exec('strikeThrough')"><del>S</del></button>
-      <span class="rt-divider"></span>
-      <label class="rt-color" :title="$t('app.notes.rtForeColor')" @mousedown="saveRange">
+      <button type="button" class="md-btn" :title="$t('app.notes.rtBold')" @mousedown.prevent="exec('bold')">
+        <AppIcon name="format-bold" />
+      </button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtItalic')" @mousedown.prevent="exec('italic')">
+        <AppIcon name="format-italic" />
+      </button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtUnderline')" @mousedown.prevent="exec('underline')">
+        <AppIcon name="format-underline" />
+      </button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtStrike')" @mousedown.prevent="exec('strikeThrough')">
+        <AppIcon name="format-strike-through" />
+      </button>
+      <label class="md-btn rt-color" :title="$t('app.notes.rtForeColor')" @mousedown="saveRange">
         <span class="rt-color-swatch" :style="{ background: textColor }"></span>
         <input v-model="textColor" type="color" @change="applyColor('foreground')" />
       </label>
-      <label class="rt-color" :title="$t('app.notes.rtBgColor')" @mousedown="saveRange">
+      <label class="md-btn rt-color" :title="$t('app.notes.rtBgColor')" @mousedown="saveRange">
         <span class="rt-color-swatch rt-color-swatch--bg" :style="{ background: bgColor }"></span>
         <input v-model="bgColor" type="color" @change="applyColor('background')" />
       </label>
-      <span class="rt-divider"></span>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignLeft')" @mousedown.prevent="exec('justifyLeft')">⯇</button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignCenter')" @mousedown.prevent="exec('justifyCenter')">≡</button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignRight')" @mousedown.prevent="exec('justifyRight')">⯈</button>
-      <span class="rt-divider"></span>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtUl')" @mousedown.prevent="exec('insertUnorderedList')">•</button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtOl')" @mousedown.prevent="exec('insertOrderedList')">1.</button>
-      <span class="rt-divider"></span>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtUndo')" @mousedown.prevent="exec('undo')">↶</button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtRedo')" @mousedown.prevent="exec('redo')">↷</button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtClear')" @mousedown.prevent="exec('removeFormat')">⌫</button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignLeft')"
+        @mousedown.prevent="exec('justifyLeft')">
+        <AppIcon name="format-align-left" />
+      </button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignCenter')"
+        @mousedown.prevent="exec('justifyCenter')">
+        <AppIcon name="format-align-center" />
+      </button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignRight')"
+        @mousedown.prevent="exec('justifyRight')">
+        <AppIcon name="format-align-right" />
+      </button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtUl')"
+        @mousedown.prevent="exec('insertUnorderedList')">
+        <AppIcon name="format-list-bulleted" />
+      </button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtOl')" @mousedown.prevent="exec('insertOrderedList')">
+        <AppIcon name="format-list-numbered" />
+      </button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtUndo')" @mousedown.prevent="exec('undo')">
+        <AppIcon name="undo" />
+      </button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtRedo')" @mousedown.prevent="exec('redo')">
+        <AppIcon name="redo" />
+      </button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtClear')" @mousedown.prevent="exec('removeFormat')">
+        <AppIcon name="format-clear" />
+      </button>
     </div>
-    <div
-      ref="editorEl"
-      class="note-content rt-editor"
-      contenteditable="true"
-      spellcheck="false"
-      :data-placeholder="placeholder"
-      @input="syncFromDom"
-      @paste="onPaste"
-    ></div>
+    <div ref="editorEl" class="note-content rt-editor" contenteditable="true" spellcheck="false"
+      :data-placeholder="placeholder" @input="syncFromDom" @paste="onPaste"></div>
   </div>
 </template>
 
@@ -181,18 +192,10 @@ defineExpose({ focus: focusEditor });
   flex: none;
 }
 
-.rt-divider {
-  width: 1px;
-  height: 18px;
-  margin: 0 4px;
-  background: var(--border);
-}
-
+/* 基础外观复用全局 .md-btn；这里仅覆盖尺寸与文字垂直居中。 */
 .rt-select {
   width: 86px;
-  height: 26px;
-  padding: 0 4px;
-  font-size: 12px;
+  line-height: 24px;
 }
 
 .rt-color {
