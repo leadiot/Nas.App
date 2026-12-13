@@ -6,6 +6,7 @@ import AppBarMenu from "../AppBarMenu.vue";
 import { noteDelete, noteList, noteSave, noteSync } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
+import { NOTE_TYPE } from "@/enums";
 import { errorText, formatShortTime } from "@/utils/format";
 import { markdownToPlainText, prefixLines, renderMarkdown, wrapSelection } from "@/utils/markdown";
 import { downloadText, readJsonFile } from "../shared";
@@ -26,7 +27,7 @@ const editor = ref(false);
 const active = ref(false);
 const syncing = ref(false);
 const fileInput = ref(null);
-const form = ref({ id: "", title: "", content: "", folder: "", source: "", color: 0, resId: "", reminderTime: 0, priority: 0, pinned: false, archived: false });
+const form = ref({ id: "", types: NOTE_TYPE.MARKDOWN, title: "", content: "", folder: "", source: "", color: 0, resId: "", reminderTime: 0, priority: 0, pinned: false, archived: false });
 const original = ref("");
 // 正文按 Markdown 源码保存，预览只读渲染，不改变存储格式
 const previewMode = ref(false);
@@ -83,6 +84,14 @@ function previewText(content) {
   return chars.length > 35 ? `${chars.slice(0, 35).join("")}…` : firstLine;
 }
 
+/** 列表摘要：HTML 便签用后端已去标签的 preview，其余按 Markdown 去标记取首行。 */
+function summaryText(row) {
+  if (Number(row.types) === NOTE_TYPE.HTML && row.preview) {
+    return row.preview;
+  }
+  return previewText(row.content);
+}
+
 const menuItems = computed(() => {
   // 与原生端一致：同步在正常模式和选择模式下都可用。
   if (selectMode.value) {
@@ -115,8 +124,15 @@ function loadMore() {
   limit.value += PAGE_SIZE;
 }
 
+/** 归一化便签类型，非法值按纯文本处理。 */
+function normalizeNoteType(value) {
+  const type = Number(value);
+  return type === NOTE_TYPE.HTML || type === NOTE_TYPE.MARKDOWN ? type : NOTE_TYPE.TEXT;
+}
+
 function blankForm() {
-  form.value = { id: "", title: "", content: "", folder: "", source: "", color: 0, resId: "", reminderTime: 0, priority: 0, pinned: false, archived: false };
+  // 移动端编辑器只有 Markdown 形态，新建便签默认按 Markdown 存储
+  form.value = { id: "", types: NOTE_TYPE.MARKDOWN, title: "", content: "", folder: "", source: "", color: 0, resId: "", reminderTime: 0, priority: 0, pinned: false, archived: false };
   original.value = "";
 }
 
@@ -129,6 +145,7 @@ function openCreate() {
 function openEdit(row) {
   form.value = {
     id: row.id,
+    types: normalizeNoteType(row.types),
     title: row.title || "",
     content: row.content || "",
     folder: row.folder || "",
@@ -157,6 +174,7 @@ async function save() {
     form.value = {
       ...form.value,
       id: saved?.id || form.value.id,
+      types: saved?.types ?? form.value.types,
       title: saved?.title ?? title,
       content: saved?.content ?? content,
     };
@@ -334,6 +352,7 @@ async function importFile(event) {
         continue;
       }
       const saved = await noteSave({
+        types: normalizeNoteType(item.types ?? NOTE_TYPE.MARKDOWN),
         title: String(item.title ?? ""),
         content: String(item.content ?? ""),
         folder: item.folder || "",
@@ -434,7 +453,7 @@ onDeactivated(() => {
                 <span class="cell-title">{{ row.title || $t("app.notes.untitled") }}</span>
                 <span v-if="row.pinned" class="ap-star">★</span>
               </div>
-              <span class="cell-sub">{{ previewText(row.content) || "—" }}</span>
+              <span class="cell-sub">{{ summaryText(row) || "—" }}</span>
               <span class="cell-meta">
                 <span>{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
                 <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
