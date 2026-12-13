@@ -313,6 +313,10 @@ async function handleLogout() {
     <section class="group">
       <h2 class="group-title">{{ $t("menu.about") }}</h2>
       <div class="mobile-card">
+        <button type="button" class="row action" @click="openPage('scGallery')">
+          <span class="label">{{ $t("menu.scGallery") }}</span>
+          <ScIcon class="chevron" name="chevron-right" />
+        </button>
         <button type="button" class="row action" @click="openPage('about')">
           <span class="label">{{ $t("menu.about") }}</span>
           <ScIcon class="chevron" name="chevron-right" />

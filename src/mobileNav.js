@@ -41,6 +41,8 @@ const DocOffice = page(() => import("@/views/mobile/doc/office/DocOfficeView.vue
 const DocArchive = page(() => import("@/views/mobile/doc/archive/DocArchiveView.vue"));
 // 关于页两端共用桌面实现
 const AboutView = page(() => import("@/views/desktop/about/AboutView.vue"));
+// sc 组件示例聚合页：两端共用，已迁移到 ScPage（appbar 自持）
+const ScGalleryView = page(() => import("@/views/common/scExamples/ScGalleryView.vue"));
 
 /**
  * 移动端页面表：桌面端页面在 desktopNav.js 单独注册，这里只放移动端会导航到的条目。
@@ -68,6 +70,7 @@ const MOBILE_PAGES = {
   [PAGE_KEYS.remote]: { titleKey: "mobile.nav.remote", component: RemoteView },
   [PAGE_KEYS.mine]: { titleKey: "mine.title", component: ProfilesView },
   [PAGE_KEYS.about]: { titleKey: "menu.about", component: AboutView },
+  [PAGE_KEYS.scGallery]: { titleKey: "menu.scGallery", component: ScGalleryView, ownAppbar: true },
   // 四类查看器：移动端使用沉浸式查看器页
   [PAGE_KEYS.imageViewer]: { titleKey: "menu.filePreview", component: ImageViewer },
   [PAGE_KEYS.textViewer]: { titleKey: "menu.filePreview", component: TextViewer },
@@ -147,7 +150,7 @@ const SECTION_DEFS = [
     titleKey: "mobile.nav.mine",
     icon: "nav-mine",
     pages: [PAGE_KEYS.mine],
-    extras: [PAGE_KEYS.notes, PAGE_KEYS.gtd, PAGE_KEYS.about, PAGE_KEYS.bind],
+    extras: [PAGE_KEYS.notes, PAGE_KEYS.gtd, PAGE_KEYS.about, PAGE_KEYS.scGallery, PAGE_KEYS.bind],
   },
 ];
 

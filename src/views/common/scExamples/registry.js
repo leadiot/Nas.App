@@ -1,0 +1,70 @@
+/**
+ * sc 组件示例注册表：单一来源，聚合页据此渲染左侧列表与右侧示例。
+ * 每个示例是独立 SFC（说明 + 实时演示 + 可复制使用代码 + Props 表）。
+ */
+import { defineAsyncComponent } from "vue";
+
+const example = (loader) => defineAsyncComponent(loader);
+
+export const scExamples = [
+  {
+    key: "page",
+    name: "ScPage",
+    group: "shell",
+    component: example(() => import("./PageExample.vue")),
+  },
+  {
+    key: "button",
+    name: "ScButton",
+    group: "base",
+    component: example(() => import("./ButtonExample.vue")),
+  },
+  {
+    key: "input",
+    name: "ScInput",
+    group: "base",
+    component: example(() => import("./InputExample.vue")),
+  },
+  {
+    key: "dialog",
+    name: "ScDialog",
+    group: "base",
+    component: example(() => import("./DialogExample.vue")),
+  },
+  {
+    key: "card",
+    name: "ScCard",
+    group: "base",
+    component: example(() => import("./CardExample.vue")),
+  },
+  {
+    key: "tag",
+    name: "ScTag",
+    group: "base",
+    component: example(() => import("./TagExample.vue")),
+  },
+  {
+    key: "icon",
+    name: "ScIcon",
+    group: "base",
+    component: example(() => import("./IconExample.vue")),
+  },
+  {
+    key: "table",
+    name: "ScTable",
+    group: "platform",
+    component: example(() => import("./TableExample.vue")),
+  },
+  {
+    key: "swiperow",
+    name: "ScSwipeRow",
+    group: "platform",
+    component: example(() => import("./SwipeRowExample.vue")),
+  },
+];
+
+export const exampleGroups = [
+  { key: "shell", titleKey: "scdemo.group.shell" },
+  { key: "base", titleKey: "scdemo.group.base" },
+  { key: "platform", titleKey: "scdemo.group.platform" },
+];

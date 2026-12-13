@@ -22,6 +22,8 @@ export const PAGE_KEYS = Object.freeze({
   video: "video",
   settings: "settings",
   about: "about",
+  // sc 组件示例聚合页（开发与 UI 参考，桌面菜单 + 移动端「我的」均可进入）
+  scGallery: "scGallery",
   bind: "bind",
   search: "search",
   remote: "remote",

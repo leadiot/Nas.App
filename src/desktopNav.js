@@ -25,6 +25,7 @@ const DocOfficeView = page(() => import("@/views/desktop/doc/office/DocOfficeVie
 const DocArchiveView = page(() => import("@/views/desktop/doc/archive/DocArchiveView.vue"));
 const SettingsView = page(() => import("@/views/desktop/settings/SettingsView.vue"));
 const AboutView = page(() => import("@/views/desktop/about/AboutView.vue"));
+const ScGalleryView = page(() => import("@/views/common/scExamples/ScGalleryView.vue"));
 const SearchView = page(() => import("@/views/desktop/search/SearchView.vue"));
 const AppGtdView = page(() => import("@/views/desktop/app/gtd/AppGtdView.vue"));
 const AppNotesView = page(() => import("@/views/desktop/app/notes/AppNotesView.vue"));
@@ -64,6 +65,7 @@ export const menuGroups = [
     titleKey: "menu.group.system",
     items: [
       { key: PAGE_KEYS.settings, titleKey: "menu.settings", component: SettingsView },
+      { key: PAGE_KEYS.scGallery, titleKey: "menu.scGallery", component: ScGalleryView },
       { key: PAGE_KEYS.about, titleKey: "menu.about", component: AboutView },
     ],
   },

@@ -11,6 +11,7 @@ src/styles/tokens.css     sc-* 结构令牌（表面/前景/描边/圆角/间距
 src/palettes.js           sc-* 品牌色令牌（primary/secondary）由色板种子派生，注入 <style>
 src/components/Sc*.vue    sc 组件（页面壳 / 基础控件 / 平台专属）
 src/components/ScDemo.vue 组件预览台（开发期 /sc-demo.html）
+src/views/common/scExamples/  应用内组件示例页（每个组件一个独立示例 SFC）
 ```
 
 - **令牌层**：`tokens.css` 只定义静态结构令牌，并以旧变量为来源（`--sc-surface: var(--panel)`），
@@ -98,6 +99,18 @@ props：
 - 验证任意色板/主题组合下 `sc-*` 令牌的一致性。
 
 `sc-demo.html` 与 `src/sc-demo-main.js` 不进入生产包（build 只打 `index.html`）。
+
+### 应用内组件示例页（`menu.scGallery`，pageKey `scGallery`）
+
+与开发期预览台不同，**应用内**有一个正式可达的组件示例页，随生产包发布：
+
+- 入口：桌面「系统」菜单 →「组件示例」；移动端「我的」→「组件示例」。
+- 页面：`src/views/common/scExamples/ScGalleryView.vue`（两端共用 `ScPage`），
+  左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
+- 每个组件一个**独立示例 SFC**：`scExamples/{Button,Input,Dialog,Card,Tag,Icon,Page,Table,SwipeRow}Example.vue`，
+  统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
+- 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
+  三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。
 
 ## 6. 新增页面约定
 
