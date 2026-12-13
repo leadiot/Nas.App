@@ -4,6 +4,7 @@
 */
 <script setup>
 import { computed, onMounted, ref } from "vue";
+import AppIcon from "@/components/AppIcon.vue";
 import PageShell from "@/components/PageShell.vue";
 import { browserOpen, getAppInfo } from "@/api";
 import { noteDebugTap } from "@/debug";
@@ -14,6 +15,15 @@ import { errorText } from "@/utils/format";
 
 const SITE_URL = "http://www.c-nas.net";
 const REPO_URL = "https://gitee.com/leadiot/nas.net";
+const GITHUB_URL = "https://github.com/leadiot/nas.net";
+
+// 相关链接：图标方块 + 标题 + 副标题 + 外链箭头的卡片网格
+const linkItems = computed(() => [
+  { tone: "site", icon: "globe", titleKey: "about.site", subtitle: SITE_URL, url: SITE_URL },
+  { tone: "gitee", icon: "gitee", titleKey: "about.repoGitee", subtitle: REPO_URL, url: REPO_URL },
+  { tone: "github", icon: "github", titleKey: "about.repoGithub", subtitle: GITHUB_URL, url: GITHUB_URL },
+  { tone: "contact", icon: "chat", titleKey: "about.contact", subtitleKey: "about.qqGroup", url: "https://qm.qq.com/cgi-bin/qm/qr?k=&group_code=423358584" },
+]);
 
 const info = ref(null);
 const error = ref("");
@@ -122,24 +132,24 @@ async function onVersionTap() {
       <!-- 相关链接 -->
       <section class="about-card">
         <h3 class="about-card-title">{{ $t("about.linksTitle") }}</h3>
-        <dl class="about-links">
-          <div class="about-link-row">
-            <dt>{{ $t("about.site") }}</dt>
-            <dd>
-              <button type="button" class="link-btn" @click="open(SITE_URL)">{{ SITE_URL }}</button>
-            </dd>
-          </div>
-          <div class="about-link-row">
-            <dt>{{ $t("about.repo") }}</dt>
-            <dd>
-              <button type="button" class="link-btn" @click="open(REPO_URL)">{{ REPO_URL }}</button>
-            </dd>
-          </div>
-          <div class="about-link-row">
-            <dt>{{ $t("about.contact") }}</dt>
-            <dd class="about-plain">{{ $t("about.qqGroup") }}</dd>
-          </div>
-        </dl>
+        <div class="about-links-grid">
+          <button
+            v-for="item in linkItems"
+            :key="item.titleKey"
+            type="button"
+            class="link-card"
+            :class="`tone-${item.tone}`"
+            :disabled="!item.url"
+            @click="item.url && open(item.url)"
+          >
+            <span class="link-card-icon"><AppIcon :name="item.icon" /></span>
+            <span class="link-card-body">
+              <span class="link-card-title">{{ $t(item.titleKey) }}</span>
+              <span class="link-card-sub">{{ item.subtitle || $t(item.subtitleKey) }}</span>
+            </span>
+            <AppIcon v-if="item.url" class="link-card-arrow" name="external" />
+          </button>
+        </div>
       </section>
     </div>
   </PageShell>
@@ -216,37 +226,99 @@ async function onVersionTap() {
   font-size: 13px;
 }
 
-.about-links {
+.about-links-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.link-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.link-card:hover:not(:disabled) {
+  border-color: var(--brand);
+  background: var(--hover);
+}
+
+.link-card:disabled {
+  cursor: default;
+}
+
+.link-card-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: #fff;
+}
+
+.link-card-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.tone-site .link-card-icon {
+  background: var(--brand);
+}
+
+.tone-gitee .link-card-icon {
+  background: #c71d23;
+}
+
+.tone-github .link-card-icon {
+  background: #24292f;
+}
+
+.tone-contact .link-card-icon {
+  background: var(--accent);
+}
+
+.link-card-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 0;
-}
-
-.about-link-row {
-  display: flex;
-  gap: 10px;
-  font-size: 13px;
-}
-
-.about-link-row dt {
-  flex: none;
-  width: 72px;
-  color: var(--muted);
-}
-
-.about-link-row dd {
-  margin: 0;
+  gap: 2px;
   min-width: 0;
-  word-break: break-all;
+  flex: 1;
 }
 
-.about-plain {
+.link-card-title {
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text);
 }
 
+.link-card-sub {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-card-arrow {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
 @media (max-width: 640px) {
-  .about-grid {
+  .about-grid,
+  .about-links-grid {
     grid-template-columns: 1fr;
   }
 }
