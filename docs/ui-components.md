@@ -74,6 +74,11 @@ props：
   行管「图标 + 文案 + 尾部 + 箭头」骨架（`title/subtitle`、`active`、`arrow`，
   `#icon/#trailing/默认` 槽）。业务（图标名、打开逻辑、文案）留在页面。
   已用于桌面首页「最近文件」与搜索结果列表。
+- `ScTabs`：`v-model` + `items`（`{ key, label | labelKey, disabled? }`）、`ariaLabel`、
+  `@change`。容器 + 行边界，只管显示 / 选中 / 发事件，不承载面板、不发起业务请求；
+  内建 `role="tablist"/"tab"`、`aria-selected` 与 ←/→/Home/End 键盘导航，跳过禁用项。
+  外观沿用 `data-platform`：桌面 2px 下划线，移动端纯文字变色。已用于桌面 / 移动搜索页的
+  「本地 / 远端」切换（重搜副作用仍留在页面）。
 - `ScTag`：`type`、`variant`（soft/solid/outline）、`round`。
 
 ### 平台专属
@@ -112,7 +117,7 @@ props：
 - 入口：桌面「系统」菜单 →「组件示例」；移动端「我的」→「组件示例」。
 - 页面：`src/views/common/scExamples/ScGalleryView.vue`（两端共用 `ScPage`），
   左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
-- 每个组件一个**独立示例 SFC**：`scExamples/{Button,Input,Dialog,Card,List,Tag,Icon,Page,Table,SwipeRow}Example.vue`，
+- 每个组件一个**独立示例 SFC**：`scExamples/{Button,Input,Dialog,Card,List,Tabs,Tag,Icon,Page,Table,SwipeRow}Example.vue`，
   统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
 - 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
   三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。

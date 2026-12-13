@@ -11,6 +11,7 @@ import ScPage from "@/components/ScPage.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
+import ScTabs from "@/components/ScTabs.vue";
 import {
   docList,
   localSearch,
@@ -39,6 +40,11 @@ const error = ref("");
 const searched = ref(false);
 // 键盘 / 鼠标当前选中的结果索引（↑↓ 移动、Enter 打开）
 const activeIndex = ref(-1);
+// 本地 / 远端切换：ScTabs 只管显示与选中，重搜副作用留在页面
+const tabs = [
+  { key: "local", labelKey: "search.local" },
+  { key: "remote", labelKey: "search.remote" },
+];
 
 // 文件预览弹层：复用公共 composable；兄弟列表取当前搜索结果中的同类项，打开后写入访问历史
 const {
@@ -154,11 +160,8 @@ async function performSearch(value = keyword.value) {
   }
 }
 
-function switchTab(next) {
-  if (tab.value === next) {
-    return;
-  }
-  tab.value = next;
+// ScTabs 的 @change 只在实际变化时触发；此时 v-model 已更新 tab
+function onTabChange() {
   if (searched.value) {
     performSearch();
   }
@@ -286,24 +289,7 @@ onActivated(async () => {
       </template>
 
       <template v-else>
-        <div class="tabs">
-          <button
-            type="button"
-            class="tab"
-            :class="{ active: tab === 'local' }"
-            @click="switchTab('local')"
-          >
-            {{ $t("search.local") }}
-          </button>
-          <button
-            type="button"
-            class="tab"
-            :class="{ active: tab === 'remote' }"
-            @click="switchTab('remote')"
-          >
-            {{ $t("search.remote") }}
-          </button>
-        </div>
+        <ScTabs v-model="tab" :items="tabs" :aria-label="$t('search.title')" @change="onTabChange" />
 
         <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
         <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
@@ -450,30 +436,6 @@ onActivated(async () => {
   color: var(--muted);
   font-size: 13px;
   text-align: center;
-}
-
-.tabs {
-  display: flex;
-  gap: 20px;
-  margin-top: 16px;
-  padding: 0 4px 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-.tab {
-  padding: 0 0 8px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.tab.active {
-  border-bottom-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
 }
 
 /* 搜索结果：行骨架由 ScList + ScListItem 承担；这里只保留透传默认槽的两行文案样式 */

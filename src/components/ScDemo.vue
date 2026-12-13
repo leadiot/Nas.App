@@ -15,6 +15,7 @@ import ScCard from "./ScCard.vue";
 import ScDialog from "./ScDialog.vue";
 import ScTable from "./ScTable.vue";
 import ScIcon from "./ScIcon.vue";
+import ScTabs from "./ScTabs.vue";
 
 const palette = ref("china");
 const theme = ref("light");
@@ -22,6 +23,12 @@ const platform = ref("desktop");
 
 const dialogOpen = ref(false);
 const keyword = ref("");
+const demoTab = ref("local");
+const demoTabs = [
+  { key: "local", label: "本地" },
+  { key: "remote", label: "远端" },
+  { key: "cloud", label: "云盘", disabled: true },
+];
 
 function choosePalette(value) {
   palette.value = value;
@@ -52,7 +59,7 @@ const ICON_SAMPLES = [
 </script>
 
 <template>
-  <div class="demo">
+  <div class="demo" :data-platform="platform">
     <!-- 顶部控制条 -->
     <div class="demo-bar">
       <span class="demo-bar__title">Sc 组件预览</span>
@@ -178,6 +185,15 @@ const ICON_SAMPLES = [
           </template>
         </ScCard>
       </div>
+    </div>
+
+    <!-- 选项卡 -->
+    <div class="demo-section">
+      <h2>ScTabs</h2>
+      <ScTabs v-model="demoTab" :items="demoTabs" aria-label="搜索范围" />
+      <p style="margin: 12px 4px 0; color: var(--sc-on-surface-variant); font-size: var(--sc-font-sm)">
+        当前选中：{{ demoTab }}（桌面带下划线，移动端纯文字变色）
+      </p>
     </div>
 
     <!-- 表格 -->

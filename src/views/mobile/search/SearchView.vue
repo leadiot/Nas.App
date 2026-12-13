@@ -6,6 +6,7 @@
 <script setup>
 import { computed, onActivated, onMounted, ref, watch } from "vue";
 import ScCard from "@/components/ScCard.vue";
+import ScTabs from "@/components/ScTabs.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import {
   docList,
@@ -31,6 +32,11 @@ const folders = ref([]);
 const loading = ref(false);
 const error = ref("");
 const searched = ref(false);
+// 本地 / 远端切换：ScTabs 只管显示与选中，重搜副作用留在页面
+const tabs = [
+  { key: "local", labelKey: "search.local" },
+  { key: "remote", labelKey: "search.remote" },
+];
 
 // 从文档分类页进入时按该分类过滤（原生 SearchActivity 接收 kind 参数）
 const kind = computed(() => docSearch.kind);
@@ -120,11 +126,8 @@ async function performSearch(value = keyword.value) {
   }
 }
 
-function switchTab(next) {
-  if (tab.value === next) {
-    return;
-  }
-  tab.value = next;
+// ScTabs 的 @change 只在实际变化时触发；此时 v-model 已更新 tab
+function onTabChange() {
   if (searched.value) {
     performSearch();
   }
@@ -202,14 +205,7 @@ onActivated(async () => {
     </template>
 
     <template v-else>
-      <div class="tabs">
-        <button type="button" class="tab" :class="{ active: tab === 'local' }" @click="switchTab('local')">
-          {{ $t("search.local") }}
-        </button>
-        <button type="button" class="tab" :class="{ active: tab === 'remote' }" @click="switchTab('remote')">
-          {{ $t("search.remote") }}
-        </button>
-      </div>
+      <ScTabs v-model="tab" :items="tabs" :aria-label="$t('search.title')" @change="onTabChange" />
 
       <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
       <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
@@ -337,27 +333,6 @@ onActivated(async () => {
   color: var(--muted);
   font-size: 13px;
   text-align: center;
-}
-
-.tabs {
-  display: flex;
-  gap: 20px;
-  margin-top: 12px;
-  padding: 0 4px 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-.tab {
-  padding: 0 0 8px;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.tab.active {
-  color: var(--accent);
-  font-weight: 600;
 }
 
 .result-row {
