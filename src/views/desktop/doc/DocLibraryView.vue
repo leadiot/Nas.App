@@ -3,9 +3,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { t } from "@/i18n";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import DataTable from "@/components/DataTable.vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
 import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
 import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
@@ -165,7 +165,7 @@ watch(key, () => {
 </script>
 
 <template>
-  <PageShell fill :title="title" :description="description">
+  <ScPage fill :title="title" :description="description">
     <div class="toolbar doc-toolbar">
       <div class="toolbar-group search-group">
         <input
@@ -197,7 +197,7 @@ watch(key, () => {
     >
       <template #cell-name="{ row }">
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
-          <AppIcon :name="fileIconName(row)" />
+          <ScIcon :name="fileIconName(row)" />
         </span>
         <span class="file-name">{{ row.name }}</span>
       </template>
@@ -256,7 +256,7 @@ watch(key, () => {
         />
       </div>
     </div>
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

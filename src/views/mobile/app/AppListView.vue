@@ -1,6 +1,6 @@
 <!-- 全部应用：单列卡片列表，与桌面版共用快捷入口路由表。 -->
 <script setup>
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { goTo } from "@/navigate";
 import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
 </script>
@@ -10,9 +10,9 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
     <ul v-if="ALL_APP_ENTRIES.length" class="app-list">
       <li v-for="entry in ALL_APP_ENTRIES" :key="entry.code">
         <button type="button" class="mobile-card app-item" @click="goTo(entry.page)">
-          <span class="app-icon"><AppIcon :name="entry.icon" /></span>
+          <span class="app-icon"><ScIcon :name="entry.icon" /></span>
           <span class="app-name">{{ $t(entry.titleKey) }}</span>
-          <AppIcon class="app-arrow" name="chevron-right" />
+          <ScIcon class="app-arrow" name="chevron-right" />
         </button>
       </li>
     </ul>

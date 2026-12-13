@@ -1,0 +1,108 @@
+# Sc 界面组件体系规范
+
+本项目不使用 Element Plus 等第三方 UI 框架，而是自建一套以 `sc` 为前缀的组件与样式体系。
+前缀**同时用于组件名（`ScXxx`）和 CSS 变量名 / 类名（`sc-*`）**，参照 Element Plus 的组织方式、
+Android 的语义色命名，做到一套组件、两端（桌面 / 移动）复用，靠样式做外观差异化。
+
+## 1. 分层与职责
+
+```
+src/styles/tokens.css     sc-* 结构令牌（表面/前景/描边/圆角/间距/字号/动效）
+src/palettes.js           sc-* 品牌色令牌（primary/secondary）由色板种子派生，注入 <style>
+src/components/Sc*.vue    sc 组件（页面壳 / 基础控件 / 平台专属）
+src/components/ScDemo.vue 组件预览台（开发期 /sc-demo.html）
+```
+
+- **令牌层**：`tokens.css` 只定义静态结构令牌，并以旧变量为来源（`--sc-surface: var(--panel)`），
+  保证新旧组件在同一主题下配色一致；品牌色令牌 `--sc-primary*` / `--sc-secondary*` 在
+  `palettes.js` 中随色板派生，运行时覆盖兜底值。旧变量（`--accent*` / `--brand*` / `--panel` 等）全部保留。
+- **Android 单向映射**：原生 `colors.xml` 用 `primary_500` / `text_primary` 等语义键，
+  `syncNativeTheme()` 只把 `accent` / `brand` 两个种子传给壳层，原生自行派生其余颜色；
+  Web 侧不反向读取原生颜色。两端从同一套种子出发，各自派生。
+
+## 2. 命名与令牌
+
+| 用途 | sc 令牌 | 对齐的 Android 语义 | 旧别名 |
+| --- | --- | --- | --- |
+| 页面背景 | `--sc-background` | background | `--bg` |
+| 卡片/表面 | `--sc-surface` / `--sc-surface-variant` | surface | `--panel` / `--panel-alt` |
+| 主文字 | `--sc-on-surface` | text_primary | `--text` |
+| 次文字 | `--sc-on-surface-variant` | text_secondary | `--text-soft` |
+| 弱提示 | `--sc-on-surface-hint` | text_hint | `--muted` |
+| 主色 | `--sc-primary` | primary | `--accent` |
+| 主色前景 | `--sc-on-primary` | onPrimary | `--accent-contrast` |
+| 品牌色 | `--sc-secondary` | primary（顶栏） | `--brand` |
+| 描边 | `--sc-outline` | border_color | `--border` |
+| 错误/成功/警告 | `--sc-error` / `--sc-success` / `--sc-warning` | error/success/warning | `--danger` 等 |
+
+新增组件一律使用 `sc-*` 令牌，不直接写死颜色；圆角/间距/字号/阴影用 `--sc-radius-*` /
+`--sc-space-*` / `--sc-font-*` / `--sc-shadow-*`。
+
+## 3. 组件清单
+
+### 页面壳：`ScPage`
+一套组件，通过 `data-platform="desktop|mobile"` 做外观差异：
+
+- 桌面：文档式页头（标题 / 副标题 / 操作区 / 面包屑）+ 内容区 + 底栏。
+- 移动：品牌色 appbar（返回 + 标题 + 操作区）+ 分段栏 + 内容区 + 底栏，appbar / 分段 sticky 吸顶。
+
+props：
+- `title`：页面标题（**方案 A：每页显式传入**；移动端留空时回退导航动态标题）。
+- `description`：桌面副标题。
+- `back`：是否显示返回按钮；不传则移动端二级页自动显示。
+- `layout`：`normal | fill | flush | immersive`。immersive 无 appbar / 页头，全屏（查看器）。
+- `fill`：兼容旧 `PageShell` 的写法，等价于 `layout="fill"`。
+- `platform`：`desktop | mobile`，强制外观（预览用），留空按 `isMobile()` 自动判定。
+- `segments` / `activeSegment` / `useNavSegments`：移动端分段栏数据与状态。
+- `bodyClass`：附加到**内容区**的 class（迁移页保留原内容布局样式，避免影响 appbar）。
+
+槽：`#actions`（头部操作区）、`#body`（内容区，默认槽等价）、`#footer`（底栏）、`#breadcrumb`（桌面面包屑）。
+
+职责边界：**ScPage 负责"页面像 Activity"**——标题栏、返回、分段、整体布局；
+不接管 touch 手势（左滑交给 `ScSwipeRow`），不渲染弹层（交给 `ScDialog`）。
+
+### 基础控件
+- `ScButton`：`type`（default/primary/success/warning/danger/info）、
+  `variant`（solid/plain/text）、`size`、`round/circle/dashed/block/loading/disabled`。
+- `ScInput`：`v-model`、`clearable`、`size`、`#prefix/#suffix`。
+- `ScDialog`：`v-model:open`、`title`、`closeOnMask`、`#header/#actions`。
+  **只负责弹出对话框的一致性**（遮罩 / 标题 / 关闭 / 返回键），不接管 Activity。
+- `ScCard`：`hoverable`、`#header/#footer`。
+- `ScTag`：`type`、`variant`（soft/solid/outline）、`round`。
+
+### 平台专属
+- `ScTable`（桌面）：数据表格，API 与旧 `DataTable` 一致（columns/rows/modelValue/selectable 等）。
+- `ScSwipeRow`（移动）：左滑操作行，API 与旧 `SwipeRow` 一致，touch 手势自管。
+
+### 图标：`ScIcon`
+旧的 `AppIcon` 已更名为 `ScIcon`，图标名保持不变；`AppIcon.vue` 保留为兼容转发层，
+新代码一律用 `ScIcon`。
+
+## 4. 迁移状态与兼容
+
+- **桌面**：全部列表/表单页已从 `PageShell` 迁移到 `ScPage`；`DataTable` 对应 `ScTable`。
+- **移动**：用 Teleport 投送 appbar 按钮的页面已迁移到 `ScPage`，按钮改走 `#actions` 槽，
+  不再依赖 `#mobile-appbar-actions`。迁移页在 `mobileNav.js` 的 `MOBILE_PAGES` 标记
+  `ownAppbar: true`，`MobileLayout` 据此让出全局 appbar / 分段，避免重复渲染。
+- **渐进策略**：未迁移页（如分区根页 home/remote/mine、查看器、游戏）继续用布局的全局 appbar，
+  二者可共存。新页面一律直接用 `ScPage`，不再新增 Teleport。
+- **旧组件保留**：`AppIcon.vue`（转发到 ScIcon）作为兜底；`PageShell` / `DataTable` / `SwipeRow`
+  的样式仍在 `main.css`，未迁移页可继续引用，逐步收敛。
+
+## 5. 预览与验证
+
+开发期启动 `npm run dev`，访问 `http://127.0.0.1:1420/sc-demo.html`：
+
+- 顶部控制条切换 **5 色板 × 明暗 2 主题 × 桌面/移动 2 平台**。
+- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScIcon。
+- 验证任意色板/主题组合下 `sc-*` 令牌的一致性。
+
+`sc-demo.html` 与 `src/sc-demo-main.js` 不进入生产包（build 只打 `index.html`）。
+
+## 6. 新增页面约定
+
+1. 页面根用 `ScPage`，标题通过 `title` 传入；列表页 `layout="fill"` 或 `flush`，查看器用 `immersive`。
+2. 桌面列表页骨架：`ScPage fill` → 工具条 → `ScTable` → 底栏（`main.css` 的列表页骨架类仍可用）。
+3. 移动列表页：`ScPage layout="flush"`，操作按钮放 `#actions`，左滑用 `ScSwipeRow`；
+   在 `mobileNav.js` 对应页标记 `ownAppbar: true`。
+4. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。

@@ -1,11 +1,11 @@
 <!-- 桌面版同步文件：接收目录管理传入的目录，按本地资源台账浏览已同步的文件，预览走桌面公共预览弹层。 -->
 <script setup>
 import { computed, onActivated, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import DataTable from "@/components/DataTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import { syncFileList } from "@/api";
 import { useFilePreview } from "@/composables/useFilePreview";
 import { showToast } from "@/composables/useToast";
@@ -164,7 +164,7 @@ onActivated(() => {
 </script>
 
 <template>
-  <PageShell fill :title="folderName" :description="$t('sync.files.description')">
+  <ScPage fill :title="folderName" :description="$t('sync.files.description')">
     <div class="toolbar">
       <div class="toolbar-group">
         <button type="button" class="btn" @click="goUp">{{ $t("files.remote.goUp") }}</button>
@@ -196,7 +196,7 @@ onActivated(() => {
       @row-dblclick="openEntry"
     >
       <template #cell-name="{ row }">
-        <span class="file-mark" :class="row.isDir ? 'dir' : 'doc'"><AppIcon :name="fileIconName(row)" /></span>
+        <span class="file-mark" :class="row.isDir ? 'dir' : 'doc'"><ScIcon :name="fileIconName(row)" /></span>
         <span class="file-name" :title="row.name">{{ row.name }}</span>
       </template>
       <template #cell-type="{ row }">{{ row.isDir ? $t("files.folder") : $t("files.file") }}</template>
@@ -233,7 +233,7 @@ onActivated(() => {
     <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios"
       :viewer-src="viewerSrc" :text-content="textContent" :text-name="textName" :text-loading="textLoading"
       @close="closeViewer" />
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

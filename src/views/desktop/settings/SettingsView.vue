@@ -3,7 +3,7 @@
 */
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { isMobile } from "@/platform";
@@ -214,7 +214,7 @@ async function save() {
 </script>
 
 <template>
-  <PageShell :title="$t('settings.title')" :description="$t('settings.description')">
+  <ScPage :title="$t('settings.title')" :description="$t('settings.description')">
     <div class="settings">
       <section class="settings-section">
         <h2 class="section-title">{{ $t("settings.section.general") }}</h2>
@@ -442,7 +442,7 @@ async function save() {
         <span class="form-status" :class="{ error: failed }">{{ status }}</span>
       </div>
     </div>
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

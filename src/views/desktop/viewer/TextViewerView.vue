@@ -5,8 +5,8 @@
  */
 <script setup>
 import { computed, ref, watch } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import { remoteText, textRead } from "@/api";
 import { activeTab, closeTab } from "@/tabs";
 import { showToast, usePageToast } from "@/composables/useToast";
@@ -230,7 +230,7 @@ watch(
 </script>
 
 <template>
-  <component :is="embedded ? 'div' : PageShell"
+  <component :is="embedded ? 'div' : ScPage"
     :title="embedded ? undefined : previewing ? previewName || $t('menu.filePreview') : $t('app.textviewer.title')"
     :description="embedded || previewing ? undefined : $t('app.textviewer.description')" :fill="!embedded"
     :class="embedded ? 'text-viewer' : 'text-viewer-page'">
@@ -252,26 +252,26 @@ watch(
           <button type="button" class="icon-btn" :class="{ active: wrap }"
             :title="$t('app.textviewer.wrap')" :aria-label="$t('app.textviewer.wrap')"
             :aria-pressed="wrap" @click="wrap = !wrap">
-            <AppIcon name="wrap-text" />
+            <ScIcon name="wrap-text" />
           </button>
           <button type="button" class="icon-btn" :disabled="fontSize <= MIN_FONT"
             :title="$t('app.textviewer.zoomOut')" :aria-label="$t('app.textviewer.zoomOut')"
             @click="adjustFont(-1)">
-            <AppIcon name="zoom-out" />
+            <ScIcon name="zoom-out" />
           </button>
           <button type="button" class="icon-btn" :disabled="fontSize >= MAX_FONT"
             :title="$t('app.textviewer.zoomIn')" :aria-label="$t('app.textviewer.zoomIn')"
             @click="adjustFont(1)">
-            <AppIcon name="zoom-in" />
+            <ScIcon name="zoom-in" />
           </button>
           <button type="button" class="icon-btn" :disabled="!content"
             :title="$t('app.textviewer.copy')" :aria-label="$t('app.textviewer.copy')"
             @click="copyAll">
-            <AppIcon name="copy" />
+            <ScIcon name="copy" />
           </button>
           <button type="button" class="icon-btn" :title="$t('common.close')" :aria-label="$t('common.close')"
             @click="handleClose">
-            <AppIcon name="close" />
+            <ScIcon name="close" />
           </button>
         </div>
       </div>

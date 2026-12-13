@@ -7,6 +7,7 @@ import { preferences } from "./preferences";
 import { applyPalette } from "./palettes";
 import { applyTheme } from "./theme";
 import "./styles/main.css";
+import "./styles/tokens.css";
 import "./styles/mobile.css";
 
 // 托盘菜单跟随界面语言；移动端没有该命令，忽略调用失败

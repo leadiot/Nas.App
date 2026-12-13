@@ -9,7 +9,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import tickerBackup from "@/assets/home/img_ticker_backup.jpg";
 import tickerMedia from "@/assets/home/img_ticker_media.jpg";
 import tickerXibao from "@/assets/home/img_ticker_xibao.jpg";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import {
   accessHistoryList,
   homeTicker,
@@ -179,7 +179,7 @@ onActivated(loadRecent);
 <template>
   <div class="mobile-page home">
     <button type="button" class="search-bar" @click="openSearch">
-      <AppIcon name="search" class="search-icon" />
+      <ScIcon name="search" class="search-icon" />
       <span class="search-hint">{{ $t("home.searchHint") }}</span>
     </button>
 
@@ -189,7 +189,7 @@ onActivated(loadRecent);
           <img v-if="card.image" :src="card.image" class="ticker-image" alt="" @error="onTickerImageError(index)" />
           <div v-if="!card.fullImage" class="ticker-content">
             <span class="ticker-icon-wrap">
-              <AppIcon :name="card.icon || 'file'" />
+              <ScIcon :name="card.icon || 'file'" />
             </span>
             <span class="ticker-copy">
               <span class="ticker-label">{{ card.label }}</span>
@@ -208,7 +208,7 @@ onActivated(loadRecent);
         <button v-for="entry in QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
           @click="openQuick(entry)">
           <span class="quick-icon">
-            <AppIcon :name="entry.icon" />
+            <ScIcon :name="entry.icon" />
           </span>
           <span class="quick-name">{{ $t(entry.titleKey) }}</span>
         </button>
@@ -231,13 +231,13 @@ onActivated(loadRecent);
         <button v-for="(row, index) in recent" :key="row.id || index" type="button" class="recent-row"
           @click="openRecent(row)">
           <span class="cell-icon">
-            <AppIcon :name="fileIconName(row)" />
+            <ScIcon :name="fileIconName(row)" />
           </span>
           <span class="cell-body">
             <span class="cell-title">{{ row.name }}</span>
             <span class="cell-sub">{{ formatShortTime(row.time) }}</span>
           </span>
-          <AppIcon name="chevron-right" class="ap-arrow" />
+          <ScIcon name="chevron-right" class="ap-arrow" />
         </button>
       </div>
     </section>

@@ -1,0 +1,313 @@
+<!--
+ * ScDemo —— sc 组件体系预览台（开发期 /sc-demo.html）。
+ * 一个页面集中展示：5 色板 × 明暗 × 桌面/移动平台切换，以及全部基础与平台组件。
+ * 用于验证数据令牌（sc-*）在任意色板/主题组合下的一致性，不进入生产包。
+-->
+<script setup>
+import { ref } from "vue";
+import { applyPalette, paletteOptions } from "@/palettes";
+import { applyTheme } from "@/theme";
+import ScPage from "./ScPage.vue";
+import ScButton from "./ScButton.vue";
+import ScInput from "./ScInput.vue";
+import ScTag from "./ScTag.vue";
+import ScCard from "./ScCard.vue";
+import ScDialog from "./ScDialog.vue";
+import ScTable from "./ScTable.vue";
+import ScIcon from "./ScIcon.vue";
+
+const palette = ref("china");
+const theme = ref("light");
+const platform = ref("desktop");
+
+const dialogOpen = ref(false);
+const keyword = ref("");
+
+function choosePalette(value) {
+  palette.value = value;
+  applyPalette(value);
+}
+function chooseTheme(value) {
+  theme.value = value;
+  applyTheme(value);
+}
+
+const columns = [
+  { key: "name", label: "common.name", minWidth: 160 },
+  { key: "size", label: "common.size", width: 110 },
+  { key: "type", label: "common.type", width: 100 },
+];
+const rows = [
+  { id: 1, name: " photographs.zip", size: "12.4 MB", type: "ZIP" },
+  { id: 2, name: "旅行计划.md", size: "8 KB", type: "MD" },
+  { id: 3, name: "会议录像.mp4", size: "326 MB", type: "MP4" },
+  { id: 4, name: "记账表.xlsx", size: "54 KB", type: "XLSX" },
+];
+
+const ICON_SAMPLES = [
+  "folder", "file", "search", "refresh", "plus", "close", "check", "download",
+  "edit", "trash", "share", "lock", "image", "music", "play", "phone",
+  "calendar", "users", "globe", "app-notes", "game", "scan", "github", "gitee",
+];
+</script>
+
+<template>
+  <div class="demo">
+    <!-- 顶部控制条 -->
+    <div class="demo-bar">
+      <span class="demo-bar__title">Sc 组件预览</span>
+      <div class="demo-bar__group">
+        <span class="demo-bar__label">色板</span>
+        <button
+          v-for="opt in paletteOptions"
+          :key="opt.value"
+          type="button"
+          class="demo-chip"
+          :class="{ active: palette === opt.value }"
+          @click="choosePalette(opt.value)"
+        >
+          {{ opt.value }}
+        </button>
+      </div>
+      <div class="demo-bar__group">
+        <span class="demo-bar__label">主题</span>
+        <button
+          v-for="t in ['light', 'dark']"
+          :key="t"
+          type="button"
+          class="demo-chip"
+          :class="{ active: theme === t }"
+          @click="chooseTheme(t)"
+        >
+          {{ t }}
+        </button>
+      </div>
+      <div class="demo-bar__group">
+        <span class="demo-bar__label">平台</span>
+        <button
+          v-for="p in ['desktop', 'mobile']"
+          :key="p"
+          type="button"
+          class="demo-chip"
+          :class="{ active: platform === p }"
+          @click="platform = p"
+        >
+          {{ p }}
+        </button>
+      </div>
+    </div>
+
+    <!-- ScPage 形态预览 -->
+    <div class="demo-section">
+      <h2>ScPage（{{ platform }}）</h2>
+      <div class="demo-frame" :class="`demo-frame--${platform}`">
+        <ScPage
+          :platform="platform"
+          title="示例页面"
+          description="标题采用方案 A，每页显式传入"
+          :back="platform === 'mobile'"
+          :segments="platform === 'mobile' ? [
+            { key: 'a', titleKey: 'menu.home' },
+            { key: 'b', titleKey: 'menu.folders' },
+          ] : null"
+          active-segment="a"
+        >
+          <template #actions>
+            <ScButton size="small" variant="plain">
+              <ScIcon name="refresh" /> 刷新
+            </ScButton>
+          </template>
+          <p class="demo-note">这是 ScPage 的内容区（默认槽）。移动端 appbar / 分段由页面自持。</p>
+          <template #footer>
+            <ScButton>底部操作</ScButton>
+          </template>
+        </ScPage>
+      </div>
+    </div>
+
+    <!-- 按钮 -->
+    <div class="demo-section">
+      <h2>ScButton</h2>
+      <div class="demo-row">
+        <ScButton>默认</ScButton>
+        <ScButton type="primary">主要</ScButton>
+        <ScButton type="success">成功</ScButton>
+        <ScButton type="warning">警告</ScButton>
+        <ScButton type="danger">危险</ScButton>
+        <ScButton type="info">信息</ScButton>
+      </div>
+      <div class="demo-row">
+        <ScButton type="primary" variant="plain">浅底</ScButton>
+        <ScButton type="primary" variant="text">文字</ScButton>
+        <ScButton type="primary" round>圆角</ScButton>
+        <ScButton type="primary" size="large">大号</ScButton>
+        <ScButton type="primary" size="small">小号</ScButton>
+        <ScButton type="primary" loading>加载</ScButton>
+        <ScButton type="danger" disabled>禁用</ScButton>
+        <ScButton type="primary" circle><ScIcon name="plus" /></ScButton>
+      </div>
+    </div>
+
+    <!-- 输入与标签 -->
+    <div class="demo-section">
+      <h2>ScInput / ScTag</h2>
+      <div class="demo-row">
+        <ScInput v-model="keyword" clearable placeholder="可清空的输入框" />
+        <ScInput placeholder="带前缀" disabled value="禁用状态" />
+      </div>
+      <div class="demo-row">
+        <ScTag>默认</ScTag>
+        <ScTag type="primary">主要</ScTag>
+        <ScTag type="success">成功</ScTag>
+        <ScTag type="warning">警告</ScTag>
+        <ScTag type="danger">危险</ScTag>
+        <ScTag type="primary" variant="solid">实心</ScTag>
+        <ScTag type="primary" variant="outline">描边</ScTag>
+      </div>
+    </div>
+
+    <!-- 卡片 -->
+    <div class="demo-section">
+      <h2>ScCard</h2>
+      <div class="demo-row">
+        <ScCard hoverable style="width: 220px">
+          <template #header><strong>卡片标题</strong></template>
+          <span>对齐 Android MaterialCardView，圆角 + 描边 + 轻阴影。</span>
+          <template #footer>
+            <ScButton type="primary" size="small" block>操作</ScButton>
+          </template>
+        </ScCard>
+      </div>
+    </div>
+
+    <!-- 表格 -->
+    <div class="demo-section">
+      <h2>ScTable</h2>
+      <ScTable :columns="columns" :rows="rows" :selectable="true" />
+    </div>
+
+    <!-- 对话框 -->
+    <div class="demo-section">
+      <h2>ScDialog</h2>
+      <ScButton type="primary" @click="dialogOpen = true">打开对话框</ScButton>
+      <ScDialog v-model:open="dialogOpen" title="示例对话框">
+        <p>ScDialog 只负责对话框一致性：遮罩、标题、关闭语义，不接管 Activity。</p>
+        <template #actions>
+          <ScButton @click="dialogOpen = false">取消</ScButton>
+          <ScButton type="primary" @click="dialogOpen = false">确定</ScButton>
+        </template>
+      </ScDialog>
+    </div>
+
+    <!-- 图标 -->
+    <div class="demo-section">
+      <h2>ScIcon（精选）</h2>
+      <div class="demo-icons">
+        <div v-for="name in ICON_SAMPLES" :key="name" class="demo-icon">
+          <ScIcon :name="name" />
+          <span>{{ name }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.demo {
+  min-height: 100%;
+  padding: 20px 24px 60px;
+}
+.demo-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  border: 1px solid var(--sc-outline);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-surface);
+  box-shadow: var(--sc-shadow-sm);
+}
+.demo-bar__title {
+  font-size: var(--sc-font-lg);
+  font-weight: 600;
+}
+.demo-bar__group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.demo-bar__label {
+  font-size: var(--sc-font-xs);
+  color: var(--sc-on-surface-hint);
+}
+.demo-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--sc-outline);
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-surface);
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-xs);
+  cursor: pointer;
+}
+.demo-chip.active {
+  border-color: var(--sc-primary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
+}
+.demo-section {
+  margin-bottom: 28px;
+}
+.demo-section h2 {
+  margin-bottom: 12px;
+  font-size: var(--sc-font-lg);
+  font-weight: 600;
+}
+.demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.demo-note {
+  margin: 0;
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-sm);
+}
+.demo-frame {
+  max-width: 720px;
+  border: 1px solid var(--sc-outline);
+  border-radius: var(--sc-radius-md);
+  overflow: hidden;
+}
+.demo-frame--mobile {
+  max-width: 390px;
+  min-height: 320px;
+}
+.demo-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+.demo-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border: 1px solid var(--sc-outline);
+  border-radius: var(--sc-radius-sm);
+  color: var(--sc-on-surface-variant);
+  font-size: 11px;
+}
+.demo-icon svg {
+  width: 24px;
+  height: 24px;
+  color: var(--sc-primary);
+}
+</style>

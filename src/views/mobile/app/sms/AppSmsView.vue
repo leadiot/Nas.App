@@ -1,7 +1,8 @@
 <!-- 短信：对应 Nas.Android AppSmsActivity / Info / Edit。 -->
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { browserOpen } from "@/api";
 import { SMS_TYPES as TYPES, smsPayload as payload, smsTypeLabel as typeLabel, useSms } from "@/composables/useSms";
@@ -194,10 +195,12 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="mobile-page" :class="{ 'sms-home': !editor && !detail }">
-    <Teleport v-if="active && !editor && !detail" to="#mobile-appbar-actions">
+  <ScPage body-class="{ 'sms-home': !editor && !detail }" layout="flush">
+    <template #actions>
+      <template v-if="active && !editor && !detail">
       <AppBarMenu :items="menuItems" @action="onMenu" />
-    </Teleport>
+      </template>
+    </template>
 
     <template v-if="!editor && !detail">
       <div class="ap-list">
@@ -206,7 +209,7 @@ onDeactivated(() => {
             <input v-if="selectMode" type="checkbox" class="ap-check sms-check" :checked="selected.includes(row.id)"
               @click.stop="toggleSelect(row)" />
             <span class="cell-icon">
-              <AppIcon name="chat" />
+              <ScIcon name="chat" />
             </span>
             <span class="cell-body">
               <span class="cell-title">{{ row.address || "—" }}</span>
@@ -223,7 +226,7 @@ onDeactivated(() => {
         {{ $t("app.sms.empty") }}
       </p>
       <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.sms.add')" @click="openCreate">
-        <AppIcon name="plus" />
+        <ScIcon name="plus" />
       </button>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
     </template>
@@ -231,7 +234,7 @@ onDeactivated(() => {
     <div v-else-if="detail && !editor" class="ap-subview">
       <div class="ap-subbar">
         <button type="button" :aria-label="$t('common.back')" @click="detail = null">
-          <AppIcon name="arrow-back" />
+          <ScIcon name="arrow-back" />
         </button>
         <span class="ap-subtitle">{{ $t("app.sms.detail") }}</span>
       </div>
@@ -243,7 +246,7 @@ onDeactivated(() => {
               <span class="sms-detail-label">{{ $t("app.sms.address") }}</span>
               <span class="sms-detail-value">{{ detail.address || "—" }}</span>
             </span>
-            <AppIcon class="sms-detail-arrow" name="chevron-right" />
+            <ScIcon class="sms-detail-arrow" name="chevron-right" />
           </a>
           <div class="sms-card-divider"></div>
           <div class="sms-detail-row">
@@ -275,33 +278,33 @@ onDeactivated(() => {
     <div v-else class="ap-subview">
       <div class="ap-subbar">
         <button type="button" :aria-label="$t('common.back')" @click="requestCloseEditor">
-          <AppIcon name="arrow-back" />
+          <ScIcon name="arrow-back" />
         </button>
         <span class="ap-subtitle">{{ form.id ? $t("app.sms.edit") : $t("app.sms.add") }}</span>
         <button type="button" :aria-label="$t('common.save')" @click="save">
-          <AppIcon name="check" />
+          <ScIcon name="check" />
         </button>
       </div>
       <div class="ap-subbody sms-edit-body">
         <div class="mobile-card sms-edit-row">
           <span class="sms-edit-icon">
-            <AppIcon name="phone" />
+            <ScIcon name="phone" />
           </span>
           <input v-model="form.address" class="sms-input" inputmode="tel" :placeholder="$t('app.sms.address')" />
         </div>
 
         <div v-if="form.id" class="mobile-card sms-edit-row sms-type-row" role="button" @click="typePicking = true">
           <span class="sms-edit-icon">
-            <AppIcon name="label" />
+            <ScIcon name="label" />
           </span>
           <span class="sms-type-value">{{ typeLabel(form.type) }}</span>
-          <AppIcon class="sms-type-arrow" name="chevron-right" />
+          <ScIcon class="sms-type-arrow" name="chevron-right" />
         </div>
 
         <div class="mobile-card sms-body-card">
           <div class="sms-body-head">
             <span class="sms-edit-icon">
-              <AppIcon name="chat" />
+              <ScIcon name="chat" />
             </span>
             <textarea v-model="form.body" class="sms-textarea" :placeholder="$t('app.sms.body')" rows="6"></textarea>
           </div>
@@ -369,11 +372,11 @@ onDeactivated(() => {
         </div>
       </div>
     </div>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>
-.sms-home {
+:deep(.sms-home) {
   position: relative;
   padding-bottom: 0;
 }

@@ -5,7 +5,8 @@
 -->
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { gtdTaskDelete, gtdTaskList, gtdTaskSave, gtdTaskSync, gtdTaskToggle } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -260,17 +261,19 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="mobile-page gtd-page">
-    <Teleport v-if="active" to="#mobile-appbar-actions">
+  <ScPage body-class="gtd-page" layout="flush">
+    <template #actions>
+      <template v-if="active">
       <AppBarMenu :items="menuItems" @action="onMenu" />
-    </Teleport>
+      </template>
+    </template>
 
     <!-- 快速添加：MaterialCardView + EditText + 圆形主色按钮 -->
     <div class="mobile-card gtd-quick-add">
       <input v-model="draft" class="gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
         @keyup.enter="quickAdd" />
       <button type="button" class="gtd-add-btn" :aria-label="$t('app.add')" @click="quickAdd">
-        <AppIcon name="plus" />
+        <ScIcon name="plus" />
       </button>
     </div>
 
@@ -288,7 +291,7 @@ onDeactivated(() => {
         <span class="cell-rail" :class="priorityRail(row.priority)"></span>
         <button type="button" class="gtd-check" :class="`h${row.handle}`" :aria-label="handleText(row.handle)"
           @click="toggle(row)">
-          <AppIcon :name="HANDLE_ICONS[row.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
+          <ScIcon :name="HANDLE_ICONS[row.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
         </button>
 
         <button type="button" class="gtd-task-main cell-body" @click="openEdit(row)">
@@ -302,7 +305,7 @@ onDeactivated(() => {
         </button>
 
         <button type="button" class="gtd-del" :aria-label="$t('common.delete')" @click="requestDelete(row)">
-          <AppIcon name="delete" />
+          <ScIcon name="delete" />
         </button>
       </div>
     </div>
@@ -310,7 +313,7 @@ onDeactivated(() => {
     <!-- 空态：居中圆形图标 + 提示文案 -->
     <div v-else class="gtd-empty">
       <div class="gtd-empty-icon">
-        <AppIcon name="doc-text" />
+        <ScIcon name="doc-text" />
       </div>
       <p>{{ emptyText }}</p>
     </div>
@@ -371,12 +374,12 @@ onDeactivated(() => {
         </div>
       </div>
     </div>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>
 /* 页面：原生 activity_app_gtd 为灰底 + 四周 16dp 内边距，内容纵向铺满 */
-.gtd-page {
+:deep(.gtd-page) {
   display: flex;
   flex-direction: column;
   padding: 16px;

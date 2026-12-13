@@ -5,7 +5,7 @@
  -->
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import ChoiceDialog from "@/views/mobile/profiles/ChoiceDialog.vue";
@@ -250,7 +250,7 @@ async function handleLogout() {
   <div class="mobile-page mine">
     <section class="mobile-card profile">
       <span class="avatar">
-        <AppIcon name="avatar" />
+        <ScIcon name="avatar" />
       </span>
       <div class="profile-text">
         <p class="name">{{ displayName || "—" }}</p>
@@ -278,7 +278,7 @@ async function handleLogout() {
       <div class="mobile-card">
         <button type="button" class="row action" @click="openSync">
           <span class="label">{{ $t("sync.config.title") }}</span>
-          <AppIcon class="chevron" name="chevron-right" />
+          <ScIcon class="chevron" name="chevron-right" />
         </button>
       </div>
     </section>
@@ -290,21 +290,21 @@ async function handleLogout() {
           <span class="label">{{ $t("mine.appearance") }}</span>
           <span class="row-side">
             <span class="value">{{ themeLabel }}</span>
-            <AppIcon class="chevron" name="chevron-right" />
+            <ScIcon class="chevron" name="chevron-right" />
           </span>
         </button>
         <button type="button" class="row action" @click="openPalette">
           <span class="label">{{ $t("settings.accentColor") }}</span>
           <span class="row-side">
             <span class="value">{{ paletteLabel }}</span>
-            <AppIcon class="chevron" name="chevron-right" />
+            <ScIcon class="chevron" name="chevron-right" />
           </span>
         </button>
         <button type="button" class="row action" @click="languageOpen = true">
           <span class="label">{{ $t("settings.language") }}</span>
           <span class="row-side">
             <span class="value">{{ languageLabel }}</span>
-            <AppIcon class="chevron" name="chevron-right" />
+            <ScIcon class="chevron" name="chevron-right" />
           </span>
         </button>
       </div>
@@ -315,23 +315,23 @@ async function handleLogout() {
       <div class="mobile-card">
         <button type="button" class="row action" @click="openPage('about')">
           <span class="label">{{ $t("menu.about") }}</span>
-          <AppIcon class="chevron" name="chevron-right" />
+          <ScIcon class="chevron" name="chevron-right" />
         </button>
         <button type="button" class="row action" @click="openDoc('help')">
           <span class="label">{{ $t("mine.help") }}</span>
-          <AppIcon class="chevron" name="chevron-right" />
+          <ScIcon class="chevron" name="chevron-right" />
         </button>
         <button type="button" class="row action" @click="openDoc('terms')">
           <span class="label">{{ $t("mine.terms") }}</span>
-          <AppIcon class="chevron" name="chevron-right" />
+          <ScIcon class="chevron" name="chevron-right" />
         </button>
         <button type="button" class="row action" @click="openDoc('privacy')">
           <span class="label">{{ $t("mine.privacy") }}</span>
-          <AppIcon class="chevron" name="chevron-right" />
+          <ScIcon class="chevron" name="chevron-right" />
         </button>
         <button type="button" class="row action" @click="updateOpen = true">
           <span class="label">{{ $t("mine.checkUpdate") }}</span>
-          <AppIcon class="chevron" name="chevron-right" />
+          <ScIcon class="chevron" name="chevron-right" />
         </button>
         <div class="row" @click="onVersionTap">
           <span class="label">{{ $t("mine.version") }}</span>

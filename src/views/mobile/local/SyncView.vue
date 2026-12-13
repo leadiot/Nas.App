@@ -7,7 +7,8 @@
  -->
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
@@ -94,7 +95,7 @@ async function loadDir() {
 }
 
 function scrollToTop() {
-  root.value?.closest(".view")?.scrollTo({ top: 0 });
+  root.value?.$el?.closest(".view")?.scrollTo({ top: 0 });
 }
 
 function enter(entry) {
@@ -239,12 +240,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="mobile-page">
-    <Teleport v-if="active" to="#mobile-appbar-actions">
+  <ScPage ref="root" layout="flush">
+    <template #actions>
+      <template v-if="active">
       <button type="button" class="appbar-btn" :aria-label="$t('common.refresh')" :disabled="loading" @click="refresh">
-        <AppIcon name="refresh" />
+        <ScIcon name="refresh" />
       </button>
-    </Teleport>
+      </template>
+    </template>
 
     <div class="ms-header">
       <div class="ms-crumbs">
@@ -264,7 +267,7 @@ onBeforeUnmount(() => {
     </p>
     <div v-else-if="entries.length === 0" class="mobile-empty-card">
       <span class="mobile-empty-icon" aria-hidden="true">
-        <AppIcon name="folder" />
+        <ScIcon name="folder" />
       </span>
       <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
     </div>
@@ -275,7 +278,7 @@ onBeforeUnmount(() => {
           <div class="mobile-row-front" role="button" tabindex="0" :aria-label="rowAriaLabel(entry)"
             @keydown="onRowKeydown($event, entry)">
             <span class="cell-icon" :class="{ dir: entry.isDir }" aria-hidden="true">
-              <AppIcon :name="fileIconName(entry)" />
+              <ScIcon :name="fileIconName(entry)" />
             </span>
 
             <div class="cell-body">
@@ -283,7 +286,7 @@ onBeforeUnmount(() => {
               <span class="cell-sub" :title="entryDesc(entry)">{{ entryDesc(entry) }}</span>
             </div>
 
-            <AppIcon class="ap-arrow" name="chevron-right" />
+            <ScIcon class="ap-arrow" name="chevron-right" />
           </div>
         </SwipeRow>
       </li>
@@ -298,7 +301,7 @@ onBeforeUnmount(() => {
     <!-- 对齐原生 activity_res_local 底部固定的「返回上层」大按钮 -->
     <div class="mobile-footer">
       <button type="button" class="btn btn-primary btn-block" @click="goUp">
-        <AppIcon name="go-up" />
+        <ScIcon name="go-up" />
         <span>{{ $t("files.remote.goUp") }}</span>
       </button>
     </div>
@@ -325,7 +328,7 @@ onBeforeUnmount(() => {
         </button>
       </template>
     </DialogShell>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>

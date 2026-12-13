@@ -9,7 +9,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import tickerBackup from "@/assets/home/img_ticker_backup.jpg";
 import tickerMedia from "@/assets/home/img_ticker_media.jpg";
 import tickerXibao from "@/assets/home/img_ticker_xibao.jpg";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { accessHistoryList, homeTicker, syncLogList } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -206,7 +206,7 @@ onActivated(loadRecent);
           <div v-if="card.image" class="ticker-shade" />
           <div v-if="!card.fullImage" class="ticker-content" :class="{ 'on-image': card.image }">
             <span class="ticker-icon-wrap">
-              <AppIcon :name="card.icon || 'file'" />
+              <ScIcon :name="card.icon || 'file'" />
             </span>
             <span class="ticker-copy">
               <span v-if="card.label" class="ticker-label">{{ card.label }}</span>
@@ -218,7 +218,7 @@ onActivated(loadRecent);
       <div v-if="cards.length > 1" class="ticker-controls">
         <button type="button" class="ticker-arrow" :aria-label="$t('home.ticker.prev')"
           @click="scrollTicker(activeDot - 1)">
-          <AppIcon name="chevron-right" class="arrow-left" />
+          <ScIcon name="chevron-right" class="arrow-left" />
         </button>
         <div class="ticker-dots" aria-hidden="true">
           <button v-for="(_, index) in cards" :key="index" type="button" class="ticker-dot"
@@ -227,7 +227,7 @@ onActivated(loadRecent);
         </div>
         <button type="button" class="ticker-arrow" :aria-label="$t('home.ticker.next')"
           @click="scrollTicker(activeDot + 1)">
-          <AppIcon name="chevron-right" />
+          <ScIcon name="chevron-right" />
         </button>
       </div>
     </section>
@@ -242,7 +242,7 @@ onActivated(loadRecent);
           <button v-for="entry in QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
             @click="openQuick(entry)">
             <span class="quick-icon">
-              <AppIcon :name="entry.icon" />
+              <ScIcon :name="entry.icon" />
             </span>
             <span class="quick-copy">
               <span class="quick-name">{{ $t(entry.titleKey) }}</span>
@@ -272,21 +272,21 @@ onActivated(loadRecent);
 
         <div v-if="loading" class="recent-placeholder">{{ $t("home.recent.loading") }}</div>
         <div v-else-if="!recent.length" class="recent-placeholder">
-          <AppIcon name="file" class="placeholder-icon" />
+          <ScIcon name="file" class="placeholder-icon" />
           <p>{{ $t("home.recent.empty") }}</p>
         </div>
         <div v-else class="recent-list">
           <button v-for="(row, index) in recent" :key="row.id || index" type="button" class="recent-row"
             @click="openRecent(row)">
             <span class="recent-icon">
-              <AppIcon :name="fileIconName(row)" />
+              <ScIcon :name="fileIconName(row)" />
             </span>
             <span class="recent-copy">
               <span class="recent-name">{{ row.name }}</span>
               <span class="recent-path">{{ row.displayPath }}</span>
             </span>
             <span class="recent-time">{{ formatShortTime(row.time) }}</span>
-            <AppIcon name="chevron-right" class="recent-arrow" />
+            <ScIcon name="chevron-right" class="recent-arrow" />
           </button>
         </div>
       </section>

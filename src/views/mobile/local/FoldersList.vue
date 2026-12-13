@@ -4,7 +4,8 @@
  -->
 <script setup>
 import { computed, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
@@ -245,8 +246,9 @@ function onRowKeydown(event, row) {
 </script>
 
 <template>
-  <div class="mobile-page mobile-folders">
-    <Teleport v-if="active" to="#mobile-appbar-actions">
+  <ScPage body-class="mobile-folders" layout="flush">
+    <template #actions>
+      <template v-if="active">
       <button
         type="button"
         class="appbar-btn"
@@ -255,7 +257,7 @@ function onRowKeydown(event, row) {
         :aria-label="$t('sync.folders.create')"
         @click="onCreate"
       >
-        <AppIcon name="plus" />
+        <ScIcon name="plus" />
       </button>
       <button
         type="button"
@@ -266,9 +268,10 @@ function onRowKeydown(event, row) {
         :aria-expanded="menuOpen"
         @click.stop="toggleMenu"
       >
-        <AppIcon name="more" />
+        <ScIcon name="more" />
       </button>
-    </Teleport>
+      </template>
+    </template>
 
     <div v-if="menuOpen" class="mf-menu-mask" @click="menuOpen = false"></div>
     <div v-if="menuOpen" class="mf-menu" role="menu">
@@ -327,7 +330,7 @@ function onRowKeydown(event, row) {
       {{ $t("common.loading") }}
     </p>
     <div v-else-if="rows.length === 0" class="mobile-empty-card">
-      <span class="mobile-empty-icon" aria-hidden="true"><AppIcon name="folder" /></span>
+      <span class="mobile-empty-icon" aria-hidden="true"><ScIcon name="folder" /></span>
       <p class="mobile-empty-text">{{ $t("sync.folders.empty") }}</p>
       <button type="button" class="btn btn-primary mf-create-btn" :disabled="busy" @click="onCreate">
         {{ $t("sync.folders.create") }}
@@ -351,7 +354,7 @@ function onRowKeydown(event, row) {
             @keydown="onRowKeydown($event, row)"
           >
             <span class="mf-icon" aria-hidden="true">
-              <AppIcon name="folder" />
+              <ScIcon name="folder" />
             </span>
 
             <div class="cell-body">
@@ -379,8 +382,8 @@ function onRowKeydown(event, row) {
               :aria-label="isRunning(row) ? $t('sync.tasks.stop') : $t('sync.tasks.start')"
               @click.stop="onWatchClick(row)"
             >
-              <AppIcon v-if="isRunning(row)" name="watch-pause" />
-              <AppIcon v-else name="watch-play" />
+              <ScIcon v-if="isRunning(row)" name="watch-pause" />
+              <ScIcon v-else name="watch-play" />
             </button>
 
             <button
@@ -390,7 +393,7 @@ function onRowKeydown(event, row) {
               :aria-expanded="openRowId === row.id"
               @click.stop="onMoreClick(row)"
             >
-              <AppIcon name="more" />
+              <ScIcon name="more" />
             </button>
           </div>
         </SwipeRow>
@@ -401,11 +404,11 @@ function onRowKeydown(event, row) {
       <span v-if="loading">{{ $t("common.loading") }}</span>
       <span v-else>{{ $t("common.noMore") }}</span>
     </div>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>
-.mobile-folders {
+:deep(.mobile-folders) {
   display: flex;
   flex-direction: column;
   gap: 10px;

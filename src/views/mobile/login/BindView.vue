@@ -5,7 +5,7 @@
  -->
 <script setup>
 import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import { browserOpen, getAppInfo } from "@/api";
 import { bind, session } from "@/session";
@@ -257,7 +257,7 @@ onBeforeUnmount(() => {
 
         <div class="bind-actions">
           <button type="button" class="bind-scan" :disabled="submitting" @click="openScan">
-            <AppIcon name="scan" class="bind-scan-icon" />
+            <ScIcon name="scan" class="bind-scan-icon" />
             <span>{{ $t("bind.scan") }}</span>
           </button>
           <button type="button" class="bind-demo" :disabled="submitting" @click="useDemo">

@@ -6,7 +6,7 @@
 <script setup>
 import { computed } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { previewFile } from "@/views/common/filePreview";
@@ -77,7 +77,7 @@ function handleClose() {
     <div class="vp-top">
       <span class="vp-name" :title="displayName">{{ displayName }}</span>
       <button type="button" class="vp-close" :aria-label="$t('common.close')" @click="handleClose">
-        <AppIcon name="close" />
+        <ScIcon name="close" />
       </button>
     </div>
 

@@ -4,7 +4,8 @@
  -->
 <script setup>
 import { onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import RemoteSpaceView from "@/views/mobile/remote/RemoteSpaceView.vue";
 import { secretStatus, secretUnlock } from "@/api";
 import { t } from "@/i18n";
@@ -91,10 +92,10 @@ function lock() {
 </script>
 
 <template>
-  <div v-if="locked" class="secret-lock">
+  <ScPage v-if="locked" body-class="secret-lock">
     <div class="secret-hero">
       <span class="secret-badge" aria-hidden="true">
-        <AppIcon name="lock" />
+        <ScIcon name="lock" />
       </span>
       <h2 class="secret-title">
         {{ !checking && needSetup ? $t("files.private.setupTitle") : $t("files.private.title") }}
@@ -154,13 +155,13 @@ function lock() {
         }}
       </button>
     </form>
-  </div>
+  </ScPage>
 
   <RemoteSpaceView v-else space="secret" :secret="token" @unauthorized="lock" @lock="lock" />
 </template>
 
 <style scoped>
-.secret-lock {
+:deep(.secret-lock) {
   display: flex;
   flex-direction: column;
   justify-content: center;

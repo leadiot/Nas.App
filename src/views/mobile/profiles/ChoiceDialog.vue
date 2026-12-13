@@ -3,7 +3,7 @@
  * 选项由调用方预先算好 label，本组件只负责展示与回调，点击当前项也交给调用方决定。
  -->
 <script setup>
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 
 defineProps({
   title: { type: String, required: true },
@@ -28,7 +28,7 @@ const emit = defineEmits(["close", "select"]);
           @click="emit('select', option.value)"
         >
           <span>{{ option.label }}</span>
-          <AppIcon v-if="value === option.value" class="choice-check" name="check" />
+          <ScIcon v-if="value === option.value" class="choice-check" name="check" />
         </button>
       </div>
       <div class="dialog-actions">

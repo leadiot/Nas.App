@@ -4,7 +4,8 @@
  -->
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
 import { remoteDownloadUrl, remoteMediaUrl } from "@/api";
@@ -73,7 +74,7 @@ const root = ref(null);
 const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
 
 function scrollToTop() {
-  root.value?.scrollIntoView({ block: "start" });
+  root.value?.$el?.scrollIntoView({ block: "start" });
 }
 
 // 私密空间解锁后才挂载本组件，此时页面已激活，不会再收到首次 onActivated，挂载时自行加载
@@ -264,21 +265,23 @@ function onRowClick(row) {
 </script>
 
 <template>
-  <div ref="root" class="mobile-page mr">
-    <Teleport v-if="active" to="#mobile-appbar-actions">
-      <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.refresh')"
-        :aria-label="$t('common.refresh')" @click="load">
-        <AppIcon name="refresh" />
-      </button>
-      <button type="button" class="appbar-btn" :disabled="busy" :title="$t('files.newFolder')"
-        :aria-label="$t('files.newFolder')" @click="onCreate">
-        <AppIcon name="plus" />
-      </button>
-      <button v-if="space === 'secret'" type="button" class="appbar-btn" :disabled="busy"
-        :title="$t('files.private.lock')" :aria-label="$t('files.private.lock')" @click="$emit('lock')">
-        <AppIcon name="lock" />
-      </button>
-    </Teleport>
+  <ScPage ref="root" body-class="mr" layout="flush">
+    <template #actions>
+      <template v-if="active">
+        <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.refresh')"
+          :aria-label="$t('common.refresh')" @click="load">
+          <ScIcon name="refresh" />
+        </button>
+        <button type="button" class="appbar-btn" :disabled="busy" :title="$t('files.newFolder')"
+          :aria-label="$t('files.newFolder')" @click="onCreate">
+          <ScIcon name="plus" />
+        </button>
+        <button v-if="space === 'secret'" type="button" class="appbar-btn" :disabled="busy"
+          :title="$t('files.private.lock')" :aria-label="$t('files.private.lock')" @click="$emit('lock')">
+          <ScIcon name="lock" />
+        </button>
+      </template>
+    </template>
 
     <div class="mr-search">
       <input v-model="keyword" class="input" type="search" :placeholder="$t('files.table.searchPlaceholder')"
@@ -307,7 +310,7 @@ function onRowClick(row) {
         <SwipeRow :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)" @click="onRowClick(row)">
           <div class="mobile-row-front">
             <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }" aria-hidden="true">
-              <AppIcon :name="fileIconName(row)" />
+              <ScIcon :name="fileIconName(row)" />
             </span>
 
             <div class="cell-body">
@@ -315,7 +318,7 @@ function onRowClick(row) {
               <span class="cell-sub">{{ formatTime(row) }}</span>
             </div>
 
-            <AppIcon class="mr-chevron" name="chevron-right" />
+            <ScIcon class="mr-chevron" name="chevron-right" />
           </div>
         </SwipeRow>
       </li>
@@ -389,11 +392,11 @@ function onRowClick(row) {
       </div>
     </div>
 
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>
-.mr {
+:deep(.mr) {
   display: flex;
   flex-direction: column;
   gap: 10px;

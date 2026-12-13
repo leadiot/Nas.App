@@ -2,6 +2,7 @@
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import AppBarMenu from "../AppBarMenu.vue";
+import ScPage from "@/components/ScPage.vue";
 import { getSetting, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -141,10 +142,12 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="mobile-page">
-    <Teleport v-if="active" to="#mobile-appbar-actions">
+  <ScPage layout="flush">
+    <template #actions>
+      <template v-if="active">
       <AppBarMenu :items="menuItems" @action="onMenu" />
-    </Teleport>
+      </template>
+    </template>
 
     <div class="ap-list">
       <div v-for="row in visible" :key="rowId(row)" class="ap-row">
@@ -175,7 +178,7 @@ onDeactivated(() => {
         </div>
       </div>
     </div>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>

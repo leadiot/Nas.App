@@ -2,7 +2,7 @@
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import DataTable from "@/components/DataTable.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import { getSetting, otpDelete, otpImport, otpList, otpSave, otpSync, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -139,7 +139,7 @@ onBeforeUnmount(stopTimer);
 </script>
 
 <template>
-  <PageShell fill :title="$t('quick.totp')" :description="$t('app.totp.description')">
+  <ScPage fill :title="$t('quick.totp')" :description="$t('app.totp.description')">
     <template #actions>
       <button type="button" class="btn" :disabled="syncing" @click="sync">{{ $t("app.totp.sync") }}</button>
     </template>
@@ -184,7 +184,7 @@ onBeforeUnmount(stopTimer);
     </div><div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn btn-primary">{{ $t("common.save") }}</button></div></form></div>
     <div v-if="uriOpen" class="dialog-mask" @click.self="uriOpen = false"><form class="dialog otp-editor" @submit.prevent="addFromUri"><h3 class="dialog-title">{{ $t("app.totp.uri") }}</h3><label class="field"><span>{{ $t("app.totp.uriLabel") }}</span><textarea v-model="uriText" class="input uri-input" rows="5" :placeholder="$t('app.totp.uriHint')"></textarea><small>{{ $t("app.totp.uriHelper") }}</small></label><div class="dialog-actions"><button type="button" class="btn" @click="uriOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn btn-primary">{{ $t("app.totp.add") }}</button></div></form></div>
     <div v-if="deleteOpen" class="dialog-mask" @click.self="deleteOpen = false"><div class="dialog"><h3 class="dialog-title">{{ $t("common.delete") }}</h3><p class="dialog-text">{{ selected.length === 1 ? $t("app.totp.deleteConfirm", { title: displayTitle(rows.find((row) => row.id === selected[0])) }) : $t("app.contacts.deleteConfirm") }}</p><div class="dialog-actions"><button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button><button type="button" class="btn btn-danger" @click="removeSelected">{{ $t("common.delete") }}</button></div></div></div>
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

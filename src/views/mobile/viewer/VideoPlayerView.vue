@@ -16,7 +16,7 @@ import {
   watch,
 } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
@@ -430,7 +430,7 @@ onBeforeUnmount(() => {
 
     <div class="top-bar" :class="{ hidden: fullscreen && !controlsVisible }">
       <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
-        <AppIcon name="arrow-back" />
+        <ScIcon name="arrow-back" />
       </button>
       <span class="top-title" :title="sourceName">{{ sourceName }}</span>
     </div>
@@ -442,7 +442,7 @@ onBeforeUnmount(() => {
       :aria-label="$t('videoPlayer.play')"
       @click="togglePlay"
     >
-      <AppIcon name="play" />
+      <ScIcon name="play" />
     </button>
 
     <div v-if="hint" class="hint">{{ hint }}</div>
@@ -468,7 +468,7 @@ onBeforeUnmount(() => {
         :aria-label="playing ? $t('videoPlayer.pause') : $t('videoPlayer.play')"
         @click="togglePlay"
       >
-        <AppIcon :name="playing ? 'pause' : 'play'" />
+        <ScIcon :name="playing ? 'pause' : 'play'" />
       </button>
       <button
         type="button"
@@ -476,7 +476,7 @@ onBeforeUnmount(() => {
         :aria-label="fullscreen ? $t('videoPlayer.exitFullscreen') : $t('videoPlayer.fullscreen')"
         @click="toggleFullscreen"
       >
-        <AppIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
+        <ScIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
       </button>
     </div>
   </div>

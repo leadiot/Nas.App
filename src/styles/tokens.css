@@ -1,0 +1,96 @@
+/*
+ * ============================================================
+ * sc-* 设计令牌（前缀同时用于组件名与 CSS 变量）
+ * ============================================================
+ * 参照 Android 的 colors.xml / themes.xml，用一套"种子色"派生整套语义色：
+ *   primary / onPrimary / primaryContainer / onPrimaryContainer
+ *   secondary / surface / onSurface / outline / error ...
+ *
+ * 分层原则：
+ *   1. 本文件只定义"结构令牌"——中性色、表面、层级、字号、圆角、间距、动效。
+ *      它们是静态的，明暗各一套，由 data-theme 切换。
+ *   2. "品牌色令牌"（primary / secondary 及其派生）由 palettes.js 按当前色板
+ *      派生后写入 <style id="nas-palette">，优先级高于本文件，因此这里只放兜底值。
+ *   3. 每个 sc-* 令牌都给出对应的"旧变量别名"，例如 --sc-surface 引用 --panel。
+ *      这样新组件用 sc-* 命名、旧页面用原有变量，二者指向同一来源，迁移期天然一致。
+ *
+ * Android 语义色是"单向映射"：原生 colors.xml 用 primary_500 / text_primary 等键，
+ * 仅接收 palettes.js 传入的 accent / brand 种子，其余派生色由原生 themes.xml 自行计算。
+ * Web 侧不反向读取原生颜色，两端从同一套种子出发，各自派生。
+ */
+
+:root {
+  /* ---------- 表面与层级（对齐 Android background/surface） ---------- */
+  --sc-background: var(--bg);
+  --sc-surface: var(--panel);
+  --sc-surface-variant: var(--panel-alt);
+  --sc-surface-inverse: var(--hover);
+  --sc-row: var(--row-bg);
+
+  /* ---------- 前景文本（对齐 Android text_primary/secondary/hint） ---------- */
+  --sc-on-surface: var(--text);
+  --sc-on-surface-variant: var(--text-soft);
+  --sc-on-surface-hint: var(--muted);
+
+  /* ---------- 描边与分隔（对齐 Android border_color/divider_color） ---------- */
+  --sc-outline: var(--border);
+  --sc-outline-strong: var(--text-soft);
+  --sc-divider: var(--border);
+
+  /* ---------- 品牌/强调兜底（运行时由 palettes.js 覆盖） ---------- */
+  --sc-primary: var(--accent);
+  --sc-primary-soft: var(--accent-soft);
+  --sc-primary-border: var(--accent-border);
+  --sc-primary-strong: var(--accent-strong);
+  --sc-on-primary: var(--accent-contrast);
+  --sc-secondary: var(--brand);
+  --sc-secondary-soft: var(--brand-soft);
+
+  /* ---------- 状态语义色（对齐 Android success/warning/error） ---------- */
+  --sc-error: var(--danger);
+  --sc-error-soft: var(--danger-soft);
+  --sc-error-border: var(--danger-border);
+  --sc-success: var(--success);
+  --sc-success-soft: var(--success-soft);
+  --sc-success-border: var(--success-border);
+  --sc-warning: var(--notice-text);
+  --sc-warning-soft: var(--notice-bg);
+  --sc-warning-border: var(--notice-border);
+
+  /* ---------- 交互反馈 ---------- */
+  --sc-hover: var(--hover);
+  --sc-disabled-opacity: 0.5;
+  --sc-focus-ring: var(--accent);
+
+  /* ---------- 圆角（sc 组件统一尺度） ---------- */
+  --sc-radius-xs: 4px;
+  --sc-radius-sm: 6px;
+  --sc-radius-md: 8px;
+  --sc-radius-lg: 12px;
+  --sc-radius-pill: 999px;
+
+  /* ---------- 间距（4px 基准网格） ---------- */
+  --sc-space-1: 4px;
+  --sc-space-2: 8px;
+  --sc-space-3: 12px;
+  --sc-space-4: 16px;
+  --sc-space-5: 20px;
+  --sc-space-6: 24px;
+
+  /* ---------- 字号 ---------- */
+  --sc-font-xs: 12px;
+  --sc-font-sm: 13px;
+  --sc-font-md: 14px;
+  --sc-font-lg: 16px;
+  --sc-font-xl: 20px;
+
+  /* ---------- 阴影 ---------- */
+  --sc-shadow-sm: 0 1px 2px rgba(31, 36, 48, 0.08);
+  --sc-shadow-md: 0 6px 18px rgba(31, 36, 48, 0.14);
+  --sc-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.18);
+
+  /* ---------- 动效 ---------- */
+  --sc-motion-fast: 120ms;
+  --sc-motion-base: 180ms;
+  --sc-ease: ease;
+}

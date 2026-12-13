@@ -8,6 +8,7 @@ export default {
   "common.edit": "編輯",
   "common.confirm": "確定",
   "common.close": "關閉",
+  "common.clear": "清空",
   "common.exit": "退出應用",
   "common.exitMessage": "確定要退出松果（Nas.Net）嗎？",
   "common.refresh": "重新整理",

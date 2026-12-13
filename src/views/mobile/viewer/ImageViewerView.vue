@@ -7,7 +7,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { localDelete } from "@/api";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -475,7 +475,7 @@ onBeforeUnmount(() => {
 
     <div class="top-bar">
       <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
-        <AppIcon name="arrow-back" />
+        <ScIcon name="arrow-back" />
       </button>
       <span class="iv-name" :title="current?.name || ''">{{ current?.name || "" }}</span>
       <span v-if="total > 1" class="counter">{{ indexText }}</span>
@@ -489,7 +489,7 @@ onBeforeUnmount(() => {
         :disabled="index <= 0"
         @click="step(-1)"
       >
-        <AppIcon name="skip-previous" />
+        <ScIcon name="skip-previous" />
       </button>
       <button
         type="button"
@@ -498,10 +498,10 @@ onBeforeUnmount(() => {
         :disabled="index >= total - 1"
         @click="step(1)"
       >
-        <AppIcon name="skip-next" />
+        <ScIcon name="skip-next" />
       </button>
       <button type="button" class="bar-btn" :aria-label="$t('imageViewer.rotate')" @click="rotate">
-        <AppIcon name="rotate" />
+        <ScIcon name="rotate" />
       </button>
       <button
         type="button"
@@ -509,10 +509,10 @@ onBeforeUnmount(() => {
         :aria-label="fullscreen ? $t('viewer.exitFullscreen') : $t('viewer.fullscreen')"
         @click="toggleFullscreen"
       >
-        <AppIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
+        <ScIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
       </button>
       <button type="button" class="bar-btn" :aria-label="$t('imageViewer.share')" @click="share">
-        <AppIcon name="share" />
+        <ScIcon name="share" />
       </button>
       <button
         v-if="!isRemote"
@@ -521,7 +521,7 @@ onBeforeUnmount(() => {
         :aria-label="$t('common.delete')"
         @click="confirmOpen = true"
       >
-        <AppIcon name="trash" />
+        <ScIcon name="trash" />
       </button>
     </div>
 

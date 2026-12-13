@@ -1,6 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 
 const props = defineProps({
   open: {
@@ -53,7 +53,7 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
       :aria-label="title"
       @click="$emit('update:open', !open)"
     >
-      <AppIcon name="columns" />
+      <ScIcon name="columns" />
     </button>
     <div v-if="open" class="tool-popover column-panel">
       <div class="column-panel-head">

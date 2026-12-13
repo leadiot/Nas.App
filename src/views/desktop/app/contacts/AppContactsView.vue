@@ -2,10 +2,10 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import DataTable from "@/components/DataTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import { t } from "@/i18n";
 import {
   CONTACT_FIELD_GROUPS,
@@ -139,7 +139,7 @@ function chooseFile(event) {
 </script>
 
 <template>
-  <PageShell fill :title="$t('quick.contacts')" :description="$t('app.contacts.description')">
+  <ScPage fill :title="$t('quick.contacts')" :description="$t('app.contacts.description')">
     <template #actions>
       <button type="button" class="btn" :disabled="busy" @click="sync">{{ $t("app.sync") }}</button>
     </template>
@@ -162,7 +162,7 @@ function chooseFile(event) {
     </div>
 
     <DataTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.contacts.empty')" @row-dblclick="openEdit">
-      <template #cell-name="{ row }"><span class="contact-name"><AppIcon name="app-contacts" />{{ row.name || "—" }}</span></template>
+      <template #cell-name="{ row }"><span class="contact-name"><ScIcon name="app-contacts" />{{ row.name || "—" }}</span></template>
       <template #cell-phone="{ row }">{{ contactPrimaryPhone(row) || "—" }}</template>
       <template #cell-email="{ row }">{{ contactPrimaryEmail(row) || "—" }}</template>
       <template #cell-company="{ row }">{{ row.company || "—" }}</template>
@@ -229,7 +229,7 @@ function chooseFile(event) {
             <div v-for="(item, index) in form[activeGroup.key]" :key="index" class="field-row">
               <select v-model="item.type" class="select"><option v-for="[value, label] in activeGroup.types" :key="value" :value="value">{{ $t(label) }}</option></select>
               <input v-model="item.value" class="input" :placeholder="$t(activeGroup.label)" />
-              <button v-if="form[activeGroup.key].length > 1" type="button" class="btn btn-danger" :aria-label="$t('common.delete')" @click="form[activeGroup.key].splice(index, 1)"><AppIcon name="trash" /></button>
+              <button v-if="form[activeGroup.key].length > 1" type="button" class="btn btn-danger" :aria-label="$t('common.delete')" @click="form[activeGroup.key].splice(index, 1)"><ScIcon name="trash" /></button>
             </div>
             <button type="button" class="btn btn-primary" @click="addField(activeGroup)">{{ $t("app.contacts.addField") }}</button>
           </section>
@@ -248,7 +248,7 @@ function chooseFile(event) {
         <button type="button" class="btn btn-danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</button>
       </template>
     </DialogShell>
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

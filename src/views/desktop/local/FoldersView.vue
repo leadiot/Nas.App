@@ -4,10 +4,10 @@
  */
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import SyncFolderEditor from "@/views/common/SyncFolderEditor.vue";
 import {
   syncFolderList,
@@ -247,7 +247,7 @@ onDeactivated(stopStatusTimer);
 </script>
 
 <template>
-  <PageShell fill :title="$t('menu.folders')" :description="$t('sync.folders.description')">
+  <ScPage fill :title="$t('menu.folders')" :description="$t('sync.folders.description')">
     <div class="toolbar">
       <div class="toolbar-group">
         <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">
@@ -292,7 +292,7 @@ onDeactivated(stopStatusTimer);
             :aria-label="$t('sync.tasks.stop')"
             :disabled="busy"
             @click="run(row, 'stop')"
-          ><AppIcon name="stop" /></button>
+          ><ScIcon name="stop" /></button>
           <button
             v-else
             type="button"
@@ -301,7 +301,7 @@ onDeactivated(stopStatusTimer);
             :aria-label="$t('sync.tasks.start')"
             :disabled="busy"
             @click="run(row, 'start')"
-          ><AppIcon name="play" /></button>
+          ><ScIcon name="play" /></button>
         </div>
       </template>
       <template #cell-actions="{ row }">
@@ -332,7 +332,7 @@ onDeactivated(stopStatusTimer);
         <div class="tool-menu">
           <button type="button" class="icon-btn" :title="$t('files.table.export')"
             :aria-label="$t('files.table.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
-            <AppIcon name="download" />
+            <ScIcon name="download" />
           </button>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
             <button type="button" class="menu-item" @click="pickExport('csv')">{{ $t("files.table.exportCsv") }}</button>
@@ -345,7 +345,7 @@ onDeactivated(stopStatusTimer);
           @toggle="toggleColumn" @move="moveColumn" @width="setColumnWidth" @reset="resetColumns" />
       </div>
     </div>
-  </PageShell>
+  </ScPage>
 
   <SyncFolderEditor
     v-if="editorOpen"

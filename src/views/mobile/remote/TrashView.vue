@@ -3,7 +3,8 @@
  -->
 <script setup>
 import { onActivated, onDeactivated, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import { remoteList, trashClear, trashRestore } from "@/api";
 import { useLoadMore } from "@/composables/useLoadMore";
@@ -47,7 +48,7 @@ const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value
 useBackHandler(() => selectedIds.value.length > 0, clearSelection);
 
 function scrollToTop() {
-  root.value?.scrollIntoView({ block: "start" });
+  root.value?.$el?.scrollIntoView({ block: "start" });
 }
 
 function formatTime(item) {
@@ -155,17 +156,19 @@ async function confirmClear() {
 </script>
 
 <template>
-  <div ref="root" class="mobile-page mt">
-    <Teleport v-if="active" to="#mobile-appbar-actions">
+  <ScPage ref="root" body-class="mt" layout="flush">
+    <template #actions>
+      <template v-if="active">
       <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.refresh')"
         :aria-label="$t('common.refresh')" @click="load">
-        <AppIcon name="refresh" />
+        <ScIcon name="refresh" />
       </button>
       <button type="button" class="appbar-btn" :disabled="busy || items.length === 0" :title="$t('files.trash.clear')"
         :aria-label="$t('files.trash.clear')" @click="openClear">
-        <AppIcon name="trash" />
+        <ScIcon name="trash" />
       </button>
-    </Teleport>
+      </template>
+    </template>
 
     <div class="mt-search">
       <input v-model="keyword" class="input" type="search" :placeholder="$t('files.trash.searchPlaceholder')"
@@ -183,10 +186,10 @@ async function confirmClear() {
       <li v-for="row in items" :key="row.id" class="mobile-row">
         <div class="mobile-row-front" :class="{ selected: isSelected(row) }" @click="toggle(row)">
           <span class="mt-check" :class="{ on: isSelected(row) }" aria-hidden="true">
-            <AppIcon v-if="isSelected(row)" name="check" />
+            <ScIcon v-if="isSelected(row)" name="check" />
           </span>
           <span class="mt-icon" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'" aria-hidden="true">
-            <AppIcon :name="fileIconName(row)" />
+            <ScIcon :name="fileIconName(row)" />
           </span>
           <div class="cell-body">
             <span class="cell-title" :title="row.name">{{ row.name }}</span>
@@ -226,11 +229,11 @@ async function confirmClear() {
         </button>
       </template>
     </DialogShell>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>
-.mt {
+:deep(.mt) {
   display: flex;
   flex-direction: column;
   gap: 10px;

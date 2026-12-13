@@ -4,7 +4,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import DialogShell from "@/components/DialogShell.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import { noteDelete, noteGet, noteList, noteSave, noteSync } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -313,7 +313,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PageShell :title="$t('app.notes.title')" :description="$t('app.notes.description')">
+  <ScPage :title="$t('app.notes.title')" :description="$t('app.notes.description')">
     <template #actions>
       <button type="button" class="btn btn-primary" @click="createNote">{{ $t("app.notes.create") }}</button>
       <button type="button" class="btn" :disabled="syncing || loading" @click="syncRemote">
@@ -437,7 +437,7 @@ onBeforeUnmount(() => {
         <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
       </template>
     </DialogShell>
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

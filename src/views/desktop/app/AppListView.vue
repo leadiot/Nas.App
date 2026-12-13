@@ -3,14 +3,14 @@
  * 替代此前在桌面页签里直接打开移动端列表页的做法。
 -->
 <script setup>
-import AppIcon from "@/components/AppIcon.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import { goTo } from "@/navigate";
 import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
 </script>
 
 <template>
-  <PageShell :title="$t('app.list')">
+  <ScPage :title="$t('app.list')">
     <div v-if="ALL_APP_ENTRIES.length" class="app-grid">
       <button
         v-for="entry in ALL_APP_ENTRIES"
@@ -19,13 +19,13 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
         class="app-entry"
         @click="goTo(entry.page)"
       >
-        <span class="app-icon"><AppIcon :name="entry.icon" /></span>
+        <span class="app-icon"><ScIcon :name="entry.icon" /></span>
         <span class="app-name">{{ $t(entry.titleKey) }}</span>
-        <AppIcon class="app-arrow" name="chevron-right" />
+        <ScIcon class="app-arrow" name="chevron-right" />
       </button>
     </div>
     <p v-else class="app-empty">{{ $t("common.empty") }}</p>
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

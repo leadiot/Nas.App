@@ -5,7 +5,7 @@
  -->
 <script setup>
 import { computed, onActivated, onMounted, ref, watch } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import {
   docList,
   localSearch,
@@ -171,12 +171,12 @@ onActivated(async () => {
 <template>
   <div class="mobile-page search-page">
     <form class="search-form" @submit.prevent="performSearch()">
-      <AppIcon name="search" class="search-icon" />
+      <ScIcon name="search" class="search-icon" />
       <input v-model="keyword" type="text" class="search-input" :placeholder="$t('home.searchHint')"
         :aria-label="$t('home.searchHint')" />
       <button v-if="keyword" type="button" class="clear-button" :aria-label="$t('common.clear')"
         @click="keyword = ''; searched = false; results = []">
-        <AppIcon name="close" />
+        <ScIcon name="close" />
       </button>
       <button type="submit" class="btn btn-primary search-button">{{ $t("common.search") }}</button>
     </form>
@@ -215,7 +215,7 @@ onActivated(async () => {
       <div v-else class="mobile-card panel result-list">
         <button v-for="row in results" :key="row.key" type="button" class="result-row" @click="openResult(row)">
           <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }">
-            <AppIcon :name="fileIconName(row)" />
+            <ScIcon :name="fileIconName(row)" />
           </span>
           <span class="cell-body">
             <span class="cell-title">{{ row.name }}</span>
@@ -224,7 +224,7 @@ onActivated(async () => {
             </span>
             <span class="cell-meta">{{ formatShortTime(row.time) }}</span>
           </span>
-          <AppIcon name="chevron-right" class="ap-arrow" />
+          <ScIcon name="chevron-right" class="ap-arrow" />
         </button>
       </div>
     </template>

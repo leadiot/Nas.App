@@ -6,7 +6,7 @@
 -->
 <script setup>
 import { onMounted, ref, watch } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 
 const props = defineProps({
   modelValue: { type: String, default: "" },
@@ -132,16 +132,16 @@ defineExpose({ focus: focusEditor });
       </select>
       <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.rtBold')" @mousedown.prevent="exec('bold')">
-        <AppIcon name="format-bold" />
+        <ScIcon name="format-bold" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.rtItalic')" @mousedown.prevent="exec('italic')">
-        <AppIcon name="format-italic" />
+        <ScIcon name="format-italic" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.rtUnderline')" @mousedown.prevent="exec('underline')">
-        <AppIcon name="format-underline" />
+        <ScIcon name="format-underline" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.rtStrike')" @mousedown.prevent="exec('strikeThrough')">
-        <AppIcon name="format-strike-through" />
+        <ScIcon name="format-strike-through" />
       </button>
       <span class="note-toolbar-sep"></span>
       <label class="md-btn rt-color" :title="$t('app.notes.rtForeColor')" @mousedown="saveRange">
@@ -160,7 +160,7 @@ defineExpose({ focus: focusEditor });
         :title="$t('app.notes.rtAlignLeft')"
         @mousedown.prevent="exec('justifyLeft')"
       >
-        <AppIcon name="format-align-left" />
+        <ScIcon name="format-align-left" />
       </button>
       <button
         type="button"
@@ -168,7 +168,7 @@ defineExpose({ focus: focusEditor });
         :title="$t('app.notes.rtAlignCenter')"
         @mousedown.prevent="exec('justifyCenter')"
       >
-        <AppIcon name="format-align-center" />
+        <ScIcon name="format-align-center" />
       </button>
       <button
         type="button"
@@ -176,7 +176,7 @@ defineExpose({ focus: focusEditor });
         :title="$t('app.notes.rtAlignRight')"
         @mousedown.prevent="exec('justifyRight')"
       >
-        <AppIcon name="format-align-right" />
+        <ScIcon name="format-align-right" />
       </button>
       <span class="note-toolbar-sep"></span>
       <button
@@ -185,7 +185,7 @@ defineExpose({ focus: focusEditor });
         :title="$t('app.notes.rtUl')"
         @mousedown.prevent="exec('insertUnorderedList')"
       >
-        <AppIcon name="format-list-bulleted" />
+        <ScIcon name="format-list-bulleted" />
       </button>
       <button
         type="button"
@@ -193,17 +193,17 @@ defineExpose({ focus: focusEditor });
         :title="$t('app.notes.rtOl')"
         @mousedown.prevent="exec('insertOrderedList')"
       >
-        <AppIcon name="format-list-numbered" />
+        <ScIcon name="format-list-numbered" />
       </button>
       <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.rtUndo')" @mousedown.prevent="exec('undo')">
-        <AppIcon name="undo" />
+        <ScIcon name="undo" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.rtRedo')" @mousedown.prevent="exec('redo')">
-        <AppIcon name="redo" />
+        <ScIcon name="redo" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.rtClear')" @mousedown.prevent="exec('removeFormat')">
-        <AppIcon name="format-clear" />
+        <ScIcon name="format-clear" />
       </button>
     </div>
     <div

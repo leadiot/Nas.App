@@ -6,8 +6,8 @@
  -->
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import {
   docList,
   localSearch,
@@ -234,10 +234,10 @@ onActivated(async () => {
 </script>
 
 <template>
-  <PageShell :title="$t('search.title')">
+  <ScPage :title="$t('search.title')">
     <div class="search-page">
       <form class="search-form" @submit.prevent="performSearch()">
-        <AppIcon name="search" class="search-icon" />
+        <ScIcon name="search" class="search-icon" />
         <input
           v-model="keyword"
           type="text"
@@ -252,7 +252,7 @@ onActivated(async () => {
           :aria-label="$t('common.clear')"
           @click="keyword = ''; searched = false; results = []; activeIndex = -1"
         >
-          <AppIcon name="close" />
+          <ScIcon name="close" />
         </button>
         <button type="submit" class="btn btn-primary search-button">{{ $t("common.search") }}</button>
       </form>
@@ -314,14 +314,14 @@ onActivated(async () => {
             @click="openResult(row)"
             @mouseenter="activeIndex = index"
           >
-            <span class="result-icon"><AppIcon :name="fileIconName(row)" /></span>
+            <span class="result-icon"><ScIcon :name="fileIconName(row)" /></span>
             <span class="result-copy">
               <span class="result-name">{{ row.name }}</span>
               <span class="result-meta">
                 {{ row.meta || $t("files.file") }} · {{ formatShortTime(row.time) }}
               </span>
             </span>
-            <AppIcon name="chevron-right" class="result-arrow" />
+            <ScIcon name="chevron-right" class="result-arrow" />
           </button>
         </div>
       </template>
@@ -329,7 +329,7 @@ onActivated(async () => {
 
     <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
       :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" />
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

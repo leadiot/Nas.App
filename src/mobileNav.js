@@ -49,19 +49,21 @@ const AboutView = page(() => import("@/views/desktop/about/AboutView.vue"));
 const MOBILE_PAGES = {
   [PAGE_KEYS.bind]: { titleKey: "bind.title", component: MobileBindView, closable: false },
   [PAGE_KEYS.home]: { titleKey: "menu.home", component: MobileHomeView, closable: false },
-  [PAGE_KEYS.folders]: { titleKey: "menu.folders", component: FoldersView },
+  // ownAppbar：页面已迁移到 ScPage，appbar / 分段由页面自持，布局让出全局 appbar。
+  // 分区根页（home/remote/mine）与查看器等尚未迁移，继续用布局的全局 appbar。
+  [PAGE_KEYS.folders]: { titleKey: "menu.folders", component: FoldersView, ownAppbar: true },
   // 桌面 menu.sync 是「同步任务」列表，移动端改为浏览目录文件，标题单独使用 syncFiles
-  [PAGE_KEYS.sync]: { titleKey: "menu.syncFiles", component: SyncView },
-  [PAGE_KEYS.logs]: { titleKey: "menu.logs", component: LogsView },
-  [PAGE_KEYS.devices]: { titleKey: "menu.devices", component: DeviceView },
-  [PAGE_KEYS.public]: { titleKey: "menu.public", component: PublicView },
-  [PAGE_KEYS.secret]: { titleKey: "menu.secret", component: SecretView },
-  [PAGE_KEYS.trash]: { titleKey: "menu.trash", component: TrashView },
-  [PAGE_KEYS.notes]: { titleKey: "app.notes.title", component: AppNotesView },
-  [PAGE_KEYS.gtd]: { titleKey: "menu.gtd", component: AppGtdView },
-  [PAGE_KEYS.contacts]: { titleKey: "quick.contacts", component: AppContactsView },
-  [PAGE_KEYS.sms]: { titleKey: "quick.sms", component: AppSmsView },
-  [PAGE_KEYS.totp]: { titleKey: "quick.totp", component: AppTotpView },
+  [PAGE_KEYS.sync]: { titleKey: "menu.syncFiles", component: SyncView, ownAppbar: true },
+  [PAGE_KEYS.logs]: { titleKey: "menu.logs", component: LogsView, ownAppbar: true },
+  [PAGE_KEYS.devices]: { titleKey: "menu.devices", component: DeviceView, ownAppbar: true },
+  [PAGE_KEYS.public]: { titleKey: "menu.public", component: PublicView, ownAppbar: true },
+  [PAGE_KEYS.secret]: { titleKey: "menu.secret", component: SecretView, ownAppbar: true },
+  [PAGE_KEYS.trash]: { titleKey: "menu.trash", component: TrashView, ownAppbar: true },
+  [PAGE_KEYS.notes]: { titleKey: "app.notes.title", component: AppNotesView, ownAppbar: true },
+  [PAGE_KEYS.gtd]: { titleKey: "menu.gtd", component: AppGtdView, ownAppbar: true },
+  [PAGE_KEYS.contacts]: { titleKey: "quick.contacts", component: AppContactsView, ownAppbar: true },
+  [PAGE_KEYS.sms]: { titleKey: "quick.sms", component: AppSmsView, ownAppbar: true },
+  [PAGE_KEYS.totp]: { titleKey: "quick.totp", component: AppTotpView, ownAppbar: true },
   [PAGE_KEYS.search]: { titleKey: "search.title", component: SearchView },
   [PAGE_KEYS.remote]: { titleKey: "mobile.nav.remote", component: RemoteView },
   [PAGE_KEYS.mine]: { titleKey: "mine.title", component: ProfilesView },
@@ -71,13 +73,14 @@ const MOBILE_PAGES = {
   [PAGE_KEYS.textViewer]: { titleKey: "menu.filePreview", component: TextViewer },
   [PAGE_KEYS.audioPlayer]: { titleKey: "audioPlayer.title", component: AudioPlayer },
   [PAGE_KEYS.videoPlayer]: { titleKey: "menu.filePreview", component: VideoPlayer },
-  // 文档库六类：移动端顶栏沿用简短 doc.*，桌面端页面标题用 doc.*Title 传达集合概念
-  [PAGE_KEYS.docText]: { titleKey: "doc.text", component: DocText },
-  [PAGE_KEYS.docImage]: { titleKey: "doc.image", component: DocImage },
-  [PAGE_KEYS.docAudio]: { titleKey: "doc.audio", component: DocAudio },
-  [PAGE_KEYS.docVideo]: { titleKey: "doc.video", component: DocVideo },
-  [PAGE_KEYS.docOffice]: { titleKey: "doc.office", component: DocOffice },
-  [PAGE_KEYS.docArchive]: { titleKey: "doc.archive", component: DocArchive },
+  // 文档库六类：移动端顶栏沿用简短 doc.*，桌面端页面标题用 doc.*Title 传达集合概念。
+  // ownAppbar：已迁移到 ScPage，appbar / 分段由页面自持，布局不再渲染。
+  [PAGE_KEYS.docText]: { titleKey: "doc.text", component: DocText, ownAppbar: true },
+  [PAGE_KEYS.docImage]: { titleKey: "doc.image", component: DocImage, ownAppbar: true },
+  [PAGE_KEYS.docAudio]: { titleKey: "doc.audio", component: DocAudio, ownAppbar: true },
+  [PAGE_KEYS.docVideo]: { titleKey: "doc.video", component: DocVideo, ownAppbar: true },
+  [PAGE_KEYS.docOffice]: { titleKey: "doc.office", component: DocOffice, ownAppbar: true },
+  [PAGE_KEYS.docArchive]: { titleKey: "doc.archive", component: DocArchive, ownAppbar: true },
   // 全部应用入口及原生 app 子包对应的移动端页面
   [PAGE_KEYS.appList]: { titleKey: "app.list", component: AppListView },
   // [PAGE_KEYS.calllog]: { titleKey: "app.calllog", component: AppCallLogView },
@@ -150,7 +153,7 @@ const SECTION_DEFS = [
 
 function resolvePage(key) {
   const item = MOBILE_PAGES[key];
-  return item ? { key, ...item } : null;
+  return item ? { key, ...item, ownAppbar: item.ownAppbar === true } : null;
 }
 
 const sections = SECTION_DEFS.map((section) => ({

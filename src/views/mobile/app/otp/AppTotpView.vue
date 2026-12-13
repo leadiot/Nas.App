@@ -1,7 +1,8 @@
 <!-- 动态口令：对应 Nas.Android AppTotpActivity / Info / Edit / Uri。 -->
 <script setup>
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { getSetting, otpDelete, otpGet, otpImport, otpList, otpSave, otpSync, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -592,10 +593,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mobile-page totp-home">
-    <Teleport v-if="active && view === 'list'" to="#mobile-appbar-actions">
+  <ScPage body-class="totp-home" layout="flush">
+    <template #actions>
+      <template v-if="active && view === 'list'">
       <AppBarMenu :items="menuItems" @action="onMenu" />
-    </Teleport>
+      </template>
+    </template>
 
     <!-- 列表：对应 activity_app_totp + item_app_totp -->
     <template v-if="view === 'list'">
@@ -608,7 +611,7 @@ onBeforeUnmount(() => {
               <span class="cell-title">{{ row.issuer || $t("app.totp.untitled") }}</span>
               <span class="cell-sub">{{ row.account }}</span>
             </span>
-            <AppIcon class="ap-arrow" name="chevron-right" />
+            <ScIcon class="ap-arrow" name="chevron-right" />
           </button>
         </div>
       </div>
@@ -616,7 +619,7 @@ onBeforeUnmount(() => {
         {{ $t("app.totp.empty") }}
       </button>
       <button type="button" class="ap-fab" :aria-label="$t('app.totp.addTitle')" @click="openChoice">
-        <AppIcon name="plus" />
+        <ScIcon name="plus" />
       </button>
     </template>
 
@@ -624,11 +627,11 @@ onBeforeUnmount(() => {
     <div v-else-if="view === 'info'" class="ap-subview">
       <div class="ap-subbar">
         <button type="button" :aria-label="$t('common.close')" @click="backToList">
-          <AppIcon name="arrow-back" />
+          <ScIcon name="arrow-back" />
         </button>
         <span class="ap-subtitle">{{ barTitle }}</span>
         <button type="button" :aria-label="$t('common.edit')" @click="openEditor(current)">
-          <AppIcon name="edit" />
+          <ScIcon name="edit" />
         </button>
       </div>
       <div class="ap-subbody totp-info-body">
@@ -656,7 +659,7 @@ onBeforeUnmount(() => {
     <div v-else-if="view === 'edit'" class="ap-subview">
       <div class="ap-subbar">
         <button type="button" :aria-label="$t('common.close')" @click="closeEditor">
-          <AppIcon name="arrow-back" />
+          <ScIcon name="arrow-back" />
         </button>
         <span class="ap-subtitle">
           {{ form.id ? $t("app.totp.editTitle") : $t("app.totp.addTitle") }}
@@ -711,7 +714,7 @@ onBeforeUnmount(() => {
     <div v-else class="ap-subview">
       <div class="ap-subbar">
         <button type="button" :aria-label="$t('common.close')" @click="backToList">
-          <AppIcon name="arrow-back" />
+          <ScIcon name="arrow-back" />
         </button>
         <span class="ap-subtitle">{{ $t("app.totp.addTitle") }}</span>
         <span class="totp-bar-gap"></span>
@@ -742,7 +745,7 @@ onBeforeUnmount(() => {
         <p v-else-if="scanPreparing" class="totp-scan-status">{{ $t("app.totp.scanPreparing") }}</p>
         <p v-else-if="scanBusy" class="totp-scan-status">{{ $t("app.totp.scanBusy") }}</p>
         <button type="button" class="totp-scan-close" :aria-label="$t('common.close')" @click="closeScan">
-          <AppIcon name="close" />
+          <ScIcon name="close" />
         </button>
       </div>
     </div>
@@ -769,11 +772,11 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>
-.totp-home {
+:deep(.totp-home) {
   position: relative;
   padding: 12px;
 }

@@ -1,7 +1,8 @@
 <!-- 联系人：对应 Nas.Android AppContactsActivity / Info / Edit。 -->
 <script setup>
 import { computed, onDeactivated, onMounted, onActivated, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { browserOpen } from "@/api";
 import {
@@ -243,10 +244,12 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="mobile-page" :class="{ 'contacts-home': !editor && !detail }">
-    <Teleport v-if="active && !editor && !detail" to="#mobile-appbar-actions">
+  <ScPage body-class="{ 'contacts-home': !editor && !detail }" layout="flush">
+    <template #actions>
+      <template v-if="active && !editor && !detail">
       <AppBarMenu :items="menuItems" @action="onMenu" />
-    </Teleport>
+      </template>
+    </template>
 
     <template v-if="!editor && !detail">
       <div class="ap-list">
@@ -255,7 +258,7 @@ onDeactivated(() => {
             <input v-if="selectMode" type="checkbox" class="ap-check contacts-check"
               :checked="selected.includes(row.id)" @click.stop="toggleSelect(row)" />
             <span class="cell-icon">
-              <AppIcon name="app-contacts" />
+              <ScIcon name="app-contacts" />
             </span>
             <span class="cell-body">
               <span class="cell-title">{{ row.name }}</span>
@@ -271,7 +274,7 @@ onDeactivated(() => {
         {{ $t("app.contacts.empty") }}
       </p>
       <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.contacts.add')" @click="openCreate">
-        <AppIcon name="plus" />
+        <ScIcon name="plus" />
       </button>
       <input ref="fileInput" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden @change="importFile" />
     </template>
@@ -279,7 +282,7 @@ onDeactivated(() => {
     <div v-else-if="detail && !editor" class="ap-subview">
       <div class="ap-subbar">
         <button type="button" :aria-label="$t('common.back')" @click="detail = null">
-          <AppIcon name="arrow-back" />
+          <ScIcon name="arrow-back" />
         </button>
         <span class="ap-subtitle">{{ $t("app.contacts.detail") }}</span>
       </div>
@@ -300,12 +303,12 @@ onDeactivated(() => {
                 <div v-if="index" class="contacts-card-divider"></div>
                 <component :is="group.prefix ? 'a' : 'div'" class="contacts-detail-row"
                   :class="{ linked: group.prefix }" :href="fieldHref(group, item.value)">
-                  <AppIcon :name="group.icon" />
+                  <ScIcon :name="group.icon" />
                   <span class="contacts-detail-copy">
                     <span class="contacts-detail-type">{{ typeLabel(group, item.type) }}</span>
                     <span class="contacts-detail-value">{{ item.value }}</span>
                   </span>
-                  <AppIcon v-if="group.prefix" class="contacts-detail-arrow" name="chevron-right" />
+                  <ScIcon v-if="group.prefix" class="contacts-detail-arrow" name="chevron-right" />
                 </component>
               </template>
             </div>
@@ -320,12 +323,12 @@ onDeactivated(() => {
               <component :is="item.website ? 'a' : 'div'" class="contacts-detail-row" :class="{ linked: item.website }"
                 :href="item.website ? websiteHref(item.value) : null"
                 @click.prevent="item.website && openWebsite(item.value)">
-                <AppIcon :name="item.icon" />
+                <ScIcon :name="item.icon" />
                 <span class="contacts-detail-copy">
                   <span class="contacts-detail-type">{{ item.label }}</span>
                   <span class="contacts-detail-value" :class="{ multiline: item.multiline }">{{ item.value }}</span>
                 </span>
-                <AppIcon v-if="item.website" class="contacts-detail-arrow" name="chevron-right" />
+                <ScIcon v-if="item.website" class="contacts-detail-arrow" name="chevron-right" />
               </component>
             </template>
           </div>
@@ -340,19 +343,19 @@ onDeactivated(() => {
     <div v-else class="ap-subview">
       <div class="ap-subbar">
         <button type="button" :aria-label="$t('common.back')" @click="requestCloseEditor">
-          <AppIcon name="arrow-back" />
+          <ScIcon name="arrow-back" />
         </button>
         <span class="ap-subtitle">{{ form.id ? $t("app.contacts.edit") : $t("app.contacts.add") }}</span>
         <button type="button" :aria-label="$t('common.save')" @click="save">
-          <AppIcon name="check" />
+          <ScIcon name="check" />
         </button>
       </div>
       <div class="ap-subbody contacts-edit-body">
         <div class="contacts-edit-avatar">
-          <AppIcon name="app-contacts" />
+          <ScIcon name="app-contacts" />
         </div>
         <div class="mobile-card contacts-name-card">
-          <AppIcon name="app-contacts" />
+          <ScIcon name="app-contacts" />
           <input v-model="form.name" :placeholder="$t('app.contacts.name')" maxlength="256" />
         </div>
 
@@ -362,14 +365,14 @@ onDeactivated(() => {
             <template v-for="(item, index) in form[group.key]" :key="index">
               <div v-if="index" class="contacts-card-divider"></div>
               <div class="contacts-field-row">
-                <AppIcon :name="group.icon" />
+                <ScIcon :name="group.icon" />
                 <select v-model="item.type" class="contacts-type-select" :aria-label="$t(group.label)">
                   <option v-for="[value, label] in group.types" :key="value" :value="value">{{ $t(label) }}</option>
                 </select>
                 <input v-model="item.value" :placeholder="$t(group.label)" />
                 <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.delete')"
                   @click="removeField(group, index)">
-                  <AppIcon name="trash" />
+                  <ScIcon name="trash" />
                 </button>
               </div>
             </template>
@@ -383,15 +386,15 @@ onDeactivated(() => {
           <div class="contacts-section-title">{{ $t("app.contacts.organization") }}</div>
           <div class="mobile-card contacts-edit-card">
             <div class="contacts-static-input">
-              <AppIcon name="office" /><input v-model="form.company" :placeholder="$t('app.contacts.company')" />
+              <ScIcon name="office" /><input v-model="form.company" :placeholder="$t('app.contacts.company')" />
             </div>
             <div class="contacts-card-divider"></div>
             <div class="contacts-static-input">
-              <AppIcon name="doc-text" /><input v-model="form.title" :placeholder="$t('app.contacts.jobTitle')" />
+              <ScIcon name="doc-text" /><input v-model="form.title" :placeholder="$t('app.contacts.jobTitle')" />
             </div>
             <div class="contacts-card-divider"></div>
             <div class="contacts-static-input">
-              <AppIcon name="users" /><input v-model="form.department" :placeholder="$t('app.contacts.department')" />
+              <ScIcon name="users" /><input v-model="form.department" :placeholder="$t('app.contacts.department')" />
             </div>
           </div>
 
@@ -401,14 +404,14 @@ onDeactivated(() => {
               <template v-for="(item, index) in form[group.key]" :key="index">
                 <div v-if="index" class="contacts-card-divider"></div>
                 <div class="contacts-field-row">
-                  <AppIcon :name="group.icon" />
+                  <ScIcon :name="group.icon" />
                   <select v-model="item.type" class="contacts-type-select" :aria-label="$t(group.label)">
                     <option v-for="[value, label] in group.types" :key="value" :value="value">{{ $t(label) }}</option>
                   </select>
                   <input v-model="item.value" :placeholder="$t(group.label)" />
                   <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.delete')"
                     @click="removeField(group, index)">
-                    <AppIcon name="trash" />
+                    <ScIcon name="trash" />
                   </button>
                 </div>
               </template>
@@ -421,17 +424,17 @@ onDeactivated(() => {
           <div class="contacts-section-title">{{ $t("app.contacts.personal") }}</div>
           <div class="mobile-card contacts-edit-card">
             <div class="contacts-static-input">
-              <AppIcon name="app-contacts" /><input v-model="form.nickname"
+              <ScIcon name="app-contacts" /><input v-model="form.nickname"
                 :placeholder="$t('app.contacts.nickname')" />
             </div>
             <div class="contacts-card-divider"></div>
             <div class="contacts-static-input">
-              <AppIcon name="globe" /><input v-model="form.website" :placeholder="$t('app.contacts.website')"
+              <ScIcon name="globe" /><input v-model="form.website" :placeholder="$t('app.contacts.website')"
                 inputmode="url" />
             </div>
             <div class="contacts-card-divider"></div>
             <div class="contacts-static-input contacts-note-input">
-              <AppIcon name="doc-text" /><textarea v-model="form.note" :placeholder="$t('app.contacts.note')"
+              <ScIcon name="doc-text" /><textarea v-model="form.note" :placeholder="$t('app.contacts.note')"
                 rows="4"></textarea>
             </div>
           </div>
@@ -439,7 +442,7 @@ onDeactivated(() => {
 
         <button type="button" class="contacts-more-toggle" @click="moreExpanded = !moreExpanded">
           {{ $t(moreExpanded ? "app.contacts.hideMore" : "app.contacts.showMore") }}
-          <AppIcon name="chevron-right" :class="{ expanded: moreExpanded }" />
+          <ScIcon name="chevron-right" :class="{ expanded: moreExpanded }" />
         </button>
       </div>
     </div>
@@ -477,11 +480,11 @@ onDeactivated(() => {
         </div>
       </div>
     </div>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>
-.contacts-home {
+:deep(.contacts-home) {
   position: relative;
   padding-bottom: 0;
 }

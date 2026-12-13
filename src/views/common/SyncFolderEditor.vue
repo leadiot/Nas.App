@@ -3,7 +3,7 @@
  -->
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import {
   mediaAccessStatus,
   mediaRequestAccess,
@@ -652,7 +652,7 @@ function chooseRemotePath() {
           :aria-label="$t('common.back')"
           @click="close"
         >
-          <AppIcon name="arrow-back" />
+          <ScIcon name="arrow-back" />
         </button>
         <h3 class="dialog-title">
           {{ form.id ? $t("sync.folders.editTitle") : $t("sync.folders.createTitle") }}
@@ -665,7 +665,7 @@ function chooseRemotePath() {
           :aria-label="$t('common.delete')"
           @click="askDelete"
         >
-          <AppIcon name="trash" />
+          <ScIcon name="trash" />
         </button>
       </div>
 

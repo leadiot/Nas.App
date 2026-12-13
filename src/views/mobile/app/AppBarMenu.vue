@@ -1,7 +1,7 @@
 <!-- 应用包顶栏溢出菜单：对应原生 menu_app_* 的 showAsAction="never" 项。 -->
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { useBackHandler } from "@/composables/useBackHandler";
 
 defineProps({
@@ -27,7 +27,7 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
 <template>
   <span class="ap-menu" @click.stop>
     <button type="button" class="appbar-btn" aria-label="more" @click="open = !open">
-      <AppIcon name="more" />
+      <ScIcon name="more" />
     </button>
     <div v-if="open" class="ap-menu-pop">
       <button

@@ -4,7 +4,7 @@ import { computed, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
 import DataTable from "@/components/DataTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import { formatShortTime } from "@/utils/format";
 import { SMS_TYPES, smsPayload, smsTypeLabel, useSms } from "@/composables/useSms";
 
@@ -55,7 +55,7 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
 </script>
 
 <template>
-  <PageShell fill :title="$t('quick.sms')" :description="$t('app.sms.description')">
+  <ScPage fill :title="$t('quick.sms')" :description="$t('app.sms.description')">
     <template #actions>
       <button type="button" class="btn" :disabled="busy" @click="sync">{{ $t("app.sync") }}</button>
     </template>
@@ -111,7 +111,7 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
         <button type="button" class="btn btn-danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</button>
       </template>
     </DialogShell>
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

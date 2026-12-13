@@ -4,8 +4,8 @@
 */
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import { browserOpen, getAppInfo } from "@/api";
 import { noteDebugTap } from "@/debug";
 import { RELEASE_DATE } from "@/release";
@@ -88,7 +88,7 @@ async function onVersionTap() {
 </script>
 
 <template>
-  <PageShell :title="$t('about.title')" :description="$t('about.description')">
+  <ScPage :title="$t('about.title')" :description="$t('about.description')">
     <div class="about">
       <!-- 应用信息 -->
       <section class="about-card">
@@ -142,17 +142,17 @@ async function onVersionTap() {
             :disabled="!item.url"
             @click="item.url && open(item.url)"
           >
-            <span class="link-card-icon"><AppIcon :name="item.icon" /></span>
+            <span class="link-card-icon"><ScIcon :name="item.icon" /></span>
             <span class="link-card-body">
               <span class="link-card-title">{{ $t(item.titleKey) }}</span>
               <span class="link-card-sub">{{ item.subtitle || $t(item.subtitleKey) }}</span>
             </span>
-            <AppIcon v-if="item.url" class="link-card-arrow" name="external" />
+            <ScIcon v-if="item.url" class="link-card-arrow" name="external" />
           </button>
         </div>
       </section>
     </div>
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

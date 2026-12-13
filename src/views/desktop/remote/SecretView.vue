@@ -5,9 +5,9 @@
 import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import SecretLockCard from "@/views/desktop/remote/SecretLockCard.vue";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
@@ -157,7 +157,7 @@ function lock() {
 </script>
 
 <template>
-  <PageShell fill :title="$t('files.private.title')" :description="$t('files.private.description')">
+  <ScPage fill :title="$t('files.private.title')" :description="$t('files.private.description')">
     <template #actions>
       <button v-if="!locked" type="button" class="btn" @click="lock">
         {{ $t("files.private.lock") }}
@@ -216,7 +216,7 @@ function lock() {
         @row-click="toggle" @row-dblclick="onRowDblclick">
         <template #cell-name="{ row }">
           <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
-            <AppIcon :name="fileIconName(row)" />
+            <ScIcon :name="fileIconName(row)" />
           </span>
           <span class="file-name">{{ row.name }}</span>
         </template>
@@ -293,5 +293,5 @@ function lock() {
       <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
         :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" />
     </template>
-  </PageShell>
+  </ScPage>
 </template>

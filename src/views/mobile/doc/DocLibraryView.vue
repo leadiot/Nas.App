@@ -5,7 +5,8 @@
 -->
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import { useLoadMore } from "@/composables/useLoadMore";
 import { FILE_TYPE } from "@/enums";
 import { formatShortTime } from "@/utils/format";
@@ -42,7 +43,8 @@ const rowIcon = computed(() => (row) =>
 );
 
 function scrollToTop() {
-  root.value?.scrollIntoView({ block: "start" });
+  // 根元素由 ScPage 承载，组件 ref 取 $el 得到真实 section 节点
+  root.value?.$el?.scrollIntoView({ block: "start" });
 }
 
 function onCrumb(index) {
@@ -84,15 +86,15 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div ref="root" class="mobile-page">
-    <Teleport v-if="active" to="#mobile-appbar-actions">
+  <ScPage ref="root" layout="flush">
+    <template #actions>
       <button type="button" class="appbar-btn" :aria-label="$t('common.search')" @click="openSearch">
-        <AppIcon name="search" />
+        <ScIcon name="search" />
       </button>
       <button type="button" class="appbar-btn" :aria-label="$t('common.refresh')" @click="load">
-        <AppIcon name="refresh" />
+        <ScIcon name="refresh" />
       </button>
-    </Teleport>
+    </template>
 
     <nav v-if="crumbs.length > 1" class="dl-crumbs" :aria-label="$t('common.path')">
       <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
@@ -116,13 +118,13 @@ onDeactivated(() => {
       <li v-for="row in items" :key="row.id" class="dl-row">
         <button type="button" class="dl-item" @click="onRowClick(row)">
           <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }">
-            <AppIcon :name="rowIcon(row)" />
+            <ScIcon :name="rowIcon(row)" />
           </span>
           <span class="cell-body">
             <span class="cell-title">{{ row.name }}</span>
             <span class="cell-sub">{{ formatShortTime(row.createTime || row.updateTime) }}</span>
           </span>
-          <AppIcon class="ap-arrow" name="chevron-right" />
+          <ScIcon class="ap-arrow" name="chevron-right" />
         </button>
       </li>
     </ul>
@@ -131,7 +133,7 @@ onDeactivated(() => {
       <span v-if="loading && items.length > 0">{{ $t("common.loading") }}</span>
       <span v-else-if="!canLoadMore && items.length > 0">{{ $t("common.noMore") }}</span>
     </div>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>

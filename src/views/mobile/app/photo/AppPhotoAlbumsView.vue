@@ -1,7 +1,8 @@
 <!-- 相册分组：对应 Nas.Android AppPhotoAlbumsActivity（月份/标签/分类/人像）。 -->
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { appRequest } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -159,12 +160,14 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="mobile-page">
-    <Teleport v-if="active && canManage" to="#mobile-appbar-actions">
+  <ScPage layout="flush">
+    <template #actions>
+      <template v-if="active && canManage">
       <button type="button" class="appbar-btn" :aria-label="$t('app.add')" @click="openCreate">
-        <AppIcon name="plus" />
+        <ScIcon name="plus" />
       </button>
-    </Teleport>
+      </template>
+    </template>
 
     <div class="ap-tabs">
       <button
@@ -184,21 +187,21 @@ onDeactivated(() => {
       <li v-for="row in rows" :key="row.id" class="ap-row">
         <SwipeRow v-if="canManage" :actions="SWIPE_ACTIONS" @action="onSwipe(row, $event)" @click="openImages(row)">
           <button type="button" class="ap-row-btn">
-            <span class="ap-icon"><AppIcon :name="current().icon" /></span>
+            <span class="ap-icon"><ScIcon :name="current().icon" /></span>
             <span class="ap-body">
               <span class="ap-name">{{ displayName(row) }}</span>
               <span class="ap-desc">{{ row.qty ?? row.total ?? 0 }} {{ $t("app.photo.images") }}</span>
             </span>
-            <AppIcon class="ap-arrow" name="chevron-right" />
+            <ScIcon class="ap-arrow" name="chevron-right" />
           </button>
         </SwipeRow>
         <button v-else type="button" class="ap-row-btn" @click="openImages(row)">
-          <span class="ap-icon"><AppIcon :name="current().icon" /></span>
+          <span class="ap-icon"><ScIcon :name="current().icon" /></span>
           <span class="ap-body">
             <span class="ap-name">{{ displayName(row) }}</span>
             <span class="ap-desc">{{ row.qty ?? row.total ?? 0 }} {{ $t("app.photo.images") }}</span>
           </span>
-          <AppIcon class="ap-arrow" name="chevron-right" />
+          <ScIcon class="ap-arrow" name="chevron-right" />
         </button>
       </li>
     </ul>
@@ -228,5 +231,5 @@ onDeactivated(() => {
         </div>
       </div>
     </div>
-  </div>
+  </ScPage>
 </template>

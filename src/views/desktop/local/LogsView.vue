@@ -4,11 +4,11 @@
  */
 <script setup>
 import { onActivated, onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import {
   syncFolderList,
   syncLogClear,
@@ -411,7 +411,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PageShell
+  <ScPage
     fill
     :title="$t('menu.logs')"
     :description="$t('sync.logs.description')"
@@ -483,12 +483,12 @@ onBeforeUnmount(() => {
     >
       <template #cell-type="{ row }">
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
-          <AppIcon :name="fileIconName(row)" />
+          <ScIcon :name="fileIconName(row)" />
         </span>
       </template>
       <template #cell-dir="{ row }">
         <span class="file-mark" :class="dirClass(row)">
-          <AppIcon :name="dirIconName(row)" />
+          <ScIcon :name="dirIconName(row)" />
         </span>
       </template>
       <template #cell-opt="{ row }">{{ optText(row.opt) }}</template>
@@ -528,7 +528,7 @@ onBeforeUnmount(() => {
         <div class="tool-menu">
           <button type="button" class="icon-btn" :title="$t('files.table.export')"
             :aria-label="$t('files.table.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
-            <AppIcon name="download" />
+            <ScIcon name="download" />
           </button>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
             <button type="button" class="menu-item" @click="pickExport('csv')">
@@ -606,7 +606,7 @@ onBeforeUnmount(() => {
         <header class="drawer-head">
           <h3 class="drawer-title">{{ $t("sync.logs.advancedTitle") }}</h3>
           <button type="button" class="icon-btn" :aria-label="$t('common.close')" @click="advancedOpen = false">
-            <AppIcon name="close" />
+            <ScIcon name="close" />
           </button>
         </header>
 
@@ -668,7 +668,7 @@ onBeforeUnmount(() => {
         </footer>
       </aside>
     </div>
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

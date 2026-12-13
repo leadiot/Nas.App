@@ -1,7 +1,8 @@
 <!-- 播放列表歌曲：对应 Nas.Android AppMusicDetailActivity / AppMusicPickerActivity。 -->
 <script setup>
 import { onActivated, onDeactivated, onMounted, ref, watch } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { appRequest, docList, remoteDownloadUrl } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -158,12 +159,14 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="mobile-page">
-    <Teleport v-if="active" to="#mobile-appbar-actions">
+  <ScPage layout="flush">
+    <template #actions>
+      <template v-if="active">
       <button type="button" class="appbar-btn" :aria-label="$t('app.music.addSong')" @click="openPicker">
-        <AppIcon name="plus" />
+        <ScIcon name="plus" />
       </button>
-    </Teleport>
+      </template>
+    </template>
 
     <p v-if="loading && !rows.length" class="ap-empty">{{ $t("common.loading") }}</p>
     <p v-else-if="!rows.length" class="ap-empty">{{ $t("app.music.songEmpty") }}</p>
@@ -171,11 +174,11 @@ onDeactivated(() => {
       <li v-for="(row, index) in rows" :key="row.id" class="ap-row">
         <SwipeRow :actions="SWIPE_ACTIONS" @action="requestDelete(row)" @click="play(index)">
           <div class="ap-row-btn">
-            <span class="ap-icon"><AppIcon name="play" /></span>
+            <span class="ap-icon"><ScIcon name="play" /></span>
             <span class="ap-body">
               <span class="ap-name">{{ row.namec || "—" }}</span>
             </span>
-            <AppIcon class="ap-arrow" name="chevron-right" />
+            <ScIcon class="ap-arrow" name="chevron-right" />
           </div>
         </SwipeRow>
       </li>
@@ -192,7 +195,7 @@ onDeactivated(() => {
         <ul v-else class="ap-list">
           <li v-for="row in candidates" :key="row.id" class="ap-row">
             <button type="button" class="ap-row-btn" @click="addSong(row)">
-              <span class="ap-icon"><AppIcon name="music" /></span>
+              <span class="ap-icon"><ScIcon name="music" /></span>
               <span class="ap-body"><span class="ap-name">{{ row.name }}</span><span class="ap-desc">{{ row.path || "—" }}</span></span>
             </button>
           </li>
@@ -213,5 +216,5 @@ onDeactivated(() => {
         </div>
       </div>
     </div>
-  </div>
+  </ScPage>
 </template>

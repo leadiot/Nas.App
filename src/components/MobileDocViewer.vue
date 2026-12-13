@@ -3,7 +3,7 @@
  -->
 <script setup>
 import { ref, watch } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 
 const props = defineProps({
   title: { type: String, default: "" },
@@ -31,7 +31,7 @@ watch(
         :aria-label="$t('common.back')"
         @click="$emit('close')"
       >
-        <AppIcon name="arrow-back" />
+        <ScIcon name="arrow-back" />
       </button>
       <h1 class="doc-title">{{ title }}</h1>
     </header>

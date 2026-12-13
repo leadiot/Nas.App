@@ -9,7 +9,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { previewFile } from "@/views/common/filePreview";
@@ -312,7 +312,7 @@ defineExpose({ step, resetTransform });
       <span class="ip-counter">（{{ index + 1 }} / {{ list.length }}）</span>
       <span class="ip-name" :title="current?.name">{{ current?.name }}</span>
       <button type="button" class="ip-close" :aria-label="$t('common.close')" @click="handleClose">
-        <AppIcon name="close" />
+        <ScIcon name="close" />
       </button>
     </div>
 
@@ -324,7 +324,7 @@ defineExpose({ step, resetTransform });
         :title="$t('viewer.prev')"
         @click="step(-1)"
       >
-        <AppIcon name="chevron-right" style="transform: scaleX(-1)" />
+        <ScIcon name="chevron-right" style="transform: scaleX(-1)" />
       </button>
 
       <div
@@ -355,7 +355,7 @@ defineExpose({ step, resetTransform });
         :title="$t('viewer.next')"
         @click="step(1)"
       >
-        <AppIcon name="chevron-right" />
+        <ScIcon name="chevron-right" />
       </button>
     </div>
 
@@ -369,7 +369,7 @@ defineExpose({ step, resetTransform });
             :title="$t('viewer.zoomOut')"
             @click="zoom(1 / 1.2)"
           >
-            <AppIcon name="zoom-out" />
+            <ScIcon name="zoom-out" />
           </button>
           <button
             type="button"
@@ -386,7 +386,7 @@ defineExpose({ step, resetTransform });
             :title="$t('viewer.zoomIn')"
             @click="zoom(1.2)"
           >
-            <AppIcon name="zoom-in" />
+            <ScIcon name="zoom-in" />
           </button>
           <button
             type="button"
@@ -394,7 +394,7 @@ defineExpose({ step, resetTransform });
             :title="fullscreen ? $t('viewer.exitFullscreen') : $t('viewer.fullscreen')"
             @click="toggleFullscreen"
           >
-            <AppIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
+            <ScIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
           </button>
           <span class="ip-sep"></span>
           <button
@@ -403,7 +403,7 @@ defineExpose({ step, resetTransform });
             :title="$t('viewer.rotateLeft')"
             @click="rotateLeft"
           >
-            <AppIcon name="rotate" style="transform: scaleX(-1)" />
+            <ScIcon name="rotate" style="transform: scaleX(-1)" />
           </button>
           <button
             type="button"
@@ -411,7 +411,7 @@ defineExpose({ step, resetTransform });
             :title="$t('viewer.rotateRight')"
             @click="rotateRight"
           >
-            <AppIcon name="rotate" />
+            <ScIcon name="rotate" />
           </button>
           <span class="ip-sep"></span>
           <button
@@ -420,7 +420,7 @@ defineExpose({ step, resetTransform });
             :title="$t('viewer.setWallpaper')"
             @click="setWallpaper"
           >
-            <AppIcon name="wallpaper" />
+            <ScIcon name="wallpaper" />
           </button>
         </div>
       </div>

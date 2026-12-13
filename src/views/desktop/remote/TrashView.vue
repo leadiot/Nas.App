@@ -3,12 +3,12 @@
  */
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import { remoteList, remoteMediaUrl, remoteOpen, remoteText, trashClear, trashRestore } from "@/api";
 import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useFilePreview } from "@/composables/useFilePreview";
@@ -277,7 +277,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <PageShell fill :title="$t('files.trash.title')" :description="$t('files.trash.description')">
+  <ScPage fill :title="$t('files.trash.title')" :description="$t('files.trash.description')">
     <div class="toolbar">
       <div class="toolbar-group">
         <button type="button" class="btn" :disabled="loading" @click="load">
@@ -309,7 +309,7 @@ onBeforeUnmount(() => {
         " @row-dblclick="onRowDblclick">
       <template #cell-name="{ row }">
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
-          <AppIcon :name="fileIconName(row)" />
+          <ScIcon :name="fileIconName(row)" />
         </span>
         <span class="file-name">{{ row.name }}</span>
       </template>
@@ -356,7 +356,7 @@ onBeforeUnmount(() => {
           <button type="button" class="icon-btn" :title="$t('files.trash.export')"
             :aria-label="$t('files.trash.export')" :disabled="items.length === 0 || exporting"
             @click="toggleExportMenu">
-            <AppIcon name="download" />
+            <ScIcon name="download" />
           </button>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
             <button type="button" class="menu-item" @click="pickExport('csv')">
@@ -423,7 +423,7 @@ onBeforeUnmount(() => {
 
     <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
       :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" />
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

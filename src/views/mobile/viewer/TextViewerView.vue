@@ -5,7 +5,7 @@
 -->
 <script setup>
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { remoteText, textRead, textWrite } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -197,22 +197,22 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
   <div class="tv-page">
     <header class="tv-bar">
       <button type="button" class="tv-back" :aria-label="$t('common.back')" @click="onBack">
-        <AppIcon name="arrow-back" />
+        <ScIcon name="arrow-back" />
       </button>
       <span class="tv-title" :title="title">{{ title }}</span>
       <div class="tv-actions">
         <template v-if="editing">
           <button type="button" class="tv-action" :disabled="busy" @click="saveEdit">
-            <AppIcon name="check" />
+            <ScIcon name="check" />
             <span>{{ $t("common.save") }}</span>
           </button>
           <button type="button" class="tv-action" @click="cancelEdit">
-            <AppIcon name="close" />
+            <ScIcon name="close" />
             <span>{{ $t("common.cancel") }}</span>
           </button>
         </template>
         <button v-else-if="isLocal" type="button" class="tv-action" @click="startEdit">
-          <AppIcon name="edit" />
+          <ScIcon name="edit" />
           <span>{{ $t("common.edit") }}</span>
         </button>
       </div>

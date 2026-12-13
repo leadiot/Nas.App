@@ -3,7 +3,7 @@
  * 点击后以二级页打开，后续可继续在此追加更多入口。
  -->
 <script setup>
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { openMobilePage } from "@/mobileNav";
 import { PAGE_KEYS } from "@/pageKeys";
 
@@ -24,10 +24,10 @@ function open(key) {
     <li v-for="entry in entries" :key="entry.key">
       <button type="button" class="remote-entry" :class="entry.key" @click="open(entry.key)">
         <span class="remote-entry-icon" aria-hidden="true">
-          <AppIcon :name="entry.icon" />
+          <ScIcon :name="entry.icon" />
         </span>
         <span class="remote-entry-title">{{ $t(entry.titleKey) }}</span>
-        <AppIcon class="remote-entry-chevron" name="chevron-right" />
+        <ScIcon class="remote-entry-chevron" name="chevron-right" />
       </button>
     </li>
   </ul>

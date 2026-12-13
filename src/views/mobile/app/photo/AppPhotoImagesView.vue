@@ -1,7 +1,8 @@
 <!-- 相册图片网格：对应 Nas.Android AppPhotoAlbumImagesActivity。 -->
 <script setup>
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import { appRequest, docList, remoteMediaUrl } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { FILE_KIND } from "@/enums";
@@ -183,12 +184,14 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
 </script>
 
 <template>
-  <div class="mobile-page">
-    <Teleport v-if="active && canManage()" to="#mobile-appbar-actions">
+  <ScPage layout="flush">
+    <template #actions>
+      <template v-if="active && canManage()">
       <button type="button" class="appbar-btn" :aria-label="$t('app.photo.addImage')" @click="openPicker">
-        <AppIcon name="plus" />
+        <ScIcon name="plus" />
       </button>
-    </Teleport>
+      </template>
+    </template>
 
     <p v-if="loading && !rows.length" class="ap-empty">{{ $t("common.loading") }}</p>
     <p v-else-if="!rows.length" class="ap-empty">{{ $t("app.photo.imageEmpty") }}</p>
@@ -205,7 +208,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
         @contextmenu.prevent="canManage() && (dialog = row)"
       >
         <img v-if="urls[row.resId ?? row.id]" :src="urls[row.resId ?? row.id]" :alt="nameOf(row)" loading="lazy" />
-        <AppIcon v-else name="image" />
+        <ScIcon v-else name="image" />
       </button>
     </div>
     <p v-if="canManage()" class="ap-hint">{{ $t("app.photo.imageDeleteHint") }}</p>
@@ -221,7 +224,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
         <ul v-else class="ap-list">
           <li v-for="row in candidates" :key="row.id" class="ap-row">
             <button type="button" class="ap-row-btn" @click="addImage(row)">
-              <span class="ap-icon"><AppIcon name="image" /></span>
+              <span class="ap-icon"><ScIcon name="image" /></span>
               <span class="ap-body"><span class="ap-name">{{ row.name }}</span><span class="ap-desc">{{ row.path || "—" }}</span></span>
             </button>
           </li>
@@ -242,7 +245,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
         </div>
       </div>
     </div>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>

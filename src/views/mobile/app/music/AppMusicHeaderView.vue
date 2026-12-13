@@ -1,7 +1,8 @@
 <!-- 音乐播放列表：对应 Nas.Android AppMusicHeaderActivity。 -->
 <script setup>
 import { onActivated, onDeactivated, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { appRequest } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -140,12 +141,14 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="mobile-page">
-    <Teleport v-if="active" to="#mobile-appbar-actions">
+  <ScPage layout="flush">
+    <template #actions>
+      <template v-if="active">
       <button type="button" class="appbar-btn" :aria-label="$t('app.add')" @click="openCreate">
-        <AppIcon name="plus" />
+        <ScIcon name="plus" />
       </button>
-    </Teleport>
+      </template>
+    </template>
 
     <p v-if="loading && !rows.length" class="ap-empty">{{ $t("common.loading") }}</p>
     <p v-else-if="!rows.length" class="ap-empty">{{ $t("app.music.empty") }}</p>
@@ -153,12 +156,12 @@ onDeactivated(() => {
       <li v-for="row in rows" :key="row.id" class="ap-row">
         <SwipeRow :actions="SWIPE_ACTIONS" @action="onSwipe(row, $event)" @click="openDetail(row)">
           <button type="button" class="ap-row-btn">
-            <span class="ap-icon"><AppIcon name="music" /></span>
+            <span class="ap-icon"><ScIcon name="music" /></span>
             <span class="ap-body">
               <span class="ap-name">{{ row.namec || "—" }}</span>
               <span class="ap-desc">{{ row.qty ?? 0 }} {{ $t("app.music.songs") }}</span>
             </span>
-            <AppIcon class="ap-arrow" name="chevron-right" />
+            <ScIcon class="ap-arrow" name="chevron-right" />
           </button>
         </SwipeRow>
       </li>
@@ -189,5 +192,5 @@ onDeactivated(() => {
         </div>
       </div>
     </div>
-  </div>
+  </ScPage>
 </template>

@@ -6,7 +6,7 @@
 <script setup>
 import { computed, nextTick, onActivated, onBeforeUnmount, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
@@ -348,14 +348,14 @@ onBeforeUnmount(clearTimer);
 
     <header class="top-bar">
       <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
-        <AppIcon name="arrow-back" />
+        <ScIcon name="arrow-back" />
       </button>
       <span class="top-title">{{ $t("audioPlayer.title") }}</span>
       <span v-if="timerText" class="timer-left">{{ $t("audioPlayer.timer.active", { time: timerText }) }}</span>
       <div class="timer-wrap">
         <button type="button" class="bar-btn" :aria-label="$t('audioPlayer.timer')"
           @click="timerMenuOpen = !timerMenuOpen">
-          <AppIcon name="timer" />
+          <ScIcon name="timer" />
         </button>
         <div v-if="timerMenuOpen" class="timer-menu">
           <button v-for="option in TIMER_OPTIONS" :key="option.value || 'off'" type="button"
@@ -369,7 +369,7 @@ onBeforeUnmount(clearTimer);
     <div class="player-panel" :class="{ 'list-open': playlistVisible }" @touchstart="onPanelTouchStart"
       @touchend="onPanelTouchEnd">
       <div class="album-art">
-        <AppIcon name="music" />
+        <ScIcon name="music" />
         <div class="equalizer" :class="{ active: playing }" aria-hidden="true">
           <span v-for="(bar, i) in BARS" :key="i"
             :style="{ '--peak': bar.peak, '--dur': bar.duration, '--delay': bar.delay }" />
@@ -387,21 +387,21 @@ onBeforeUnmount(clearTimer);
 
       <div class="controls">
         <button type="button" class="bar-btn" :aria-label="$t(mode.key)" @click="cycleMode">
-          <AppIcon :name="mode.icon" />
+          <ScIcon :name="mode.icon" />
         </button>
         <button type="button" class="bar-btn" :aria-label="$t('imageViewer.prev')" @click="prev">
-          <AppIcon name="skip-previous" />
+          <ScIcon name="skip-previous" />
         </button>
         <button type="button" class="play-btn" :aria-label="playing ? $t('videoPlayer.pause') : $t('videoPlayer.play')"
           @click="togglePlay">
-          <AppIcon :name="playing ? 'pause' : 'play'" />
+          <ScIcon :name="playing ? 'pause' : 'play'" />
         </button>
         <button type="button" class="bar-btn" :aria-label="$t('imageViewer.next')" @click="next">
-          <AppIcon name="skip-next" />
+          <ScIcon name="skip-next" />
         </button>
         <button type="button" class="bar-btn" :aria-label="$t('audioPlayer.playlist')"
           @click="playlistVisible = !playlistVisible">
-          <AppIcon name="favorite-border" />
+          <ScIcon name="favorite-border" />
         </button>
       </div>
       <p v-if="total > 1" class="queue-hint">
@@ -413,7 +413,7 @@ onBeforeUnmount(clearTimer);
       <div class="playlist-head">
         <span>{{ $t("audioPlayer.playlist") }}（{{ total }}）</span>
         <button type="button" class="bar-btn small" @click="playlistVisible = false">
-          <AppIcon name="close" />
+          <ScIcon name="close" />
         </button>
       </div>
       <div class="playlist-body">
@@ -424,7 +424,7 @@ onBeforeUnmount(clearTimer);
           <span class="song-name">{{ item.name }}</span>
           <button type="button" class="song-remove" :aria-label="$t('audioPlayer.removeFromList')"
             @click.stop="removeAt(at)">
-            <AppIcon name="close" />
+            <ScIcon name="close" />
           </button>
         </div>
       </div>

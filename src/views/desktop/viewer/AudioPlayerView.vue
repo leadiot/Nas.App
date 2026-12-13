@@ -9,7 +9,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { previewFile } from "@/views/common/filePreview";
@@ -384,7 +384,7 @@ function handleClose() {
       <span class="au-count">{{ $t("viewer.audioCount", { count: playlist.length }) }}</span>
       <span class="au-spacer"></span>
       <button type="button" class="au-close" :aria-label="$t('common.close')" @click="handleClose">
-        <AppIcon name="close" />
+        <ScIcon name="close" />
       </button>
     </div>
 
@@ -400,13 +400,13 @@ function handleClose() {
       >
         <span class="au-track-index">{{ at + 1 }}</span>
         <span class="au-track-name">{{ track.name }}</span>
-        <AppIcon v-if="at === index" class="au-track-state" :name="playing ? 'pause' : 'play'" />
+        <ScIcon v-if="at === index" class="au-track-state" :name="playing ? 'pause' : 'play'" />
       </button>
     </div>
 
     <div class="au-bottom">
       <div class="au-info">
-        <span class="au-art"><AppIcon name="music" /></span>
+        <span class="au-art"><ScIcon name="music" /></span>
         <span class="au-meta">
           <span class="au-name" :title="title">{{ title }}</span>
           <span class="au-sub">
@@ -432,10 +432,10 @@ function handleClose() {
 
       <div class="au-controls">
         <button type="button" class="au-btn" :title="modeLabel" @click="cycleMode">
-          <AppIcon :name="modeIcon" />
+          <ScIcon :name="modeIcon" />
         </button>
         <button type="button" class="au-btn" :title="$t('viewer.prevTrack')" @click="prev">
-          <AppIcon name="skip-previous" />
+          <ScIcon name="skip-previous" />
         </button>
         <button
           type="button"
@@ -443,10 +443,10 @@ function handleClose() {
           :title="playing ? $t('viewer.pause') : $t('viewer.play')"
           @click="togglePlay"
         >
-          <AppIcon :name="playing ? 'pause' : 'play'" />
+          <ScIcon :name="playing ? 'pause' : 'play'" />
         </button>
         <button type="button" class="au-btn" :title="$t('viewer.nextTrack')" @click="next">
-          <AppIcon name="skip-next" />
+          <ScIcon name="skip-next" />
         </button>
         <button
           type="button"
@@ -455,11 +455,11 @@ function handleClose() {
           :title="isFavorite ? $t('viewer.unfavorite') : $t('viewer.favorite')"
           @click="toggleFavorite"
         >
-          <AppIcon :name="isFavorite ? 'favorite' : 'favorite-border'" />
+          <ScIcon :name="isFavorite ? 'favorite' : 'favorite-border'" />
         </button>
         <span class="au-spacer"></span>
         <button type="button" class="au-btn" :title="$t('viewer.volume')" @click="toggleMute">
-          <AppIcon :name="volumePercent === 0 ? 'volume-off' : 'volume-up'" />
+          <ScIcon :name="volumePercent === 0 ? 'volume-off' : 'volume-up'" />
         </button>
         <input
           class="au-range au-volume"

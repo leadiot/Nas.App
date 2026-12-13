@@ -4,7 +4,7 @@
 -->
 <script setup>
 import { computed, nextTick, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { prefixLines, renderMarkdown, wrapSelection } from "@/utils/markdown";
 
 const props = defineProps({
@@ -56,34 +56,34 @@ function onInput(event) {
   <div class="md-wrap">
     <div class="note-toolbar">
       <button type="button" class="md-btn" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')">
-        <AppIcon name="format-bold" />
+        <ScIcon name="format-bold" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.mdItalic')" @click="wrapInline('*', '*')">
-        <AppIcon name="format-italic" />
+        <ScIcon name="format-italic" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.mdStrike')" @click="wrapInline('~~', '~~')">
-        <AppIcon name="format-strike-through" />
+        <ScIcon name="format-strike-through" />
       </button>
       <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.mdHeading')" @click="prefixLine('# ')">
-        <AppIcon name="format-title" />
+        <ScIcon name="format-title" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.mdQuote')" @click="prefixLine('> ')">
-        <AppIcon name="format-quote" />
+        <ScIcon name="format-quote" />
       </button>
       <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.mdList')" @click="prefixLine('- ')">
-        <AppIcon name="format-list-bulleted" />
+        <ScIcon name="format-list-bulleted" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.mdOrdered')" @click="prefixLine('1. ')">
-        <AppIcon name="format-list-numbered" />
+        <ScIcon name="format-list-numbered" />
       </button>
       <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.mdCode')" @click="wrapInline('`', '`')">
-        <AppIcon name="format-code" />
+        <ScIcon name="format-code" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.mdLink')" @click="wrapInline('[', '](https://)')">
-        <AppIcon name="format-link" />
+        <ScIcon name="format-link" />
       </button>
       <span class="md-spacer"></span>
       <button type="button" class="md-btn md-toggle" @click="previewMode = !previewMode">

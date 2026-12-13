@@ -5,9 +5,9 @@
 import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { useFilePreview } from "@/composables/useFilePreview";
@@ -138,7 +138,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageShell fill :title="$t('files.remote.devices')" :description="$t('files.remote.description')">
+  <ScPage fill :title="$t('files.remote.devices')" :description="$t('files.remote.description')">
     <div class="toolbar">
       <div class="toolbar-group">
         <button type="button" class="btn" :disabled="!canGoUp || loading" @click="goUp">
@@ -190,7 +190,7 @@ onMounted(async () => {
       @row-click="toggle" @row-dblclick="onRowDblclick">
       <template #cell-name="{ row }">
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
-          <AppIcon :name="fileIconName(row)" />
+          <ScIcon :name="fileIconName(row)" />
         </span>
         <span class="file-name">{{ row.name }}</span>
       </template>
@@ -267,5 +267,5 @@ onMounted(async () => {
     <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios"
       :viewer-src="viewerSrc" :text-content="textContent" :text-name="textName" :text-loading="textLoading"
       @close="closeViewer" />
-  </PageShell>
+  </ScPage>
 </template>

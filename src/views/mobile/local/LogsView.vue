@@ -7,7 +7,8 @@
  -->
 <script setup>
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import {
   syncFolderList,
@@ -250,7 +251,7 @@ let pullStartY = 0;
 let pullActive = false;
 
 function onPullStart(event) {
-  const view = root.value?.closest(".view");
+  const view = root.value?.$el?.closest(".view");
   const touch = event.touches[0];
   // 弹窗 / 抽屉打开时不要响应下拉，避免遮罩上的手势误触发刷新
   if (
@@ -274,7 +275,7 @@ function onPullMove(event) {
   }
 
   const touch = event.touches[0];
-  const view = root.value?.closest(".view");
+  const view = root.value?.$el?.closest(".view");
   if (!touch) {
     return;
   }
@@ -418,14 +419,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="mobile-page" @touchstart.passive="onPullStart" @touchmove="onPullMove" @touchend="onPullEnd"
+  <ScPage ref="root" layout="flush" @touchstart.passive="onPullStart" @touchmove="onPullMove" @touchend="onPullEnd"
     @touchcancel="onPullEnd">
-    <Teleport v-if="active" to="#mobile-appbar-actions">
-      <button type="button" class="appbar-select" :class="{ active: selectMode }" :title="$t('sync.logs.select')"
-        :aria-label="$t('sync.logs.select')" :aria-pressed="selectMode" @click="toggleSelectMode">
-        {{ $t("sync.logs.select") }}
-      </button>
-    </Teleport>
+    <template #actions>
+      <template v-if="active">
+        <button type="button" class="appbar-select" :class="{ active: selectMode }" :title="$t('sync.logs.select')"
+          :aria-label="$t('sync.logs.select')" :aria-pressed="selectMode" @click="toggleSelectMode">
+          {{ $t("sync.logs.select") }}
+        </button>
+      </template>
+    </template>
 
     <div class="ml-pull" :style="{ height: `${pullDistance}px` }">
       <span v-if="pullDistance > 0">
@@ -463,18 +466,18 @@ onBeforeUnmount(() => {
       <li v-for="row in items" :key="row.id" class="ml-row" :class="{ selected: selectMode && isSelected(row) }"
         role="button" tabindex="0" :aria-label="row.name" @click="onRowClick(row)" @keydown="onRowKeydown($event, row)">
         <span v-if="selectMode" class="ml-check" :class="{ on: isSelected(row) }" aria-hidden="true">
-          <AppIcon :name="isSelected(row) ? 'check' : 'circle'" />
+          <ScIcon :name="isSelected(row) ? 'check' : 'circle'" />
         </span>
 
         <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }" aria-hidden="true">
-          <AppIcon :name="rowIconName(row)" />
+          <ScIcon :name="rowIconName(row)" />
         </span>
 
         <div class="cell-body">
           <span class="cell-title" :title="row.name">{{ row.name }}</span>
           <span class="cell-meta">
             <span class="ml-dir" :style="{ color: dirColor(row) }">
-              <AppIcon :name="dirIconName(row)" />
+              <ScIcon :name="dirIconName(row)" />
             </span>
             <span>{{ formatShortTime(row.updateTime) }}</span>
             <span v-if="isFailed(row)" class="ml-result failed">
@@ -489,7 +492,7 @@ onBeforeUnmount(() => {
           </span>
         </div>
 
-        <AppIcon class="ml-chevron" name="chevron-right" />
+        <ScIcon class="ml-chevron" name="chevron-right" />
       </li>
     </ul>
 
@@ -576,7 +579,7 @@ onBeforeUnmount(() => {
         <header class="drawer-head">
           <h3 class="drawer-title">{{ $t("sync.logs.advancedTitle") }}</h3>
           <button type="button" class="icon-btn" :aria-label="$t('common.close')" @click="advancedOpen = false">
-            <AppIcon name="close" />
+            <ScIcon name="close" />
           </button>
         </header>
 
@@ -638,7 +641,7 @@ onBeforeUnmount(() => {
         </footer>
       </aside>
     </div>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>

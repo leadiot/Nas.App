@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from "vue";
-import PageShell from "@/components/PageShell.vue";
+import ScPage from "@/components/ScPage.vue";
 import { textRead, textWrite } from "@/api";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
@@ -91,7 +91,7 @@ async function saveFile() {
 </script>
 
 <template>
-  <PageShell :title="$t('addons.textpad.title')" :description="$t('addons.textpad.description')">
+  <ScPage :title="$t('addons.textpad.title')" :description="$t('addons.textpad.description')">
     <template #actions>
       <button type="button" class="btn btn-primary" :disabled="busy" :loading="busy" :aria-busy="busy" @click="saveFile">{{ $t("common.save") }}</button>
       <button type="button" class="btn" :disabled="busy" @click="openFile">{{ $t("common.open") }}</button>
@@ -129,7 +129,7 @@ async function saveFile() {
         </span>
       </div>
     </div>
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

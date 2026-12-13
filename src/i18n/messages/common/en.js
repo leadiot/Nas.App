@@ -8,6 +8,7 @@ export default {
   "common.edit": "Edit",
   "common.confirm": "Confirm",
   "common.close": "Close",
+  "common.clear": "Clear",
   "common.exit": "Exit app",
   "common.exitMessage": "Are you sure you want to exit Nas.Net?",
   "common.refresh": "Refresh",

@@ -3,8 +3,8 @@
 */
 <script setup>
 import { onMounted, reactive, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
-import PageShell from "@/components/PageShell.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import {
   gtdDetailDelete,
   gtdDetailList,
@@ -425,7 +425,7 @@ onMounted(() => load());
 </script>
 
 <template>
-  <PageShell :title="$t('app.gtd.title')" :description="$t('app.gtd.description')">
+  <ScPage :title="$t('app.gtd.title')" :description="$t('app.gtd.description')">
     <template #actions>
       <button type="button" class="btn" :disabled="syncing" @click="syncTasks">
         {{ syncing ? $t("app.gtd.syncing") : $t("app.gtd.sync") }}
@@ -455,7 +455,7 @@ onMounted(() => load());
           <button type="button" class="gtd-status" :class="`h${task.handle}`"
             :title="$t('app.gtd.toggleTitle', { status: statusText(HANDLE_NEXT[task.handle] ?? GTD_HANDLE.TODO) })"
             :aria-label="statusText(task.handle)" @click="toggleStatus(task)">
-            <AppIcon :name="HANDLE_ICONS[task.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
+            <ScIcon :name="HANDLE_ICONS[task.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
           </button>
 
           <div class="gtd-main">
@@ -482,11 +482,11 @@ onMounted(() => load());
           <div class="gtd-actions">
             <button type="button" class="gtd-action" :title="$t('common.edit')" :aria-label="$t('common.edit')"
               @click="openEdit(task)">
-              <AppIcon name="edit" />
+              <ScIcon name="edit" />
             </button>
             <button type="button" class="gtd-action danger" :title="$t('common.delete')"
               :aria-label="$t('common.delete')" @click="requestDelete(task)">
-              <AppIcon name="delete" />
+              <ScIcon name="delete" />
             </button>
           </div>
         </article>
@@ -580,7 +580,7 @@ onMounted(() => load());
         </div>
       </div>
     </div>
-  </PageShell>
+  </ScPage>
 </template>
 
 <style scoped>

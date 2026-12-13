@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ToastHost from "@/components/ToastHost.vue";
 import {
   currentPage,
@@ -33,6 +33,10 @@ const flushView = computed(() => FLUSH_PAGE_KEYS.has(currentPage.value.key));
 
 // 四类查看器页独占全屏（无分段栏与底部标签），对齐原生全屏预览 Activity
 const immersive = computed(() => VIEWER_KEYS.has(currentPage.value.key));
+
+// 已迁移到 ScPage 的页面自持 appbar / 分段栏（页面即 Activity），
+// 本布局让出全局 appbar 与分段，避免重复渲染；未迁移页维持现状。
+const ownAppbar = computed(() => currentPage.value.ownAppbar === true);
 
 // 根页系统返回时的退出确认：确认框本身也注册为返回键消费方，
 // 再次按返回 = 关闭确认框（取消退出），不会递归弹出或直接退出。
@@ -83,9 +87,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="mobile shell">
-    <header v-if="!immersive" class="appbar">
+    <header v-if="!immersive && !ownAppbar" class="appbar">
       <button v-if="isChildPage" type="button" class="appbar-back" :aria-label="$t('common.back')" @click="goBack">
-        <AppIcon name="arrow-back" />
+        <ScIcon name="arrow-back" />
       </button>
       <h1 class="title">{{ titleText }}</h1>
       <div id="mobile-appbar-actions" class="appbar-actions"></div>
@@ -96,14 +100,14 @@ onBeforeUnmount(() => {
       <span class="offline-dot" />{{ $t("layout.offlineModeHint") }}
     </div>
 
-    <nav v-if="!isChildPage && !immersive && currentSection.items.length > 1" class="segments">
+    <nav v-if="!isChildPage && !immersive && !ownAppbar && currentSection.items.length > 1" class="segments">
       <button v-for="item in currentSection.items" :key="item.key" type="button" class="segment"
         :class="{ active: item.key === mobileNav.pageKey }" @click="selectPage(item.key)">
         {{ $t(item.titleKey) }}
       </button>
     </nav>
 
-    <main class="view" :class="{ flush: flushView, immersive }">
+    <main class="view" :class="{ flush: flushView, immersive, scpage: ownAppbar }">
       <!-- 分区页与二级页都会进缓存，限制数量避免查看器、大列表实例长期驻留 -->
       <KeepAlive :max="10">
         <component :is="currentPage.component" :key="currentPage.key" />
@@ -114,7 +118,7 @@ onBeforeUnmount(() => {
     <nav v-if="!isChildPage && !immersive" class="tabbar">
       <button v-for="section in mobileSections" :key="section.key" type="button" class="tab"
         :class="{ active: section.key === currentSection.key }" @click="selectSection(section)">
-        <AppIcon class="tab-icon" :name="section.icon" />
+        <ScIcon class="tab-icon" :name="section.icon" />
         <span class="tab-label">{{ $t(section.titleKey) }}</span>
       </button>
     </nav>
@@ -265,6 +269,11 @@ onBeforeUnmount(() => {
 
 /* 满宽列表页：去掉四周边衬，让白色数据区直接贴边；浅灰页面底色用于衬托白色行 */
 .view.flush {
+  padding: 0;
+}
+
+/* 已迁移到 ScPage 的页面：内边距与 appbar 安全区由页面自身管理，布局不再插手 */
+.view.scpage {
   padding: 0;
 }
 

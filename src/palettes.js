@@ -145,30 +145,60 @@ function foregroundOn(background) {
   return contrastOn(background, "#ffffff") >= contrastOn(background, INK) ? "#ffffff" : INK;
 }
 
+/**
+ * 把一个强调色派生为「旧变量名 + sc-* 语义名」两组令牌。
+ * 旧名（accent-*）供迁移期未改的页面使用；sc-primary-* 供 Sc 组件使用。
+ * 两组取自同一批计算值，保证新旧组件在任意色板下配色完全一致。
+ */
+function accentTokens(accent, soft, border, strong) {
+  return {
+    accent,
+    "accent-soft": soft,
+    "accent-border": border,
+    "accent-strong": strong,
+    "accent-contrast": foregroundOn(accent),
+    // Android primary 通道：primary / onPrimary / primaryContainer
+    "sc-primary": accent,
+    "sc-primary-soft": soft,
+    "sc-primary-border": border,
+    "sc-primary-strong": strong,
+    "sc-on-primary": foregroundOn(accent),
+  };
+}
+
 /** 由一个主色派生整套强调色变量，浅色与深色各一套。 */
 function deriveTokens({ accent, brand }) {
   const darkAccent = accentForDark(accent);
 
+  const lightAccent = accentTokens(
+    accent,
+    mix(accent, "#ffffff", 0.9),
+    mix(accent, "#ffffff", 0.74),
+    mix(accent, "#000000", 0.12),
+  );
+  const darkAccentTokens = accentTokens(
+    darkAccent,
+    mix(darkAccent, DARK_PANEL, 0.85),
+    mix(darkAccent, DARK_PANEL, 0.68),
+    mix(darkAccent, "#ffffff", 0.22),
+  );
+
   return {
     light: {
-      accent,
-      "accent-soft": mix(accent, "#ffffff", 0.9),
-      "accent-border": mix(accent, "#ffffff", 0.74),
-      "accent-strong": mix(accent, "#000000", 0.12),
-      "accent-contrast": foregroundOn(accent),
+      ...lightAccent,
       brand,
       "brand-soft": mix(brand, "#ffffff", 0.88),
+      "sc-secondary": brand,
+      "sc-secondary-soft": mix(brand, "#ffffff", 0.88),
       "bg-glow-1": mix(accent, "#ffffff", 0.9),
       "bg-glow-2": mix(accent, LIGHT_BG, 0.95),
     },
     dark: {
-      accent: darkAccent,
-      "accent-soft": mix(darkAccent, DARK_PANEL, 0.85),
-      "accent-border": mix(darkAccent, DARK_PANEL, 0.68),
-      "accent-strong": mix(darkAccent, "#ffffff", 0.22),
-      "accent-contrast": foregroundOn(darkAccent),
+      ...darkAccentTokens,
       brand,
       "brand-soft": mix(brand, DARK_PANEL, 0.8),
+      "sc-secondary": brand,
+      "sc-secondary-soft": mix(brand, DARK_PANEL, 0.8),
       "bg-glow-1": `rgba(${hexToRgb(accent).join(", ")}, 0.13)`,
       "bg-glow-2": `rgba(${hexToRgb(accent).join(", ")}, 0.06)`,
     },

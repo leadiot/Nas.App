@@ -1,7 +1,8 @@
 <!-- 便签：对应 Nas.Android AppNotesActivity / AppNotesEditActivity。 -->
 <script setup>
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
-import AppIcon from "@/components/AppIcon.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { noteDelete, noteList, noteSave, noteSync } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -428,10 +429,12 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <div class="mobile-page" :class="{ 'notes-home': !editor }">
-    <Teleport v-if="active && !editor" to="#mobile-appbar-actions">
+  <ScPage body-class="{ 'notes-home': !editor }" layout="flush">
+    <template #actions>
+      <template v-if="active && !editor">
       <AppBarMenu :items="menuItems" @action="onMenu" />
-    </Teleport>
+      </template>
+    </template>
 
     <template v-if="!editor">
       <div class="ap-card-list notes-list">
@@ -469,7 +472,7 @@ onDeactivated(() => {
       <p v-if="!visible.length" class="ap-empty notes-empty" @click="fileInput?.click()">{{ $t("app.notes.empty") }}</p>
 
       <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.notes.new')" @click="openCreate">
-        <AppIcon name="plus" />
+        <ScIcon name="plus" />
       </button>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
     </template>
@@ -477,7 +480,7 @@ onDeactivated(() => {
     <div v-else class="ap-subview">
       <div class="ap-subbar">
         <button type="button" :aria-label="$t('common.close')" @click="requestCloseEditor">
-          <AppIcon name="arrow-back" />
+          <ScIcon name="arrow-back" />
         </button>
         <span class="ap-subtitle">{{ form.id ? $t("app.notes.edit") : $t("app.notes.new") }}</span>
         <button type="button" style="width: auto; padding: 0 12px" @click="save">{{ $t("common.save") }}</button>
@@ -547,11 +550,11 @@ onDeactivated(() => {
         </div>
       </div>
     </div>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>
-.notes-home {
+:deep(.notes-home) {
   position: relative;
   padding: 12px;
 }
@@ -579,7 +582,7 @@ onDeactivated(() => {
   text-align: center;
 }
 
-.notes-home .ap-fab {
+:deep(.notes-home) .ap-fab {
   bottom: calc(72px + var(--inset-bottom));
 }
 
