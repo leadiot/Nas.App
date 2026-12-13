@@ -164,8 +164,6 @@ screenshots/            UI screenshots (win-* Windows, aos-* Android, wos-*/web-
 ## Links
 
 - Mirrors of this repository: GitHub `leadiot/Nas.App`, Gitee `leadiot/nas.app`, GitCode `LeadIOT/Nas.App`
-- Online help: http://www.c-nas.net/help.html
-- Update source: http://www.c-nas.net/updates/latest.json
 - Demo account: `http://demo.c-nas.net` / device code `T10000000010` / password `l8mm0pjmnctft7u2`
 - Discussion: QQ group 423358584
 
