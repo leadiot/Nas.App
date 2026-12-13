@@ -12,6 +12,8 @@ use super::{next_id, now_millis};
 /// 便签的可编辑字段。
 pub struct NoteInput {
     pub id: Option<i64>,
+    /// 内容类型：1 纯文本 / 2 HTML / 3 Markdown。
+    pub types: i32,
     pub title: String,
     pub content: String,
     pub folder: Option<String>,
@@ -47,16 +49,61 @@ pub struct RemoteNote {
 }
 
 /// 生成便签预览：取正文第一行、去掉回车，超过 32 字符时截取前 29 字符加省略号。
-fn note_preview(content: &str) -> String {
-    let first_line = content
-        .split('\n')
-        .next()
-        .unwrap_or_default()
-        .replace('\r', "");
+/// HTML 类型先去标签并把块级换行还原，避免列表摘要里出现原始标签。
+fn note_preview(content: &str, types: i32) -> String {
+    let first_line = if types == 2 {
+        html_first_line(content)
+    } else {
+        content.split('\n').next().unwrap_or_default().replace('\r', "")
+    };
     if first_line.chars().count() > 32 {
         first_line.chars().take(29).collect::<String>() + "…"
     } else {
         first_line
+    }
+}
+
+/// 去掉 HTML 标签，把块级结束标签与 <br> 还原成换行，解码常用实体后取首行非空文本。
+fn html_first_line(content: &str) -> String {
+    let normalized = content
+        .replace("</div>", "\n")
+        .replace("</p>", "\n")
+        .replace("</li>", "\n")
+        .replace("<br>", "\n")
+        .replace("<br/>", "\n")
+        .replace("<br />", "\n");
+
+    let mut text = String::with_capacity(normalized.len());
+    let mut in_tag = false;
+    for ch in normalized.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => text.push(ch),
+            _ => {}
+        }
+    }
+
+    let decoded = text
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"");
+
+    decoded
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or_default()
+        .replace('\r', "")
+}
+
+/// 把非法 types 归一为纯文本（1），仅接受 1/2/3。
+fn normalize_note_type(value: i32) -> i32 {
+    match value {
+        2 | 3 => value,
+        _ => 1,
     }
 }
 
@@ -115,8 +162,9 @@ pub async fn save_note(
     conn: &DatabaseConnection,
     input: NoteInput,
 ) -> Result<nas_app_notes::Model, DbErr> {
+    let types = normalize_note_type(input.types);
     let title = note_title(&input.title);
-    let preview = note_preview(&input.content);
+    let preview = note_preview(&input.content, types);
     let folder = note_folder(input.folder.as_deref());
     let source = note_source(input.source.as_deref());
     let res_id = input.res_id.as_deref().unwrap_or_default().trim().to_string();
@@ -125,6 +173,7 @@ pub async fn save_note(
     if let Some(id) = input.id {
         if let Some(existing) = nas_app_notes::Entity::find_by_id(id).one(conn).await? {
             let mut model: nas_app_notes::ActiveModel = existing.into();
+            model.types = Set(types);
             model.title = Set(title);
             model.content = Set(Some(input.content));
             model.preview = Set(preview);
@@ -154,7 +203,7 @@ pub async fn save_note(
         id: Set(next_id()),
         res_id: Set(res_id),
         client: Set(crate::platform::client_type()),
-        types: Set(1),
+        types: Set(types),
         title: Set(title),
         content: Set(Some(input.content)),
         preview: Set(preview),
@@ -236,7 +285,7 @@ pub async fn apply_remote_note(
     force: bool,
 ) -> Result<bool, DbErr> {
     let title = note_title(&remote.title);
-    let preview = note_preview(&remote.content);
+    let preview = note_preview(&remote.content, remote.types);
     let folder = note_folder(Some(&remote.folder));
     let source = note_source(Some(&remote.source));
     let now = now_millis();
@@ -335,6 +384,7 @@ mod note_tests {
     fn note_input(title: &str, content: &str) -> NoteInput {
         NoteInput {
             id: None,
+            types: 1,
             title: title.to_string(),
             content: content.to_string(),
             folder: None,
@@ -373,10 +423,24 @@ mod note_tests {
 
     #[test]
     fn preview_takes_first_line_and_limits_length() {
-        assert_eq!(note_preview("第一行\r\n第二行"), "第一行");
-        assert_eq!(note_preview("短内容"), "短内容");
-        assert_eq!(note_preview(&"甲".repeat(40)).chars().count(), 30);
-        assert!(note_preview(&"甲".repeat(40)).ends_with('…'));
+        assert_eq!(note_preview("第一行\r\n第二行", 1), "第一行");
+        assert_eq!(note_preview("短内容", 1), "短内容");
+        assert_eq!(note_preview(&"甲".repeat(40), 1).chars().count(), 30);
+        assert!(note_preview(&"甲".repeat(40), 1).ends_with('…'));
+    }
+
+    #[test]
+    fn html_preview_strips_tags_and_takes_first_line() {
+        assert_eq!(
+            note_preview("<div>首行</div><div>第二行</div>", 2),
+            "首行"
+        );
+        assert_eq!(
+            note_preview("<p><strong>加粗</strong>&nbsp;正文</p>", 2),
+            "加粗 正文"
+        );
+        // 非 HTML 类型不去标签，保留原始首行
+        assert_eq!(note_preview("<div>保留</div>", 1), "<div>保留</div>");
     }
 
     #[tokio::test]
@@ -399,8 +463,9 @@ mod note_tests {
             &conn,
             NoteInput {
                 id: Some(saved.id),
+                types: 2,
                 title: String::new(),
-                content: "修改后的内容".to_string(),
+                content: "<div>修改后的内容</div>".to_string(),
                 folder: Some("工作".to_string()),
                 source: None,
                 color: 0,
@@ -413,6 +478,8 @@ mod note_tests {
         )
         .await
         .expect("update note");
+        assert_eq!(updated.types, 2);
+        assert_eq!(updated.preview, "修改后的内容");
         assert_eq!(updated.title, "");
         assert_eq!(updated.folder, "工作");
         assert!(updated.pinned);

@@ -78,6 +78,9 @@ impl From<crate::db::nas_app_notes::Model> for NoteItem {
 #[serde(rename_all = "camelCase")]
 pub struct NoteInput {
     pub id: Option<String>,
+    /// 内容类型：1 纯文本 / 2 HTML / 3 Markdown，缺省按纯文本处理。
+    #[serde(default)]
+    pub types: i32,
     pub title: String,
     pub content: String,
     #[serde(default)]
@@ -133,6 +136,7 @@ pub async fn note_save(
         &state.db,
         crate::db::NoteInput {
             id,
+            types: input.types,
             title: input.title,
             content: input.content,
             folder: input.folder,

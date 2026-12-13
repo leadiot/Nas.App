@@ -297,7 +297,7 @@ pub mod nas_app_notes {
         pub res_id: String,
         /// 终端类型，见 ScmClientType。
         pub client: i32,
-        /// 便签类型，1 表示纯文本。
+        /// 便签类型：1 纯文本 / 2 HTML / 3 Markdown。
         pub types: i32,
         pub title: String,
         pub content: Option<String>,

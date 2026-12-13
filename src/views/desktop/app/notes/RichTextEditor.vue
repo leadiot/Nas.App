@@ -1,0 +1,251 @@
+<!--
+  HTML 富文本编辑器（便签 types = 2）。
+  基于 contenteditable + document.execCommand，与 Scm.Vue 便签对齐：
+  字号、加粗/斜体/下划线/删除线、文字/背景色、对齐、列表、撤销重做、清除格式。
+  粘贴统一过滤为纯文本，避免外部样式污染；内容以 innerHTML 原样存储。
+-->
+<script setup>
+import { ref, watch, onMounted } from "vue";
+
+const props = defineProps({
+  modelValue: { type: String, default: "" },
+  placeholder: { type: String, default: "" },
+});
+
+const emit = defineEmits(["update:modelValue"]);
+
+const FONT_SIZES = [12, 13, 14, 16, 18, 20, 24, 28, 32, 36, 48];
+
+const editorEl = ref(null);
+const textColor = ref("#333333");
+const bgColor = ref("#fff59d");
+const savedRange = ref(null);
+const fontSizeEl = ref(null);
+
+/** 把 DOM 内容同步给父组件。 */
+function syncFromDom() {
+  if (editorEl.value) {
+    emit("update:modelValue", editorEl.value.innerHTML);
+  }
+}
+
+function focusEditor() {
+  editorEl.value?.focus();
+}
+
+/** 执行命令前先聚焦，确保作用在当前编辑器选区上。 */
+function exec(command, value = null) {
+  focusEditor();
+  document.execCommand(command, false, value);
+  syncFromDom();
+}
+
+/** 颜色选择器 / 字号下拉会抢走焦点，打开前先保存选区。 */
+function saveRange() {
+  const selection = window.getSelection();
+  if (selection && selection.rangeCount > 0) {
+    const range = selection.getRangeAt(0);
+    // 仅保存落在编辑器内的选区
+    if (editorEl.value && editorEl.value.contains(range.commonAncestorContainer)) {
+      savedRange.value = range.cloneRange();
+    }
+  }
+}
+
+function restoreRange() {
+  if (savedRange.value) {
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(savedRange.value);
+  }
+}
+
+function applyColor(kind) {
+  if (!savedRange.value) {
+    return;
+  }
+  focusEditor();
+  restoreRange();
+  const command = kind === "foreground" ? "foreColor" : "hiliteColor";
+  const value = kind === "foreground" ? textColor.value : bgColor.value;
+  document.execCommand(command, false, value);
+  savedRange.value = null;
+  syncFromDom();
+}
+
+function onFontSizeChange(event) {
+  const size = Number(event.target.value);
+  if (!size) {
+    return;
+  }
+  if (savedRange.value) {
+    focusEditor();
+    restoreRange();
+    const span = document.createElement("span");
+    span.style.fontSize = `${size}px`;
+    span.appendChild(savedRange.value.extractContents());
+    savedRange.value.insertNode(span);
+    savedRange.value = null;
+    syncFromDom();
+  }
+  // 复位为占位项，便于再次选择同一字号
+  event.target.value = "";
+}
+
+/** 粘贴仅取纯文本，阻止富文本/外部样式混入。 */
+function onPaste(event) {
+  event.preventDefault();
+  const text = (event.clipboardData || window.clipboardData).getData("text/plain");
+  document.execCommand("insertText", false, text);
+}
+
+// 外部内容变化（切换便签）时回填编辑器，避免与用户输入形成回环。
+watch(
+  () => props.modelValue,
+  (value) => {
+    if (editorEl.value && editorEl.value.innerHTML !== value) {
+      editorEl.value.innerHTML = value ?? "";
+    }
+  },
+);
+
+onMounted(() => {
+  if (editorEl.value) {
+    editorEl.value.innerHTML = props.modelValue ?? "";
+  }
+});
+
+defineExpose({ focus: focusEditor });
+</script>
+
+<template>
+  <div class="rt-wrap">
+    <div class="note-toolbar rt-toolbar">
+      <select
+        ref="fontSizeEl"
+        class="input rt-select"
+        :title="$t('app.notes.rtFontSize')"
+        @mousedown="saveRange"
+        @change="onFontSizeChange"
+      >
+        <option value="">{{ $t("app.notes.rtFontSize") }}</option>
+        <option v-for="size in FONT_SIZES" :key="size" :value="size">{{ size }}px</option>
+      </select>
+      <span class="rt-divider"></span>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtBold')" @mousedown.prevent="exec('bold')"><strong>B</strong></button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtItalic')" @mousedown.prevent="exec('italic')"><em>I</em></button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtUnderline')" @mousedown.prevent="exec('underline')"><u>U</u></button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtStrike')" @mousedown.prevent="exec('strikeThrough')"><del>S</del></button>
+      <span class="rt-divider"></span>
+      <label class="rt-color" :title="$t('app.notes.rtForeColor')" @mousedown="saveRange">
+        <span class="rt-color-swatch" :style="{ background: textColor }"></span>
+        <input v-model="textColor" type="color" @change="applyColor('foreground')" />
+      </label>
+      <label class="rt-color" :title="$t('app.notes.rtBgColor')" @mousedown="saveRange">
+        <span class="rt-color-swatch rt-color-swatch--bg" :style="{ background: bgColor }"></span>
+        <input v-model="bgColor" type="color" @change="applyColor('background')" />
+      </label>
+      <span class="rt-divider"></span>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignLeft')" @mousedown.prevent="exec('justifyLeft')">⯇</button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignCenter')" @mousedown.prevent="exec('justifyCenter')">≡</button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignRight')" @mousedown.prevent="exec('justifyRight')">⯈</button>
+      <span class="rt-divider"></span>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtUl')" @mousedown.prevent="exec('insertUnorderedList')">•</button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtOl')" @mousedown.prevent="exec('insertOrderedList')">1.</button>
+      <span class="rt-divider"></span>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtUndo')" @mousedown.prevent="exec('undo')">↶</button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtRedo')" @mousedown.prevent="exec('redo')">↷</button>
+      <button type="button" class="md-btn" :title="$t('app.notes.rtClear')" @mousedown.prevent="exec('removeFormat')">⌫</button>
+    </div>
+    <div
+      ref="editorEl"
+      class="note-content rt-editor"
+      contenteditable="true"
+      spellcheck="false"
+      :data-placeholder="placeholder"
+      @input="syncFromDom"
+      @paste="onPaste"
+    ></div>
+  </div>
+</template>
+
+<style scoped>
+.rt-wrap {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.rt-toolbar {
+  flex: none;
+}
+
+.rt-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.rt-select {
+  width: 86px;
+  height: 26px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.rt-color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.rt-color input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.rt-color-swatch {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.rt-color-swatch--bg {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+.rt-editor {
+  display: block;
+  padding: 14px 16px;
+  overflow-y: auto;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.rt-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.rt-editor :deep(p) {
+  margin: 0 0 0.5em;
+}
+
+.rt-editor :deep(ul),
+.rt-editor :deep(ol) {
+  margin: 0.2em 0;
+  padding-left: 1.6em;
+}
+</style>

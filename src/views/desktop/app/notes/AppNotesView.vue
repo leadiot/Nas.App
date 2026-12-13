@@ -8,8 +8,10 @@ import PageShell from "@/components/PageShell.vue";
 import { noteDelete, noteGet, noteList, noteSave, noteSync } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
+import { NOTE_TYPE } from "@/enums";
 import { errorText } from "@/utils/format";
 import { prefixLines, renderMarkdown, wrapSelection } from "@/utils/markdown";
+import RichTextEditor from "./RichTextEditor.vue";
 
 const SAVE_STATE = {
   saved: "app.notes.saved",
@@ -24,6 +26,8 @@ const error = ref("");
 const current = ref(null);
 const title = ref("");
 const content = ref("");
+// 便签内容类型：1 纯文本 / 2 HTML / 3 Markdown，决定编辑器形态
+const types = ref(NOTE_TYPE.TEXT);
 const folder = ref("");
 const priority = ref(0);
 const pinned = ref(false);
@@ -35,6 +39,17 @@ const pendingDelete = ref(null);
 const previewMode = ref(false);
 const contentEl = ref(null);
 const renderedContent = computed(() => renderMarkdown(content.value));
+
+/** HTML 转纯文本，用于字数/行数统计，避免把标签算进去。 */
+function htmlToPlainText(value) {
+  const div = document.createElement("div");
+  div.innerHTML = value ?? "";
+  return (div.textContent || div.innerText || "").replace(/\u00a0/g, " ");
+}
+
+const plainContent = computed(() =>
+  types.value === NOTE_TYPE.HTML ? htmlToPlainText(content.value) : content.value,
+);
 
 function applyEdit(result) {
   content.value = result.value;
@@ -74,8 +89,8 @@ let saving = false;
 const visibleNotes = computed(() =>
   showArchived.value ? notes.value : notes.value.filter((note) => !note.archived),
 );
-const charCount = computed(() => content.value.length);
-const lineCount = computed(() => (content.value ? content.value.split("\n").length : 1));
+const charCount = computed(() => plainContent.value.length);
+const lineCount = computed(() => (plainContent.value ? plainContent.value.split("\n").length : 1));
 const dirty = computed(
   () => saveState.value === SAVE_STATE.unsaved || saveState.value === SAVE_STATE.saving,
 );
@@ -98,11 +113,29 @@ function displayTitle(note) {
   return note.title || t("app.notes.untitled");
 }
 
+/** 归一化便签类型，非法值按纯文本处理。 */
+function normalizeNoteType(value) {
+  const type = Number(value);
+  return type === NOTE_TYPE.HTML || type === NOTE_TYPE.MARKDOWN ? type : NOTE_TYPE.TEXT;
+}
+
+/** 便签类型变更：仅标记脏，保存时落库；编辑器按类型自动切换。 */
+function onTypeChange() {
+  markDirty();
+}
+
+/** HTML 编辑器内容回写。 */
+function onContentUpdate(value) {
+  content.value = value;
+  markDirty();
+}
+
 /** 把详情同步到编辑器字段。 */
 function applyDetail(detail) {
   current.value = detail;
   title.value = detail.title;
   content.value = detail.content;
+  types.value = normalizeNoteType(detail.types);
   folder.value = detail.folder || "";
   priority.value = detail.priority ?? 0;
   pinned.value = Boolean(detail.pinned);
@@ -157,7 +190,11 @@ async function createNote() {
   await flushSave();
 
   try {
-    const saved = await noteSave({ title: t("app.notes.untitled"), content: "" });
+    const saved = await noteSave({
+      title: t("app.notes.untitled"),
+      content: "",
+      types: NOTE_TYPE.TEXT,
+    });
     await load(saved.id);
     applyDetail(saved);
     saveState.value = SAVE_STATE.saved;
@@ -193,6 +230,7 @@ async function saveNow() {
   try {
     const saved = await noteSave({
       id: current.value.id,
+      types: types.value,
       title: title.value,
       content: content.value,
       folder: folder.value,
@@ -363,6 +401,11 @@ onBeforeUnmount(() => {
       <section v-if="current" class="note-editor">
         <input v-model="title" class="note-title" :placeholder="$t('app.notes.titlePlaceholder')" @input="markDirty" />
         <div class="note-meta">
+          <select v-model.number="types" class="input note-type" @change="onTypeChange">
+            <option :value="NOTE_TYPE.TEXT">{{ $t("app.notes.typeText") }}</option>
+            <option :value="NOTE_TYPE.HTML">{{ $t("app.notes.typeHtml") }}</option>
+            <option :value="NOTE_TYPE.MARKDOWN">{{ $t("app.notes.typeMarkdown") }}</option>
+          </select>
           <input
             v-model="folder"
             class="input note-folder"
@@ -383,31 +426,50 @@ onBeforeUnmount(() => {
             {{ $t("app.notes.archived") }}
           </label>
         </div>
-        <div class="note-toolbar">
-          <button type="button" class="md-btn" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
-          <button type="button" class="md-btn" :title="$t('app.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
-          <button type="button" class="md-btn" :title="$t('app.notes.mdStrike')" @click="wrapInline('~~', '~~')"><del>S</del></button>
-          <button type="button" class="md-btn" :title="$t('app.notes.mdHeading')" @click="prefixLine('# ')">H</button>
-          <button type="button" class="md-btn" :title="$t('app.notes.mdList')" @click="prefixLine('- ')">•</button>
-          <button type="button" class="md-btn" :title="$t('app.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
-          <button type="button" class="md-btn" :title="$t('app.notes.mdQuote')" @click="prefixLine('> ')">❝</button>
-          <button type="button" class="md-btn" :title="$t('app.notes.mdCode')" @click="wrapInline('`', '`')">&lt;/&gt;</button>
-          <button type="button" class="md-btn" :title="$t('app.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
-          <span class="md-spacer"></span>
-          <button type="button" class="md-btn" @click="previewMode = !previewMode">
-            {{ previewMode ? $t("app.notes.mdEdit") : $t("app.notes.mdPreview") }}
-          </button>
-        </div>
+        <!-- 纯文本：无格式工具栏 -->
         <textarea
-          v-if="!previewMode"
-          ref="contentEl"
+          v-if="types === NOTE_TYPE.TEXT"
           v-model="content"
           class="note-content"
           :placeholder="$t('app.notes.contentPlaceholder')"
           spellcheck="false"
           @input="markDirty"
         />
-        <div v-else class="md-body note-preview" v-html="renderedContent"></div>
+        <!-- Markdown：源码编辑 + 工具栏 + 预览切换 -->
+        <template v-else-if="types === NOTE_TYPE.MARKDOWN">
+          <div class="note-toolbar">
+            <button type="button" class="md-btn" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
+            <button type="button" class="md-btn" :title="$t('app.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
+            <button type="button" class="md-btn" :title="$t('app.notes.mdStrike')" @click="wrapInline('~~', '~~')"><del>S</del></button>
+            <button type="button" class="md-btn" :title="$t('app.notes.mdHeading')" @click="prefixLine('# ')">H</button>
+            <button type="button" class="md-btn" :title="$t('app.notes.mdList')" @click="prefixLine('- ')">•</button>
+            <button type="button" class="md-btn" :title="$t('app.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
+            <button type="button" class="md-btn" :title="$t('app.notes.mdQuote')" @click="prefixLine('> ')">❝</button>
+            <button type="button" class="md-btn" :title="$t('app.notes.mdCode')" @click="wrapInline('`', '`')">&lt;/&gt;</button>
+            <button type="button" class="md-btn" :title="$t('app.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
+            <span class="md-spacer"></span>
+            <button type="button" class="md-btn" @click="previewMode = !previewMode">
+              {{ previewMode ? $t("app.notes.mdEdit") : $t("app.notes.mdPreview") }}
+            </button>
+          </div>
+          <textarea
+            v-if="!previewMode"
+            ref="contentEl"
+            v-model="content"
+            class="note-content"
+            :placeholder="$t('app.notes.contentPlaceholder')"
+            spellcheck="false"
+            @input="markDirty"
+          />
+          <div v-else class="md-body note-preview" v-html="renderedContent"></div>
+        </template>
+        <!-- HTML：富文本编辑器（所见即所得） -->
+        <RichTextEditor
+          v-else
+          :model-value="content"
+          :placeholder="$t('app.notes.contentPlaceholder')"
+          @update:model-value="onContentUpdate"
+        />
         <div class="note-status">
           <span>{{ $t("app.notes.stats", { chars: charCount, lines: lineCount }) }}</span>
           <span class="note-status-right">
@@ -630,6 +692,10 @@ onBeforeUnmount(() => {
 
 .note-priority {
   width: 96px;
+}
+
+.note-type {
+  width: 112px;
 }
 
 .note-content {

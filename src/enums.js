@@ -72,4 +72,7 @@ export const GTD_REMIND = { CLOSE: 1, OPEN: 2 };
 
 export const GTD_NOTICE = { NONE: 0, SMS: 1, EMAIL: 2, ALERT: 3 };
 
+// 便签内容类型，与 nas_app_notes.types 一致
+export const NOTE_TYPE = { TEXT: 1, HTML: 2, MARKDOWN: 3 };
+
 export const PAGE = { SIZE: 50, REMOTE_LIMIT: 200, TASK_POLL_MS: 5000 };
