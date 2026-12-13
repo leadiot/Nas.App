@@ -10,6 +10,9 @@ import tickerBackup from "@/assets/home/img_ticker_backup.jpg";
 import tickerMedia from "@/assets/home/img_ticker_media.jpg";
 import tickerXibao from "@/assets/home/img_ticker_xibao.jpg";
 import ScIcon from "@/components/ScIcon.vue";
+import ScCard from "@/components/ScCard.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import { accessHistoryList, homeTicker, syncLogList } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -233,7 +236,7 @@ onActivated(loadRecent);
     </section>
 
     <div class="home-grid">
-      <section class="panel quick-panel">
+      <ScCard flush class="quick-panel">
         <header class="panel-head">
           <h2>{{ $t("home.section.quick") }}</h2>
           <!-- <p>{{ $t("home.section.quick.hint") }}</p> -->
@@ -250,10 +253,10 @@ onActivated(loadRecent);
             </span>
           </button>
         </div>
-      </section>
+      </ScCard>
 
-      <section class="panel recent-panel">
-        <header class="panel-head recent-head">
+      <ScCard flush class="recent-panel">
+        <header class="panel-head">
           <div>
             <h2>{{ $t("home.section.recent") }}</h2>
             <!-- <p>{{ $t("home.recent.hint") }}</p> -->
@@ -270,26 +273,22 @@ onActivated(loadRecent);
           </div>
         </header>
 
-        <div v-if="loading" class="recent-placeholder">{{ $t("home.recent.loading") }}</div>
-        <div v-else-if="!recent.length" class="recent-placeholder">
-          <ScIcon name="file" class="placeholder-icon" />
-          <p>{{ $t("home.recent.empty") }}</p>
-        </div>
-        <div v-else class="recent-list">
-          <button v-for="(row, index) in recent" :key="row.id || index" type="button" class="recent-row"
-            @click="openRecent(row)">
-            <span class="recent-icon">
+        <ScList :loading="loading" :empty="!recent.length" max-height="460px">
+          <template #loading>{{ $t("home.recent.loading") }}</template>
+          <template #empty>
+            <ScIcon name="file" class="placeholder-icon" />
+            <p>{{ $t("home.recent.empty") }}</p>
+          </template>
+          <ScListItem v-for="(row, index) in recent" :key="row.id || index" @click="openRecent(row)">
+            <template #icon>
               <ScIcon :name="fileIconName(row)" />
-            </span>
-            <span class="recent-copy">
-              <span class="recent-name">{{ row.name }}</span>
-              <span class="recent-path">{{ row.displayPath }}</span>
-            </span>
-            <span class="recent-time">{{ formatShortTime(row.time) }}</span>
-            <ScIcon name="chevron-right" class="recent-arrow" />
-          </button>
-        </div>
-      </section>
+            </template>
+            <span class="recent-name">{{ row.name }}</span>
+            <span class="recent-path">{{ row.displayPath }}</span>
+            <template #trailing>{{ formatShortTime(row.time) }}</template>
+          </ScListItem>
+        </ScList>
+      </ScCard>
     </div>
 
     <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios"
@@ -305,8 +304,7 @@ onActivated(loadRecent);
   gap: 16px;
 }
 
-/* 通用面板 */
-.panel,
+/* 轮播面板外壳（快捷入口 / 最近文件已改用 ScCard flush，其外壳样式由组件提供） */
 .ticker-panel {
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -571,10 +569,6 @@ onActivated(loadRecent);
 }
 
 /* 最近文件 */
-.recent-head {
-  align-items: center;
-}
-
 .recent-tabs {
   display: flex;
   gap: 4px;
@@ -601,109 +595,30 @@ onActivated(loadRecent);
   font-weight: 600;
 }
 
-.recent-list {
-  max-height: 460px;
-  overflow-y: auto;
-}
-
-.recent-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 54px;
-  padding: 8px 18px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-  text-align: left;
-  transition: background 150ms ease;
-}
-
-.recent-row+.recent-row {
-  border-top: 1px solid var(--border);
-}
-
-.recent-row:hover {
-  background: var(--hover);
-}
-
-.recent-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.recent-icon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.recent-copy {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 1px;
-}
-
+/* 最近文件：行骨架 / 分隔 / 箭头 / 空态由 ScList + ScListItem 承担；
+ * 这里只保留透传到默认槽的两行文案样式。 */
 .recent-name,
 .recent-path {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .recent-name {
-  font-size: 13px;
+  color: var(--sc-on-surface);
+  font-size: var(--sc-font-md);
 }
 
 .recent-path {
-  color: var(--text-soft);
-  font-size: 11px;
-}
-
-.recent-time {
-  flex: none;
-  color: var(--muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.recent-arrow {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--muted);
-}
-
-.recent-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 180px;
-  padding: 24px;
-  color: var(--text-soft);
-  font-size: 13px;
-}
-
-.recent-placeholder p {
-  margin: 0;
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-xs);
 }
 
 .placeholder-icon {
   width: 32px;
   height: 32px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 button:focus-visible {
@@ -722,8 +637,7 @@ button:focus-visible {
   .ticker-arrow,
   .ticker-dot,
   .quick-entry,
-  .recent-tab,
-  .recent-row {
+  .recent-tab {
     transition: none;
   }
 

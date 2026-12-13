@@ -38,6 +38,12 @@ export const scExamples = [
     component: example(() => import("./CardExample.vue")),
   },
   {
+    key: "list",
+    name: "ScList",
+    group: "base",
+    component: example(() => import("./ListExample.vue")),
+  },
+  {
     key: "tag",
     name: "ScTag",
     group: "base",

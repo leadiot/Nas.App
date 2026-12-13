@@ -68,7 +68,12 @@ props：
 - `ScInput`：`v-model`、`clearable`、`size`、`#prefix/#suffix`。
 - `ScDialog`：`v-model:open`、`title`、`closeOnMask`、`#header/#actions`。
   **只负责弹出对话框的一致性**（遮罩 / 标题 / 关闭 / 返回键），不接管 Activity。
-- `ScCard`：`hoverable`、`#header/#footer`。
+- `ScCard`：`hoverable`、`flush`（面板型，去内边距 / gap 并裁圆角）、`#header/#footer`。
+- `ScList` + `ScListItem`：列表容器与行。容器管滚动（`maxHeight`）、分隔（`divided`）
+  与**内建加载态 / 空态**（`loading`/`empty`，文案可用 `#loading/#empty` 插槽覆盖）；
+  行管「图标 + 文案 + 尾部 + 箭头」骨架（`title/subtitle`、`active`、`arrow`，
+  `#icon/#trailing/默认` 槽）。业务（图标名、打开逻辑、文案）留在页面。
+  已用于桌面首页「最近文件」与搜索结果列表。
 - `ScTag`：`type`、`variant`（soft/solid/outline）、`round`。
 
 ### 平台专属
@@ -107,7 +112,7 @@ props：
 - 入口：桌面「系统」菜单 →「组件示例」；移动端「我的」→「组件示例」。
 - 页面：`src/views/common/scExamples/ScGalleryView.vue`（两端共用 `ScPage`），
   左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
-- 每个组件一个**独立示例 SFC**：`scExamples/{Button,Input,Dialog,Card,Tag,Icon,Page,Table,SwipeRow}Example.vue`，
+- 每个组件一个**独立示例 SFC**：`scExamples/{Button,Input,Dialog,Card,List,Tag,Icon,Page,Table,SwipeRow}Example.vue`，
   统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
 - 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
   三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。

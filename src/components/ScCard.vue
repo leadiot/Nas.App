@@ -1,17 +1,20 @@
 <!--
  * ScCard —— sc 体系卡片。对齐旧 .card，提供 #header / 默认 / #footer 槽。
  * hoverable 开启悬停抬升；clickable 由 $attrs 透传 @click 时自动加手型。
+ * flush 去内边距 / gap 并裁圆角，用于「自带内边距、头部含通栏分隔线」的面板型卡片
+ * （如首页快捷入口 / 最近文件），内部布局完全交给内容自身控制。
  -->
 <script setup>
 defineProps({
   hoverable: { type: Boolean, default: false },
+  flush: { type: Boolean, default: false },
 });
 </script>
 
 <template>
   <div
     class="sc-card"
-    :class="{ 'sc-card--hoverable': hoverable }"
+    :class="{ 'sc-card--hoverable': hoverable, 'sc-card--flush': flush }"
     v-bind="$attrs"
   >
     <header v-if="$slots.header" class="sc-card__header"><slot name="header" /></header>
@@ -35,6 +38,15 @@ defineProps({
 .sc-card--hoverable:hover {
   border-color: var(--sc-primary-border);
   box-shadow: var(--sc-shadow-md);
+}
+/* 面板型：去内边距 / gap 并裁圆角，子元素的通栏分隔线与贴边列表保持不变 */
+.sc-card--flush {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.sc-card--flush .sc-card__body {
+  gap: 0;
 }
 .sc-card__header {
   display: flex;

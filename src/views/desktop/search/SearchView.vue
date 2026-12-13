@@ -8,6 +8,8 @@
 import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import {
   docList,
   localSearch,
@@ -305,24 +307,21 @@ onActivated(async () => {
         <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
         <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
         <div v-else class="panel result-list">
-          <button
-            v-for="(row, index) in results"
-            :key="row.key"
-            type="button"
-            class="result-row"
-            :class="{ active: index === activeIndex }"
-            @click="openResult(row)"
-            @mouseenter="activeIndex = index"
-          >
-            <span class="result-icon"><ScIcon :name="fileIconName(row)" /></span>
-            <span class="result-copy">
+          <ScList :divided="false">
+            <ScListItem
+              v-for="(row, index) in results"
+              :key="row.key"
+              :active="index === activeIndex"
+              @click="openResult(row)"
+              @mouseenter="activeIndex = index"
+            >
+              <template #icon><ScIcon :name="fileIconName(row)" /></template>
               <span class="result-name">{{ row.name }}</span>
               <span class="result-meta">
                 {{ row.meta || $t("files.file") }} · {{ formatShortTime(row.time) }}
               </span>
-            </span>
-            <ScIcon name="chevron-right" class="result-arrow" />
-          </button>
+            </ScListItem>
+          </ScList>
         </div>
       </template>
     </div>
@@ -481,72 +480,28 @@ onActivated(async () => {
   overflow: hidden;
 }
 
-.result-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 14px;
-  border: none;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.result-row:hover,
-.result-row.active {
-  background: var(--panel-alt);
-}
-
-.result-row.active .result-name {
-  color: var(--accent);
-}
-
-.result-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--panel-alt);
-  color: var(--accent);
-}
-
-.result-icon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.result-copy {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-}
-
+/* 搜索结果：行骨架由 ScList + ScListItem 承担；这里只保留透传默认槽的两行文案样式 */
 .result-name {
+  display: block;
   overflow: hidden;
-  color: var(--text);
-  font-size: 14px;
+  color: var(--sc-on-surface);
+  font-size: var(--sc-font-md);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .result-meta {
+  display: block;
   overflow: hidden;
-  color: var(--muted);
-  font-size: 11px;
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.result-arrow {
-  width: 16px;
-  height: 16px;
-  color: var(--muted);
+/* activeIndex 键盘高亮：ScListItem 的激活态需穿透到自定义标题 */
+:deep(.sc-list-item--active) .result-name {
+  color: var(--sc-primary);
 }
 
 </style>
