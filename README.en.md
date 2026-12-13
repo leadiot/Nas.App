@@ -11,11 +11,34 @@ This repository is the desktop client: it talks to the Nas.Net server and provid
 - **Device binding**: enter service address, device code and device password manually; on mobile you can scan a QR code (from a screenshot or an image file); a built-in demo account gives a one-click trial; terms of service and privacy policy must be accepted before binding and are readable offline.
 - **Remote spaces**: browse and operate on device, public and private spaces; restore or permanently delete from the recycle bin; search and per-column settings.
 - **Two-way sync**: map several remote directories to local folders, with a background scheduler, local filesystem watching, chunked transfers, retries, sync logs and whole-file checksum verification.
-- **Media and text**: images, audio and video stream straight from the server without downloading; text files open in the built-in viewer; unknown types can be handed to the system default application.
-- **Notes and tasks**: notes and GTD tasks are stored locally and can be synced with the server.
+- **Media and text**: images, audio and video stream straight from the server without downloading; text, image, audio, video, office and archive libraries are browsable by category; unknown types can be handed to the system default application.
+- **Notes**: stored locally and synced with the server, supporting plain text, rich text (HTML) and Markdown content types with an editor that follows the type — Markdown gets a formatting toolbar and read-only preview, rich text supports font size, colour, alignment and lists.
+- **Tasks (GTD)**: task lists and to-dos with priority, reminder time and completion state, synced with the server.
+- **Utilities**: contacts, SMS messages and TOTP authenticators managed locally and synced, with import and export.
 - **Tabs and tray**: pages open as tabs; minimize to the system tray, start on login, remember the window position.
 - **Interface**: light / dark / follow-system themes, and Simplified Chinese, Traditional Chinese and English.
 - **Auto-update**: the built-in updater checks and installs new versions from your own update source.
+
+## Screenshots
+
+The shots below come from the Windows and Android clients; the full gallery lives in [screenshots](screenshots) (`wos-*` and `web-*` show the web client, for reference).
+
+### Windows
+
+| | | |
+| :---: | :---: | :---: |
+| <img src="screenshots/win-11-bind.png" width="300" alt="Device binding"><br>Device binding | <img src="screenshots/win-20-home.png" width="300" alt="Home"><br>Home and shortcuts | <img src="screenshots/win-30-sync.png" width="300" alt="Sync"><br>Sync manager |
+| <img src="screenshots/win-33-files.png" width="300" alt="Local files"><br>Local files | <img src="screenshots/win-41-devices.png" width="300" alt="Remote spaces"><br>Remote spaces | <img src="screenshots/win-44-trash.png" width="300" alt="Recycle bin"><br>Recycle bin |
+| <img src="screenshots/win-67-notes.png" width="300" alt="Notes"><br>Notes | <img src="screenshots/win-68-gtd.png" width="300" alt="Tasks"><br>Tasks (GTD) | <img src="screenshots/win-69-otp.png" width="300" alt="Authenticator"><br>Authenticator |
+| <img src="screenshots/win-72-image.png" width="300" alt="Image preview"><br>Image preview | <img src="screenshots/win-74-video.png" width="300" alt="Video playback"><br>Video playback | <img src="screenshots/win-51-config.png" width="300" alt="Settings"><br>Settings |
+
+### Android
+
+| | | |
+| :---: | :---: | :---: |
+| <img src="screenshots/aos-12-bind.png" width="170" alt="Device binding"><br>Device binding | <img src="screenshots/aos-20-home.png" width="170" alt="Home"><br>Home | <img src="screenshots/aos-33-files.png" width="170" alt="Local files"><br>Local files |
+| <img src="screenshots/aos-40-remote.png" width="170" alt="Remote spaces"><br>Remote spaces | <img src="screenshots/aos-67-notes.png" width="170" alt="Notes"><br>Notes | <img src="screenshots/aos-68-gtd.png" width="170" alt="Tasks"><br>Tasks (GTD) |
+| <img src="screenshots/aos-72-image.png" width="170" alt="Image preview"><br>Image preview | <img src="screenshots/aos-74-video.png" width="170" alt="Video playback"><br>Video playback | <img src="screenshots/aos-52-about.png" width="170" alt="About"><br>About |
 
 ## Tech stack
 
@@ -114,7 +137,7 @@ Nas.Net.exe --app-data D:\nas-b
 ```
 src/                    Vue 3 frontend
   api/                  Tauri invoke wrappers grouped by feature (index.js re-exports all)
-  views/desktop/        desktop tabs: home/ local/ remote/ viewer/ settings/ about/ login/
+  views/desktop/        desktop tabs: home/ local/ remote/ viewer/ settings/ about/ login/ app/
   views/mobile/         mobile pages: home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/
   views/common/         shared preview state, app detail, quick entries
   components/           PageShell, DataTable, ColumnSettings, MediaView, ToastHost
@@ -135,11 +158,11 @@ src-tauri/src/          Rust backend
   state.rs/config.rs/session.rs/local_fs.rs/logger.rs/error.rs  infrastructure
 docs/spec/              per-phase requirements and task docs (p3 remote file ops ... p9 GTD sync)
 scripts/                release and Android build helpers
+screenshots/            UI screenshots (win-* Windows, aos-* Android, wos-*/web-* web client)
 ```
 
 ## Links
 
-- Server and protocol: https://gitee.com/leadiot/nas.net
 - Mirrors of this repository: GitHub `leadiot/Nas.App`, Gitee `leadiot/nas.app`, GitCode `LeadIOT/Nas.App`
 - Online help: http://www.c-nas.net/help.html
 - Update source: http://www.c-nas.net/updates/latest.json
@@ -152,4 +175,4 @@ Read [AGENTS.md](AGENTS.md) before changing anything: directory conventions, kee
 
 ## License
 
-This project is licensed under LGPL-3.0. See [LICENSE](LICENSE) for details.
+This project is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). See [LICENSE](LICENSE) for details.

@@ -11,11 +11,34 @@
 - **设备绑定**：手工输入服务地址 + 设备码 + 设备口令；移动端支持二维码扫码（截图/相册）；内置演示账户可一键体验；绑定前需同意服务协议与隐私条款（离线可读）。
 - **远端空间**：设备空间、公共空间、私密空间浏览与文件操作，回收站还原 / 彻底删除，搜索与列设置。
 - **双向同步**：目录管理（多个远端目录映射到本地），后台常驻调度 + 本地文件监听，分片传输、失败重试、同步日志与断点校验。
-- **媒体与文本**：图片 / 音频 / 视频走服务端流式地址直接预览，不下载到本地；文本内置查看器；未知类型可用系统默认应用打开。
-- **笔记与待办**：笔记（GTD 待办）本地保存并可与服务端同步。
+- **媒体与文本**：图片 / 音频 / 视频走服务端流式地址直接预览，不下载到本地；文本、图片、音频、视频、办公、归档六类文档库分类浏览；未知类型可用系统默认应用打开。
+- **便签**：本地保存并与服务端同步，支持纯文本、富文本（HTML）、Markdown 三种内容类型，按类型切换编辑界面 —— Markdown 有格式工具栏与只读预览，富文本支持字号、颜色、对齐、列表等格式。
+- **待办（GTD）**：任务清单与待办管理，支持优先级、提醒时间与完成状态，可与服务端同步。
+- **实用工具**：联系人、短信、动态口令（TOTP）本地管理并同步，支持导入与导出。
 - **多标签页与托盘**：页面以标签页方式打开，支持最小化到托盘、开机自启、窗口位置记忆。
 - **界面**：浅色 / 深色 / 跟随系统，中文简体 / 繁体 / English 三语。
 - **自动更新**：内置更新器，从自建更新源检查并安装新版本。
+
+## 界面预览
+
+以下截图取自 Windows 与 Android 客户端，完整图集见 [screenshots](screenshots)（`wos-*`、`web-*` 为网页版界面，供对照）。
+
+### Windows
+
+| | | |
+| :---: | :---: | :---: |
+| <img src="screenshots/win-11-bind.png" width="300" alt="设备绑定"><br>设备绑定 | <img src="screenshots/win-20-home.png" width="300" alt="首页"><br>首页与快捷入口 | <img src="screenshots/win-30-sync.png" width="300" alt="同步管理"><br>同步管理 |
+| <img src="screenshots/win-33-files.png" width="300" alt="本地文件"><br>本地文件 | <img src="screenshots/win-41-devices.png" width="300" alt="远端空间"><br>远端空间 | <img src="screenshots/win-44-trash.png" width="300" alt="回收站"><br>回收站 |
+| <img src="screenshots/win-67-notes.png" width="300" alt="便签"><br>便签 | <img src="screenshots/win-68-gtd.png" width="300" alt="待办"><br>待办（GTD） | <img src="screenshots/win-69-otp.png" width="300" alt="动态口令"><br>动态口令 |
+| <img src="screenshots/win-72-image.png" width="300" alt="图片预览"><br>图片预览 | <img src="screenshots/win-74-video.png" width="300" alt="视频播放"><br>视频播放 | <img src="screenshots/win-51-config.png" width="300" alt="设置"><br>设置 |
+
+### Android
+
+| | | |
+| :---: | :---: | :---: |
+| <img src="screenshots/aos-12-bind.png" width="170" alt="设备绑定"><br>设备绑定 | <img src="screenshots/aos-20-home.png" width="170" alt="首页"><br>首页 | <img src="screenshots/aos-33-files.png" width="170" alt="本地文件"><br>本地文件 |
+| <img src="screenshots/aos-40-remote.png" width="170" alt="远端空间"><br>远端空间 | <img src="screenshots/aos-67-notes.png" width="170" alt="便签"><br>便签 | <img src="screenshots/aos-68-gtd.png" width="170" alt="待办"><br>待办（GTD） |
+| <img src="screenshots/aos-72-image.png" width="170" alt="图片预览"><br>图片预览 | <img src="screenshots/aos-74-video.png" width="170" alt="视频播放"><br>视频播放 | <img src="screenshots/aos-52-about.png" width="170" alt="关于"><br>关于 |
 
 ## 技术栈
 
@@ -114,7 +137,7 @@ Nas.Net.exe --app-data D:\nas-b
 ```
 src/                    Vue 3 前端
   api/                  按业务拆分的 Tauri invoke 封装（index.js 统一导出）
-  views/desktop/        桌面多标签页：home/ local/ remote/ viewer/ settings/ about/ login/
+  views/desktop/        桌面多标签页：home/ local/ remote/ viewer/ settings/ about/ login/ app/
   views/mobile/         移动端：home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/
   views/common/         filePreview、appDetail、quickEntries 等跨端共享状态与入口
   components/           PageShell、DataTable、ColumnSettings、MediaView、ToastHost
@@ -135,11 +158,11 @@ src-tauri/src/          Rust 后端
   state.rs/config.rs/session.rs/local_fs.rs/logger.rs/error.rs  基础设施
 docs/spec/              各阶段需求与任务文档（p3 远端文件操作 … p9 GTD 同步）
 scripts/                发布与 Android 构建辅助脚本
+screenshots/            界面截图（win-* Windows、aos-* Android、wos-*/web-* 网页版）
 ```
 
 ## 相关链接
 
-- 服务端与协议：https://gitee.com/leadiot/nas.net
 - 本仓库镜像：GitHub `leadiot/Nas.App`、Gitee `leadiot/nas.app`、GitCode `LeadIOT/Nas.App`
 - 在线帮助：http://www.c-nas.net/help.html
 - 更新源：http://www.c-nas.net/updates/latest.json
@@ -152,4 +175,4 @@ scripts/                发布与 Android 构建辅助脚本
 
 ## 许可
 
-本项目采用 LGPL-3.0 许可，详见仓库根目录的 [LICENSE](LICENSE)。
+本项目采用 GNU Affero 通用公共许可证第 3 版（AGPL-3.0）许可，详见仓库根目录的 [LICENSE](LICENSE)。
