@@ -1,11 +1,11 @@
 <!--
   HTML 富文本编辑器（便签 types = 2）。
-  基于 contenteditable + document.execCommand，与 Scm.Vue 便签对齐：
+  基于 contenteditable + document.execCommand：
   字号、加粗/斜体/下划线/删除线、文字/背景色、对齐、列表、撤销重做、清除格式。
   粘贴统一过滤为纯文本，避免外部样式污染；内容以 innerHTML 原样存储。
 -->
 <script setup>
-import { ref, watch, onMounted } from "vue";
+import { onMounted, ref, watch } from "vue";
 import AppIcon from "@/components/AppIcon.vue";
 
 const props = defineProps({
@@ -120,12 +120,17 @@ defineExpose({ focus: focusEditor });
 
 <template>
   <div class="rt-wrap">
-    <div class="note-toolbar rt-toolbar">
-      <select class="md-btn rt-select" :title="$t('app.notes.rtFontSize')" @mousedown="saveRange"
-        @change="onFontSizeChange">
+    <div class="note-toolbar">
+      <select
+        class="md-btn rt-select"
+        :title="$t('app.notes.rtFontSize')"
+        @mousedown="saveRange"
+        @change="onFontSizeChange"
+      >
         <option value="">{{ $t("app.notes.rtFontSize") }}</option>
         <option v-for="size in FONT_SIZES" :key="size" :value="size">{{ size }}px</option>
       </select>
+      <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.rtBold')" @mousedown.prevent="exec('bold')">
         <AppIcon name="format-bold" />
       </button>
@@ -138,33 +143,59 @@ defineExpose({ focus: focusEditor });
       <button type="button" class="md-btn" :title="$t('app.notes.rtStrike')" @mousedown.prevent="exec('strikeThrough')">
         <AppIcon name="format-strike-through" />
       </button>
+      <span class="note-toolbar-sep"></span>
       <label class="md-btn rt-color" :title="$t('app.notes.rtForeColor')" @mousedown="saveRange">
-        <span class="rt-color-swatch" :style="{ background: textColor }"></span>
+        <span class="rt-color-text">A</span>
+        <span class="rt-color-bar" :style="{ background: textColor }"></span>
         <input v-model="textColor" type="color" @change="applyColor('foreground')" />
       </label>
       <label class="md-btn rt-color" :title="$t('app.notes.rtBgColor')" @mousedown="saveRange">
-        <span class="rt-color-swatch rt-color-swatch--bg" :style="{ background: bgColor }"></span>
+        <span class="rt-color-fill" :style="{ background: bgColor }"></span>
         <input v-model="bgColor" type="color" @change="applyColor('background')" />
       </label>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignLeft')"
-        @mousedown.prevent="exec('justifyLeft')">
+      <span class="note-toolbar-sep"></span>
+      <button
+        type="button"
+        class="md-btn"
+        :title="$t('app.notes.rtAlignLeft')"
+        @mousedown.prevent="exec('justifyLeft')"
+      >
         <AppIcon name="format-align-left" />
       </button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignCenter')"
-        @mousedown.prevent="exec('justifyCenter')">
+      <button
+        type="button"
+        class="md-btn"
+        :title="$t('app.notes.rtAlignCenter')"
+        @mousedown.prevent="exec('justifyCenter')"
+      >
         <AppIcon name="format-align-center" />
       </button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtAlignRight')"
-        @mousedown.prevent="exec('justifyRight')">
+      <button
+        type="button"
+        class="md-btn"
+        :title="$t('app.notes.rtAlignRight')"
+        @mousedown.prevent="exec('justifyRight')"
+      >
         <AppIcon name="format-align-right" />
       </button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtUl')"
-        @mousedown.prevent="exec('insertUnorderedList')">
+      <span class="note-toolbar-sep"></span>
+      <button
+        type="button"
+        class="md-btn"
+        :title="$t('app.notes.rtUl')"
+        @mousedown.prevent="exec('insertUnorderedList')"
+      >
         <AppIcon name="format-list-bulleted" />
       </button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtOl')" @mousedown.prevent="exec('insertOrderedList')">
+      <button
+        type="button"
+        class="md-btn"
+        :title="$t('app.notes.rtOl')"
+        @mousedown.prevent="exec('insertOrderedList')"
+      >
         <AppIcon name="format-list-numbered" />
       </button>
+      <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.rtUndo')" @mousedown.prevent="exec('undo')">
         <AppIcon name="undo" />
       </button>
@@ -175,8 +206,15 @@ defineExpose({ focus: focusEditor });
         <AppIcon name="format-clear" />
       </button>
     </div>
-    <div ref="editorEl" class="note-content rt-editor" contenteditable="true" spellcheck="false"
-      :data-placeholder="placeholder" @input="syncFromDom" @paste="onPaste"></div>
+    <div
+      ref="editorEl"
+      class="note-content rt-editor"
+      contenteditable="true"
+      spellcheck="false"
+      :data-placeholder="placeholder"
+      @input="syncFromDom"
+      @paste="onPaste"
+    ></div>
   </div>
 </template>
 
@@ -188,20 +226,19 @@ defineExpose({ focus: focusEditor });
   flex-direction: column;
 }
 
-.rt-toolbar {
-  flex: none;
-}
-
-/* 基础外观复用全局 .md-btn；这里仅覆盖尺寸与文字垂直居中。 */
+/* 字号下拉：保留表单外观，与图标按钮区分 */
 .rt-select {
-  width: 86px;
-  line-height: 24px;
+  display: inline-block;
+  width: 82px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  cursor: pointer;
 }
 
 .rt-color {
   position: relative;
-  display: inline-flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 1px;
   cursor: pointer;
 }
 
@@ -214,24 +251,30 @@ defineExpose({ focus: focusEditor });
   cursor: pointer;
 }
 
-.rt-color-swatch {
-  width: 20px;
-  height: 20px;
+.rt-color-text {
+  height: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 12px;
+}
+
+.rt-color-bar {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.rt-color-fill {
+  width: 14px;
+  height: 14px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 3px;
 }
 
-.rt-color-swatch--bg {
-  box-shadow: inset 0 0 0 2px #fff;
-}
-
+/* 富文本正文：基础样式复用全局 .note-content，这里只补排版相关 */
 .rt-editor {
   display: block;
-  padding: 14px 16px;
   overflow-y: auto;
-  color: var(--text);
-  font-size: 14px;
-  line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
 }

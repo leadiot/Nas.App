@@ -202,36 +202,83 @@
 }
 
 /* ===== 便签编辑器工具栏（Markdown / 富文本共用） =====
-   桌面便签的 Markdown 工具栏与富文本工具栏复用同一组类，保证风格一致。 */
+   紧凑图标栏：纯图标按钮、固定 16px 图标、悬停高亮，按功能分组用细竖线分隔。 */
 .note-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  flex: none;
   gap: 2px;
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-bottom: 1px solid var(--border);
   background: var(--panel-alt);
 }
 
 .md-btn {
-  min-width: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
   height: 26px;
-  padding: 0 6px;
-  border: 1px solid transparent;
+  padding: 0 5px;
+  border: none;
   border-radius: 5px;
   background: transparent;
   color: var(--text-soft);
+  font-family: inherit;
   font-size: 12px;
+  line-height: 1;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.md-btn:hover {
+.md-btn svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.md-btn:not(:disabled):hover {
   background: var(--hover);
   color: var(--text);
 }
 
+.md-btn:not(:disabled):active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.md-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* 工具栏内按功能分组的细竖线 */
+.note-toolbar-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: var(--border);
+}
+
 .md-spacer {
   flex: 1;
+}
+
+/* 便签编辑器正文区（纯文本 / Markdown / 富文本共用） */
+.note-content {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  outline: none;
+  resize: none;
 }
 
 * {

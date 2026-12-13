@@ -2,7 +2,7 @@
  * 笔记视图
  */
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import DialogShell from "@/components/DialogShell.vue";
 import PageShell from "@/components/PageShell.vue";
 import { noteDelete, noteGet, noteList, noteSave, noteSync } from "@/api";
@@ -10,7 +10,8 @@ import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { NOTE_TYPE } from "@/enums";
 import { errorText } from "@/utils/format";
-import { prefixLines, renderMarkdown, wrapSelection } from "@/utils/markdown";
+import MarkdownEditor from "./MarkdownEditor.vue";
+import PlainTextEditor from "./PlainTextEditor.vue";
 import RichTextEditor from "./RichTextEditor.vue";
 
 const SAVE_STATE = {
@@ -35,10 +36,6 @@ const archived = ref(false);
 const showArchived = ref(false);
 const saveState = ref("");
 const pendingDelete = ref(null);
-// 正文以 Markdown 源码保存，预览只读渲染，不改变存储格式
-const previewMode = ref(false);
-const contentEl = ref(null);
-const renderedContent = computed(() => renderMarkdown(content.value));
 
 /** HTML 转纯文本，用于字数/行数统计，避免把标签算进去。 */
 function htmlToPlainText(value) {
@@ -51,34 +48,6 @@ const plainContent = computed(() =>
   types.value === NOTE_TYPE.HTML ? htmlToPlainText(content.value) : content.value,
 );
 
-function applyEdit(result) {
-  content.value = result.value;
-  markDirty();
-  nextTick(() => {
-    const el = contentEl.value;
-    if (!el) {
-      return;
-    }
-    el.focus();
-    el.setSelectionRange(result.start, result.end);
-  });
-}
-
-function wrapInline(before, after) {
-  const el = contentEl.value;
-  if (!el) {
-    return;
-  }
-  applyEdit(wrapSelection(content.value, el.selectionStart, el.selectionEnd, before, after));
-}
-
-function prefixLine(prefix) {
-  const el = contentEl.value;
-  if (!el) {
-    return;
-  }
-  applyEdit(prefixLines(content.value, el.selectionStart, el.selectionEnd, prefix));
-}
 const syncing = ref(false);
 const notice = ref("");
 usePageToast({ error, notice });
@@ -427,42 +396,19 @@ onBeforeUnmount(() => {
           </label>
         </div>
         <!-- 纯文本：无格式工具栏 -->
-        <textarea
+        <PlainTextEditor
           v-if="types === NOTE_TYPE.TEXT"
-          v-model="content"
-          class="note-content"
+          :model-value="content"
           :placeholder="$t('app.notes.contentPlaceholder')"
-          spellcheck="false"
-          @input="markDirty"
+          @update:model-value="onContentUpdate"
         />
         <!-- Markdown：源码编辑 + 工具栏 + 预览切换 -->
-        <template v-else-if="types === NOTE_TYPE.MARKDOWN">
-          <div class="note-toolbar">
-            <button type="button" class="md-btn" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
-            <button type="button" class="md-btn" :title="$t('app.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
-            <button type="button" class="md-btn" :title="$t('app.notes.mdStrike')" @click="wrapInline('~~', '~~')"><del>S</del></button>
-            <button type="button" class="md-btn" :title="$t('app.notes.mdHeading')" @click="prefixLine('# ')">H</button>
-            <button type="button" class="md-btn" :title="$t('app.notes.mdList')" @click="prefixLine('- ')">•</button>
-            <button type="button" class="md-btn" :title="$t('app.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
-            <button type="button" class="md-btn" :title="$t('app.notes.mdQuote')" @click="prefixLine('> ')">❝</button>
-            <button type="button" class="md-btn" :title="$t('app.notes.mdCode')" @click="wrapInline('`', '`')">&lt;/&gt;</button>
-            <button type="button" class="md-btn" :title="$t('app.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
-            <span class="md-spacer"></span>
-            <button type="button" class="md-btn" @click="previewMode = !previewMode">
-              {{ previewMode ? $t("app.notes.mdEdit") : $t("app.notes.mdPreview") }}
-            </button>
-          </div>
-          <textarea
-            v-if="!previewMode"
-            ref="contentEl"
-            v-model="content"
-            class="note-content"
-            :placeholder="$t('app.notes.contentPlaceholder')"
-            spellcheck="false"
-            @input="markDirty"
-          />
-          <div v-else class="md-body note-preview" v-html="renderedContent"></div>
-        </template>
+        <MarkdownEditor
+          v-else-if="types === NOTE_TYPE.MARKDOWN"
+          :model-value="content"
+          :placeholder="$t('app.notes.contentPlaceholder')"
+          @update:model-value="onContentUpdate"
+        />
         <!-- HTML：富文本编辑器（所见即所得） -->
         <RichTextEditor
           v-else
@@ -698,20 +644,6 @@ onBeforeUnmount(() => {
   width: 112px;
 }
 
-.note-content {
-  flex: 1;
-  min-height: 0;
-  padding: 14px 16px;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  font-family: inherit;
-  font-size: 14px;
-  line-height: 1.7;
-  outline: none;
-  resize: none;
-}
-
 .note-status {
   display: flex;
   align-items: center;
@@ -752,12 +684,5 @@ onBeforeUnmount(() => {
   font-size: 13px;
   color: var(--muted);
   word-break: break-all;
-}
-
-.note-preview {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 14px 16px;
 }
 </style>
