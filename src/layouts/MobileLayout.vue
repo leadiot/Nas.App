@@ -86,7 +86,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mobile shell">
+  <div class="mobile shell" data-platform="mobile">
     <header v-if="!immersive && !ownAppbar" class="appbar">
       <button v-if="isChildPage" type="button" class="appbar-back" :aria-label="$t('common.back')" @click="goBack">
         <ScIcon name="arrow-back" />

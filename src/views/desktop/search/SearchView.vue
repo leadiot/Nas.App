@@ -8,6 +8,7 @@
 import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScCard from "@/components/ScCard.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import {
@@ -262,7 +263,7 @@ onActivated(async () => {
       <p v-if="kindTitle" class="kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>
 
       <template v-if="!searched">
-        <section v-if="history.length" class="panel history">
+        <ScCard v-if="history.length" flush class="history">
           <div class="panel-head">
             <span>{{ $t("search.history") }}</span>
             <button type="button" class="text-button" @click="clearHistory">
@@ -280,7 +281,7 @@ onActivated(async () => {
               {{ item.keyword }}
             </button>
           </div>
-        </section>
+        </ScCard>
         <p class="search-tip">{{ $t("search.tip") }}</p>
       </template>
 
@@ -306,7 +307,7 @@ onActivated(async () => {
 
         <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
         <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
-        <div v-else class="panel result-list">
+        <ScCard v-else flush class="result-list">
           <ScList :divided="false">
             <ScListItem
               v-for="(row, index) in results"
@@ -322,7 +323,7 @@ onActivated(async () => {
               </span>
             </ScListItem>
           </ScList>
-        </div>
+        </ScCard>
       </template>
     </div>
 
@@ -395,11 +396,10 @@ onActivated(async () => {
   background: var(--panel-alt);
 }
 
-.panel {
+/* 面板外壳由 ScCard flush 承担，这里只保留与上方工具条的间距 */
+.history,
+.result-list {
   margin-top: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
 }
 
 .panel-head {
@@ -474,10 +474,6 @@ onActivated(async () => {
   border-bottom-color: var(--accent);
   color: var(--accent);
   font-weight: 600;
-}
-
-.result-list {
-  overflow: hidden;
 }
 
 /* 搜索结果：行骨架由 ScList + ScListItem 承担；这里只保留透传默认槽的两行文案样式 */

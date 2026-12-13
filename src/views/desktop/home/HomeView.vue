@@ -202,7 +202,7 @@ onActivated(loadRecent);
 
 <template>
   <div class="home">
-    <section class="ticker-panel" :aria-label="$t('home.section.ticker')">
+    <ScCard flush :aria-label="$t('home.section.ticker')">
       <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
         <div v-for="(card, index) in cards" :key="index" class="ticker-card">
           <img v-if="card.image" :src="card.image" class="ticker-image" alt="" @error="onTickerImageError(index)" />
@@ -233,7 +233,7 @@ onActivated(loadRecent);
           <ScIcon name="chevron-right" />
         </button>
       </div>
-    </section>
+    </ScCard>
 
     <div class="home-grid">
       <ScCard flush class="quick-panel">
@@ -304,20 +304,8 @@ onActivated(loadRecent);
   gap: 16px;
 }
 
-/* 轮播面板外壳（快捷入口 / 最近文件已改用 ScCard flush，其外壳样式由组件提供） */
-.ticker-panel {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-  overflow: hidden;
-}
-
-/* 信息条轮播：桌面加高，控制条沿用移动端的 dots 并补左右箭头 */
-.ticker-panel {
-  display: flex;
-  flex-direction: column;
-}
-
+/* 三块面板外壳均由 ScCard flush 提供，这里只定义内部轮播内容。
+   控制条沿用移动端的 dots 并补左右箭头，桌面加高。 */
 .ticker-track {
   display: flex;
   overflow-x: auto;

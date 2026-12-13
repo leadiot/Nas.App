@@ -5,6 +5,7 @@
  -->
 <script setup>
 import { computed, onActivated, onMounted, ref, watch } from "vue";
+import ScCard from "@/components/ScCard.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import {
   docList,
@@ -184,7 +185,7 @@ onActivated(async () => {
     <p v-if="kindTitle" class="kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>
 
     <template v-if="!searched">
-      <section v-if="history.length" class="mobile-card panel history">
+      <ScCard v-if="history.length" flush class="history">
         <div class="panel-head">
           <span>{{ $t("search.history") }}</span>
           <button type="button" class="text-button" @click="clearHistory">
@@ -196,7 +197,7 @@ onActivated(async () => {
             {{ item.keyword }}
           </button>
         </div>
-      </section>
+      </ScCard>
       <p class="search-tip">{{ $t("search.tip") }}</p>
     </template>
 
@@ -212,7 +213,7 @@ onActivated(async () => {
 
       <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
       <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
-      <div v-else class="mobile-card panel result-list">
+      <ScCard v-else flush class="result-list">
         <button v-for="row in results" :key="row.key" type="button" class="result-row" @click="openResult(row)">
           <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }">
             <ScIcon :name="fileIconName(row)" />
@@ -226,7 +227,7 @@ onActivated(async () => {
           </span>
           <ScIcon name="chevron-right" class="ap-arrow" />
         </button>
-      </div>
+      </ScCard>
     </template>
   </div>
 </template>
@@ -290,7 +291,8 @@ onActivated(async () => {
   color: var(--muted);
 }
 
-.panel {
+.history,
+.result-list {
   margin-top: 12px;
 }
 
@@ -356,10 +358,6 @@ onActivated(async () => {
 .tab.active {
   color: var(--accent);
   font-weight: 600;
-}
-
-.result-list {
-  overflow: hidden;
 }
 
 .result-row {

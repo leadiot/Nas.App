@@ -9,6 +9,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import tickerBackup from "@/assets/home/img_ticker_backup.jpg";
 import tickerMedia from "@/assets/home/img_ticker_media.jpg";
 import tickerXibao from "@/assets/home/img_ticker_xibao.jpg";
+import ScCard from "@/components/ScCard.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import {
   accessHistoryList,
@@ -183,7 +184,7 @@ onActivated(loadRecent);
       <span class="search-hint">{{ $t("home.searchHint") }}</span>
     </button>
 
-    <section class="ticker-panel mobile-card">
+    <ScCard flush class="ticker-panel">
       <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
         <div v-for="(card, index) in cards" :key="index" class="ticker-card">
           <img v-if="card.image" :src="card.image" class="ticker-image" alt="" @error="onTickerImageError(index)" />
@@ -201,9 +202,9 @@ onActivated(loadRecent);
       <div v-if="cards.length > 1" class="ticker-dots" aria-hidden="true">
         <span v-for="(card, index) in cards" :key="index" class="ticker-dot" :class="{ active: index === activeDot }" />
       </div>
-    </section>
+    </ScCard>
 
-    <section class="quick-card mobile-card">
+    <ScCard flush class="quick-card">
       <div class="quick-grid">
         <button v-for="entry in QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
           @click="openQuick(entry)">
@@ -213,7 +214,7 @@ onActivated(loadRecent);
           <span class="quick-name">{{ $t(entry.titleKey) }}</span>
         </button>
       </div>
-    </section>
+    </ScCard>
 
     <div class="recent-tabs">
       <button type="button" class="recent-tab" :class="{ active: tab === 'viewed' }" @click="switchTab('viewed')">
@@ -226,7 +227,7 @@ onActivated(loadRecent);
       </button>
     </div>
 
-    <section v-if="recent.length" class="mobile-card recent-card">
+    <ScCard v-if="recent.length" flush class="recent-card">
       <div class="recent-list">
         <button v-for="(row, index) in recent" :key="row.id || index" type="button" class="recent-row"
           @click="openRecent(row)">
@@ -240,7 +241,7 @@ onActivated(loadRecent);
           <ScIcon name="chevron-right" class="ap-arrow" />
         </button>
       </div>
-    </section>
+    </ScCard>
   </div>
 </template>
 
@@ -293,7 +294,9 @@ onActivated(loadRecent);
   white-space: nowrap;
 }
 
-.ticker-panel {
+/* ScCard flush 会把 padding 置 0，这里用 .home 前缀提高优先级，
+   让面板保留原有的 8px 内边距（与 ScCard 的 scoped 规则解耦，不依赖 CSS 顺序）。 */
+.home .ticker-panel {
   margin-bottom: 8px;
   padding: 8px;
 }
@@ -400,7 +403,7 @@ onActivated(loadRecent);
   background: var(--accent);
 }
 
-.quick-card {
+.home .quick-card {
   margin-bottom: 8px;
   padding: 8px;
 }
@@ -510,7 +513,7 @@ onActivated(loadRecent);
   visibility: visible;
 }
 
-.recent-card {
+.home .recent-card {
   padding: 8px;
 }
 

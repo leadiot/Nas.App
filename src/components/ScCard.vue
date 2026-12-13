@@ -3,6 +3,10 @@
  * hoverable 开启悬停抬升；clickable 由 $attrs 透传 @click 时自动加手型。
  * flush 去内边距 / gap 并裁圆角，用于「自带内边距、头部含通栏分隔线」的面板型卡片
  * （如首页快捷入口 / 最近文件），内部布局完全交给内容自身控制。
+ *
+ * 外观差异化沿用 ScPage 的 data-platform 机制：移动端壳层（含 ScPage）标注
+ * data-platform="mobile" 时，采用与 .mobile-card 一致的 12px 圆角、恒裁剪、
+ * relative 定位与轻阴影；桌面保持 8px 圆角、无阴影。
  -->
 <script setup>
 defineProps({
@@ -65,5 +69,20 @@ defineProps({
   align-items: center;
   gap: var(--sc-space-2);
   margin-top: var(--sc-space-1);
+}
+</style>
+
+<!-- 平台差异化：属性挂在祖先壳层上，无法用 scoped 选择器命中，故单独用全局块。
+     取值与 .mobile-card 同源令牌，保证迁移前后的卡片外观一致。 -->
+<style>
+[data-platform="mobile"] .sc-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--sc-radius-lg);
+  box-shadow: var(--sc-shadow-sm);
+}
+
+[data-platform="mobile"] .sc-card--hoverable:hover {
+  box-shadow: var(--sc-shadow-md);
 }
 </style>
