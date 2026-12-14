@@ -52,7 +52,7 @@ props：
 - `description`：桌面副标题。
 - `back`：是否显示返回按钮；不传则移动端二级页自动显示。
 - `layout`：`normal | fill | flush | immersive`。immersive 无 appbar / 页头，全屏（查看器）。
-- `fill`：兼容旧 `PageShell` 的写法，等价于 `layout="fill"`。
+- `fill`：等价于 `layout="fill"` 的便捷写法（15 处列表页 / 示例在用）。
 - `platform`：`desktop | mobile`，强制外观（预览用），留空按 `isMobile()` 自动判定。
 - `segments` / `activeSegment` / `useNavSegments`：移动端分段栏数据与状态。
 - `bodyClass`：附加到**内容区**的 class（迁移页保留原内容布局样式，避免影响 appbar）。
@@ -127,7 +127,7 @@ props：
 
 ## 4. 迁移状态与兼容
 
-- **桌面**：全部列表/表单页已从 `PageShell` 迁移到 `ScPage`；全部 11 个列表页已从 `DataTable` 迁移到 `ScTable`。
+- **桌面**：全部列表/表单页统一使用 `ScPage`；全部 11 个列表页已从 `DataTable` 迁移到 `ScTable`。
 - **移动**：用 Teleport 投送 appbar 按钮的页面已迁移到 `ScPage`，按钮改走 `#actions` 槽，
   不再依赖 `#mobile-appbar-actions`。迁移页在 `mobileNav.js` 的 `MOBILE_PAGES` 标记
   `ownAppbar: true`，`MobileLayout` 据此让出全局 appbar / 分段，避免重复渲染。
@@ -182,7 +182,11 @@ props：
   类名差异纯内部（`ap-swipe*` → `sc-swipe__*`、`dragging` → `is-dragging`）。
   令牌除 `--sc-on-primary`（原 `#fff`，深色主题下按 `accent-contrast` 取深色文字，
   属有意的对比度修正）外全部等价。`swipeState.js` 与示例 `SwipeRowExample.vue` 保留。
-- **旧组件保留**：`PageShell` 的样式仍在 `main.css`，未迁移页可继续引用，逐步收敛。
+- **页面壳兼容层清理**：`PageShell.vue` 是 0 引用的遗留页面壳（自带 scoped `.page*` 样式，
+  `main.css` 并无 `.page*` 全局规则），已删除；删除前 40 个视图全部使用 `ScPage`。
+  `ScPage` 的 `fill` 布尔 prop 仍被 15 处列表页 / 示例使用，作为 `layout="fill"` 的便捷写法保留，
+  仅注释与文档去掉旧组件名。至此旧组件（`AppIcon` / `DialogShell` / `DataTable` / `SwipeRow` /
+  `ToastHost` / `PageShell`）已全部收敛；`main.css` 只保留仍在用的手写弹层与列表页骨架全局类。
 
 ## 5. 预览与验证
 

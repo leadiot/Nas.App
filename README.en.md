@@ -140,7 +140,7 @@ src/                    Vue 3 frontend
   views/desktop/        desktop tabs: home/ local/ remote/ viewer/ settings/ about/ login/ app/
   views/mobile/         mobile pages: home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/
   views/common/         shared preview state, app detail, quick entries
-  components/           PageShell, DataTable, ColumnSettings, MediaView, ScToast
+  components/           sc components (ScPage / ScTable / ScDialog / ScButton, etc.), ColumnSettings, MediaView, ScDemo
   composables/          useTable, useRemoteExplorer, useColumnSettings, useTableExport, useToast
   layouts/              DesktopLayout (desktop), MobileLayout (mobile)
   i18n/messages/        flat zh-CN / zh-TW / en keys grouped by namespace

@@ -39,7 +39,7 @@ src/
   tabs.js / session.js  标签页与登录会话状态
   layouts/              DesktopLayout（顶栏 + 侧边菜单 + 标签页）、MobileLayout
   components/           ScPage / ScButton / ScInput / ScInputGroup / ScDialog / ScCard / ScList + ScListItem / ScSwitch / ScTabs / ScTag / ScToast / ScTable /
-                        ScSwipeRow / ScIcon / ScExampleBlock（示例块）/ ScDemo（预览）/ 兼容别名 PageShell
+                        ScSwipeRow / ScIcon / ScExampleBlock（示例块）/ ScDemo（预览）
   views/common/scExamples/  应用内组件示例页（ScGalleryView + 每组件一个示例 SFC + registry.js）
   styles/tokens.css     sc-* 结构令牌（品牌色令牌由 palettes.js 派生）
   composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast
@@ -71,7 +71,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 - 页面注册：先在 `src/pageKeys.js` 定义 key；桌面端页面在 `src/desktopNav.js` 注册（侧边菜单项或 `desktopPages` 非菜单页），新增菜单项时同步补齐三套 `menu.*` 文案；移动端页面在 `src/mobileNav.js` 的 `MOBILE_PAGES` 注册，并登记到对应分区的 `pages`/`extras`。两端表互相独立，`goTo` 按平台解析，key 写错不会跨端兜底。`MobileLayout.vue` 等只从 `pageKeys.js` 取值，不要再写死页面 key。约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
 - 列表型页面（远端空间、回收站、同步日志、同步管理、同步任务）沿用统一布局：
   - 骨架样式（`.toolbar-group`、`.table-body`、`.table-footer`、`.footer-tools`、`.search-group/.search-input/.search-btn`、`.export-menu/.menu-item`、`.row-actions`、`.path-row/.path-input`、`.link-btn`、`.notice.success`）已提取到 `styles/main.css` 末尾的"列表页骨架"，视图内不要再抄一份 scoped 副本；只在需要差异（如更宽的搜索框）时写局部覆盖。
-  - `PageShell fill` → 顶部工具栏（左侧操作按钮、右侧搜索）→ `ScTable` 撑满剩余高度 → 底部工具栏（左侧汇总 + 分页，右侧导出 / 列设置图标）。
+  - `ScPage fill` → 顶部工具栏（左侧操作按钮、右侧搜索）→ `ScTable` 撑满剩余高度 → 底部工具栏（左侧汇总 + 分页，右侧导出 / 列设置图标）。
   - 数据与分页用 `useTable`；列显隐 / 排序 / 宽度用 `useColumnSettings("xxx.columns", defaults)`；CSV/JSON 导出用 `useTableExport`，并按列设置顺序导出。
   - 远端空间用 `useRemoteExplorer({ space })`，搜索通过 `key` 参数提交到后端。
 - 远端文件预览：

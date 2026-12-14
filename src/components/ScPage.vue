@@ -1,7 +1,7 @@
 <!--
  * ScPage —— sc 体系的页面壳（等价于一个 Activity / 一屏）。
  *
- * 设计取舍（与桌面 PageShell、移动 Teleport appbar 的关键差异）：
+ * 设计取舍（相对旧式桌面页头 + 移动 Teleport appbar 的关键差异）：
  *   1. 一套组件，两端通过 data-platform 做外观差异：桌面是「文档式页头 + 内容」，
  *      移动是「品牌色 appbar（返回 + 标题 + actions）+ 分段 + 内容」。
  *   2. 标题来源采用方案 A：每页显式传 title；移动端未传时兜底读取导航动态标题，
@@ -36,7 +36,7 @@ const props = defineProps({
     default: "normal",
     validator: (v) => ["normal", "fill", "flush", "immersive"].includes(v),
   },
-  /** 兼容旧 PageShell 的 fill 写法，等价于 layout="fill"。 */
+  /** 等价于 layout="fill" 的便捷写法（列表页常用）。 */
   fill: { type: Boolean, default: false },
   /** 强制平台外观：desktop / mobile；留空按 isMobile() 自动判定（ScDemo 预览用）。 */
   platform: { type: String, default: "" },

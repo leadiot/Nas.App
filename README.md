@@ -140,7 +140,7 @@ src/                    Vue 3 前端
   views/desktop/        桌面多标签页：home/ local/ remote/ viewer/ settings/ about/ login/ app/
   views/mobile/         移动端：home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/
   views/common/         filePreview、appDetail、quickEntries 等跨端共享状态与入口
-  components/           PageShell、DataTable、ColumnSettings、MediaView、ScToast
+  components/           sc 系列组件（ScPage / ScTable / ScDialog / ScButton 等）、ColumnSettings、MediaView、ScDemo
   composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast
   layouts/              DesktopLayout（桌面）、MobileLayout（移动端）
   i18n/messages/        按命名空间拆分的 zh-CN / zh-TW / en 三语扁平文案
