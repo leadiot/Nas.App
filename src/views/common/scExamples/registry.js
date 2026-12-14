@@ -50,6 +50,12 @@ export const scExamples = [
     component: example(() => import("./ListExample.vue")),
   },
   {
+    key: "switch",
+    name: "ScSwitch",
+    group: "base",
+    component: example(() => import("./SwitchExample.vue")),
+  },
+  {
     key: "tabs",
     name: "ScTabs",
     group: "base",

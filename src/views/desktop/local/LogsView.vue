@@ -676,10 +676,6 @@ onBeforeUnmount(() => {
   color: var(--text-soft);
 }
 
-.search-input {
-  width: 160px;
-}
-
 .field {
   display: flex;
   flex-direction: column;

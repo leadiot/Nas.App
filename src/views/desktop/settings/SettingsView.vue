@@ -3,6 +3,8 @@
 */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScCard from "@/components/ScCard.vue";
+import ScSwitch from "@/components/ScSwitch.vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import ScPage from "@/components/ScPage.vue";
 import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
@@ -219,7 +221,7 @@ async function save() {
     <div class="settings">
       <section class="settings-section">
         <h2 class="section-title">{{ $t("settings.section.general") }}</h2>
-        <div class="settings-card">
+        <ScCard flush>
           <div class="setting-row">
             <div class="setting-text">
               <span class="setting-label">{{ $t("settings.appearance") }}</span>
@@ -270,22 +272,15 @@ async function save() {
               <span class="setting-desc">{{ $t("settings.rememberWindowHint") }}</span>
             </div>
             <div class="setting-control">
-              <label class="switch">
-                <input
-                  v-model="form.ui.remember_window"
-                  type="checkbox"
-                  :aria-label="$t('settings.rememberWindow')"
-                />
-                <span class="switch-track"></span>
-              </label>
+              <ScSwitch v-model="form.ui.remember_window" :aria-label="$t('settings.rememberWindow')" />
             </div>
           </div>
-        </div>
+        </ScCard>
       </section>
 
       <section class="settings-section">
         <h2 class="section-title">{{ $t("settings.section.sync") }}</h2>
-        <div class="settings-card">
+        <ScCard flush>
           <div class="setting-row">
             <div class="setting-text">
               <span class="setting-label">{{ $t("settings.syncConcurrency") }}</span>
@@ -324,14 +319,7 @@ async function save() {
               <span class="setting-desc">{{ $t("settings.backupAutoCleanHint") }}</span>
             </div>
             <div class="setting-control">
-              <label class="switch">
-                <input
-                  v-model="form.backup.auto_clean"
-                  type="checkbox"
-                  :aria-label="$t('settings.backupAutoClean')"
-                />
-                <span class="switch-track"></span>
-              </label>
+              <ScSwitch v-model="form.backup.auto_clean" :aria-label="$t('settings.backupAutoClean')" />
             </div>
           </div>
 
@@ -359,14 +347,7 @@ async function save() {
               <span class="setting-desc">{{ $t("settings.trashAutoCleanHint") }}</span>
             </div>
             <div class="setting-control">
-              <label class="switch">
-                <input
-                  v-model="form.trash.auto_clean"
-                  type="checkbox"
-                  :aria-label="$t('settings.trashAutoClean')"
-                />
-                <span class="switch-track"></span>
-              </label>
+              <ScSwitch v-model="form.trash.auto_clean" :aria-label="$t('settings.trashAutoClean')" />
             </div>
           </div>
 
@@ -387,12 +368,12 @@ async function save() {
               />
             </div>
           </div>
-        </div>
+        </ScCard>
       </section>
 
       <section class="settings-section">
         <h2 class="section-title">{{ $t("settings.section.system") }}</h2>
-        <div class="settings-card">
+        <ScCard flush>
           <div v-if="!mobile" class="setting-row">
             <div class="setting-text">
               <span class="setting-label">{{ $t("settings.autostart") }}</span>
@@ -400,15 +381,7 @@ async function save() {
               <span v-if="autostartError" class="setting-message error">{{ autostartError }}</span>
             </div>
             <div class="setting-control">
-              <label class="switch">
-                <input
-                  v-model="autostart"
-                  type="checkbox"
-                  :aria-label="$t('settings.autostart')"
-                  @change="toggleAutostart"
-                />
-                <span class="switch-track"></span>
-              </label>
+              <ScSwitch v-model="autostart" :aria-label="$t('settings.autostart')" @change="toggleAutostart" />
             </div>
           </div>
 
@@ -433,7 +406,7 @@ async function save() {
               </ScButton>
             </div>
           </div>
-        </div>
+        </ScCard>
       </section>
 
       <div class="settings-actions">
@@ -466,13 +439,6 @@ async function save() {
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
-}
-
-.settings-card {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-  overflow: hidden;
 }
 
 .setting-row {
@@ -536,59 +502,6 @@ async function save() {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.switch {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  width: 40px;
-  height: 22px;
-}
-
-.switch input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.switch-track {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--border);
-  transition: background-color 0.15s ease;
-}
-
-.switch-track::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease;
-}
-
-.switch input:checked + .switch-track {
-  background: var(--accent);
-}
-
-.switch input:checked + .switch-track::after {
-  transform: translateX(18px);
-}
-
-.switch input:focus-visible + .switch-track {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 /* 窄屏 / 移动端：说明与控件改为纵向排列，控件占满整行 */

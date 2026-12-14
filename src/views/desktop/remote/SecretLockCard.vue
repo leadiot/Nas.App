@@ -4,6 +4,7 @@
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScCard from "@/components/ScCard.vue";
 import { onMounted, ref } from "vue";
 import { secretStatus, secretUnlock } from "@/api";
 import { t } from "@/i18n";
@@ -66,7 +67,7 @@ async function unlock() {
 </script>
 
 <template>
-  <div class="lock-card">
+  <ScCard class="lock-card">
     <p class="lock-tip">
       {{ needSetup ? $t("files.private.setupTip") : $t("files.private.enterTip") }}
     </p>
@@ -89,21 +90,22 @@ async function unlock() {
       </ScButton>
       <span v-if="message" class="form-status error">{{ message }}</span>
     </div>
-  </div>
+  </ScCard>
 </template>
 
 <style scoped>
+/* 外壳描边 / 圆角由 ScCard 提供，这里只留本卡片特有的尺寸与留白。
+   重复类名用于压过组件 scoped 的 .sc-card（同为 (0,2,0) 时顺序不稳）。 */
 .lock-card {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
   max-width: 420px;
   /* 页面无四周边衬，卡片自行居中留白 */
   margin: 14px auto;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--row-bg);
+  padding: var(--sc-space-6);
+  background: var(--sc-row);
+}
+
+.lock-card :deep(.sc-card__body) {
+  gap: var(--sc-space-4);
 }
 
 .lock-tip {

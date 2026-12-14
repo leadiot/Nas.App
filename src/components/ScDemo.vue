@@ -16,6 +16,7 @@ import ScDialog from "./ScDialog.vue";
 import ScTable from "./ScTable.vue";
 import ScIcon from "./ScIcon.vue";
 import ScTabs from "./ScTabs.vue";
+import ScSwitch from "./ScSwitch.vue";
 
 const palette = ref("china");
 const theme = ref("light");
@@ -24,6 +25,7 @@ const platform = ref("desktop");
 const dialogOpen = ref(false);
 const keyword = ref("");
 const demoTab = ref("local");
+const demoSwitch = ref(true);
 const demoTabs = [
   { key: "local", label: "本地" },
   { key: "remote", label: "远端" },
@@ -196,6 +198,19 @@ const ICON_SAMPLES = [
       <p style="margin: 12px 4px 0; color: var(--sc-on-surface-variant); font-size: var(--sc-font-sm)">
         当前选中：{{ demoTab }}（桌面带下划线，移动端纯文字变色）
       </p>
+    </div>
+
+    <!-- 开关 -->
+    <div class="demo-section">
+      <h2>ScSwitch</h2>
+      <div class="demo-row">
+        <ScSwitch v-model="demoSwitch" aria-label="示例开关" />
+        <ScSwitch :model-value="false" aria-label="关闭的开关" />
+        <ScSwitch :model-value="true" disabled aria-label="禁用的开关" />
+        <span style="font-size: var(--sc-font-sm); color: var(--sc-on-surface-variant)">
+          当前：{{ demoSwitch ? "开" : "关" }}（桌面 40x22，移动端 44x26）
+        </span>
+      </div>
     </div>
 
     <!-- 表格 -->

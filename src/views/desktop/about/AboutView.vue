@@ -4,6 +4,7 @@
 */
 <script setup>
 import { computed, onMounted, ref } from "vue";
+import ScCard from "@/components/ScCard.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import { browserOpen, getAppInfo } from "@/api";
@@ -91,7 +92,7 @@ async function onVersionTap() {
   <ScPage :title="$t('about.title')" :description="$t('about.description')">
     <div class="about">
       <!-- 应用信息 -->
-      <section class="about-card">
+      <ScCard>
         <h3 class="about-card-title">{{ $t("about.infoTitle") }}</h3>
         <dl class="about-grid">
           <div class="about-cell">
@@ -122,15 +123,15 @@ async function onVersionTap() {
             </dd>
           </div>
         </dl>
-      </section>
+      </ScCard>
 
-      <section class="about-card">
+      <ScCard>
         <h3 class="about-card-title">{{ $t("about.introTitle") }}</h3>
         <p class="about-intro">{{ $t("about.intro") }}</p>
-      </section>
+      </ScCard>
 
       <!-- 相关链接 -->
-      <section class="about-card">
+      <ScCard>
         <h3 class="about-card-title">{{ $t("about.linksTitle") }}</h3>
         <div class="about-links-grid">
           <button
@@ -150,7 +151,7 @@ async function onVersionTap() {
             <ScIcon v-if="item.url" class="link-card-arrow" name="external" />
           </button>
         </div>
-      </section>
+      </ScCard>
     </div>
   </ScPage>
 </template>
@@ -162,13 +163,6 @@ async function onVersionTap() {
   gap: 16px;
   max-width: 760px;
   color: var(--text-soft);
-}
-
-.about-card {
-  padding: 14px 18px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
 }
 
 .about-card-title {

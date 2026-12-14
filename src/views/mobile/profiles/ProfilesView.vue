@@ -7,6 +7,7 @@
 import ScButton from "@/components/ScButton.vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScSwitch from "@/components/ScSwitch.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import ChoiceDialog from "@/views/mobile/profiles/ChoiceDialog.vue";
@@ -402,11 +403,7 @@ async function handleLogout() {
                 <span class="config-label">{{ $t("settings.wifiOnly") }}</span>
                 <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
               </div>
-              <label class="switch">
-                <input v-model="syncForm.sync.wifi_only" type="checkbox"
-                  :aria-label="$t('settings.wifiOnly')" />
-                <span class="track" />
-              </label>
+              <ScSwitch v-model="syncForm.sync.wifi_only" :aria-label="$t('settings.wifiOnly')" />
             </div>
           </section>
 
@@ -416,11 +413,7 @@ async function handleLogout() {
               <div class="row-main">
                 <span class="config-label">{{ $t("settings.backupAutoClean") }}</span>
               </div>
-              <label class="switch">
-                <input v-model="syncForm.backup.auto_clean" type="checkbox"
-                  :aria-label="$t('settings.backupAutoClean')" />
-                <span class="track" />
-              </label>
+              <ScSwitch v-model="syncForm.backup.auto_clean" :aria-label="$t('settings.backupAutoClean')" />
             </div>
             <div class="config-row" :class="{ off: !syncForm.backup.auto_clean }">
               <div class="row-main">
@@ -441,11 +434,7 @@ async function handleLogout() {
               <div class="row-main">
                 <span class="config-label">{{ $t("settings.trashAutoClean") }}</span>
               </div>
-              <label class="switch">
-                <input v-model="syncForm.trash.auto_clean" type="checkbox"
-                  :aria-label="$t('settings.trashAutoClean')" />
-                <span class="track" />
-              </label>
+              <ScSwitch v-model="syncForm.trash.auto_clean" :aria-label="$t('settings.trashAutoClean')" />
             </div>
             <div class="config-row" :class="{ off: !syncForm.trash.auto_clean }">
               <div class="row-main">
@@ -687,48 +676,4 @@ async function handleLogout() {
   color: var(--muted);
 }
 
-.switch {
-  position: relative;
-  flex: none;
-  width: 44px;
-  height: 26px;
-}
-
-.switch input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-}
-
-.switch .track {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--border);
-  transition: background 0.15s;
-}
-
-.switch .track::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--panel);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s;
-}
-
-.switch input:checked + .track {
-  background: var(--accent);
-}
-
-.switch input:checked + .track::after {
-  transform: translateX(18px);
-}
 </style>
