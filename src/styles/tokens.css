@@ -44,6 +44,7 @@
   --sc-primary-strong: var(--accent-strong);
   --sc-on-primary: var(--accent-contrast);
   --sc-secondary: var(--brand);
+  --sc-on-secondary: var(--brand-contrast);
   --sc-secondary-soft: var(--brand-soft);
 
   /* ---------- 状态语义色（对齐 Android success/warning/error） ---------- */

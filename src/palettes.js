@@ -187,6 +187,9 @@ function deriveTokens({ accent, brand }) {
     light: {
       ...lightAccent,
       brand,
+      // 品牌底（顶栏）的前景独立于主色前景：brand 在明暗主题下都是深色种子，
+      // 而 accent 在深色主题会提亮，直接用 accent-contrast 会得到深色字、几乎看不见。
+      "brand-contrast": foregroundOn(brand),
       "brand-soft": mix(brand, "#ffffff", 0.88),
       "sc-secondary": brand,
       "sc-secondary-soft": mix(brand, "#ffffff", 0.88),
@@ -196,6 +199,7 @@ function deriveTokens({ accent, brand }) {
     dark: {
       ...darkAccentTokens,
       brand,
+      "brand-contrast": foregroundOn(brand),
       "brand-soft": mix(brand, DARK_PANEL, 0.8),
       "sc-secondary": brand,
       "sc-secondary-soft": mix(brand, DARK_PANEL, 0.8),

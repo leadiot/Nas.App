@@ -33,6 +33,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 | 主色 | `--sc-primary` | primary | `--accent` |
 | 主色前景 | `--sc-on-primary` | onPrimary | `--accent-contrast` |
 | 品牌色 | `--sc-secondary` | primary（顶栏） | `--brand` |
+| 品牌底前景 | `--sc-on-secondary` | onPrimary（顶栏文字/图标） | `--brand-contrast` |
 | 描边 | `--sc-outline` | border_color | `--border` |
 | 错误/成功/警告 | `--sc-error` / `--sc-success` / `--sc-warning` | error/success/warning | `--danger` 等 |
 
@@ -50,7 +51,8 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 props：
 - `title`：页面标题（**方案 A：每页显式传入**；移动端留空时回退导航动态标题）。
 - `description`：桌面副标题。
-- `back`：是否显示返回按钮；不传则移动端二级页自动显示。
+- `back`：是否显示返回按钮；不传则移动端二级页自动显示。点击走 `goBack()`，
+  返回栈为空时回退到当前分区入口页（不会变成死按钮）。
 - `layout`：`normal | fill | flush | immersive`。immersive 无 appbar / 页头，全屏（查看器）。
 - `fill`：等价于 `layout="fill"` 的便捷写法（15 处列表页 / 示例在用）。
 - `platform`：`desktop | mobile`，强制外观（预览用），留空按 `isMobile()` 自动判定。
@@ -210,6 +212,51 @@ props：
   `ScPage` 的 `fill` 布尔 prop 仍被 15 处列表页 / 示例使用，作为 `layout="fill"` 的便捷写法保留，
   仅注释与文档去掉旧组件名。至此旧组件（`AppIcon` / `DialogShell` / `DataTable` / `SwipeRow` /
   `ToastHost` / `PageShell`）已全部收敛；`main.css` 只保留仍在用的手写弹层与列表页骨架全局类。
+- **顶栏前景对比度修正**：`ScPage` 的移动端 appbar 背景是 `--sc-secondary`（`--brand`，
+  明暗主题下都是深色种子），原先前景却用 `--sc-on-primary`（`--accent-contrast`）。
+  深色主题下 accent 会提亮，`accent-contrast` 因此派生为深色字 `#1f2430`，与品牌深底叠加后
+  对比度只剩 1.96～2.76:1（5 个色板实测），标题与返回箭头几乎看不见；浅色主题下
+  `accent-contrast` 恰好是白色，所以问题只在深色主题暴露。改为与 brand 配对的
+  `--sc-on-secondary`（`--brand-contrast`，由 `palettes.js` 的 `foregroundOn(brand)` 派生，
+  恒为白色，实测 5.62～7.93:1），与旧 `MobileLayout` 的 `.title { color:#fff }` 对齐。
+  `.sc-page--mobile .sc-page__actions :deep(button)` 的硬编码 `#fff` 也换成同一令牌。
+  `--sc-on-primary` 仍服务于 `ScButton` / `ScTag` / `ScSwipeRow`（它们的底是 `--sc-primary`，
+  深色主题下为提亮后的 accent，深色文字才是正确对比色）。
+- **文档库六类顶栏 `title` / `back` 显式化**：移动端 `views/mobile/doc/DocLibraryView.vue` 新增
+  `title`（`String`）与 `back`（`[Boolean, Function]`，默认 `undefined`）两个 prop，透传为
+  `<ScPage :title="title" :back="back">`；六个分类薄封装页（text / image / audio / video / office / archive）
+  各自传 `:title="$t('doc.xxx')"`（简短 `doc.*`，与 `mobileNav.js` 对应页的 `titleKey` 一致）与
+  `:back="true"`，使实现符合方案 A「每页显式传 title」。
+  - 标题此前依赖 `ScPage.displayTitle` 的导航兜底；显式传入后列表页标题不再受
+    `mobileNav.titleOverride` 影响，而 `useDocLibrary` 的 `setMobileTitle(row.name)` 只在打开文件
+    跳转查看器前调用、返回时由 `goBack()` 清空，故无回归。桌面端仍按 `TITLE_KEYS` 由 kind 推导
+    `doc.*Title`（集合概念），两端标题差异是注释写明的有意设计。
+  - 返回按钮此前走 `ScPage.showBack` 的默认值 `mobile && mobileNav.history.length > 0`：六类文档页
+    是 home 分区 extras（二级页），`goTo()` → `openMobilePage()` 会压入返回栈，逻辑上本就显示；
+    显式传 `true` 是把它固定为页面契约，点击仍由 `ScPage.onBack()` 调 `goBack()` 回首页。
+    `back` 保留 `[Boolean, Function]` 是为了与 `ScPage` 语义对齐（可传自定义返回函数），
+    `default: undefined` 保证不传时布尔转换不会把值 cast 成 `false`。
+- **返回按钮空返回栈兜底**：显式 `back=true` 让 `showBack` 不再依赖
+  `mobileNav.history.length > 0`，空栈时按钮照常渲染，但 `ScPage.onBack()` 里 `goBack()`
+  返回 `false` 且不做任何事，形成「点击无响应」。用 Vue 自定义渲染器（`createRenderer` +
+  假 DOM host）真实挂载 `ScPage` 复现：有栈点击回 `home`，空栈点击 `pageKey` 仍为 `docText`；
+  同法核对 `mobileNav` 只有一份 chunk、`goBack` 导出映射正确、`navigate.js` 到 `openMobilePage`
+  的压栈链路用 `ssrLoadModule` 仿真无误，故问题只在该分支。
+  - 修复：`onBack()` 在 `goBack()` 返回 false 时 `selectSection(currentSection.value)` 回当前分区
+    入口页，与 `openMobilePage` 的「状态重置时补入口页」兜底对齐。**不改 `goBack()` 本身**——
+    `MobileLayout.onSystemBack()` 依赖它在根页返回 false 来弹退出确认。默认 `back`（未显式传）时
+    `showBack` 只在有栈时为真，兜底分支不会触发，故零回归。
+- **移动端贴边布局根级 gap 清零**：截图反馈「列表和 appBar 之间有一块空白」——蓝色 appbar 与白色
+  `ScPanel surface` 之间有一条约 16px 的浅灰带。根因是 `ScPage` 根用了
+  `display:flex; flex-direction:column; gap:var(--sc-space-4)`（16px），`flush` 只去掉了
+  `.sc-page__body` 的 `padding`、没去掉根级 `gap`；该间隙露出 `MobileLayout` 的 `.view`/shell
+  背景 `--bg`（`#f3f5f8`），于是形成空白带。旧 `MobileLayout` 的 appbar 与 `.view.flush` 是紧贴的，
+  迁移到 `ScPage` 后属回归；`immersive` 早已单独 `gap:0`，说明作者知道要清零但漏了 flush/fill。
+  - 修复：`.sc-page--mobile.sc-page--flush, .sc-page--mobile.sc-page--fill { gap: 0 }`（(0,3,0) 覆盖
+    根规则的 (0,2,0)）。桌面页头与内容仍需间距、`normal` 页保留，故只作用于移动端贴边/占满布局。
+    影响 16 个移动端 `layout="flush"` 页（其中 4 个带 `fill`）与 `PanelExample` / `PageExample`
+    的演示形态；附带让 `.sc-page__segments` 的 `sticky top: calc(56px + var(--inset-top))`
+    与 appbar 底部真正对齐，不再有 16px 初始偏移。`ScPage` 的 `.sc-page__body` 内部 gap 不动。
 - **上滑加载收敛**：新增 `ScLoadMore`（移动平台专属），把 4 个页面的 `useLoadMore` 调用、
   `ref="sentinel"` 与三行条件分支收进组件：`views/mobile/doc/DocLibraryView.vue`、
   `views/mobile/local/LogsView.vue`、`views/mobile/remote/RemoteSpaceView.vue`、
@@ -247,7 +294,8 @@ props：
 
 ## 6. 新增页面约定
 
-1. 页面根用 `ScPage`，标题通过 `title` 传入；列表页 `layout="fill"` 或 `flush`，查看器用 `immersive`。
+1. 页面根用 `ScPage`，标题通过 `title` 传入，移动端二级页显式传 `:back="true"`；列表页
+   `layout="fill"` 或 `flush`，查看器用 `immersive`。
 2. 桌面列表页骨架：`ScPage fill` → 工具条 → `ScTable` → 底栏（`main.css` 的列表页骨架类仍可用）。
 3. 移动列表页：`ScPage layout="flush" fill` → `ScPanel surface`（`#header` 面包屑/工具、
    默认槽放 `ScList`、`#footer` 固定底栏），操作按钮放 `#actions`，左滑用 `ScSwipeRow`，

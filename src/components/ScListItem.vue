@@ -54,6 +54,7 @@ defineProps({
   min-height: 54px;
   padding: var(--sc-space-2) var(--sc-space-4);
   border: 0;
+  border-bottom: 1px solid var(--sc-outline);
   background: transparent;
   color: var(--sc-on-surface);
   text-align: left;

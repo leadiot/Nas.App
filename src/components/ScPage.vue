@@ -21,7 +21,7 @@ import { computed } from "vue";
 import { isMobile } from "@/platform";
 import { t } from "@/i18n";
 import ScIcon from "./ScIcon.vue";
-import { currentPage, currentSection, goBack, mobileNav, selectPage } from "@/mobileNav";
+import { currentPage, currentSection, goBack, mobileNav, selectPage, selectSection } from "@/mobileNav";
 
 const props = defineProps({
   /** 页面标题（方案 A：每页传入）。移动端为空时回退到导航标题。 */
@@ -83,7 +83,12 @@ function onBack() {
     return;
   }
   emit("back");
-  if (showBack.value && mobile.value) goBack();
+  if (!showBack.value || !mobile.value) return;
+  if (goBack()) return;
+  // 返回栈为空（导航状态被重建、页面直接成为当前页，或显式 back=true 时 history 尚未压栈）：
+  // 回退到当前分区入口页，与 openMobilePage 的补栈兜底语义对齐，避免返回按钮变成死按钮。
+  // 不改 goBack() 本身——MobileLayout 的系统返回键依赖它在根页返回 false 来弹退出确认。
+  selectSection(currentSection.value);
 }
 
 /** 分段栏：移动端、非沉浸、非二级页；数据可显式传入或自动取当前分区。 */
@@ -240,7 +245,8 @@ function selectSegment(item) {
   height: calc(56px + var(--inset-top));
   padding: var(--inset-top) var(--sc-space-4) 0;
   background: var(--sc-secondary);
-  color: var(--sc-on-primary);
+  /* 品牌底的前景必须与 brand 配对；用 --sc-on-primary 会在深色主题下取到深色字 */
+  color: var(--sc-on-secondary);
 }
 
 .sc-page__back {
@@ -281,7 +287,7 @@ function selectSegment(item) {
 
 /* 移动端 actions 按钮在品牌底上强制浅色前景，与旧 .appbar-btn 对齐 */
 .sc-page--mobile .sc-page__actions :deep(button) {
-  color: #ffffff;
+  color: var(--sc-on-secondary);
 }
 
 /* ===== 移动端分段 ===== */
@@ -341,6 +347,14 @@ function selectSegment(item) {
 .sc-page--flush > .sc-page__body,
 .sc-page--immersive > .sc-page__body {
   padding: 0;
+}
+
+/* 移动端贴边/占满布局：appbar 与内容紧贴。根级 gap 会露出 .view 的 --bg 页面底色，
+   在品牌色顶栏与白色 ScPanel 之间形成一条浅灰空白带；桌面页头与内容仍需要该间距，
+   故只作用于移动端，normal 页保留。 */
+.sc-page--mobile.sc-page--flush,
+.sc-page--mobile.sc-page--fill {
+  gap: 0;
 }
 
 .sc-page--immersive {

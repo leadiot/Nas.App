@@ -42,6 +42,7 @@ defineProps({
 <style scoped>
 .sc-list {
   min-width: 0;
+  background: var(--sc-surface);
 }
 
 /* 相邻行之间加通栏分隔线；ScListItem 根节点会继承父级 scoped 标记，故可直接匹配 */

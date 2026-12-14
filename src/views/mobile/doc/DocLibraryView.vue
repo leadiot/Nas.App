@@ -1,7 +1,7 @@
 <!--
  * 文档库共享列表：对齐 Nas.Android DocXxxActivity 的全屏 RecyclerView。
  * 原生页内无搜索框，搜索走顶栏菜单跳独立页；副标题显示创建时间，图标按六类细分。
- * 六个分类页面只传入 kind 与查看器类型，布局与交互在此统一维护。
+ * 六个分类页面传入 kind、查看器类型、顶栏标题（简短 doc.*）与返回配置，布局与交互在此统一维护。
 -->
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
@@ -22,6 +22,10 @@ import { useDocLibrary } from "./useDocLibrary";
 const props = defineProps({
   kind: { type: Number, required: true },
   viewer: { type: String, required: true },
+  /** 顶栏标题：六个分类页显式传入简短 doc.*（方案 A）；留空时由 ScPage 回退导航标题。 */
+  title: { type: String, default: "" },
+  /** 返回按钮：透传给 ScPage；六类均为首页分区二级页，由分类页显式传 true。 */
+  back: { type: [Boolean, Function], default: undefined },
 });
 
 const {
@@ -88,7 +92,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage ref="root" layout="flush" fill>
+  <ScPage ref="root" :title="title" :back="back" layout="flush" fill>
     <template #actions>
       <button type="button" class="appbar-btn" :aria-label="$t('common.search')" @click="openSearch">
         <ScIcon name="search" />

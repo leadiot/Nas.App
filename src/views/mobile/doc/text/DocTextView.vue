@@ -5,5 +5,5 @@ import { FILE_KIND } from "@/enums";
 </script>
 
 <template>
-  <DocLibraryView :kind="FILE_KIND.TEXT" viewer="text" />
+  <DocLibraryView :kind="FILE_KIND.TEXT" viewer="text" :title="$t('doc.text')" :back="true" />
 </template>
