@@ -1,7 +1,7 @@
 # 图片查看器改版任务清单
 
 ## T1 新增图标
-- [ ] 在 `src/components/AppIcon.vue` 的 `ICONS` map 中新增 `zoom-in`、`zoom-out`、`wallpaper` 三个 Material 路径。
+- [ ] 在 `src/components/ScIcon.vue` 的 `ICONS` map 中新增 `zoom-in`、`zoom-out`、`wallpaper` 三个 Material 路径。
 - [ ] 确认已有 `arrow-back`、`chevron-right`、`rotate`、`fullscreen`、`fullscreen-exit` 可用。
 
 ## T2 补齐 i18n

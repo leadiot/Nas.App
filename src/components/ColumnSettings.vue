@@ -1,6 +1,6 @@
 <script setup>
-import ScButton from "@/components/ScButton.vue";
 import { onBeforeUnmount, onMounted, ref } from "vue";
+import ScButton from "@/components/ScButton.vue";
 import ScIcon from "@/components/ScIcon.vue";
 
 const props = defineProps({

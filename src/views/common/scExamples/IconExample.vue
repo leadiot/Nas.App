@@ -13,7 +13,7 @@ import ScIcon from "@/components/ScIcon.vue";
 <\/script>
 
 <template>
-  <!-- name 为图标名，与 AppIcon 完全一致；颜色继承 currentColor -->
+  <!-- name 为图标名；颜色继承 currentColor -->
   <ScIcon name="folder" />
   <ScIcon name="search" />
   <ScIcon name="refresh" />
@@ -23,7 +23,7 @@ import ScIcon from "@/components/ScIcon.vue";
 </template>`;
 
 const propsInfo = [
-  { name: "name", type: "string", default: "必填", desc: "图标名（与旧 AppIcon 一致）" },
+  { name: "name", type: "string", default: "必填", desc: "图标名（ScIcon 图标集中的名称）" },
   { name: "class / style", type: "—", default: "—", desc: "控制尺寸与颜色（继承 currentColor）" },
 ];
 </script>
@@ -31,7 +31,7 @@ const propsInfo = [
 <template>
   <ScExampleBlock
     title="ScIcon"
-    description="sc 体系图标，由 AppIcon 更名而来，图标名保持不变（52 个文件已全量替换）。SVG 内联，颜色继承 currentColor。"
+    description="sc 体系图标，全项目统一引用，图标名保持不变。SVG 内联，颜色继承 currentColor。"
     :code="code"
     :props-info="propsInfo"
   >

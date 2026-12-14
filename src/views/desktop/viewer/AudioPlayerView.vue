@@ -603,7 +603,7 @@ function handleClose() {
   white-space: nowrap;
 }
 
-/* AppIcon 的 class 会合并到 svg 根节点，这里直接约束根节点尺寸（:deep(svg) 不会命中自身） */
+/* ScIcon 的 class 会合并到 svg 根节点，这里直接约束根节点尺寸（:deep(svg) 不会命中自身） */
 .au-track-state {
   flex: none;
   width: 16px;

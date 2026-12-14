@@ -26,7 +26,7 @@
 
 ## 方案
 
-### 1. 图标 — `src/components/AppIcon.vue`
+### 1. 图标 — `src/components/ScIcon.vue`
 
 向 `ICONS` map 新增 3 个 Material 路径：`zoom-in`、`zoom-out`、`wallpaper`。
 

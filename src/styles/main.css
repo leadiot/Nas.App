@@ -429,7 +429,7 @@ button {
   width: 100%;
 }
 
-/* 图标沿用 AppIcon，也可直接放置 img 图片。 */
+/* 图标沿用 ScIcon，也可直接放置 img 图片。 */
 .btn > svg,
 .btn > img {
   flex: none;

@@ -116,8 +116,8 @@ props：
 - `ScSwipeRow`（移动）：左滑操作行，API 与旧 `SwipeRow` 一致，touch 手势自管。
 
 ### 图标：`ScIcon`
-旧的 `AppIcon` 已更名为 `ScIcon`，图标名保持不变；`AppIcon.vue` 保留为兼容转发层，
-新代码一律用 `ScIcon`。
+统一图标组件，图标名保持不变，SVG 内联且颜色继承 `currentColor`；全项目一律用 `ScIcon`，
+兼容转发层已删除。
 
 ## 4. 迁移状态与兼容
 
@@ -158,8 +158,10 @@ props：
   .dialog-input / .dialog-actions` 仍被 `SyncFolderEditor`、移动端 app 各页、`BindView`
   等几十处手写弹层使用，本次保留；`mobile.css` 的 `.mobile .dialog-actions .btn`
   为 `ScButton` 迁移遗留的死规则，未改动（恢复它会改变现有移动端外观，另行决定）。
-- **旧组件保留**：`AppIcon.vue`（转发到 ScIcon）作为兜底；`PageShell` / `SwipeRow`
-  的样式仍在 `main.css`，未迁移页可继续引用，逐步收敛。
+- **图标兼容层清理**：`AppIcon.vue` 兼容转发层（仅 `import ScIcon` + 转发 `name`）已删除，
+  删除前确认 0 引用（含 `<component :is>` 动态组件与字符串引用均不指向它）；
+  残留的注释 / 示例文案 / 历史 spec 路径一并同步到 `ScIcon`。
+- **旧组件保留**：`PageShell` / `SwipeRow` 的样式仍在 `main.css`，未迁移页可继续引用，逐步收敛。
 
 ## 5. 预览与验证
 
