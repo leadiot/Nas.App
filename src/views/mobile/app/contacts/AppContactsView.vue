@@ -1,5 +1,6 @@
 <!-- 联系人：对应 Nas.Android AppContactsActivity / Info / Edit。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onDeactivated, onMounted, onActivated, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
@@ -337,8 +338,8 @@ onDeactivated(() => {
         </template>
       </div>
       <div class="ap-bottom-actions">
-        <button type="button" class="btn btn-primary" @click="openEdit(detail)">{{ $t("common.edit") }}</button>
-        <button type="button" class="btn btn-danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</button>
+        <ScButton type="primary" @click="openEdit(detail)">{{ $t("common.edit") }}</ScButton>
+        <ScButton type="danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</ScButton>
       </div>
     </div>
 
@@ -378,9 +379,9 @@ onDeactivated(() => {
                 </button>
               </div>
             </template>
-            <button type="button" class="btn btn-primary btn-plain contacts-add-field" @click="addField(group)">+&nbsp;
+            <ScButton type="primary" variant="plain" class="contacts-add-field" @click="addField(group)">+&nbsp;
               {{
-                $t("app.contacts.addField") }}</button>
+                $t("app.contacts.addField") }}</ScButton>
           </div>
         </template>
 
@@ -417,9 +418,9 @@ onDeactivated(() => {
                   </button>
                 </div>
               </template>
-              <button type="button" class="btn btn-primary btn-plain contacts-add-field"
+              <ScButton type="primary" variant="plain" class="contacts-add-field"
                 @click="addField(group)">+&nbsp; {{
-                  $t("app.contacts.addField") }}</button>
+                  $t("app.contacts.addField") }}</ScButton>
             </div>
           </template>
 
@@ -454,8 +455,8 @@ onDeactivated(() => {
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.contacts.deleteConfirm") }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
         </div>
       </div>
     </div>
@@ -464,10 +465,10 @@ onDeactivated(() => {
       <div class="ap-dialog ap-center-dialog">
         <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-danger" @click="dialog = null; editor = false">{{ $t("app.discard")
-            }}</button>
-          <button type="button" class="btn" @click="dialog = null; save()">{{ $t("common.save") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.discard")
+            }}</ScButton>
+          <ScButton @click="dialog = null; save()">{{ $t("common.save") }}</ScButton>
         </div>
       </div>
     </div>
@@ -477,8 +478,8 @@ onDeactivated(() => {
         <h3>{{ $t("app.contacts.importSystem") }}</h3>
         <p class="ap-hint">{{ $t("app.contacts.importSystemConfirm") }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</ScButton>
         </div>
       </div>
     </div>

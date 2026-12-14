@@ -1,5 +1,6 @@
 <!-- 播放列表歌曲：对应 Nas.Android AppMusicDetailActivity / AppMusicPickerActivity。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -184,7 +185,7 @@ onDeactivated(() => {
       </li>
     </ul>
     <div class="mobile-more">
-      <button v-if="page < totalPages" type="button" class="btn" @click="loadMore">{{ $t("common.loading") }}</button>
+      <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.loading") }}</ScButton>
       <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
     </div>
 
@@ -201,7 +202,7 @@ onDeactivated(() => {
           </li>
         </ul>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
         </div>
       </div>
     </div>
@@ -211,8 +212,8 @@ onDeactivated(() => {
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.music.deleteConfirm", { name: dialog.namec }) }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
         </div>
       </div>
     </div>

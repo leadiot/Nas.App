@@ -152,6 +152,8 @@ const ICON_SAMPLES = [
         <ScButton type="primary" loading>加载</ScButton>
         <ScButton type="danger" disabled>禁用</ScButton>
         <ScButton type="primary" circle><ScIcon name="plus" /></ScButton>
+        <ScButton icon><ScIcon name="columns" /></ScButton>
+        <ScButton icon variant="text"><ScIcon name="close" /></ScButton>
       </div>
     </div>
 

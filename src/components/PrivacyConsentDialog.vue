@@ -5,6 +5,7 @@
  * 点击《服务协议》/《隐私政策》打开打包好的 html。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed } from "vue";
 import { browserOpen } from "@/api";
 import { t } from "@/i18n";
@@ -50,12 +51,12 @@ function onBodyClick(event) {
       </div>
 
       <div class="privacy-actions">
-        <button type="button" class="btn" @click="emit('disagree')">
+        <ScButton @click="emit('disagree')">
           {{ $t("privacy.disagree") }}
-        </button>
-        <button type="button" class="btn btn-primary" @click="emit('agree')">
+        </ScButton>
+        <ScButton type="primary" @click="emit('agree')">
           {{ $t("privacy.agree") }}
-        </button>
+        </ScButton>
       </div>
     </div>
   </div>
@@ -138,7 +139,7 @@ function onBodyClick(event) {
   padding-top: 4px;
 }
 
-.privacy-actions .btn {
+.privacy-actions :deep(.sc-button) {
   min-height: 40px;
   font-size: 16px;
 }

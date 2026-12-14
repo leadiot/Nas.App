@@ -2,6 +2,7 @@
  * 回收站（桌面端）：表格浏览、恢复选中、清空与导出。
  */
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
@@ -280,23 +281,23 @@ onBeforeUnmount(() => {
   <ScPage fill :title="$t('files.trash.title')" :description="$t('files.trash.description')">
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn" :disabled="loading" @click="load">
+        <ScButton :disabled="loading" @click="load">
           {{ $t("common.refresh") }}
-        </button>
-        <button type="button" class="btn btn-primary" :disabled="loading" @click="restore">
+        </ScButton>
+        <ScButton type="primary" :disabled="loading" @click="restore">
           {{ $t("files.trash.restoreSelected") }}
-        </button>
-        <button type="button" class="btn btn-danger" :disabled="loading" @click="clearOpen = true">
+        </ScButton>
+        <ScButton type="danger" :disabled="loading" @click="clearOpen = true">
           {{ $t("files.trash.clear") }}
-        </button>
+        </ScButton>
       </div>
       <div class="toolbar-group">
         <div class="search-group">
           <input v-model="keyword" class="input search-input" type="search"
             :placeholder="$t('files.trash.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <button type="button" class="btn search-btn" @click="applySearch">
+          <ScButton class="search-btn" @click="applySearch">
             {{ $t("common.search") }}
-          </button>
+          </ScButton>
         </div>
       </div>
     </div>
@@ -322,9 +323,9 @@ onBeforeUnmount(() => {
       <template #cell-deletedAt="{ row }">{{ formatTime(row) }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <button type="button" class="btn" @click.stop="detail = row">
+          <ScButton @click.stop="detail = row">
             {{ $t("files.remote.detail") }}
-          </button>
+          </ScButton>
         </div>
       </template>
     </DataTable>
@@ -340,24 +341,24 @@ onBeforeUnmount(() => {
           }}
         </span>
         <div class="pager">
-          <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">
+          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">
             {{ $t("files.prevPage") }}
-          </button>
+          </ScButton>
           <span class="pager-text">
             {{ $t("files.trash.pageInfo", { page, pages: totalPages }) }}
           </span>
-          <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">
+          <ScButton :disabled="!canNext || loading" @click="changePage(1)">
             {{ $t("files.nextPage") }}
-          </button>
+          </ScButton>
         </div>
       </div>
       <div class="footer-tools">
         <div class="tool-menu">
-          <button type="button" class="icon-btn" :title="$t('files.trash.export')"
+          <ScButton icon :title="$t('files.trash.export')"
             :aria-label="$t('files.trash.export')" :disabled="items.length === 0 || exporting"
             @click="toggleExportMenu">
             <ScIcon name="download" />
-          </button>
+          </ScButton>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
             <button type="button" class="menu-item" @click="pickExport('csv')">
               {{ $t("files.trash.exportCsv") }}
@@ -379,12 +380,12 @@ onBeforeUnmount(() => {
         <h3 class="dialog-title">{{ $t("files.remote.unknownTitle") }}</h3>
         <p class="dialog-text">{{ $t("files.remote.unknownMessage", { name: unknown.row.name }) }}</p>
         <div class="dialog-actions">
-          <button type="button" class="btn" :disabled="unknownBusy" @click="closeUnknown">
+          <ScButton :disabled="unknownBusy" @click="closeUnknown">
             {{ $t("common.cancel") }}
-          </button>
-          <button type="button" class="btn btn-primary" :disabled="unknownBusy" @click="openWithSystem">
+          </ScButton>
+          <ScButton type="primary" :disabled="unknownBusy" @click="openWithSystem">
             {{ unknownBusy ? $t("files.remote.opening") : $t("files.remote.openWithSystem") }}
-          </button>
+          </ScButton>
         </div>
       </div>
     </div>
@@ -392,12 +393,12 @@ onBeforeUnmount(() => {
     <DialogShell :open="clearOpen" :title="$t('files.trash.clear')" @close="clearOpen = false">
       <p class="dialog-text">{{ clearTip }}</p>
       <template #actions>
-        <button type="button" class="btn" :disabled="clearing" @click="clearOpen = false">
+        <ScButton :disabled="clearing" @click="clearOpen = false">
           {{ $t("common.cancel") }}
-        </button>
-        <button type="button" class="btn btn-danger" :disabled="clearing" @click="clear">
+        </ScButton>
+        <ScButton type="danger" :disabled="clearing" @click="clear">
           {{ $t("files.trash.clear") }}
-        </button>
+        </ScButton>
       </template>
     </DialogShell>
 
@@ -415,9 +416,9 @@ onBeforeUnmount(() => {
         <dd>{{ detail ? formatTime(detail) : "—" }}</dd>
       </dl>
       <template #actions>
-        <button type="button" class="btn" @click="detail = null">
+        <ScButton @click="detail = null">
           {{ $t("common.close") }}
-        </button>
+        </ScButton>
       </template>
     </DialogShell>
 

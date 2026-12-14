@@ -3,6 +3,7 @@
  * 布局对齐 Nas.Android ResSecretActivity：图标 + 标题 + 说明 + 48dp 输入 + 全宽按钮。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -107,9 +108,9 @@ function lock() {
       </p>
     </div>
 
-    <button v-if="statusError" type="button" class="btn btn-primary btn-block secret-submit" @click="loadStatus">
+    <ScButton type="primary" block v-if="statusError" class="secret-submit" @click="loadStatus">
       {{ $t("common.retry") }}
-    </button>
+    </ScButton>
 
     <form v-else-if="!checking" class="secret-form" @submit.prevent="unlock">
       <input
@@ -145,7 +146,7 @@ function lock() {
       />
       <p v-if="needSetup" class="secret-hint">{{ $t("files.private.lengthHint") }}</p>
       <p v-if="message" class="secret-error" role="alert">{{ message }}</p>
-      <button type="submit" class="btn btn-primary btn-block secret-submit" :disabled="submitting" :loading="submitting" :aria-busy="submitting">
+      <ScButton type="primary" block native-type="submit" class="secret-submit" :disabled="submitting" :loading="submitting" :aria-busy="submitting">
         {{
           submitting
             ? $t("files.private.submitting")
@@ -153,7 +154,7 @@ function lock() {
               ? $t("files.private.setupUnlock")
               : $t("files.private.unlock")
         }}
-      </button>
+      </ScButton>
     </form>
   </ScPage>
 

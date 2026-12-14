@@ -1,5 +1,6 @@
 <!-- 桌面版同步文件：接收目录管理传入的目录，按本地资源台账浏览已同步的文件，预览走桌面公共预览弹层。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import DataTable from "@/components/DataTable.vue";
@@ -167,8 +168,8 @@ onActivated(() => {
   <ScPage fill :title="folderName" :description="$t('sync.files.description')">
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn" @click="goUp">{{ $t("files.remote.goUp") }}</button>
-        <button type="button" class="btn" :disabled="loading || !stack.length" @click="refresh">{{ $t("common.refresh") }}</button>
+        <ScButton @click="goUp">{{ $t("files.remote.goUp") }}</ScButton>
+        <ScButton :disabled="loading || !stack.length" @click="refresh">{{ $t("common.refresh") }}</ScButton>
       </div>
     </div>
 
@@ -204,8 +205,8 @@ onActivated(() => {
       <template #cell-modified="{ row }">{{ formatTime(row.modifyTime) }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <button type="button" class="btn" @click.stop="openEntry(row)">{{ $t("common.open") }}</button>
-          <button v-if="!row.isDir" type="button" class="btn" @click.stop="detail = row">{{ $t("files.remote.detail") }}</button>
+          <ScButton @click.stop="openEntry(row)">{{ $t("common.open") }}</ScButton>
+          <ScButton v-if="!row.isDir" @click.stop="detail = row">{{ $t("files.remote.detail") }}</ScButton>
         </div>
       </template>
     </DataTable>
@@ -226,7 +227,7 @@ onActivated(() => {
         <dt>{{ $t("common.modified") }}</dt><dd>{{ formatTime(detail.modifyTime) }}</dd>
       </dl>
       <template #actions>
-        <button type="button" class="btn" @click="detail = null">{{ $t("common.close") }}</button>
+        <ScButton @click="detail = null">{{ $t("common.close") }}</ScButton>
       </template>
     </DialogShell>
 
@@ -239,7 +240,6 @@ onActivated(() => {
 <style scoped>
 .current-path { min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.table-body :deep(.col-actions) { white-space: nowrap; }
 .detail-list { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px 14px; margin: 0; font-size: 13px; }
 .detail-list dt { color: var(--muted); }
 .detail-list dd { margin: 0; word-break: break-all; }

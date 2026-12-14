@@ -4,6 +4,7 @@
  * 点击结果跳转对应查看器页面（与移动端公共空间一致）。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onMounted, ref, watch } from "vue";
 import ScCard from "@/components/ScCard.vue";
 import ScTabs from "@/components/ScTabs.vue";
@@ -184,7 +185,7 @@ onActivated(async () => {
         @click="keyword = ''; searched = false; results = []">
         <ScIcon name="close" />
       </button>
-      <button type="submit" class="btn btn-primary search-button">{{ $t("common.search") }}</button>
+      <ScButton type="primary" native-type="submit" class="search-button">{{ $t("common.search") }}</ScButton>
     </form>
 
     <p v-if="kindTitle" class="kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>

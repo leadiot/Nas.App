@@ -2,6 +2,7 @@
  * 回收站（移动端）：整行多选，底部恢复选中，顶栏清空（确认后执行）。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -173,9 +174,9 @@ async function confirmClear() {
     <div class="mt-search">
       <input v-model="keyword" class="input" type="search" :placeholder="$t('files.trash.searchPlaceholder')"
         @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-      <button type="button" class="btn" :disabled="loading" @click="applySearch">
+      <ScButton :disabled="loading" @click="applySearch">
         {{ $t("common.search") }}
-      </button>
+      </ScButton>
     </div>
 
     <p v-if="loading && items.length === 0" class="mobile-empty">{{ $t("common.loading") }}</p>
@@ -206,9 +207,9 @@ async function confirmClear() {
     </div>
 
     <div class="mobile-footer">
-      <button type="button" class="btn btn-primary btn-block" :disabled="busy || selectedIds.length === 0" @click="restore">
+      <ScButton type="primary" block :disabled="busy || selectedIds.length === 0" @click="restore">
         {{ $t("files.trash.restoreSelected") }} ({{ selectedIds.length }})
-      </button>
+      </ScButton>
     </div>
 
     <DialogShell v-model:open="confirmOpen" :title="$t('files.trash.clear')">
@@ -220,13 +221,13 @@ async function confirmClear() {
         }}
       </p>
       <template #actions>
-        <button type="button" class="btn" :disabled="busy" @click="confirmOpen = false">
+        <ScButton :disabled="busy" @click="confirmOpen = false">
           {{ $t("common.cancel") }}
-        </button>
-        <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy"
+        </ScButton>
+        <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy"
           @click="confirmClear">
           {{ $t("files.trash.clear") }}
-        </button>
+        </ScButton>
       </template>
     </DialogShell>
   </ScPage>

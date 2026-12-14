@@ -1,5 +1,6 @@
 <!-- 相册图片网格：对应 Nas.Android AppPhotoAlbumImagesActivity。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -213,7 +214,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
     </div>
     <p v-if="canManage()" class="ap-hint">{{ $t("app.photo.imageDeleteHint") }}</p>
     <div class="mobile-more">
-      <button v-if="page < totalPages" type="button" class="btn" @click="loadMore">{{ $t("common.loading") }}</button>
+      <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.loading") }}</ScButton>
       <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
     </div>
 
@@ -230,7 +231,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
           </li>
         </ul>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
         </div>
       </div>
     </div>
@@ -240,8 +241,8 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.photo.deleteConfirm", { name: nameOf(dialog) }) }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
         </div>
       </div>
     </div>

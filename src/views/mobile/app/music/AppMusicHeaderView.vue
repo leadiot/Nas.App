@@ -1,5 +1,6 @@
 <!-- 音乐播放列表：对应 Nas.Android AppMusicHeaderActivity。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -167,7 +168,7 @@ onDeactivated(() => {
       </li>
     </ul>
     <div class="mobile-more">
-      <button v-if="page < totalPages" type="button" class="btn" @click="loadMore">{{ $t("common.loading") }}</button>
+      <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.loading") }}</ScButton>
       <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
     </div>
 
@@ -176,8 +177,8 @@ onDeactivated(() => {
         <h3>{{ form.id ? $t("app.music.rename") : $t("app.music.add") }}</h3>
         <label class="ap-field"><span>{{ $t("app.music.name") }}</span><input v-model="form.namec" class="ap-input" /></label>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-primary" @click="save">{{ $t("common.save") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="primary" @click="save">{{ $t("common.save") }}</ScButton>
         </div>
       </div>
     </div>
@@ -187,8 +188,8 @@ onDeactivated(() => {
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.music.deleteConfirm", { name: form.namec }) }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
         </div>
       </div>
     </div>

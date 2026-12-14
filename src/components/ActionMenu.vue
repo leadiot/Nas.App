@@ -1,4 +1,5 @@
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useBackHandler } from "@/composables/useBackHandler";
 
@@ -40,9 +41,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="root" class="action-menu">
-    <button type="button" class="btn" :disabled="disabled" aria-haspopup="menu" :aria-expanded="open" @click="open = !open">
+    <ScButton :disabled="disabled" aria-haspopup="menu" :aria-expanded="open" @click="open = !open">
       {{ label }}<span class="menu-caret" aria-hidden="true"></span>
-    </button>
+    </ScButton>
     <div v-if="open" class="action-menu-pop" role="menu">
       <button v-for="item in items" :key="item.key" type="button" role="menuitem" :disabled="item.disabled" @click="choose(item)">
         {{ $t(item.label) }}

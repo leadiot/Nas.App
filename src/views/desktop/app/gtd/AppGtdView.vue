@@ -2,6 +2,7 @@
 * 待办视图
 */
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -427,11 +428,11 @@ onMounted(() => load());
 <template>
   <ScPage :title="$t('app.gtd.title')" :description="$t('app.gtd.description')">
     <template #actions>
-      <button type="button" class="btn" :disabled="syncing" @click="syncTasks">
+      <ScButton :disabled="syncing" @click="syncTasks">
         {{ syncing ? $t("app.gtd.syncing") : $t("app.gtd.sync") }}
-      </button>
-      <button type="button" class="btn btn-primary" @click="openCreate">{{ $t("app.gtd.create") }}</button>
-      <button type="button" class="btn" :disabled="loading" @click="load()">{{ $t("common.refresh") }}</button>
+      </ScButton>
+      <ScButton type="primary" @click="openCreate">{{ $t("app.gtd.create") }}</ScButton>
+      <ScButton :disabled="loading" @click="load()">{{ $t("common.refresh") }}</ScButton>
     </template>
 
     <input v-model="quickTitle" class="input gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
@@ -564,8 +565,8 @@ onMounted(() => load());
         <p v-if="formError" class="form-status error">{{ formError }}</p>
 
         <div class="dialog-actions">
-          <button type="button" class="btn" @click="closeDialog">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-primary" @click="saveTask">{{ $t("common.save") }}</button>
+          <ScButton @click="closeDialog">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="primary" @click="saveTask">{{ $t("common.save") }}</ScButton>
         </div>
       </div>
     </div>
@@ -575,8 +576,8 @@ onMounted(() => load());
         <h3 class="dialog-title">{{ $t("app.gtd.deleteTitle") }}</h3>
         <p class="dialog-text">{{ $t("app.gtd.deleteConfirm", { name: pendingDelete.title }) }}</p>
         <div class="dialog-actions">
-          <button type="button" class="btn" @click="pendingDelete = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <ScButton @click="pendingDelete = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
         </div>
       </div>
     </div>

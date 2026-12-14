@@ -4,6 +4,7 @@
  * + 帮助链接 + 版本号底注。扫码走 WebView getUserMedia + 后置相机实时取帧。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
@@ -251,9 +252,9 @@ onBeforeUnmount(() => {
           </span>
         </label>
 
-        <button type="button" class="btn btn-primary btn-block bind-btn" :disabled="!canSubmit()" :loading="submitting" :aria-busy="submitting" @click="submit">
+        <ScButton type="primary" block class="bind-btn" :disabled="!canSubmit()" :loading="submitting" :aria-busy="submitting" @click="submit">
           {{ submitting ? $t("bind.submitting") : $t("bind.submit") }}
-        </button>
+        </ScButton>
 
         <div class="bind-actions">
           <button type="button" class="bind-scan" :disabled="submitting" @click="openScan">

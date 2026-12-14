@@ -1,5 +1,6 @@
 <!-- 2048：对应 Nas.Android App2048Activity / Game2048View。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useBackHandler } from "@/composables/useBackHandler";
 
@@ -223,13 +224,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
           }}
         </p>
         <div class="ap-dialog-actions">
-          <button v-if="dialog === 'win'" type="button" class="btn" @click="dialog = null">
+          <ScButton v-if="dialog === 'win'" @click="dialog = null">
             {{ $t("app.game.keepPlaying") }}
-          </button>
-          <button v-else-if="dialog === 'over'" type="button" class="btn" @click="dialog = null">
+          </ScButton>
+          <ScButton v-else-if="dialog === 'over'" @click="dialog = null">
             {{ $t("common.close") }}
-          </button>
-          <button type="button" class="btn btn-primary" @click="newGame">{{ $t("app.game.new") }}</button>
+          </ScButton>
+          <ScButton type="primary" @click="newGame">{{ $t("app.game.new") }}</ScButton>
         </div>
       </div>
     </div>

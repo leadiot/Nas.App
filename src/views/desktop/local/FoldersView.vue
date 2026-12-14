@@ -3,6 +3,7 @@
  * 移动端入口已抽至 src/views/mobile/local/FoldersView.vue，经 mobileNav.js 独立注册。
  */
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
@@ -250,12 +251,12 @@ onDeactivated(stopStatusTimer);
   <ScPage fill :title="$t('menu.folders')" :description="$t('sync.folders.description')">
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">
+        <ScButton type="primary" :disabled="busy" @click="openCreate">
           {{ $t("sync.folders.create") }}
-        </button>
-        <button type="button" class="btn" :disabled="busy" @click="restoreFolders">
+        </ScButton>
+        <ScButton :disabled="busy" @click="restoreFolders">
           {{ $t("sync.folders.restoreFromServer") }}
-        </button>
+        </ScButton>
       </div>
     </div>
 
@@ -284,37 +285,35 @@ onDeactivated(stopStatusTimer);
       <template #cell-status="{ row }">
         <div class="task-status">
           <span class="state" :class="{ on: isRunning(row) }">{{ statusText(row) }}</span>
-          <button
+          <ScButton icon
             v-if="isRunning(row)"
-            type="button"
-            class="icon-btn task-action stop"
+            class="stop"
             :title="$t('sync.tasks.stop')"
             :aria-label="$t('sync.tasks.stop')"
             :disabled="busy"
             @click="run(row, 'stop')"
-          ><ScIcon name="stop" /></button>
-          <button
+          ><ScIcon name="stop" /></ScButton>
+          <ScButton icon
             v-else
-            type="button"
-            class="icon-btn task-action start"
+            class="start"
             :title="$t('sync.tasks.start')"
             :aria-label="$t('sync.tasks.start')"
             :disabled="busy"
             @click="run(row, 'start')"
-          ><ScIcon name="play" /></button>
+          ><ScIcon name="play" /></ScButton>
         </div>
       </template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <button type="button" class="btn" :disabled="busy || isRunning(row) || isManual(row)" @click="openEdit(row)">{{ $t("common.edit") }}</button>
-          <button type="button" class="btn" :loading="task(row).manual === MANUAL.SCAN"
+          <ScButton :disabled="busy || isRunning(row) || isManual(row)" @click="openEdit(row)">{{ $t("common.edit") }}</ScButton>
+          <ScButton :loading="task(row).manual === MANUAL.SCAN"
             :aria-busy="task(row).manual === MANUAL.SCAN"
             :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED"
-            @click="run(row, 'scan')">{{ actionLabel(row, MANUAL.SCAN) }}</button>
-          <button type="button" class="btn" :loading="task(row).manual === MANUAL.RUN"
+            @click="run(row, 'scan')">{{ actionLabel(row, MANUAL.SCAN) }}</ScButton>
+          <ScButton :loading="task(row).manual === MANUAL.RUN"
             :aria-busy="task(row).manual === MANUAL.RUN"
             :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED"
-            @click="run(row, 'sync')">{{ actionLabel(row, MANUAL.RUN) }}</button>
+            @click="run(row, 'sync')">{{ actionLabel(row, MANUAL.RUN) }}</ScButton>
         </div>
       </template>
     </DataTable>
@@ -323,17 +322,17 @@ onDeactivated(stopStatusTimer);
       <div class="toolbar-group">
         <span class="toolbar-text">{{ $t("sync.folders.total", { count: total }) }}</span>
         <div class="pager">
-          <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.prevPage") }}</button>
+          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.prevPage") }}</ScButton>
           <span class="pager-text">{{ $t("files.table.pageInfo", { page, pages: totalPages }) }}</span>
-          <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.nextPage") }}</button>
+          <ScButton :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.nextPage") }}</ScButton>
         </div>
       </div>
       <div class="footer-tools">
         <div class="tool-menu">
-          <button type="button" class="icon-btn" :title="$t('files.table.export')"
+          <ScButton icon :title="$t('files.table.export')"
             :aria-label="$t('files.table.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
             <ScIcon name="download" />
-          </button>
+          </ScButton>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
             <button type="button" class="menu-item" @click="pickExport('csv')">{{ $t("files.table.exportCsv") }}</button>
             <button type="button" class="menu-item" @click="pickExport('json')">{{ $t("files.table.exportJson") }}</button>
@@ -359,8 +358,6 @@ onDeactivated(stopStatusTimer);
 
 <style scoped>
 .sync-gate-banner { margin: 0; }
-.table-body :deep(.cell-path) { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.table-body :deep(.cell-error) { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--danger); }
 .folder-link { padding: 0; border: 0; background: transparent; color: var(--brand); font-weight: 600; text-align: left; cursor: pointer; }
 .folder-link:hover { text-decoration: underline; }
 .pending-link { padding: 0; border: 0; background: transparent; color: var(--brand); cursor: pointer; font-variant-numeric: tabular-nums; }
@@ -368,10 +365,8 @@ onDeactivated(stopStatusTimer);
 .tag { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: 12px; }
 .task-status { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .task-status .state { min-width: 42px; }
-.task-action { width: 26px; height: 26px; }
-:deep(.task-action svg) { width: 14px; height: 14px; }
-.task-action.start { color: var(--brand); }
-.task-action.stop { color: var(--danger); }
+.task-status .start { color: var(--brand); }
+.task-status .stop { color: var(--danger); }
 .state { color: var(--muted); font-size: 12px; }
 .state.on { color: var(--success); }
 </style>

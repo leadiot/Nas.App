@@ -1,5 +1,6 @@
 <!-- 通话记录：Nas.Android 依赖系统 ContentProvider，Web 端降级为 JSON 导入查看。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -172,9 +173,9 @@ onDeactivated(() => {
       <div class="ap-dialog ap-center-dialog">
         <h3>{{ $t("app.exportFormat") }}</h3>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="exportRows('json')">JSON</button>
-          <button type="button" class="btn" @click="exportRows('csv')">CSV</button>
-          <button type="button" class="btn" @click="exportRows('txt')">TXT</button>
+          <ScButton @click="exportRows('json')">JSON</ScButton>
+          <ScButton @click="exportRows('csv')">CSV</ScButton>
+          <ScButton @click="exportRows('txt')">TXT</ScButton>
         </div>
       </div>
     </div>

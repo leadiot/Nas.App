@@ -3,6 +3,7 @@
  * 选项由调用方预先算好 label，本组件只负责展示与回调，点击当前项也交给调用方决定。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import ScIcon from "@/components/ScIcon.vue";
 
 defineProps({
@@ -32,9 +33,9 @@ const emit = defineEmits(["close", "select"]);
         </button>
       </div>
       <div class="dialog-actions">
-        <button type="button" class="btn" @click="emit('close')">
+        <ScButton @click="emit('close')">
           {{ $t("common.cancel") }}
-        </button>
+        </ScButton>
       </div>
     </div>
   </div>

@@ -6,6 +6,7 @@
  * 列表页由 KeepAlive 保留目录层级。提示统一走全局 Toast。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
@@ -287,10 +288,10 @@ onBeforeUnmount(() => {
       <template #footer>
         <!-- 对齐原生 activity_res_local 底部固定的「返回上层」大按钮 -->
         <div class="mobile-footer">
-          <button type="button" class="btn btn-primary btn-block" @click="goUp">
+          <ScButton type="primary" block @click="goUp">
             <ScIcon name="go-up" />
             <span>{{ $t("files.remote.goUp") }}</span>
-          </button>
+          </ScButton>
         </div>
       </template>
     </ScPanel>
@@ -312,9 +313,9 @@ onBeforeUnmount(() => {
         <dd>{{ formatTime(detail.modifyTime) }}</dd>
       </dl>
       <template #actions>
-        <button type="button" class="btn" @click="detail = null">
+        <ScButton @click="detail = null">
           {{ $t("common.close") }}
-        </button>
+        </ScButton>
       </template>
     </DialogShell>
   </ScPage>

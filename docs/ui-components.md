@@ -75,7 +75,15 @@ props：
 
 ### 基础控件
 - `ScButton`：`type`（default/primary/success/warning/danger/info）、
-  `variant`（solid/plain/text）、`size`、`round/circle/dashed/block/loading/disabled`。
+  `variant`（solid/plain/text）、`size`、`icon/round/circle/dashed/block/loading/disabled`、
+  `nativeType`（表单提交用 `native-type="submit"`）。
+  `icon` 为等宽方形图标按钮（30px / 6px 圆角），对齐旧 `.icon-btn`，可叠加 `variant="text"` 去描边；
+  移动端由 `mobile.css` 的 `.mobile .sc-button--icon.sc-button` 放大到 36px。
+  **全项目 274 处 `class="btn*"` 已迁移**：`btn-primary`→`type="primary"`、
+  `btn-danger`→`type="danger"`、`btn-block`→`block`、`btn-plain`→`variant="plain"`、
+  `btn-small`→`size="small"`、`btn-round`→`round`；原 `:loading` 从无效 HTML 属性变为
+  真实 prop（自动 disabled + spinner）；自定义 class 保留用于局部尺寸覆盖。
+  `main.css` 的 `.btn*` 与列表页骨架 `.row-actions .sc-button.sc-button` 保留作兼容。
 - `ScInput`：`v-model`、`clearable`、`size`、`#prefix/#suffix`。
 - `ScDialog`：`v-model:open`、`title`、`closeOnMask`、`#header/#actions`。
   **只负责弹出对话框的一致性**（遮罩 / 标题 / 关闭 / 返回键），不接管 Activity。
@@ -108,6 +116,11 @@ props：
   `ownAppbar: true`，`MobileLayout` 据此让出全局 appbar / 分段，避免重复渲染。
 - **渐进策略**：未迁移页（如分区根页 home/remote/mine、查看器、游戏）继续用布局的全局 appbar，
   二者可共存。新页面一律直接用 `ScPage`，不再新增 Teleport。
+- **按钮**：全项目 274 处 `class="btn*"`（51 个视图文件）与 13 处 `class="icon-btn"`（6 个文件）
+  已替换为 `ScButton`；仅 `main.css` 中的旧 `.btn*` 规则和列表页骨架
+  `.row-actions .sc-button.sc-button` 保留兼容，旧 `.icon-btn` 规则已删除。
+  查看器工具栏用 `icon + variant="text"` 并保留 `.viewer-icon` 局部反馈样式，
+  同步任务的 `.task-action` 局部覆盖改用 `.task-status` 前缀提高优先级。
 - **旧组件保留**：`AppIcon.vue`（转发到 ScIcon）作为兜底；`PageShell` / `DataTable` / `SwipeRow`
   的样式仍在 `main.css`，未迁移页可继续引用，逐步收敛。
 

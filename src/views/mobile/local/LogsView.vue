@@ -6,6 +6,7 @@
  * 与桌面版 views/desktop/local/LogsView.vue 拆分独立；提示统一走全局 Toast。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
@@ -441,13 +442,13 @@ onBeforeUnmount(() => {
           <div class="ml-search">
             <input v-model="filters.keyword" class="input" type="search" :placeholder="$t('sync.logs.keywordPlaceholder')"
               @keyup.enter="search" />
-            <button type="button" class="btn" :disabled="loading" @click="search">
+            <ScButton :disabled="loading" @click="search">
               {{ $t("common.search") }}
-            </button>
+            </ScButton>
           </div>
-          <button type="button" class="btn ml-advanced" @click="advancedOpen = true">
+          <ScButton class="ml-advanced" @click="advancedOpen = true">
             {{ $t("sync.logs.advanced") }}
-          </button>
+          </ScButton>
         </div>
 
         <div v-if="filters.folderId" class="ml-folder-filter">
@@ -498,15 +499,15 @@ onBeforeUnmount(() => {
         <div v-if="selectMode" class="ml-footer">
           <span class="ml-selected">{{ $t("common.selected", { count: selectedIds.length }) }}</span>
           <div class="ml-footer-actions">
-            <button type="button" class="btn" :disabled="busy || selectedIds.length === 0" @click="retrySelected">
+            <ScButton :disabled="busy || selectedIds.length === 0" @click="retrySelected">
               {{ $t("common.retry") }}
-            </button>
-            <button type="button" class="btn btn-danger" :disabled="busy || selectedIds.length === 0" @click="openDelete">
+            </ScButton>
+            <ScButton type="danger" :disabled="busy || selectedIds.length === 0" @click="openDelete">
               {{ $t("common.delete") }}
-            </button>
-            <button type="button" class="btn" :disabled="busy" @click="openClear">
+            </ScButton>
+            <ScButton :disabled="busy" @click="openClear">
               {{ $t("sync.logs.clear") }}
-            </button>
+            </ScButton>
           </div>
         </div>
       </template>
@@ -525,13 +526,13 @@ onBeforeUnmount(() => {
         </select>
       </label>
       <template #actions>
-        <button type="button" class="btn" :disabled="busy" @click="closeDialog">
+        <ScButton :disabled="busy" @click="closeDialog">
           {{ $t("common.cancel") }}
-        </button>
-        <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy"
+        </ScButton>
+        <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy"
           @click="confirmDialog">
           {{ $t(dialog.confirmKey) }}
-        </button>
+        </ScButton>
       </template>
     </DialogShell>
 
@@ -563,9 +564,9 @@ onBeforeUnmount(() => {
         <dd>{{ formatShortTime(detail.createTime) }}</dd>
       </dl>
       <template #actions>
-        <button type="button" class="btn" @click="detail = null">
+        <ScButton @click="detail = null">
           {{ $t("common.close") }}
-        </button>
+        </ScButton>
       </template>
     </DialogShell>
 
@@ -573,9 +574,9 @@ onBeforeUnmount(() => {
       <aside class="drawer">
         <header class="drawer-head">
           <h3 class="drawer-title">{{ $t("sync.logs.advancedTitle") }}</h3>
-          <button type="button" class="icon-btn" :aria-label="$t('common.close')" @click="advancedOpen = false">
+          <ScButton icon :aria-label="$t('common.close')" @click="advancedOpen = false">
             <ScIcon name="close" />
-          </button>
+          </ScButton>
         </header>
 
         <div class="drawer-body">
@@ -627,12 +628,12 @@ onBeforeUnmount(() => {
         </div>
 
         <footer class="drawer-foot">
-          <button type="button" class="btn" :disabled="loading" @click="resetFilters">
+          <ScButton :disabled="loading" @click="resetFilters">
             {{ $t("sync.logs.reset") }}
-          </button>
-          <button type="button" class="btn" @click="advancedOpen = false">
+          </ScButton>
+          <ScButton @click="advancedOpen = false">
             {{ $t("common.close") }}
-          </button>
+          </ScButton>
         </footer>
       </aside>
     </div>

@@ -4,6 +4,7 @@
  * 数据加载/状态轮询逻辑抽自原 desktop/FoldersView.vue 的 mobile 分支；桌面端保留表格版本。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import DialogShell from "@/components/DialogShell.vue";
 import FoldersList from "@/views/mobile/local/FoldersList.vue";
@@ -278,12 +279,12 @@ onDeactivated(() => {
       {{ $t("sync.folders.deleteConfirm", { name: deleting.name }) }}
     </p>
     <template #actions>
-      <button type="button" class="btn" :disabled="busy" @click="deleting = null">
+      <ScButton :disabled="busy" @click="deleting = null">
         {{ $t("common.cancel") }}
-      </button>
-      <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="remove">
+      </ScButton>
+      <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="remove">
         {{ $t("common.delete") }}
-      </button>
+      </ScButton>
     </template>
   </DialogShell>
 </template>

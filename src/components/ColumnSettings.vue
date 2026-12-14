@@ -1,4 +1,5 @@
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 
@@ -46,15 +47,13 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
 
 <template>
   <div ref="root" class="tool-menu">
-    <button
-      type="button"
-      class="icon-btn"
-      :title="title"
+    <ScButton icon
+            :title="title"
       :aria-label="title"
       @click="$emit('update:open', !open)"
     >
       <ScIcon name="columns" />
-    </button>
+    </ScButton>
     <div v-if="open" class="tool-popover column-panel">
       <div class="column-panel-head">
         <span>{{ title }}</span>
@@ -109,9 +108,9 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
         </div>
       </div>
       <div class="column-panel-foot">
-        <button type="button" class="btn panel-reset" @click="$emit('reset')">
+        <ScButton class="panel-reset" @click="$emit('reset')">
           {{ resetLabel }}
-        </button>
+        </ScButton>
       </div>
     </div>
   </div>

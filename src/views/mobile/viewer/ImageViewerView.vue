@@ -5,6 +5,7 @@
  * 同目录图片列表由 common/filePreview 单例提供，返回后列表页由 KeepAlive 保留目录层级。
 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScIcon from "@/components/ScIcon.vue";
@@ -466,9 +467,9 @@ onBeforeUnmount(() => {
       <div v-if="loading" class="state">{{ $t("common.loading") }}</div>
       <div v-else-if="failed" class="state state-error">
         <span>{{ $t("imageViewer.loadFailed") }}</span>
-        <button type="button" class="btn btn-round retry-btn" @click="retryLoad">
+        <ScButton round class="retry-btn" @click="retryLoad">
           {{ $t("common.retry") }}
-        </button>
+        </ScButton>
       </div>
       <div v-else-if="!src" class="state">{{ $t("files.preview.noFile") }}</div>
     </div>
@@ -531,12 +532,12 @@ onBeforeUnmount(() => {
           {{ $t("imageViewer.deleteConfirm", { name: current?.name || "" }) }}
         </p>
         <div class="confirm-actions">
-          <button type="button" class="btn confirm-btn" @click="confirmOpen = false">
+          <ScButton class="confirm-btn" @click="confirmOpen = false">
             {{ $t("common.cancel") }}
-          </button>
-          <button type="button" class="btn btn-danger confirm-btn" :disabled="busy" :loading="busy" :aria-busy="busy" @click="removeCurrent">
+          </ScButton>
+          <ScButton type="danger" class="confirm-btn" :disabled="busy" :loading="busy" :aria-busy="busy" @click="removeCurrent">
             {{ $t("common.delete") }}
-          </button>
+          </ScButton>
         </div>
       </div>
     </div>

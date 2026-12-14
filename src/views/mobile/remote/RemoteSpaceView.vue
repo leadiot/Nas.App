@@ -3,6 +3,7 @@
  * 点目录进入、点文件预览；目录内底部固定「返回上层」。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
@@ -291,9 +292,9 @@ function onRowClick(row) {
         <div class="mr-search">
           <input v-model="keyword" class="input" type="search" :placeholder="$t('files.table.searchPlaceholder')"
             @keyup.enter="submitSearch" @keyup.esc="resetSearch" />
-          <button type="button" class="btn" :disabled="loading" @click="submitSearch">
+          <ScButton :disabled="loading" @click="submitSearch">
             {{ $t("common.search") }}
-          </button>
+          </ScButton>
         </div>
 
         <nav v-if="stack.length > 1" class="crumbs mr-crumbs" :aria-label="$t('common.path')">
@@ -328,9 +329,9 @@ function onRowClick(row) {
 
       <template #footer>
         <div v-if="canGoUp" class="mobile-footer">
-          <button type="button" class="btn btn-primary btn-block" :disabled="loading" @click="onGoUp">
+          <ScButton type="primary" block :disabled="loading" @click="onGoUp">
             {{ $t("files.remote.goUp") }}
-          </button>
+          </ScButton>
         </div>
       </template>
     </ScPanel>
@@ -345,13 +346,13 @@ function onRowClick(row) {
           ? $t('files.folderNamePlaceholder')
           : $t('files.newNamePlaceholder')" @keyup.enter="confirmDialog" />
         <div class="dialog-actions">
-          <button type="button" class="btn" :disabled="busy" @click="closeDialog">
+          <ScButton :disabled="busy" @click="closeDialog">
             {{ $t("common.cancel") }}
-          </button>
-          <button type="button" class="btn btn-danger" :disabled="busy" :loading="busy" :aria-busy="busy"
+          </ScButton>
+          <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy"
             @click="confirmDialog">
             {{ dialog.confirmText }}
-          </button>
+          </ScButton>
         </div>
       </div>
     </div>
@@ -372,9 +373,9 @@ function onRowClick(row) {
           <dd>{{ infoPath }}</dd>
         </dl>
         <div class="dialog-actions">
-          <button type="button" class="btn" @click="infoRow = null">
+          <ScButton @click="infoRow = null">
             {{ $t("common.close") }}
-          </button>
+          </ScButton>
         </div>
       </div>
     </div>
@@ -385,9 +386,9 @@ function onRowClick(row) {
         <p class="dialog-text mr-dialog-name">{{ unknownRow.name }}</p>
         <p class="dialog-text">{{ $t("files.remote.unsupported") }}</p>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-primary" @click="unknownRow = null">
+          <ScButton type="primary" @click="unknownRow = null">
             {{ $t("common.confirm") }}
-          </button>
+          </ScButton>
         </div>
       </div>
     </div>

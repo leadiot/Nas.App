@@ -66,7 +66,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 
 ## 前端约定
 
-- 统一 `<script setup>` + Composition API，`@/` 指向 `src/`；不使用 Element Plus 等 UI 框架，复用 `components/` 与 `styles/main.css` 的全局类（`.btn`、`.btn-danger`、`.icon-btn`、`.input`、`.toolbar`、`.dialog-mask`、`.dialog` 等）。
+- 统一 `<script setup>` + Composition API，`@/` 指向 `src/`；不使用 Element Plus 等 UI 框架。按钮一律用 `ScButton`（`.btn` 与 `.icon-btn` 系列已全量迁移，图标按钮用 `icon` prop，旧 `.btn*` 全局类仅作兼容保留），其余复用 `components/` 与 `styles/main.css` 的全局类（`.input`、`.toolbar`、`.dialog-mask`、`.dialog` 等）。
 - **Sc 组件体系（新建页面一律使用）**：组件名与样式变量/类名统一 `sc` 前缀（`ScXxx` / `sc-* / --sc-*`）。页面壳用 `ScPage`（标题方案 A 每页传 `title`，`layout=normal|fill|flush|immersive`，槽 `#actions/#body/#footer`；移动 appbar/分段由页面自持、不再用 Teleport），基础控件 `ScButton/ScInput/ScDialog/ScCard/ScList + ScListItem/ScTabs/ScTag`，平台专属 `ScTable`（桌面）/`ScSwipeRow`（移动），图标 `ScIcon`（旧 `AppIcon` 仅兼容转发）。颜色只用 `sc-*` 令牌：结构令牌在 `styles/tokens.css`，品牌令牌由 `palettes.js` 按色板派生；Android 语义色单向映射，`syncNativeTheme` 只传 accent/brand 种子。完整规范与迁移状态见 `docs/ui-components.md`，预览 dev 访问 `/sc-demo.html`。应用内另有正式可达的组件示例页（pageKey `scGallery`，桌面「系统」菜单 / 移动端「我的」进入）：`views/common/scExamples/ScGalleryView.vue` 聚合，每个组件一个独立示例 SFC，统一用 `ScExampleBlock`（说明 + 实时演示 + 可复制代码 + Props），清单元数据见 `scExamples/registry.js`；新增示例在此登记并补三语 `scdemo.*` 文案。
 - 页面注册：先在 `src/pageKeys.js` 定义 key；桌面端页面在 `src/desktopNav.js` 注册（侧边菜单项或 `desktopPages` 非菜单页），新增菜单项时同步补齐三套 `menu.*` 文案；移动端页面在 `src/mobileNav.js` 的 `MOBILE_PAGES` 注册，并登记到对应分区的 `pages`/`extras`。两端表互相独立，`goTo` 按平台解析，key 写错不会跨端兜底。`MobileLayout.vue` 等只从 `pageKeys.js` 取值，不要再写死页面 key。约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
 - 列表型页面（远端空间、回收站、同步日志、同步管理、同步任务）沿用统一布局：

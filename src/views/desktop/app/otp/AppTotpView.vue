@@ -1,5 +1,6 @@
 <!-- 桌面端动态口令：表格直接展示实时口令，支持复制与弹窗编辑。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import DataTable from "@/components/DataTable.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -141,18 +142,18 @@ onBeforeUnmount(stopTimer);
 <template>
   <ScPage fill :title="$t('quick.totp')" :description="$t('app.totp.description')">
     <template #actions>
-      <button type="button" class="btn" :disabled="syncing" @click="sync">{{ $t("app.totp.sync") }}</button>
+      <ScButton :disabled="syncing" @click="sync">{{ $t("app.totp.sync") }}</ScButton>
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn btn-primary" @click="openCreate">{{ $t("app.totp.manual") }}</button>
-        <button type="button" class="btn" @click="openUri">{{ $t("app.totp.uri") }}</button>
-        <button type="button" class="btn btn-danger" :disabled="!selected.length" @click="deleteOpen = true">{{ $t("common.delete") }}</button>
+        <ScButton type="primary" @click="openCreate">{{ $t("app.totp.manual") }}</ScButton>
+        <ScButton @click="openUri">{{ $t("app.totp.uri") }}</ScButton>
+        <ScButton type="danger" :disabled="!selected.length" @click="deleteOpen = true">{{ $t("common.delete") }}</ScButton>
       </div>
       <div class="toolbar-group">
         <div class="search-group">
           <input v-model="keyword" class="input search-input" type="search" :placeholder="$t('common.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <button type="button" class="btn search-btn" @click="applySearch">{{ $t("common.search") }}</button>
+          <ScButton class="search-btn" @click="applySearch">{{ $t("common.search") }}</ScButton>
         </div>
       </div>
     </div>
@@ -161,15 +162,15 @@ onBeforeUnmount(stopTimer);
       <template #cell-account="{ row }">{{ row.account || "—" }}</template>
       <template #cell-code="{ row }"><button type="button" class="code" :title="$t('app.totp.copy')" @click.stop="copyCode(row)">{{ formatCode(codes[String(row.id)] || "") || "—" }}</button></template>
       <template #cell-remaining="{ row }">{{ $t("app.totp.remaining", { count: remainingSeconds(row, now) }) }}</template>
-      <template #cell-actions="{ row }"><div class="row-actions"><button type="button" class="btn" @click.stop="openEdit(row)">{{ $t("common.edit") }}</button><button type="button" class="btn btn-danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.delete") }}</button></div></template>
+      <template #cell-actions="{ row }"><div class="row-actions"><ScButton @click.stop="openEdit(row)">{{ $t("common.edit") }}</ScButton><ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.delete") }}</ScButton></div></template>
     </DataTable>
     <div class="toolbar table-footer">
       <div class="toolbar-group">
         <span class="toolbar-text">{{ $t("files.table.summary", { total: filteredRows.length, selected: selected.length }) }}</span>
         <div class="pager">
-          <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.prevPage") }}</button>
+          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.prevPage") }}</ScButton>
           <span class="pager-text">{{ $t("files.table.pageInfo", { page, pages: totalPages || 1 }) }}</span>
-          <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.nextPage") }}</button>
+          <ScButton :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.nextPage") }}</ScButton>
         </div>
       </div>
     </div>
@@ -181,9 +182,9 @@ onBeforeUnmount(stopTimer);
       <label class="field"><span>{{ $t("app.totp.algorithm") }}</span><select v-model.number="form.algorithm" class="select"><option :value="1">SHA1</option><option :value="2">SHA256</option><option :value="3">SHA512</option></select></label>
       <label class="field"><span>{{ $t("app.totp.digits") }}</span><select v-model.number="form.digits" class="select"><option :value="4">4</option><option :value="6">6</option><option :value="8">8</option></select></label>
       <label class="field"><span>{{ $t("app.totp.period") }}</span><input v-model="form.period" class="input" type="number" min="1" max="999" /></label>
-    </div><div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn btn-primary">{{ $t("common.save") }}</button></div></form></div>
-    <div v-if="uriOpen" class="dialog-mask" @click.self="uriOpen = false"><form class="dialog otp-editor" @submit.prevent="addFromUri"><h3 class="dialog-title">{{ $t("app.totp.uri") }}</h3><label class="field"><span>{{ $t("app.totp.uriLabel") }}</span><textarea v-model="uriText" class="input uri-input" rows="5" :placeholder="$t('app.totp.uriHint')"></textarea><small>{{ $t("app.totp.uriHelper") }}</small></label><div class="dialog-actions"><button type="button" class="btn" @click="uriOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn btn-primary">{{ $t("app.totp.add") }}</button></div></form></div>
-    <div v-if="deleteOpen" class="dialog-mask" @click.self="deleteOpen = false"><div class="dialog"><h3 class="dialog-title">{{ $t("common.delete") }}</h3><p class="dialog-text">{{ selected.length === 1 ? $t("app.totp.deleteConfirm", { title: displayTitle(rows.find((row) => row.id === selected[0])) }) : $t("app.contacts.deleteConfirm") }}</p><div class="dialog-actions"><button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button><button type="button" class="btn btn-danger" @click="removeSelected">{{ $t("common.delete") }}</button></div></div></div>
+    </div><div class="dialog-actions"><ScButton @click="editorOpen = false">{{ $t("common.cancel") }}</ScButton><ScButton type="primary" native-type="submit">{{ $t("common.save") }}</ScButton></div></form></div>
+    <div v-if="uriOpen" class="dialog-mask" @click.self="uriOpen = false"><form class="dialog otp-editor" @submit.prevent="addFromUri"><h3 class="dialog-title">{{ $t("app.totp.uri") }}</h3><label class="field"><span>{{ $t("app.totp.uriLabel") }}</span><textarea v-model="uriText" class="input uri-input" rows="5" :placeholder="$t('app.totp.uriHint')"></textarea><small>{{ $t("app.totp.uriHelper") }}</small></label><div class="dialog-actions"><ScButton @click="uriOpen = false">{{ $t("common.cancel") }}</ScButton><ScButton type="primary" native-type="submit">{{ $t("app.totp.add") }}</ScButton></div></form></div>
+    <div v-if="deleteOpen" class="dialog-mask" @click.self="deleteOpen = false"><div class="dialog"><h3 class="dialog-title">{{ $t("common.delete") }}</h3><p class="dialog-text">{{ selected.length === 1 ? $t("app.totp.deleteConfirm", { title: displayTitle(rows.find((row) => row.id === selected[0])) }) : $t("app.contacts.deleteConfirm") }}</p><div class="dialog-actions"><ScButton @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton><ScButton type="danger" @click="removeSelected">{{ $t("common.delete") }}</ScButton></div></div></div>
   </ScPage>
 </template>
 
@@ -192,7 +193,7 @@ onBeforeUnmount(stopTimer);
 .code { padding: 2px 6px; border: 0; border-radius: 4px; background: transparent; color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
 .code:hover { background: var(--accent-soft); }
 .row-actions { display: flex; gap: 6px; }
-.row-actions .btn { height: 26px; padding: 0 8px; font-size: 12px; }
+.row-actions :deep(.sc-button) { height: 26px; padding: 0 8px; font-size: 12px; }
 .otp-editor { width: 600px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; }

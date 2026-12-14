@@ -7,6 +7,7 @@
  * 底栏（缩放 / 全屏 / 左右旋转 / 设为壁纸）；点击图片切换底栏显隐。
  */
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScIcon from "@/components/ScIcon.vue";
@@ -304,7 +305,7 @@ defineExpose({ step, resetTransform });
 <template>
   <div v-if="!hasImages" class="viewer-empty-page">
     <p>{{ $t("files.preview.noFile") }}</p>
-    <button type="button" class="btn" @click="goTo(PAGE_KEYS.folders)">{{ $t("menu.folders") }}</button>
+    <ScButton @click="goTo(PAGE_KEYS.folders)">{{ $t("menu.folders") }}</ScButton>
   </div>
 
   <div v-else class="image-player" :class="{ fullscreen }" tabindex="0" @keydown="onKeydown">

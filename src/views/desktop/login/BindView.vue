@@ -2,6 +2,7 @@
 * 绑定视图
 */
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
@@ -193,9 +194,9 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
           <h1>{{ $t("bind.title") }}</h1>
           <p>{{ $t("bind.subtitle") }}</p>
         </div>
-        <button v-if="isMobile" type="button" class="btn bind-scan" @click="scan.visible = true">
+        <ScButton v-if="isMobile" class="bind-scan" @click="scan.visible = true">
           {{ $t("bind.scan") }}
-        </button>
+        </ScButton>
       </div>
 
       <div class="bind-form">
@@ -230,9 +231,9 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
           </label>
         </div>
 
-        <button type="button" class="btn btn-primary bind-submit" :disabled="!canSubmit" :loading="submitting" :aria-busy="submitting" @click="submit">
+        <ScButton type="primary" class="bind-submit" :disabled="!canSubmit" :loading="submitting" :aria-busy="submitting" @click="submit">
           {{ submitting ? $t("bind.submitting") : $t("bind.submit") }}
-        </button>
+        </ScButton>
 
         <div class="bind-foot">
           <button type="button" class="link-btn" :disabled="submitting" @click="useDemo">
@@ -254,12 +255,12 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
         <div v-if="scan.error" class="bind-error">{{ scan.error }}</div>
 
         <div class="dialog-actions">
-          <button type="button" class="btn" :disabled="scan.busy" @click="scan.visible = false">
+          <ScButton :disabled="scan.busy" @click="scan.visible = false">
             {{ $t("bind.close") }}
-          </button>
-          <button type="button" class="btn btn-primary" :disabled="scan.busy" @click="pickImage">
+          </ScButton>
+          <ScButton type="primary" :disabled="scan.busy" @click="pickImage">
             {{ scan.busy ? $t("bind.scanBusy") : $t("bind.scanPick") }}
-          </button>
+          </ScButton>
         </div>
       </div>
     </div>
@@ -269,9 +270,9 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
         <h3 class="dialog-title">{{ $t(doc.key) }}</h3>
         <iframe class="bind-doc" :src="doc.src" :title="$t(doc.key)" />
         <div class="dialog-actions">
-          <button type="button" class="btn btn-primary" @click="doc.visible = false">
+          <ScButton type="primary" @click="doc.visible = false">
             {{ $t("bind.close") }}
-          </button>
+          </ScButton>
         </div>
       </div>
     </div>

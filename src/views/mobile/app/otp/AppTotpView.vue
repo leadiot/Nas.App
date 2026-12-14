@@ -1,5 +1,6 @@
 <!-- 动态口令：对应 Nas.Android AppTotpActivity / Info / Edit / Uri。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -646,12 +647,12 @@ onBeforeUnmount(() => {
         <p class="totp-tip">{{ $t("app.totp.detailTip") }}</p>
       </div>
       <div class="ap-bottom-actions">
-        <button type="button" class="btn btn-primary" @click="copyCode">
+        <ScButton type="primary" @click="copyCode">
           {{ $t("app.totp.copy") }}
-        </button>
-        <button type="button" class="btn btn-danger" @click="requestDelete(current)">
+        </ScButton>
+        <ScButton type="danger" @click="requestDelete(current)">
           {{ $t("common.delete") }}
-        </button>
+        </ScButton>
       </div>
     </div>
 
@@ -706,7 +707,7 @@ onBeforeUnmount(() => {
         </label>
       </div>
       <div class="totp-footer">
-        <button type="button" class="btn btn-primary btn-block totp-save" @click="save">{{ $t("common.save") }}</button>
+        <ScButton type="primary" block class="totp-save" @click="save">{{ $t("common.save") }}</ScButton>
       </div>
     </div>
 
@@ -729,9 +730,9 @@ onBeforeUnmount(() => {
         </label>
       </div>
       <div class="totp-footer">
-        <button type="button" class="btn btn-primary btn-block totp-save" @click="addFromUri">
+        <ScButton type="primary" block class="totp-save" @click="addFromUri">
           {{ $t("app.totp.add") }}
-        </button>
+        </ScButton>
       </div>
     </div>
 
@@ -767,8 +768,8 @@ onBeforeUnmount(() => {
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.totp.deleteConfirm", { title: displayTitle(current) }) }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
         </div>
       </div>
     </div>

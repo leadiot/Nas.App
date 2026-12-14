@@ -29,6 +29,10 @@ import ScIcon from "@/components/ScIcon.vue";
   <!-- 圆角 / 圆形图标 -->
   <ScButton round>圆角</ScButton>
   <ScButton circle><ScIcon name="plus" /></ScButton>
+
+  <!-- 图标按钮：等宽方形，可叠加 variant="text" 去掉描边 -->
+  <ScButton icon><ScIcon name="columns" /></ScButton>
+  <ScButton icon variant="text"><ScIcon name="close" /></ScButton>
   <ScButton block>块级</ScButton>
 </template>`;
 
@@ -36,7 +40,8 @@ const propsInfo = [
   { name: "type", type: "default | primary | success | warning | danger | info", default: "default", desc: "语义色" },
   { name: "variant", type: "solid | plain | text", default: "solid", desc: "填充 / 浅底描边 / 纯文字" },
   { name: "size", type: "default | large | small", default: "default", desc: "尺寸" },
-  { name: "round / circle", type: "boolean", default: "false", desc: "胶囊圆角 / 正方形图标按钮" },
+  { name: "icon", type: "boolean", default: "false", desc: "等宽方形图标按钮（30px / 6px 圆角），对齐旧 .icon-btn" },
+  { name: "round / circle", type: "boolean", default: "false", desc: "胶囊圆角 / 正圆形按钮" },
   { name: "dashed / block", type: "boolean", default: "false", desc: "虚线描边 / 占满整行" },
   { name: "loading / disabled", type: "boolean", default: "false", desc: "加载态 / 禁用态" },
   { name: "nativeType", type: "string", default: "button", desc: "原生 button 的 type" },
@@ -64,6 +69,8 @@ const propsInfo = [
     <ScButton disabled>禁用</ScButton>
     <ScButton round>圆角</ScButton>
     <ScButton circle><ScIcon name="plus" /></ScButton>
+    <ScButton icon><ScIcon name="columns" /></ScButton>
+    <ScButton icon variant="text"><ScIcon name="close" /></ScButton>
     <ScButton dashed>虚线</ScButton>
     <ScButton type="primary" block>块级按钮</ScButton>
   </ScExampleBlock>

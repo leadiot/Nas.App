@@ -1,4 +1,5 @@
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, ref } from "vue";
 import ScPage from "@/components/ScPage.vue";
 import { textRead, textWrite } from "@/api";
@@ -93,8 +94,8 @@ async function saveFile() {
 <template>
   <ScPage :title="$t('addons.textpad.title')" :description="$t('addons.textpad.description')">
     <template #actions>
-      <button type="button" class="btn btn-primary" :disabled="busy" :loading="busy" :aria-busy="busy" @click="saveFile">{{ $t("common.save") }}</button>
-      <button type="button" class="btn" :disabled="busy" @click="openFile">{{ $t("common.open") }}</button>
+      <ScButton type="primary" :disabled="busy" :loading="busy" :aria-busy="busy" @click="saveFile">{{ $t("common.save") }}</ScButton>
+      <ScButton :disabled="busy" @click="openFile">{{ $t("common.open") }}</ScButton>
     </template>
 
     <div class="path-row">
@@ -104,7 +105,7 @@ async function saveFile() {
         :placeholder="$t('addons.textpad.pathPlaceholder')"
         @keyup.enter="openFile"
       />
-      <button type="button" class="btn" :disabled="busy" @click="openFile">{{ $t("addons.textpad.read") }}</button>
+      <ScButton :disabled="busy" @click="openFile">{{ $t("addons.textpad.read") }}</ScButton>
     </div>
 
     <div v-if="error" class="notice">{{ error }}</div>

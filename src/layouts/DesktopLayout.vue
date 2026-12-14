@@ -1,4 +1,5 @@
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getAppInfo } from "@/api";
 import ToastHost from "@/components/ToastHost.vue";
@@ -130,9 +131,9 @@ async function handleLogout() {
         <span v-if="session.info" class="topbar-user">
           {{ session.info.user_names || session.info.terminal_names }}
         </span>
-        <button type="button" class="btn btn-small topbar-logout" @click="handleLogout">
+        <ScButton size="small" class="topbar-logout" @click="handleLogout">
           {{ $t("layout.logout") }}
-        </button>
+        </ScButton>
       </div>
     </header>
 

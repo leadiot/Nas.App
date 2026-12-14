@@ -2,7 +2,7 @@
  * ScButton —— sc 体系按钮。对齐旧 .btn 的视觉与尺寸，改用 sc-* 令牌。
  * type: default | primary | success | warning | danger | info
  * variant: solid（默认填充）| plain（浅底描边）| text（纯文字）
- * size: default | large | small ；支持 round / circle / dashed / block / loading
+ * size: default | large | small ；支持 icon / round / circle / dashed / block / loading
  -->
 <script setup>
 import { computed } from "vue";
@@ -24,6 +24,7 @@ const props = defineProps({
     default: "default",
     validator: (v) => ["default", "large", "small"].includes(v),
   },
+  icon: { type: Boolean, default: false },
   round: { type: Boolean, default: false },
   circle: { type: Boolean, default: false },
   dashed: { type: Boolean, default: false },
@@ -39,6 +40,7 @@ const classes = computed(() => [
   `sc-button--${props.variant}`,
   {
     [`sc-button--${props.size}`]: props.size !== "default",
+    "sc-button--icon": props.icon,
     "sc-button--round": props.round,
     "sc-button--circle": props.circle,
     "sc-button--dashed": props.dashed,
@@ -50,7 +52,7 @@ const classes = computed(() => [
 
 <template>
   <button
-    type="button"
+    :type="nativeType"
     :class="classes"
     :disabled="disabled || loading"
     :aria-busy="loading || undefined"
@@ -184,6 +186,28 @@ const classes = computed(() => [
 }
 
 /* 形状 */
+/* 图标按钮：等宽方形、无文字内边距，对齐旧 .icon-btn 的 30px / 6px 圆角 */
+.sc-button--icon {
+  gap: 0;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: var(--sc-radius-sm);
+  color: var(--sc-on-surface-variant);
+}
+.sc-button--icon:not(:disabled):hover,
+.sc-button--icon:not(:disabled):active {
+  border-color: var(--sc-primary);
+  color: var(--sc-on-surface);
+}
+/* text 变体下保持无边框，只由 --btn-soft 提供 hover 底色 */
+.sc-button--icon.sc-button--text:not(:disabled):hover,
+.sc-button--icon.sc-button--text:not(:disabled):active {
+  border-color: transparent;
+}
+
 .sc-button--round {
   border-radius: var(--sc-radius-pill);
 }

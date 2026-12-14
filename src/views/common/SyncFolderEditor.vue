@@ -2,6 +2,7 @@
  * 同步目录编辑页：桌面端以对话框展示，移动端为全屏页面（对齐原生 CfgFolderActivity）。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import {
@@ -706,20 +707,20 @@ function chooseRemotePath() {
                 :placeholder="$t('sync.folders.localPathPlaceholder')"
                 @blur="suggestRemotePath()"
               />
-              <button
+              <ScButton
                 v-if="!mediaSource"
-                type="button"
-                class="btn"
+               
+               
                 :disabled="busy"
                 @click="openPicker"
               >
                 {{ $t("sync.folders.choose") }}
-              </button>
+              </ScButton>
             </div>
             <!-- <div v-if="mobile && !mediaSource" class="album-row">
-              <button type="button" class="btn" :disabled="busy" @click="chooseAlbum">
+              <ScButton :disabled="busy" @click="chooseAlbum">
                 {{ $t("sync.folders.useAlbum") }}
-              </button>
+              </ScButton>
             </div> -->
             <span v-if="mediaSource" class="hint">{{ albumHint }}</span>
           </div>
@@ -748,9 +749,9 @@ function chooseRemotePath() {
                 class="input"
                 :placeholder="$t('sync.folders.remotePathPlaceholder')"
               />
-              <button type="button" class="btn" :disabled="busy" @click="openRemotePicker">
+              <ScButton :disabled="busy" @click="openRemotePicker">
                 {{ $t("sync.folders.choose") }}
-              </button>
+              </ScButton>
             </div>
             <span class="hint">{{ $t("sync.folders.remotePathHint") }}</span>
           </div>
@@ -996,12 +997,12 @@ function chooseRemotePath() {
       </div>
 
       <div class="dialog-actions">
-        <button v-if="!mobile" type="button" class="btn" :disabled="busy" @click="close">
+        <ScButton v-if="!mobile" :disabled="busy" @click="close">
           {{ $t("common.cancel") }}
-        </button>
-        <button type="button" class="btn btn-primary" :disabled="busy || running" :loading="busy || running" :aria-busy="busy || running" @click="save">
+        </ScButton>
+        <ScButton type="primary" :disabled="busy || running" :loading="busy || running" :aria-busy="busy || running" @click="save">
           {{ $t("common.save") }}
-        </button>
+        </ScButton>
       </div>
     </div>
   </div>
@@ -1013,12 +1014,12 @@ function chooseRemotePath() {
         {{ $t("sync.folders.deleteConfirm", { name: deleting.name }) }}
       </p>
       <div class="dialog-actions">
-        <button type="button" class="btn" :disabled="busy" @click="deleting = null">
+        <ScButton :disabled="busy" @click="deleting = null">
           {{ $t("common.cancel") }}
-        </button>
-        <button type="button" class="btn btn-danger" :disabled="busy" @click="remove">
+        </ScButton>
+        <ScButton type="danger" :disabled="busy" @click="remove">
           {{ $t("common.delete") }}
-        </button>
+        </ScButton>
       </div>
     </div>
   </div>
@@ -1073,12 +1074,12 @@ function chooseRemotePath() {
       </div>
 
       <div class="dialog-actions">
-        <button type="button" class="btn" @click="pickerOpen = false">
+        <ScButton @click="pickerOpen = false">
           {{ $t("common.cancel") }}
-        </button>
-        <button type="button" class="btn btn-primary" :disabled="!pickerPath" @click="chooseDir">
+        </ScButton>
+        <ScButton type="primary" :disabled="!pickerPath" @click="chooseDir">
           {{ $t("sync.folders.chooseThis") }}
-        </button>
+        </ScButton>
       </div>
     </div>
   </div>
@@ -1122,17 +1123,17 @@ function chooseRemotePath() {
       </div>
 
       <div class="dialog-actions">
-        <button type="button" class="btn" @click="remoteOpen = false">
+        <ScButton @click="remoteOpen = false">
           {{ $t("common.cancel") }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary"
+        </ScButton>
+        <ScButton type="primary"
+         
+         
           :disabled="!remoteSelected && !remoteCurrentPath"
           @click="chooseRemotePath"
         >
           {{ $t("sync.folders.chooseThis") }}
-        </button>
+        </ScButton>
       </div>
     </div>
   </div>

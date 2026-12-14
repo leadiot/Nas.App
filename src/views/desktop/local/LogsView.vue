@@ -3,6 +3,7 @@
  * 两端各自独立，便于分别扩展；目录筛选状态共用 views/common/logFilter。
  */
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onActivated, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
@@ -418,28 +419,24 @@ onBeforeUnmount(() => {
   >
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn" :disabled="loading" @click="load">
+        <ScButton :disabled="loading" @click="load">
           {{ $t("common.refresh") }}
-        </button>
-        <button
-          type="button"
-          class="btn"
+        </ScButton>
+        <ScButton
           :disabled="busy || selectedIds.length === 0"
           @click="retrySelected"
         >
           {{ $t("sync.logs.retry") }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-danger"
+        </ScButton>
+        <ScButton type="danger"
           :disabled="busy || selectedIds.length === 0"
           @click="openDelete"
         >
           {{ $t("common.delete") }}
-        </button>
-        <button type="button" class="btn btn-danger" :disabled="busy" @click="openClear">
+        </ScButton>
+        <ScButton type="danger" :disabled="busy" @click="openClear">
           {{ $t("sync.logs.clear") }}
-        </button>
+        </ScButton>
       </div>
       <div class="toolbar-group">
         <div class="search-group">
@@ -450,13 +447,13 @@ onBeforeUnmount(() => {
             :placeholder="$t('sync.logs.keywordPlaceholder')"
             @keyup.enter="search"
           />
-          <button type="button" class="btn search-btn" :disabled="loading" @click="search">
+          <ScButton class="search-btn" :disabled="loading" @click="search">
             {{ $t("common.search") }}
-          </button>
+          </ScButton>
         </div>
-        <button type="button" class="btn" @click="advancedOpen = true">
+        <ScButton @click="advancedOpen = true">
           {{ $t("sync.logs.advanced") }}
-        </button>
+        </ScButton>
       </div>
     </div>
 
@@ -512,24 +509,23 @@ onBeforeUnmount(() => {
           {{ $t("files.table.summary", { total, selected: selectedIds.length }) }}
         </span>
         <div class="pager">
-          <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">
+          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">
             {{ $t("files.prevPage") }}
-          </button>
+          </ScButton>
           <span class="pager-text">
             {{ $t("files.table.pageInfo", { page, pages: totalPages }) }}
           </span>
-          <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">
+          <ScButton :disabled="!canNext || loading" @click="changePage(1)">
             {{ $t("files.nextPage") }}
-          </button>
+          </ScButton>
         </div>
       </div>
       <div class="footer-tools">
-        <span class="footer-hint">{{ $t("sync.logs.tableHint") }}</span>
         <div class="tool-menu">
-          <button type="button" class="icon-btn" :title="$t('files.table.export')"
+          <ScButton icon :title="$t('files.table.export')"
             :aria-label="$t('files.table.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
             <ScIcon name="download" />
-          </button>
+          </ScButton>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
             <button type="button" class="menu-item" @click="pickExport('csv')">
               {{ $t("files.table.exportCsv") }}
@@ -559,12 +555,12 @@ onBeforeUnmount(() => {
         </select>
       </label>
       <template #actions>
-        <button type="button" class="btn" :disabled="busy" @click="closeDialog">
+        <ScButton :disabled="busy" @click="closeDialog">
           {{ $t("common.cancel") }}
-        </button>
-        <button type="button" class="btn btn-danger" :disabled="busy" @click="confirmDialog">
+        </ScButton>
+        <ScButton type="danger" :disabled="busy" @click="confirmDialog">
           {{ $t(dialog.confirmKey) }}
-        </button>
+        </ScButton>
       </template>
     </DialogShell>
 
@@ -596,18 +592,18 @@ onBeforeUnmount(() => {
         <dd>{{ formatTime(detail.createTime) }}</dd>
       </dl>
       <template #actions>
-        <button type="button" class="btn" @click="detail = null">
+        <ScButton @click="detail = null">
           {{ $t("common.close") }}
-        </button>
+        </ScButton>
       </template>
     </DialogShell>
     <div v-if="advancedOpen" class="drawer-mask" @click.self="advancedOpen = false">
       <aside class="drawer">
         <header class="drawer-head">
           <h3 class="drawer-title">{{ $t("sync.logs.advancedTitle") }}</h3>
-          <button type="button" class="icon-btn" :aria-label="$t('common.close')" @click="advancedOpen = false">
+          <ScButton icon :aria-label="$t('common.close')" @click="advancedOpen = false">
             <ScIcon name="close" />
-          </button>
+          </ScButton>
         </header>
 
         <div class="drawer-body">
@@ -659,12 +655,12 @@ onBeforeUnmount(() => {
         </div>
 
         <footer class="drawer-foot">
-          <button type="button" class="btn" :disabled="loading" @click="resetFilters">
+          <ScButton :disabled="loading" @click="resetFilters">
             {{ $t("sync.logs.reset") }}
-          </button>
-          <button type="button" class="btn" @click="advancedOpen = false">
+          </ScButton>
+          <ScButton @click="advancedOpen = false">
             {{ $t("common.close") }}
-          </button>
+          </ScButton>
         </footer>
       </aside>
     </div>
@@ -672,7 +668,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-
 .folder-filter {
   display: flex;
   align-items: center;
@@ -771,11 +766,6 @@ onBeforeUnmount(() => {
   gap: 2px;
 }
 
-.file-sub {
-  font-size: 12px;
-  color: var(--muted);
-}
-
 .table-body :deep(.cell-message) {
   max-width: 260px;
   overflow: hidden;
@@ -785,11 +775,6 @@ onBeforeUnmount(() => {
 
 .table-body :deep(.failed) {
   color: var(--danger, #d92d20);
-}
-
-.footer-hint {
-  font-size: 12px;
-  color: var(--muted);
 }
 
 .dialog-field {

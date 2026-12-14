@@ -1,5 +1,6 @@
 <!-- 桌面端短信：可筛选、勾选的表格与弹窗编辑，不复用移动端视图。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
 import DataTable from "@/components/DataTable.vue";
@@ -57,19 +58,19 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
 <template>
   <ScPage fill :title="$t('quick.sms')" :description="$t('app.sms.description')">
     <template #actions>
-      <button type="button" class="btn" :disabled="busy" @click="sync">{{ $t("app.sync") }}</button>
+      <ScButton :disabled="busy" @click="sync">{{ $t("app.sync") }}</ScButton>
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">{{ $t("app.sms.add") }}</button>
+        <ScButton type="primary" :disabled="busy" @click="openCreate">{{ $t("app.sms.add") }}</ScButton>
         <ActionMenu :label="$t('app.import')" :items="importItems" :disabled="busy" @select="fileInput?.click()" />
         <ActionMenu :label="$t('app.export')" :items="exportItems" :disabled="!rows.length || busy" @select="exportFile()" />
-        <button type="button" class="btn btn-danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.delete") }}</button>
+        <ScButton type="danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.delete") }}</ScButton>
       </div>
       <div class="toolbar-group">
         <div class="search-group">
           <input v-model="keyword" class="input search-input" type="search" :placeholder="$t('common.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <button type="button" class="btn search-btn" @click="applySearch">{{ $t("common.search") }}</button>
+          <ScButton class="search-btn" @click="applySearch">{{ $t("common.search") }}</ScButton>
         </div>
       </div>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="chooseFile" />
@@ -80,15 +81,15 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
       <template #cell-type="{ row }">{{ smsTypeLabel(row.type) }}</template>
       <template #cell-date="{ row }">{{ formatShortTime(row.date) }}</template>
       <template #cell-source="{ row }">{{ row.source || "—" }}</template>
-      <template #cell-actions="{ row }"><div class="row-actions"><button type="button" class="btn" @click.stop="openEdit(row)">{{ $t("common.edit") }}</button><button type="button" class="btn btn-danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.delete") }}</button></div></template>
+      <template #cell-actions="{ row }"><div class="row-actions"><ScButton @click.stop="openEdit(row)">{{ $t("common.edit") }}</ScButton><ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.delete") }}</ScButton></div></template>
     </DataTable>
     <div class="toolbar table-footer">
       <div class="toolbar-group">
         <span class="toolbar-text">{{ $t("files.table.summary", { total: filteredRows.length, selected: selected.length }) }}</span>
         <div class="pager">
-          <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.prevPage") }}</button>
+          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.prevPage") }}</ScButton>
           <span class="pager-text">{{ $t("files.table.pageInfo", { page, pages: totalPages || 1 }) }}</span>
-          <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.nextPage") }}</button>
+          <ScButton :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.nextPage") }}</ScButton>
         </div>
       </div>
     </div>
@@ -101,14 +102,14 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
           <label class="field"><span>{{ $t("app.sms.type") }}</span><select v-model.number="form.type" class="select"><option v-for="item in SMS_TYPES" :key="item.value" :value="item.value">{{ $t(item.label) }}</option></select></label>
           <label class="field"><span>{{ $t("app.sms.body") }}</span><textarea v-model="form.body" class="input message-input" rows="7"></textarea><small>{{ $t("app.sms.charCount", { count: String(form.body || "").length }) }}</small></label>
         </div>
-        <div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn btn-primary">{{ $t("common.save") }}</button></div>
+        <div class="dialog-actions"><ScButton @click="editorOpen = false">{{ $t("common.cancel") }}</ScButton><ScButton type="primary" native-type="submit">{{ $t("common.save") }}</ScButton></div>
       </form>
     </div>
     <DialogShell v-model:open="deleteOpen" :title="$t('common.delete')">
       <p class="dialog-text">{{ $t("app.sms.deleteConfirm") }}</p>
       <template #actions>
-        <button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button>
-        <button type="button" class="btn btn-danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</button>
+        <ScButton @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</ScButton>
       </template>
     </DialogShell>
   </ScPage>
@@ -118,7 +119,7 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
 .address { color: var(--text); }
 .message { display: block; max-width: 520px; overflow: hidden; text-overflow: ellipsis; }
 .row-actions { display: flex; gap: 6px; }
-.row-actions .btn { height: 26px; padding: 0 8px; font-size: 12px; }
+.row-actions :deep(.sc-button) { height: 26px; padding: 0 8px; font-size: 12px; }
 .sms-editor { width: 540px; }
 .form-stack { display: flex; flex-direction: column; gap: 14px; }
 .form-stack .input, .form-stack .select { width: 100%; }

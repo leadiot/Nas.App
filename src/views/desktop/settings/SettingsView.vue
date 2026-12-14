@@ -2,6 +2,7 @@
 * 设置视图
 */
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import ScPage from "@/components/ScPage.vue";
 import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
@@ -420,25 +421,25 @@ async function save() {
               </span>
             </div>
             <div class="setting-control">
-              <button type="button" class="btn" :disabled="updateBusy" :loading="updateBusy" :aria-busy="updateBusy" @click="checkUpdate">
+              <ScButton :disabled="updateBusy" :loading="updateBusy" :aria-busy="updateBusy" @click="checkUpdate">
                 {{ updateState === "checking" ? $t("settings.checkingUpdate") : $t("settings.checkUpdate") }}
-              </button>
-              <button v-if="available" type="button" class="btn btn-primary" :disabled="updateBusy" :loading="updateBusy" :aria-busy="updateBusy" @click="installAvailable">
+              </ScButton>
+              <ScButton type="primary" v-if="available" :disabled="updateBusy" :loading="updateBusy" :aria-busy="updateBusy" @click="installAvailable">
                 {{
                   updateState === "downloading"
                     ? $t("settings.updateDownloading", { percent: updateProgress })
                     : $t("settings.installUpdate")
                 }}
-              </button>
+              </ScButton>
             </div>
           </div>
         </div>
       </section>
 
       <div class="settings-actions">
-        <button type="button" class="btn btn-primary" :disabled="saving" :loading="saving" :aria-busy="saving" @click="save">
+        <ScButton type="primary" :disabled="saving" :loading="saving" :aria-busy="saving" @click="save">
           {{ saving ? $t("settings.saving") : $t("settings.saveButton") }}
-        </button>
+        </ScButton>
         <span class="form-status" :class="{ error: failed }">{{ status }}</span>
       </div>
     </div>

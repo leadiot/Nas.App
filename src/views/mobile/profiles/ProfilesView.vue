@@ -4,6 +4,7 @@
  * 关于 / 帮助 / 协议 / 隐私 / 官网在全屏内置窗口中打开，不跳出应用。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import DialogShell from "@/components/DialogShell.vue";
@@ -344,9 +345,9 @@ async function handleLogout() {
       </div>
     </section>
 
-    <button type="button" class="btn btn-primary btn-block" @click="handleLogout">
+    <ScButton type="primary" block @click="handleLogout">
       {{ $t("layout.logout") }}
-    </button>
+    </ScButton>
 
     <ChoiceDialog v-if="themeOpen" :title="$t('mine.appearance')" :options="themeChoices" :value="themePreference"
       @close="themeOpen = false" @select="chooseTheme" />
@@ -362,12 +363,12 @@ async function handleLogout() {
         {{ $t("mine.updateHint", { version: version || "—" }) }}
       </p>
       <template #actions>
-        <button type="button" class="btn" @click="updateOpen = false">
+        <ScButton @click="updateOpen = false">
           {{ $t("common.cancel") }}
-        </button>
-        <button type="button" class="btn btn-primary" @click="openSite">
+        </ScButton>
+        <ScButton type="primary" @click="openSite">
           {{ $t("mine.openSite") }}
-        </button>
+        </ScButton>
       </template>
     </DialogShell>
 
@@ -461,13 +462,13 @@ async function handleLogout() {
         </div>
 
         <div class="dialog-actions">
-          <button type="button" class="btn" :disabled="syncSaving" @click="syncOpen = false">
+          <ScButton :disabled="syncSaving" @click="syncOpen = false">
             {{ $t("common.cancel") }}
-          </button>
-          <button type="button" class="btn btn-primary" :disabled="syncSaving" :loading="syncSaving"
+          </ScButton>
+          <ScButton type="primary" :disabled="syncSaving" :loading="syncSaving"
             :aria-busy="syncSaving" @click="saveSync">
             {{ syncSaving ? $t("settings.saving") : $t("common.save") }}
-          </button>
+          </ScButton>
         </div>
       </div>
     </div>

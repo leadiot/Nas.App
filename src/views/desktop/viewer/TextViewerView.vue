@@ -4,6 +4,7 @@
  * 从全局预览请求读取文件（本地读路径，远端按 resId 经 Rust 代理取内容）。
  */
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -237,42 +238,42 @@ watch(
     <div v-if="!embedded && !previewing" class="path-row">
       <input v-model="pathInput" class="input path-input" :placeholder="$t('app.textviewer.pathPlaceholder')"
         @keyup.enter="openPath" />
-      <button type="button" class="btn" :disabled="loading" @click="openPath">
+      <ScButton :disabled="loading" @click="openPath">
         {{ $t("common.open") }}
-      </button>
-      <button type="button" class="btn" :disabled="loading || !canReload" @click="reload">
+      </ScButton>
+      <ScButton :disabled="loading || !canReload" @click="reload">
         {{ $t("common.refresh") }}
-      </button>
+      </ScButton>
     </div>
 
     <div class="viewer">
       <div class="viewer-bar">
         <span class="viewer-name" :title="title">{{ title }}</span>
         <div class="viewer-actions">
-          <button type="button" class="icon-btn" :class="{ active: wrap }"
+          <ScButton icon variant="text" class="viewer-icon" :class="{ active: wrap }"
             :title="$t('app.textviewer.wrap')" :aria-label="$t('app.textviewer.wrap')"
             :aria-pressed="wrap" @click="wrap = !wrap">
             <ScIcon name="wrap-text" />
-          </button>
-          <button type="button" class="icon-btn" :disabled="fontSize <= MIN_FONT"
+          </ScButton>
+          <ScButton icon variant="text" class="viewer-icon" :disabled="fontSize <= MIN_FONT"
             :title="$t('app.textviewer.zoomOut')" :aria-label="$t('app.textviewer.zoomOut')"
             @click="adjustFont(-1)">
             <ScIcon name="zoom-out" />
-          </button>
-          <button type="button" class="icon-btn" :disabled="fontSize >= MAX_FONT"
+          </ScButton>
+          <ScButton icon variant="text" class="viewer-icon" :disabled="fontSize >= MAX_FONT"
             :title="$t('app.textviewer.zoomIn')" :aria-label="$t('app.textviewer.zoomIn')"
             @click="adjustFont(1)">
             <ScIcon name="zoom-in" />
-          </button>
-          <button type="button" class="icon-btn" :disabled="!content"
+          </ScButton>
+          <ScButton icon variant="text" class="viewer-icon" :disabled="!content"
             :title="$t('app.textviewer.copy')" :aria-label="$t('app.textviewer.copy')"
             @click="copyAll">
             <ScIcon name="copy" />
-          </button>
-          <button type="button" class="icon-btn" :title="$t('common.close')" :aria-label="$t('common.close')"
+          </ScButton>
+          <ScButton icon variant="text" class="viewer-icon" :title="$t('common.close')" :aria-label="$t('common.close')"
             @click="handleClose">
             <ScIcon name="close" />
-          </button>
+          </ScButton>
         </div>
       </div>
 
@@ -342,37 +343,20 @@ watch(
   gap: 4px;
 }
 
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-soft);
-  cursor: pointer;
-}
-
-.icon-btn:hover:not(:disabled) {
+/* 查看器工具栏：外壳由 ScButton icon + variant="text" 提供，这里只保留页面特有的反馈与图标尺寸 */
+.viewer-actions .viewer-icon:not(:disabled):hover {
   background: rgba(0, 0, 0, 0.06);
   color: var(--text);
 }
 
-.icon-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 /* 自动换行开关处于开启状态时的强调色 */
-.icon-btn.active {
+.viewer-actions .viewer-icon.active,
+.viewer-actions .viewer-icon.active:not(:disabled):hover {
   background: rgba(0, 0, 0, 0.06);
   color: var(--accent);
 }
 
-.icon-btn svg {
+.viewer-actions .viewer-icon :deep(svg) {
   width: 18px;
   height: 18px;
 }

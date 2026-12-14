@@ -5,6 +5,7 @@
  * 支持键盘 ↑/↓ 选择结果、Enter 打开、Esc 关闭弹层。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -260,7 +261,7 @@ onActivated(async () => {
         >
           <ScIcon name="close" />
         </button>
-        <button type="submit" class="btn btn-primary search-button">{{ $t("common.search") }}</button>
+        <ScButton type="primary" native-type="submit" class="search-button">{{ $t("common.search") }}</ScButton>
       </form>
 
       <p v-if="kindTitle" class="kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>

@@ -4,6 +4,7 @@
  * 编辑弹窗拆为「标题/紧要性/优先级/状态」与「备注」两张卡片，紧要性显示语义标签。
 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -358,8 +359,8 @@ onDeactivated(() => {
         </div>
 
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-primary" @click="save">{{ $t("common.save") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="primary" @click="save">{{ $t("common.save") }}</ScButton>
         </div>
       </div>
     </div>
@@ -369,8 +370,8 @@ onDeactivated(() => {
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.gtd.deleteConfirm", { name: form.title }) }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
         </div>
       </div>
     </div>

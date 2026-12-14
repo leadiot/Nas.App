@@ -3,6 +3,7 @@
  * 移动端使用 views/mobile/remote/SecretView.vue 内的原生锁屏样式。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onMounted, ref } from "vue";
 import { secretStatus, secretUnlock } from "@/api";
 import { t } from "@/i18n";
@@ -83,9 +84,9 @@ async function unlock() {
     </div>
 
     <div class="form-actions">
-      <button type="button" class="btn btn-primary" :disabled="unlocking" :loading="unlocking" :aria-busy="unlocking" @click="unlock">
+      <ScButton type="primary" :disabled="unlocking" :loading="unlocking" :aria-busy="unlocking" @click="unlock">
         {{ needSetup ? $t("files.private.setupUnlock") : $t("files.private.unlock") }}
-      </button>
+      </ScButton>
       <span v-if="message" class="form-status error">{{ message }}</span>
     </div>
   </div>

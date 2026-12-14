@@ -2,6 +2,7 @@
  * 笔记视图
  */
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import DialogShell from "@/components/DialogShell.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -315,11 +316,11 @@ onBeforeUnmount(() => {
 <template>
   <ScPage :title="$t('app.notes.title')" :description="$t('app.notes.description')">
     <template #actions>
-      <button type="button" class="btn btn-primary" @click="createNote">{{ $t("app.notes.create") }}</button>
-      <button type="button" class="btn" :disabled="syncing || loading" @click="syncRemote">
+      <ScButton type="primary" @click="createNote">{{ $t("app.notes.create") }}</ScButton>
+      <ScButton :disabled="syncing || loading" @click="syncRemote">
         {{ syncing ? $t("app.notes.syncing") : $t("app.notes.sync") }}
-      </button>
-      <button type="button" class="btn" :disabled="loading" @click="search">{{ $t("common.refresh") }}</button>
+      </ScButton>
+      <ScButton :disabled="loading" @click="search">{{ $t("common.refresh") }}</ScButton>
       <label class="note-toggle">
         <input v-model="showArchived" type="checkbox" />
         {{ $t("app.notes.showArchived") }}
@@ -335,7 +336,7 @@ onBeforeUnmount(() => {
             :placeholder="$t('app.notes.searchPlaceholder')"
             @keyup.enter="search"
           />
-          <button type="button" class="btn" :disabled="loading" @click="search">{{ $t("app.notes.query") }}</button>
+          <ScButton :disabled="loading" @click="search">{{ $t("app.notes.query") }}</ScButton>
         </div>
 
         <div class="note-items">
@@ -433,8 +434,8 @@ onBeforeUnmount(() => {
     <DialogShell :open="!!pendingDelete" :title="$t('app.notes.deleteTitle')" @close="pendingDelete = null">
       <p class="dialog-text">{{ $t("app.notes.deleteConfirm", { name: displayTitle(pendingDelete) }) }}</p>
       <template #actions>
-        <button type="button" class="btn" @click="pendingDelete = null">{{ $t("common.cancel") }}</button>
-        <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+        <ScButton @click="pendingDelete = null">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
       </template>
     </DialogShell>
   </ScPage>

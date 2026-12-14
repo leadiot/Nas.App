@@ -1,5 +1,6 @@
 <!-- 桌面端联系人：表格展示，行内编辑/删除与弹窗表单，不复用移动端视图。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, nextTick, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -141,21 +142,21 @@ function chooseFile(event) {
 <template>
   <ScPage fill :title="$t('quick.contacts')" :description="$t('app.contacts.description')">
     <template #actions>
-      <button type="button" class="btn" :disabled="busy" @click="sync">{{ $t("app.sync") }}</button>
+      <ScButton :disabled="busy" @click="sync">{{ $t("app.sync") }}</ScButton>
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">
+        <ScButton type="primary" :disabled="busy" @click="openCreate">
           {{ $t("app.contacts.add") }}
-        </button>
+        </ScButton>
         <ActionMenu :label="$t('app.import')" :items="importItems" :disabled="busy" @select="fileInput?.click()" />
         <ActionMenu :label="$t('app.export')" :items="exportItems" :disabled="busy" @select="exportFile" />
-        <button type="button" class="btn btn-danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.delete") }}</button>
+        <ScButton type="danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.delete") }}</ScButton>
       </div>
       <div class="toolbar-group">
         <div class="search-group">
           <input v-model="keyword" class="input search-input" type="search" :placeholder="$t('common.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <button type="button" class="btn search-btn" @click="applySearch">{{ $t("common.search") }}</button>
+          <ScButton class="search-btn" @click="applySearch">{{ $t("common.search") }}</ScButton>
         </div>
       </div>
       <input ref="fileInput" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden @change="chooseFile" />
@@ -170,8 +171,8 @@ function chooseFile(event) {
       <template #cell-source="{ row }">{{ row.source || "—" }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <button type="button" class="btn" @click.stop="openEdit(row)">{{ $t("common.edit") }}</button>
-          <button type="button" class="btn btn-danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.delete") }}</button>
+          <ScButton @click.stop="openEdit(row)">{{ $t("common.edit") }}</ScButton>
+          <ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.delete") }}</ScButton>
         </div>
       </template>
     </DataTable>
@@ -180,9 +181,9 @@ function chooseFile(event) {
       <div class="toolbar-group">
         <span class="toolbar-text">{{ $t("files.table.summary", { total: filteredRows.length, selected: selected.length }) }}</span>
         <div class="pager">
-          <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.prevPage") }}</button>
+          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.prevPage") }}</ScButton>
           <span class="pager-text">{{ $t("files.table.pageInfo", { page, pages: totalPages || 1 }) }}</span>
-          <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.nextPage") }}</button>
+          <ScButton :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.nextPage") }}</ScButton>
         </div>
       </div>
     </div>
@@ -229,23 +230,23 @@ function chooseFile(event) {
             <div v-for="(item, index) in form[activeGroup.key]" :key="index" class="field-row">
               <select v-model="item.type" class="select"><option v-for="[value, label] in activeGroup.types" :key="value" :value="value">{{ $t(label) }}</option></select>
               <input v-model="item.value" class="input" :placeholder="$t(activeGroup.label)" />
-              <button v-if="form[activeGroup.key].length > 1" type="button" class="btn btn-danger" :aria-label="$t('common.delete')" @click="form[activeGroup.key].splice(index, 1)"><ScIcon name="trash" /></button>
+              <ScButton type="danger" v-if="form[activeGroup.key].length > 1" :aria-label="$t('common.delete')" @click="form[activeGroup.key].splice(index, 1)"><ScIcon name="trash" /></ScButton>
             </div>
-            <button type="button" class="btn btn-primary" @click="addField(activeGroup)">{{ $t("app.contacts.addField") }}</button>
+            <ScButton type="primary" @click="addField(activeGroup)">{{ $t("app.contacts.addField") }}</ScButton>
           </section>
           <section v-else id="contact-panel-note" role="tabpanel" aria-labelledby="contact-tab-note">
             <label class="field"><span>{{ $t("app.contacts.note") }}</span><textarea v-model="form.note" class="input textarea" rows="10"></textarea></label>
           </section>
         </div>
-        <div class="dialog-actions"><button type="button" class="btn" @click="editorOpen = false">{{ $t("common.cancel") }}</button><button type="submit" class="btn btn-primary">{{ $t("common.save") }}</button></div>
+        <div class="dialog-actions"><ScButton @click="editorOpen = false">{{ $t("common.cancel") }}</ScButton><ScButton type="primary" native-type="submit">{{ $t("common.save") }}</ScButton></div>
       </form>
     </div>
 
     <DialogShell v-model:open="deleteOpen" :title="$t('common.delete')">
       <p class="dialog-text">{{ $t("app.contacts.deleteConfirm") }}</p>
       <template #actions>
-        <button type="button" class="btn" @click="deleteOpen = false">{{ $t("common.cancel") }}</button>
-        <button type="button" class="btn btn-danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</button>
+        <ScButton @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</ScButton>
       </template>
     </DialogShell>
   </ScPage>
@@ -255,7 +256,7 @@ function chooseFile(event) {
 .contact-name { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
 .contact-name svg { width: 18px; height: 18px; color: var(--accent); }
 .row-actions { display: flex; gap: 6px; }
-.row-actions .btn { height: 26px; padding: 0 8px; font-size: 12px; }
+.row-actions :deep(.sc-button) { height: 26px; padding: 0 8px; font-size: 12px; }
 .contact-editor { width: 720px; }
 .contact-tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--border); }
 .contact-tab { flex: 1; min-width: 72px; min-height: 38px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-soft); white-space: nowrap; }
@@ -270,6 +271,6 @@ function chooseFile(event) {
 .field-row { display: flex; gap: 8px; margin-bottom: 8px; }
 .field-row .select { width: 116px; }
 .field-row .input { flex: 1; min-width: 0; }
-.field-row .btn svg { width: 16px; height: 16px; }
+.field-row :deep(.sc-button svg) { width: 16px; height: 16px; }
 .textarea { height: auto; padding: 8px 10px; resize: vertical; }
 </style>

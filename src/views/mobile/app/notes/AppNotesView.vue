@@ -1,5 +1,6 @@
 <!-- 便签：对应 Nas.Android AppNotesActivity / AppNotesEditActivity。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -465,7 +466,7 @@ onDeactivated(() => {
           </div>
         </div>
         <div v-if="rows.length > limit" class="mobile-more">
-          <button type="button" class="btn" @click="loadMore">{{ $t("common.loadMore") }}</button>
+          <ScButton @click="loadMore">{{ $t("common.loadMore") }}</ScButton>
         </div>
         <p v-else-if="visible.length" class="mobile-more">{{ $t("common.noMore") }}</p>
       </div>
@@ -523,8 +524,8 @@ onDeactivated(() => {
         <h3>{{ $t("common.delete") }}</h3>
         <p class="ap-hint">{{ $t("app.notes.deleteConfirm", { name: form.title || $t("app.notes.untitled") }) }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-danger" @click="confirmDelete">{{ $t("common.delete") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
         </div>
       </div>
     </div>
@@ -533,9 +534,9 @@ onDeactivated(() => {
       <div class="ap-dialog ap-center-dialog">
         <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="dialog = null">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</button>
-          <button type="button" class="btn" @click="dialog = null; save()">{{ $t("common.save") }}</button>
+          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</ScButton>
+          <ScButton @click="dialog = null; save()">{{ $t("common.save") }}</ScButton>
         </div>
       </div>
     </div>
@@ -544,9 +545,9 @@ onDeactivated(() => {
       <div class="ap-dialog ap-center-dialog">
         <h3>{{ $t("app.exportFormat") }}</h3>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="exportRows('json')">JSON</button>
-          <button type="button" class="btn" @click="exportRows('md')">Markdown</button>
-          <button type="button" class="btn" @click="exportRows('txt')">TXT</button>
+          <ScButton @click="exportRows('json')">JSON</ScButton>
+          <ScButton @click="exportRows('md')">Markdown</ScButton>
+          <ScButton @click="exportRows('txt')">TXT</ScButton>
         </div>
       </div>
     </div>

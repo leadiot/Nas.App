@@ -1,4 +1,5 @@
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ToastHost from "@/components/ToastHost.vue";
@@ -133,10 +134,10 @@ onBeforeUnmount(() => {
         <h3>{{ $t("common.exit") }}</h3>
         <p class="ap-hint">{{ $t("common.exitMessage") }}</p>
         <div class="ap-dialog-actions">
-          <button type="button" class="btn" @click="exitConfirm = false">{{ $t("common.cancel") }}</button>
-          <button type="button" class="btn btn-primary" :loading="exiting" :aria-busy="exiting" @click="confirmExit">
+          <ScButton @click="exitConfirm = false">{{ $t("common.cancel") }}</ScButton>
+          <ScButton type="primary" :loading="exiting" :aria-busy="exiting" @click="confirmExit">
             {{ $t("common.confirm") }}
-          </button>
+          </ScButton>
         </div>
       </div>
     </div>

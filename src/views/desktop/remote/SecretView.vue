@@ -2,6 +2,7 @@
  * 私密空间（桌面端）：口令解锁后以表格浏览。
  */
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
@@ -159,9 +160,9 @@ function lock() {
 <template>
   <ScPage fill :title="$t('files.private.title')" :description="$t('files.private.description')">
     <template #actions>
-      <button v-if="!locked" type="button" class="btn" @click="lock">
+      <ScButton v-if="!locked" @click="lock">
         {{ $t("files.private.lock") }}
-      </button>
+      </ScButton>
     </template>
 
     <SecretLockCard v-if="locked" @unlocked="onUnlocked" />
@@ -169,29 +170,29 @@ function lock() {
     <template v-else>
       <div class="toolbar">
         <div class="toolbar-group">
-          <button type="button" class="btn" :disabled="!canGoUp || loading" @click="goUp">
+          <ScButton :disabled="!canGoUp || loading" @click="goUp">
             {{ $t("common.up") }}
-          </button>
-          <button type="button" class="btn" :disabled="loading" @click="load">
+          </ScButton>
+          <ScButton :disabled="loading" @click="load">
             {{ $t("common.refresh") }}
-          </button>
-          <button type="button" class="btn btn-primary" :disabled="busy" @click="openCreate">
+          </ScButton>
+          <ScButton type="primary" :disabled="busy" @click="openCreate">
             {{ $t("files.newFolder") }}
-          </button>
-          <button type="button" class="btn" :disabled="busy || selectedIds.length !== 1" @click="openRename" style="display: none;">
+          </ScButton>
+          <ScButton :disabled="busy || selectedIds.length !== 1" @click="openRename" style="display: none;">
             {{ $t("common.rename") }}
-          </button>
-          <button type="button" class="btn btn-danger" :disabled="busy || selectedIds.length === 0" @click="openDelete" style="display: none;">
+          </ScButton>
+          <ScButton type="danger" :disabled="busy || selectedIds.length === 0" @click="openDelete" style="display: none;">
             {{ $t("common.delete") }}
-          </button>
+          </ScButton>
         </div>
         <div class="toolbar-group">
           <div class="search-group">
             <input v-model="keyword" class="input search-input" type="search"
               :placeholder="$t('files.table.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-            <button type="button" class="btn search-btn" @click="applySearch">
+            <ScButton class="search-btn" @click="applySearch">
               {{ $t("common.search") }}
-            </button>
+            </ScButton>
           </div>
         </div>
       </div>
@@ -235,15 +236,15 @@ function lock() {
             {{ $t("files.table.summary", { total, selected: selectedIds.length }) }}
           </span>
           <div class="pager">
-            <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">
+            <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">
               {{ $t("files.prevPage") }}
-            </button>
+            </ScButton>
             <span class="pager-text">
               {{ $t("files.table.pageInfo", { page, pages: totalPages }) }}
             </span>
-            <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">
+            <ScButton :disabled="!canNext || loading" @click="changePage(1)">
               {{ $t("files.nextPage") }}
-            </button>
+            </ScButton>
           </div>
         </div>
         <div class="footer-tools">
@@ -265,12 +266,12 @@ function lock() {
             : $t('files.newNamePlaceholder')
             " @keyup.enter="confirmDialog" />
           <div class="dialog-actions">
-            <button type="button" class="btn" :disabled="busy" @click="closeDialog">
+            <ScButton :disabled="busy" @click="closeDialog">
               {{ $t("common.cancel") }}
-            </button>
-            <button type="button" class="btn btn-danger" :disabled="busy" @click="confirmDialog">
+            </ScButton>
+            <ScButton type="danger" :disabled="busy" @click="confirmDialog">
               {{ dialog.confirmText }}
-            </button>
+            </ScButton>
           </div>
         </div>
       </div>
@@ -280,12 +281,12 @@ function lock() {
           <h3 class="dialog-title">{{ $t("files.remote.unknownTitle") }}</h3>
           <p class="dialog-text">{{ $t("files.remote.unknownMessage", { name: unknown.row.name }) }}</p>
           <div class="dialog-actions">
-            <button type="button" class="btn" :disabled="unknownBusy" @click="closeUnknown">
+            <ScButton :disabled="unknownBusy" @click="closeUnknown">
               {{ $t("common.cancel") }}
-            </button>
-            <button type="button" class="btn btn-primary" :disabled="unknownBusy" @click="openWithSystem">
+            </ScButton>
+            <ScButton type="primary" :disabled="unknownBusy" @click="openWithSystem">
               {{ unknownBusy ? $t("files.remote.opening") : $t("files.remote.openWithSystem") }}
-            </button>
+            </ScButton>
           </div>
         </div>
       </div>

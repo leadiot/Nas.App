@@ -560,9 +560,12 @@
   padding: 0 14px;
 }
 
-.mobile .icon-btn {
+/* 移动端图标按钮放大到 36px；重复类名提高优先级以覆盖 ScButton 的 scoped 规则 */
+.mobile .sc-button--icon.sc-button {
   width: 36px;
+  min-width: 36px;
   height: 36px;
+  min-height: 36px;
 }
 
 .mobile .search-input {

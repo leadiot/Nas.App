@@ -802,35 +802,6 @@ button {
   position: relative;
 }
 
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--text-soft);
-  cursor: pointer;
-}
-
-.icon-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--text);
-}
-
-.icon-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.icon-btn svg {
-  width: 16px;
-  height: 16px;
-}
-
 .tool-popover {
   position: absolute;
   right: 0;
@@ -1107,7 +1078,8 @@ button {
   justify-content: flex-end;
 }
 
-.row-actions .btn {
+/* 列表页行操作按钮：按钮骨架已改用 ScButton，重复类名提高优先级以覆盖组件默认尺寸 */
+.row-actions .sc-button.sc-button {
   height: 26px;
   padding: 0 8px;
   font-size: 12px;

@@ -3,6 +3,7 @@
  * 「详情（同步日志）/ 编辑（映射配置）」，右侧播放暂停当前同步。
  -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -309,17 +310,17 @@ function onRowKeydown(event, row) {
         </label>
       </div>
       <template #actions>
-        <button type="button" class="btn" @click="commonOpen = false">
+        <ScButton @click="commonOpen = false">
           {{ $t("common.cancel") }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary"
+        </ScButton>
+        <ScButton type="primary"
+         
+         
           :disabled="selectedItems.length === 0 || busy"
           @click="confirmCommon"
         >
           {{ $t("common.confirm") }}
-        </button>
+        </ScButton>
       </template>
     </DialogShell>
 
@@ -332,9 +333,9 @@ function onRowKeydown(event, row) {
     <div v-else-if="rows.length === 0" class="mobile-empty-card">
       <span class="mobile-empty-icon" aria-hidden="true"><ScIcon name="folder" /></span>
       <p class="mobile-empty-text">{{ $t("sync.folders.empty") }}</p>
-      <button type="button" class="btn btn-primary mf-create-btn" :disabled="busy" @click="onCreate">
+      <ScButton type="primary" class="mf-create-btn" :disabled="busy" @click="onCreate">
         {{ $t("sync.folders.create") }}
-      </button>
+      </ScButton>
     </div>
     <ul v-else class="mobile-list">
       <li v-for="row in rows" :key="row.id" class="mobile-row">

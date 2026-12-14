@@ -1,6 +1,7 @@
 <!-- 桌面端文档库（通用）：按 kind 平铺浏览远端同类型文档，双击文件用桌面端查看器打开。 -->
 <!-- viewer 取值：text | image | audio | video | unsupported（与移动端 DocLibraryView 约定一致）。 -->
 <script setup>
+import ScButton from "@/components/ScButton.vue";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { t } from "@/i18n";
 import ScPage from "@/components/ScPage.vue";
@@ -176,9 +177,9 @@ watch(key, () => {
           @keyup.enter="applySearch"
           @keyup.esc="clearSearch"
         />
-        <button type="button" class="btn search-btn" @click="applySearch">
+        <ScButton class="search-btn" @click="applySearch">
           {{ t("common.search") }}
-        </button>
+        </ScButton>
       </div>
     </div>
 
@@ -214,13 +215,13 @@ watch(key, () => {
       <div class="toolbar-group">
         <span class="toolbar-text">{{ t("files.table.summary", { total, selected: 0 }) }}</span>
         <div class="pager">
-          <button type="button" class="btn" :disabled="!canPrev || loading" @click="changePage(-1)">
+          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">
             {{ t("files.prevPage") }}
-          </button>
+          </ScButton>
           <span class="pager-text">{{ t("files.table.pageInfo", { page, pages: totalPages || 1 }) }}</span>
-          <button type="button" class="btn" :disabled="!canNext || loading" @click="changePage(1)">
+          <ScButton :disabled="!canNext || loading" @click="changePage(1)">
             {{ t("files.nextPage") }}
-          </button>
+          </ScButton>
         </div>
       </div>
     </div>
