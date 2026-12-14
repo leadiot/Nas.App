@@ -43,7 +43,7 @@ const propsList = [
   { name: "maxHeight", type: "string", default: '""', desc: "最大高度，超出纵向滚动" },
   { name: "emptyIcon", type: "string", default: '"file"', desc: "空态图标名，传空串隐藏" },
   { name: "loading / empty", type: "slot", default: "—", desc: "自定义加载态 / 空态内容" },
-  { name: "default", type: "slot", default: "—", desc: "列表行（通常放 ScListItem）" },
+  { name: "default", type: "slot", default: "—", desc: "列表行（通常放 ScListItem；移动端需左滑时放 ScSwipeRow 包裹 ScListItem）" },
 ];
 
 const propsItem = [
