@@ -50,13 +50,44 @@ const kindTitle = computed(() => {
 
 usePageToast({ error });
 
-// KeepAlive 缓存下切换入口分类时，清空上一次的结果，避免展示其它分类的搜索内容
-watch(kind, () => {
+// 目录映射只需加载一次；搜索请求到来时按该 promise 等待就绪，不阻塞页面激活。
+let foldersPromise = null;
+function ensureFolders() {
+  if (!foldersPromise) {
+    foldersPromise = loadFolderMap().then((list) => {
+      folders.value = list;
+      return list;
+    });
+  }
+  return foldersPromise;
+}
+
+// 已处理的请求序号：watch 与 onActivated 都不会重复消费同一次请求；初值 0 保证
+// 「请求先发出、搜索页随后挂载」时仍能补消费一次。
+let handledRequestId = 0;
+
+// 消费一次来自顶栏/首页/文档库的搜索请求：先重置上一次的结果，带关键词则立即执行搜索。
+// docSearch.requestId 让「搜索页已激活」时也能收到新请求（此时 onActivated 不触发）。
+function applySearchRequest() {
+  if (docSearch.requestId === handledRequestId) {
+    return false;
+  }
+  handledRequestId = docSearch.requestId;
+  const seed = String(docSearch.keyword ?? "").trim();
+  docSearch.keyword = "";
   keyword.value = "";
   submitted.value = "";
   searched.value = false;
   results.value = [];
-});
+  error.value = "";
+  if (seed) {
+    performSearch(seed);
+    return true;
+  }
+  return false;
+}
+
+watch(() => docSearch.requestId, applySearchRequest);
 
 async function loadHistory() {
   try {
@@ -75,12 +106,17 @@ async function clearHistory() {
   }
 }
 
+// 每次搜索递增序号，过期响应直接丢弃，避免连续搜索时旧结果覆盖新结果。
+let searchSeq = 0;
+
 async function performSearch(value = keyword.value) {
   const text = String(value ?? "").trim();
   keyword.value = text;
+  const seq = ++searchSeq;
   if (!text) {
     searched.value = false;
     results.value = [];
+    loading.value = false;
     return;
   }
 
@@ -92,9 +128,11 @@ async function performSearch(value = keyword.value) {
     await searchHistoryAdd(text);
     history.value = (await searchHistoryList(20)) ?? [];
 
+    let rows = [];
     if (tab.value === "local") {
-      const rows = (await localSearch(text, 50, kind.value)) ?? [];
-      results.value = rows.map((row) => ({
+      // 目录映射就绪后再解析本地路径，不阻塞页面激活。
+      const map = await ensureFolders();
+      rows = ((await localSearch(text, 50, kind.value)) ?? []).map((row) => ({
         key: `local-${row.id}`,
         resType: 0,
         resId: "",
@@ -102,13 +140,13 @@ async function performSearch(value = keyword.value) {
         kind: row.kind,
         name: row.name,
         path: row.path,
-        realPath: resolveLocalPath(row.path, row.folderId, folders.value),
+        realPath: resolveLocalPath(row.path, row.folderId, map),
         time: row.modifyTime,
         meta: row.path,
       }));
     } else {
       const page = await docList(kind.value, "0", 1, 50, text);
-      results.value = (page?.items ?? []).map((row) => ({
+      rows = (page?.items ?? []).map((row) => ({
         key: `remote-${row.id}`,
         resType: 1,
         resId: row.id,
@@ -121,11 +159,21 @@ async function performSearch(value = keyword.value) {
         meta: row.path,
       }));
     }
+    // 已有更新的搜索请求，丢弃本次过期响应
+    if (seq !== searchSeq) {
+      return;
+    }
+    results.value = rows;
   } catch (e) {
+    if (seq !== searchSeq) {
+      return;
+    }
     error.value = errorText(e);
     results.value = [];
   } finally {
-    loading.value = false;
+    if (seq === searchSeq) {
+      loading.value = false;
+    }
   }
 }
 
@@ -145,28 +193,17 @@ async function openResult(row) {
   await openHomeFile(row, folders.value);
 }
 
-// 消费顶栏/首页搜索入口带来的初始关键词（只生效一次）。
-function consumePendingKeyword() {
-  const seed = String(docSearch.keyword ?? "").trim();
-  if (!seed) {
-    return false;
+onMounted(() => {
+  ensureFolders();
+  if (!applySearchRequest() && !searched.value) {
+    loadHistory();
   }
-  docSearch.keyword = "";
-  performSearch(seed);
-  return true;
-}
-
-onMounted(async () => {
-  folders.value = await loadFolderMap();
-  loadHistory();
 });
 
-onActivated(async () => {
-  // 本地结果需要同步目录映射，首次激活先补齐。
-  if (!folders.value.length) {
-    folders.value = await loadFolderMap();
-  }
-  if (consumePendingKeyword()) {
+onActivated(() => {
+  // 目录映射后台补齐，不阻塞顶栏带来的搜索请求。
+  ensureFolders();
+  if (applySearchRequest()) {
     return;
   }
   if (!searched.value) {

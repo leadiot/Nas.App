@@ -85,6 +85,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 - 对外文档：`README.md`（中文）与 `README.en.md`（英文）内容一一对应，改动功能、命令、平台支持或链接时两份一起更新；界面里新增的对外信息（官网、更新源、演示账户、群号）要在两份 README 体现。
 - 后端返回结构为 camelCase（Rust 侧 `serde(rename_all = "camelCase")`），前端按 camelCase 使用。
 - `src/api/index.js` 在非 Tauri 环境会直接 reject（`api.previewOnly`），不要在视图里绕过它直接 `invoke`。
+- 全局搜索入口：`views/common/docSearch.js` 是跨页面请求的唯一通道，`openSearch(keyword)`（顶栏）写入关键词、`openDocSearch(kind)`（首页搜索栏 / 文档库）指定分类，两者都递增 `docSearch.requestId` 后由 `openSearch` 自身或调用方 `goTo(search)`；桌面 / 移动 `SearchView` 一律 `watch(() => docSearch.requestId)` 消费请求，`onMounted` / `onActivated` 按 `handledRequestId` 补消费一次（覆盖「页签尚未挂载」）。不要退回「写 keyword + 激活时消费」的一次性信号——KeepAlive 下搜索页签已激活时 `onActivated` 不会触发。`performSearch` 用 `searchSeq` 丢弃过期响应；`loadFolderMap` 走 `ensureFolders()` 缓存 promise，不得在激活钩子里 `await` 阻塞搜索。
 
 ## 后端约定
 
