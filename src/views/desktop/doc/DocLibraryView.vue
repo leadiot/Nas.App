@@ -2,6 +2,7 @@
 <!-- viewer 取值：text | image | audio | video | unsupported（与移动端 DocLibraryView 约定一致）。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { t } from "@/i18n";
 import ScPage from "@/components/ScPage.vue";
@@ -168,19 +169,19 @@ watch(key, () => {
 <template>
   <ScPage fill :title="title" :description="description">
     <div class="toolbar doc-toolbar">
-      <div class="toolbar-group search-group">
+      <ScInputGroup class="toolbar-group">
         <input
           v-model="keyword"
-          class="input search-input"
+          class="input"
           type="search"
           :placeholder="t('files.table.searchPlaceholder')"
           @keyup.enter="applySearch"
           @keyup.esc="clearSearch"
         />
-        <ScButton class="search-btn" @click="applySearch">
+        <ScButton @click="applySearch">
           {{ t("common.search") }}
         </ScButton>
-      </div>
+      </ScInputGroup>
     </div>
 
     <div v-if="error" class="notice">{{ error }}</div>

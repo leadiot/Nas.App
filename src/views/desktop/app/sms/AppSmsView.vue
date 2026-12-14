@@ -1,6 +1,7 @@
 <!-- 桌面端短信：可筛选、勾选的表格与弹窗编辑，不复用移动端视图。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
 import DataTable from "@/components/DataTable.vue";
@@ -68,10 +69,10 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
         <ScButton type="danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.delete") }}</ScButton>
       </div>
       <div class="toolbar-group">
-        <div class="search-group">
-          <input v-model="keyword" class="input search-input" type="search" :placeholder="$t('common.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <ScButton class="search-btn" @click="applySearch">{{ $t("common.search") }}</ScButton>
-        </div>
+        <ScInputGroup>
+          <input v-model="keyword" class="input" type="search" :placeholder="$t('common.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+          <ScButton @click="applySearch">{{ $t("common.search") }}</ScButton>
+        </ScInputGroup>
       </div>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="chooseFile" />
     </div>

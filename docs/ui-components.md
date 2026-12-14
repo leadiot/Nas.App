@@ -85,6 +85,13 @@ props：
   真实 prop（自动 disabled + spinner）；自定义 class 保留用于局部尺寸覆盖。
   `main.css` 的 `.btn*` 与列表页骨架 `.row-actions .sc-button.sc-button` 保留作兼容。
 - `ScInput`：`v-model`、`clearable`、`size`、`#prefix/#suffix`。
+- `ScInputGroup`：纯拼合容器，把相邻 `input` / `ScInput` / `ScButton` 拼成一个视觉整体。
+  容器只管外观——`gap:0`、相邻 `-1px` 负边距、接缝圆角裁 0、聚焦时抬 `z-index`；
+  不渲染额外 DOM 层，不接管 `v-model` / 事件 / 请求，业务留在页面。
+  原生 input 用 `:focus`、`ScInput`（根 div 包 input）用 `:focus-within` 判定聚焦，两者都兼容。
+  拼合规则写在**独立非 scoped style 块**：插槽内容由使用方页面渲染，不带本组件 `data-v`，
+  scoped 选择器无法命中；用 `.sc-input-group.sc-input-group` 重复类名稳定压过子组件自身的
+  scoped 样式。用于收敛桌面列表页 9 处重复的 `.search-group` 结构。
 - `ScSwitch`：`v-model`（Boolean）、`disabled`、`@change`；`$attrs`（`aria-label` / `name` 等）
   经 `inheritAttrs: false` 透传到隐藏的原生 checkbox，保留键盘聚焦与 `role="switch"` 语义。
   颜色 / 焦点环走 sc 令牌；尺寸由 `data-platform` 差异化（桌面 40x22 白点、移动端 44x26
@@ -128,6 +135,15 @@ props：
 - **开关**：新增 `ScSwitch` 收敛桌面 `SettingsView.vue`（40x22）与移动 `ProfilesView.vue`（44x26）
   两套手写 `.switch` / `.track` 实现，共 7 处；两端局部样式删除，尺寸差异改由 `data-platform`
   皮肤承担，并统一补齐 focus-visible 焦点环与 `role="switch"`。
+- **输入拼合**：新增 `ScInputGroup` 与示例（`InputGroupExample.vue` + 预览台小节），
+  桌面列表页 9 处 `.search-group`（9 个文件）全部改为 `<ScInputGroup>`：去掉
+  `search-input` / `search-btn` 拼合类，`v-model`、`@keyup.enter/esc`、`@click` 原样保留，
+  `DocLibraryView` 的 `toolbar-group` class 保留。`main.css` 删除 `.search-group` /
+  `.search-input` / `.search-input:focus` / `.search-btn` 四条旧规则，只留
+  `.sc-input-group > .input { width:120px }` 作为列表页搜索框默认宽度（拼合外观归组件）。
+  **独立搜索页不动**：桌面 / 移动 `SearchView.vue` 各有自己的 scoped `.search-input`，
+  `mobile.css` 的 `.mobile .search-input { width:96px }` 与 `DesktopLayout` 的
+  `topbar-search-input` 均保留。
 - **旧组件保留**：`AppIcon.vue`（转发到 ScIcon）作为兜底；`PageShell` / `DataTable` / `SwipeRow`
   的样式仍在 `main.css`，未迁移页可继续引用，逐步收敛。
 
@@ -148,7 +164,7 @@ props：
 - 入口：桌面「系统」菜单 →「组件示例」；移动端「我的」→「组件示例」。
 - 页面：`src/views/common/scExamples/ScGalleryView.vue`（两端共用 `ScPage`），
   左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
-- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,Dialog,Card,List,Switch,Tabs,Tag,Icon,Table,SwipeRow}Example.vue`，
+- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Tag,Icon,Table,SwipeRow}Example.vue`，
   统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
 - 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
   三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。

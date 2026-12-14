@@ -1,6 +1,7 @@
 <!-- 桌面端动态口令：表格直接展示实时口令，支持复制与弹窗编辑。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import DataTable from "@/components/DataTable.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -151,10 +152,10 @@ onBeforeUnmount(stopTimer);
         <ScButton type="danger" :disabled="!selected.length" @click="deleteOpen = true">{{ $t("common.delete") }}</ScButton>
       </div>
       <div class="toolbar-group">
-        <div class="search-group">
-          <input v-model="keyword" class="input search-input" type="search" :placeholder="$t('common.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <ScButton class="search-btn" @click="applySearch">{{ $t("common.search") }}</ScButton>
-        </div>
+        <ScInputGroup>
+          <input v-model="keyword" class="input" type="search" :placeholder="$t('common.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+          <ScButton @click="applySearch">{{ $t("common.search") }}</ScButton>
+        </ScInputGroup>
       </div>
     </div>
     <DataTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.totp.empty')" @row-dblclick="openEdit">

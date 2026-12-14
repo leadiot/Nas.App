@@ -3,6 +3,7 @@
  */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
@@ -292,13 +293,13 @@ onBeforeUnmount(() => {
         </ScButton>
       </div>
       <div class="toolbar-group">
-        <div class="search-group">
-          <input v-model="keyword" class="input search-input" type="search"
+        <ScInputGroup>
+          <input v-model="keyword" class="input" type="search"
             :placeholder="$t('files.trash.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <ScButton class="search-btn" @click="applySearch">
+          <ScButton @click="applySearch">
             {{ $t("common.search") }}
           </ScButton>
-        </div>
+        </ScInputGroup>
       </div>
     </div>
 

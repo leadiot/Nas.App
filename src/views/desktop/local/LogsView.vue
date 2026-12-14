@@ -4,6 +4,7 @@
  */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import { onActivated, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
@@ -439,18 +440,18 @@ onBeforeUnmount(() => {
         </ScButton>
       </div>
       <div class="toolbar-group">
-        <div class="search-group">
+        <ScInputGroup>
           <input
             v-model="filters.keyword"
-            class="input search-input"
+            class="input"
             type="search"
             :placeholder="$t('sync.logs.keywordPlaceholder')"
             @keyup.enter="search"
           />
-          <ScButton class="search-btn" :disabled="loading" @click="search">
+          <ScButton :disabled="loading" @click="search">
             {{ $t("common.search") }}
           </ScButton>
-        </div>
+        </ScInputGroup>
         <ScButton @click="advancedOpen = true">
           {{ $t("sync.logs.advanced") }}
         </ScButton>

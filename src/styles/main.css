@@ -1085,26 +1085,10 @@ button {
   font-size: 12px;
 }
 
-/* 搜索框与搜索按钮拼成一体，聚焦时抬高层级，避免边框被按钮压住。 */
-.search-group {
-  gap: 0;
-}
-
-.search-input {
+/* 列表页搜索框：拼合外观（无缝隙 / 接缝无圆角 / 聚焦抬层级）由 ScInputGroup 提供，
+   这里只给原生 input 一个默认宽度；独立搜索页的 .search-input 是各自的 scoped 类，不在此列。 */
+.sc-input-group > .input {
   width: 120px;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.search-input:focus {
-  position: relative;
-  z-index: 1;
-}
-
-.search-btn {
-  margin-left: -1px;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
 }
 
 /* 工具条弹出的菜单（导出等）。 */

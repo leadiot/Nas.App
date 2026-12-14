@@ -1,6 +1,7 @@
 <!-- 桌面端联系人：表格展示，行内编辑/删除与弹窗表单，不复用移动端视图。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, nextTick, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -154,10 +155,10 @@ function chooseFile(event) {
         <ScButton type="danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.delete") }}</ScButton>
       </div>
       <div class="toolbar-group">
-        <div class="search-group">
-          <input v-model="keyword" class="input search-input" type="search" :placeholder="$t('common.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <ScButton class="search-btn" @click="applySearch">{{ $t("common.search") }}</ScButton>
-        </div>
+        <ScInputGroup>
+          <input v-model="keyword" class="input" type="search" :placeholder="$t('common.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+          <ScButton @click="applySearch">{{ $t("common.search") }}</ScButton>
+        </ScInputGroup>
       </div>
       <input ref="fileInput" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden @change="chooseFile" />
     </div>

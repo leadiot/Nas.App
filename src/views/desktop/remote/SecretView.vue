@@ -3,6 +3,7 @@
  */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import DataTable from "@/components/DataTable.vue";
@@ -187,13 +188,13 @@ function lock() {
           </ScButton>
         </div>
         <div class="toolbar-group">
-          <div class="search-group">
-            <input v-model="keyword" class="input search-input" type="search"
+          <ScInputGroup>
+            <input v-model="keyword" class="input" type="search"
               :placeholder="$t('files.table.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-            <ScButton class="search-btn" @click="applySearch">
+            <ScButton @click="applySearch">
               {{ $t("common.search") }}
             </ScButton>
-          </div>
+          </ScInputGroup>
         </div>
       </div>
 

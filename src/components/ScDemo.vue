@@ -17,6 +17,7 @@ import ScTable from "./ScTable.vue";
 import ScIcon from "./ScIcon.vue";
 import ScTabs from "./ScTabs.vue";
 import ScSwitch from "./ScSwitch.vue";
+import ScInputGroup from "./ScInputGroup.vue";
 
 const palette = ref("china");
 const theme = ref("light");
@@ -26,6 +27,12 @@ const dialogOpen = ref(false);
 const keyword = ref("");
 const demoTab = ref("local");
 const demoSwitch = ref(true);
+const demoSearch = ref("");
+const demoGroupResult = ref("");
+
+function applyDemoSearch() {
+  demoGroupResult.value = demoSearch.value ? `已搜索：${demoSearch.value}` : "关键字为空";
+}
 const demoTabs = [
   { key: "local", label: "本地" },
   { key: "remote", label: "远端" },
@@ -175,6 +182,30 @@ const ICON_SAMPLES = [
         <ScTag type="primary" variant="solid">实心</ScTag>
         <ScTag type="primary" variant="outline">描边</ScTag>
       </div>
+    </div>
+
+    <!-- 输入拼合 -->
+    <div class="demo-section">
+      <h2>ScInputGroup</h2>
+      <div class="demo-row">
+        <ScInputGroup>
+          <input v-model="demoSearch" class="input" type="search" placeholder="输入关键字" style="width: 160px"
+            @keyup.enter="applyDemoSearch" />
+          <ScButton type="primary" @click="applyDemoSearch">搜索</ScButton>
+        </ScInputGroup>
+        <ScInputGroup>
+          <ScInput v-model="demoSearch" clearable placeholder="ScInput 版本" />
+          <ScButton>搜索</ScButton>
+        </ScInputGroup>
+        <ScInputGroup>
+          <input class="input" placeholder="路径或名称" style="width: 140px" />
+          <ScButton>浏览</ScButton>
+          <ScButton>清空</ScButton>
+        </ScInputGroup>
+      </div>
+      <p style="margin: 12px 4px 0; color: var(--sc-on-surface-variant); font-size: var(--sc-font-sm)">
+        {{ demoGroupResult || "输入框与按钮拼成一体：间隙 0、接缝无圆角、聚焦时抬高层级" }}
+      </p>
     </div>
 
     <!-- 卡片 -->
