@@ -80,6 +80,12 @@ export const scExamples = [
     component: example(() => import("./IconExample.vue")),
   },
   {
+    key: "toast",
+    name: "ScToast",
+    group: "base",
+    component: example(() => import("./ToastExample.vue")),
+  },
+  {
     key: "table",
     name: "ScTable",
     group: "platform",

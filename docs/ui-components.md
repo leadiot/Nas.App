@@ -110,6 +110,10 @@ props：
   外观沿用 `data-platform`：桌面 2px 下划线，移动端纯文字变色。已用于桌面 / 移动搜索页的
   「本地 / 远端」切换（重搜副作用仍留在页面）。
 - `ScTag`：`type`、`variant`（soft/solid/outline）、`round`。
+- `ScToast`：轻提示宿主，无 props，读取 `composables/useToast` 的 `toasts` 只读状态；
+  `TransitionGroup` 进出场、2.8 秒自动消失、最多 3 条、点击 × 关闭，底部居中并避让底部导航与安全区。
+  由 `App.vue`（绑定页）与 `DesktopLayout` / `MobileLayout` 各挂载一次，页面只调用
+  `showToast` / `toastSuccess` / `toastError` / `usePageToast`；配色走 `--sc-error/-success/-warning-*`。
 
 ### 平台专属
 - `ScTable`（桌面）：数据表格，列定义 + 数据驱动（columns/rows/modelValue/selectable 等），样式 scoped 且走 sc 令牌。
@@ -161,6 +165,13 @@ props：
 - **图标兼容层清理**：`AppIcon.vue` 兼容转发层（仅 `import ScIcon` + 转发 `name`）已删除，
   删除前确认 0 引用（含 `<component :is>` 动态组件与字符串引用均不指向它）；
   残留的注释 / 示例文案 / 历史 spec 路径一并同步到 `ScIcon`。
+- **轻提示更名（方案 C）**：`ToastHost.vue` → `ScToast.vue`，3 个挂载点（`App.vue` /
+  `DesktopLayout` / `MobileLayout`）、`useToast.js` 注释、README 中英文目录同步。
+  内部类名统一 `sc-toast__*`（含 `TransitionGroup name="sc-toast"` 与配套过渡类），
+  语义色换成 `--sc-error/-success/-warning-*` 别名，圆角 / 字号 / 间距用
+  `--sc-radius-md/--sc-font-sm/--sc-space-*` 等价替换；仅 `--inset-bottom` 与阴影值
+  因无 sc 对应而保留。无外部类名依赖，视觉零差异。配套 `ToastExample.vue` +
+  registry base 组 + ScDemo 小节。
 - **旧组件保留**：`PageShell` / `SwipeRow` 的样式仍在 `main.css`，未迁移页可继续引用，逐步收敛。
 
 ## 5. 预览与验证
@@ -168,7 +179,7 @@ props：
 开发期启动 `npm run dev`，访问 `http://127.0.0.1:1420/sc-demo.html`：
 
 - 顶部控制条切换 **5 色板 × 明暗 2 主题 × 桌面/移动 2 平台**。
-- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScIcon。
+- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScToast、ScIcon。
 - 验证任意色板/主题组合下 `sc-*` 令牌的一致性。
 
 `sc-demo.html` 与 `src/sc-demo-main.js` 不进入生产包（build 只打 `index.html`）。
@@ -180,7 +191,7 @@ props：
 - 入口：桌面「系统」菜单 →「组件示例」；移动端「我的」→「组件示例」。
 - 页面：`src/views/common/scExamples/ScGalleryView.vue`（两端共用 `ScPage`），
   左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
-- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Tag,Icon,Table,SwipeRow}Example.vue`，
+- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Tag,Icon,Toast,Table,SwipeRow}Example.vue`，
   统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
 - 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
   三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。
@@ -193,3 +204,5 @@ props：
    默认槽放 `ScList`、`#footer` 固定底栏），操作按钮放 `#actions`，左滑用 `ScSwipeRow`；
    在 `mobileNav.js` 对应页标记 `ownAppbar: true`。
 4. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。
+5. 轻提示调 `showToast` / `toastSuccess` / `toastError`（或 `usePageToast` 接入页面 error/notice），
+   宿主 `ScToast` 由 `App.vue` 与两端布局统一挂载，页面不要重复挂载或手写 `.toast*` 结构。

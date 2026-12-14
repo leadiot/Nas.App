@@ -1,4 +1,4 @@
-// 跨端轻提示：统一收集 error / notice，由 ToastHost 展示（桌面端与移动端共用）。
+// 跨端轻提示：统一收集 error / notice，由 ScToast 展示（桌面端与移动端共用）。
 import { reactive, readonly, watch } from "vue";
 
 const DURATION = 2800;

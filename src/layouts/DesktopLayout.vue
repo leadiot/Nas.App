@@ -2,7 +2,7 @@
 import ScButton from "@/components/ScButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getAppInfo } from "@/api";
-import ToastHost from "@/components/ToastHost.vue";
+import ScToast from "@/components/ScToast.vue";
 import { t } from "@/i18n";
 import { menuGroups, defaultMenu } from "@/desktopNav";
 import { logout, session } from "@/session";
@@ -201,7 +201,7 @@ async function handleLogout() {
       </span>
       <span class="status-item status-clock">{{ clockText }}</span>
     </footer>
-    <ToastHost />
+    <ScToast />
   </div>
 </template>
 

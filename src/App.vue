@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from "vue
 import DesktopLayout from "@/layouts/DesktopLayout.vue";
 import MobileLayout from "@/layouts/MobileLayout.vue";
 import PrivacyConsentDialog from "@/components/PrivacyConsentDialog.vue";
-import ToastHost from "@/components/ToastHost.vue";
+import ScToast from "@/components/ScToast.vue";
 import { openAppDir } from "@/api";
 import { isMobile } from "@/platform";
 import { loadPreferences } from "@/preferences";
@@ -121,7 +121,7 @@ onUnmounted(() => {
   <PrivacyConsentDialog v-if="showPrivacy" @agree="onPrivacyAgree" @disagree="onPrivacyDisagree" />
 
   <template v-else>
-    <ToastHost v-if="mobile && session.phase === 'bind'" />
+    <ScToast v-if="mobile && session.phase === 'bind'" />
 
     <div v-if="session.phase === 'loading'" class="boot">
       <span class="boot-mark">N</span>

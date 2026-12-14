@@ -18,6 +18,8 @@ import ScIcon from "./ScIcon.vue";
 import ScTabs from "./ScTabs.vue";
 import ScSwitch from "./ScSwitch.vue";
 import ScInputGroup from "./ScInputGroup.vue";
+import ScToast from "./ScToast.vue";
+import { showToast, toastError, toastSuccess } from "@/composables/useToast";
 
 const palette = ref("china");
 const theme = ref("light");
@@ -273,6 +275,18 @@ const ICON_SAMPLES = [
         </div>
       </div>
     </div>
+
+    <!-- 轻提示 -->
+    <div class="demo-section">
+      <h2>ScToast</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: var(--sc-space-2)">
+        <ScButton @click="showToast('已开始同步')">普通提示</ScButton>
+        <ScButton type="primary" @click="toastSuccess('保存成功')">成功提示</ScButton>
+        <ScButton type="danger" @click="toastError('同步失败，请稍后重试')">错误提示</ScButton>
+      </div>
+    </div>
+
+    <ScToast />
   </div>
 </template>
 

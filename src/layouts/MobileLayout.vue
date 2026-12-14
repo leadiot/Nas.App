@@ -2,7 +2,7 @@
 import ScButton from "@/components/ScButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
-import ToastHost from "@/components/ToastHost.vue";
+import ScToast from "@/components/ScToast.vue";
 import {
   currentPage,
   currentSection,
@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
     <!-- 底部安全区域 -->
     <div style="height: var(--inset-bottom);"></div>
 
-    <ToastHost />
+    <ScToast />
 
     <div v-if="exitConfirm" class="ap-dialog-mask ap-center-mask" @click.self="exitConfirm = false">
       <div class="ap-dialog ap-center-dialog">
