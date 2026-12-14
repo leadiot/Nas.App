@@ -21,6 +21,7 @@ import { computed } from "vue";
 import { isMobile } from "@/platform";
 import { t } from "@/i18n";
 import ScIcon from "./ScIcon.vue";
+import { consumeBack } from "@/composables/useBackHandler";
 import { currentPage, currentSection, goBack, mobileNav, selectPage, selectSection } from "@/mobileNav";
 
 const props = defineProps({
@@ -28,7 +29,7 @@ const props = defineProps({
   title: { type: String, default: "" },
   /** 桌面页头副标题。 */
   description: { type: String, default: "" },
-  /** 是否显示返回按钮：布尔强制；不传则移动端二级页自动显示。 */
+  /** 是否显示返回按钮：布尔强制；不传则移动端二级页自动显示。点击语义与系统返回键一致。 */
   back: { type: [Boolean, Function], default: undefined },
   /** 页面布局模式。 */
   layout: {
@@ -84,6 +85,10 @@ function onBack() {
   }
   emit("back");
   if (!showBack.value || !mobile.value) return;
+  // 与 MobileLayout.onSystemBack 对齐：最上层弹层 / 子视图先消费，再走二级页返回栈。
+  // app 页把编辑、详情、多选等注册进 useBackHandler，顶栏返回必须先关掉这些子状态，
+  // 不能绕过它们直接离开页面（也避免跳过编辑器的未保存确认）。
+  if (consumeBack()) return;
   if (goBack()) return;
   // 返回栈为空（导航状态被重建、页面直接成为当前页，或显式 back=true 时 history 尚未压栈）：
   // 回退到当前分区入口页，与 openMobilePage 的补栈兜底语义对齐，避免返回按钮变成死按钮。
@@ -285,8 +290,10 @@ function selectSegment(item) {
   white-space: nowrap;
 }
 
-/* 移动端 actions 按钮在品牌底上强制浅色前景，与旧 .appbar-btn 对齐 */
-.sc-page--mobile .sc-page__actions :deep(button) {
+/* 移动端 actions 里的 appbar 工具按钮在品牌底上强制浅色前景，与旧 .appbar-btn 对齐。
+   只取直接子级：AppBarMenu 的 .ap-menu-pop 是 --panel 浅底弹层，菜单项要用 app.css
+   的 --text 深色字，不能被这条规则染成浅色（否则白底白字、菜单看起来全是空白）。 */
+.sc-page--mobile .sc-page__actions > :deep(button) {
   color: var(--sc-on-secondary);
 }
 

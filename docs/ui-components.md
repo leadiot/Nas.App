@@ -51,7 +51,8 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 props：
 - `title`：页面标题（**方案 A：每页显式传入**；移动端留空时回退导航动态标题）。
 - `description`：桌面副标题。
-- `back`：是否显示返回按钮；不传则移动端二级页自动显示。点击走 `goBack()`，
+- `back`：是否显示返回按钮；不传则移动端二级页自动显示。点击语义与系统返回键一致：
+  先 `consumeBack()` 让最上层弹层 / 子视图消费，再 `goBack()` 走二级页返回栈，
   返回栈为空时回退到当前分区入口页（不会变成死按钮）。
 - `layout`：`normal | fill | flush | immersive`。immersive 无 appbar / 页头，全屏（查看器）。
 - `fill`：等价于 `layout="fill"` 的便捷写法（15 处列表页 / 示例在用）。
@@ -219,7 +220,8 @@ props：
   `accent-contrast` 恰好是白色，所以问题只在深色主题暴露。改为与 brand 配对的
   `--sc-on-secondary`（`--brand-contrast`，由 `palettes.js` 的 `foregroundOn(brand)` 派生，
   恒为白色，实测 5.62～7.93:1），与旧 `MobileLayout` 的 `.title { color:#fff }` 对齐。
-  `.sc-page--mobile .sc-page__actions :deep(button)` 的硬编码 `#fff` 也换成同一令牌。
+  `.sc-page--mobile .sc-page__actions :deep(button)` 的硬编码 `#fff` 也换成同一令牌
+  （后续因溢出菜单问题收窄为 `> :deep(button)`，见 §4「顶栏溢出菜单文案空白」）。
   `--sc-on-primary` 仍服务于 `ScButton` / `ScTag` / `ScSwipeRow`（它们的底是 `--sc-primary`，
   深色主题下为提亮后的 accent，深色文字才是正确对比色）。
 - **文档库六类顶栏 `title` / `back` 显式化**：移动端 `views/mobile/doc/DocLibraryView.vue` 新增
@@ -233,7 +235,8 @@ props：
     `doc.*Title`（集合概念），两端标题差异是注释写明的有意设计。
   - 返回按钮此前走 `ScPage.showBack` 的默认值 `mobile && mobileNav.history.length > 0`：六类文档页
     是 home 分区 extras（二级页），`goTo()` → `openMobilePage()` 会压入返回栈，逻辑上本就显示；
-    显式传 `true` 是把它固定为页面契约，点击仍由 `ScPage.onBack()` 调 `goBack()` 回首页。
+    显式传 `true` 是把它固定为页面契约，点击仍由 `ScPage.onBack()` 走返回栈回首页
+    （这六页无注册弹层，`consumeBack()` 直接放行）。
     `back` 保留 `[Boolean, Function]` 是为了与 `ScPage` 语义对齐（可传自定义返回函数），
     `default: undefined` 保证不传时布尔转换不会把值 cast 成 `false`。
 - **返回按钮空返回栈兜底**：显式 `back=true` 让 `showBack` 不再依赖
@@ -246,6 +249,43 @@ props：
     入口页，与 `openMobilePage` 的「状态重置时补入口页」兜底对齐。**不改 `goBack()` 本身**——
     `MobileLayout.onSystemBack()` 依赖它在根页返回 false 来弹退出确认。默认 `back`（未显式传）时
     `showBack` 只在有栈时为真，兜底分支不会触发，故零回归。
+- **app 页面顶栏 `title` / `back` 显式化 + 与系统返回键对齐**：五个已启用且
+  `ownAppbar: true` 的 app 页（`AppContactsView` / `AppSmsView` / `AppNotesView` /
+  `AppGtdView` / `AppTotpView`）此前 `title` 与 `back` 都没传：标题靠 `ScPage.displayTitle`
+  兜底读 `currentPage.titleKey`，返回按钮靠 `showBack` 默认值
+  `mobile && mobileNav.history.length > 0`，导航状态被重建时会丢返回按钮。
+  - 统一按方案 A 显式传 `:title="$t(...)"` 与 `:back="true"`，与文档库六类一致（§6 第 1 条）。
+    标题取各自在 `mobileNav.js` 的 `titleKey`：contacts → `quick.contacts`、sms → `quick.sms`、
+    notes → `app.notes.title`、gtd → `menu.gtd`、totp → `quick.totp`；三语齐全（便签的键在
+    `i18n/messages/app/`，其余四个在 `common/`），与兜底值完全相同，视觉零变化。
+    这些页不调用 `setMobileTitle`，显式 title 后 `displayTitle` 不再走 `titleOverride` /
+    `titleKey` 兜底，无回归；编辑/详情等内部子状态仍由 `.ap-subbar` 的 `.ap-subtitle`
+    显示自己的标题，appbar 标题保持固定（与改动前一致）。
+  - 同时 `ScPage.onBack()` 在
+  `goBack()` 前补 `consumeBack()`（引自 `composables/useBackHandler`），与
+  `MobileLayout.onSystemBack()` 的「弹层 → 返回栈 → 退出确认」顺序对齐：这些 app 页把编辑、
+  详情、多选、菜单等注册进 `useBackHandler`，顶栏返回必须先关掉子状态，不能绕过它们直接
+  离开页面（也避免跳过编辑器的未保存确认）；内容区原有 `.ap-subbar` 自写返回按钮仍保留，
+  两者等价。副作用是其他二级页（如 `SyncView` 子目录、`LogsView` 高级筛选）的顶栏返回
+  也改为先消费子状态，属于修正原有与系统返回键不一致的行为，非回归。
+  - 验证：`createRenderer` + 假 DOM 真实挂载并触发 `.sc-page__back` 的 `onClick`：
+    子状态打开时点击只关子状态（`pageKey` 仍 `contacts`）、关闭后点击回 `home`、
+    空返回栈点击由 `selectSection` 兜底回 `home`。`npm run build` 后按 `mobileNav-*.js`
+    的引用核对当前生效的 5 个 app chunk，均编译出对应 `title:i.$t(...)` 与 `back:!0`
+    （`dist` 里有上一轮旧 hash 残留，入口未引用）。
+- **顶栏溢出菜单文案空白**：反馈「右上角的弹出菜单内容显示均为空白」。先排除数据层：
+  `menuItems` 的 `t("app.sync")` 等 23 个键在三语中全部齐全，`AppBarMenu.vue` 的
+  `{{ item.label }}` 也有值。真正原因是 `ScPage.vue` 的
+  `.sc-page--mobile .sc-page__actions :deep(button) { color: var(--sc-on-secondary) }`
+  （恒白）用 `:deep(button)` 命中了 `#actions` 槽内的**所有后代** button，包括 `AppBarMenu`
+  的 `.ap-menu-pop button`；后者在 `app.css` 里是 `--panel` 浅底 + `--text` 深色字，
+  被强制染白后白底白字，整块菜单看似空白。这是 app 页迁移到 `ScPage`（`#actions` 落进
+  `.sc-page__actions`）后才暴露的回归，旧全局 appbar 时代不存在。
+  - 修复：收窄为 `.sc-page--mobile .sc-page__actions > :deep(button)`（产物
+    `.sc-page--mobile .sc-page__actions[data-v-*]>button`），只作用于 appbar 的直接工具按钮；
+    它们都是 `.appbar-btn`，原本也有 `mobile.css` 的 `#fff` 兜底。`AppBarMenu` 的
+    `<span class="ap-menu">` 包裹层使菜单项不再是直接子级，`--text` 正常生效：
+    浅色主题 `#1f2430` / `#ffffff`、深色主题 `#e7eaf0` / `#1a1f26` 对比度均正常。
 - **移动端贴边布局根级 gap 清零**：截图反馈「列表和 appBar 之间有一块空白」——蓝色 appbar 与白色
   `ScPanel surface` 之间有一条约 16px 的浅灰带。根因是 `ScPage` 根用了
   `display:flex; flex-direction:column; gap:var(--sc-space-4)`（16px），`flush` 只去掉了

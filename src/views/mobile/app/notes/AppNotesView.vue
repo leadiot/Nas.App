@@ -430,7 +430,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage body-class="{ 'notes-home': !editor }" layout="flush">
+  <ScPage :title="$t('app.notes.title')" :back="true">
     <template #actions>
       <template v-if="active && !editor">
       <AppBarMenu :items="menuItems" @action="onMenu" />
@@ -555,11 +555,6 @@ onDeactivated(() => {
 </template>
 
 <style scoped>
-:deep(.notes-home) {
-  position: relative;
-  padding: 12px;
-}
-
 .notes-list {
   gap: 12px;
 }
@@ -581,10 +576,6 @@ onDeactivated(() => {
   font-size: 16px;
   line-height: 16px;
   text-align: center;
-}
-
-:deep(.notes-home) .ap-fab {
-  bottom: calc(72px + var(--inset-bottom));
 }
 
 .notes-empty {

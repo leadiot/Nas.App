@@ -594,7 +594,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ScPage body-class="totp-home" layout="flush">
+  <ScPage :title="$t('quick.totp')" :back="true" body-class="totp-home">
     <template #actions>
       <template v-if="active && view === 'list'">
       <AppBarMenu :items="menuItems" @action="onMenu" />

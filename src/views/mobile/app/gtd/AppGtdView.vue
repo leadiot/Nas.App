@@ -262,7 +262,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage body-class="gtd-page" layout="flush">
+  <ScPage :title="$t('menu.gtd')" :back="true" body-class="gtd-page">
     <template #actions>
       <template v-if="active">
       <AppBarMenu :items="menuItems" @action="onMenu" />

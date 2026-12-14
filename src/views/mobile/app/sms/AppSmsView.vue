@@ -199,7 +199,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage body-class="{ 'sms-home': !editor && !detail }" layout="flush">
+  <ScPage :title="$t('quick.sms')" :back="true" body-class="{ 'sms-home': !editor && !detail }" layout="flush">
     <template #actions>
       <template v-if="active && !editor && !detail">
       <AppBarMenu :items="menuItems" @action="onMenu" />
