@@ -356,11 +356,12 @@ function selectSegment(item) {
   padding: 0;
 }
 
-/* 移动端贴边/占满布局：appbar 与内容紧贴。根级 gap 会露出 .view 的 --bg 页面底色，
-   在品牌色顶栏与白色 ScPanel 之间形成一条浅灰空白带；桌面页头与内容仍需要该间距，
-   故只作用于移动端，normal 页保留。 */
-.sc-page--mobile.sc-page--flush,
-.sc-page--mobile.sc-page--fill {
+/* 移动端：appbar 与内容紧贴，间距统一由 .sc-page__body 的 padding 提供。
+   根级 gap 会露出 .view 的 --bg 页面底色，在品牌色顶栏与内容（白色 ScPanel / 卡片列表）
+   之间形成一条浅灰空白带；normal 页还会与 body 的 padding-top 叠加成双倍间距。
+   桌面页头与内容仍需要该 16px 间距，故只清零移动端，且不限定 layout——
+   贴边/占满/常规各类移动端页面的间距都应由 body padding 单一来源控制。 */
+.sc-page--mobile {
   gap: 0;
 }
 

@@ -55,6 +55,10 @@ props：
   先 `consumeBack()` 让最上层弹层 / 子视图消费，再 `goBack()` 走二级页返回栈，
   返回栈为空时回退到当前分区入口页（不会变成死按钮）。
 - `layout`：`normal | fill | flush | immersive`。immersive 无 appbar / 页头，全屏（查看器）。
+  移动端根级 `gap` 恒为 0，appbar 与内容紧贴：`normal` 的间距来自 `.sc-page__body` 的 padding
+  （12px/16px），`fill`/`flush`/`immersive` 的 body 无内边距，列表页应在 `ScPanel` 的
+  滚动层上给内边距（单一来源，不叠加）；桌面页头与内容仍保留 16px 间距。
+  **卡片型列表用 `layout="fill"` + `ScPanel surface`**，不要用 `flush` 再靠 `body-class` 补内边距。
 - `fill`：等价于 `layout="fill"` 的便捷写法（15 处列表页 / 示例在用）。
 - `platform`：`desktop | mobile`，强制外观（预览用），留空按 `isMobile()` 自动判定。
 - `segments` / `activeSegment` / `useNavSegments`：移动端分段栏数据与状态。
@@ -68,6 +72,8 @@ props：
 ### 内容容器：`ScPanel`
 建立从外到内的高度链路，实现「头部固定 / 数据区铺满并内部滚动 / 底部固定」的列表页骨架。
 需放在 `ScPage` 的 body 内，且 body 有确定高度（`layout="fill"`，或 `layout="flush"` + `fill`）。
+卡片型列表（便签）用前者，并在 `:deep(.sc-panel__body)` 上补内边距与 `position:relative`
+（供绝对定位空态居中）；FAB 等 fixed 元素放在 `ScPanel` 外。
 
 - `surface`：开启白色表面（`--sc-surface`），全宽列表页白底贴边用；透明时作纯布局容器。
 - 槽：`#header`（固定头部，面包屑 / 工具栏 / 筛选）、默认槽（数据主体，
@@ -102,11 +108,15 @@ props：
 - `ScDialog`：`v-model:open`、`title`、`closeOnMask`、`#header/#actions`。
   **只负责弹出对话框的一致性**（遮罩 / 标题 / 关闭 / 返回键），不接管 Activity。
 - `ScCard`：`hoverable`、`flush`（面板型，去内边距 / gap 并裁圆角）、`#header/#footer`。
-- `ScList` + `ScListItem`：列表容器与行。容器管滚动（`maxHeight`）、分隔（`divided`）
-  与**内建加载态 / 空态**（`loading`/`empty`，文案可用 `#loading/#empty` 插槽覆盖）；
-  行管「图标 + 文案 + 尾部 + 箭头」骨架（`title/subtitle`、`active`、`arrow`，
-  `#icon/#trailing/默认` 槽）。业务（图标名、打开逻辑、文案）留在页面。
-  已用于桌面首页「最近文件」与搜索结果列表。
+- `ScList` + `ScListItem`：列表容器与行。容器管滚动（`maxHeight`）、分隔（`divided`）、
+  形态（`variant="rows" | "cards"`）与**内建加载态 / 空态**（`loading`/`empty`，文案可用
+  `#loading/#empty` 插槽覆盖）；行管「图标 + 文案 + 尾部 + 箭头」骨架（`title/subtitle`、
+  `active`、`arrow`，`#icon/#trailing/默认` 槽）。业务（图标名、打开逻辑、文案）留在页面。
+  `variant="rows"`（默认）是连续行 + 通栏分隔线，行用 `ScListItem`；`variant="cards"` 是
+  容器透明 + `flex column; gap:12px; padding:4px 0`，行用 `ScCard flush` 提供圆角/描边/阴影，
+  此时模板不再加 `sc-list--divided`（`divided` 被忽略）。**卡片型列表不要用 `ScListItem`
+  再靠 `:deep()` 覆盖成卡片**——圆角与阴影归 `ScCard`。已用于桌面首页「最近文件」、
+  搜索结果列表，以及移动端便签 / 令牌的卡片列表。
 - `ScTabs`：`v-model` + `items`（`{ key, label | labelKey, disabled? }`）、`ariaLabel`、
   `@change`。容器 + 行边界，只管显示 / 选中 / 发事件，不承载面板、不发起业务请求；
   内建 `role="tablist"/"tab"`、`aria-selected` 与 ←/→/Home/End 键盘导航，跳过禁用项。
@@ -286,16 +296,19 @@ props：
     它们都是 `.appbar-btn`，原本也有 `mobile.css` 的 `#fff` 兜底。`AppBarMenu` 的
     `<span class="ap-menu">` 包裹层使菜单项不再是直接子级，`--text` 正常生效：
     浅色主题 `#1f2430` / `#ffffff`、深色主题 `#e7eaf0` / `#1a1f26` 对比度均正常。
-- **移动端贴边布局根级 gap 清零**：截图反馈「列表和 appBar 之间有一块空白」——蓝色 appbar 与白色
+- **移动端根级 gap 统一清零**：截图反馈「列表和 appBar 之间有一块空白」——蓝色 appbar 与白色
   `ScPanel surface` 之间有一条约 16px 的浅灰带。根因是 `ScPage` 根用了
   `display:flex; flex-direction:column; gap:var(--sc-space-4)`（16px），`flush` 只去掉了
   `.sc-page__body` 的 `padding`、没去掉根级 `gap`；该间隙露出 `MobileLayout` 的 `.view`/shell
   背景 `--bg`（`#f3f5f8`），于是形成空白带。旧 `MobileLayout` 的 appbar 与 `.view.flush` 是紧贴的，
-  迁移到 `ScPage` 后属回归；`immersive` 早已单独 `gap:0`，说明作者知道要清零但漏了 flush/fill。
-  - 修复：`.sc-page--mobile.sc-page--flush, .sc-page--mobile.sc-page--fill { gap: 0 }`（(0,3,0) 覆盖
-    根规则的 (0,2,0)）。桌面页头与内容仍需间距、`normal` 页保留，故只作用于移动端贴边/占满布局。
-    影响 16 个移动端 `layout="flush"` 页（其中 4 个带 `fill`）与 `PanelExample` / `PageExample`
-    的演示形态；附带让 `.sc-page__segments` 的 `sticky top: calc(56px + var(--inset-top))`
+  迁移到 `ScPage` 后属回归；`immersive` 早已单独 `gap:0`，说明作者知道要清零但漏了其他 layout。
+  - 初次修复只覆盖 `.sc-page--mobile.sc-page--flush, .sc-page--mobile.sc-page--fill { gap: 0 }`，
+    后来便签截图暴露 `normal` 页会与 body 的 `padding-top` 叠成双倍间距，故**扩展到全部移动端布局**：
+    `.sc-page--mobile { gap: 0 }`（与根规则同为 (0,2,0)，靠源码顺序生效，编译产物中排在其后）。
+    桌面页头与内容仍需 16px 间距，故只作用于 `.sc-page--mobile`。这样间距归口单一来源
+    ——`.sc-page__body` 的 padding——`normal` / `flush` / `fill` 都不会再出现「根 gap + padding」叠加。
+    影响 16 个移动端 `layout="flush"` 页（其中 4 个带 `fill`）、`normal` 页与 `PanelExample` /
+    `PageExample` 演示形态；附带让 `.sc-page__segments` 的 `sticky top: calc(56px + var(--inset-top))`
     与 appbar 底部真正对齐，不再有 16px 初始偏移。`ScPage` 的 `.sc-page__body` 内部 gap 不动。
 - **上滑加载收敛**：新增 `ScLoadMore`（移动平台专属），把 4 个页面的 `useLoadMore` 调用、
   `ref="sentinel"` 与三行条件分支收进组件：`views/mobile/doc/DocLibraryView.vue`、
@@ -305,9 +318,96 @@ props：
   `RemoteSpaceView` / `TrashView` 保留 `class="margin-tabbar"` 透传。`composables/useLoadMore.js` 本身不改
   （`closest(".view")` 祖先链与 240px `rootMargin` 均保持），`canLoad()` 由组件内
   `hasMore && !loading` 实时求值，等价于原先的 `!loading && canLoadMore`。
-  12 处 `.mobile-more` 中其余 8 处是点按钮加载（5）与一次列完（3），**不在本组件职责内**，
-  `mobile.css` 的 `.mobile-more` 全局容器继续保留；`ScList` 的内建 `loading` / `empty`
-  仍是替换默认槽的整体态，与尾部追加态语义不同，二者不合并。
+  迁移前 12 处 `.mobile-more` 中其余 8 处是点按钮加载（5）与一次列完（3），一度**不在本组件职责内**；
+  后续便签的按钮与「没有更多数据了」两行也收敛到标准 `ScLoadMore`（见下方「便签尾部收敛」），
+  现余 6 处（点按钮 / 一次列完）仍保留 `mobile.css` 的 `.mobile-more` 全局容器。
+  `ScList` 的内建 `loading` / `empty` 仍是替换默认槽的整体态，与尾部追加态语义不同，二者不合并。
+- **便签列表顶部与 appbar 间隔过大**：截图（720×1280，DPR 2）中线像素扫描显示蓝色 appbar
+  到 y=159、浅灰 `--bg` 到 y=221、首张卡片白底从 y=226 开始，即约 66 设备像素 = 33 CSS px
+  的空白带。根因是 `normal` 布局叠加了根级 `gap` 16px + `.sc-page--mobile.sc-page--normal >
+  .sc-page__body` 的 `padding-top` 12px + `.ap-card-list` 的 `padding` 4px = 32 CSS px，与实测吻合。
+  - **便签不能用 `layout="flush"`**：`flush` 语义是「贴边全宽列表」（去 body 内边距、根高 100%、
+    不给 body `--fill`），供文档库 / 联系人 / 短信这类白色贴边行列表使用；便签是**卡片型页面**
+    （`.mobile-card` 圆角卡片 + `.ap-fab` fixed + `.notes-empty` 绝对定位），需要四周内边距。
+    曾尝试改为 `flush` 再用 `body-class` + `:deep(.notes-home){padding:12px}` 补回来，
+    属「换错布局再打补丁」，已撤销——`layout` 应由内容形态决定，间距问题归组件层。
+  - 间距修复在 `ScPage`（见上一条「移动端根级 gap 统一清零」）：**不改便签的 layout 语义**，
+    只把移动端根 `gap` 清零，`normal` 下顶部间距降为 12px（body padding）+ 4px
+    （`.ap-card-list` padding）= 16 CSS px，水平留白 16px，与卡片圆角协调。
+    随后按「列表由 ScPanel 包装」的要求改为 `layout="fill"`（见下一条），
+    间距来源从 body padding 平移到 `.sc-panel__body` 的 padding，数值不变。
+  - **列表改由 `ScPanel` 包装**：用户要求便签列表用 ScPanel。ScPanel 需 body 有确定高度，
+    而便签不能用 `flush`，故改为 `<ScPage ... layout="fill">`（不带 `flush`）——`ScPage` 的
+    `effectiveFill` 使 body 拿到 `flex:1; min-height:0`，根拿到 `height:100%`，链路成立。
+    `<ScPanel surface>` 只包 `.ap-card-list.notes-list` 与 `.ap-empty.notes-empty`（数据主体 +
+    空态都进默认槽即唯一滚动层），`.ap-fab`（`position:fixed`）与 `<input hidden>` 留在
+    `ScPanel` 外、仍在 `v-if="!editor"` 内。scoped 样式补
+    `:deep(.sc-panel__body) { position: relative; padding: 12px 16px }`：卡片型列表需要四周
+    留白，且 `.notes-empty` 是 `absolute; inset:0`，需要滚动层作定位容器。`layout="fill"` 时
+    body 无内边距，间距由这一处单一提供（12 + `.ap-card-list` 的 4 = 16 CSS px），不叠加。
+    便签是点按钮 `loadMore` 分页（`limit += PAGE_SIZE`），不接 `useLoadMore`/`ScLoadMore`，
+    「加载更多」按钮随列表在 ScPanel 内滚动；编辑态 `.ap-subview` 是 fixed 覆盖层，不受影响。
+  - **同期待查**：`AppGtdView` / `AppTotpView` 同为 `normal` 页且自带 `:deep(.gtd-page)`
+    `padding:16px`、`:deep(.totp-home)` `padding:12px`，与 body 的 12px padding 仍会叠加
+    （顶部约 28 / 24 CSS px，根 gap 清零后已从 44 / 40 下降）；若要精确对齐需收敛这两处的
+    双层 padding，本轮按反馈范围未动。`AppContactsView` / `AppSmsView` 是 `flush`，无此问题。
+- **卡片型列表收敛：`ScList variant="cards"` + `ScCard flush`**：用户问「便签列表是否可以换成
+  ScList」，直接把 `.ap-card-list` → `ScList`、`.mobile-card` → `ScListItem` 会形态错配：
+  `ScList` 是白底 + 相邻行通栏分隔线、容器无 gap，`ScListItem` 是 `min-height:54px`、
+  `border-bottom`、`padding:8px 16px` 的连续行；便签/totp 是独立圆角卡片 + 12px 间隙，
+  硬换要用一堆 `:deep()` 把 `ScListItem` 改造成卡片，与「ScList 只渲染行与分隔」的边界相反。
+  `ScCard` 注释已写明移动端采用与 `.mobile-card` 同源令牌（12px 圆角 / 恒裁剪 / relative /
+  轻阴影），`flush` 又能去掉 padding/gap 让 `.ap-card-btn` 自管内部布局，是卡片行的正确归口。
+  - 扩展 `src/components/ScList.vue`：新增 `variant` prop（`rows` 默认 / `cards`，带 validator），
+    模板 `:class` 改为 `'sc-list--divided': divided && variant !== 'cards'` 与
+    `'sc-list--cards': variant === 'cards'`；新增 `.sc-list--cards { display:flex;
+    flex-direction:column; gap:var(--sc-space-3); padding:var(--sc-space-1) 0;
+    background:transparent }`（同特异性 (0,2,0)，排在 `.sc-list` 白底规则之后生效）。
+    组件只管容器透明与卡片间隙，圆角/描边/阴影仍归 `ScCard`；`maxHeight` 滚动、
+    `loading`/`empty` 内建态、`$attrs` 透传不变。
+  - 迁移两页：`AppNotesView` 的 `<div class="ap-card-list notes-list">` →
+    `<ScList variant="cards">`、行 `<div class="mobile-card">` → `<ScCard flush>`；
+    `AppTotpView` 的 `<div class="ap-card-list totp-list">` → `<ScList variant="cards">`、
+    行同样换 `<ScCard flush>`。删掉两页冗余的 `.notes-list` / `.totp-list`（`gap:12px`）
+    与 `app.css` 的 `.ap-card-list` 全局定义（迁移前仅这两页使用）。`.cell-rail`
+    的 `position:absolute` 依赖 `relative` 祖先，`ScCard` 的 `[data-platform=mobile] .sc-card`
+    恰好提供；便签 `.sc-panel__body` 的 `padding:12px 16px` 与 `position:relative` 保留，
+    顶部间距仍是 12 + cards 的 4 = 16 CSS px，视觉零变化。
+  - 示例：`ListExample.vue` 加 rows/cards 切换按钮、cards 演示区（`data-platform="mobile"`
+    触发 ScCard 移动端外观 + `--bg` 浅灰底衬托）、`variant` props 条目与 code 双形态示例；
+    `registry.js` 已有 `list` 条目指向该 SFC，无需新增。ScDemo 不进生产包，用 Vite
+    `ssrLoadModule` 编译验证 5 个 SFC 均 OK。
+  - 验证：`npm run build` 通过（1.73s）；产物 `ScList-*.css` 含
+    `.sc-list--cards[data-v-4c146575]{gap:var(--sc-space-3);padding:var(--sc-space-1) 0;
+    background:0 0;flex-direction:column;display:flex}` 且排在 `.sc-list` 之后；
+    按 `mobileNav-*.js` 引用定位生效 chunk `AppNotesView-BZ8zeW8f.js`（含 `ScCard`/`ScList`/
+    `layout:\`fill\``/`variant:\`cards\``）与 `AppTotpView-BzKlU-XL.js`；两页生效 CSS 中
+    `ap-card-list` 计数为 0。
+- **便签尾部收敛到标准 `ScLoadMore`**：用户要求把「没有更多数据了」提示与「加载更多」按钮
+  一起换成**标准** `ScLoadMore`（不扩展 `trigger` / `manual` 等模式）。便签原先是点按钮本地切片
+  （`limit += PAGE_SIZE`，无网络请求、无 `loading`），与组件的上滑自动触发语义不同；直接用标准
+  形态即可，前提是让 `hasMore` 精确且 `loadMore` 幂等。
+  - `AppNotesView.vue`：新增 `filtered` computed（关键字过滤后的完整列表）、
+    `visible = filtered.slice(0, limit)`、`hasMore = filtered.length > limit`；`loadMore()` 改为
+    `limit = Math.min(limit + PAGE_SIZE, filtered.length)`，保证 `@load` 反复触发也不会越过总数、
+    `hasMore` 能收敛为 false。顺带修掉既有 bug：原判定 `rows.length > limit` 用的是**未过滤**的
+    `rows`，搜索时会出现「加载更多」却点不出新数据。
+  - 模板：删掉 `ScList` 内两行 `.mobile-more`（按钮 + `common.noMore`），在 `</ScList>` 之后、
+    `ScPanel` 默认槽内放 `<ScLoadMore :has-more="hasMore" :count="visible.length" @load="loadMore" />`
+    ——与 `DocLibraryView` / `LogsView` 的标准层级一致（`ScLoadMore` 与 `ScList` 并列）。
+    省略 `loading`（组件默认 false）：本地切片没有请求中态，「加载中...」不会出现；
+    `canLoad()` 退化为 `hasMore`，哨兵仍以 `.view` 为 root、`rootMargin 240px` 提前触发。
+    `.notes-empty` 是 `absolute inset:0`，不占流内位置，不影响哨兵。
+  - 文案与样式由组件统一：`.sc-load-more`（`--sc-on-surface-hint` / `--sc-font-xs` /
+    `--sc-space-3`）取代 `.mobile-more`（`--muted` / 12px / padding 12px），视觉等价；
+    「可加载但未触发」时 `#default` 槽为空白占位，滚到底自动加载下一页，点按钮消失。
+    这也把便签从「点按钮加载」划入上滑加载范围，`mobile.css` 的 `.mobile-more` 仍供其余 6 处使用。
+  - 验证：`npm run build` 通过（1.98s）；按 `mobileNav-*.js` 引用定位生效 chunk
+    `AppNotesView-BGPcr5L9.js`，编译出 `d(ue,{"has-more":ct.value,count:K.value.length,onLoad:ft})`
+    （`ue` = `ScLoadMore`、`ct` = `hasMore`、`K` = `visible`、`ft` = `loadMore`），
+    含 `Math.min(k.value+E,G.value.length)` 与 `layout:\`fill\`` / `variant:\`cards\``；
+    `ScLoadMore-*.js` 保持原 props 未改，便签生效 CSS 仍为 `.sc-panel__body{padding:12px 16px;position:relative}`。
+
   配套 `LoadMoreExample.vue` + registry platform 组 + ScDemo 小节。
 
 ## 5. 预览与验证
@@ -337,10 +437,15 @@ props：
 1. 页面根用 `ScPage`，标题通过 `title` 传入，移动端二级页显式传 `:back="true"`；列表页
    `layout="fill"` 或 `flush`，查看器用 `immersive`。
 2. 桌面列表页骨架：`ScPage fill` → 工具条 → `ScTable` → 底栏（`main.css` 的列表页骨架类仍可用）。
-3. 移动列表页：`ScPage layout="flush" fill` → `ScPanel surface`（`#header` 面包屑/工具、
-   默认槽放 `ScList`、`#footer` 固定底栏），操作按钮放 `#actions`，左滑用 `ScSwipeRow`，
-   上滑分页在列表尾部放 `ScLoadMore`（`@load` 里发请求，不要再自己调 `useLoadMore`）；
-   在 `mobileNav.js` 对应页标记 `ownAppbar: true`。
+3. 移动列表页：贴边全宽列表用 `ScPage layout="flush" fill` → `ScPanel surface`（`#header`
+   面包屑/工具、默认槽放 `ScList`（`variant="rows"` + `ScListItem`）、`#footer` 固定底栏）；
+   卡片型列表（便签、令牌）用 `ScPage layout="fill"`（**不带 `flush`**）→ `ScPanel surface`
+   → `ScList variant="cards"` + 行 `ScCard flush`，在 `:deep(.sc-panel__body)` 上给单一滚动层
+   加内边距并作为绝对定位空态的容器，FAB 等 fixed 元素留在 `ScPanel` 外。
+   两者都靠 `fill` 让 body 有确定高度，ScPanel 才能建立滚动链路。操作按钮放 `#actions`，
+   左滑用 `ScSwipeRow`，上滑分页在列表尾部放 `ScLoadMore`（与 `ScList` 并列置于 `ScPanel`
+   默认槽，`@load` 里发请求，不要再自己调 `useLoadMore`）；便签的本地切片分页也用标准
+   `ScLoadMore`（无异步请求，省略 `loading`）。在 `mobileNav.js` 对应页标记 `ownAppbar: true`。
 4. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。
 5. 轻提示调 `showToast` / `toastSuccess` / `toastError`（或 `usePageToast` 接入页面 error/notice），
    宿主 `ScToast` 由 `App.vue` 与两端布局统一挂载，页面不要重复挂载或手写 `.toast*` 结构。

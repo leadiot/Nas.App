@@ -4,6 +4,9 @@ import ScButton from "@/components/ScButton.vue";
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPanel from "@/components/ScPanel.vue";
+import ScCard from "@/components/ScCard.vue";
+import ScList from "@/components/ScList.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { getSetting, otpDelete, otpGet, otpImport, otpList, otpSave, otpSync, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -594,7 +597,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('quick.totp')" :back="true" body-class="totp-home">
+  <ScPage :title="$t('quick.totp')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && view === 'list'">
       <AppBarMenu :items="menuItems" @action="onMenu" />
@@ -603,19 +606,21 @@ onBeforeUnmount(() => {
 
     <!-- 列表：对应 activity_app_totp + item_app_totp -->
     <template v-if="view === 'list'">
-      <div class="ap-card-list totp-list">
-        <div v-for="row in rows" :key="row.id" class="mobile-card">
-          <button type="button" class="ap-card-btn totp-row" @click="openInfo(row)" @touchstart.passive="onRowDown(row)"
-            @touchend="onRowUp" @touchcancel="onRowUp" @contextmenu.prevent="requestDelete(row)">
-            <span class="cell-icon totp-initial">{{ initial(row) }}</span>
-            <span class="cell-body">
-              <span class="cell-title">{{ row.issuer || $t("app.totp.untitled") }}</span>
-              <span class="cell-sub">{{ row.account }}</span>
-            </span>
-            <ScIcon class="ap-arrow" name="chevron-right" />
-          </button>
-        </div>
-      </div>
+      <ScPanel surface>
+        <ScList variant="cards">
+          <ScCard v-for="row in rows" :key="row.id" flush>
+            <button type="button" class="ap-card-btn totp-row" @click="openInfo(row)" @touchstart.passive="onRowDown(row)"
+              @touchend="onRowUp" @touchcancel="onRowUp" @contextmenu.prevent="requestDelete(row)">
+              <span class="cell-icon totp-initial">{{ initial(row) }}</span>
+              <span class="cell-body">
+                <span class="cell-title">{{ row.issuer || $t("app.totp.untitled") }}</span>
+                <span class="cell-sub">{{ row.account }}</span>
+              </span>
+              <ScIcon class="ap-arrow" name="chevron-right" />
+            </button>
+          </ScCard>
+        </ScList>
+      </ScPanel>
       <button v-if="!rows.length" type="button" class="totp-empty" @click="openChoice">
         {{ $t("app.totp.empty") }}
       </button>
@@ -782,11 +787,7 @@ onBeforeUnmount(() => {
   padding: 12px;
 }
 
-/* 列表：RecyclerView paddingTop 4 / paddingBottom 80，item margin 12×4 */
-.totp-list {
-  gap: 12px;
-}
-
+/* 列表：卡片间隙与上下 4px 内边距由 ScList variant="cards" 提供 */
 .totp-row {
   min-height: 0;
   padding: 12px;

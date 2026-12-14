@@ -106,13 +106,6 @@
   height: 26px;
 }
 
-.ap-card-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px 0;
-}
-
 .ap-card-btn {
   display: flex;
   align-items: center;

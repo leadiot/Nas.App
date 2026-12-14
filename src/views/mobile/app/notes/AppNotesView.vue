@@ -4,6 +4,10 @@ import ScButton from "@/components/ScButton.vue";
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPanel from "@/components/ScPanel.vue";
+import ScCard from "@/components/ScCard.vue";
+import ScList from "@/components/ScList.vue";
+import ScLoadMore from "@/components/ScLoadMore.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { noteDelete, noteList, noteSave, noteSync } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -72,13 +76,18 @@ useBackHandler(previewMode, () => { previewMode.value = false; });
 useBackHandler(editor, requestCloseEditor);
 useBackHandler(selectMode, exitSelect);
 
-const visible = computed(() => {
+/** 关键字过滤后的完整列表：数据一次性由 noteList 返回，limit 只作用于展示切片。 */
+const filtered = computed(() => {
   const key = keyword.value.trim().toLowerCase();
-  const list = key
+  return key
     ? rows.value.filter((row) => `${row.title ?? ""} ${row.content ?? ""}`.toLowerCase().includes(key))
     : rows.value;
-  return list.slice(0, limit.value);
 });
+
+const visible = computed(() => filtered.value.slice(0, limit.value));
+
+/** 是否还有下一页：基于过滤后列表，避免搜索时出现「可加载」却点不出新数据。 */
+const hasMore = computed(() => filtered.value.length > limit.value);
 
 function previewText(content) {
   const firstLine = markdownToPlainText(content).replace(/\r/g, "").split("\n")[0];
@@ -122,8 +131,9 @@ async function load() {
   }
 }
 
+/** ScLoadMore 的 @load：本地切片分页，无网络请求；limit 不超过过滤后总数。 */
 function loadMore() {
-  limit.value += PAGE_SIZE;
+  limit.value = Math.min(limit.value + PAGE_SIZE, filtered.value.length);
 }
 
 /** 归一化便签类型，非法值按纯文本处理。 */
@@ -430,7 +440,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('app.notes.title')" :back="true">
+  <ScPage :title="$t('app.notes.title')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && !editor">
       <AppBarMenu :items="menuItems" @action="onMenu" />
@@ -438,39 +448,39 @@ onDeactivated(() => {
     </template>
 
     <template v-if="!editor">
-      <div class="ap-card-list notes-list">
-        <div v-for="row in visible" :key="row.id" class="mobile-card">
-          <span
-            class="cell-rail"
-            :class="row.pinned ? 'accent' : Number(row.priority) >= 2 ? 'danger' : Number(row.priority) === 1 ? 'brand' : ''"
-          ></span>
-          <div class="ap-card-btn" @click="selectMode ? toggleSelect(row) : openEdit(row)">
-            <input
-              v-if="selectMode"
-              type="checkbox"
-              class="ap-check"
-              :checked="selected.includes(row.id)"
-              @click.stop="toggleSelect(row)"
-            />
-            <div class="cell-body">
-              <div class="notes-title">
-                <span class="cell-title">{{ row.title || $t("app.notes.untitled") }}</span>
-                <span v-if="row.pinned" class="ap-star">★</span>
+      <ScPanel surface>
+        <ScList variant="cards">
+          <ScCard v-for="row in visible" :key="row.id" flush>
+            <span
+              class="cell-rail"
+              :class="row.pinned ? 'accent' : Number(row.priority) >= 2 ? 'danger' : Number(row.priority) === 1 ? 'brand' : ''"
+            ></span>
+            <div class="ap-card-btn" @click="selectMode ? toggleSelect(row) : openEdit(row)">
+              <input
+                v-if="selectMode"
+                type="checkbox"
+                class="ap-check"
+                :checked="selected.includes(row.id)"
+                @click.stop="toggleSelect(row)"
+              />
+              <div class="cell-body">
+                <div class="notes-title">
+                  <span class="cell-title">{{ row.title || $t("app.notes.untitled") }}</span>
+                  <span v-if="row.pinned" class="ap-star">★</span>
+                </div>
+                <span class="cell-sub">{{ summaryText(row) || "—" }}</span>
+                <span class="cell-meta">
+                  <span>{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
+                  <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
+                </span>
               </div>
-              <span class="cell-sub">{{ summaryText(row) || "—" }}</span>
-              <span class="cell-meta">
-                <span>{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
-                <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
-              </span>
             </div>
-          </div>
-        </div>
-        <div v-if="rows.length > limit" class="mobile-more">
-          <ScButton @click="loadMore">{{ $t("common.loadMore") }}</ScButton>
-        </div>
-        <p v-else-if="visible.length" class="mobile-more">{{ $t("common.noMore") }}</p>
-      </div>
-      <p v-if="!visible.length" class="ap-empty notes-empty" @click="fileInput?.click()">{{ $t("app.notes.empty") }}</p>
+          </ScCard>
+        </ScList>
+        <!-- 标准 ScLoadMore：上滑加载 + 加载中 / 没有更多数据了三态；本地切片无请求中态，loading 恒 false -->
+        <ScLoadMore :has-more="hasMore" :count="visible.length" @load="loadMore" />
+        <p v-if="!visible.length" class="ap-empty notes-empty" @click="fileInput?.click()">{{ $t("app.notes.empty") }}</p>
+      </ScPanel>
 
       <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.notes.new')" @click="openCreate">
         <ScIcon name="plus" />
@@ -555,8 +565,12 @@ onDeactivated(() => {
 </template>
 
 <style scoped>
-.notes-list {
-  gap: 12px;
+/* ScPanel 的默认槽是唯一滚动承载层：卡片型列表需要四周留白，且 .notes-empty
+   是 absolute inset:0，故在滚动层上补内边距并作为定位容器。layout="fill" 时
+   ScPage 的 body 无内边距，间距由这里单一提供，不再叠加。 */
+:deep(.sc-panel__body) {
+  position: relative;
+  padding: 12px 16px;
 }
 
 .notes-title {
