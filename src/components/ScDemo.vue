@@ -18,6 +18,7 @@ import ScIcon from "./ScIcon.vue";
 import ScTabs from "./ScTabs.vue";
 import ScSwitch from "./ScSwitch.vue";
 import ScInputGroup from "./ScInputGroup.vue";
+import ScLoadMore from "./ScLoadMore.vue";
 import ScToast from "./ScToast.vue";
 import { showToast, toastError, toastSuccess } from "@/composables/useToast";
 
@@ -31,6 +32,23 @@ const demoTab = ref("local");
 const demoSwitch = ref(true);
 const demoSearch = ref("");
 const demoGroupResult = ref("");
+
+const demoLoadRows = ref(Array.from({ length: 3 }, (_, i) => `记录 ${i + 1}`));
+const demoLoadLoading = ref(false);
+const demoLoadHasMore = ref(true);
+let demoLoadTimer = null;
+
+function demoLoadMore() {
+  if (demoLoadLoading.value || !demoLoadHasMore.value) return;
+  demoLoadLoading.value = true;
+  clearTimeout(demoLoadTimer);
+  demoLoadTimer = setTimeout(() => {
+    const next = Math.min(demoLoadRows.value.length + 3, 8);
+    demoLoadRows.value = Array.from({ length: next }, (_, i) => `记录 ${i + 1}`);
+    demoLoadHasMore.value = next < 8;
+    demoLoadLoading.value = false;
+  }, 600);
+}
 
 function applyDemoSearch() {
   demoGroupResult.value = demoSearch.value ? `已搜索：${demoSearch.value}` : "关键字为空";
@@ -252,6 +270,21 @@ const ICON_SAMPLES = [
       <ScTable :columns="columns" :rows="rows" :selectable="true" />
     </div>
 
+    <!-- 上滑加载更多（移动专属） -->
+    <div class="demo-section">
+      <h2>ScLoadMore（移动）</h2>
+      <div class="view demo-load">
+        <div v-for="row in demoLoadRows" :key="row" class="demo-load__row">{{ row }}</div>
+        <ScLoadMore
+          :loading="demoLoadLoading"
+          :has-more="demoLoadHasMore"
+          :count="demoLoadRows.length"
+          @load="demoLoadMore"
+        />
+      </div>
+      <p class="demo-note" style="margin-top: 8px">滚动到底部触发 @load，共 8 条；已加载 {{ demoLoadRows.length }} 条。</p>
+    </div>
+
     <!-- 对话框 -->
     <div class="demo-section">
       <h2>ScDialog</h2>
@@ -366,6 +399,21 @@ const ICON_SAMPLES = [
 .demo-frame--mobile {
   max-width: 390px;
   min-height: 320px;
+}
+.demo-load {
+  max-width: 320px;
+  height: 160px;
+  overflow-y: auto;
+  padding: 0;
+  border: 1px solid var(--sc-outline);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-surface);
+}
+.demo-load__row {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--sc-outline);
+  color: var(--sc-on-surface);
+  font-size: var(--sc-font-sm);
 }
 .demo-icons {
   display: grid;

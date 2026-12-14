@@ -11,6 +11,7 @@ import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref }
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
+import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -21,7 +22,6 @@ import {
   syncLogList,
   syncLogRetry,
 } from "@/api";
-import { useLoadMore } from "@/composables/useLoadMore";
 import { useTable } from "@/composables/useTable";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -88,8 +88,6 @@ const {
 // 移动端 error / notice 统一由全局 Toast 展示，不渲染内联提示
 usePageToast({ error, notice });
 
-// 触底追加下一页，对齐原生 ScmScrollAdapter + foot_item_res_file
-const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
 
 function filterValue(value) {
   const number = Number(value || 0);
@@ -490,10 +488,7 @@ onBeforeUnmount(() => {
       </ScList>
 
       <!-- 对齐原生 foot_item_res_file：加载中 / 没有更多数据了 -->
-      <div ref="sentinel" class="mobile-more">
-        <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
-        <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
-      </div>
+      <ScLoadMore :loading="loading" :has-more="canLoadMore" :count="items.length" @load="loadMore" />
 
       <template #footer>
         <div v-if="selectMode" class="ml-footer">

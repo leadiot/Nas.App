@@ -5,10 +5,10 @@
 import ScButton from "@/components/ScButton.vue";
 import { onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { remoteList, trashClear, trashRestore } from "@/api";
-import { useLoadMore } from "@/composables/useLoadMore";
 import { useTable } from "@/composables/useTable";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -43,7 +43,6 @@ const busy = ref(false);
 const confirmOpen = ref(false);
 const active = ref(false);
 const root = ref(null);
-const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
 
 // 系统返回键：有选中先清空选中（清空确认框由 ScDialog 接管）
 useBackHandler(() => selectedIds.value.length > 0, clearSelection);
@@ -201,10 +200,7 @@ async function confirmClear() {
       </li>
     </ul>
 
-    <div ref="sentinel" class="mobile-more margin-tabbar">
-      <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
-      <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
-    </div>
+    <ScLoadMore class="margin-tabbar" :loading="loading" :has-more="canLoadMore" :count="items.length" @load="loadMore" />
 
     <div class="mobile-footer">
       <ScButton type="primary" block :disabled="busy || selectedIds.length === 0" @click="restore">

@@ -120,6 +120,13 @@ props：
 - `ScSwipeRow`（移动）：左滑操作行，`width`（单按钮宽度，默认 80）、`actions`（`{ key, label, variant }`，
   `variant` 缺省时 delete 用危险色、其余用品牌色）、`action/click/open/close` 事件与
   `open/close/toggle` 暴露方法；touch 手势自管，靠 `composables/useSwipe` 的 `swipeState` 单例保证同一时刻只有一行展开。
+- `ScLoadMore`（移动）：上滑加载更多的**尾部触底组件**，`loading`（请求中）、`hasMore`（还有下一页）、
+  `count`（已加载条数，为 0 时只保留观察哨兵、不渲染文案）与 `@load` 事件；`#default` 槽可覆盖
+  「可加载但未触发」时的空白占位。内部自持哨兵并调用 `composables/useLoadMore`
+  （以 `.view` 滚动容器为 root、`rootMargin: 240px 0px`），命中且 `hasMore && !loading` 时 `emit("load")`；
+  三态文案用 `common.loading` / `common.noMore`。`$attrs` 透传到根节点，`margin-tabbar` 等页面级 class 继续可用。
+  **只做交互骨架**：分页请求留在页面的 `@load`，`ScList` 保持不变，二者只渲染列表尾部一小块。
+  与 `ScTable` 的「桌面专属」一样，这是文档约定 + 使用范围的平台分层，组件内没有 `isMobile()` 运行时守卫。
 
 ### 组合：`ScList` + `ScSwipeRow`
 移动端需要左滑操作的列表直接叠三层，无需适配代码或 `:deep()` 覆盖：
@@ -203,13 +210,25 @@ props：
   `ScPage` 的 `fill` 布尔 prop 仍被 15 处列表页 / 示例使用，作为 `layout="fill"` 的便捷写法保留，
   仅注释与文档去掉旧组件名。至此旧组件（`AppIcon` / `DialogShell` / `DataTable` / `SwipeRow` /
   `ToastHost` / `PageShell`）已全部收敛；`main.css` 只保留仍在用的手写弹层与列表页骨架全局类。
+- **上滑加载收敛**：新增 `ScLoadMore`（移动平台专属），把 4 个页面的 `useLoadMore` 调用、
+  `ref="sentinel"` 与三行条件分支收进组件：`views/mobile/doc/DocLibraryView.vue`、
+  `views/mobile/local/LogsView.vue`、`views/mobile/remote/RemoteSpaceView.vue`、
+  `views/mobile/remote/TrashView.vue`。调用形态统一为
+  `<ScLoadMore :loading="loading" :has-more="canLoadMore" :count="items.length" @load="loadMore" />`；
+  `RemoteSpaceView` / `TrashView` 保留 `class="margin-tabbar"` 透传。`composables/useLoadMore.js` 本身不改
+  （`closest(".view")` 祖先链与 240px `rootMargin` 均保持），`canLoad()` 由组件内
+  `hasMore && !loading` 实时求值，等价于原先的 `!loading && canLoadMore`。
+  12 处 `.mobile-more` 中其余 8 处是点按钮加载（5）与一次列完（3），**不在本组件职责内**，
+  `mobile.css` 的 `.mobile-more` 全局容器继续保留；`ScList` 的内建 `loading` / `empty`
+  仍是替换默认槽的整体态，与尾部追加态语义不同，二者不合并。
+  配套 `LoadMoreExample.vue` + registry platform 组 + ScDemo 小节。
 
 ## 5. 预览与验证
 
 开发期启动 `npm run dev`，访问 `http://127.0.0.1:1420/sc-demo.html`：
 
 - 顶部控制条切换 **5 色板 × 明暗 2 主题 × 桌面/移动 2 平台**。
-- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScToast、ScIcon。
+- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScToast、ScIcon、ScLoadMore。
 - 验证任意色板/主题组合下 `sc-*` 令牌的一致性。
 
 `sc-demo.html` 与 `src/sc-demo-main.js` 不进入生产包（build 只打 `index.html`）。
@@ -221,7 +240,7 @@ props：
 - 入口：桌面「系统」菜单 →「组件示例」；移动端「我的」→「组件示例」。
 - 页面：`src/views/common/scExamples/ScGalleryView.vue`（两端共用 `ScPage`），
   左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
-- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Tag,Icon,Toast,Table,SwipeRow}Example.vue`，
+- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Tag,Icon,Toast,Table,SwipeRow,LoadMore}Example.vue`，
   统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
 - 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
   三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。
@@ -231,7 +250,8 @@ props：
 1. 页面根用 `ScPage`，标题通过 `title` 传入；列表页 `layout="fill"` 或 `flush`，查看器用 `immersive`。
 2. 桌面列表页骨架：`ScPage fill` → 工具条 → `ScTable` → 底栏（`main.css` 的列表页骨架类仍可用）。
 3. 移动列表页：`ScPage layout="flush" fill` → `ScPanel surface`（`#header` 面包屑/工具、
-   默认槽放 `ScList`、`#footer` 固定底栏），操作按钮放 `#actions`，左滑用 `ScSwipeRow`；
+   默认槽放 `ScList`、`#footer` 固定底栏），操作按钮放 `#actions`，左滑用 `ScSwipeRow`，
+   上滑分页在列表尾部放 `ScLoadMore`（`@load` 里发请求，不要再自己调 `useLoadMore`）；
    在 `mobileNav.js` 对应页标记 `ownAppbar: true`。
 4. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。
 5. 轻提示调 `showToast` / `toastSuccess` / `toastError`（或 `usePageToast` 接入页面 error/notice），

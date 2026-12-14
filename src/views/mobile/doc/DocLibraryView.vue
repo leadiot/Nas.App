@@ -8,9 +8,9 @@ import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
+import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
-import { useLoadMore } from "@/composables/useLoadMore";
 import { FILE_TYPE } from "@/enums";
 import { formatShortTime } from "@/utils/format";
 import { KIND_ICON } from "@/utils/fileIcon";
@@ -38,7 +38,6 @@ const {
 
 const active = ref(false);
 const root = ref(null);
-const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
 
 // 图标映射统一收敛到 @/utils/fileIcon 的 KIND_ICON
 const rowIcon = computed(() => (row) =>
@@ -128,10 +127,7 @@ onDeactivated(() => {
         </ScListItem>
       </ScList>
 
-      <div ref="sentinel" class="mobile-more">
-        <span v-if="loading && items.length > 0">{{ $t("common.loading") }}</span>
-        <span v-else-if="!canLoadMore && items.length > 0">{{ $t("common.noMore") }}</span>
-      </div>
+      <ScLoadMore :loading="loading" :has-more="canLoadMore" :count="items.length" @load="loadMore" />
     </ScPanel>
   </ScPage>
 </template>

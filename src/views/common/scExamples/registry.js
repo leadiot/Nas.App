@@ -97,6 +97,12 @@ export const scExamples = [
     group: "platform",
     component: example(() => import("./SwipeRowExample.vue")),
   },
+  {
+    key: "loadmore",
+    name: "ScLoadMore",
+    group: "platform",
+    component: example(() => import("./LoadMoreExample.vue")),
+  },
 ];
 
 export const exampleGroups = [

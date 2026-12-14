@@ -8,6 +8,7 @@ import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
+import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
@@ -17,7 +18,6 @@ import { t } from "@/i18n";
 import { goTo as goPage } from "@/navigate";
 import { setMobileTitle } from "@/mobileNav";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
-import { useLoadMore } from "@/composables/useLoadMore";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { usePageToast } from "@/composables/useToast";
 import { FILE_TYPE } from "@/enums";
@@ -75,7 +75,6 @@ usePageToast({ error, notice });
 
 const active = ref(false);
 const root = ref(null);
-const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
 
 function scrollToTop() {
   root.value?.$el?.scrollIntoView({ block: "start" });
@@ -322,10 +321,7 @@ function onRowClick(row) {
         </ScSwipeRow>
       </ScList>
 
-      <div ref="sentinel" class="mobile-more margin-tabbar">
-        <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
-        <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
-      </div>
+      <ScLoadMore class="margin-tabbar" :loading="loading" :has-more="canLoadMore" :count="items.length" @load="loadMore" />
 
       <template #footer>
         <div v-if="canGoUp" class="mobile-footer">
