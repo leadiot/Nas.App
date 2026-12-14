@@ -141,7 +141,7 @@ src/                    Vue 3 frontend
   views/mobile/         mobile pages: home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/
   views/common/         shared preview state, app detail, quick entries
   components/           sc components (ScPage / ScTable / ScDialog / ScButton, etc.), ColumnSettings, MediaView, ScDemo
-  composables/          useTable, useRemoteExplorer, useColumnSettings, useTableExport, useToast
+  composables/          useTable, useRemoteExplorer, useColumnSettings, useTableExport, useToast, useSwipe
   layouts/              DesktopLayout (desktop), MobileLayout (mobile)
   i18n/messages/        flat zh-CN / zh-TW / en keys grouped by namespace
   desktopNav.js         desktop menu and mobile-only page registry

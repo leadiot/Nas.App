@@ -15,7 +15,7 @@ import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
-import { closeOpenSwipe } from "@/components/swipeState";
+import { closeOpenSwipe } from "@/composables/useSwipe";
 import { syncFileList } from "@/api";
 import { showToast, usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";

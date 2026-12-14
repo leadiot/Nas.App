@@ -6,7 +6,7 @@
  -->
 <script setup>
 import { computed, onBeforeUnmount, ref } from "vue";
-import { swipeState } from "./swipeState";
+import { swipeState } from "@/composables/useSwipe";
 
 const props = defineProps({
   // 单个操作按钮宽度（px），总宽度 = width × actions.length

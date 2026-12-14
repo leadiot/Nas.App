@@ -119,7 +119,7 @@ props：
 - `ScTable`（桌面）：数据表格，列定义 + 数据驱动（columns/rows/modelValue/selectable 等），样式 scoped 且走 sc 令牌。
 - `ScSwipeRow`（移动）：左滑操作行，`width`（单按钮宽度，默认 80）、`actions`（`{ key, label, variant }`，
   `variant` 缺省时 delete 用危险色、其余用品牌色）、`action/click/open/close` 事件与
-  `open/close/toggle` 暴露方法；touch 手势自管，靠 `swipeState` 保证同一时刻只有一行展开。
+  `open/close/toggle` 暴露方法；touch 手势自管，靠 `composables/useSwipe` 的 `swipeState` 单例保证同一时刻只有一行展开。
 
 ### 组合：`ScList` + `ScSwipeRow`
 移动端需要左滑操作的列表直接叠三层，无需适配代码或 `:deep()` 覆盖：
@@ -128,7 +128,7 @@ props：
 因此 `ScSwipeRow` 根节点 `.sc-swipe` 直接命中分隔线；其 `overflow:hidden` 只裁内容，不影响 border-top。
 `loading` / `empty` 会替换整个默认槽，左滑行随之不渲染；`maxHeight` 滚动与 touch 手势不冲突
 （纵向手势在 `onMove` 里提前返回，`preventDefault()` 仅在判定为横向后调用）；
-`swipeState` 单例互斥跨列表生效。生产用法见 `views/mobile/local/SyncView.vue`、
+`useSwipe` 的 `swipeState` 单例互斥跨列表生效；列表页在导航 / 弹窗切换时调 `closeOpenSwipe()` 收起。生产用法见 `views/mobile/local/SyncView.vue`、
 `views/mobile/remote/RemoteSpaceView.vue`，示例见 `SwipeRowExample.vue`。
 
 约定：
@@ -192,12 +192,12 @@ props：
   registry base 组 + ScDemo 小节。
 - **左滑行全量迁移**：`SwipeRow.vue` 已删除，6 个移动视图（music 详情/头部、photo 相册、
   local `FoldersList`/`SyncView`、remote `RemoteSpaceView`）共 6 处统一用 `ScSwipeRow`。
-  两者脚本逐行一致（props / 4 emit / `defineExpose` / touch 手势 / `swipeState` 互斥），
+  两者脚本逐行一致（props / 4 emit / `defineExpose` / touch 手势 / `useSwipe` 单例互斥），
   调用侧零适配：`:actions`、`:width`、事件、`variant: "muted"` 与 `FoldersList` 的
   `:ref + toggle()` 展开方式全部保留。无全局 `.ap-swipe*` 规则、无 `:deep()` 依赖，
   类名差异纯内部（`ap-swipe*` → `sc-swipe__*`、`dragging` → `is-dragging`）。
   令牌除 `--sc-on-primary`（原 `#fff`，深色主题下按 `accent-contrast` 取深色文字，
-  属有意的对比度修正）外全部等价。`swipeState.js` 与示例 `SwipeRowExample.vue` 保留。
+  属有意的对比度修正）外全部等价。`composables/useSwipe.js`（原 `components/swipeState.js`）与示例 `SwipeRowExample.vue` 保留。
 - **页面壳兼容层清理**：`PageShell.vue` 是 0 引用的遗留页面壳（自带 scoped `.page*` 样式，
   `main.css` 并无 `.page*` 全局规则），已删除；删除前 40 个视图全部使用 `ScPage`。
   `ScPage` 的 `fill` 布尔 prop 仍被 15 处列表页 / 示例使用，作为 `layout="fill"` 的便捷写法保留，

@@ -11,7 +11,7 @@ import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
-import { closeOpenSwipe } from "@/components/swipeState";
+import { closeOpenSwipe } from "@/composables/useSwipe";
 import { remoteDownloadUrl, remoteMediaUrl } from "@/api";
 import { t } from "@/i18n";
 import { goTo as goPage } from "@/navigate";

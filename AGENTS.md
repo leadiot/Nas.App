@@ -42,7 +42,7 @@ src/
                         ScSwipeRow / ScIcon / ScExampleBlock（示例块）/ ScDemo（预览）
   views/common/scExamples/  应用内组件示例页（ScGalleryView + 每组件一个示例 SFC + registry.js）
   styles/tokens.css     sc-* 结构令牌（品牌色令牌由 palettes.js 派生）
-  composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast
+  composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast、useSwipe
   views/
     desktop/            home/ local/ remote/ viewer/ settings/ about/ login/
     mobile/             home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/
@@ -86,7 +86,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 - 后端返回结构为 camelCase（Rust 侧 `serde(rename_all = "camelCase")`），前端按 camelCase 使用。
 - `src/api/index.js` 在非 Tauri 环境会直接 reject（`api.previewOnly`），不要在视图里绕过它直接 `invoke`。
 - 全局搜索入口：`views/common/docSearch.js` 是跨页面请求的唯一通道，`openSearch(keyword)`（顶栏）写入关键词、`openDocSearch(kind)`（首页搜索栏 / 文档库）指定分类，两者都递增 `docSearch.requestId` 后由 `openSearch` 自身或调用方 `goTo(search)`；桌面 / 移动 `SearchView` 一律 `watch(() => docSearch.requestId)` 消费请求，`onMounted` / `onActivated` 按 `handledRequestId` 补消费一次（覆盖「页签尚未挂载」）。不要退回「写 keyword + 激活时消费」的一次性信号——KeepAlive 下搜索页签已激活时 `onActivated` 不会触发。`performSearch` 用 `searchSeq` 丢弃过期响应；`loadFolderMap` 走 `ensureFolders()` 缓存 promise，不得在激活钩子里 `await` 阻塞搜索。
-- 移动端左滑列表用 `ScList` → `ScSwipeRow` → `ScListItem` 三层组合：点击只绑 `ScSwipeRow` 的 `@click`（`ScListItem` 的 `v-bind="$attrs"` 会让重复绑定冒泡后触发两次），`@action` 收到 `action.key` 字符串而非对象，左滑行配 `:arrow="false"`；详见 `docs/ui-components.md` §3「组合」。
+- 移动端左滑列表用 `ScList` → `ScSwipeRow` → `ScListItem` 三层组合：点击只绑 `ScSwipeRow` 的 `@click`（`ScListItem` 的 `v-bind="$attrs"` 会让重复绑定冒泡后触发两次），`@action` 收到 `action.key` 字符串而非对象，左滑行配 `:arrow="false"`；单例互斥状态与 `closeOpenSwipe()` 来自 `composables/useSwipe`；详见 `docs/ui-components.md` §3「组合」。
 - 弹层统一用 `ScDialog`（`v-model:open` 或 `:open + @close`，按钮放 `#actions` 槽，返回键由组件内 `useBackHandler` 接管）。`DialogShell.vue` 已删除；`main.css` 的 `.dialog-mask / .dialog / .dialog-title / .dialog-actions` 只服务于尚未收敛的手写弹层，新增弹层不要再手写这套结构。
 - 轻提示统一走 `composables/useToast`（`showToast` / `toastSuccess` / `toastError` / `usePageToast`），宿主为 `ScToast`（原 `ToastHost.vue`，已更名并 sc 化），由 `App.vue` 绑定页与 `DesktopLayout` / `MobileLayout` 各挂载一次；页面不要重复挂载，类名一律 `sc-toast__*`，配色用 `--sc-error/-success/-warning-*`。
 

@@ -9,7 +9,7 @@ import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import { closeOpenSwipe } from "@/components/swipeState";
+import { closeOpenSwipe } from "@/composables/useSwipe";
 import { syncCommonFolderCandidates } from "@/api";
 import { t } from "@/i18n";
 import { ensureStoragePermission } from "@/composables/useStoragePermission";
