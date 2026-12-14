@@ -13,7 +13,7 @@ import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import {
   syncFolderList,
   syncLogClear,
@@ -54,7 +54,7 @@ const advancedOpen = ref(false);
 const active = ref(false);
 const selectMode = ref(false);
 
-// 系统返回键：筛选抽屉与多选模式（确认框 / 详情弹层由 DialogShell 接管）
+// 系统返回键：筛选抽屉与多选模式（确认框 / 详情弹层由 ScDialog 接管）
 useBackHandler(advancedOpen, () => { advancedOpen.value = false; });
 useBackHandler(selectMode, toggleSelectMode);
 
@@ -513,7 +513,7 @@ onBeforeUnmount(() => {
       </template>
     </ScPanel>
 
-    <DialogShell :open="!!dialog" :title="dialog ? $t(dialog.titleKey) : ''" @close="closeDialog">
+    <ScDialog :open="!!dialog" :title="dialog ? $t(dialog.titleKey) : ''" @close="closeDialog">
       <p v-if="dialog.mode === 'delete'" class="dialog-text">
         {{ $t("sync.logs.deleteConfirm", { count: selectedIds.length }) }}
       </p>
@@ -534,9 +534,9 @@ onBeforeUnmount(() => {
           {{ $t(dialog.confirmKey) }}
         </ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
 
-    <DialogShell :open="!!detail" :title="detail?.name ?? ''" @close="detail = null">
+    <ScDialog :open="!!detail" :title="detail?.name ?? ''" @close="detail = null">
       <dl class="detail-list">
         <dt>{{ $t("sync.logs.detail.folder") }}</dt>
         <dd>{{ detail.folderName || detail.folderId || "—" }}</dd>
@@ -568,7 +568,7 @@ onBeforeUnmount(() => {
           {{ $t("common.close") }}
         </ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
 
     <div v-if="advancedOpen" class="drawer-mask" @click.self="advancedOpen = false">
       <aside class="drawer">

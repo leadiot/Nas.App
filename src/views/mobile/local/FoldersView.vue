@@ -6,7 +6,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import FoldersList from "@/views/mobile/local/FoldersList.vue";
 import SyncFolderEditor from "@/views/common/SyncFolderEditor.vue";
 import {
@@ -274,7 +274,7 @@ onDeactivated(() => {
     @deleted="onEditorDeleted"
   />
 
-  <DialogShell :open="!!deleting" :title="$t('sync.folders.deleteTitle')" @close="deleting = null">
+  <ScDialog :open="!!deleting" :title="$t('sync.folders.deleteTitle')" @close="deleting = null">
     <p class="dialog-text">
       {{ $t("sync.folders.deleteConfirm", { name: deleting.name }) }}
     </p>
@@ -286,5 +286,5 @@ onDeactivated(() => {
         {{ $t("common.delete") }}
       </ScButton>
     </template>
-  </DialogShell>
+  </ScDialog>
 </template>

@@ -13,7 +13,7 @@ import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
 import { syncFileList } from "@/api";
@@ -46,7 +46,7 @@ usePageToast({ error });
 const active = ref(false); // 控制顶栏 Teleport 的刷新按钮
 const detail = ref(null); // 左滑「详情」弹窗的条目
 
-// 系统返回键：目录下钻时回上一级，根目录交由布局退页面（详情弹层由 DialogShell 接管）
+// 系统返回键：目录下钻时回上一级，根目录交由布局退页面（详情弹层由 ScDialog 接管）
 useBackHandler(() => stack.value.length > 1, () => goToCrumb(stack.value.length - 2));
 
 const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
@@ -297,7 +297,7 @@ onBeforeUnmount(() => {
     </ScPanel>
 
     <!-- 左滑「详情」：只读展示文件属性（原生另一项「删除」涉及物理删除，本工程暂不提供） -->
-    <DialogShell :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
+    <ScDialog :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
       <dl class="ms-detail">
         <dt>{{ $t("common.name") }}</dt>
         <dd>{{ detail.name }}</dd>
@@ -317,7 +317,7 @@ onBeforeUnmount(() => {
           {{ $t("common.close") }}
         </ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
   </ScPage>
 </template>
 

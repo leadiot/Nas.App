@@ -8,7 +8,7 @@ import { computed, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
 import { syncCommonFolderCandidates } from "@/api";
 import { t } from "@/i18n";
@@ -140,7 +140,7 @@ const candidates = ref([]);
 const selected = ref({});
 
 useBackHandler(menuOpen, () => { menuOpen.value = false; });
-// 「常用目录」对话框由 DialogShell 内部接管返回键关闭
+// 「常用目录」对话框由 ScDialog 内部接管返回键关闭
 
 const selectedItems = computed(() =>
   candidates.value.filter((item) => selected.value[item.path]),
@@ -290,7 +290,7 @@ function onRowKeydown(event, row) {
       </button>
     </div>
 
-    <DialogShell v-model:open="commonOpen" :title="$t('sync.folders.commonDialogTitle')">
+    <ScDialog v-model:open="commonOpen" :title="$t('sync.folders.commonDialogTitle')">
       <p v-if="commonLoading" class="mf-dialog-tip">{{ $t("common.loading") }}</p>
       <p v-else-if="commonError" class="mf-dialog-tip danger">{{ commonError }}</p>
       <p v-else-if="candidates.length === 0" class="mf-dialog-tip">
@@ -322,7 +322,7 @@ function onRowKeydown(event, row) {
           {{ $t("common.confirm") }}
         </ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
 
     <p v-if="gateBanner" class="notice sync-gate-banner">
       {{ gateBanner }}
@@ -554,7 +554,7 @@ function onRowKeydown(event, row) {
   opacity: 0.5;
 }
 
-/* 常用目录弹窗的纵向布局与高度由 DialogShell 提供，本块只补列表与文本样式 */
+/* 常用目录弹窗的纵向布局与高度由 ScDialog 提供，本块只补列表与文本样式 */
 .mf-dialog-tip {
   margin: 0;
   color: var(--muted);

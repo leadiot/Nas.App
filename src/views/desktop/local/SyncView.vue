@@ -4,7 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScTable from "@/components/ScTable.vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScPage from "@/components/ScPage.vue";
 import { syncFileList } from "@/api";
@@ -217,7 +217,7 @@ onActivated(() => {
       </div>
     </div>
 
-    <DialogShell :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
+    <ScDialog :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
       <dl class="detail-list">
         <dt>{{ $t("common.name") }}</dt><dd>{{ detail.name }}</dd>
         <dt>{{ $t("common.type") }}</dt><dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
@@ -229,7 +229,7 @@ onActivated(() => {
       <template #actions>
         <ScButton @click="detail = null">{{ $t("common.close") }}</ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
 
     <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios"
       :viewer-src="viewerSrc" :text-content="textContent" :text-name="textName" :text-loading="textLoading"

@@ -6,7 +6,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScTable from "@/components/ScTable.vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import ScPage from "@/components/ScPage.vue";
 import { t } from "@/i18n";
 import {
@@ -243,13 +243,13 @@ function chooseFile(event) {
       </form>
     </div>
 
-    <DialogShell v-model:open="deleteOpen" :title="$t('common.delete')">
+    <ScDialog v-model:open="deleteOpen" :title="$t('common.delete')">
       <p class="dialog-text">{{ $t("app.contacts.deleteConfirm") }}</p>
       <template #actions>
         <ScButton @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
         <ScButton type="danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
   </ScPage>
 </template>
 

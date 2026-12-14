@@ -6,7 +6,7 @@ import ScButton from "@/components/ScButton.vue";
 import { onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { remoteList, trashClear, trashRestore } from "@/api";
 import { useLoadMore } from "@/composables/useLoadMore";
 import { useTable } from "@/composables/useTable";
@@ -45,7 +45,7 @@ const active = ref(false);
 const root = ref(null);
 const sentinel = useLoadMore(loadMore, () => !loading.value && canLoadMore.value);
 
-// 系统返回键：有选中先清空选中（清空确认框由 DialogShell 接管）
+// 系统返回键：有选中先清空选中（清空确认框由 ScDialog 接管）
 useBackHandler(() => selectedIds.value.length > 0, clearSelection);
 
 function scrollToTop() {
@@ -212,7 +212,7 @@ async function confirmClear() {
       </ScButton>
     </div>
 
-    <DialogShell v-model:open="confirmOpen" :title="$t('files.trash.clear')">
+    <ScDialog v-model:open="confirmOpen" :title="$t('files.trash.clear')">
       <p class="dialog-text">
         {{
           selectedIds.length === 0
@@ -229,7 +229,7 @@ async function confirmClear() {
           {{ $t("files.trash.clear") }}
         </ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
   </ScPage>
 </template>
 

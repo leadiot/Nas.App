@@ -5,7 +5,7 @@ import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
 import ScTable from "@/components/ScTable.vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import ScPage from "@/components/ScPage.vue";
 import { formatShortTime } from "@/utils/format";
 import { SMS_TYPES, smsPayload, smsTypeLabel, useSms } from "@/composables/useSms";
@@ -106,13 +106,13 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
         <div class="dialog-actions"><ScButton @click="editorOpen = false">{{ $t("common.cancel") }}</ScButton><ScButton type="primary" native-type="submit">{{ $t("common.save") }}</ScButton></div>
       </form>
     </div>
-    <DialogShell v-model:open="deleteOpen" :title="$t('common.delete')">
+    <ScDialog v-model:open="deleteOpen" :title="$t('common.delete')">
       <p class="dialog-text">{{ $t("app.sms.deleteConfirm") }}</p>
       <template #actions>
         <ScButton @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
         <ScButton type="danger" @click="remove(selected); deleteOpen = false">{{ $t("common.delete") }}</ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
   </ScPage>
 </template>
 

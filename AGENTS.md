@@ -86,6 +86,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 - 后端返回结构为 camelCase（Rust 侧 `serde(rename_all = "camelCase")`），前端按 camelCase 使用。
 - `src/api/index.js` 在非 Tauri 环境会直接 reject（`api.previewOnly`），不要在视图里绕过它直接 `invoke`。
 - 全局搜索入口：`views/common/docSearch.js` 是跨页面请求的唯一通道，`openSearch(keyword)`（顶栏）写入关键词、`openDocSearch(kind)`（首页搜索栏 / 文档库）指定分类，两者都递增 `docSearch.requestId` 后由 `openSearch` 自身或调用方 `goTo(search)`；桌面 / 移动 `SearchView` 一律 `watch(() => docSearch.requestId)` 消费请求，`onMounted` / `onActivated` 按 `handledRequestId` 补消费一次（覆盖「页签尚未挂载」）。不要退回「写 keyword + 激活时消费」的一次性信号——KeepAlive 下搜索页签已激活时 `onActivated` 不会触发。`performSearch` 用 `searchSeq` 丢弃过期响应；`loadFolderMap` 走 `ensureFolders()` 缓存 promise，不得在激活钩子里 `await` 阻塞搜索。
+- 弹层统一用 `ScDialog`（`v-model:open` 或 `:open + @close`，按钮放 `#actions` 槽，返回键由组件内 `useBackHandler` 接管）。`DialogShell.vue` 已删除；`main.css` 的 `.dialog-mask / .dialog / .dialog-title / .dialog-actions` 只服务于尚未收敛的手写弹层，新增弹层不要再手写这套结构。
 
 ## 后端约定
 

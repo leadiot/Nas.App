@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import ScTable from "@/components/ScTable.vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScPage from "@/components/ScPage.vue";
 import { remoteList, remoteMediaUrl, remoteOpen, remoteText, trashClear, trashRestore } from "@/api";
@@ -391,7 +391,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <DialogShell :open="clearOpen" :title="$t('files.trash.clear')" @close="clearOpen = false">
+    <ScDialog :open="clearOpen" :title="$t('files.trash.clear')" @close="clearOpen = false">
       <p class="dialog-text">{{ clearTip }}</p>
       <template #actions>
         <ScButton :disabled="clearing" @click="clearOpen = false">
@@ -401,9 +401,9 @@ onBeforeUnmount(() => {
           {{ $t("files.trash.clear") }}
         </ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
 
-    <DialogShell :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
+    <ScDialog :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
       <dl class="detail-list">
         <dt>{{ $t("common.name") }}</dt>
         <dd>{{ detail?.name || "—" }}</dd>
@@ -421,7 +421,7 @@ onBeforeUnmount(() => {
           {{ $t("common.close") }}
         </ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
 
     <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
       :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" />

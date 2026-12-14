@@ -9,7 +9,7 @@ import { onActivated, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import ScTable from "@/components/ScTable.vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import ScPage from "@/components/ScPage.vue";
 import {
   syncFolderList,
@@ -543,7 +543,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <DialogShell :open="!!dialog" :title="dialog ? $t(dialog.titleKey) : ''" @close="closeDialog">
+    <ScDialog :open="!!dialog" :title="dialog ? $t(dialog.titleKey) : ''" @close="closeDialog">
       <p v-if="dialog.mode === 'delete'" class="dialog-text">
         {{ $t("sync.logs.deleteConfirm", { count: selectedIds.length }) }}
       </p>
@@ -563,9 +563,9 @@ onBeforeUnmount(() => {
           {{ $t(dialog.confirmKey) }}
         </ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
 
-    <DialogShell :open="!!detail" :title="detail?.name ?? ''" @close="detail = null">
+    <ScDialog :open="!!detail" :title="detail?.name ?? ''" @close="detail = null">
       <dl class="detail-list">
         <dt>{{ $t("sync.logs.detail.folder") }}</dt>
         <dd>{{ detail.folderName || detail.folderId || "—" }}</dd>
@@ -597,7 +597,7 @@ onBeforeUnmount(() => {
           {{ $t("common.close") }}
         </ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
     <div v-if="advancedOpen" class="drawer-mask" @click.self="advancedOpen = false">
       <aside class="drawer">
         <header class="drawer-head">

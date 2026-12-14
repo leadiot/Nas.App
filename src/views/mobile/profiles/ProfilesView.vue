@@ -8,7 +8,7 @@ import ScButton from "@/components/ScButton.vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScSwitch from "@/components/ScSwitch.vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import ChoiceDialog from "@/views/mobile/profiles/ChoiceDialog.vue";
 import { getAppInfo, getConfig } from "@/api";
@@ -359,7 +359,7 @@ async function handleLogout() {
     <ChoiceDialog v-if="languageOpen" :title="$t('settings.language')" :options="languageChoices"
       :value="localePreference" @close="languageOpen = false" @select="chooseLanguage" />
 
-    <DialogShell v-model:open="updateOpen" :title="$t('mine.checkUpdate')">
+    <ScDialog v-model:open="updateOpen" :title="$t('mine.checkUpdate')">
       <p class="dialog-text">
         {{ $t("mine.updateHint", { version: version || "—" }) }}
       </p>
@@ -371,7 +371,7 @@ async function handleLogout() {
           {{ $t("mine.openSite") }}
         </ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
 
     <div v-if="syncOpen" class="dialog-mask" @click.self="syncOpen = false">
       <div class="dialog sync-dialog">

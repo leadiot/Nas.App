@@ -4,7 +4,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import DialogShell from "@/components/DialogShell.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import ScPage from "@/components/ScPage.vue";
 import { noteDelete, noteGet, noteList, noteSave, noteSync } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -431,13 +431,13 @@ onBeforeUnmount(() => {
       </section>
     </div>
 
-    <DialogShell :open="!!pendingDelete" :title="$t('app.notes.deleteTitle')" @close="pendingDelete = null">
+    <ScDialog :open="!!pendingDelete" :title="$t('app.notes.deleteTitle')" @close="pendingDelete = null">
       <p class="dialog-text">{{ $t("app.notes.deleteConfirm", { name: displayTitle(pendingDelete) }) }}</p>
       <template #actions>
         <ScButton @click="pendingDelete = null">{{ $t("common.cancel") }}</ScButton>
         <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
       </template>
-    </DialogShell>
+    </ScDialog>
   </ScPage>
 </template>
 

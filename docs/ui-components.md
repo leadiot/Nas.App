@@ -149,6 +149,15 @@ props：
   `mobile.css` 的 `.mobile .data-table th/td` 死规则清除。`.cell-name` / `.file-name` /
   `.file-mark*` / `.col-type` / `.col-size` / `.col-time` 仍由列配置与单元格插槽使用，保留。
   `rowClass` 返回的行状态类改用 `is-clickable`；需要穿透覆盖选择列时用 `:deep(.sc-table__check)`。
+- **弹层全量迁移**：`DialogShell.vue` 已删除，12 个视图共 15 处弹层统一用 `ScDialog`，
+  `v-model:open` / `:open + @close`、`title`、`#actions` 槽与 `useBackHandler` 返回键语义不变。
+  差异：默认槽包进 `.sc-dialog__content`（`flex:1` + `overflow-y:auto`），`header` / `footer`
+  条件渲染；间距由叠加的 24/28px 收紧为 12/16px，圆角 10px→12px，内容色继承改为
+  `--sc-on-surface-variant`。`.detail-list` / `.mf-dialog-list` 自带的 `overflow-y:auto`
+  变为冗余但无害。`main.css` 的 `.dialog-mask / .dialog / .dialog-title / .dialog-text /
+  .dialog-input / .dialog-actions` 仍被 `SyncFolderEditor`、移动端 app 各页、`BindView`
+  等几十处手写弹层使用，本次保留；`mobile.css` 的 `.mobile .dialog-actions .btn`
+  为 `ScButton` 迁移遗留的死规则，未改动（恢复它会改变现有移动端外观，另行决定）。
 - **旧组件保留**：`AppIcon.vue`（转发到 ScIcon）作为兜底；`PageShell` / `SwipeRow`
   的样式仍在 `main.css`，未迁移页可继续引用，逐步收敛。
 

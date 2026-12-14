@@ -86,7 +86,7 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
             :disabled="index === 0"
             @click="$emit('move', index, -1)"
           >
-            ↑
+            <ScIcon name="arrow-up" />
           </button>
           <button
             type="button"
@@ -94,7 +94,7 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
             :disabled="index === columns.length - 1"
             @click="$emit('move', index, 1)"
           >
-            ↓
+            <ScIcon name="arrow-down" />
           </button>
           <input
             class="input width-input"
