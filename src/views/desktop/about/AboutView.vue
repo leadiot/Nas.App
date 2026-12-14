@@ -15,8 +15,8 @@ import { usePageToast, toastError } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 
 const SITE_URL = "http://www.c-nas.net";
-const REPO_URL = "https://gitee.com/leadiot/nas.net";
-const GITHUB_URL = "https://github.com/leadiot/nas.net";
+const REPO_URL = "https://gitee.com/leadiot/nas.app";
+const GITHUB_URL = "https://github.com/leadiot/nas.app";
 
 // 相关链接：图标方块 + 标题 + 副标题 + 外链箭头的卡片网格
 const linkItems = computed(() => [
