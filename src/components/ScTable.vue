@@ -134,12 +134,13 @@ function cellClass(column, row) {
   overflow: auto;
   border: 1px solid var(--sc-outline);
   border-radius: var(--sc-radius-md);
-  background: var(--sc-surface);
+  background: var(--bg);
 }
 .sc-table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--sc-font-sm);
+  background: var(--sc-surface);
 }
 .sc-table th {
   position: sticky;
@@ -159,9 +160,6 @@ function cellClass(column, row) {
   border-bottom: 1px solid var(--sc-outline);
   color: var(--sc-on-surface-variant);
   white-space: nowrap;
-}
-.sc-table tbody tr:last-child td {
-  border-bottom: none;
 }
 .sc-table tbody tr:hover {
   background: var(--sc-hover);
