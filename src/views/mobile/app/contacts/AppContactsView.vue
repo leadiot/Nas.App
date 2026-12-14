@@ -2,7 +2,10 @@
 <script setup>
 import { computed, onDeactivated, onMounted, onActivated, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPanel from "@/components/ScPanel.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { browserOpen } from "@/api";
 import {
@@ -252,27 +255,26 @@ onDeactivated(() => {
     </template>
 
     <template v-if="!editor && !detail">
-      <div class="ap-list">
-        <div v-for="row in rows" :key="row.id" class="ap-row contacts-row">
-          <div class="ap-row-btn" @click="selectMode ? toggleSelect(row) : detail = row">
-            <input v-if="selectMode" type="checkbox" class="ap-check contacts-check"
-              :checked="selected.includes(row.id)" @click.stop="toggleSelect(row)" />
-            <span class="cell-icon">
-              <ScIcon name="app-contacts" />
+      <ScPanel surface>
+        <ScList class="ap-list">
+          <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
+            @click="selectMode ? toggleSelect(row) : (detail = row)">
+            <template #leading>
+              <input v-if="selectMode" type="checkbox" class="ap-check contacts-check"
+                :checked="selected.includes(row.id)" @click.stop="toggleSelect(row)" />
+            </template>
+            <template #icon><ScIcon name="app-contacts" /></template>
+            <span class="cell-title">{{ row.name }}</span>
+            <span class="cell-meta">
+              <span>{{ primaryPhone(row) }}</span>
+              <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
             </span>
-            <span class="cell-body">
-              <span class="cell-title">{{ row.name }}</span>
-              <span class="cell-meta">
-                <span>{{ primaryPhone(row) }}</span>
-                <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
-              </span>
-            </span>
-          </div>
-        </div>
-      </div>
-      <p v-if="!rows.length" class="ap-empty contacts-empty" @click="requestSystemImport">
-        {{ $t("app.contacts.empty") }}
-      </p>
+          </ScListItem>
+        </ScList>
+        <p v-if="!rows.length" class="ap-empty contacts-empty" @click="requestSystemImport">
+          {{ $t("app.contacts.empty") }}
+        </p>
+      </ScPanel>
       <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.contacts.add')" @click="openCreate">
         <ScIcon name="plus" />
       </button>
@@ -489,32 +491,8 @@ onDeactivated(() => {
   padding-bottom: 0;
 }
 
-.contacts-row {
-  padding-top: 12px;
-  border: 0;
-  background: var(--row-bg);
-}
-
-.contacts-row::after {
-  content: "";
-  display: block;
-  height: 1px;
-  margin-top: 12px;
-  background: var(--border);
-}
-
-.contacts-row .ap-row-btn {
-  min-height: 40px;
-  padding: 0 12px;
-  gap: 0;
-}
-
 .contacts-check {
   margin-right: 8px;
-}
-
-.contacts-row .cell-body {
-  margin: 0 12px;
 }
 
 .contacts-empty {

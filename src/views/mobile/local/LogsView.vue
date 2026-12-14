@@ -8,7 +8,10 @@
 <script setup>
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPanel from "@/components/ScPanel.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import {
   syncFolderList,
@@ -233,15 +236,6 @@ function onRowClick(row) {
   openDetail(row);
 }
 
-function onRowKeydown(event, row) {
-  if (event.target !== event.currentTarget) {
-    return;
-  }
-  if (event.key === "Enter" || event.key === " ") {
-    event.preventDefault();
-    onRowClick(row);
-  }
-}
 
 // ===== 下拉刷新（对齐原生 SafeSwipeRefreshLayout）=====
 const root = ref(null);
@@ -250,8 +244,13 @@ const releaseReady = ref(false);
 let pullStartY = 0;
 let pullActive = false;
 
+// 列表滚动已移入 ScPanel 内部（.sc-panel__body），下拉刷新需读它的 scrollTop
+function panelScrollEl() {
+  return root.value?.$el?.querySelector(".sc-panel__body") || root.value?.$el?.closest(".view");
+}
+
 function onPullStart(event) {
-  const view = root.value?.$el?.closest(".view");
+  const view = panelScrollEl();
   const touch = event.touches[0];
   // 弹窗 / 抽屉打开时不要响应下拉，避免遮罩上的手势误触发刷新
   if (
@@ -275,7 +274,7 @@ function onPullMove(event) {
   }
 
   const touch = event.touches[0];
-  const view = root.value?.$el?.closest(".view");
+  const view = panelScrollEl();
   if (!touch) {
     return;
   }
@@ -419,7 +418,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ScPage ref="root" layout="flush" @touchstart.passive="onPullStart" @touchmove="onPullMove" @touchend="onPullEnd"
+  <ScPage ref="root" layout="flush" fill @touchstart.passive="onPullStart" @touchmove="onPullMove" @touchend="onPullEnd"
     @touchcancel="onPullEnd">
     <template #actions>
       <template v-if="active">
@@ -430,92 +429,88 @@ onBeforeUnmount(() => {
       </template>
     </template>
 
-    <div class="ml-pull" :style="{ height: `${pullDistance}px` }">
-      <span v-if="pullDistance > 0">
-        {{ releaseReady ? $t("sync.logs.releaseHint") : $t("sync.logs.pullHint") }}
-      </span>
-    </div>
+    <ScPanel surface>
+      <template #header>
+        <div class="ml-pull" :style="{ height: `${pullDistance}px` }">
+          <span v-if="pullDistance > 0">
+            {{ releaseReady ? $t("sync.logs.releaseHint") : $t("sync.logs.pullHint") }}
+          </span>
+        </div>
 
-    <div class="ml-tools">
-      <div class="ml-search">
-        <input v-model="filters.keyword" class="input" type="search" :placeholder="$t('sync.logs.keywordPlaceholder')"
-          @keyup.enter="search" />
-        <button type="button" class="btn" :disabled="loading" @click="search">
-          {{ $t("common.search") }}
-        </button>
-      </div>
-      <button type="button" class="btn ml-advanced" @click="advancedOpen = true">
-        {{ $t("sync.logs.advanced") }}
-      </button>
-    </div>
+        <div class="ml-tools">
+          <div class="ml-search">
+            <input v-model="filters.keyword" class="input" type="search" :placeholder="$t('sync.logs.keywordPlaceholder')"
+              @keyup.enter="search" />
+            <button type="button" class="btn" :disabled="loading" @click="search">
+              {{ $t("common.search") }}
+            </button>
+          </div>
+          <button type="button" class="btn ml-advanced" @click="advancedOpen = true">
+            {{ $t("sync.logs.advanced") }}
+          </button>
+        </div>
 
-    <div v-if="filters.folderId" class="ml-folder-filter">
-      <span>{{ $t("sync.logs.folderFilter", { name: folderName(filters.folderId) }) }}</span>
-      <button type="button" class="link-btn" @click="clearFolderFilter">
-        {{ $t("common.all") }}
-      </button>
-    </div>
+        <div v-if="filters.folderId" class="ml-folder-filter">
+          <span>{{ $t("sync.logs.folderFilter", { name: folderName(filters.folderId) }) }}</span>
+          <button type="button" class="link-btn" @click="clearFolderFilter">
+            {{ $t("common.all") }}
+          </button>
+        </div>
 
-    <div v-if="selectMode" class="ml-select-hint">{{ $t("sync.logs.selectHint") }}</div>
+        <div v-if="selectMode" class="ml-select-hint">{{ $t("sync.logs.selectHint") }}</div>
+      </template>
 
-    <p v-if="loading && items.length === 0" class="mobile-empty">
-      {{ $t("common.loading") }}
-    </p>
-    <p v-else-if="items.length === 0" class="mobile-empty">{{ $t("sync.logs.empty") }}</p>
-    <ul v-else class="mobile-list">
-      <li v-for="row in items" :key="row.id" class="ml-row" :class="{ selected: selectMode && isSelected(row) }"
-        role="button" tabindex="0" :aria-label="row.name" @click="onRowClick(row)" @keydown="onRowKeydown($event, row)">
-        <span v-if="selectMode" class="ml-check" :class="{ on: isSelected(row) }" aria-hidden="true">
-          <ScIcon :name="isSelected(row) ? 'check' : 'circle'" />
-        </span>
-
-        <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }" aria-hidden="true">
-          <ScIcon :name="rowIconName(row)" />
-        </span>
-
-        <div class="cell-body">
+      <p v-if="loading && items.length === 0" class="mobile-empty">
+        {{ $t("common.loading") }}
+      </p>
+      <p v-else-if="items.length === 0" class="mobile-empty">{{ $t("sync.logs.empty") }}</p>
+      <ScList v-else>
+        <ScListItem v-for="row in items" :key="row.id"
+          class="ml-row" :class="{ selected: selectMode && isSelected(row) }"
+          :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" :aria-label="row.name"
+          @click="onRowClick(row)">
+          <template #leading>
+            <span v-if="selectMode" class="ml-check" :class="{ on: isSelected(row) }" aria-hidden="true">
+              <ScIcon :name="isSelected(row) ? 'check' : 'circle'" />
+            </span>
+          </template>
+          <template #icon><ScIcon :name="rowIconName(row)" /></template>
           <span class="cell-title" :title="row.name">{{ row.name }}</span>
           <span class="cell-meta">
             <span class="ml-dir" :style="{ color: dirColor(row) }">
               <ScIcon :name="dirIconName(row)" />
             </span>
             <span>{{ formatShortTime(row.updateTime) }}</span>
-            <span v-if="isFailed(row)" class="ml-result failed">
-              {{ resultText(row.result) }}
-            </span>
-            <span v-else-if="row.result === RESULT.SUCCESS" class="ml-result success">
-              {{ resultText(row.result) }}
-            </span>
+            <span v-if="isFailed(row)" class="ml-result failed">{{ resultText(row.result) }}</span>
+            <span v-else-if="row.result === RESULT.SUCCESS" class="ml-result success">{{ resultText(row.result) }}</span>
           </span>
-          <span class="ml-desc" :class="{ failed: isFailed(row) }" :title="rowDesc(row)">
-            {{ rowDesc(row) }}
-          </span>
-        </div>
+          <span class="ml-desc" :class="{ failed: isFailed(row) }" :title="rowDesc(row)">{{ rowDesc(row) }}</span>
+        </ScListItem>
+      </ScList>
 
-        <ScIcon class="ml-chevron" name="chevron-right" />
-      </li>
-    </ul>
-
-    <!-- 对齐原生 foot_item_res_file：加载中 / 没有更多数据了 -->
-    <div ref="sentinel" class="mobile-more">
-      <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
-      <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
-    </div>
-
-    <div v-if="selectMode" class="ml-footer">
-      <span class="ml-selected">{{ $t("common.selected", { count: selectedIds.length }) }}</span>
-      <div class="ml-footer-actions">
-        <button type="button" class="btn" :disabled="busy || selectedIds.length === 0" @click="retrySelected">
-          {{ $t("common.retry") }}
-        </button>
-        <button type="button" class="btn btn-danger" :disabled="busy || selectedIds.length === 0" @click="openDelete">
-          {{ $t("common.delete") }}
-        </button>
-        <button type="button" class="btn" :disabled="busy" @click="openClear">
-          {{ $t("sync.logs.clear") }}
-        </button>
+      <!-- 对齐原生 foot_item_res_file：加载中 / 没有更多数据了 -->
+      <div ref="sentinel" class="mobile-more">
+        <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
+        <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
       </div>
-    </div>
+
+      <template #footer>
+        <div v-if="selectMode" class="ml-footer">
+          <span class="ml-selected">{{ $t("common.selected", { count: selectedIds.length }) }}</span>
+          <div class="ml-footer-actions">
+            <button type="button" class="btn" :disabled="busy || selectedIds.length === 0" @click="retrySelected">
+              {{ $t("common.retry") }}
+            </button>
+            <button type="button" class="btn btn-danger" :disabled="busy || selectedIds.length === 0" @click="openDelete">
+              {{ $t("common.delete") }}
+            </button>
+            <button type="button" class="btn" :disabled="busy" @click="openClear">
+              {{ $t("sync.logs.clear") }}
+            </button>
+          </div>
+        </div>
+      </template>
+    </ScPanel>
 
     <DialogShell :open="!!dialog" :title="dialog ? $t(dialog.titleKey) : ''" @close="closeDialog">
       <p v-if="dialog.mode === 'delete'" class="dialog-text">
@@ -713,32 +708,17 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
-.ml-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
-  touch-action: pan-y;
-  /* 长列表由浏览器跳过屏幕外行的布局与绘制，配合 useTable 的页数上限使用 */
+/* 长列表由浏览器跳过屏幕外行的布局与绘制，配合 useTable 的页数上限使用 */
+:deep(.ml-row) {
   content-visibility: auto;
   contain-intrinsic-size: auto 64px;
 }
 
-.ml-row:last-child {
-  border-bottom: 0;
-}
-
-.ml-row:active {
-  background: var(--panel-alt);
-}
-
-.ml-row.selected {
+:deep(.ml-row.selected) {
   background: var(--brand-soft);
 }
 
-.ml-row:focus-visible {
+:deep(.ml-row:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -805,14 +785,6 @@ onBeforeUnmount(() => {
 .ml-desc.failed {
   color: var(--danger);
 }
-
-.ml-chevron {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--muted);
-}
-
 
 .ml-footer {
   position: sticky;

@@ -2,7 +2,10 @@
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPanel from "@/components/ScPanel.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { browserOpen } from "@/api";
 import { SMS_TYPES as TYPES, smsPayload as payload, smsTypeLabel as typeLabel, useSms } from "@/composables/useSms";
@@ -203,28 +206,27 @@ onDeactivated(() => {
     </template>
 
     <template v-if="!editor && !detail">
-      <div class="ap-list">
-        <div v-for="row in rows" :key="row.id" class="ap-row sms-row">
-          <div class="ap-row-btn" @click="selectMode ? toggleSelect(row) : detail = row">
-            <input v-if="selectMode" type="checkbox" class="ap-check sms-check" :checked="selected.includes(row.id)"
-              @click.stop="toggleSelect(row)" />
-            <span class="cell-icon">
-              <ScIcon name="chat" />
+      <ScPanel surface>
+        <ScList class="ap-list">
+          <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
+            @click="selectMode ? toggleSelect(row) : (detail = row)">
+            <template #leading>
+              <input v-if="selectMode" type="checkbox" class="ap-check sms-check" :checked="selected.includes(row.id)"
+                @click.stop="toggleSelect(row)" />
+            </template>
+            <template #icon><ScIcon name="chat" /></template>
+            <span class="cell-title">{{ row.address || "—" }}</span>
+            <span class="cell-sub">{{ row.body || "—" }}</span>
+            <span class="cell-meta">
+              <span>{{ formatShortTime(row.date) }}</span>
+              <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
             </span>
-            <span class="cell-body">
-              <span class="cell-title">{{ row.address || "—" }}</span>
-              <span class="cell-sub">{{ row.body || "—" }}</span>
-              <span class="cell-meta">
-                <span>{{ formatShortTime(row.date) }}</span>
-                <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
-              </span>
-            </span>
-          </div>
-        </div>
-      </div>
-      <p v-if="!rows.length" class="ap-empty sms-empty" @click="requestSystemImport">
-        {{ $t("app.sms.empty") }}
-      </p>
+          </ScListItem>
+        </ScList>
+        <p v-if="!rows.length" class="ap-empty sms-empty" @click="requestSystemImport">
+          {{ $t("app.sms.empty") }}
+        </p>
+      </ScPanel>
       <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.sms.add')" @click="openCreate">
         <ScIcon name="plus" />
       </button>
@@ -381,32 +383,8 @@ onDeactivated(() => {
   padding-bottom: 0;
 }
 
-.sms-row {
-  padding-top: 12px;
-  border: 0;
-  background: var(--row-bg);
-}
-
-.sms-row::after {
-  content: "";
-  display: block;
-  height: 1px;
-  margin-top: 12px;
-  background: var(--border);
-}
-
-.sms-row .ap-row-btn {
-  min-height: 40px;
-  padding: 0 12px;
-  gap: 0;
-}
-
 .sms-check {
   margin-right: 12px;
-}
-
-.sms-row .cell-body {
-  margin: 0 12px;
 }
 
 .sms-empty {

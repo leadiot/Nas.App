@@ -1,6 +1,7 @@
 <!--
- * ScListItem —— sc 体系列表行。骨架为「图标 + 文案 + 尾部 + 箭头」，
- * 图标 / 尾部走 #icon / #trailing 槽，文案主体走默认槽（也可用 title / subtitle prop 快速渲染两行）。
+ * ScListItem —— sc 体系列表行。骨架为「前置 + 图标 + 文案 + 尾部 + 箭头」，
+ * 前置 / 图标 / 尾部分别走 #leading / #icon / #trailing 槽，文案主体走默认槽
+ * （也可用 title / subtitle prop 快速渲染两行）。#leading 无默认样式，用于勾选框、序号等。
  * 仅负责展示与点击态，图标名、打开逻辑、文案内容由页面自定。
  -->
 <script setup>
@@ -15,6 +16,8 @@ defineProps({
   active: { type: Boolean, default: false },
   /** 是否显示右侧箭头 */
   arrow: { type: Boolean, default: true },
+  /** 图标色调：default 用主色，folder 用目录金色（--sc-folder），底色不变 */
+  iconTone: { type: String, default: "default" },
 });
 </script>
 
@@ -25,7 +28,12 @@ defineProps({
     :class="{ 'sc-list-item--active': active }"
     v-bind="$attrs"
   >
-    <span v-if="$slots.icon" class="sc-list-item__icon"><slot name="icon" /></span>
+    <span v-if="$slots.leading" class="sc-list-item__leading"><slot name="leading" /></span>
+    <span
+      v-if="$slots.icon"
+      class="sc-list-item__icon"
+      :class="{ 'sc-list-item__icon--folder': iconTone === 'folder' }"
+    ><slot name="icon" /></span>
     <span class="sc-list-item__copy">
       <slot>
         <span v-if="title" class="sc-list-item__title">{{ title }}</span>
@@ -54,6 +62,7 @@ defineProps({
 }
 
 .sc-list-item:hover,
+.sc-list-item:active,
 .sc-list-item--active {
   background: var(--sc-hover);
 }
@@ -73,6 +82,16 @@ defineProps({
 .sc-list-item__icon :deep(svg) {
   width: 20px;
   height: 20px;
+}
+
+.sc-list-item__icon--folder {
+  color: var(--sc-folder);
+}
+
+.sc-list-item__leading {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
 }
 
 .sc-list-item__copy {

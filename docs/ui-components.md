@@ -62,6 +62,17 @@ props：
 职责边界：**ScPage 负责"页面像 Activity"**——标题栏、返回、分段、整体布局；
 不接管 touch 手势（左滑交给 `ScSwipeRow`），不渲染弹层（交给 `ScDialog`）。
 
+### 内容容器：`ScPanel`
+建立从外到内的高度链路，实现「头部固定 / 数据区铺满并内部滚动 / 底部固定」的列表页骨架。
+需放在 `ScPage` 的 body 内，且 body 有确定高度（`layout="fill"`，或 `layout="flush"` + `fill`）。
+
+- `surface`：开启白色表面（`--sc-surface`），全宽列表页白底贴边用；透明时作纯布局容器。
+- 槽：`#header`（固定头部，面包屑 / 工具栏 / 筛选）、默认槽（数据主体，
+  `flex:1 + min-height:0 + overflow-y:auto`，**唯一滚动承载层**）、`#footer`（固定底部，批量操作 / 返回上层）。
+
+职责边界：**背景与边框归 ScPanel 不归 ScList**——ScList 保持透明，只渲染行与分隔；
+高度与滚动只在 ScPanel 的 body 上发生，避免页面与列表双层滚动。
+
 ### 基础控件
 - `ScButton`：`type`（default/primary/success/warning/danger/info）、
   `variant`（solid/plain/text）、`size`、`round/circle/dashed/block/loading/disabled`。
@@ -117,7 +128,7 @@ props：
 - 入口：桌面「系统」菜单 →「组件示例」；移动端「我的」→「组件示例」。
 - 页面：`src/views/common/scExamples/ScGalleryView.vue`（两端共用 `ScPage`），
   左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
-- 每个组件一个**独立示例 SFC**：`scExamples/{Button,Input,Dialog,Card,List,Tabs,Tag,Icon,Page,Table,SwipeRow}Example.vue`，
+- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,Dialog,Card,List,Tabs,Tag,Icon,Table,SwipeRow}Example.vue`，
   统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
 - 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
   三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。
@@ -126,6 +137,7 @@ props：
 
 1. 页面根用 `ScPage`，标题通过 `title` 传入；列表页 `layout="fill"` 或 `flush`，查看器用 `immersive`。
 2. 桌面列表页骨架：`ScPage fill` → 工具条 → `ScTable` → 底栏（`main.css` 的列表页骨架类仍可用）。
-3. 移动列表页：`ScPage layout="flush"`，操作按钮放 `#actions`，左滑用 `ScSwipeRow`；
+3. 移动列表页：`ScPage layout="flush" fill` → `ScPanel surface`（`#header` 面包屑/工具、
+   默认槽放 `ScList`、`#footer` 固定底栏），操作按钮放 `#actions`，左滑用 `ScSwipeRow`；
    在 `mobileNav.js` 对应页标记 `ownAppbar: true`。
 4. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。

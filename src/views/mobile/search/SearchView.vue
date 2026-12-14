@@ -8,6 +8,8 @@ import { computed, onActivated, onMounted, ref, watch } from "vue";
 import ScCard from "@/components/ScCard.vue";
 import ScTabs from "@/components/ScTabs.vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import {
   docList,
   localSearch,
@@ -210,19 +212,15 @@ onActivated(async () => {
       <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
       <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
       <ScCard v-else flush class="result-list">
-        <button v-for="row in results" :key="row.key" type="button" class="result-row" @click="openResult(row)">
-          <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }">
-            <ScIcon :name="fileIconName(row)" />
-          </span>
-          <span class="cell-body">
+        <ScList>
+          <ScListItem v-for="row in results" :key="row.key"
+            :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" @click="openResult(row)">
+            <template #icon><ScIcon :name="fileIconName(row)" /></template>
             <span class="cell-title">{{ row.name }}</span>
-            <span class="cell-sub">
-              {{ row.meta || $t("files.file") }}
-            </span>
+            <span class="cell-sub">{{ row.meta || $t("files.file") }}</span>
             <span class="cell-meta">{{ formatShortTime(row.time) }}</span>
-          </span>
-          <ScIcon name="chevron-right" class="ap-arrow" />
-        </button>
+          </ScListItem>
+        </ScList>
       </ScCard>
     </template>
   </div>
@@ -333,20 +331,5 @@ onActivated(async () => {
   color: var(--muted);
   font-size: 13px;
   text-align: center;
-}
-
-.result-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 14px;
-  border: none;
-  background: transparent;
-  text-align: left;
-}
-
-.result-row:active {
-  background: var(--panel-alt);
 }
 </style>

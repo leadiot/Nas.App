@@ -11,6 +11,9 @@ import tickerMedia from "@/assets/home/img_ticker_media.jpg";
 import tickerXibao from "@/assets/home/img_ticker_xibao.jpg";
 import ScCard from "@/components/ScCard.vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
+import ScTabs from "@/components/ScTabs.vue";
 import {
   accessHistoryList,
   homeTicker,
@@ -40,6 +43,12 @@ const tab = ref("viewed");
 const recent = ref([]);
 const folders = ref([]);
 const loading = ref(false);
+
+// 最近看过 / 最近更新：ScTabs 只管显示与选中，切换后的重新加载留在页面
+const tabs = [
+  { key: "viewed", labelKey: "home.tab.viewed" },
+  { key: "saved", labelKey: "home.tab.saved" },
+];
 
 usePageToast({ error });
 const cards = computed(() => ticker.value.length ? ticker.value : DEFAULT_TICKER);
@@ -151,11 +160,8 @@ async function loadRecent() {
   }
 }
 
-function switchTab(next) {
-  if (tab.value === next) {
-    return;
-  }
-  tab.value = next;
+// ScTabs 的 @change 仅在实际切换时触发（同 tab 不触发），此时 v-model 已更新 tab
+function onTabChange() {
   recent.value = [];
   loadRecent();
 }
@@ -216,31 +222,15 @@ onActivated(loadRecent);
       </div>
     </ScCard>
 
-    <div class="recent-tabs">
-      <button type="button" class="recent-tab" :class="{ active: tab === 'viewed' }" @click="switchTab('viewed')">
-        <span class="recent-tab-label">{{ $t("home.tab.viewed") }}</span>
-        <span class="recent-tab-indicator" />
-      </button>
-      <button type="button" class="recent-tab" :class="{ active: tab === 'saved' }" @click="switchTab('saved')">
-        <span class="recent-tab-label">{{ $t("home.tab.saved") }}</span>
-        <span class="recent-tab-indicator" />
-      </button>
-    </div>
+    <ScTabs v-model="tab" :items="tabs" :aria-label="$t('home.section.recent')" @change="onTabChange" />
 
     <ScCard v-if="recent.length" flush class="recent-card">
-      <div class="recent-list">
-        <button v-for="(row, index) in recent" :key="row.id || index" type="button" class="recent-row"
-          @click="openRecent(row)">
-          <span class="cell-icon">
-            <ScIcon :name="fileIconName(row)" />
-          </span>
-          <span class="cell-body">
-            <span class="cell-title">{{ row.name }}</span>
-            <span class="cell-sub">{{ formatShortTime(row.time) }}</span>
-          </span>
-          <ScIcon name="chevron-right" class="ap-arrow" />
-        </button>
-      </div>
+      <ScList>
+        <ScListItem v-for="(row, index) in recent" :key="row.id || index"
+          :title="row.name" :subtitle="formatShortTime(row.time)" @click="openRecent(row)">
+          <template #icon><ScIcon :name="fileIconName(row)" /></template>
+        </ScListItem>
+      </ScList>
     </ScCard>
   </div>
 </template>
@@ -426,8 +416,7 @@ onActivated(loadRecent);
   cursor: pointer;
 }
 
-.quick-entry:active,
-.recent-row:active {
+.quick-entry:active {
   background: var(--hover);
 }
 
@@ -470,69 +459,7 @@ onActivated(loadRecent);
   }
 }
 
-.recent-tabs {
-  display: flex;
-  margin-bottom: 8px;
-}
-
-.recent-tab {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-soft);
-  cursor: pointer;
-}
-
-.recent-tab-label {
-  padding: 8px 16px 4px;
-  font-size: 14px;
-  line-height: 21px;
-  white-space: nowrap;
-}
-
-.recent-tab.active {
-  color: var(--accent);
-  font-weight: 700;
-}
-
-.recent-tab-indicator {
-  width: 24px;
-  height: 3px;
-  margin-bottom: 4px;
-  border-radius: 24px;
-  background: var(--accent);
-  visibility: hidden;
-}
-
-.recent-tab.active .recent-tab-indicator {
-  visibility: visible;
-}
-
 .home .recent-card {
   padding: 8px;
-}
-
-.recent-list {
-  overflow: hidden;
-  border-radius: 4px;
-}
-
-.recent-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 52px;
-  padding: 8px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-  text-align: left;
 }
 </style>

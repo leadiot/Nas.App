@@ -118,10 +118,8 @@ function onKeydown(event, index) {
      移动端去下划线、间距收紧，与两端原 .tabs/.tab 的视觉保持一致。 -->
 <style>
 [data-platform="mobile"] .sc-tabs {
-  margin-top: var(--sc-space-3);
-}
-
-[data-platform="mobile"] .sc-tabs__item {
-  border-bottom: none;
+  /* margin-top: var(--sc-space-3); */
+  border-bottom: 0px;
+  justify-content: center;
 }
 </style>

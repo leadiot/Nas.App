@@ -101,7 +101,8 @@
 .cell-title {
   overflow: hidden;
   color: var(--text);
-  font-size: 15px;
+  /* 与 ScListItem 标题（--sc-font-md）对齐，保证全端列表标题字号统一 */
+  font-size: var(--sc-font-md);
   font-weight: 500;
   line-height: 1.3;
   text-overflow: ellipsis;

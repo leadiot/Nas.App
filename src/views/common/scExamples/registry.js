@@ -14,6 +14,12 @@ export const scExamples = [
     component: example(() => import("./PageExample.vue")),
   },
   {
+    key: "panel",
+    name: "ScPanel",
+    group: "shell",
+    component: example(() => import("./PanelExample.vue")),
+  },
+  {
     key: "button",
     name: "ScButton",
     group: "base",

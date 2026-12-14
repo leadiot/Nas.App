@@ -5,7 +5,10 @@
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPanel from "@/components/ScPanel.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
 import { remoteDownloadUrl, remoteMediaUrl } from "@/api";
@@ -265,7 +268,7 @@ function onRowClick(row) {
 </script>
 
 <template>
-  <ScPage ref="root" body-class="mr" layout="flush">
+  <ScPage ref="root" body-class="mr" layout="flush" fill>
     <template #actions>
       <template v-if="active">
         <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.refresh')"
@@ -283,57 +286,54 @@ function onRowClick(row) {
       </template>
     </template>
 
-    <div class="mr-search">
-      <input v-model="keyword" class="input" type="search" :placeholder="$t('files.table.searchPlaceholder')"
-        @keyup.enter="submitSearch" @keyup.esc="resetSearch" />
-      <button type="button" class="btn" :disabled="loading" @click="submitSearch">
-        {{ $t("common.search") }}
-      </button>
-    </div>
+    <ScPanel surface>
+      <template #header>
+        <div class="mr-search">
+          <input v-model="keyword" class="input" type="search" :placeholder="$t('files.table.searchPlaceholder')"
+            @keyup.enter="submitSearch" @keyup.esc="resetSearch" />
+          <button type="button" class="btn" :disabled="loading" @click="submitSearch">
+            {{ $t("common.search") }}
+          </button>
+        </div>
 
-    <nav v-if="stack.length > 1" class="crumbs mr-crumbs" :aria-label="$t('common.path')">
-      <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
-        <span v-if="index > 0" class="crumb-sep">/</span>
-        <span v-if="node.gap" class="crumb-sep">…</span>
-        <button v-else type="button" class="crumb" :class="{ current: node.current }" @click="onCrumb(node.index)">
-          {{ node.index === 0 ? $t("files.rootDir") : node.name }}
-        </button>
+        <nav v-if="stack.length > 1" class="crumbs mr-crumbs" :aria-label="$t('common.path')">
+          <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
+            <span v-if="index > 0" class="crumb-sep">/</span>
+            <span v-if="node.gap" class="crumb-sep">…</span>
+            <button v-else type="button" class="crumb" :class="{ current: node.current }" @click="onCrumb(node.index)">
+              {{ node.index === 0 ? $t("files.rootDir") : node.name }}
+            </button>
+          </template>
+        </nav>
       </template>
-    </nav>
 
-    <p v-if="loading && items.length === 0" class="mobile-empty">{{ $t("common.loading") }}</p>
-    <p v-else-if="items.length === 0" class="mobile-empty">
-      {{ key ? $t("files.table.emptyFiltered") : $t("files.currentEmpty") }}
-    </p>
-    <ul v-else class="mobile-list">
-      <li v-for="row in items" :key="row.id" class="mobile-row">
-        <SwipeRow :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)" @click="onRowClick(row)">
-          <div class="mobile-row-front">
-            <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }" aria-hidden="true">
-              <ScIcon :name="fileIconName(row)" />
-            </span>
-
-            <div class="cell-body">
-              <span class="cell-title" :title="row.name">{{ row.name }}</span>
-              <span class="cell-sub">{{ formatTime(row) }}</span>
-            </div>
-
-            <ScIcon class="mr-chevron" name="chevron-right" />
-          </div>
+      <p v-if="loading && items.length === 0" class="mobile-empty">{{ $t("common.loading") }}</p>
+      <p v-else-if="items.length === 0" class="mobile-empty">
+        {{ key ? $t("files.table.emptyFiltered") : $t("files.currentEmpty") }}
+      </p>
+      <ScList v-else>
+        <SwipeRow v-for="row in items" :key="row.id"
+          :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)" @click="onRowClick(row)">
+          <ScListItem :title="row.name" :subtitle="formatTime(row)"
+            :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'">
+            <template #icon><ScIcon :name="fileIconName(row)" /></template>
+          </ScListItem>
         </SwipeRow>
-      </li>
-    </ul>
+      </ScList>
 
-    <div ref="sentinel" class="mobile-more margin-tabbar">
-      <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
-      <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
-    </div>
+      <div ref="sentinel" class="mobile-more margin-tabbar">
+        <span v-if="items.length && loading">{{ $t("common.loading") }}</span>
+        <span v-else-if="items.length && !canLoadMore">{{ $t("common.noMore") }}</span>
+      </div>
 
-    <div v-if="canGoUp" class="mobile-footer">
-      <button type="button" class="btn btn-primary btn-block" :disabled="loading" @click="onGoUp">
-        {{ $t("files.remote.goUp") }}
-      </button>
-    </div>
+      <template #footer>
+        <div v-if="canGoUp" class="mobile-footer">
+          <button type="button" class="btn btn-primary btn-block" :disabled="loading" @click="onGoUp">
+            {{ $t("files.remote.goUp") }}
+          </button>
+        </div>
+      </template>
+    </ScPanel>
 
     <div v-if="dialog" class="dialog-mask" @click.self="closeDialog">
       <div class="dialog">
@@ -429,14 +429,6 @@ function onRowClick(row) {
 .mr-crumbs .crumb {
   flex: none;
 }
-
-.mr-chevron {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--muted);
-}
-
 
 .mr-info {
   display: grid;

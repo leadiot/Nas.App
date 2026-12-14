@@ -8,7 +8,10 @@
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPanel from "@/components/ScPanel.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import SwipeRow from "@/components/SwipeRow.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
@@ -170,16 +173,6 @@ function onRowClick(entry) {
   openPreview(entry);
 }
 
-function onRowKeydown(event, entry) {
-  if (event.target !== event.currentTarget) {
-    return;
-  }
-  if (event.key === "Enter" || event.key === " ") {
-    event.preventDefault();
-    onRowClick(entry);
-  }
-}
-
 function showDetail(entry) {
   closeOpenSwipe();
   detail.value = entry;
@@ -240,7 +233,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ScPage ref="root" layout="flush">
+  <ScPage ref="root" layout="flush" fill>
     <template #actions>
       <template v-if="active">
       <button type="button" class="appbar-btn" :aria-label="$t('common.refresh')" :disabled="loading" @click="refresh">
@@ -249,62 +242,58 @@ onBeforeUnmount(() => {
       </template>
     </template>
 
-    <div class="ms-header">
-      <div class="ms-crumbs">
-        <template v-for="(crumb, index) in crumbs" :key="crumb.dirId">
-          <button v-if="index < crumbs.length - 1" type="button" class="ms-crumb" @click="goToCrumb(index)">
-            {{ crumb.name }}
-          </button>
-          <span v-else class="ms-crumb current">{{ crumb.name }}</span>
-          <span v-if="index < crumbs.length - 1" class="ms-sep">/</span>
-        </template>
-      </div>
-      <div class="ms-summary">{{ countText }}</div>
-    </div>
-
-    <p v-if="loading && entries.length === 0" class="mobile-empty">
-      {{ $t("common.loading") }}
-    </p>
-    <div v-else-if="entries.length === 0" class="mobile-empty-card">
-      <span class="mobile-empty-icon" aria-hidden="true">
-        <ScIcon name="folder" />
-      </span>
-      <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
-    </div>
-    <ul v-else class="mobile-list">
-      <li v-for="entry in entries" :key="entry.path" class="mobile-row">
-        <SwipeRow :actions="entry.isDir ? [] : SWIPE_ACTIONS" :width="88" @action="showDetail(entry)"
-          @click="onRowClick(entry)">
-          <div class="mobile-row-front" role="button" tabindex="0" :aria-label="rowAriaLabel(entry)"
-            @keydown="onRowKeydown($event, entry)">
-            <span class="cell-icon" :class="{ dir: entry.isDir }" aria-hidden="true">
-              <ScIcon :name="fileIconName(entry)" />
-            </span>
-
-            <div class="cell-body">
-              <span class="cell-title" :title="entry.name">{{ entry.name }}</span>
-              <span class="cell-sub" :title="entryDesc(entry)">{{ entryDesc(entry) }}</span>
-            </div>
-
-            <ScIcon class="ap-arrow" name="chevron-right" />
+    <ScPanel surface>
+      <template #header>
+        <div class="ms-header">
+          <div class="ms-crumbs">
+            <template v-for="(crumb, index) in crumbs" :key="crumb.dirId">
+              <button v-if="index < crumbs.length - 1" type="button" class="ms-crumb" @click="goToCrumb(index)">
+                {{ crumb.name }}
+              </button>
+              <span v-else class="ms-crumb current">{{ crumb.name }}</span>
+              <span v-if="index < crumbs.length - 1" class="ms-sep">/</span>
+            </template>
           </div>
+          <div class="ms-summary">{{ countText }}</div>
+        </div>
+      </template>
+
+      <p v-if="loading && entries.length === 0" class="mobile-empty">
+        {{ $t("common.loading") }}
+      </p>
+      <div v-else-if="entries.length === 0" class="mobile-empty-card">
+        <span class="mobile-empty-icon" aria-hidden="true">
+          <ScIcon name="folder" />
+        </span>
+        <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
+      </div>
+      <ScList v-else>
+        <SwipeRow v-for="entry in entries" :key="entry.path"
+          :actions="entry.isDir ? [] : SWIPE_ACTIONS" :width="88" @action="showDetail(entry)"
+          @click="onRowClick(entry)">
+          <ScListItem :title="entry.name" :subtitle="entryDesc(entry)"
+            :icon-tone="entry.isDir ? 'folder' : 'default'" :aria-label="rowAriaLabel(entry)">
+            <template #icon><ScIcon :name="fileIconName(entry)" /></template>
+          </ScListItem>
         </SwipeRow>
-      </li>
-    </ul>
+      </ScList>
 
-    <!-- 对齐原生 foot_item_res_file：一次性列完即「没有更多数据了」 -->
-    <div v-if="entries.length" class="mobile-more margin-tabbar">
-      <span v-if="loading">{{ $t("common.loading") }}</span>
-      <span v-else>{{ $t("common.noMore") }}</span>
-    </div>
+      <!-- 对齐原生 foot_item_res_file：一次性列完即「没有更多数据了」 -->
+      <div v-if="entries.length" class="mobile-more margin-tabbar">
+        <span v-if="loading">{{ $t("common.loading") }}</span>
+        <span v-else>{{ $t("common.noMore") }}</span>
+      </div>
 
-    <!-- 对齐原生 activity_res_local 底部固定的「返回上层」大按钮 -->
-    <div class="mobile-footer">
-      <button type="button" class="btn btn-primary btn-block" @click="goUp">
-        <ScIcon name="go-up" />
-        <span>{{ $t("files.remote.goUp") }}</span>
-      </button>
-    </div>
+      <template #footer>
+        <!-- 对齐原生 activity_res_local 底部固定的「返回上层」大按钮 -->
+        <div class="mobile-footer">
+          <button type="button" class="btn btn-primary btn-block" @click="goUp">
+            <ScIcon name="go-up" />
+            <span>{{ $t("files.remote.goUp") }}</span>
+          </button>
+        </div>
+      </template>
+    </ScPanel>
 
     <!-- 左滑「详情」：只读展示文件属性（原生另一项「删除」涉及物理删除，本工程暂不提供） -->
     <DialogShell :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">

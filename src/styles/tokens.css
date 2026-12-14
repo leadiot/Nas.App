@@ -57,6 +57,9 @@
   --sc-warning-soft: var(--notice-bg);
   --sc-warning-border: var(--notice-border);
 
+  /* ---------- 特殊图标色（目录金色等，固定值不随主题派生） ---------- */
+  --sc-folder: #ffd700;
+
   /* ---------- 交互反馈 ---------- */
   --sc-hover: var(--hover);
   --sc-disabled-opacity: 0.5;

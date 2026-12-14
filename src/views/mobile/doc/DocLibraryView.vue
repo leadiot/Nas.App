@@ -6,7 +6,10 @@
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPanel from "@/components/ScPanel.vue";
 import { useLoadMore } from "@/composables/useLoadMore";
 import { FILE_TYPE } from "@/enums";
 import { formatShortTime } from "@/utils/format";
@@ -86,7 +89,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage ref="root" layout="flush">
+  <ScPage ref="root" layout="flush" fill>
     <template #actions>
       <button type="button" class="appbar-btn" :aria-label="$t('common.search')" @click="openSearch">
         <ScIcon name="search" />
@@ -96,43 +99,40 @@ onDeactivated(() => {
       </button>
     </template>
 
-    <nav v-if="crumbs.length > 1" class="dl-crumbs" :aria-label="$t('common.path')">
-      <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
-        <span v-if="index > 0" class="dl-sep">/</span>
-        <span v-if="node.gap" class="dl-sep">…</span>
-        <button
-          v-else
-          type="button"
-          class="dl-crumb"
-          :class="{ current: node.current }"
-          @click="onCrumb(node.index)"
-        >
-          {{ node.index === 0 ? $t("files.rootDir") : node.name }}
-        </button>
+    <ScPanel surface>
+      <template #header>
+        <nav v-if="crumbs.length > 1" class="dl-crumbs" :aria-label="$t('common.path')">
+          <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
+            <span v-if="index > 0" class="dl-sep">/</span>
+            <span v-if="node.gap" class="dl-sep">…</span>
+            <button
+              v-else
+              type="button"
+              class="dl-crumb"
+              :class="{ current: node.current }"
+              @click="onCrumb(node.index)"
+            >
+              {{ node.index === 0 ? $t("files.rootDir") : node.name }}
+            </button>
+          </template>
+        </nav>
       </template>
-    </nav>
 
-    <p v-if="loading && items.length === 0" class="dl-empty">{{ $t("common.loading") }}</p>
-    <p v-else-if="items.length === 0" class="dl-empty">{{ $t("common.noMore") }}</p>
-    <ul v-else class="mobile-list">
-      <li v-for="row in items" :key="row.id" class="dl-row">
-        <button type="button" class="dl-item" @click="onRowClick(row)">
-          <span class="cell-icon" :class="{ dir: row.type === FILE_TYPE.DIR }">
-            <ScIcon :name="rowIcon(row)" />
-          </span>
-          <span class="cell-body">
-            <span class="cell-title">{{ row.name }}</span>
-            <span class="cell-sub">{{ formatShortTime(row.createTime || row.updateTime) }}</span>
-          </span>
-          <ScIcon class="ap-arrow" name="chevron-right" />
-        </button>
-      </li>
-    </ul>
+      <p v-if="loading && items.length === 0" class="dl-empty">{{ $t("common.loading") }}</p>
+      <p v-else-if="items.length === 0" class="dl-empty">{{ $t("common.noMore") }}</p>
+      <ScList v-else>
+        <ScListItem v-for="row in items" :key="row.id"
+          :title="row.name" :subtitle="formatShortTime(row.createTime || row.updateTime)"
+          :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" @click="onRowClick(row)">
+          <template #icon><ScIcon :name="rowIcon(row)" /></template>
+        </ScListItem>
+      </ScList>
 
-    <div ref="sentinel" class="mobile-more">
-      <span v-if="loading && items.length > 0">{{ $t("common.loading") }}</span>
-      <span v-else-if="!canLoadMore && items.length > 0">{{ $t("common.noMore") }}</span>
-    </div>
+      <div ref="sentinel" class="mobile-more">
+        <span v-if="loading && items.length > 0">{{ $t("common.loading") }}</span>
+        <span v-else-if="!canLoadMore && items.length > 0">{{ $t("common.noMore") }}</span>
+      </div>
+    </ScPanel>
   </ScPage>
 </template>
 
@@ -172,30 +172,5 @@ onDeactivated(() => {
   color: var(--muted);
   font-size: 14px;
   text-align: center;
-}
-
-.dl-row {
-  border-bottom: 1px solid var(--border);
-}
-
-.dl-row:last-child {
-  border-bottom: 0;
-}
-
-.dl-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 65px;
-  padding: 12px;
-  border: 0;
-  background: var(--row-bg);
-  color: var(--text);
-  text-align: left;
-}
-
-.dl-item:active {
-  background: var(--brand-soft);
 }
 </style>
