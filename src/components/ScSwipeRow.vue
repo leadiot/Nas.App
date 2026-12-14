@@ -1,7 +1,7 @@
 <!--
  * ScSwipeRow —— 移动端左滑操作行（sc 体系，对应 Nas.Android *SwipeCallback）。
  * 只平移前景层，操作按钮均分宽度、吸附阈值为总宽一半，同一时刻只允许一行展开。
- * 逻辑与旧 SwipeRow 一致，类名与令牌改为 sc-*；touch 手势由本组件自管。
+ * 类名与配色统一走 sc-* 令牌；touch 手势由本组件自管。
  * 同步目录、同步文件、远端空间与各 app 列表统一复用本组件。
  -->
 <script setup>
@@ -171,8 +171,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* ScSwipeRow —— 移动端左滑操作行（sc 体系），逻辑与旧 SwipeRow 一致，
-   类名前缀与令牌改为 sc-*；touch 手势仍由本组件自管。 */
+/* 类名前缀与配色统一 sc-*，touch 手势仍由本组件自管。 */
 .sc-swipe {
   position: relative;
   overflow: hidden;

@@ -14,7 +14,7 @@ import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import SwipeRow from "@/components/SwipeRow.vue";
+import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
 import { syncFileList } from "@/api";
 import { showToast, usePageToast } from "@/composables/useToast";
@@ -269,14 +269,14 @@ onBeforeUnmount(() => {
         <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
       </div>
       <ScList v-else>
-        <SwipeRow v-for="entry in entries" :key="entry.path"
+        <ScSwipeRow v-for="entry in entries" :key="entry.path"
           :actions="entry.isDir ? [] : SWIPE_ACTIONS" :width="88" @action="showDetail(entry)"
           @click="onRowClick(entry)">
           <ScListItem :title="entry.name" :subtitle="entryDesc(entry)"
             :icon-tone="entry.isDir ? 'folder' : 'default'" :aria-label="rowAriaLabel(entry)">
             <template #icon><ScIcon :name="fileIconName(entry)" /></template>
           </ScListItem>
-        </SwipeRow>
+        </ScSwipeRow>
       </ScList>
 
       <!-- 对齐原生 foot_item_res_file：一次性列完即「没有更多数据了」 -->

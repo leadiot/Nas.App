@@ -117,7 +117,9 @@ props：
 
 ### 平台专属
 - `ScTable`（桌面）：数据表格，列定义 + 数据驱动（columns/rows/modelValue/selectable 等），样式 scoped 且走 sc 令牌。
-- `ScSwipeRow`（移动）：左滑操作行，API 与旧 `SwipeRow` 一致，touch 手势自管。
+- `ScSwipeRow`（移动）：左滑操作行，`width`（单按钮宽度，默认 80）、`actions`（`{ key, label, variant }`，
+  `variant` 缺省时 delete 用危险色、其余用品牌色）、`action/click/open/close` 事件与
+  `open/close/toggle` 暴露方法；touch 手势自管，靠 `swipeState` 保证同一时刻只有一行展开。
 
 ### 图标：`ScIcon`
 统一图标组件，图标名保持不变，SVG 内联且颜色继承 `currentColor`；全项目一律用 `ScIcon`，
@@ -172,7 +174,15 @@ props：
   `--sc-radius-md/--sc-font-sm/--sc-space-*` 等价替换；仅 `--inset-bottom` 与阴影值
   因无 sc 对应而保留。无外部类名依赖，视觉零差异。配套 `ToastExample.vue` +
   registry base 组 + ScDemo 小节。
-- **旧组件保留**：`PageShell` / `SwipeRow` 的样式仍在 `main.css`，未迁移页可继续引用，逐步收敛。
+- **左滑行全量迁移**：`SwipeRow.vue` 已删除，6 个移动视图（music 详情/头部、photo 相册、
+  local `FoldersList`/`SyncView`、remote `RemoteSpaceView`）共 6 处统一用 `ScSwipeRow`。
+  两者脚本逐行一致（props / 4 emit / `defineExpose` / touch 手势 / `swipeState` 互斥），
+  调用侧零适配：`:actions`、`:width`、事件、`variant: "muted"` 与 `FoldersList` 的
+  `:ref + toggle()` 展开方式全部保留。无全局 `.ap-swipe*` 规则、无 `:deep()` 依赖，
+  类名差异纯内部（`ap-swipe*` → `sc-swipe__*`、`dragging` → `is-dragging`）。
+  令牌除 `--sc-on-primary`（原 `#fff`，深色主题下按 `accent-contrast` 取深色文字，
+  属有意的对比度修正）外全部等价。`swipeState.js` 与示例 `SwipeRowExample.vue` 保留。
+- **旧组件保留**：`PageShell` 的样式仍在 `main.css`，未迁移页可继续引用，逐步收敛。
 
 ## 5. 预览与验证
 

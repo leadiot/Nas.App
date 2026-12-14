@@ -39,7 +39,7 @@ src/
   tabs.js / session.js  标签页与登录会话状态
   layouts/              DesktopLayout（顶栏 + 侧边菜单 + 标签页）、MobileLayout
   components/           ScPage / ScButton / ScInput / ScInputGroup / ScDialog / ScCard / ScList + ScListItem / ScSwitch / ScTabs / ScTag / ScToast / ScTable /
-                        ScSwipeRow / ScIcon / ScExampleBlock（示例块）/ ScDemo（预览）/ 兼容别名 PageShell / SwipeRow
+                        ScSwipeRow / ScIcon / ScExampleBlock（示例块）/ ScDemo（预览）/ 兼容别名 PageShell
   views/common/scExamples/  应用内组件示例页（ScGalleryView + 每组件一个示例 SFC + registry.js）
   styles/tokens.css     sc-* 结构令牌（品牌色令牌由 palettes.js 派生）
   composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast

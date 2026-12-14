@@ -7,7 +7,7 @@ import ScButton from "@/components/ScButton.vue";
 import { computed, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
-import SwipeRow from "@/components/SwipeRow.vue";
+import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
 import { syncCommonFolderCandidates } from "@/api";
@@ -339,7 +339,7 @@ function onRowKeydown(event, row) {
     </div>
     <ul v-else class="mobile-list">
       <li v-for="row in rows" :key="row.id" class="mobile-row">
-        <SwipeRow
+        <ScSwipeRow
           :ref="(el) => setRowRef(row.id, el)"
           :actions="SWIPE_ACTIONS"
           @action="onSwipeAction(row, $event)"
@@ -397,7 +397,7 @@ function onRowKeydown(event, row) {
               <ScIcon name="more" />
             </button>
           </div>
-        </SwipeRow>
+        </ScSwipeRow>
       </li>
     </ul>
 

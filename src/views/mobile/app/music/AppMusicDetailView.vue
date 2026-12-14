@@ -4,7 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import { onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
-import SwipeRow from "@/components/SwipeRow.vue";
+import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import { appRequest, docList, remoteDownloadUrl } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { FILE_KIND } from "@/enums";
@@ -173,7 +173,7 @@ onDeactivated(() => {
     <p v-else-if="!rows.length" class="ap-empty">{{ $t("app.music.songEmpty") }}</p>
     <ul v-else class="ap-list">
       <li v-for="(row, index) in rows" :key="row.id" class="ap-row">
-        <SwipeRow :actions="SWIPE_ACTIONS" @action="requestDelete(row)" @click="play(index)">
+        <ScSwipeRow :actions="SWIPE_ACTIONS" @action="requestDelete(row)" @click="play(index)">
           <div class="ap-row-btn">
             <span class="ap-icon"><ScIcon name="play" /></span>
             <span class="ap-body">
@@ -181,7 +181,7 @@ onDeactivated(() => {
             </span>
             <ScIcon class="ap-arrow" name="chevron-right" />
           </div>
-        </SwipeRow>
+        </ScSwipeRow>
       </li>
     </ul>
     <div class="mobile-more">

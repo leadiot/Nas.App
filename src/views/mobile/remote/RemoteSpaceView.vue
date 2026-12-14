@@ -10,7 +10,7 @@ import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
-import SwipeRow from "@/components/SwipeRow.vue";
+import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import { closeOpenSwipe } from "@/components/swipeState";
 import { remoteDownloadUrl, remoteMediaUrl } from "@/api";
 import { t } from "@/i18n";
@@ -313,13 +313,13 @@ function onRowClick(row) {
         {{ key ? $t("files.table.emptyFiltered") : $t("files.currentEmpty") }}
       </p>
       <ScList v-else>
-        <SwipeRow v-for="row in items" :key="row.id"
+        <ScSwipeRow v-for="row in items" :key="row.id"
           :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)" @click="onRowClick(row)">
           <ScListItem :title="row.name" :subtitle="formatTime(row)"
             :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'">
             <template #icon><ScIcon :name="fileIconName(row)" /></template>
           </ScListItem>
-        </SwipeRow>
+        </ScSwipeRow>
       </ScList>
 
       <div ref="sentinel" class="mobile-more margin-tabbar">
