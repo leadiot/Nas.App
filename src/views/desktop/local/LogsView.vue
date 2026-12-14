@@ -8,7 +8,7 @@ import ScInputGroup from "@/components/ScInputGroup.vue";
 import { onActivated, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
-import DataTable from "@/components/DataTable.vue";
+import ScTable from "@/components/ScTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import ScPage from "@/components/ScPage.vue";
 import {
@@ -468,7 +468,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <DataTable
+    <ScTable
       v-model="selectedIds"
       class="table-body"
       clickable
@@ -502,7 +502,7 @@ onBeforeUnmount(() => {
       <template #cell-createTime="{ row }">
         {{ formatTime(row.createTime) }}
       </template>
-    </DataTable>
+    </ScTable>
 
     <div class="toolbar table-footer">
       <div class="toolbar-group">
@@ -735,7 +735,7 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--border);
 }
 
-.table-body :deep(.col-check) {
+.table-body :deep(.sc-table__check) {
   width: 36px;
   text-align: center;
 }

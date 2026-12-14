@@ -7,7 +7,7 @@ import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
-import DataTable from "@/components/DataTable.vue";
+import ScTable from "@/components/ScTable.vue";
 import ScPage from "@/components/ScPage.vue";
 import SyncFolderEditor from "@/views/common/SyncFolderEditor.vue";
 import {
@@ -262,7 +262,7 @@ onDeactivated(stopStatusTimer);
 
     <div v-if="gateBanner" class="notice sync-gate-banner">{{ gateBanner }}</div>
 
-    <DataTable class="table-body" :columns="visibleColumns" :rows="items"
+    <ScTable class="table-body" :columns="visibleColumns" :rows="items"
       :selectable="false" :loading="loading" :empty-text="$t('sync.folders.empty')">
       <template #cell-name="{ row }">
         <button type="button" class="folder-link" :title="$t('sync.folders.openFolder')" @click="openFolderSync(row)">{{ row.name }}</button>
@@ -316,7 +316,7 @@ onDeactivated(stopStatusTimer);
             @click="run(row, 'sync')">{{ actionLabel(row, MANUAL.RUN) }}</ScButton>
         </div>
       </template>
-    </DataTable>
+    </ScTable>
 
     <div class="toolbar table-footer">
       <div class="toolbar-group">

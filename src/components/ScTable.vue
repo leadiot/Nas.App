@@ -2,9 +2,9 @@
 import { computed } from "vue";
 
 /**
- * ScTable —— 桌面端数据表格（sc 体系）。
- * 逻辑与旧 DataTable 保持一致（选中态用 Set，长列表下避免 O(n×m)），
- * 仅将样式类名改为 sc- 前缀并接入 sc-* 令牌，供新旧组件共存期使用。
+ * ScTable —— 桌面端数据表格（sc 体系），全项目列表页统一使用。
+ * 选中态用 Set，长列表下避免 O(n×m)；类名与配色统一走 sc- 前缀与 sc-* 令牌。
+ * 行状态类为 is-clickable / is-selected，选择列为 .sc-table__check，供页面 :deep() 覆盖。
  */
 const props = defineProps({
   columns: { type: Array, required: true },

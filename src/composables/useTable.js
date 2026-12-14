@@ -1,5 +1,5 @@
 // 列表页通用状态机：分页、加载、错误、多选。
-// 只负责数据与状态，不涉及任何表格渲染，渲染交给视图或 DataTable 组件。
+// 只负责数据与状态，不涉及任何表格渲染，渲染交给视图或 ScTable 组件。
 import { computed, ref } from "vue";
 import { errorCode, errorText } from "@/utils/format";
 

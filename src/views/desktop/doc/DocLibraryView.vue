@@ -6,7 +6,7 @@ import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { t } from "@/i18n";
 import ScPage from "@/components/ScPage.vue";
-import DataTable from "@/components/DataTable.vue";
+import ScTable from "@/components/ScTable.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
 import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
@@ -187,7 +187,7 @@ watch(key, () => {
     <div v-if="error" class="notice">{{ error }}</div>
     <div v-else-if="notice" class="notice">{{ notice }}</div>
 
-    <DataTable
+    <ScTable
       class="table-body"
       :columns="columns"
       :rows="items"
@@ -210,7 +210,7 @@ watch(key, () => {
         {{ row.type === FILE_TYPE.DIR ? "—" : formatSize(row.size) }}
       </template>
       <template #cell-modified="{ row }">{{ formatTime(row) }}</template>
-    </DataTable>
+    </ScTable>
 
     <div class="toolbar table-footer">
       <div class="toolbar-group">

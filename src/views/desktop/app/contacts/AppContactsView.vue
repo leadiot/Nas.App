@@ -5,7 +5,7 @@ import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, nextTick, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
 import ScIcon from "@/components/ScIcon.vue";
-import DataTable from "@/components/DataTable.vue";
+import ScTable from "@/components/ScTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import ScPage from "@/components/ScPage.vue";
 import { t } from "@/i18n";
@@ -163,7 +163,7 @@ function chooseFile(event) {
       <input ref="fileInput" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden @change="chooseFile" />
     </div>
 
-    <DataTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.contacts.empty')" @row-dblclick="openEdit">
+    <ScTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.contacts.empty')" @row-dblclick="openEdit">
       <template #cell-name="{ row }"><span class="contact-name"><ScIcon name="app-contacts" />{{ row.name || "—" }}</span></template>
       <template #cell-phone="{ row }">{{ contactPrimaryPhone(row) || "—" }}</template>
       <template #cell-email="{ row }">{{ contactPrimaryEmail(row) || "—" }}</template>
@@ -176,7 +176,7 @@ function chooseFile(event) {
           <ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.delete") }}</ScButton>
         </div>
       </template>
-    </DataTable>
+    </ScTable>
 
     <div class="toolbar table-footer">
       <div class="toolbar-group">

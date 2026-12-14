@@ -4,7 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, ref, watch } from "vue";
 import ActionMenu from "@/components/ActionMenu.vue";
-import DataTable from "@/components/DataTable.vue";
+import ScTable from "@/components/ScTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import ScPage from "@/components/ScPage.vue";
 import { formatShortTime } from "@/utils/format";
@@ -76,14 +76,14 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
       </div>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="chooseFile" />
     </div>
-    <DataTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.sms.empty')" @row-dblclick="openEdit">
+    <ScTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.sms.empty')" @row-dblclick="openEdit">
       <template #cell-address="{ row }"><span class="address">{{ row.address || "—" }}</span></template>
       <template #cell-body="{ row }"><span class="message" :title="row.body">{{ row.body || "—" }}</span></template>
       <template #cell-type="{ row }">{{ smsTypeLabel(row.type) }}</template>
       <template #cell-date="{ row }">{{ formatShortTime(row.date) }}</template>
       <template #cell-source="{ row }">{{ row.source || "—" }}</template>
       <template #cell-actions="{ row }"><div class="row-actions"><ScButton @click.stop="openEdit(row)">{{ $t("common.edit") }}</ScButton><ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.delete") }}</ScButton></div></template>
-    </DataTable>
+    </ScTable>
     <div class="toolbar table-footer">
       <div class="toolbar-group">
         <span class="toolbar-text">{{ $t("files.table.summary", { total: filteredRows.length, selected: selected.length }) }}</span>

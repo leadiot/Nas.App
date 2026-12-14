@@ -60,7 +60,7 @@ const propsInfo = [
 <template>
   <ScExampleBlock
     title="ScTable"
-    :description="`桌面端列表组件（sc 前缀样式），列定义与数据与旧 DataTable 一致，配色走 sc 令牌。已选中 ${selected.length} 行。`"
+    :description="`桌面端列表组件（sc 前缀样式），columns 定义列、rows 提供数据，配色走 sc 令牌。已选中 ${selected.length} 行。`"
     :code="code"
     :props-info="propsInfo"
   >

@@ -536,11 +536,6 @@
   grid-template-columns: 1fr;
 }
 
-.mobile .data-table th,
-.mobile .data-table td {
-  padding: 12px 10px;
-}
-
 .mobile .file-name {
   max-width: 44vw;
 }

@@ -7,7 +7,7 @@ import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
-import DataTable from "@/components/DataTable.vue";
+import ScTable from "@/components/ScTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -306,7 +306,7 @@ onBeforeUnmount(() => {
     <div v-if="error" class="notice">{{ error }}</div>
     <div v-else-if="notice" class="notice">{{ notice }}</div>
 
-    <DataTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items"
+    <ScTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items"
       :loading="loading" :empty-text="key ? $t('files.trash.emptyFiltered') : $t('files.trash.empty')
         " @row-dblclick="onRowDblclick">
       <template #cell-name="{ row }">
@@ -329,7 +329,7 @@ onBeforeUnmount(() => {
           </ScButton>
         </div>
       </template>
-    </DataTable>
+    </ScTable>
 
     <div class="toolbar table-footer">
       <div class="toolbar-group">

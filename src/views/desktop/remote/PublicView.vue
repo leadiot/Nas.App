@@ -6,7 +6,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
-import DataTable from "@/components/DataTable.vue";
+import ScTable from "@/components/ScTable.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
@@ -130,7 +130,7 @@ async function openWithSystem() {
 }
 
 function rowClass(row) {
-  return row.type === FILE_TYPE.DIR ? "clickable" : "";
+  return row.type === FILE_TYPE.DIR ? "is-clickable" : "";
 }
 
 onMounted(async () => {
@@ -185,7 +185,7 @@ onMounted(async () => {
     <div v-if="error" class="notice">{{ error }}</div>
     <div v-else-if="notice" class="notice">{{ notice }}</div>
 
-    <DataTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items" :loading="loading"
+    <ScTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items" :loading="loading"
       :row-class="rowClass"
       :empty-text="key ? $t('files.table.emptyFiltered') : $t('files.currentEmpty')"
       @row-click="toggle" @row-dblclick="onRowDblclick">
@@ -202,7 +202,7 @@ onMounted(async () => {
         {{ row.type === FILE_TYPE.DIR ? "—" : formatSize(row.size) }}
       </template>
       <template #cell-modified="{ row }">{{ formatTime(row) }}</template>
-    </DataTable>
+    </ScTable>
 
     <div class="toolbar table-footer">
       <div class="toolbar-group">

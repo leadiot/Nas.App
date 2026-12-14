@@ -112,7 +112,7 @@ props：
 - `ScTag`：`type`、`variant`（soft/solid/outline）、`round`。
 
 ### 平台专属
-- `ScTable`（桌面）：数据表格，API 与旧 `DataTable` 一致（columns/rows/modelValue/selectable 等）。
+- `ScTable`（桌面）：数据表格，列定义 + 数据驱动（columns/rows/modelValue/selectable 等），样式 scoped 且走 sc 令牌。
 - `ScSwipeRow`（移动）：左滑操作行，API 与旧 `SwipeRow` 一致，touch 手势自管。
 
 ### 图标：`ScIcon`
@@ -121,7 +121,7 @@ props：
 
 ## 4. 迁移状态与兼容
 
-- **桌面**：全部列表/表单页已从 `PageShell` 迁移到 `ScPage`；`DataTable` 对应 `ScTable`。
+- **桌面**：全部列表/表单页已从 `PageShell` 迁移到 `ScPage`；全部 11 个列表页已从 `DataTable` 迁移到 `ScTable`。
 - **移动**：用 Teleport 投送 appbar 按钮的页面已迁移到 `ScPage`，按钮改走 `#actions` 槽，
   不再依赖 `#mobile-appbar-actions`。迁移页在 `mobileNav.js` 的 `MOBILE_PAGES` 标记
   `ownAppbar: true`，`MobileLayout` 据此让出全局 appbar / 分段，避免重复渲染。
@@ -144,7 +144,12 @@ props：
   **独立搜索页不动**：桌面 / 移动 `SearchView.vue` 各有自己的 scoped `.search-input`，
   `mobile.css` 的 `.mobile .search-input { width:96px }` 与 `DesktopLayout` 的
   `topbar-search-input` 均保留。
-- **旧组件保留**：`AppIcon.vue`（转发到 ScIcon）作为兜底；`PageShell` / `DataTable` / `SwipeRow`
+- **表格全量迁移**：`DataTable.vue` 已删除，11 个桌面列表页统一用 `ScTable`；`main.css` 的
+  `.table-wrap` / `.data-table*` / `.col-check` / `.empty-row` 规则同步删除，
+  `mobile.css` 的 `.mobile .data-table th/td` 死规则清除。`.cell-name` / `.file-name` /
+  `.file-mark*` / `.col-type` / `.col-size` / `.col-time` 仍由列配置与单元格插槽使用，保留。
+  `rowClass` 返回的行状态类改用 `is-clickable`；需要穿透覆盖选择列时用 `:deep(.sc-table__check)`。
+- **旧组件保留**：`AppIcon.vue`（转发到 ScIcon）作为兜底；`PageShell` / `SwipeRow`
   的样式仍在 `main.css`，未迁移页可继续引用，逐步收敛。
 
 ## 5. 预览与验证

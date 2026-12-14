@@ -864,56 +864,6 @@ button {
 
 /* =================== 文件列表 =================== */
 
-.table-wrap {
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.data-table th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel-alt);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.data-table td {
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-soft);
-  white-space: nowrap;
-}
-
-.data-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.data-table tbody tr:hover {
-  background: var(--hover);
-}
-
-.data-table tbody tr.clickable {
-  cursor: pointer;
-}
-
-.data-table tbody tr.selected {
-  background: var(--accent-soft);
-}
-
 .cell-name {
   color: var(--text);
 }
@@ -975,10 +925,6 @@ button {
   display: block;
 }
 
-.col-check {
-  width: 36px;
-}
-
 .col-type {
   width: 80px;
 }
@@ -989,12 +935,6 @@ button {
 
 .col-time {
   width: 170px;
-}
-
-.empty-row {
-  padding: 36px 12px !important;
-  color: var(--muted);
-  text-align: center;
 }
 
 /* =================== 对话框 =================== */

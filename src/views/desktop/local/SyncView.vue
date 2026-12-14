@@ -3,7 +3,7 @@
 import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
-import DataTable from "@/components/DataTable.vue";
+import ScTable from "@/components/ScTable.vue";
 import DialogShell from "@/components/DialogShell.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -185,7 +185,7 @@ onActivated(() => {
 
     <div v-if="error" class="notice">{{ error }}</div>
 
-    <DataTable
+    <ScTable
       class="table-body"
       row-key="path"
       :columns="columns"
@@ -209,7 +209,7 @@ onActivated(() => {
           <ScButton v-if="!row.isDir" @click.stop="detail = row">{{ $t("files.remote.detail") }}</ScButton>
         </div>
       </template>
-    </DataTable>
+    </ScTable>
 
     <div class="toolbar table-footer">
       <div class="toolbar-group">

@@ -3,7 +3,7 @@
 import ScButton from "@/components/ScButton.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
-import DataTable from "@/components/DataTable.vue";
+import ScTable from "@/components/ScTable.vue";
 import ScPage from "@/components/ScPage.vue";
 import { getSetting, otpDelete, otpImport, otpList, otpSave, otpSync, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -158,13 +158,13 @@ onBeforeUnmount(stopTimer);
         </ScInputGroup>
       </div>
     </div>
-    <DataTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.totp.empty')" @row-dblclick="openEdit">
+    <ScTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.totp.empty')" @row-dblclick="openEdit">
       <template #cell-issuer="{ row }"><span class="issuer">{{ row.issuer || $t("app.totp.untitled") }}</span></template>
       <template #cell-account="{ row }">{{ row.account || "—" }}</template>
       <template #cell-code="{ row }"><button type="button" class="code" :title="$t('app.totp.copy')" @click.stop="copyCode(row)">{{ formatCode(codes[String(row.id)] || "") || "—" }}</button></template>
       <template #cell-remaining="{ row }">{{ $t("app.totp.remaining", { count: remainingSeconds(row, now) }) }}</template>
       <template #cell-actions="{ row }"><div class="row-actions"><ScButton @click.stop="openEdit(row)">{{ $t("common.edit") }}</ScButton><ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.delete") }}</ScButton></div></template>
-    </DataTable>
+    </ScTable>
     <div class="toolbar table-footer">
       <div class="toolbar-group">
         <span class="toolbar-text">{{ $t("files.table.summary", { total: filteredRows.length, selected: selected.length }) }}</span>
