@@ -16,6 +16,7 @@ import ScDialog from "./ScDialog.vue";
 import ScTable from "./ScTable.vue";
 import ScIcon from "./ScIcon.vue";
 import ScTabs from "./ScTabs.vue";
+import ScSegmented from "./ScSegmented.vue";
 import ScSwitch from "./ScSwitch.vue";
 import ScInputGroup from "./ScInputGroup.vue";
 import ScLoadMore from "./ScLoadMore.vue";
@@ -31,6 +32,7 @@ const dialogOpen = ref(false);
 const fullscreenOpen = ref(false);
 const keyword = ref("");
 const demoTab = ref("local");
+const demoSegment = ref(null);
 const demoSwitch = ref(true);
 const demoSearch = ref("");
 const demoGroupResult = ref("");
@@ -59,6 +61,13 @@ const demoTabs = [
   { key: "local", label: "本地" },
   { key: "remote", label: "远端" },
   { key: "cloud", label: "云盘", disabled: true },
+];
+
+const demoSegments = [
+  { key: null, label: "全部" },
+  { key: "todo", label: "待处理" },
+  { key: "doing", label: "进行中" },
+  { key: "done", label: "已完成", disabled: true },
 ];
 
 function choosePalette(value) {
@@ -250,6 +259,15 @@ const ICON_SAMPLES = [
       <ScTabs v-model="demoTab" :items="demoTabs" aria-label="搜索范围" />
       <p style="margin: 12px 4px 0; color: var(--sc-on-surface-variant); font-size: var(--sc-font-sm)">
         当前选中：{{ demoTab }}（桌面带下划线，移动端纯文字变色）
+      </p>
+    </div>
+
+    <!-- 分段选择器 -->
+    <div class="demo-section">
+      <h2>ScSegmented</h2>
+      <ScSegmented v-model="demoSegment" :items="demoSegments" aria-label="状态筛选" />
+      <p style="margin: 12px 4px 0; color: var(--sc-on-surface-variant); font-size: var(--sc-font-sm)">
+        当前筛选：{{ demoSegment === null ? "全部" : demoSegment }}（桌面 28px，移动端 34px）
       </p>
     </div>
 

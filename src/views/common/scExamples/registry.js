@@ -68,6 +68,12 @@ export const scExamples = [
     component: example(() => import("./TabsExample.vue")),
   },
   {
+    key: "segmented",
+    name: "ScSegmented",
+    group: "base",
+    component: example(() => import("./SegmentedExample.vue")),
+  },
+  {
     key: "tag",
     name: "ScTag",
     group: "base",

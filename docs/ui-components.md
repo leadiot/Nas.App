@@ -131,6 +131,14 @@ props：
   外观沿用 `data-platform`：桌面 2px 下划线，移动端纯文字变色。已用于桌面 / 移动搜索页的
   「本地 / 远端」切换（重搜副作用仍留在页面），以及 `SyncFolderEditor` 的
   基础 / 策略 / 包含 / 排除 四个编辑标签页（`items` 用 `labelKey` 走 i18n）。
+- `ScSegmented`：**分段选择器**（Segmented Control，胶囊式单选组），用于筛选 / 枚举值切换，
+  与 `ScTabs` 的页内选项卡（下划线）形态区分。`v-model` + `items`
+  （`{ key, label | labelKey, disabled? }`，`key` 允许 `null` 作「全部」等空值项）、`ariaLabel`、
+  `@change`；只管显示 / 选中 / 发事件，切换后的请求与表单联动留在页面。
+  内建 `role="radiogroup"/"radio"`、`aria-checked` 与 ←/→/Home/End 键盘导航（跳过禁用项）；
+  外观走 sc 令牌（容器 `--sc-outline` / `--sc-surface-variant`，选中项 `--sc-surface` + `--sc-primary`
+  + `--sc-shadow-sm`），按 `data-platform` 差异化行高（桌面 28px、移动端 34px）。
+  已用于桌面待办的状态筛选与 `SyncFolderEditor` 的远端节点切换。
 - `ScTag`：`type`、`variant`（soft/solid/outline）、`round`。
 - `ScToast`：轻提示宿主，无 props，读取 `composables/useToast` 的 `toasts` 只读状态；
   `TransitionGroup` 进出场、2.8 秒自动消失、最多 3 条、点击 × 关闭，底部居中并避让底部导航与安全区。
@@ -633,13 +641,55 @@ props：
   - **约定**：页内选项卡一律 `ScTabs` + `labelKey`，不再手写 `.tabs/.tab`；需要 sticky /
     覆盖容器样式时用 `class` 经 `$attrs` 落到组件根并写 `:deep(.sc-tabs.xxx)`，
     不要改组件内部样式。
+- **分段选择器标准化：`ScSegmented`**：用户要求把桌面待办界面的 `.seg` 标准化并给出建议名称。
+  盘点发现两套手写分段结构：`main.css` 的全局 `.seg / .seg-item / .seg-item.active`
+  （胶囊式，桌面待办 `AppGtdView` 用）与 `SyncFolderEditor` 内的 scoped `.seg / .seg-item`
+  （表单内紧凑拼合式，无 padding、相邻 border-left、active 用 accent-soft 底色），
+  另有 `mobile.css` 的 `.mobile .seg-item { height:34px }` 尺寸适配。二者交互语义相同
+  （一组互斥按钮、切换有副作用），且都不属于 `ScTabs` 的选项卡形态，故新建独立组件收敛。
+  - **命名建议 `ScSegmented`**（Segmented Control）：业界通用叫法（iOS / Material /
+    Ant Design 同名），与 `ScTabs` 明确分工；全拼符合 `Sc*` 命名习惯，不沿用 `.seg` 缩写。
+    备选 `ScSegmentedControl`（语义完整但偏长）、`ScSegmentGroup`（易与 `ScInputGroup`
+    这类纯拼合容器混淆）。
+  - 新增 `src/components/ScSegmented.vue`：`v-model` + `items`（`{ key, label | labelKey,
+    disabled? }`，与 `ScTabs` 同一契约，`key` 可为 `null`）、`ariaLabel`、`@change`；
+    `role="radiogroup"/"radio"` + `aria-checked` + ←/→/Home/End（跳过禁用项）；
+    桌面 28px / `data-platform="mobile"` 34px 行高沿用旧 `.mobile .seg-item`。
+    `class` 等 `$attrs` 落到根 `.sc-segmented`。
+  - 迁移两处：`AppGtdView` 的 `FILTERS` 从 `value/label` 改 `key/labelKey`，
+    `setFilter`（自写相等守卫 + 赋值 + 请求）改为 `onFilterChange`（只做 `notice=""` + `load()`），
+    **`v-model` 已同步更新 `filter`，`change` 里再做相等判断会因值已更新而误判返回**；
+    `SyncFolderEditor` 的 `NODES` 同样改 `key/labelKey`，`v-model="form.remoteNode"` +
+    `@change="setNode"` 保留 `suggestRemotePath(true)` 联动副作用。
+    紧凑拼合外观统一为胶囊式（选中项由 accent-soft 底色改为表面色块 + 主色字 + 轻阴影），
+    这是标准化的预期视觉收敛。
+  - CSS：`main.css` 删 `.seg / .seg-item / .seg-item.active` 三条全局规则，
+    `mobile.css` 的 `.mobile .seg-item` 从与 `.mobile .chip` 共用的规则中摘除（`.chip` 保留），
+    `SyncFolderEditor` 的 4 条 scoped `.seg*` 规则删除。
+    至此 `src` 全量 grep `class="seg"` / `.seg-item` 零命中（仅组件注释留历史名）。
+  - 配套 `SegmentedExample.vue` + registry `base` 条目 + ScDemo 小节 + docs/AGENTS 同步。
+  - 验证：`npm run build` 通过（2.12s）；产物 `ScSegmented-DCwOqiUd.js` 编译出
+    `role:radiogroup` / `role:radio` / `aria-checked` / `key:r.key??i`（null key 安全）
+    与 `labelKey` 的 `$t` 调用，CSS `ScSegmented-HKUsMeZQ.css` 含全 sc 令牌与
+    `[data-platform=mobile] .sc-segmented__item{height:34px}`；
+    `AppGtdView-BnGCk5u4.js` 含 `ce,{modelValue:L.value,"onUpdate:modelValue":...,items:O,
+    "aria-label":$t("app.gtd.handle"),onChange:ot}`，`useSyncStatus-BknT7Ld9.js` 含
+    `"onUpdate:modelValue":...J.value.remoteNode=...,items:re,onChange:Un`。
+    Vite `ssrLoadModule` + `compileTemplate` 编译 5 个 SFC 模板错误 0；
+    `@vue/server-renderer` 渲染验证 radiogroup / aria-checked / active / labelKey / disabled 全 PASS；
+    `@vue/compiler-sfc` 编译客户端版 + `createRenderer` 假 DOM 真实挂载，用响应式父组件模拟
+    v-model，验证「emit 顺序 update→change、重选不 emit、disabled 不 emit、
+    ArrowRight 跳过禁用项并移动焦点、v-model 回写 active」，全 PASS。
+  - **约定**：筛选 / 枚举值切换一律 `ScSegmented`（`v-model` + `items`，`labelKey` 走 i18n），
+    页内选项卡一律 `ScTabs`；不再手写 `.seg / .seg-item`。`v-model` 已更新状态，
+    `change` 只放业务副作用，不要重复做相等守卫；`key` 用 `null` 表示「全部」等空值项。
 
 ## 5. 预览与验证
 
 开发期启动 `npm run dev`，访问 `http://127.0.0.1:1420/sc-demo.html`：
 
 - 顶部控制条切换 **5 色板 × 明暗 2 主题 × 桌面/移动 2 平台**。
-- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScToast、ScIcon、ScLoadMore、ScFullscreenDialog。
+- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScToast、ScIcon、ScLoadMore、ScFullscreenDialog、ScSegmented。
 - 验证任意色板/主题组合下 `sc-*` 令牌的一致性。
 
 `sc-demo.html` 与 `src/sc-demo-main.js` 不进入生产包（build 只打 `index.html`）。
@@ -651,7 +701,7 @@ props：
 - 入口：桌面「系统」菜单 →「组件示例」；移动端「我的」→「组件示例」。
 - 页面：`src/views/common/scExamples/ScGalleryView.vue`（两端共用 `ScPage`），
   左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
-- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Tag,Icon,Toast,Table,SwipeRow,LoadMore,FullscreenDialog}Example.vue`，
+- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Segmented,Tag,Icon,Toast,Table,SwipeRow,LoadMore,FullscreenDialog}Example.vue`，
   统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
 - 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
   三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。
@@ -681,6 +731,9 @@ props：
    跨端共用的编辑内容组件（如 `SyncFolderEditor`）**不自带窗口骨架、不做 `isMobile()` 判断**，
    由桌面 `ScDialog` / 移动端 `ScFullscreenDialog` 各自包装；内容组件用 `defineExpose` 暴露
    `requestClose` / `askDelete` 给包装方，返回拦截交给函数型 `back` 或 `@close` 转发。
-5. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。
-6. 轻提示调 `showToast` / `toastSuccess` / `toastError`（或 `usePageToast` 接入页面 error/notice），
+5. 筛选 / 枚举值切换用 `ScSegmented`（`v-model` + `items: { key, labelKey, disabled? }`），
+   页内选项卡用 `ScTabs`（`v-model` + 同构 `items`），二者不要混用、不要手写 `.seg` / `.tabs`；
+   `change` 里只放业务副作用，`v-model` 已负责状态更新；`key` 为 `null` 表示「全部」等空值项。
+6. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。
+7. 轻提示调 `showToast` / `toastSuccess` / `toastError`（或 `usePageToast` 接入页面 error/notice），
    宿主 `ScToast` 由 `App.vue` 与两端布局统一挂载，页面不要重复挂载或手写 `.toast*` 结构。

@@ -6,6 +6,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScSegmented from "@/components/ScSegmented.vue";
 import ScTabs from "@/components/ScTabs.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import {
@@ -43,10 +44,11 @@ const props = defineProps({
 
 const emit = defineEmits(["close", "saved", "deleted"]);
 
+// ScSegmented 的 items 契约（key / labelKey），与 TABS 一致。
 const NODES = [
-  { value: REMOTE_NODE.DEVICE, label: "sync.node.devices" },
-  { value: REMOTE_NODE.PUBLIC, label: "sync.node.public" },
-  { value: REMOTE_NODE.SECRET, label: "sync.node.secret" },
+  { key: REMOTE_NODE.DEVICE, labelKey: "sync.node.devices" },
+  { key: REMOTE_NODE.PUBLIC, labelKey: "sync.node.public" },
+  { key: REMOTE_NODE.SECRET, labelKey: "sync.node.secret" },
 ];
 
 const SPACES = {
@@ -700,18 +702,8 @@ function chooseRemotePath() {
 
         <div class="form-row">
           <label>{{ $t("sync.folders.remoteNode") }}</label>
-          <div class="seg">
-            <button
-              v-for="node in NODES"
-              :key="node.value"
-              type="button"
-              class="seg-item"
-              :class="{ active: form.remoteNode === node.value }"
-              @click="setNode(node.value)"
-            >
-              {{ $t(node.label) }}
-            </button>
-          </div>
+          <ScSegmented v-model="form.remoteNode" :items="NODES" :aria-label="$t('sync.folders.remoteNode')"
+            @change="setNode" />
         </div>
 
         <div class="form-row">
@@ -1116,31 +1108,6 @@ function chooseRemotePath() {
 
 .album-row {
   margin-top: 8px;
-}
-
-.seg {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.seg-item {
-  padding: 6px 14px;
-  border: 0;
-  background: var(--panel);
-  color: var(--text-soft);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.seg-item + .seg-item {
-  border-left: 1px solid var(--border);
-}
-
-.seg-item.active {
-  background: var(--accent-soft, #e8f0fe);
-  color: var(--accent);
 }
 
 .sync-editor {

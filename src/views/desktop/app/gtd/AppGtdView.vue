@@ -7,6 +7,7 @@ import ScDialog from "@/components/ScDialog.vue";
 import { onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScSegmented from "@/components/ScSegmented.vue";
 import {
   gtdDetailDelete,
   gtdDetailList,
@@ -22,11 +23,12 @@ import { t } from "@/i18n";
 import { GTD_HANDLE, GTD_NOTICE, GTD_CRITICALITY, GTD_PRIORITY, GTD_REMIND } from "@/enums";
 import { errorText, formatDateTime } from "@/utils/format";
 
+// ScSegmented 的 items 契约：key 为选中值（null 表示「全部」），labelKey 走 $t。
 const FILTERS = [
-  { value: null, label: "common.all" },
-  { value: GTD_HANDLE.TODO, label: "app.gtd.handle.todo" },
-  { value: GTD_HANDLE.DOING, label: "app.gtd.handle.doing" },
-  { value: GTD_HANDLE.DONE, label: "app.gtd.handle.done" },
+  { key: null, labelKey: "common.all" },
+  { key: GTD_HANDLE.TODO, labelKey: "app.gtd.handle.todo" },
+  { key: GTD_HANDLE.DOING, labelKey: "app.gtd.handle.doing" },
+  { key: GTD_HANDLE.DONE, labelKey: "app.gtd.handle.done" },
 ];
 
 const HANDLE_KEYS = {
@@ -189,12 +191,8 @@ async function load(silent = false) {
   }
 }
 
-function setFilter(value) {
-  if (filter.value === value) {
-    return;
-  }
-
-  filter.value = value;
+/** v-model 已更新 filter，change 只负责筛选后的业务副作用（重新请求）。 */
+function onFilterChange() {
   notice.value = "";
   load();
 }
@@ -439,12 +437,7 @@ onMounted(() => load());
     <input v-model="quickTitle" class="input gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
       :disabled="quickAdding" @keyup.enter="quickAdd" />
 
-    <div class="seg">
-      <button v-for="item in FILTERS" :key="String(item.value)" type="button" class="seg-item"
-        :class="{ active: filter === item.value }" @click="setFilter(item.value)">
-        {{ $t(item.label) }}
-      </button>
-    </div>
+    <ScSegmented v-model="filter" :items="FILTERS" :aria-label="$t('app.gtd.handle')" @change="onFilterChange" />
 
     <div class="gtd-list">
       <p v-if="loading" class="gtd-empty">{{ $t("common.loading") }}</p>
