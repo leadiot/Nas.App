@@ -110,9 +110,8 @@ async function refresh() {
 }
 
 async function toggleWatch(row) {
-  // 只与自身操作互斥：不与「常用目录 / 恢复目录」共享 busy，
-  // 否则任何长时间挂起的批量操作都会把整列 watch 按钮变成 disabled。
-  if (watchBusyId.value !== null) return;
+  alert(row.id);
+  if (busy.value || watchBusyId.value !== null) return;
   watchBusyId.value = row.id;
   error.value = "";
   notice.value = "";
@@ -473,50 +472,7 @@ function onRowClick(row) {
   openView(row);
 }
 
-/**
- * watch 按钮的触摸兜底：部分 Android WebView 在祖先 touch-action / 手势接管下
- * 会吞掉合成 click，只靠 @click 会表现为「点了没反应」。这里在 touchend 上
- * 判定为短距离轻触即执行业务，并用 lastTap 去重避免与随后的 click 双触发。
- */
-const tapStart = { x: 0, y: 0, id: null };
-let lastTapId = null;
-let lastTapAt = 0;
-
-function onWatchTouchStart(event, row) {
-  const touch = event.changedTouches?.[0];
-  tapStart.x = touch?.clientX ?? 0;
-  tapStart.y = touch?.clientY ?? 0;
-  tapStart.id = row.id;
-}
-
-function onWatchTouchEnd(event, row) {
-  if (tapStart.id !== row.id) return;
-  tapStart.id = null;
-  const touch = event.changedTouches?.[0];
-  // 有位移说明是滑动意图，交给 ScSwipeRow 的手势，不算点击
-  if (
-    touch &&
-    (Math.abs(touch.clientX - tapStart.x) > 10 ||
-      Math.abs(touch.clientY - tapStart.y) > 10)
-  ) {
-    return;
-  }
-  lastTapId = row.id;
-  lastTapAt = Date.now();
-  startWatch(row);
-}
-
 function onWatchClick(row) {
-  alert(row.id);
-  if (lastTapId === row.id && Date.now() - lastTapAt < 700) {
-    lastTapId = null;
-    return;
-  }
-  alert("row.id");
-  startWatch(row);
-}
-
-function startWatch(row) {
   closeOpenSwipe();
   toggleWatch(row);
 }
@@ -622,17 +578,13 @@ function onRowKeydown(event, row) {
               </span>
             </div>
 
-            <!-- 忙碌态用 aria-disabled / aria-busy，不用 disabled：后者会让合成 click
-                 穿透到行，冒泡到 onFrontClick 后误打开同步文件 -->
             <button
               type="button"
               class="mf-watch"
               :class="{ running: isRunning(row) }"
-              :aria-disabled="watchBusyId === row.id"
+              :disabled="busy || watchBusyId === row.id"
               :aria-busy="watchBusyId === row.id"
               :aria-label="isRunning(row) ? $t('sync.tasks.stop') : $t('sync.tasks.start')"
-              @touchstart.passive="onWatchTouchStart($event, row)"
-              @touchend="onWatchTouchEnd($event, row)"
               @click.stop="onWatchClick(row)"
             >
               <ScIcon v-if="isRunning(row)" name="watch-pause" />
@@ -802,30 +754,18 @@ function onRowKeydown(event, row) {
 .mf-watch {
   /* 行内按钮压在前置层之上，避免被前景层 / 手势层的合成层遮挡命中测试 */
   position: relative;
-  z-index: 2;
+  z-index: 1;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: var(--brand-soft);
   color: var(--text);
-  /* 禁用双击缩放等延迟手势，让 WebView 尽快派发点击 */
-  touch-action: manipulation;
-  cursor: pointer;
-}
-
-.mf-watch:active {
-  background: var(--hover);
-}
-
-.mf-watch:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .mf-watch.running {
@@ -837,30 +777,22 @@ function onRowKeydown(event, row) {
   height: 16px;
 }
 
-/* 忙碌态只用 aria 语义 + 视觉，绝不用 disabled 属性：
-   disabled 的 button 不派发 click，合成 click 会落到父级 .mf-row-front 并冒泡到
-   ScSwipeRow.onFrontClick，表现为「点 watch 却打开了同步文件」。
-   防重复由 toggleWatch 的 watchBusyId 守卫负责。 */
-.mf-watch[aria-busy="true"] {
-  opacity: 0.6;
+.mf-watch:disabled {
+  opacity: 0.5;
 }
 
 .mf-more {
-  position: relative;
-  z-index: 2;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  touch-action: manipulation;
-  cursor: pointer;
 }
 
 .mf-more svg {

@@ -196,11 +196,9 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 - `ScSwipeRow`（移动）：左滑操作行，`width`（单按钮宽度，默认 80）、`actions`（`{ key, label, variant }`，
   `variant` 缺省时 delete 用危险色、其余用品牌色）、`action/click/open/close` 事件与
   `open/close/toggle` 暴露方法；touch 手势自管，靠 `composables/useSwipe` 的 `swipeState` 单例保证同一时刻只有一行展开。
-  **手势起点落在行内交互控件时不接管手势**：控件选择器为
-  `button, a, input, select, textarea, label, .sc-swipe__control`，`onStart` 用 `event.target.closest()`
-  加 `event.composedPath()` 双保险记 `startInteractive`，`onMove`/`onEnd` 直接放行，
-  避免 `preventDefault()` 阻止浏览器合成 click 导致行内工具按钮「点了没反应」；
-  普通区域仍可左滑，滑动后 400ms 的点击防误触不变。
+  **手势起点落在行内交互控件（button/a/input/select/textarea/label）时不接管手势**：
+  `onStart` 记 `startInteractive`，`onMove`/`onEnd` 直接放行，避免 `preventDefault()` 阻止浏览器
+  合成 click 导致行内工具按钮「点了没反应」；普通区域仍可左滑，滑动后 400ms 的点击防误触不变。
 - `ScLoadMore`（移动）：上滑加载更多的**尾部触底组件**，`loading`（请求中）、`hasMore`（还有下一页）、
   `count`（已加载条数，为 0 时只保留观察哨兵、不渲染文案）与 `@load` 事件；`#default` 槽可覆盖
   「可加载但未触发」时的空白占位。内部自持哨兵并调用 `composables/useLoadMore`
@@ -238,20 +236,8 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 - 点击只绑 `ScSwipeRow` 的 `@click`。`ScListItem` 是 `<button v-bind="$attrs">`，若同时绑 `@click`
   会透传后冒泡到 `.sc-swipe__front` 的 `onFrontClick`，导致业务触发两次。
 - 行内需要额外工具按钮时不能用 `ScListItem`（其根节点已是 button），改用自定义前景 `div` +
-  内部 `<button @click.stop class="sc-swipe__control">`；`@click.stop` 阻止冒泡到 `onFrontClick`，
-  且 `ScSwipeRow` 不接管控件起点的手势。按钮补 `touch-action: manipulation` 与 `z-index: 2`。
-- **行内按钮必须有 tap 兜底**：部分 Android WebView 在祖先 `touch-action` / 手势接管下会吞掉
-  合成 click，只绑 `@click` 会表现为「点了没反应」。范式为按钮上同时绑
-  `@touchstart.passive`（记起点）与 `@touchend`（位移 ≤10px 才算轻触，立即执行业务），
-  `@click` 用 `lastTapId + 700ms` 去重避免双触发；`touchend` **不加 `.stop`**，让它冒泡到
-  `ScSwipeRow.onEnd` 复位 `startInteractive`。同步目录页 watch 按钮即此形态
-  （`@touchstart.passive="onWatchTouchStart($event, row)"` / `@touchend="onWatchTouchEnd(...)"`）。
-- 行内按钮的忙碌守卫只用**自身操作独立 id**（如 `watchBusyId`），不要与页面级 `busy`
-  （批量 / 弹窗操作）共享，否则任何挂起的异步操作都会把整列按钮变成不可点。
-  **忙碌态禁用一律用 `aria-disabled` / `aria-busy` + CSS 视觉，绝不用 `disabled` 属性**：
-  disabled 的 button 不派发 click，合成 click 会直接落到父级前景 div 并冒泡到
-  `onFrontClick`，表现为「点行内按钮却打开了整行页面」；防重复由业务守卫负责。
-  `ScSwipeRow.onFrontClick` 另有 `isControl(event.target)` 兜底，控件 click 未自行 stop 时也不会误跳转。
+  内部 `<button @click.stop>`；`@click.stop` 阻止冒泡到 `onFrontClick`，且 `ScSwipeRow` 不接管
+  交互控件起点的手势。同步目录页的 watch / more 按钮即此形态。
 - `@action` 参数是 `action.key`（字符串），不是 action 对象；用 `@action="onAction(row, $event)"` 接 key。
 - 左滑行用 `:arrow="false"`（`ScListItem.arrow` 默认 `true`）。
 
@@ -277,10 +263,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   常用目录弹窗内容同样收敛为 `ScList`（内建 loading / `#empty`）+ `ScListItem`
   （`:title` / `:subtitle`、`:arrow="false"`、`#leading` 勾选框），不再手写 `.mf-dialog-list` /
   `.mf-dialog-item`；`ScDialog__content` 已是唯一滚动层，弹窗列表不再自带 `overflow`。
-  watch 按钮改用独立 `watchBusyId` 守卫（彻底与 `busy` 解耦）与 `pendingWatch` 乐观状态，
-  点击瞬间翻转图标 / aria-label；并加 `touchstart/touchend` tap 兜底，保证 WebView 吞掉
-  合成 click 时仍能响应，`@click` 侧做去重。忙碌态**不用 `disabled`**（会令合成 click
-  穿透到行、误打开同步文件），改 `aria-disabled` / `aria-busy` + CSS 视觉。
+  watch 按钮改用独立 `watchBusyId` 守卫与 `pendingWatch` 乐观状态，点击瞬间翻转图标 / aria-label。
 - **桌面**：`DesktopLayout` 状态栏的离线标记保持原样，本轮未统一到 `ScNoticeBar`。
 - **按钮**：全项目 274 处 `class="btn*"`（51 个视图文件）与 13 处 `class="icon-btn"`（6 个文件）
   已替换为 `ScButton`；仅 `main.css` 中的旧 `.btn*` 规则和列表页骨架

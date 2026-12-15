@@ -28,13 +28,6 @@ const moved = ref(false);
 const startInteractive = ref(false);
 let swipedAt = 0;
 
-/** 行内交互控件：命中后整段手势都不接管，保证浏览器能正常合成 click。 */
-const CONTROL_SELECTOR = "button, a, input, select, textarea, label, .sc-swipe__control";
-
-function isControl(node) {
-  return !!node?.closest?.(CONTROL_SELECTOR);
-}
-
 const totalWidth = computed(() => props.actions.length * props.width);
 const opened = computed(() => offset.value !== 0);
 
@@ -84,10 +77,9 @@ function onStart(event) {
   startY.value = touch?.clientY ?? 0;
   startOffset.value = offset.value;
   moved.value = false;
-  // event.target 在部分 WebView 下可能落在 svg 内部或阴影节点，composedPath 作双保险；
-  // 起点一旦是控件，onMove/onEnd 全程放行，不做 preventDefault、不平移前景层。
-  const path = typeof event.composedPath === "function" ? event.composedPath() : [];
-  startInteractive.value = isControl(event.target) || path.some(isControl);
+  startInteractive.value = !!event.target?.closest?.(
+    "button, a, input, select, textarea, label",
+  );
 }
 
 function onMove(event) {
@@ -132,12 +124,7 @@ function onEnd() {
   }
 }
 
-function onFrontClick(event) {
-  // 防御：行内控件的 click 若未自行 stop 而冒泡到这里，不能当成整行点击
-  // （否则会误触发页面跳转）。控件自身仍应优先用 @click.stop。
-  if (isControl(event?.target)) {
-    return;
-  }
+function onFrontClick() {
   if (Date.now() - swipedAt < 400) {
     return;
   }
