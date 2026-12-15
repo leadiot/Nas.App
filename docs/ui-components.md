@@ -196,13 +196,10 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 - `ScSwipeRow`（移动）：左滑操作行，`width`（单按钮宽度，默认 80）、`actions`（`{ key, label, variant }`，
   `variant` 缺省时 delete 用危险色、其余用品牌色）、`action/click/open/close` 事件与
   `open/close/toggle` 暴露方法；touch 手势自管，靠 `composables/useSwipe` 的 `swipeState` 单例保证同一时刻只有一行展开。
-  **手势起点落在行内交互控件（button/a/input/select/textarea/label）时不接管手势**：
-  `onStart` 记 `startInteractive`，`onMove`/`onEnd` 直接放行，避免 `preventDefault()` 阻止浏览器
-  合成 click 导致行内工具按钮「点了没反应」；普通区域仍可左滑，滑动后 400ms 的点击防误触不变。
 - `ScLoadMore`（移动）：上滑加载更多的**尾部触底组件**，`loading`（请求中）、`hasMore`（还有下一页）、
   `count`（已加载条数，为 0 时只保留观察哨兵、不渲染文案）与 `@load` 事件；`#default` 槽可覆盖
   「可加载但未触发」时的空白占位。内部自持哨兵并调用 `composables/useLoadMore`
-  （以最近的 `.sc-panel__body` 为 root、未用 `ScPanel` 时退回 `.host-body`，`rootMargin: 240px 0px`），命中且 `hasMore && !loading` 时 `emit("load")`；
+  （以 `.view` 滚动容器为 root、`rootMargin: 240px 0px`），命中且 `hasMore && !loading` 时 `emit("load")`；
   三态文案用 `common.loading` / `common.noMore`。`$attrs` 透传到根节点，`margin-tabbar` 等页面级 class 继续可用。
   `loading` 可省略（默认 false），适用于便签这类本地切片分页（无请求中态，`@load` 只需让页面推进 `limit`）。
   **只做交互骨架**：分页请求留在页面的 `@load`，`ScList` 保持不变，二者只渲染列表尾部一小块。
@@ -235,9 +232,6 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 约定：
 - 点击只绑 `ScSwipeRow` 的 `@click`。`ScListItem` 是 `<button v-bind="$attrs">`，若同时绑 `@click`
   会透传后冒泡到 `.sc-swipe__front` 的 `onFrontClick`，导致业务触发两次。
-- 行内需要额外工具按钮时不能用 `ScListItem`（其根节点已是 button），改用自定义前景 `div` +
-  内部 `<button @click.stop>`；`@click.stop` 阻止冒泡到 `onFrontClick`，且 `ScSwipeRow` 不接管
-  交互控件起点的手势。同步目录页的 watch / more 按钮即此形态。
 - `@action` 参数是 `action.key`（字符串），不是 action 对象；用 `@action="onAction(row, $event)"` 接 key。
 - 左滑行用 `:arrow="false"`（`ScListItem.arrow` 默认 `true`）。
 
@@ -260,10 +254,11 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   闸门暂停提示走全局 `ScNoticeBar`。删除手写 `ul.mobile-list`、`.mobile-more`、`.mf-menu`
   遮罩菜单、页面内 `gateBanner` 横幅与未使用的删除确认框；`useLoadMore` 的哨兵滚动根同步
   改为 `.sc-panel__body`（旧 `.view` 容器已删除，未用 `ScPanel` 的页退回 `.host-body`）。
-  常用目录弹窗内容同样收敛为 `ScList`（内建 loading / `#empty`）+ `ScListItem`
-  （`:title` / `:subtitle`、`:arrow="false"`、`#leading` 勾选框），不再手写 `.mf-dialog-list` /
-  `.mf-dialog-item`；`ScDialog__content` 已是唯一滚动层，弹窗列表不再自带 `overflow`。
-  watch 按钮改用独立 `watchBusyId` 守卫与 `pendingWatch` 乐观状态，点击瞬间翻转图标 / aria-label。
+  常用目录弹窗的候选列表也收敛为 `ScList`（`:loading` / `:empty` + `#empty` 显示
+  `commonError` 或 `sync.folders.commonEmpty`）→ `ScListItem`（`#leading` 勾选框、
+  `title` / `subtitle`、`arrow=false`）；分隔线由 `ScList--divided` 单一提供，
+  用 `:deep(.sc-list-item) { border-bottom: 0 }` 去掉行自带的边框，状态区高度压到 72px。
+  勾选框用 `@click.stop.prevent` 防止与行按钮的 `@click` 造成一次点击切换两次。
 - **桌面**：`DesktopLayout` 状态栏的离线标记保持原样，本轮未统一到 `ScNoticeBar`。
 - **按钮**：全项目 274 处 `class="btn*"`（51 个视图文件）与 13 处 `class="icon-btn"`（6 个文件）
   已替换为 `ScButton`；仅 `main.css` 中的旧 `.btn*` 规则和列表页骨架
@@ -291,8 +286,8 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   `v-model:open` / `:open + @close`、`title`、`#actions` 槽与 `useBackHandler` 返回键语义不变。
   差异：默认槽包进 `.sc-dialog__content`（`flex:1` + `overflow-y:auto`），`header` / `footer`
   条件渲染；间距由叠加的 24/28px 收紧为 12/16px，圆角 10px→12px，内容色继承改为
-  `--sc-on-surface-variant`。`.detail-list` / `.mf-dialog-list` 自带的 `overflow-y:auto`
-  变为冗余但无害。`main.css` 的 `.dialog-mask / .dialog / .dialog-title / .dialog-text /
+  `--sc-on-surface-variant`。`.detail-list` 自带的 `overflow-y:auto` 变为冗余但无害
+  （`.mf-dialog-list` 后续改由 `ScList` 承载，已去掉该局部规则）。`main.css` 的 `.dialog-mask / .dialog / .dialog-title / .dialog-text /
   .dialog-input / .dialog-actions` 仍被 `SyncFolderEditor`、移动端 app 各页、`BindView`
   等几十处手写弹层使用，本次保留（后续两轮已全部收敛到 `ScDialog`，`main.css` 现只留
   `.dialog-text / .dialog-input`）；`mobile.css` 的 `.mobile .dialog-actions .btn`

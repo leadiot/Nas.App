@@ -22,10 +22,6 @@ const startX = ref(0);
 const startY = ref(0);
 const startOffset = ref(0);
 const moved = ref(false);
-// 手势起点是否落在行内交互控件上（按钮 / 勾选框 / 链接等）。
-// 这类区域必须让浏览器正常合成 click，否则 onMove 的 preventDefault() 会吞掉
-// 按钮的点击事件，表现为「行内 watch / more 按钮点了没反应」。
-const startInteractive = ref(false);
 let swipedAt = 0;
 
 const totalWidth = computed(() => props.actions.length * props.width);
@@ -77,13 +73,9 @@ function onStart(event) {
   startY.value = touch?.clientY ?? 0;
   startOffset.value = offset.value;
   moved.value = false;
-  startInteractive.value = !!event.target?.closest?.(
-    "button, a, input, select, textarea, label",
-  );
 }
 
 function onMove(event) {
-  if (startInteractive.value) return;
   const touch = event.changedTouches?.[0];
   if (!touch) {
     return;
@@ -105,10 +97,6 @@ function onMove(event) {
 }
 
 function onEnd() {
-  if (startInteractive.value) {
-    startInteractive.value = false;
-    return;
-  }
   if (!moved.value) {
     return;
   }

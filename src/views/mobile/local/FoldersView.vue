@@ -28,7 +28,6 @@ import {
   syncFolderList,
   syncFolderRestore,
   syncFolderSave,
-  syncFolderSetEnabled,
   syncStart,
   syncStop,
   terminalStatus,
@@ -36,7 +35,7 @@ import {
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
-import { useSyncStatus, watchStatusText } from "@/composables/useSyncStatus";
+import { useSyncStatus } from "@/composables/useSyncStatus";
 import { usePageToast, showToast } from "@/composables/useToast";
 import { dismissNotice, pushNotice } from "@/composables/useGlobalNotices";
 import { BOOLEAN, CONFLICT, DELETE_STRATEGY, FREQUENCY, REMOTE_NODE, SYNC_MODE, WATCH } from "@/enums";
@@ -46,7 +45,9 @@ import { filterLogsByFolder } from "@/views/common/logFilter";
 import { ensureStoragePermission } from "@/composables/useStoragePermission";
 import { closeOpenSwipe } from "@/composables/useSwipe";
 
-const { folderStatus, gateBanner, refreshStatus, startStatusTimer, stopStatusTimer, statusOf } = useSyncStatus();
+const {
+  folderStatus, gateBanner, refreshStatus, startStatusTimer, stopStatusTimer, statusOf, isRunning, statusText,
+} = useSyncStatus();
 
 const rows = ref([]);
 // 首帧即「加载中」：避免 ScList 先闪一下空态再切到加载态（旧模板也有该问题）。
@@ -67,12 +68,6 @@ watch(gateBanner, updateGateNotice);
 onBeforeUnmount(() => dismissNotice(GATE_NOTICE_ID));
 
 const busy = ref(false);
-// watch 操作独立守卫：不与「常用目录 / 恢复目录」共享 busy，避免某个异步操作
-// 长时间挂起时把整列 watch 按钮都变成 disabled（表现为点了没反应）。
-const watchBusyId = ref(null);
-// 乐观状态：点击瞬间先翻转图标 / aria-label，等 refresh() 拉回真实状态再撤销，
-// 让按钮在 API 往返期间就有明确反馈。
-const pendingWatch = ref({});
 const error = ref("");
 const notice = ref("");
 
@@ -109,33 +104,29 @@ async function refresh() {
   }
 }
 
+// 侦听开关与桌面端同语义：只做启动 / 停止，未启用的目录由后端直接拒绝，不隐式启用。
+const WATCH_ACTIONS = {
+  start: { run: syncStart, messageKey: "sync.tasks.notice.started" },
+  stop: { run: syncStop, messageKey: "sync.tasks.notice.stopped" },
+};
+
 async function toggleWatch(row) {
-  alert(row.id);
-  if (busy.value || watchBusyId.value !== null) return;
-  watchBusyId.value = row.id;
+  if (busy.value) return;
+  busy.value = true;
   error.value = "";
   notice.value = "";
-  const stopping = row.status?.watch === WATCH.RUNNING;
-  pendingWatch.value = {
-    ...pendingWatch.value,
-    [String(row.id)]: stopping ? WATCH.STOPPED : WATCH.RUNNING,
-  };
   try {
-    if (stopping) {
-      await syncStop(row.id);
-    } else if (row.enabled) {
-      await syncStart(row.id);
-    } else {
-      await syncFolderSetEnabled(row.id, true);
-    }
+    const action = WATCH_ACTIONS[isRunning(row) ? "stop" : "start"];
+    await action.run(row.id);
+    notice.value = t("sync.taskNotice", {
+      name: row.name || row.id,
+      message: t(action.messageKey),
+    });
     await refresh();
   } catch (e) {
     error.value = errorText(e);
   } finally {
-    const next = { ...pendingWatch.value };
-    delete next[String(row.id)];
-    pendingWatch.value = next;
-    watchBusyId.value = null;
+    busy.value = false;
   }
 }
 
@@ -332,35 +323,16 @@ function formatRowTime(value) {
   return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
 }
 
-function isRunning(row) {
-  const pending = pendingWatch.value[String(row.id)];
-  return (pending ?? row.status?.watch) === WATCH.RUNNING;
-}
-
-// 主状态单独一行；错误文案可能较长，允许折到第二行。
-function rowState(row) {
-  if (!row.enabled) {
-    return t("common.disabled");
-  }
-
+// 次要信息另起一行：错误优先（对应桌面端独立的 error 列），否则运行中展示待上传 / 待下载 / 最近同步。
+function rowMeta(row) {
   const status = row.status;
   if (!status) {
-    return t("sync.tasks.state.stopped");
+    return "";
   }
   if (status.error) {
     return status.error;
   }
-  return watchStatusText(status);
-}
-
-// 次要信息另起一行，避免待上传/待下载/最近同步挤在主状态后被截断。
-function rowMeta(row) {
-  if (!row.enabled) {
-    return "";
-  }
-
-  const status = row.status;
-  if (!status || status.error || status.watch !== WATCH.RUNNING) {
+  if (status.watch !== WATCH.RUNNING) {
     return "";
   }
 
@@ -565,15 +537,17 @@ function onRowKeydown(event, row) {
               <span class="cell-title" :title="row.name">{{ row.name }}</span>
               <span
                 class="mf-state"
-                :class="{
-                  danger: !!row.status?.error,
-                  running: row.enabled && isRunning(row) && !row.status?.error,
-                }"
-                :title="rowState(row)"
+                :class="{ running: isRunning(row) && !row.status?.error }"
+                :title="statusText(row)"
               >
-                {{ rowState(row) }}
+                {{ statusText(row) }}
               </span>
-              <span v-if="rowMeta(row)" class="cell-sub" :title="rowMeta(row)">
+              <span
+                v-if="rowMeta(row)"
+                class="cell-sub"
+                :class="{ danger: !!row.status?.error }"
+                :title="rowMeta(row)"
+              >
                 {{ rowMeta(row) }}
               </span>
             </div>
@@ -582,8 +556,7 @@ function onRowKeydown(event, row) {
               type="button"
               class="mf-watch"
               :class="{ running: isRunning(row) }"
-              :disabled="busy || watchBusyId === row.id"
-              :aria-busy="watchBusyId === row.id"
+              :disabled="busy"
               :aria-label="isRunning(row) ? $t('sync.tasks.stop') : $t('sync.tasks.start')"
               @click.stop="onWatchClick(row)"
             >
@@ -636,20 +609,17 @@ function onRowKeydown(event, row) {
     />
   </ScFullscreenDialog>
 
-  <!-- 公共文件夹弹窗：加载 / 空态 / 分隔与行骨架统一交给 ScList + ScListItem，
-       勾选框走 #leading，页面只保留候选数据与选中态。
-       ScDialog__content 已是唯一滚动层，故 ScList 不再自带 overflow。 -->
+  <!-- 公共文件夹弹窗：候选用 ScList 承载，加载 / 空 / 错误态走内建状态插槽；
+       行用 ScListItem 的 #leading 放勾选框，标题 / 副标题用 title / subtitle。 -->
   <ScDialog v-model:open="commonOpen" :title="$t('sync.folders.commonDialogTitle')">
-    <p v-if="commonError" class="mf-dialog-tip danger">{{ commonError }}</p>
     <ScList
-      v-else
-      class="mf-dialog-list"
-      :divided="false"
       :loading="commonLoading"
       :empty="!commonLoading && candidates.length === 0"
     >
       <template #empty>
-        <p class="mf-dialog-tip">{{ $t("sync.folders.commonEmpty") }}</p>
+        <p class="mf-dialog-tip" :class="{ danger: !!commonError }">
+          {{ commonError || $t("sync.folders.commonEmpty") }}
+        </p>
       </template>
       <ScListItem
         v-for="item in candidates"
@@ -660,12 +630,13 @@ function onRowKeydown(event, row) {
         @click="toggleCandidate(item.path)"
       >
         <template #leading>
+          <!-- prevent 阻止原生勾选切换（checked 完全由 selected 控制），
+               stop 避免冒泡到行按钮造成一次点击切换两次。 -->
           <input
             type="checkbox"
-            class="mf-dialog-check"
             :checked="!!selected[item.path]"
             :aria-label="item.name"
-            @click.stop="toggleCandidate(item.path)"
+            @click.stop.prevent="toggleCandidate(item.path)"
           />
         </template>
       </ScListItem>
@@ -743,18 +714,16 @@ function onRowKeydown(event, row) {
   -webkit-line-clamp: 2;
 }
 
-.mf-state.danger {
-  color: var(--danger);
-}
-
 .mf-state.running {
   color: var(--success);
 }
 
+/* 错误文案占用次要行（与桌面端独立的 error 列对应），不再覆盖主状态。 */
+.cell-sub.danger {
+  color: var(--danger);
+}
+
 .mf-watch {
-  /* 行内按钮压在前置层之上，避免被前景层 / 手势层的合成层遮挡命中测试 */
-  position: relative;
-  z-index: 1;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -809,8 +778,8 @@ function onRowKeydown(event, row) {
   outline-offset: -2px;
 }
 
-/* 常用目录弹窗：纵向布局与滚动由 ScDialog__content 提供，行骨架 / 加载 / 空态
-   由 ScList + ScListItem 提供，本块只补提示文案与勾选框尺寸。 */
+/* 弹窗的纵向布局与滚动由 ScDialog 的 .sc-dialog__content 提供；
+   本块只收敛 ScList 内建状态区高度与分隔线来源。 */
 .mf-dialog-tip {
   margin: 0;
   color: var(--muted);
@@ -820,16 +789,5 @@ function onRowKeydown(event, row) {
 
 .mf-dialog-tip.danger {
   color: var(--danger);
-}
-
-.mf-dialog-list :deep(.sc-list-item:last-child) {
-  border-bottom: 0;
-}
-
-.mf-dialog-check {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--accent);
 }
 </style>
