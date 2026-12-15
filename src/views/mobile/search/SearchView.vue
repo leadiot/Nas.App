@@ -214,7 +214,7 @@ onActivated(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('search.title')">
+  <div class="search-page">
       <form class="search-form" @submit.prevent="performSearch()">
         <ScIcon name="search" class="search-icon" />
         <input v-model="keyword" type="text" class="search-input" :placeholder="$t('home.searchHint')"
@@ -262,7 +262,7 @@ onActivated(() => {
           </ScList>
         </ScCard>
       </template>
-  </ScPage>
+  </div>
 </template>
 
 <style scoped>

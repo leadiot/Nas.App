@@ -52,7 +52,7 @@ const MOBILE_PAGES = {
   [PAGE_KEYS.bind]: { titleKey: "bind.title", component: MobileBindView, closable: false },
   // ownAppbar：页面已迁移到 ScPage，appbar / 分段由页面自持，布局让出全局 appbar。
   // 仅 remote 分区根页、about 与查看器仍沿用布局的全局 appbar（未用 ScPage）。
-  [PAGE_KEYS.home]: { titleKey: "menu.home", component: MobileHomeView, closable: false, ownAppbar: true },
+  [PAGE_KEYS.home]: { titleKey: "menu.home", component: MobileHomeView, closable: false },
   [PAGE_KEYS.folders]: { titleKey: "menu.folders", component: FoldersView, ownAppbar: true },
   // 桌面 menu.sync 是「同步任务」列表，移动端改为浏览目录文件，标题单独使用 syncFiles
   [PAGE_KEYS.sync]: { titleKey: "menu.syncFiles", component: SyncView, ownAppbar: true },
@@ -66,7 +66,7 @@ const MOBILE_PAGES = {
   [PAGE_KEYS.contacts]: { titleKey: "quick.contacts", component: AppContactsView, ownAppbar: true },
   [PAGE_KEYS.sms]: { titleKey: "quick.sms", component: AppSmsView, ownAppbar: true },
   [PAGE_KEYS.totp]: { titleKey: "quick.totp", component: AppTotpView, ownAppbar: true },
-  [PAGE_KEYS.search]: { titleKey: "search.title", component: SearchView, ownAppbar: true },
+  [PAGE_KEYS.search]: { titleKey: "search.title", component: SearchView },
   [PAGE_KEYS.remote]: { titleKey: "mobile.nav.remote", component: RemoteView, ownAppbar: true },
   [PAGE_KEYS.mine]: { titleKey: "mine.title", component: ProfilesView, ownAppbar: true },
   [PAGE_KEYS.about]: { titleKey: "menu.about", component: AboutView },

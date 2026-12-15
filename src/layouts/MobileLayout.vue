@@ -140,12 +140,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 沿用旧居中确认框的等宽操作按钮，其余外观交给 ScDialog。 */
-:deep(.sc-dialog__actions .sc-button) {
-  flex: 1;
-  justify-content: center;
-}
-
 .shell {
   display: flex;
   flex-direction: column;

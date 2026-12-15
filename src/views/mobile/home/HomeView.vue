@@ -185,7 +185,7 @@ onActivated(loadRecent);
 </script>
 
 <template>
-  <ScPage :title="$t('menu.home')">
+  <div class="home-page">
     <button type="button" class="search-bar" @click="openSearch">
       <ScIcon name="search" class="search-icon" />
       <span class="search-hint">{{ $t("home.searchHint") }}</span>
@@ -233,7 +233,7 @@ onActivated(loadRecent);
         </ScListItem>
       </ScList>
     </ScCard>
-  </ScPage>
+  </div>
 </template>
 
 <style scoped>

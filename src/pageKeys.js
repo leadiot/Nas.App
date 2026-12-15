@@ -94,8 +94,6 @@ export const APP_PAGE_KEYS = Object.freeze([
 /** 移动端需要满宽贴边的页面（含沉浸式查看器）。 */
 export const FLUSH_PAGE_KEYS = Object.freeze(
   new Set([
-    PAGE_KEYS.home,
-    PAGE_KEYS.search,
     ...DOC_PAGE_KEYS,
     PAGE_KEYS.folders,
     PAGE_KEYS.sync,
