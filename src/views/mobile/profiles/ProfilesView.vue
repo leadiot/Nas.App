@@ -10,6 +10,7 @@ import ScIcon from "@/components/ScIcon.vue";
 import ScSwitch from "@/components/ScSwitch.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScChoiceDialog from "@/components/ScChoiceDialog.vue";
+import ScPage from "@/components/ScPage.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import { getAppInfo, getConfig } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
@@ -242,230 +243,220 @@ async function handleLogout() {
 </script>
 
 <template>
-  <div class="mobile-page mine">
-    <section class="mobile-card profile">
-      <span class="avatar">
-        <ScIcon name="avatar" />
-      </span>
-      <div class="profile-text">
-        <p class="name">{{ displayName || "—" }}</p>
-        <p class="code">{{ userCodes || "—" }}</p>
-      </div>
-    </section>
-
-    <section class="mobile-card">
-      <div class="row">
-        <span class="label">{{ $t("mine.terminalName") }}</span>
-        <span class="value">{{ terminalName || "—" }}</span>
-      </div>
-      <div class="row">
-        <span class="label">{{ $t("mine.terminalCodes") }}</span>
-        <span class="value">{{ terminalCodes || "—" }}</span>
-      </div>
-      <div class="row">
-        <span class="label">{{ $t("bind.host") }}</span>
-        <span class="value">{{ session.info?.host || "—" }}</span>
-      </div>
-    </section>
-
-    <section class="group">
-      <h2 class="group-title">{{ $t("menu.group.sync") }}</h2>
-      <div class="mobile-card">
-        <button type="button" class="row action" @click="openSync">
-          <span class="label">{{ $t("sync.config.title") }}</span>
-          <ScIcon class="chevron" name="chevron-right" />
-        </button>
-      </div>
-    </section>
-
-    <section class="group">
-      <h2 class="group-title">{{ $t("mine.group.general") }}</h2>
-      <div class="mobile-card">
-        <button type="button" class="row action" @click="openTheme">
-          <span class="label">{{ $t("mine.appearance") }}</span>
-          <span class="row-side">
-            <span class="value">{{ themeLabel }}</span>
-            <ScIcon class="chevron" name="chevron-right" />
-          </span>
-        </button>
-        <button type="button" class="row action" @click="openPalette">
-          <span class="label">{{ $t("settings.accentColor") }}</span>
-          <span class="row-side">
-            <span class="value">{{ paletteLabel }}</span>
-            <ScIcon class="chevron" name="chevron-right" />
-          </span>
-        </button>
-        <button type="button" class="row action" @click="languageOpen = true">
-          <span class="label">{{ $t("settings.language") }}</span>
-          <span class="row-side">
-            <span class="value">{{ languageLabel }}</span>
-            <ScIcon class="chevron" name="chevron-right" />
-          </span>
-        </button>
-      </div>
-    </section>
-
-    <section class="group">
-      <h2 class="group-title">{{ $t("menu.about") }}</h2>
-      <div class="mobile-card">
-        <button type="button" class="row action" @click="openPage('scGallery')">
-          <span class="label">{{ $t("menu.scGallery") }}</span>
-          <ScIcon class="chevron" name="chevron-right" />
-        </button>
-        <button type="button" class="row action" @click="openPage('about')">
-          <span class="label">{{ $t("menu.about") }}</span>
-          <ScIcon class="chevron" name="chevron-right" />
-        </button>
-        <button type="button" class="row action" @click="openDoc('help')">
-          <span class="label">{{ $t("mine.help") }}</span>
-          <ScIcon class="chevron" name="chevron-right" />
-        </button>
-        <button type="button" class="row action" @click="openDoc('terms')">
-          <span class="label">{{ $t("mine.terms") }}</span>
-          <ScIcon class="chevron" name="chevron-right" />
-        </button>
-        <button type="button" class="row action" @click="openDoc('privacy')">
-          <span class="label">{{ $t("mine.privacy") }}</span>
-          <ScIcon class="chevron" name="chevron-right" />
-        </button>
-        <button type="button" class="row action" @click="updateOpen = true">
-          <span class="label">{{ $t("mine.checkUpdate") }}</span>
-          <ScIcon class="chevron" name="chevron-right" />
-        </button>
-        <div class="row" @click="onVersionTap">
-          <span class="label">{{ $t("mine.version") }}</span>
-          <span class="value">{{ version || "—" }}</span>
+  <ScPage :title="$t('mobile.nav.mine')">
+      <section class="mobile-card profile">
+        <span class="avatar">
+          <ScIcon name="avatar" />
+        </span>
+        <div class="profile-text">
+          <p class="name">{{ displayName || "—" }}</p>
+          <p class="code">{{ userCodes || "—" }}</p>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <ScButton type="primary" block @click="handleLogout">
-      {{ $t("layout.logout") }}
-    </ScButton>
+      <section class="mobile-card">
+        <div class="row">
+          <span class="label">{{ $t("mine.terminalName") }}</span>
+          <span class="value">{{ terminalName || "—" }}</span>
+        </div>
+        <div class="row">
+          <span class="label">{{ $t("mine.terminalCodes") }}</span>
+          <span class="value">{{ terminalCodes || "—" }}</span>
+        </div>
+        <div class="row">
+          <span class="label">{{ $t("bind.host") }}</span>
+          <span class="value">{{ session.info?.host || "—" }}</span>
+        </div>
+      </section>
 
-    <ScChoiceDialog v-model:open="themeOpen" :title="$t('mine.appearance')" :items="THEME_ITEMS"
-      :value="themePreference" @select="chooseTheme" />
+      <section class="group">
+        <h2 class="group-title">{{ $t("menu.group.sync") }}</h2>
+        <div class="mobile-card">
+          <button type="button" class="row action" @click="openSync">
+            <span class="label">{{ $t("sync.config.title") }}</span>
+            <ScIcon class="chevron" name="chevron-right" />
+          </button>
+        </div>
+      </section>
 
-    <ScChoiceDialog v-model:open="paletteOpen" :title="$t('settings.accentColor')" :items="PALETTE_ITEMS"
-      :value="palettePreference" @select="choosePalette" />
-
-    <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language')" :items="LANGUAGE_ITEMS"
-      :value="localePreference" @select="chooseLanguage" />
-
-    <ScDialog v-model:open="updateOpen" :title="$t('mine.checkUpdate')">
-      <p class="dialog-text">
-        {{ $t("mine.updateHint", { version: version || "—" }) }}
-      </p>
-      <template #actions>
-        <ScButton @click="updateOpen = false">
-          {{ $t("common.cancel") }}
-        </ScButton>
-        <ScButton type="primary" @click="openSite">
-          {{ $t("mine.openSite") }}
-        </ScButton>
-      </template>
-    </ScDialog>
-
-    <ScDialog :open="syncOpen" :title='$t("sync.config.title")' @close="syncOpen = false">
-
-      <div class="sync-body">
-        <section class="config-section">
-          <h4 class="section-title">{{ $t("sync.config.section.transfer") }}</h4>
-          <div class="config-row">
-            <div class="row-main">
-              <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
-              <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
-            </div>
-            <input v-model.number="syncForm.sync.concurrency" class="config-number"
-              type="number" min="1" inputmode="numeric"
-              :aria-label="$t('settings.syncConcurrency')" />
-          </div>
-          <div class="config-row">
-            <div class="row-main">
-              <span class="config-label">{{ $t("settings.chunkSize") }}</span>
-              <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
-            </div>
-            <input v-model.number="syncForm.sync.chunk_size_mb" class="config-number"
-              type="number" min="1" inputmode="numeric"
-              :aria-label="$t('settings.chunkSize')" />
-          </div>
-          <div class="config-row">
-            <div class="row-main">
-              <span class="config-label">{{ $t("settings.wifiOnly") }}</span>
-              <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
-            </div>
-            <ScSwitch v-model="syncForm.sync.wifi_only" :aria-label="$t('settings.wifiOnly')" />
-          </div>
-        </section>
-
-        <section class="config-section">
-          <h4 class="section-title">{{ $t("sync.config.section.backup") }}</h4>
-          <div class="config-row">
-            <div class="row-main">
-              <span class="config-label">{{ $t("settings.backupAutoClean") }}</span>
-            </div>
-            <ScSwitch v-model="syncForm.backup.auto_clean" :aria-label="$t('settings.backupAutoClean')" />
-          </div>
-          <div class="config-row" :class="{ off: !syncForm.backup.auto_clean }">
-            <div class="row-main">
-              <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
-            </div>
-            <span class="unit-field">
-              <input v-model.number="syncForm.backup.retain_days" class="config-number"
-                type="number" min="1" max="365" inputmode="numeric"
-                :disabled="!syncForm.backup.auto_clean" />
-              <span class="unit">{{ $t("sync.config.days") }}</span>
+      <section class="group">
+        <h2 class="group-title">{{ $t("mine.group.general") }}</h2>
+        <div class="mobile-card">
+          <button type="button" class="row action" @click="openTheme">
+            <span class="label">{{ $t("mine.appearance") }}</span>
+            <span class="row-side">
+              <span class="value">{{ themeLabel }}</span>
+              <ScIcon class="chevron" name="chevron-right" />
             </span>
-          </div>
-        </section>
-
-        <section class="config-section">
-          <h4 class="section-title">{{ $t("sync.config.section.trash") }}</h4>
-          <div class="config-row">
-            <div class="row-main">
-              <span class="config-label">{{ $t("settings.trashAutoClean") }}</span>
-            </div>
-            <ScSwitch v-model="syncForm.trash.auto_clean" :aria-label="$t('settings.trashAutoClean')" />
-          </div>
-          <div class="config-row" :class="{ off: !syncForm.trash.auto_clean }">
-            <div class="row-main">
-              <span class="config-label">{{ $t("settings.trashRetainDays") }}</span>
-            </div>
-            <span class="unit-field">
-              <input v-model.number="syncForm.trash.retain_days" class="config-number"
-                type="number" min="1" max="365" inputmode="numeric"
-                :disabled="!syncForm.trash.auto_clean" />
-              <span class="unit">{{ $t("sync.config.days") }}</span>
+          </button>
+          <button type="button" class="row action" @click="openPalette">
+            <span class="label">{{ $t("settings.accentColor") }}</span>
+            <span class="row-side">
+              <span class="value">{{ paletteLabel }}</span>
+              <ScIcon class="chevron" name="chevron-right" />
             </span>
-          </div>
-        </section>
-      </div>
-      <template #actions>
-        <ScButton :disabled="syncSaving" @click="syncOpen = false">
-          {{ $t("common.cancel") }}
-        </ScButton>
-        <ScButton type="primary" :disabled="syncSaving" :loading="syncSaving"
-          :aria-busy="syncSaving" @click="saveSync">
-          {{ syncSaving ? $t("settings.saving") : $t("common.save") }}
-        </ScButton>
-      </template>
-    </ScDialog>
+          </button>
+          <button type="button" class="row action" @click="languageOpen = true">
+            <span class="label">{{ $t("settings.language") }}</span>
+            <span class="row-side">
+              <span class="value">{{ languageLabel }}</span>
+              <ScIcon class="chevron" name="chevron-right" />
+            </span>
+          </button>
+        </div>
+      </section>
 
-    <MobileDocViewer v-if="doc" :title="$t(doc.titleKey)" :src="doc.src" @close="doc = null" />
-  </div>
+      <section class="group">
+        <h2 class="group-title">{{ $t("menu.about") }}</h2>
+        <div class="mobile-card">
+          <button type="button" class="row action" @click="openPage('scGallery')">
+            <span class="label">{{ $t("menu.scGallery") }}</span>
+            <ScIcon class="chevron" name="chevron-right" />
+          </button>
+          <button type="button" class="row action" @click="openPage('about')">
+            <span class="label">{{ $t("menu.about") }}</span>
+            <ScIcon class="chevron" name="chevron-right" />
+          </button>
+          <button type="button" class="row action" @click="openDoc('help')">
+            <span class="label">{{ $t("mine.help") }}</span>
+            <ScIcon class="chevron" name="chevron-right" />
+          </button>
+          <button type="button" class="row action" @click="openDoc('terms')">
+            <span class="label">{{ $t("mine.terms") }}</span>
+            <ScIcon class="chevron" name="chevron-right" />
+          </button>
+          <button type="button" class="row action" @click="openDoc('privacy')">
+            <span class="label">{{ $t("mine.privacy") }}</span>
+            <ScIcon class="chevron" name="chevron-right" />
+          </button>
+          <button type="button" class="row action" @click="updateOpen = true">
+            <span class="label">{{ $t("mine.checkUpdate") }}</span>
+            <ScIcon class="chevron" name="chevron-right" />
+          </button>
+          <div class="row" @click="onVersionTap">
+            <span class="label">{{ $t("mine.version") }}</span>
+            <span class="value">{{ version || "—" }}</span>
+          </div>
+        </div>
+      </section>
+
+      <ScButton type="primary" block @click="handleLogout">
+        {{ $t("layout.logout") }}
+      </ScButton>
+
+      <ScChoiceDialog v-model:open="themeOpen" :title="$t('mine.appearance')" :items="THEME_ITEMS"
+        :value="themePreference" @select="chooseTheme" />
+
+      <ScChoiceDialog v-model:open="paletteOpen" :title="$t('settings.accentColor')" :items="PALETTE_ITEMS"
+        :value="palettePreference" @select="choosePalette" />
+
+      <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language')" :items="LANGUAGE_ITEMS"
+        :value="localePreference" @select="chooseLanguage" />
+
+      <ScDialog v-model:open="updateOpen" :title="$t('mine.checkUpdate')">
+        <p class="dialog-text">
+          {{ $t("mine.updateHint", { version: version || "—" }) }}
+        </p>
+        <template #actions>
+          <ScButton @click="updateOpen = false">
+            {{ $t("common.cancel") }}
+          </ScButton>
+          <ScButton type="primary" @click="openSite">
+            {{ $t("mine.openSite") }}
+          </ScButton>
+        </template>
+      </ScDialog>
+
+      <ScDialog :open="syncOpen" :title='$t("sync.config.title")' @close="syncOpen = false">
+
+        <div class="sync-body">
+          <section class="config-section">
+            <h4 class="section-title">{{ $t("sync.config.section.transfer") }}</h4>
+            <div class="config-row">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
+                <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
+              </div>
+              <input v-model.number="syncForm.sync.concurrency" class="config-number"
+                type="number" min="1" inputmode="numeric"
+                :aria-label="$t('settings.syncConcurrency')" />
+            </div>
+            <div class="config-row">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.chunkSize") }}</span>
+                <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
+              </div>
+              <input v-model.number="syncForm.sync.chunk_size_mb" class="config-number"
+                type="number" min="1" inputmode="numeric"
+                :aria-label="$t('settings.chunkSize')" />
+            </div>
+            <div class="config-row">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.wifiOnly") }}</span>
+                <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
+              </div>
+              <ScSwitch v-model="syncForm.sync.wifi_only" :aria-label="$t('settings.wifiOnly')" />
+            </div>
+          </section>
+
+          <section class="config-section">
+            <h4 class="section-title">{{ $t("sync.config.section.backup") }}</h4>
+            <div class="config-row">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.backupAutoClean") }}</span>
+              </div>
+              <ScSwitch v-model="syncForm.backup.auto_clean" :aria-label="$t('settings.backupAutoClean')" />
+            </div>
+            <div class="config-row" :class="{ off: !syncForm.backup.auto_clean }">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
+              </div>
+              <span class="unit-field">
+                <input v-model.number="syncForm.backup.retain_days" class="config-number"
+                  type="number" min="1" max="365" inputmode="numeric"
+                  :disabled="!syncForm.backup.auto_clean" />
+                <span class="unit">{{ $t("sync.config.days") }}</span>
+              </span>
+            </div>
+          </section>
+
+          <section class="config-section">
+            <h4 class="section-title">{{ $t("sync.config.section.trash") }}</h4>
+            <div class="config-row">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.trashAutoClean") }}</span>
+              </div>
+              <ScSwitch v-model="syncForm.trash.auto_clean" :aria-label="$t('settings.trashAutoClean')" />
+            </div>
+            <div class="config-row" :class="{ off: !syncForm.trash.auto_clean }">
+              <div class="row-main">
+                <span class="config-label">{{ $t("settings.trashRetainDays") }}</span>
+              </div>
+              <span class="unit-field">
+                <input v-model.number="syncForm.trash.retain_days" class="config-number"
+                  type="number" min="1" max="365" inputmode="numeric"
+                  :disabled="!syncForm.trash.auto_clean" />
+                <span class="unit">{{ $t("sync.config.days") }}</span>
+              </span>
+            </div>
+          </section>
+        </div>
+        <template #actions>
+          <ScButton :disabled="syncSaving" @click="syncOpen = false">
+            {{ $t("common.cancel") }}
+          </ScButton>
+          <ScButton type="primary" :disabled="syncSaving" :loading="syncSaving"
+            :aria-busy="syncSaving" @click="saveSync">
+            {{ syncSaving ? $t("settings.saving") : $t("common.save") }}
+          </ScButton>
+        </template>
+      </ScDialog>
+
+      <MobileDocViewer v-if="doc" :title="$t(doc.titleKey)" :src="doc.src" @close="doc = null" />
+  </ScPage>
 </template>
 
 <style scoped>
-.mine {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: 100%;
-  max-width: 560px;
-  margin: 0 auto;
-  padding: 10px 12px 24px;
-}
-
 .profile {
   display: flex;
   flex-direction: column;

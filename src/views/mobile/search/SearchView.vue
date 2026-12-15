@@ -11,6 +11,7 @@ import ScTabs from "@/components/ScTabs.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
+import ScPage from "@/components/ScPage.vue";
 import {
   docList,
   localSearch,
@@ -213,62 +214,58 @@ onActivated(() => {
 </script>
 
 <template>
-  <div class="mobile-page search-page">
-    <form class="search-form" @submit.prevent="performSearch()">
-      <ScIcon name="search" class="search-icon" />
-      <input v-model="keyword" type="text" class="search-input" :placeholder="$t('home.searchHint')"
-        :aria-label="$t('home.searchHint')" />
-      <button v-if="keyword" type="button" class="clear-button" :aria-label="$t('common.clear')"
-        @click="keyword = ''; searched = false; results = []">
-        <ScIcon name="close" />
-      </button>
-      <ScButton type="primary" native-type="submit" class="search-button">{{ $t("common.search") }}</ScButton>
-    </form>
+  <ScPage :title="$t('search.title')">
+      <form class="search-form" @submit.prevent="performSearch()">
+        <ScIcon name="search" class="search-icon" />
+        <input v-model="keyword" type="text" class="search-input" :placeholder="$t('home.searchHint')"
+          :aria-label="$t('home.searchHint')" />
+        <button v-if="keyword" type="button" class="clear-button" :aria-label="$t('common.clear')"
+          @click="keyword = ''; searched = false; results = []">
+          <ScIcon name="close" />
+        </button>
+        <ScButton type="primary" native-type="submit" class="search-button">{{ $t("common.search") }}</ScButton>
+      </form>
 
-    <p v-if="kindTitle" class="kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>
+      <p v-if="kindTitle" class="kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>
 
-    <template v-if="!searched">
-      <ScCard v-if="history.length" flush class="history">
-        <div class="panel-head">
-          <span>{{ $t("search.history") }}</span>
-          <button type="button" class="text-button" @click="clearHistory">
-            {{ $t("common.clear") }}
-          </button>
-        </div>
-        <div class="history-chips">
-          <button v-for="item in history" :key="item.id" type="button" class="history-chip" @click="useHistory(item)">
-            {{ item.keyword }}
-          </button>
-        </div>
-      </ScCard>
-      <p class="search-tip">{{ $t("search.tip") }}</p>
-    </template>
+      <template v-if="!searched">
+        <ScCard v-if="history.length" flush>
+          <div class="panel-head">
+            <span>{{ $t("search.history") }}</span>
+            <button type="button" class="text-button" @click="clearHistory">
+              {{ $t("common.clear") }}
+            </button>
+          </div>
+          <div class="history-chips">
+            <button v-for="item in history" :key="item.id" type="button" class="history-chip" @click="useHistory(item)">
+              {{ item.keyword }}
+            </button>
+          </div>
+        </ScCard>
+        <p class="search-tip">{{ $t("search.tip") }}</p>
+      </template>
 
-    <template v-else>
-      <ScTabs v-model="tab" :items="tabs" :aria-label="$t('search.title')" @change="onTabChange" />
+      <template v-else>
+        <ScTabs v-model="tab" :items="tabs" :aria-label="$t('search.title')" @change="onTabChange" />
 
-      <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
-      <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
-      <ScCard v-else flush class="result-list">
-        <ScList>
-          <ScListItem v-for="row in results" :key="row.key"
-            :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" @click="openResult(row)">
-            <template #icon><ScIcon :name="fileIconName(row)" /></template>
-            <span class="cell-title">{{ row.name }}</span>
-            <span class="cell-sub">{{ row.meta || $t("files.file") }}</span>
-            <span class="cell-meta">{{ formatShortTime(row.time) }}</span>
-          </ScListItem>
-        </ScList>
-      </ScCard>
-    </template>
-  </div>
+        <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
+        <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
+        <ScCard v-else flush>
+          <ScList>
+            <ScListItem v-for="row in results" :key="row.key"
+              :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" @click="openResult(row)">
+              <template #icon><ScIcon :name="fileIconName(row)" /></template>
+              <span class="cell-title">{{ row.name }}</span>
+              <span class="cell-sub">{{ row.meta || $t("files.file") }}</span>
+              <span class="cell-meta">{{ formatShortTime(row.time) }}</span>
+            </ScListItem>
+          </ScList>
+        </ScCard>
+      </template>
+  </ScPage>
 </template>
 
 <style scoped>
-.search-page {
-  padding: 12px 14px 20px;
-}
-
 .kind-hint {
   margin: 10px 0 0;
   color: var(--accent);
@@ -321,11 +318,6 @@ onActivated(() => {
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-}
-
-.history,
-.result-list {
-  margin-top: 12px;
 }
 
 .panel-head {

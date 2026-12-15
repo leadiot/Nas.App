@@ -13,6 +13,7 @@ import ScCard from "@/components/ScCard.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
+import ScPage from "@/components/ScPage.vue";
 import ScTabs from "@/components/ScTabs.vue";
 import {
   accessHistoryList,
@@ -184,7 +185,7 @@ onActivated(loadRecent);
 </script>
 
 <template>
-  <div class="mobile-page home">
+  <ScPage :title="$t('menu.home')">
     <button type="button" class="search-bar" @click="openSearch">
       <ScIcon name="search" class="search-icon" />
       <span class="search-hint">{{ $t("home.searchHint") }}</span>
@@ -232,15 +233,10 @@ onActivated(loadRecent);
         </ScListItem>
       </ScList>
     </ScCard>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>
-.home {
-  padding: 16px 16px;
-}
-
-.home-card,
 .search-bar {
   border: 0;
   border-radius: 4px;
@@ -248,9 +244,7 @@ onActivated(loadRecent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
-/* 深色下只需加深阴影，其余取值由全局变量按主题解析 */
-:global(:root[data-theme="dark"] .home) .home-card,
-:global(:root[data-theme="dark"] .home) .search-bar {
+:root[data-theme="dark"] .search-bar {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
 }
 
@@ -284,9 +278,7 @@ onActivated(loadRecent);
   white-space: nowrap;
 }
 
-/* ScCard flush 会把 padding 置 0，这里用 .home 前缀提高优先级，
-   让面板保留原有的 8px 内边距（与 ScCard 的 scoped 规则解耦，不依赖 CSS 顺序）。 */
-.home .ticker-panel {
+ .ticker-panel {
   margin-bottom: 8px;
   padding: 8px;
 }
@@ -393,7 +385,7 @@ onActivated(loadRecent);
   background: var(--accent);
 }
 
-.home .quick-card {
+ .quick-card {
   margin-bottom: 8px;
   padding: 8px;
 }
@@ -459,7 +451,7 @@ onActivated(loadRecent);
   }
 }
 
-.home .recent-card {
+ .recent-card {
   padding: 8px;
 }
 </style>

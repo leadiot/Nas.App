@@ -137,7 +137,7 @@ props：
   容器透明 + `flex column; gap:12px; padding:4px 0`，行用 `ScCard flush` 提供圆角/描边/阴影，
   此时模板不再加 `sc-list--divided`（`divided` 被忽略）。**卡片型列表不要用 `ScListItem`
   再靠 `:deep()` 覆盖成卡片**——圆角与阴影归 `ScCard`。已用于桌面首页「最近文件」、
-  搜索结果列表，以及移动端便签 / 令牌的卡片列表。
+  搜索结果列表，以及移动端便签 / 令牌 / 全部应用三个卡片列表。
 - `ScTabs`：`v-model` + `items`（`{ key, label | labelKey, disabled? }`）、`ariaLabel`、
   `@change`。容器 + 行边界，只管显示 / 选中 / 发事件，不承载面板、不发起业务请求；
   内建 `role="tablist"/"tab"`、`aria-selected` 与 ←/→/Home/End 键盘导航，跳过禁用项。
@@ -224,8 +224,8 @@ props：
 - **移动**：用 Teleport 投送 appbar 按钮的页面已迁移到 `ScPage`，按钮改走 `#actions` 槽，
   不再依赖 `#mobile-appbar-actions`。迁移页在 `mobileNav.js` 的 `MOBILE_PAGES` 标记
   `ownAppbar: true`，`MobileLayout` 据此让出全局 appbar / 分段，避免重复渲染。
-- **渐进策略**：未迁移页（如分区根页 home/remote/mine、查看器、游戏）继续用布局的全局 appbar，
-  二者可共存。新页面一律直接用 `ScPage`，不再新增 Teleport。
+- **渐进策略**：仅 `remote` 分区根页、`about` 与四类查看器仍用布局的全局 appbar（未用 `ScPage`），
+  详见 §4「`.mobile-page` 收敛到 `ScPage`」；二者可共存。新页面一律直接用 `ScPage`，不再新增 Teleport。
 - **按钮**：全项目 274 处 `class="btn*"`（51 个视图文件）与 13 处 `class="icon-btn"`（6 个文件）
   已替换为 `ScButton`；仅 `main.css` 中的旧 `.btn*` 规则和列表页骨架
   `.row-actions .sc-button.sc-button` 保留兼容，旧 `.icon-btn` 规则已删除。
@@ -443,6 +443,31 @@ props：
     按 `mobileNav-*.js` 引用定位生效 chunk `AppNotesView-BZ8zeW8f.js`（含 `ScCard`/`ScList`/
     `layout:\`fill\``/`variant:\`cards\``）与 `AppTotpView-BzKlU-XL.js`；两页生效 CSS 中
     `ap-card-list` 计数为 0。
+- **移动端「全部应用」页收敛到 `ScList variant="cards"`**：`views/mobile/app/AppListView.vue`
+  原是 `<ul class="app-list">`（flex column / 8px gap / list-style:none）+ `<li>` +
+  `<button class="mobile-card app-item">`，空态用 `v-else` + `.ap-empty`，样式用旧变量
+  `--text` / `--brand-soft` / `--brand` / `--muted`。该页在 `FLUSH_PAGE_KEYS`（经
+  `APP_PAGE_KEYS`）、当时 `mobileNav` 无 `ownAppbar`，根仍是 `.mobile-page` 自带 12px 留白，
+  与卡片型列表的形态完全一致（**后续已调整**：见 §4「`.mobile-page` 收敛到 `ScPage`」，
+  根已换为 `ScPage`，原 `.app-list-page` 改为内层内容容器）。
+  - 改为 `<ScList variant="cards" :empty="!ALL_APP_ENTRIES.length">` →
+    `<ScCard flush>` → 内部 `<button class="app-item">`（`ScCard` 是 div，`$attrs` 能透传
+    click 但键盘不可达，按钮必须放内部；`:active` 反馈也写在 button 上），删 `.app-list`
+    容器规则、`<ul>/<li>` 与 `mobile-card` 类，卡片外观（1px 描边 / 12px 圆角 / 轻阴影）
+    交给同源令牌的 `ScCard`。旧变量令牌化：`--sc-on-surface` / `--sc-secondary-soft` /
+    `--sc-secondary` / `--sc-on-surface-hint`，字号 `--sc-font-lg`、圆角 `--sc-radius-md`、
+    间距 `--sc-space-3`。
+  - 用户选「接受统一视觉」：gap 8px → 12px、上下留白由 12px → 16px（ScList cards 自带
+    `padding:4px 0`）、空态由 `.ap-empty`（44px padding、无图标）改为 ScList 内建态
+    （180px min-height + 图标 + `common.empty`）；`ALL_APP_ENTRIES` 是 12 项静态常量，
+    无 loading / 分页 / 真实空态，收益主要是形态统一与令牌化。
+  - 验证：`npm run build` 通过（2.44s）；产物 `AppListView-DU5KdXx9.js` 编译出
+    `variant:"cards"` + `empty:!ALL_APP_ENTRIES.length` + `ScCard flush` + `$t(titleKey)`，
+    `AppListView-B2_vFZSn.css` 全 sc 令牌；`ssrLoadModule` + `compileTemplate` 编译
+    3 个 SFC 模板错误 0，`renderToString` 验证 `sc-list--cards` / 12 个 `sc-card--flush` /
+    12 个 `app-item` / 无 `sc-list--divided` / 无手写 `.app-list` / 内建空态分支，全 PASS。
+  - **约定**：移动端卡片型列表一律 `ScList variant="cards"` + `ScCard flush` + 内部 button，
+    不要手写 `<ul class="app-list">` / `.mobile-card` 组合，也不要用 `ScListItem` 覆盖成卡片。
 - **便签尾部收敛到标准 `ScLoadMore`**：用户要求把「没有更多数据了」提示与「加载更多」按钮
   一起换成**标准** `ScLoadMore`（不扩展 `trigger` / `manual` 等模式）。便签原先是点按钮本地切片
   （`limit += PAGE_SIZE`，无网络请求、无 `loading`），与组件的上滑自动触发语义不同；直接用标准
@@ -826,6 +851,55 @@ props：
   - **约定**：需要「模态单选、显示当前值」的设置项一律 `ScChoiceDialog`；`items` 用 `labelKey`，
     值与关窗由页面掌控（异步成功后再关），组件不自动关窗、不加相等守卫；
     `ScSegmented` 管内联筛选、`ScPopupMenu` 管锚定动作菜单，三者不要混用。
+- **`.mobile-page` 收敛到 `ScPage`**：`styles/mobile.css` 的全局 `.mobile-page` 只有
+  `min-height:100%` 一条，被 5 个页面当根容器用：`mobile/home/HomeView`（`.home`）、
+  `mobile/search/SearchView`（`.search-page`）、`mobile/profiles/ProfilesView`（`.mine`）、
+  `mobile/app/AppListView`（`.app-list-page`）、`mobile/app/game2048/App2048View`（`.game-page`）。
+  这些页面此前由 `MobileLayout` 渲染全局 appbar / 分段（`mobileNav.js` 注释明确写着
+  「分区根页 home/remote/mine 与查看器等尚未迁移」）。
+  - 迁移形态：`<div class="mobile-page xxx">` →
+    `<ScPage :title="$t(...)" layout="flush"><div class="xxx">...</div></ScPage>`，
+    **保留原内层 div 与其全部 scoped 样式**（padding / gap / max-width / margin 等），
+    只把壳换成 `ScPage`；`layout="flush"` 令 `.sc-page__body` 无内边距，且 `.sc-page--flush`
+    的 `height:100%` 承接原 `min-height:100%`。不把原 class 塞 `bodyClass` 再靠 `:deep()`
+    覆盖——`ScPage` 的 body 自带 `gap:16px`、normal 布局还有 padding，特异性搏斗会引入视觉回归。
+    内层 div 是 body 的唯一子元素，body 的 gap 不生效。
+  - **后续演进（首页移除内层 div）**：`HomeView` 的 `.home` div 只作样式前缀、无自身布局
+    样式（原 `padding:16px` 已由 normal 布局的 body padding 承接），已移除，改为
+    `<ScPage class="home" :title="...">`，内容直接落默认槽。关键是 Vue 3 子组件根会继承
+    父作用域 `scopeId`：`class="home"` 经 `$attrs` 落到
+    `<section class="sc-page home" data-v-home data-v-scpage>` 后，原有 `.home .ticker-panel`
+    等前缀选择器（编译为 `.home .xxx[data-v-home]`）继续命中，无需改写成 `:deep()`；
+    反过来 `bodyClass` 不可行——`.sc-page__body` 不带父 `scopeId`。内容变成 body 的多个
+    flex 子项后须补 `.home :deep(.sc-page__body){gap:0}` 抵消 body 自带 `gap:16px`
+    （否则与各卡片 `margin-bottom:8px` 叠成 24px），间距仍由各元素 margin 单一来源控制。
+    顺带修掉深色阴影规则的历史 bug：`:global(:root[data-theme="dark"] .home) .search-bar`
+    在 scoped 编译下会**吞掉 `:global()` 之后的选择器**，变成给 `.home` 自身加阴影；
+    改为普通 `:root[data-theme="dark"] .home .search-bar`（前缀保持全局、末段追加 scopeId）。
+  - 配套：`mobileNav.js` 的 `MOBILE_PAGES` 给 `home` / `search` / `mine` / `appList` /
+    `game2048` 标记 `ownAppbar: true`，`MobileLayout` 据此让出全局 appbar 与分段，
+    改由 `ScPage` 自持（`.view.scpage` 也去 padding）；删除 `mobile.css` 的 `.mobile-page` 规则，
+    `app.css` 顶部注释同步。至此仅 `remote` 分区根页、`about`、四类查看器仍用布局全局 appbar。
+  - **标题**：按方案 A 每页显式传 `title`。`home` 用 `menu.home`、`search` 用 `search.title`、
+    `appList` 用 `app.list`、`game2048` 用 `app.game2048`；**`mine` 必须用
+    `mobile.nav.mine`（「我的」）而非 `mine.title`（「账户」）** —— 布局根页标题取
+    `currentSection.titleKey`，而 `ScPage` 不传 title 时回退的是 `currentPage.titleKey`，
+    两者在「我的」分区并不相同。
+  - **已知差异**：`ScPage` 的 appbar 是 `.view` 内 `position:sticky`，布局的
+    `.offline-banner` 仍在 `.view` 外，因此这几个页面离线横幅会出现在 appbar 之上
+    （原来在 appbar 之下）；底部 tabbar、返回按钮（`showBack` 同取 `history.length>0`）、
+    分段栏（`currentSection.items` 均只有 1 项，两端都不渲染）不受影响。
+  - 验证：`npm run build` 通过（1.93s）；5 个页面产物均含各自 title（首页用 normal 布局、
+    其余 4 页含 `layout:"flush"`），
+    产物 CSS 无 `.mobile-page`；`ssrLoadModule` + `compileTemplate` 编译 7 个 SFC 模板错误 0，
+    `renderToString` 验证 `ScPage` 移动 appbar / 标题 / flush body，以及 `AppListView`
+    仍渲染 `sc-list--cards` 与内层 `.app-list-page`；逐页断言 import / 根壳 / 内层容器 /
+    无 `mobile-page` / 标签闭合，加 `mobileNav` 5 个 `ownAppbar` 与 `mobile.css` 清理，全 PASS。
+  - **约定**：新页面一律 `ScPage`，不再用 `.mobile-page` / 布局全局 appbar；
+    迁移既有页面时原内容容器原则上保留为 `ScPage` 的唯一子 div，别把根样式挪到 `bodyClass`。
+    若内层 div 只作样式前缀、无自身布局样式，可进一步移除并把 class 挂到 `ScPage` 根
+    （首页即此例外），同时用 `:deep()` 清零 body 的 gap；不要在 scoped CSS 里用
+    `:global(A) B` 形式。
 
 ## 5. 预览与验证
 

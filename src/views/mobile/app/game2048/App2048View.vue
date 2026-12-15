@@ -2,6 +2,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScPage from "@/components/ScPage.vue";
 import { onBeforeUnmount, onMounted, ref } from "vue";
 
 const BEST_KEY = "game_2048.best_score";
@@ -179,52 +180,54 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <template>
-  <div class="mobile-page game-page">
-    <!-- 分数卡：两张均分整行，数值等宽居中 -->
-    <div class="game-scores">
-      <div class="score-card">
-        <span class="score-label">{{ $t("app.game.score") }}</span>
-        <strong class="score-value">{{ score }}</strong>
+  <ScPage :title="$t('app.game2048')" layout="flush">
+    <div class="game-page">
+      <!-- 分数卡：两张均分整行，数值等宽居中 -->
+      <div class="game-scores">
+        <div class="score-card">
+          <span class="score-label">{{ $t("app.game.score") }}</span>
+          <strong class="score-value">{{ score }}</strong>
+        </div>
+        <div class="score-card">
+          <span class="score-label">{{ $t("app.game.best") }}</span>
+          <strong class="score-value">{{ best }}</strong>
+        </div>
       </div>
-      <div class="score-card">
-        <span class="score-label">{{ $t("app.game.best") }}</span>
-        <strong class="score-value">{{ best }}</strong>
-      </div>
-    </div>
 
-    <!-- 棋盘在剩余高度里居中；矮屏时整页滚动，不压缩棋盘 -->
-    <div class="game-stage">
-      <div class="game-board" @touchstart.passive="onTouchStart" @touchend="onTouchEnd">
-        <template v-for="(row, x) in tiles" :key="x">
-          <div v-for="(value, y) in row" :key="y" class="cell" :class="valueClass(value)">
-            {{ value || "" }}
-          </div>
+      <!-- 棋盘在剩余高度里居中；矮屏时整页滚动，不压缩棋盘 -->
+      <div class="game-stage">
+        <div class="game-board" @touchstart.passive="onTouchStart" @touchend="onTouchEnd">
+          <template v-for="(row, x) in tiles" :key="x">
+            <div v-for="(value, y) in row" :key="y" class="cell" :class="valueClass(value)">
+              {{ value || "" }}
+            </div>
+          </template>
+        </div>
+        <p class="game-hint">{{ $t("app.game.hint") }}</p>
+      </div>
+
+      <button type="button" class="game-new" @click="requestNewGame">
+        {{ $t("app.game.new") }}
+      </button>
+
+      <ScDialog :open="!!dialog"
+        :title="dialog === 'new' ? $t('app.game.new') : dialog === 'win' ? $t('app.game.win') : $t('app.game.over')"
+        @close="dialog = null">
+        <p class="ap-hint">
+          {{ dialog === 'new' ? $t('app.game.newConfirm') : dialog === 'win' ? $t('app.game.winMessage', { score }) : $t('app.game.overMessage', { score }) }}
+        </p>
+        <template #actions>
+          <ScButton v-if="dialog === 'win'" @click="dialog = null">
+            {{ $t("app.game.keepPlaying") }}
+          </ScButton>
+          <ScButton v-else-if="dialog === 'over'" @click="dialog = null">
+            {{ $t("common.close") }}
+          </ScButton>
+          <ScButton type="primary" @click="newGame">{{ $t("app.game.new") }}</ScButton>
         </template>
-      </div>
-      <p class="game-hint">{{ $t("app.game.hint") }}</p>
+      </ScDialog>
     </div>
-
-    <button type="button" class="game-new" @click="requestNewGame">
-      {{ $t("app.game.new") }}
-    </button>
-
-    <ScDialog :open="!!dialog"
-      :title="dialog === 'new' ? $t('app.game.new') : dialog === 'win' ? $t('app.game.win') : $t('app.game.over')"
-      @close="dialog = null">
-      <p class="ap-hint">
-        {{ dialog === 'new' ? $t('app.game.newConfirm') : dialog === 'win' ? $t('app.game.winMessage', { score }) : $t('app.game.overMessage', { score }) }}
-      </p>
-      <template #actions>
-        <ScButton v-if="dialog === 'win'" @click="dialog = null">
-          {{ $t("app.game.keepPlaying") }}
-        </ScButton>
-        <ScButton v-else-if="dialog === 'over'" @click="dialog = null">
-          {{ $t("common.close") }}
-        </ScButton>
-        <ScButton type="primary" @click="newGame">{{ $t("app.game.new") }}</ScButton>
-      </template>
-    </ScDialog>
-  </div>
+  </ScPage>
 </template>
 
 <style scoped>

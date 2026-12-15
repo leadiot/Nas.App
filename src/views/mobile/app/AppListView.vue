@@ -1,53 +1,44 @@
 <!-- 全部应用：单列卡片列表，与桌面版共用快捷入口路由表。 -->
 <script setup>
+import ScCard from "@/components/ScCard.vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScList from "@/components/ScList.vue";
+import ScPage from "@/components/ScPage.vue";
 import { goTo } from "@/navigate";
 import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
 </script>
 
 <template>
-  <div class="mobile-page app-list-page">
-    <ul v-if="ALL_APP_ENTRIES.length" class="app-list">
-      <li v-for="entry in ALL_APP_ENTRIES" :key="entry.code">
-        <button type="button" class="mobile-card app-item" @click="goTo(entry.page)">
-          <span class="app-icon"><ScIcon :name="entry.icon" /></span>
-          <span class="app-name">{{ $t(entry.titleKey) }}</span>
-          <ScIcon class="app-arrow" name="chevron-right" />
-        </button>
-      </li>
-    </ul>
-    <p v-else class="ap-empty">{{ $t("common.empty") }}</p>
-  </div>
+  <ScPage :title="$t('app.list')">
+      <ScList variant="cards" :empty="!ALL_APP_ENTRIES.length">
+        <ScCard v-for="entry in ALL_APP_ENTRIES" :key="entry.code" flush>
+          <button type="button" class="app-item" @click="goTo(entry.page)">
+            <span class="app-icon"><ScIcon :name="entry.icon" /></span>
+            <span class="app-name">{{ $t(entry.titleKey) }}</span>
+            <ScIcon class="app-arrow" name="chevron-right" />
+          </button>
+        </ScCard>
+      </ScList>
+  </ScPage>
 </template>
 
 <style scoped>
-/* 该页在 FLUSH_PAGE_KEYS 中（布局不加四周边衬），页面留白由列表自己提供 */
-.app-list-page {
-  padding: 12px;
-}
-
-.app-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .app-item {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sc-space-3);
   width: 100%;
   min-height: 60px;
   padding: 10px 14px;
-  color: var(--text);
+  border: 0;
+  background: transparent;
+  color: var(--sc-on-surface);
   text-align: left;
+  cursor: pointer;
 }
 
 .app-item:active {
-  background: var(--brand-soft);
+  background: var(--sc-secondary-soft);
 }
 
 .app-icon {
@@ -57,9 +48,9 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
-  background: var(--brand-soft);
-  color: var(--brand);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-secondary-soft);
+  color: var(--sc-secondary);
 }
 
 .app-icon svg {
@@ -71,7 +62,7 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 16px;
+  font-size: var(--sc-font-lg);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -80,6 +71,6 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
   flex: none;
   width: 18px;
   height: 18px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 </style>

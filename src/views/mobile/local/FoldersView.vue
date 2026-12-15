@@ -475,7 +475,7 @@ function onRowKeydown(event, row) {
 </script>
 
 <template>
-  <ScPage layout="flush">
+  <ScPage :title="$t('menu.local')" layout="flush">
     <template #actions>
       <template v-if="active">
       <button

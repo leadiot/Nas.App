@@ -1,5 +1,5 @@
 /* 移动端「应用」包专属样式：对齐 Nas.Android item_app_* 的列表、卡片与游戏等布局。
-   通用列表 / 弹窗 / 输入框骨架与页面容器（.mobile-page）已提取至 styles/mobile.css。 */
+   通用列表 / 弹窗 / 输入框骨架已提取至 styles/mobile.css；页面壳统一用 ScPage。 */
 
 .ap-code {
   color: var(--brand);

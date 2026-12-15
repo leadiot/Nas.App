@@ -4,6 +4,7 @@
  -->
 <script setup>
 import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
 import { openMobilePage } from "@/mobileNav";
 import { PAGE_KEYS } from "@/pageKeys";
 
@@ -20,6 +21,7 @@ function open(key) {
 </script>
 
 <template>
+  <ScPage :title="$t('menu.remote')" layout="flush">
   <ul class="remote-entries">
     <li v-for="entry in entries" :key="entry.key">
       <button type="button" class="remote-entry" :class="entry.key" @click="open(entry.key)">
@@ -31,6 +33,7 @@ function open(key) {
       </button>
     </li>
   </ul>
+  </ScPage>
 </template>
 
 <style scoped>

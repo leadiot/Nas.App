@@ -50,9 +50,9 @@ const ScGalleryView = page(() => import("@/views/common/scExamples/ScGalleryView
  */
 const MOBILE_PAGES = {
   [PAGE_KEYS.bind]: { titleKey: "bind.title", component: MobileBindView, closable: false },
-  [PAGE_KEYS.home]: { titleKey: "menu.home", component: MobileHomeView, closable: false },
   // ownAppbar：页面已迁移到 ScPage，appbar / 分段由页面自持，布局让出全局 appbar。
-  // 分区根页（home/remote/mine）与查看器等尚未迁移，继续用布局的全局 appbar。
+  // 仅 remote 分区根页、about 与查看器仍沿用布局的全局 appbar（未用 ScPage）。
+  [PAGE_KEYS.home]: { titleKey: "menu.home", component: MobileHomeView, closable: false, ownAppbar: true },
   [PAGE_KEYS.folders]: { titleKey: "menu.folders", component: FoldersView, ownAppbar: true },
   // 桌面 menu.sync 是「同步任务」列表，移动端改为浏览目录文件，标题单独使用 syncFiles
   [PAGE_KEYS.sync]: { titleKey: "menu.syncFiles", component: SyncView, ownAppbar: true },
@@ -66,9 +66,9 @@ const MOBILE_PAGES = {
   [PAGE_KEYS.contacts]: { titleKey: "quick.contacts", component: AppContactsView, ownAppbar: true },
   [PAGE_KEYS.sms]: { titleKey: "quick.sms", component: AppSmsView, ownAppbar: true },
   [PAGE_KEYS.totp]: { titleKey: "quick.totp", component: AppTotpView, ownAppbar: true },
-  [PAGE_KEYS.search]: { titleKey: "search.title", component: SearchView },
-  [PAGE_KEYS.remote]: { titleKey: "mobile.nav.remote", component: RemoteView },
-  [PAGE_KEYS.mine]: { titleKey: "mine.title", component: ProfilesView },
+  [PAGE_KEYS.search]: { titleKey: "search.title", component: SearchView, ownAppbar: true },
+  [PAGE_KEYS.remote]: { titleKey: "mobile.nav.remote", component: RemoteView, ownAppbar: true },
+  [PAGE_KEYS.mine]: { titleKey: "mine.title", component: ProfilesView, ownAppbar: true },
   [PAGE_KEYS.about]: { titleKey: "menu.about", component: AboutView },
   [PAGE_KEYS.scGallery]: { titleKey: "menu.scGallery", component: ScGalleryView, ownAppbar: true },
   // 四类查看器：移动端使用沉浸式查看器页
@@ -85,13 +85,13 @@ const MOBILE_PAGES = {
   [PAGE_KEYS.docOffice]: { titleKey: "doc.office", component: DocOffice, ownAppbar: true },
   [PAGE_KEYS.docArchive]: { titleKey: "doc.archive", component: DocArchive, ownAppbar: true },
   // 全部应用入口及原生 app 子包对应的移动端页面
-  [PAGE_KEYS.appList]: { titleKey: "app.list", component: AppListView },
+  [PAGE_KEYS.appList]: { titleKey: "app.list", component: AppListView, ownAppbar: true },
   // [PAGE_KEYS.calllog]: { titleKey: "app.calllog", component: AppCallLogView },
   // [PAGE_KEYS.music]: { titleKey: "quick.music", component: AppMusicHeaderView },
   // [PAGE_KEYS.musicDetail]: { titleKey: "app.music.songs", component: AppMusicDetailView },
   // [PAGE_KEYS.photo]: { titleKey: "app.photo", component: AppPhotoAlbumsView },
   // [PAGE_KEYS.photoImages]: { titleKey: "app.photo.images", component: AppPhotoImagesView },
-  [PAGE_KEYS.game2048]: { titleKey: "app.game2048", component: App2048View },
+  [PAGE_KEYS.game2048]: { titleKey: "app.game2048", component: App2048View, ownAppbar: true },
 };
 
 // 六类文档页与 app 包页面统一取自 pageKeys，避免多个文件各写一遍。
