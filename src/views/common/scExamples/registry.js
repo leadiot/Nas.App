@@ -103,6 +103,12 @@ export const scExamples = [
     group: "platform",
     component: example(() => import("./LoadMoreExample.vue")),
   },
+  {
+    key: "fullscreenDialog",
+    name: "ScFullscreenDialog",
+    group: "platform",
+    component: example(() => import("./FullscreenDialogExample.vue")),
+  },
 ];
 
 export const exampleGroups = [

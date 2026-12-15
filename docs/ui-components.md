@@ -67,7 +67,8 @@ props：
 槽：`#actions`（头部操作区）、`#body`（内容区，默认槽等价）、`#footer`（底栏）、`#breadcrumb`（桌面面包屑）。
 
 职责边界：**ScPage 负责"页面像 Activity"**——标题栏、返回、分段、整体布局；
-不接管 touch 手势（左滑交给 `ScSwipeRow`），不渲染弹层（交给 `ScDialog`）。
+不接管 touch 手势（左滑交给 `ScSwipeRow`），不渲染弹层（卡片交给 `ScDialog`，
+全屏 Activity 风格窗口交给 `ScFullscreenDialog`）。
 
 ### 内容容器：`ScPanel`
 建立从外到内的高度链路，实现「头部固定 / 数据区铺满并内部滚动 / 底部固定」的列表页骨架。
@@ -107,6 +108,9 @@ props：
   `--sc-surface` 圆点），与迁移前两端各自的 `.switch` 一致。
 - `ScDialog`：`v-model:open`、`title`、`closeOnMask`、`#header/#actions`。
   **只负责弹出对话框的一致性**（遮罩 / 标题 / 关闭 / 返回键），不接管 Activity。
+  遮罩 `z-index:100`（高于 `.ap-dialog-mask` 90 与 `ScFullscreenDialog` 80），
+  保证「全屏编辑器 → 未保存确认」时确认框仍在窗口之上；桌面 `.dialog-mask` 仍为 50。
+  内容较多、需要完整窗口与返回按钮的交互改用 `ScFullscreenDialog`（见「平台专属」）。
 - `ScCard`：`hoverable`、`flush`（面板型，去内边距 / gap 并裁圆角）、`#header/#footer`。
 - `ScList` + `ScListItem`：列表容器与行。容器管滚动（`maxHeight`）、分隔（`divided`）、
   形态（`variant="rows" | "cards"`）与**内建加载态 / 空态**（`loading`/`empty`，文案可用
@@ -138,8 +142,22 @@ props：
   「可加载但未触发」时的空白占位。内部自持哨兵并调用 `composables/useLoadMore`
   （以 `.view` 滚动容器为 root、`rootMargin: 240px 0px`），命中且 `hasMore && !loading` 时 `emit("load")`；
   三态文案用 `common.loading` / `common.noMore`。`$attrs` 透传到根节点，`margin-tabbar` 等页面级 class 继续可用。
+  `loading` 可省略（默认 false），适用于便签这类本地切片分页（无请求中态，`@load` 只需让页面推进 `limit`）。
   **只做交互骨架**：分页请求留在页面的 `@load`，`ScList` 保持不变，二者只渲染列表尾部一小块。
   与 `ScTable` 的「桌面专属」一样，这是文档约定 + 使用范围的平台分层，组件内没有 `isMobile()` 运行时守卫。
+- `ScFullscreenDialog`（移动）：**全屏「Activity 风格」对话框**，与 `ScDialog` 的遮罩卡片并列，
+  用于内容较多、需要完整窗口与返回按钮的交互。只做窗口骨架——`fixed inset:0`（z-index 80，
+  低于 `.ap-dialog-mask` 90，保证确认弹层能叠在其上）+ 品牌色 appbar（返回箭头 / 标题 / `#actions`）
+  + 滚动 body + `#footer` 固定底栏；业务内容与表单留在页面。
+  `v-model:open`（或页面 `v-if` 分支 + `:open="true"`）、`title`（或 `#title` 槽）、
+  `back`（`false` 隐藏；**函数为自定义返回拦截**，如编辑器的未保存确认）、`bodyClass`（透传到滚动 body，
+  供页面保留命名空间类，页面规则需写 `:deep(.sc-fullscreen-dialog__body.xxx)` 提高特异性）、
+  `#actions` / `#footer` 槽与 `@close` / `@back`。
+  **不接管 `mobileNav` / Activity 栈**；返回箭头与系统返回键统一经 `useBackHandler(() => open, onBack)`，
+  函数型 `back` 完全交由页面处理（与 `ScPage.onBack` 一致）。appbar 走 `--sc-secondary` /
+  `--sc-on-secondary`，根背景 `--sc-background`，不复制旧 `.ap-subbar` 的 `#ffffff` / `--brand` 硬编码。
+  **后续收敛方向**：非 `ScDialog` 手写弹层会逐步收敛；内容较多的 `.ap-dialog` 表单 / 选择器应迁到本组件，
+  简短确认 / 菜单归 `ScDialog`（遮罩 100，高于本组件的 80），`.ap-dialog` 居中态逐步替换。
 
 ### 组合：`ScList` + `ScSwipeRow`
 移动端需要左滑操作的列表直接叠三层，无需适配代码或 `:deep()` 覆盖：
@@ -345,8 +363,9 @@ props：
     `:deep(.sc-panel__body) { position: relative; padding: 12px 16px }`：卡片型列表需要四周
     留白，且 `.notes-empty` 是 `absolute; inset:0`，需要滚动层作定位容器。`layout="fill"` 时
     body 无内边距，间距由这一处单一提供（12 + `.ap-card-list` 的 4 = 16 CSS px），不叠加。
-    便签是点按钮 `loadMore` 分页（`limit += PAGE_SIZE`），不接 `useLoadMore`/`ScLoadMore`，
-    「加载更多」按钮随列表在 ScPanel 内滚动；编辑态 `.ap-subview` 是 fixed 覆盖层，不受影响。
+    便签当时是点按钮 `loadMore` 分页（`limit += PAGE_SIZE`）、不接 `ScLoadMore`，按钮随列表在
+    ScPanel 内滚动；后续已改为标准 `ScLoadMore`（见下方「便签尾部收敛」）。编辑态
+    `.ap-subview` 是 fixed 覆盖层，不受影响。
   - **同期待查**：`AppGtdView` / `AppTotpView` 同为 `normal` 页且自带 `:deep(.gtd-page)`
     `padding:16px`、`:deep(.totp-home)` `padding:12px`，与 body 的 12px padding 仍会叠加
     （顶部约 28 / 24 CSS px，根 gap 清零后已从 44 / 40 下降）；若要精确对齐需收敛这两处的
@@ -408,14 +427,64 @@ props：
     含 `Math.min(k.value+E,G.value.length)` 与 `layout:\`fill\`` / `variant:\`cards\``；
     `ScLoadMore-*.js` 保持原 props 未改，便签生效 CSS 仍为 `.sc-panel__body{padding:12px 16px;position:relative}`。
 
+- **全屏 Activity 风格对话框收敛：`ScFullscreenDialog`**：讨论「是否需要全屏对话框、模拟标准 Activity 窗口
+  且有返回按钮」时核查发现该能力**已存在**：`.ap-subview + .ap-subbar + .ap-subbody` 三件套
+  （`fixed inset:0; z-index:80`、品牌色 appbar、`ScIcon arrow-back`、滚动内容区），8 处用在 4 个 app 页，
+  且各页已用 `useBackHandler` 接入系统返回键；另有 `ScDialog`（遮罩卡片）、`.ap-dialog`（底部/居中弹层）、
+  桌面 `.dialog-mask` 共四套并存。结论是「能力不缺，缺的是收敛」，用户选**方案 A**（新建独立组件，
+  不给 `ScDialog` 加 `fullscreen` 变体、也不复用与 `mobileNav` 强耦合的 `ScPage`），并明确
+  **现有非 `ScDialog` 组件后续都会进行收敛**。
+  - 新增 `src/components/ScFullscreenDialog.vue`（移动平台专属，§3）：窗口骨架 + `back` 函数拦截 +
+    `useBackHandler` + sc 令牌 appbar。层级保持 80/90，使「编辑器未保存 → 确认框」仍能叠加。
+  - 迁移 8 处：contacts（详情 / 编辑）、sms（详情 / 编辑）、notes（编辑）、otp（info / edit / add）。
+    统一形态 `<ScFullscreenDialog v-else... :open="true" :title='...' :back="..." body-class="...">`：
+    外层 `v-if/v-else` 分支继续管挂载，组件 `open` 恒 true；返回箭头 `back` 直接复用页面原函数
+    （`requestCloseEditor` / `closeEditor` / `backToList`，详情用 `() => (detail = null)`），
+    系统返回键经组件内 `useBackHandler` 走同一个 `onBack`，不会绕过未保存确认。
+    `#actions` 收原 appbar 右侧工具按钮，`.ap-bottom-actions` / `.totp-footer` 收进 `#footer` 槽。
+  - 删掉各页 `.ap-subview` / `.ap-subbar` / `.ap-subbody` 三层 div，原 `.ap-subbody` 的额外类名
+    改由 `bodyClass` 透传到组件滚动 body；页面 scoped 覆盖相应改为
+    `:deep(.sc-fullscreen-dialog__body.xxx)`（提高特异性以稳定覆盖组件默认 `padding:var(--sc-space-3)`）：
+    contacts 的 `.contacts-detail-body/.contacts-edit-body`、sms 的 `.sms-detail-body/.sms-edit-body`、
+    otp 的 `.totp-info-body` 与新增 `.totp-form-body`（`padding:0`，由 `.totp-form` 自管内边距）、
+    notes 的 `.ap-subbody` → `:deep(.sc-fullscreen-dialog__body.notes-editor-body)`（保留 flex column）。
+    `app.css` 中已零引用的 `.ap-subview/.ap-subbar/.ap-subtitle/.ap-subbody` 定义删除，
+    仅保留仍被 3 处使用的 `.ap-bottom-actions`。
+  - 配套 `FullscreenDialogExample.vue` + registry `platform` 条目 + ScDemo 小节 + docs §3/§5/§6 与
+    AGENTS 组件清单。后续收敛 `.ap-dialog` 表单 / 选择器时按 §3 的定位迁入本组件。
+
   配套 `LoadMoreExample.vue` + registry platform 组 + ScDemo 小节。
+
+- **移动端联系人确认框收敛到 `ScDialog`**：用户要求「删除、未保存提示等对话框替换为 ScDialog」。核查
+  `AppContactsView` 有 3 处 `.ap-dialog-mask.ap-center-mask` 手写居中确认框（`dialog` 单值取
+  `delete` / `discard` / `systemImport`），互斥且都是「一句提示 + 底部按钮」，正属 `ScDialog` 职责；
+  页面另有一条 `useBackHandler(dialog, ...)` 专门给手写框接管系统返回键。
+  - 层级修正（`src/components/ScDialog.vue`）：`.sc-dialog__mask` `z-index:50` → `100`。原值低于
+    `ScFullscreenDialog` 的 80，会让「编辑器未保存 → 丢弃确认」被全屏窗口盖住；100 同时高于
+    `.ap-dialog-mask` 的 90，桌面 `.dialog-mask` 保持 50。
+  - 页面改动：三处 `div` 弹层合并为单个
+    `<ScDialog :open="!!dialog" :title="dialogTitle" @close="dialog = null">`，`dialogTitle` /
+    `dialogHint` computed 按 `dialog` 切已有 i18n key（无新增文案），`#actions` 内三分支沿用原按钮
+    （取消 / 删除 danger / 丢弃 danger / 保存 / 确认 primary）；删除页面级
+    `useBackHandler(dialog, ...)`，返回键由 `ScDialog` 内部注册，组件 setup 晚于页面故位于栈顶。
+    scoped 补 `.contacts-dialog-hint{margin:0;line-height:1.6}` 与
+    `:deep(.sc-dialog__actions .sc-button){flex:1;justify-content:center}` 保留旧居中框等宽按钮观感，
+    其余外观（遮罩 / 卡片 / 标题 / 内容 / 底栏 / 返回键）交给组件。
+  - 验证：`npm run build` 通过（1.97s）；按 `mobileNav-Bqx5Bov3.js` 定位生效 chunk
+    `AppContactsView-ton2KJ6t.js`，含 `import{t as oe}from"./ScDialog-BAz6ZhG_.js"` 与
+    `m(oe,{open:!!B.value,title:Ot.value,onClose:...},{actions:...})`，`ap-dialog-mask` / `ap-hint` 零残留；
+    `ScDialog-DAEiuKmL.css` 含 `z-index:100`；生效 CSS `AppContactsView-DuWR7znY.css` 含
+    `[data-v-bdd0a47b] .sc-dialog__actions .sc-button{flex:1;justify-content:center}`。
+    另用 `createRenderer` 假 DOM 挂载 + 真实 `useBackHandler` 模块验证返回栈顺序：
+    `consumeBack()` 依次消费 `dialog` → `editor`，且 `dialog` 关闭后自动注销 handler。
+  - 其余 `.ap-dialog` 弹层（sms / notes / gtd / photo / otp / calllog / music 等）按此形态逐步收敛。
 
 ## 5. 预览与验证
 
 开发期启动 `npm run dev`，访问 `http://127.0.0.1:1420/sc-demo.html`：
 
 - 顶部控制条切换 **5 色板 × 明暗 2 主题 × 桌面/移动 2 平台**。
-- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScToast、ScIcon、ScLoadMore。
+- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScToast、ScIcon、ScLoadMore、ScFullscreenDialog。
 - 验证任意色板/主题组合下 `sc-*` 令牌的一致性。
 
 `sc-demo.html` 与 `src/sc-demo-main.js` 不进入生产包（build 只打 `index.html`）。
@@ -427,7 +496,7 @@ props：
 - 入口：桌面「系统」菜单 →「组件示例」；移动端「我的」→「组件示例」。
 - 页面：`src/views/common/scExamples/ScGalleryView.vue`（两端共用 `ScPage`），
   左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
-- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Tag,Icon,Toast,Table,SwipeRow,LoadMore}Example.vue`，
+- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Tag,Icon,Toast,Table,SwipeRow,LoadMore,FullscreenDialog}Example.vue`，
   统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
 - 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
   三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。
@@ -446,6 +515,11 @@ props：
    左滑用 `ScSwipeRow`，上滑分页在列表尾部放 `ScLoadMore`（与 `ScList` 并列置于 `ScPanel`
    默认槽，`@load` 里发请求，不要再自己调 `useLoadMore`）；便签的本地切片分页也用标准
    `ScLoadMore`（无异步请求，省略 `loading`）。在 `mobileNav.js` 对应页标记 `ownAppbar: true`。
-4. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。
-5. 轻提示调 `showToast` / `toastSuccess` / `toastError`（或 `usePageToast` 接入页面 error/notice），
+4. 内容较多、需要完整窗口与返回按钮的移动端交互用 `ScFullscreenDialog`（`v-model:open`，或页面
+   `v-if` 分支 + `:open="true"`），配 `title` / `#actions` / `#footer` / `bodyClass`；返回拦截用函数型
+   `back`，系统返回键由组件内 `useBackHandler` 自动接管。简短确认仍用 `ScDialog`（遮罩 100，
+   高于 `ScFullscreenDialog` 的 80，可叠在其上；页面不要再为同一弹层重复注册 `useBackHandler`），
+   不要再手写 `.ap-subview` / `.ap-subbar` / `.ap-dialog-mask`；非 `ScDialog` 手写弹层后续逐步收敛。
+5. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。
+6. 轻提示调 `showToast` / `toastSuccess` / `toastError`（或 `usePageToast` 接入页面 error/notice），
    宿主 `ScToast` 由 `App.vue` 与两端布局统一挂载，页面不要重复挂载或手写 `.toast*` 结构。

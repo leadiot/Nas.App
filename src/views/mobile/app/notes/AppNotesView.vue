@@ -4,6 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScList from "@/components/ScList.vue";
@@ -488,15 +489,10 @@ onDeactivated(() => {
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
     </template>
 
-    <div v-else class="ap-subview">
-      <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.close')" @click="requestCloseEditor">
-          <ScIcon name="arrow-back" />
-        </button>
-        <span class="ap-subtitle">{{ form.id ? $t("app.notes.edit") : $t("app.notes.new") }}</span>
+    <ScFullscreenDialog v-else :open="true" :title='form.id ? $t("app.notes.edit") : $t("app.notes.new")' :back="requestCloseEditor" body-class="notes-editor-body">
+      <template #actions>
         <button type="button" style="width: auto; padding: 0 12px" @click="save">{{ $t("common.save") }}</button>
-      </div>
-      <div class="ap-subbody">
+      </template>
         <div class="mobile-card" style="padding: 4px 16px">
           <input v-model="form.title" class="ap-input" style="border: 0; background: transparent; min-height: 48px" :placeholder="$t('app.notes.titleLabel')" />
         </div>
@@ -526,8 +522,7 @@ onDeactivated(() => {
           <div v-else class="md-body ap-md-preview" v-html="renderedContent"></div>
           <span class="ap-count">{{ $t("app.notes.charCount", { count: form.content.length }) }}</span>
         </div>
-      </div>
-    </div>
+    </ScFullscreenDialog>
 
     <div v-if="dialog === 'delete'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
       <div class="ap-dialog ap-center-dialog">
@@ -603,7 +598,7 @@ onDeactivated(() => {
   font-size: 16px;
 }
 
-.ap-subbody {
+:deep(.sc-fullscreen-dialog__body.notes-editor-body) {
   display: flex;
   flex-direction: column;
   min-height: 0;

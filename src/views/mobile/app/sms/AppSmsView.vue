@@ -6,6 +6,7 @@ import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { browserOpen } from "@/api";
@@ -199,14 +200,13 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('quick.sms')" :back="true" body-class="{ 'sms-home': !editor && !detail }" layout="flush">
+  <ScPage :title="$t('quick.sms')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && !editor && !detail">
       <AppBarMenu :items="menuItems" @action="onMenu" />
       </template>
     </template>
 
-    <template v-if="!editor && !detail">
       <ScPanel surface>
         <ScList class="ap-list">
           <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
@@ -232,16 +232,8 @@ onDeactivated(() => {
         <ScIcon name="plus" />
       </button>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
-    </template>
 
-    <div v-else-if="detail && !editor" class="ap-subview">
-      <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.back')" @click="detail = null">
-          <ScIcon name="arrow-back" />
-        </button>
-        <span class="ap-subtitle">{{ $t("app.sms.detail") }}</span>
-      </div>
-      <div class="ap-subbody sms-detail-body">
+    <ScFullscreenDialog :open="detail" :title='$t("app.sms.detail")' :back="() => (detail = null)" body-class="sms-detail-body">
         <div class="sms-section-title">{{ $t("app.sms.basic") }}</div>
         <div class="mobile-card">
           <a class="sms-detail-row linked" :href="fieldHref(detail.address)" @click.prevent="openSms(detail.address)">
@@ -271,24 +263,20 @@ onDeactivated(() => {
         <div class="mobile-card sms-body-card">
           <p class="sms-body-text">{{ detail.body || "—" }}</p>
         </div>
-      </div>
-      <div class="ap-bottom-actions">
+      <template #footer>
+        <div class="ap-bottom-actions">
         <ScButton type="primary" @click="openEdit(detail)">{{ $t("common.edit") }}</ScButton>
         <ScButton type="danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</ScButton>
-      </div>
-    </div>
+        </div>
+      </template>
+    </ScFullscreenDialog>
 
-    <div v-else class="ap-subview">
-      <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.back')" @click="requestCloseEditor">
-          <ScIcon name="arrow-back" />
-        </button>
-        <span class="ap-subtitle">{{ form.id ? $t("app.sms.edit") : $t("app.sms.add") }}</span>
+    <ScFullscreenDialog :open="editor" :title='form.id ? $t("app.sms.edit") : $t("app.sms.add")' :back="requestCloseEditor" body-class="sms-edit-body">
+      <template #actions>
         <button type="button" :aria-label="$t('common.save')" @click="save">
-          <ScIcon name="check" />
+        <ScIcon name="check" />
         </button>
-      </div>
-      <div class="ap-subbody sms-edit-body">
+      </template>
         <div class="mobile-card sms-edit-row">
           <span class="sms-edit-icon">
             <ScIcon name="phone" />
@@ -313,8 +301,7 @@ onDeactivated(() => {
           </div>
           <span class="sms-count">{{ $t("app.sms.charCount", { count: String(form.body || "").length }) }}</span>
         </div>
-      </div>
-    </div>
+    </ScFullscreenDialog>
 
     <div v-if="dialog === 'delete'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
       <div class="ap-dialog ap-center-dialog">
@@ -379,11 +366,6 @@ onDeactivated(() => {
 </template>
 
 <style scoped>
-:deep(.sms-home) {
-  position: relative;
-  padding-bottom: 0;
-}
-
 .sms-check {
   margin-right: 12px;
 }
@@ -400,7 +382,7 @@ onDeactivated(() => {
   text-align: center;
 }
 
-.sms-detail-body {
+:deep(.sc-fullscreen-dialog__body.sms-detail-body) {
   padding: 0 16px 104px;
 }
 
@@ -472,7 +454,7 @@ onDeactivated(() => {
   word-break: break-word;
 }
 
-.sms-edit-body {
+:deep(.sc-fullscreen-dialog__body.sms-edit-body) {
   display: flex;
   flex-direction: column;
   gap: 16px;

@@ -19,6 +19,7 @@ import ScTabs from "./ScTabs.vue";
 import ScSwitch from "./ScSwitch.vue";
 import ScInputGroup from "./ScInputGroup.vue";
 import ScLoadMore from "./ScLoadMore.vue";
+import ScFullscreenDialog from "./ScFullscreenDialog.vue";
 import ScToast from "./ScToast.vue";
 import { showToast, toastError, toastSuccess } from "@/composables/useToast";
 
@@ -27,6 +28,7 @@ const theme = ref("light");
 const platform = ref("desktop");
 
 const dialogOpen = ref(false);
+const fullscreenOpen = ref(false);
 const keyword = ref("");
 const demoTab = ref("local");
 const demoSwitch = ref(true);
@@ -296,6 +298,27 @@ const ICON_SAMPLES = [
           <ScButton type="primary" @click="dialogOpen = false">确定</ScButton>
         </template>
       </ScDialog>
+    </div>
+
+    <!-- 全屏 Activity 风格窗口（移动专属） -->
+    <div class="demo-section">
+      <h2>ScFullscreenDialog（移动）</h2>
+      <ScButton type="primary" @click="fullscreenOpen = true">打开全屏窗口</ScButton>
+      <ScFullscreenDialog v-model:open="fullscreenOpen" title="内容较多的窗口">
+        <template #actions>
+          <button type="button" @click="fullscreenOpen = false"><ScIcon name="check" /></button>
+        </template>
+        <div style="padding: 16px; border: 1px solid var(--sc-outline); border-radius: var(--sc-radius-md); background: var(--sc-surface)">
+          <p v-for="i in 10" :key="i">第 {{ i }} 段内容：滚动区由组件提供，appbar 与返回按钮固定。</p>
+        </div>
+        <template #footer>
+          <div style="display: flex; gap: 12px; padding: 12px 16px; background: var(--sc-surface)">
+            <ScButton style="flex: 1" @click="fullscreenOpen = false">取消</ScButton>
+            <ScButton style="flex: 1" type="primary" @click="fullscreenOpen = false">确定</ScButton>
+          </div>
+        </template>
+      </ScFullscreenDialog>
+      <p class="demo-note" style="margin-top: 8px">全屏覆盖 + 品牌色 appbar + 返回箭头；系统返回键与箭头走同一 useBackHandler。</p>
     </div>
 
     <!-- 图标 -->

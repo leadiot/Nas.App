@@ -4,6 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScList from "@/components/ScList.vue";
@@ -630,17 +631,12 @@ onBeforeUnmount(() => {
     </template>
 
     <!-- 详情：对应 activity_app_totp_info -->
-    <div v-else-if="view === 'info'" class="ap-subview">
-      <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.close')" @click="backToList">
-          <ScIcon name="arrow-back" />
-        </button>
-        <span class="ap-subtitle">{{ barTitle }}</span>
+    <ScFullscreenDialog v-else-if="view === 'info'" :open="true" :title='barTitle' :back="backToList" body-class="totp-info-body">
+      <template #actions>
         <button type="button" :aria-label="$t('common.edit')" @click="openEditor(current)">
-          <ScIcon name="edit" />
+        <ScIcon name="edit" />
         </button>
-      </div>
-      <div class="ap-subbody totp-info-body">
+      </template>
         <div class="mobile-card totp-info-card">
           <span class="ap-avatar totp-hero-avatar">{{ initial(current) }}</span>
           <span class="totp-hero-issuer">{{ current?.issuer || $t("app.totp.untitled") }}</span>
@@ -650,28 +646,23 @@ onBeforeUnmount(() => {
           <div class="totp-progress"><i :style="{ width: `${progress}%` }"></i></div>
         </div>
         <p class="totp-tip">{{ $t("app.totp.detailTip") }}</p>
-      </div>
-      <div class="ap-bottom-actions">
+      <template #footer>
+        <div class="ap-bottom-actions">
         <ScButton type="primary" @click="copyCode">
-          {{ $t("app.totp.copy") }}
+        {{ $t("app.totp.copy") }}
         </ScButton>
         <ScButton type="danger" @click="requestDelete(current)">
-          {{ $t("common.delete") }}
+        {{ $t("common.delete") }}
         </ScButton>
-      </div>
-    </div>
+        </div>
+      </template>
+    </ScFullscreenDialog>
 
     <!-- 手动添加/编辑：对应 activity_app_totp_edit -->
-    <div v-else-if="view === 'edit'" class="ap-subview">
-      <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.close')" @click="closeEditor">
-          <ScIcon name="arrow-back" />
-        </button>
-        <span class="ap-subtitle">
-          {{ form.id ? $t("app.totp.editTitle") : $t("app.totp.addTitle") }}
-        </span>
+    <ScFullscreenDialog v-else-if="view === 'edit'" :open="true" :title='form.id ? $t("app.totp.editTitle") : $t("app.totp.addTitle")' :back="closeEditor" body-class="totp-form-body">
+      <template #actions>
         <span class="totp-bar-gap"></span>
-      </div>
+      </template>
       <div class="totp-form">
         <label class="totp-field">
           <span class="totp-label">{{ $t("app.totp.issuer") }}</span>
@@ -711,20 +702,18 @@ onBeforeUnmount(() => {
             maxlength="3" :placeholder="$t('app.totp.periodHint')" />
         </label>
       </div>
-      <div class="totp-footer">
+      <template #footer>
+        <div class="totp-footer">
         <ScButton type="primary" block class="totp-save" @click="save">{{ $t("common.save") }}</ScButton>
-      </div>
-    </div>
+        </div>
+      </template>
+    </ScFullscreenDialog>
 
     <!-- 链接添加：对应 activity_app_totp_uri -->
-    <div v-else class="ap-subview">
-      <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.close')" @click="backToList">
-          <ScIcon name="arrow-back" />
-        </button>
-        <span class="ap-subtitle">{{ $t("app.totp.addTitle") }}</span>
+    <ScFullscreenDialog v-else :open="true" :title='$t("app.totp.addTitle")' :back="backToList" body-class="totp-form-body">
+      <template #actions>
         <span class="totp-bar-gap"></span>
-      </div>
+      </template>
       <div class="totp-form">
         <label class="totp-field">
           <span class="totp-label">{{ $t("app.totp.uriLabel") }}</span>
@@ -734,12 +723,14 @@ onBeforeUnmount(() => {
           <span class="totp-helper">{{ $t("app.totp.uriHelper") }}</span>
         </label>
       </div>
-      <div class="totp-footer">
+      <template #footer>
+        <div class="totp-footer">
         <ScButton type="primary" block class="totp-save" @click="addFromUri">
-          {{ $t("app.totp.add") }}
+        {{ $t("app.totp.add") }}
         </ScButton>
-      </div>
-    </div>
+        </div>
+      </template>
+    </ScFullscreenDialog>
 
     <!-- 相机直扫：解析并校验 otpauth:// 后直接添加 -->
     <div v-if="scanVisible" class="totp-scan-mask">
@@ -817,7 +808,12 @@ onBeforeUnmount(() => {
 }
 
 /* 详情：卡片 margin 16，内边距 20×24 */
-.totp-info-body {
+:deep(.sc-fullscreen-dialog__body.totp-info-body) {
+  padding: 0;
+}
+
+/* otp 编辑/添加窗口：内容由 .totp-form 自管内边距 */
+:deep(.sc-fullscreen-dialog__body.totp-form-body) {
   padding: 0;
 }
 

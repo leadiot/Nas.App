@@ -176,66 +176,8 @@
   content: "";
 }
 
-.ap-subview {
-  position: fixed;
-  z-index: 80;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
-
-/* 二级页顶栏：与 MobileLayout 的 .appbar 一致，顶部留系统栏安全区并铺品牌色，
-   避免标题与系统状态栏重叠（edge-to-edge 下系统栏透明）。 */
-.ap-subbar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  height: calc(56px + var(--inset-top));
-  padding: var(--inset-top) 8px 0;
-  background: var(--brand);
-  color: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
-}
-
-.ap-subbar button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #ffffff;
-}
-
-.ap-subbar button:active {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.ap-subbar svg {
-  width: 22px;
-  height: 22px;
-}
-
-.ap-subbar .ap-subtitle {
-  flex: 1;
-  overflow: hidden;
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ap-subbody {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px;
-}
-
+/* 全屏子视图骨架已收敛到 ScFullscreenDialog（appbar / 滚动体 / 返回按钮），
+   这里只保留页面级底部操作栏 .ap-bottom-actions。 */
 .ap-bottom-actions {
   display: flex;
   flex: none;

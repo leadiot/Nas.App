@@ -6,6 +6,8 @@ import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScDialog from "@/components/ScDialog.vue";
+import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import { browserOpen } from "@/api";
@@ -35,9 +37,8 @@ const form = ref({});
 const original = ref("");
 const deleteTarget = ref(null);
 
-// 系统返回键：最上层先关（确认框 → 编辑器 → 详情 → 多选），
+// 系统返回键：最上层先关（确认框由 ScDialog 内部接管 → 编辑器 → 详情 → 多选），
 // 编辑器复用 requestCloseEditor 以保留未保存丢弃确认。
-useBackHandler(dialog, () => { dialog.value = null; });
 useBackHandler(editor, requestCloseEditor);
 useBackHandler(detail, () => { detail.value = null; });
 useBackHandler(selectMode, exitSelect);
@@ -59,6 +60,21 @@ const menuItems = computed(() => {
     { key: "importFile", label: t("app.importFile") },
     { key: "select", label: t("app.select") },
   ];
+});
+
+// 三种阻断式确认框共用一个 ScDialog，按 dialog 值切标题 / 提示 / 操作。
+const dialogTitle = computed(() => {
+  if (dialog.value === "delete") return t("common.delete");
+  if (dialog.value === "systemImport") return t("app.contacts.importSystem");
+  return "";
+});
+const dialogHint = computed(() => {
+  const keys = {
+    delete: "app.contacts.deleteConfirm",
+    discard: "app.unsavedConfirm",
+    systemImport: "app.contacts.importSystemConfirm",
+  };
+  return keys[dialog.value] ? t(keys[dialog.value]) : "";
 });
 
 function text(value) {
@@ -248,14 +264,13 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('quick.contacts')" :back="true" body-class="{ 'contacts-home': !editor && !detail }" layout="flush">
+  <ScPage :title="$t('quick.contacts')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && !editor && !detail">
       <AppBarMenu :items="menuItems" @action="onMenu" />
       </template>
     </template>
 
-    <template v-if="!editor && !detail">
       <ScPanel surface>
         <ScList class="ap-list">
           <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
@@ -280,16 +295,8 @@ onDeactivated(() => {
         <ScIcon name="plus" />
       </button>
       <input ref="fileInput" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden @change="importFile" />
-    </template>
 
-    <div v-else-if="detail && !editor" class="ap-subview">
-      <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.back')" @click="detail = null">
-          <ScIcon name="arrow-back" />
-        </button>
-        <span class="ap-subtitle">{{ $t("app.contacts.detail") }}</span>
-      </div>
-      <div class="ap-subbody contacts-detail-body">
+    <ScFullscreenDialog :open="detail" :title='$t("app.contacts.detail")' :back="() => (detail = null)" body-class="contacts-detail-body">
         <div class="ap-detail-hero contacts-detail-hero">
           <span class="ap-avatar">{{ Array.from(detail.name || "?")[0].toUpperCase() }}</span>
           <span class="ap-hero-name">{{ detail.name }}</span>
@@ -336,24 +343,20 @@ onDeactivated(() => {
             </template>
           </div>
         </template>
-      </div>
-      <div class="ap-bottom-actions">
+      <template #footer>
+        <div class="ap-bottom-actions">
         <ScButton type="primary" @click="openEdit(detail)">{{ $t("common.edit") }}</ScButton>
         <ScButton type="danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</ScButton>
-      </div>
-    </div>
+        </div>
+      </template>
+    </ScFullscreenDialog>
 
-    <div v-else class="ap-subview">
-      <div class="ap-subbar">
-        <button type="button" :aria-label="$t('common.back')" @click="requestCloseEditor">
-          <ScIcon name="arrow-back" />
-        </button>
-        <span class="ap-subtitle">{{ form.id ? $t("app.contacts.edit") : $t("app.contacts.add") }}</span>
+    <ScFullscreenDialog :open="editor" :title='form.id ? $t("app.contacts.edit") : $t("app.contacts.add")' :back="requestCloseEditor" body-class="contacts-edit-body">
+      <template #actions>
         <button type="button" :aria-label="$t('common.save')" @click="save">
-          <ScIcon name="check" />
+        <ScIcon name="check" />
         </button>
-      </div>
-      <div class="ap-subbody contacts-edit-body">
+      </template>
         <div class="contacts-edit-avatar">
           <ScIcon name="app-contacts" />
         </div>
@@ -447,49 +450,39 @@ onDeactivated(() => {
           {{ $t(moreExpanded ? "app.contacts.hideMore" : "app.contacts.showMore") }}
           <ScIcon name="chevron-right" :class="{ expanded: moreExpanded }" />
         </button>
-      </div>
-    </div>
+    </ScFullscreenDialog>
 
-    <div v-if="dialog === 'delete'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("common.delete") }}</h3>
-        <p class="ap-hint">{{ $t("app.contacts.deleteConfirm") }}</p>
-        <div class="ap-dialog-actions">
+    <ScDialog :open="!!dialog" :title="dialogTitle" @close="dialog = null">
+      <p class="contacts-dialog-hint">{{ dialogHint }}</p>
+      <template #actions>
+        <template v-if="dialog === 'delete'">
           <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
           <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
-        </div>
-      </div>
-    </div>
-
-    <div v-else-if="dialog === 'discard'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
-        <div class="ap-dialog-actions">
+        </template>
+        <template v-else-if="dialog === 'discard'">
           <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.discard")
-            }}</ScButton>
+          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</ScButton>
           <ScButton @click="dialog = null; save()">{{ $t("common.save") }}</ScButton>
-        </div>
-      </div>
-    </div>
-
-    <div v-else-if="dialog === 'systemImport'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("app.contacts.importSystem") }}</h3>
-        <p class="ap-hint">{{ $t("app.contacts.importSystemConfirm") }}</p>
-        <div class="ap-dialog-actions">
+        </template>
+        <template v-else>
           <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
           <ScButton type="primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</ScButton>
-        </div>
-      </div>
-    </div>
+        </template>
+      </template>
+    </ScDialog>
   </ScPage>
 </template>
 
 <style scoped>
-:deep(.contacts-home) {
-  position: relative;
-  padding-bottom: 0;
+/* 内容文本与等宽操作按钮沿用旧居中确认框的观感，其余外观交给 ScDialog。 */
+.contacts-dialog-hint {
+  margin: 0;
+  line-height: 1.6;
+}
+
+:deep(.sc-dialog__actions .sc-button) {
+  flex: 1;
+  justify-content: center;
 }
 
 .contacts-check {
@@ -507,12 +500,12 @@ onDeactivated(() => {
   font-size: 16px;
 }
 
-.contacts-detail-body,
-.contacts-edit-body {
+:deep(.sc-fullscreen-dialog__body.contacts-detail-body),
+:deep(.sc-fullscreen-dialog__body.contacts-edit-body) {
   padding: 0 16px 24px;
 }
 
-.contacts-edit-body {
+:deep(.sc-fullscreen-dialog__body.contacts-edit-body) {
   padding-top: 12px;
 }
 
