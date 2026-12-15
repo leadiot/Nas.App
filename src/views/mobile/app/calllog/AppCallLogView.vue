@@ -3,7 +3,7 @@
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
-import AppBarMenu from "../AppBarMenu.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScPage from "@/components/ScPage.vue";
 import { getSetting, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -24,10 +24,10 @@ const fileInput = ref(null);
 usePageToast({ error, notice });
 
 const menuItems = computed(() => [
-  { key: "selectAll", label: t("app.selectAll") },
-  { key: "sync", label: t("app.sync") },
-  { key: "import", label: t("app.import") },
-  { key: "export", label: t("app.export") },
+  { key: "selectAll", labelKey: "app.selectAll" },
+  { key: "sync", labelKey: "app.sync" },
+  { key: "import", labelKey: "app.import" },
+  { key: "export", labelKey: "app.export" },
 ]);
 
 const visible = computed(() =>
@@ -145,7 +145,7 @@ onDeactivated(() => {
   <ScPage layout="flush">
     <template #actions>
       <template v-if="active">
-      <AppBarMenu :items="menuItems" @action="onMenu" />
+      <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
       </template>
     </template>
 

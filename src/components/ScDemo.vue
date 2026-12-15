@@ -17,6 +17,7 @@ import ScTable from "./ScTable.vue";
 import ScIcon from "./ScIcon.vue";
 import ScTabs from "./ScTabs.vue";
 import ScSegmented from "./ScSegmented.vue";
+import ScPopupMenu from "./ScPopupMenu.vue";
 import ScSwitch from "./ScSwitch.vue";
 import ScInputGroup from "./ScInputGroup.vue";
 import ScLoadMore from "./ScLoadMore.vue";
@@ -33,6 +34,7 @@ const fullscreenOpen = ref(false);
 const keyword = ref("");
 const demoTab = ref("local");
 const demoSegment = ref(null);
+const demoMenuKey = ref("");
 const demoSwitch = ref(true);
 const demoSearch = ref("");
 const demoGroupResult = ref("");
@@ -68,6 +70,13 @@ const demoSegments = [
   { key: "todo", label: "待处理" },
   { key: "doing", label: "进行中" },
   { key: "done", label: "已完成", disabled: true },
+];
+
+const demoMenuItems = [
+  { key: "sync", label: "同步" },
+  { key: "selectAll", label: "全选" },
+  { key: "export", label: "导出" },
+  { key: "soon", label: "稍后开放", disabled: true },
 ];
 
 function choosePalette(value) {
@@ -268,6 +277,25 @@ const ICON_SAMPLES = [
       <ScSegmented v-model="demoSegment" :items="demoSegments" aria-label="状态筛选" />
       <p style="margin: 12px 4px 0; color: var(--sc-on-surface-variant); font-size: var(--sc-font-sm)">
         当前筛选：{{ demoSegment === null ? "全部" : demoSegment }}（桌面 28px，移动端 34px）
+      </p>
+    </div>
+
+    <!-- 锚定弹出菜单 -->
+    <div class="demo-section">
+      <h2>ScPopupMenu</h2>
+      <div class="demo-row" style="justify-content: flex-start; gap: 12px; padding: 4px 8px; border-radius: var(--sc-radius-md); background: var(--sc-secondary)">
+        <span style="color: var(--sc-on-secondary); font-size: var(--sc-font-lg)">应用标题（内置触发）</span>
+        <ScPopupMenu :items="demoMenuItems" align="end" @select="demoMenuKey = $event" />
+      </div>
+      <div class="demo-row" style="justify-content: flex-start; margin-top: 12px">
+        <ScPopupMenu :items="demoMenuItems" @select="demoMenuKey = $event">
+          <template #trigger="{ bind }">
+            <ScButton v-bind="bind">自定义触发<span class="sc-popup-menu__caret" /></ScButton>
+          </template>
+        </ScPopupMenu>
+      </div>
+      <p style="margin: 12px 4px 0; color: var(--sc-on-surface-variant); font-size: var(--sc-font-sm)">
+        最近选中：{{ demoMenuKey || "—" }}（返回键 / 外部点击 / Escape 收起）
       </p>
     </div>
 

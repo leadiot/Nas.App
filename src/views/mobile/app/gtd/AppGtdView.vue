@@ -9,7 +9,7 @@ import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
-import AppBarMenu from "../AppBarMenu.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { gtdTaskDelete, gtdTaskList, gtdTaskSave, gtdTaskSync, gtdTaskToggle } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { GTD_HANDLE, GTD_CRITICALITY, GTD_PRIORITY } from "@/enums";
@@ -56,8 +56,8 @@ usePageToast({ error, notice });
 
 
 const menuItems = computed(() => [
-  { key: "sync", label: t("app.gtd.sync") },
-  { key: "clear", label: t("app.gtd.clearDone") },
+  { key: "sync", labelKey: "app.gtd.sync" },
+  { key: "clear", labelKey: "app.gtd.clearDone" },
 ]);
 
 // 对齐原生：先按 handle 升序，同状态内按创建时间升序。
@@ -264,7 +264,7 @@ onDeactivated(() => {
   <ScPage :title="$t('menu.gtd')" :back="true" body-class="gtd-page">
     <template #actions>
       <template v-if="active">
-      <AppBarMenu :items="menuItems" @action="onMenu" />
+      <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
       </template>
     </template>
 

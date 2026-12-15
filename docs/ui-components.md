@@ -139,6 +139,18 @@ props：
   外观走 sc 令牌（容器 `--sc-outline` / `--sc-surface-variant`，选中项 `--sc-surface` + `--sc-primary`
   + `--sc-shadow-sm`），按 `data-platform` 差异化行高（桌面 28px、移动端 34px）。
   已用于桌面待办的状态筛选与 `SyncFolderEditor` 的远端节点切换。
+- `ScPopupMenu`：**锚定弹出菜单**（对齐 Android `PopupMenu`），统一承载移动 appbar
+  「更多」溢出菜单与桌面工具栏下拉菜单。`items`（`{ key, labelKey | label, disabled? }`）、
+  `align`（`start|end`，控制弹出层左右贴边）、`ariaLabel`（默认 `$t('common.actions')`）、
+  `disabled`、`@select`；**触发形态由页面指定**：不传 `#trigger` 时渲染内置 `more` 图标按钮，
+  传 `#trigger="{ open, toggle, bind }"` 时用自定义按钮，`bind` 含 `aria-haspopup` /
+  `aria-expanded` / `disabled` / `onClick`，页面 `v-bind="bind"` 补齐 ARIA 与开关。
+  组件只管开关 / 选中 / 发事件与关闭语义（返回键 `useBackHandler`、外部点击 `root.contains`、
+  Escape 内聚），业务动作留在页面。内建 `menu`/`menuitem` ARIA 与焦点环；
+  全 sc 令牌：品牌底图标用 `--sc-on-secondary`，弹出层 `--sc-surface` 浅底 +
+  `--sc-on-surface` 深色菜单项，`z-index:95`（高于 `ScFullscreenDialog` 50、低于 `ScDialog` 100），
+  `[data-platform="mobile"]` 收窄 `min-width`；`.sc-popup-menu__caret` 供插槽触发按钮使用，
+  放在组件内独立非 scoped `<style>` 块（插槽内容由父组件编译，scoped 选择器命中不了）。
 - `ScTag`：`type`、`variant`（soft/solid/outline）、`round`。
 - `ScToast`：轻提示宿主，无 props，读取 `composables/useToast` 的 `toasts` 只读状态；
   `TransitionGroup` 进出场、2.8 秒自动消失、最多 3 条、点击 × 关闭，底部居中并避让底部导航与安全区。
@@ -683,13 +695,97 @@ props：
   - **约定**：筛选 / 枚举值切换一律 `ScSegmented`（`v-model` + `items`，`labelKey` 走 i18n），
     页内选项卡一律 `ScTabs`；不再手写 `.seg / .seg-item`。`v-model` 已更新状态，
     `change` 只放业务副作用，不要重复做相等守卫；`key` 用 `null` 表示「全部」等空值项。
+- **`AppBarMenu` 标准化 → `ScOverflowMenu`（后续已合并为 `ScPopupMenu`，见下一条）**：`views/mobile/app/AppBarMenu.vue` 是移动「应用」包
+  顶栏溢出菜单（6 页共用），非 `Sc*` 前缀、样式散落在 `views/mobile/app/app.css` 的
+  `.ap-menu / .ap-menu-pop`、触发按钮借用 `mobile.css` 的 `.appbar-btn` 全局类，
+  且 items 用已翻译的 `label` 字符串、事件名 `@action`，与体系其它控件的
+  `labelKey` / `@select` 契约不一致。
+  - **命名建议 `ScOverflowMenu`**（Overflow Menu）：准确描述「顶栏放不下的操作收进 more 菜单」
+    这一交互，不绑死 appbar 位置；与 `ScTabs` / `ScSegmented` 同属选择型控件，
+    也便于后续承接桌面下拉菜单。备选 `ScPopupMenu`（通俗但偏泛）、
+    `ScAppBarMenu`（最小改动但绑死位置）、`ScMenu`（过泛，易与分段 / 导航菜单混淆）。
+  - 新建 `src/components/ScOverflowMenu.vue`：根 `div.sc-overflow-menu`（不再是 `span.ap-menu`），
+    图标触发 + `role="menu"` 弹出层；`items` 支持 `labelKey | label`、`item.disabled`，
+    `ariaLabel` 默认 `$t('common.actions')`、`disabled` prop、`@select`；
+    `useBackHandler` 接管返回键，`document` 点击用 `root.contains` 判定外部点击（不再用
+    `closest(".ap-menu")`），另补 Escape 收起、`aria-haspopup` / `aria-expanded` / `menuitem` ARIA
+    与 `focus-visible` 焦点环。样式全部移入组件 scoped 块并走 sc 令牌
+    （`--sc-on-secondary` 浅色图标、`--sc-surface` 浅底、`--sc-shadow-lg`、
+    `--sc-radius-md`、`--sc-space-*`），`top: calc(100% + 2px)` 等价于旧 `top:42px`，
+    `z-index:95` 层级不变。
+  - 6 个页面（`contacts / calllog / sms / otp / gtd / notes`）改 import 与调用：
+    `<ScOverflowMenu :items="menuItems" @select="onMenu" />`；`menuItems` 里 35 处
+    `label: t("x")` → `labelKey: "x"`，由组件内 `$t` 渲染（`selectMode` 依赖的 computed 保留）。
+    脚本按 `{ key, label }` 形态机械替换并逐文件断言命中数，contacts 的详情字段
+    `{ icon, label, value }` 不受影响。`calllog` 页在 `mobileNav.js` 中本就注释未注册，
+    不进生产包，但仍同步迁移。
+  - CSS 与注释：`app.css` 删 4 条 `.ap-menu*` 规则；`ScPage.vue` 的
+    `.sc-page--mobile .sc-page__actions > :deep(button)` 注释更新——新组件根是 div、
+    触发按钮与菜单项都是孙级，规则不命中，组件自持前景色，避免白底白字导致菜单空白。
+    `src` 全量 grep `AppBarMenu` / `ap-menu` 零命中（其它 `@action` / `label: t(` 属
+    `ScSwipeRow` 的 actions 契约，不在本轮范围）。
+  - 配套 `OverflowMenuExample.vue` + registry `base` 条目 + ScDemo 小节（品牌底小条模拟
+    appbar，浅色图标可见）+ docs/AGENTS/memory 同步。
+  - 验证：`npm run build` 通过（1.89s）；产物 `ScOverflowMenu-CBt8WYqd.js` 编译出
+    `role:menu` / `menuitem` / `aria-haspopup` / `labelKey` 的 `$t` 调用，
+    `ScOverflowMenu-BZtI5OOU.css` 含全 sc 令牌、`z-index:95`、`top:calc(100% + 2px)`；
+    5 个生效页面 chunk 均含 `items:...` + `onSelect:...` + `labelKey`（数量 10/10/1/2/8 对应
+    contacts/sms/otp/gtd/notes）；Vite `ssrLoadModule` + `compileTemplate` 编译 10 个 SFC
+    模板错误 0；`createSSRApp/renderToString` 验证 closed 态 ARIA 与图标；
+    `@vue/compiler-sfc` 编译客户端版 + `createRenderer` 假 DOM（注入假 `document` 监听），
+    验证「打开 / role=menu / labelKey 走 $t / disabled 不 emit / 选中 emit key 并收起 /
+    外部点击 / Escape / 系统返回键消费并收起」全 PASS。
+  - **约定（已由下一条 `ScPopupMenu` 约定取代）**：顶栏溢出菜单一律 `ScOverflowMenu`
+    （`items` 用 `labelKey`，动作走 `@select`），不再手写 `.ap-menu` / `.appbar-btn` 菜单组合；
+    菜单类组件的关闭语义（返回键 / 外部点击 / Escape）由组件内聚，
+    页面不要重复注册 `useBackHandler`。
+  - **后续建议（已按下一条执行）**：桌面 `components/ActionMenu.vue` 是同类下拉菜单
+    （文字 + caret 触发、`$t(item.label)`、`@select`、`role=menu`、Escape），被桌面 contacts / sms
+    的导入导出菜单用；建议后续改名 `ScActionMenu` 或与 `ScOverflowMenu` 合并为一套菜单组件。
+- **`ScOverflowMenu` + `ActionMenu` 合并 → `ScPopupMenu`（方案 A）**：用户提出「把 trigger 抽出来
+  由用户指定，然后合并，统称 `ScPopupMenu` 更好？」，核对两边契约后确认：逻辑层完全一致
+  （开关 + 选中 + 返回键 / 外部点击 / Escape 三套关闭语义 + `menu`/`menuitem` ARIA），
+  差异只在触发形态（图标 vs `ScButton` 文字 + caret）、左右贴边（`right:0` vs `left:0`）、
+  `min-width`（148 vs 180）、`z-index`（95 vs 30）与旧变量 vs sc 令牌。合并后命名
+  `ScPopupMenu`（Android `PopupMenu` 同名，锚定弹出菜单，不绑 appbar / action，
+  与 `ScDialog` / `ScFullscreenDialog` 分层清晰）——这是在「合并两处」前提下的最优命名，
+  上一条里把它列为「偏泛备选」的判断基于「只做溢出菜单」的旧前提，已更新。
+  - 新组件 `src/components/ScPopupMenu.vue`：`#trigger` 作用域插槽
+    `{ open, toggle, bind }` + **内置默认 `more` 图标触发**（不传插槽时），
+    `bind` 是 `computed`（`aria-haspopup` / `aria-expanded` / `disabled` / `onClick`），
+    解决「插槽方案会丢触发按钮 ARIA」这一主要代价；`disabled` prop 同时作用于内置触发与 `bind`。
+    `align="start|end"` 生成 `.sc-popup-menu--start/--end` 控制 `left/right`；
+    `top: calc(100% + 2px)`、`z-index:95`、`min-width:160px`，
+    `[data-platform="mobile"]` 收窄到 148px；`.sc-popup-menu__caret` 与移动端皮肤
+    放独立非 scoped `<style>` 块（插槽内容由父组件编译，scoped 命中不了）。
+  - 迁移：6 个移动页 `ScOverflowMenu` → `ScPopupMenu` 并加 `align="end"`（用内置触发，零样板）；
+    桌面 contacts / sms 共 4 处 `ActionMenu` → `ScPopupMenu` + `#trigger` 插槽
+    （`ScButton v-bind="bind"` + `<span class="sc-popup-menu__caret" />`），
+    `importItems/exportItems` 的 `label` → `labelKey`（`ScTable` 的 `columns.label` 不动），
+    contacts 的 `@select="exportFile"` 规范为 `exportFile()`——`useSms.exportFile(format="json")`
+    有默认参数，不能让 `key` 混进去。
+    `ScOverflowMenu.vue` / `ActionMenu.vue` / `OverflowMenuExample.vue` 删除，
+    示例改 `PopupMenuExample.vue`（同时演示内置触发与自定义触发）、
+    registry `popupMenu`、ScDemo 双触发小节、`ScPage.vue` 注释同步。
+  - 验证：`npm run build` 通过（2.26s）；产物 `ScPopupMenu-DY7TRg68.js` 编译出
+    `renderSlot("trigger", { open, toggle, bind })` 带 fallback、`align` class、`$t(labelKey)`，
+    `ScPopupMenu-BNyrHmlR.css` 含 `--start/--end` 贴边、`.sc-popup-menu__caret` 全局类、
+    `[data-platform=mobile] .sc-popup-menu__pop{min-width:148px}`；
+    移动页 chunk 含 `align:"end"`，桌面页 chunk 含 `{trigger:r(({bind:e})=>[f(b,m(_(e)),...)])`
+    与 `sc-popup-menu__caret`；`ssrLoadModule` + `compileTemplate` 编译 12 个 SFC 模板错误 0；
+    `renderToString` 验证默认触发与插槽触发的 ARIA；客户端编译版 + `createRenderer` 假 DOM
+    验证「align / 默认触发全套关闭语义与选中 / 插槽 bind ARIA 与 disabled 透传 /
+    插槽触发打开与选中 / disabled prop 不打开」，全 PASS。
+  - **约定**：锚定弹出菜单一律 `ScPopupMenu`；触发形态由页面指定（默认 `more` 图标，
+    自定义走 `#trigger` 并 `v-bind="bind"`），`items` 用 `labelKey`、动作走 `@select`；
+    关闭语义由组件内聚，页面不要重复注册 `useBackHandler`。
 
 ## 5. 预览与验证
 
 开发期启动 `npm run dev`，访问 `http://127.0.0.1:1420/sc-demo.html`：
 
 - 顶部控制条切换 **5 色板 × 明暗 2 主题 × 桌面/移动 2 平台**。
-- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScToast、ScIcon、ScLoadMore、ScFullscreenDialog、ScSegmented。
+- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScToast、ScIcon、ScLoadMore、ScFullscreenDialog、ScSegmented、ScPopupMenu。
 - 验证任意色板/主题组合下 `sc-*` 令牌的一致性。
 
 `sc-demo.html` 与 `src/sc-demo-main.js` 不进入生产包（build 只打 `index.html`）。
@@ -701,7 +797,7 @@ props：
 - 入口：桌面「系统」菜单 →「组件示例」；移动端「我的」→「组件示例」。
 - 页面：`src/views/common/scExamples/ScGalleryView.vue`（两端共用 `ScPage`），
   左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
-- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Segmented,Tag,Icon,Toast,Table,SwipeRow,LoadMore,FullscreenDialog}Example.vue`，
+- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Segmented,PopupMenu,Tag,Icon,Toast,Table,SwipeRow,LoadMore,FullscreenDialog}Example.vue`，
   统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
 - 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
   三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。
@@ -737,3 +833,8 @@ props：
 6. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。
 7. 轻提示调 `showToast` / `toastSuccess` / `toastError`（或 `usePageToast` 接入页面 error/notice），
    宿主 `ScToast` 由 `App.vue` 与两端布局统一挂载，页面不要重复挂载或手写 `.toast*` 结构。
+8. 锚定弹出菜单一律 `ScPopupMenu`：触发形态由页面指定（不传 `#trigger` 用内置 `more` 图标；
+   自定义触发必须用 `v-bind="bind"` 补齐 ARIA 与开关），`items` 用 `labelKey`、动作走 `@select`，
+   `align` 管左右贴边；不再手写 `.ap-menu` / `.appbar-btn` / `.action-menu` 菜单组合。
+   返回键、外部点击、Escape 的收起语义由组件内聚，页面不要为同一菜单重复注册
+   `useBackHandler`。

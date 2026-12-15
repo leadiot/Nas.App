@@ -9,7 +9,7 @@ import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScList from "@/components/ScList.vue";
-import AppBarMenu from "../AppBarMenu.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { getSetting, otpDelete, otpGet, otpImport, otpList, otpSave, otpSync, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -64,7 +64,7 @@ let longPressTimer = null;
 let suppressClick = false;
 let legacyTried = false;
 
-const menuItems = computed(() => [{ key: "sync", label: t("app.totp.sync") }]);
+const menuItems = computed(() => [{ key: "sync", labelKey: "app.totp.sync" }]);
 
 const barTitle = computed(() => displayTitle(current.value) || t("app.totp.title"));
 const remaining = computed(() => remainingSeconds(current.value, now.value));
@@ -601,7 +601,7 @@ onBeforeUnmount(() => {
   <ScPage :title="$t('quick.totp')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && view === 'list'">
-      <AppBarMenu :items="menuItems" @action="onMenu" />
+      <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
       </template>
     </template>
 

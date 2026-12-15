@@ -10,7 +10,7 @@ import ScPanel from "@/components/ScPanel.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScList from "@/components/ScList.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
-import AppBarMenu from "../AppBarMenu.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { noteDelete, noteList, noteSave, noteSync } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -108,17 +108,17 @@ const menuItems = computed(() => {
   // 与原生端一致：同步在正常模式和选择模式下都可用。
   if (selectMode.value) {
     return [
-      { key: "sync", label: t("app.sync") },
-      { key: "selectAll", label: t("app.selectAll") },
-      { key: "invert", label: t("app.invertSelection") },
-      { key: "exit", label: t("app.exitSelect") },
-      { key: "exportFile", label: t("app.exportFile") },
+      { key: "sync", labelKey: "app.sync" },
+      { key: "selectAll", labelKey: "app.selectAll" },
+      { key: "invert", labelKey: "app.invertSelection" },
+      { key: "exit", labelKey: "app.exitSelect" },
+      { key: "exportFile", labelKey: "app.exportFile" },
     ];
   }
   return [
-    { key: "sync", label: t("app.sync") },
-    { key: "importFile", label: t("app.importFile") },
-    { key: "select", label: t("app.select") },
+    { key: "sync", labelKey: "app.sync" },
+    { key: "importFile", labelKey: "app.importFile" },
+    { key: "select", labelKey: "app.select" },
   ];
 });
 
@@ -444,7 +444,7 @@ onDeactivated(() => {
   <ScPage :title="$t('app.notes.title')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && !editor">
-      <AppBarMenu :items="menuItems" @action="onMenu" />
+      <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
       </template>
     </template>
 

@@ -50,40 +50,6 @@
 
 /* ── 原生对齐补充：顶栏溢出菜单、悬浮按钮、卡片列表、多选与左滑 ── */
 
-.ap-menu {
-  position: relative;
-  display: inline-flex;
-}
-
-.ap-menu-pop {
-  position: absolute;
-  z-index: 95;
-  top: 42px;
-  right: 0;
-  min-width: 148px;
-  padding: 4px 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
-}
-
-.ap-menu-pop button {
-  display: block;
-  width: 100%;
-  min-height: 40px;
-  padding: 0 16px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 14px;
-  text-align: left;
-}
-
-.ap-menu-pop button:active {
-  background: var(--brand-soft);
-}
-
 .ap-fab {
   position: fixed;
   z-index: 60;

@@ -74,6 +74,12 @@ export const scExamples = [
     component: example(() => import("./SegmentedExample.vue")),
   },
   {
+    key: "popupMenu",
+    name: "ScPopupMenu",
+    group: "base",
+    component: example(() => import("./PopupMenuExample.vue")),
+  },
+  {
     key: "tag",
     name: "ScTag",
     group: "base",

@@ -291,8 +291,9 @@ function selectSegment(item) {
 }
 
 /* 移动端 actions 里的 appbar 工具按钮在品牌底上强制浅色前景，与旧 .appbar-btn 对齐。
-   只取直接子级：AppBarMenu 的 .ap-menu-pop 是 --panel 浅底弹层，菜单项要用 app.css
-   的 --text 深色字，不能被这条规则染成浅色（否则白底白字、菜单看起来全是空白）。 */
+   只取直接子级：ScPopupMenu 根是 div、触发按钮与弹出菜单项都是孙级，不会被染成浅色；
+   组件自持 --sc-on-secondary 浅色图标 + --sc-surface 浅底 / --sc-on-surface 深色菜单项，
+   避免白底白字导致菜单看起来全是空白。 */
 .sc-page--mobile .sc-page__actions > :deep(button) {
   color: var(--sc-on-secondary);
 }

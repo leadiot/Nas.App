@@ -3,7 +3,7 @@
 import ScButton from "@/components/ScButton.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, ref, watch } from "vue";
-import ActionMenu from "@/components/ActionMenu.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScTable from "@/components/ScTable.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -20,12 +20,12 @@ const editorOpen = ref(false);
 const deleteOpen = ref(false);
 const form = ref(smsPayload({ type: 1, date: Date.now(), source: "nas" }, false));
 const importItems = [
-  { key: "file", label: "app.importFile" },
-  { key: "system", label: "app.sms.importSystem", disabled: true },
+  { key: "file", labelKey: "app.importFile" },
+  { key: "system", labelKey: "app.sms.importSystem", disabled: true },
 ];
 const exportItems = [
-  { key: "file", label: "app.exportFile" },
-  { key: "system", label: "app.sms.exportSystem", disabled: true },
+  { key: "file", labelKey: "app.exportFile" },
+  { key: "system", labelKey: "app.sms.exportSystem", disabled: true },
 ];
 const columns = [
   { key: "address", label: "app.sms.address", width: 150 },
@@ -64,8 +64,16 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
     <div class="toolbar">
       <div class="toolbar-group">
         <ScButton type="primary" :disabled="busy" @click="openCreate">{{ $t("app.sms.add") }}</ScButton>
-        <ActionMenu :label="$t('app.import')" :items="importItems" :disabled="busy" @select="fileInput?.click()" />
-        <ActionMenu :label="$t('app.export')" :items="exportItems" :disabled="!rows.length || busy" @select="exportFile()" />
+        <ScPopupMenu :items="importItems" :disabled="busy" @select="fileInput?.click()">
+          <template #trigger="{ bind }">
+            <ScButton v-bind="bind">{{ $t("app.import") }}<span class="sc-popup-menu__caret" /></ScButton>
+          </template>
+        </ScPopupMenu>
+        <ScPopupMenu :items="exportItems" :disabled="!rows.length || busy" @select="exportFile()">
+          <template #trigger="{ bind }">
+            <ScButton v-bind="bind">{{ $t("app.export") }}<span class="sc-popup-menu__caret" /></ScButton>
+          </template>
+        </ScPopupMenu>
         <ScButton type="danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.delete") }}</ScButton>
       </div>
       <div class="toolbar-group">

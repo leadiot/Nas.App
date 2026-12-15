@@ -9,7 +9,7 @@ import ScPage from "@/components/ScPage.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPanel from "@/components/ScPanel.vue";
-import AppBarMenu from "../AppBarMenu.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { browserOpen } from "@/api";
 import {
   CONTACT_FIELD_GROUPS as FIELD_GROUPS,
@@ -46,19 +46,19 @@ useBackHandler(selectMode, exitSelect);
 const menuItems = computed(() => {
   if (selectMode.value) {
     return [
-      { key: "sync", label: t("app.sync") },
-      { key: "selectAll", label: t("app.selectAll") },
-      { key: "invert", label: t("app.invertSelection") },
-      { key: "exit", label: t("app.exitSelect") },
-      { key: "exportSystem", label: t("app.contacts.exportSystem") },
-      { key: "exportFile", label: t("app.exportFile") },
+      { key: "sync", labelKey: "app.sync" },
+      { key: "selectAll", labelKey: "app.selectAll" },
+      { key: "invert", labelKey: "app.invertSelection" },
+      { key: "exit", labelKey: "app.exitSelect" },
+      { key: "exportSystem", labelKey: "app.contacts.exportSystem" },
+      { key: "exportFile", labelKey: "app.exportFile" },
     ];
   }
   return [
-    { key: "sync", label: t("app.sync") },
-    { key: "importSystem", label: t("app.contacts.importSystem") },
-    { key: "importFile", label: t("app.importFile") },
-    { key: "select", label: t("app.select") },
+    { key: "sync", labelKey: "app.sync" },
+    { key: "importSystem", labelKey: "app.contacts.importSystem" },
+    { key: "importFile", labelKey: "app.importFile" },
+    { key: "select", labelKey: "app.select" },
   ];
 });
 
@@ -267,7 +267,7 @@ onDeactivated(() => {
   <ScPage :title="$t('quick.contacts')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && !editor && !detail">
-      <AppBarMenu :items="menuItems" @action="onMenu" />
+      <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
       </template>
     </template>
 
