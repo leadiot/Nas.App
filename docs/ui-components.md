@@ -109,8 +109,10 @@ props：
 - `ScDialog`：`v-model:open`、`title`、`closeOnMask`、`#header/#actions`。
   **只负责弹出对话框的一致性**（遮罩 / 标题 / 关闭 / 返回键），不接管 Activity。
   遮罩 `z-index:100`（高于 `ScFullscreenDialog` 50），
-  保证「全屏编辑器 → 未保存确认」时确认框仍在窗口之上；桌面 `.dialog-mask` 仍为 50。
-  移动端 `.ap-dialog-mask / .ap-dialog / .ap-center-dialog / .ap-dialog-actions` 已全量收敛到本组件，
+  保证「全屏编辑器 → 未保存确认」时确认框仍在窗口之上。
+  全项目弹层骨架已统一到本组件：移动端 `.ap-dialog*`、桌面 / common 的
+  `.dialog-mask / .dialog / .dialog-title / .dialog-actions` 均已删除，
+  `main.css` 只保留 `.dialog-text / .dialog-input` 内容类。
   `mobile.css` 只保留 `.ap-field / .ap-input / .ap-select / .ap-textarea / .ap-hint` 等通用表单与提示类。
   内容较多、需要完整窗口与返回按钮的交互改用 `ScFullscreenDialog`（见「平台专属」）。
 - `ScCard`：`hoverable`、`flush`（面板型，去内边距 / gap 并裁圆角）、`#header/#footer`。
@@ -219,8 +221,9 @@ props：
   `--sc-on-surface-variant`。`.detail-list` / `.mf-dialog-list` 自带的 `overflow-y:auto`
   变为冗余但无害。`main.css` 的 `.dialog-mask / .dialog / .dialog-title / .dialog-text /
   .dialog-input / .dialog-actions` 仍被 `SyncFolderEditor`、移动端 app 各页、`BindView`
-  等几十处手写弹层使用，本次保留；`mobile.css` 的 `.mobile .dialog-actions .btn`
-  为 `ScButton` 迁移遗留的死规则，未改动（恢复它会改变现有移动端外观，另行决定）。
+  等几十处手写弹层使用，本次保留（后续两轮已全部收敛到 `ScDialog`，`main.css` 现只留
+  `.dialog-text / .dialog-input`）；`mobile.css` 的 `.mobile .dialog-actions .btn`
+  为 `ScButton` 迁移遗留的死规则，本次未改动（全量收敛时已删除）。
 - **图标兼容层清理**：`AppIcon.vue` 兼容转发层（仅 `import ScIcon` + 转发 `name`）已删除，
   删除前确认 0 引用（含 `<component :is>` 动态组件与字符串引用均不指向它）；
   残留的注释 / 示例文案 / 历史 spec 路径一并同步到 `ScIcon`。
@@ -243,7 +246,8 @@ props：
   `main.css` 并无 `.page*` 全局规则），已删除；删除前 40 个视图全部使用 `ScPage`。
   `ScPage` 的 `fill` 布尔 prop 仍被 15 处列表页 / 示例使用，作为 `layout="fill"` 的便捷写法保留，
   仅注释与文档去掉旧组件名。至此旧组件（`AppIcon` / `DialogShell` / `DataTable` / `SwipeRow` /
-  `ToastHost` / `PageShell`）已全部收敛；`main.css` 只保留仍在用的手写弹层与列表页骨架全局类。
+  `ToastHost` / `PageShell`）已全部收敛；`main.css` 只保留列表页骨架与
+  `.dialog-text / .dialog-input` 等通用内容类（手写弹层骨架后续全量收敛时已删除）。
 - **顶栏前景对比度修正**：`ScPage` 的移动端 appbar 背景是 `--sc-secondary`（`--brand`，
   明暗主题下都是深色种子），原先前景却用 `--sc-on-primary`（`--accent-contrast`）。
   深色主题下 accent 会提亮，`accent-contrast` 因此派生为深色字 `#1f2430`，与品牌深底叠加后
@@ -515,6 +519,44 @@ props：
     等 5 页未进生产包，故 build 不覆盖、必须单独编译验证）；另用 `@vue/compiler-sfc` 编译
     `ScDialog.vue` + `createRenderer` 假 DOM 真实挂载两个实例，验证「只渲染打开的遮罩、
     返回键与点遮罩各关闭一次并 emit close、`v-model:open` / `:open + @close` 两种契约」，PASS。
+- **桌面 / common 手写弹层全量收敛到 `ScDialog`**：用户「一起处理吧」承接上条未覆盖的桌面端
+  `.dialog-mask` 骨架。盘点 24 处 `dialog-mask`，分布 13 个文件（桌面 15：contacts / sms /
+  otp×3 / gtd×2 / BindView×2 / remote Device·Public·Secret×2 / Trash；移动 5：ChoiceDialog /
+  ProfilesView / RemoteSpaceView×3；common `SyncFolderEditor` 4）。
+  - 形态：`<div class="dialog-mask" @click.self>` + `<div class="dialog">` + `h3.dialog-title` +
+    `.dialog-actions` → `<ScDialog :open="..." :title='...' @close="...">`，内容进默认槽、按钮进
+    `#actions`；单值 / 对象态用 `:open="!!x" + @close`，布尔态可 `v-model:open`。**props 表达式在父
+    渲染时立即求值**（插槽才延迟执行），故原 `v-if="dialog"` 内的 `dialog.title` 提成 `:title`
+    后必须写 `dialog?.title || ""`，否则弹层关闭（`dialog=null`）时抛 `TypeError`；
+    4 个 remote 页已按此处理。自定义宽度改用
+    `width` prop（contacts 720 / otp 600 / sms 540 / BindView 320·620 / picker 520 /
+    SyncFolderEditor 620·移动端 `100%`），特殊 `max-height` 用 `class` 经 `$attrs` 落到组件根 +
+    `:deep(.sc-dialog)` 覆盖（gtd / ProfilesView sync / SyncFolderEditor）。
+  - **表单语义**：contacts / sms / otp 的 `<form @submit.prevent>` 原以 `native-type="submit"`
+    按钮提交。ScDialog 的 `#actions` 在 `footer`、表单在默认槽，故保留 `<form id="...">`，
+    提交按钮加 `form="..."`（HTML5 跨层级关联，ScButton 由 `$attrs` 透传到原生 button），
+    并在 form 内补 `<button type="submit" hidden>` 恢复多输入框时的回车隐式提交。
+  - **`SyncFolderEditor`**（common，桌面卡片 / 移动端全屏双形态）：主壳用
+    `<ScDialog :open="true" :close-on-mask="!mobile" :width="mobile ? '100%' : '620px'" @close="close()">`，
+    移动端 `:style` 内联覆盖遮罩 padding / 背景；`.editor-bar`（返回 / 标题 / 删除）与 `.tabs`
+    放 `#header` 槽固定顶栏，`.dialog-body` 放默认槽，按钮放 `#actions`；`.editor-full :deep(.sc-dialog)`
+    去 gap / 圆角 / 阴影并铺满，`.editor-full :deep(.sc-dialog__actions)` 保住底部固定操作条，
+    标题类改名 `.editor-title` 并补桌面字号规则。3 个子弹层（deleting / picker / remote）同样收敛，
+    picker / remote 用 `:close-on-mask="false"` 保持原「不能点遮罩关闭」；删 `.picker-mask` /
+    `.confirm-mask` 的 z-index 80/90（ScDialog 同为 100，靠 DOM 顺序叠放）。
+  - 返回键：删除 `mobile/local/FoldersView` 的 `useBackHandler(editorOpen, ...)`、
+    `ProfilesView` 4 个、`RemoteSpaceView` 3 个重复注册，统一交给 ScDialog 内部；
+    `ChoiceDialog.vue` 保留为业务封装（选项列表），内部骨架换成 ScDialog。
+    `ProfilesView` / `RemoteSpaceView` / `ChoiceDialog` 补 `:deep(.sc-dialog__actions .sc-button){flex:1}`
+    延续移动端等宽按钮观感。
+  - CSS：`main.css` 删 `.dialog-mask / .dialog / .dialog-title / .dialog-actions` 四条骨架规则
+    （保留 `.dialog-text / .dialog-input`），`mobile.css` 删死规则 `.mobile .dialog-actions .btn`。
+    至此 `src` 全量 grep `dialog-mask` / `dialog-title` / `dialog-actions` 零命中。
+  - 验证：`npm run build` 通过；Vite `ssrLoadModule` 单独编译 14 个改动 SFC 全 OK；
+    产物 CSS 旧骨架类零命中、`index-*.css` 含 `sc-dialog__mask` 且 `z-index:100`，
+    `AppContactsView-*.js` 等含 `form:"...-form"` 与 `native-type:"submit"` 关联；
+    `@vue/server-renderer` 真实渲染 ScDialog 验证「默认标题 + #actions / #header 覆盖 + width /
+    open=false 不渲染」PASS；57 处 `ScDialog` 调用契约（`v-model:open` 或 `@close`）零异常。
 
 ## 5. 预览与验证
 
@@ -556,7 +598,8 @@ props：
    `v-if` 分支 + `:open="true"`），配 `title` / `#actions` / `#footer` / `bodyClass`；返回拦截用函数型
    `back`，系统返回键由组件内 `useBackHandler` 自动接管。简短确认仍用 `ScDialog`（遮罩 100，
    高于 `ScFullscreenDialog` 的 50，可叠在其上；页面不要再为同一弹层重复注册 `useBackHandler`），
-   不要再手写 `.ap-subview` / `.ap-subbar` / `.ap-dialog-mask`；移动端手写弹层已全量收敛。
+   不要再手写 `.ap-subview` / `.ap-subbar` / `.ap-dialog-mask` / `.dialog-mask`；
+   移动端与桌面 / common 手写弹层均已全量收敛。
 5. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。
 6. 轻提示调 `showToast` / `toastSuccess` / `toastError`（或 `usePageToast` 接入页面 error/notice），
    宿主 `ScToast` 由 `App.vue` 与两端布局统一挂载，页面不要重复挂载或手写 `.toast*` 结构。

@@ -376,20 +376,17 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="unknown" class="dialog-mask" @click.self="closeUnknown">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t("files.remote.unknownTitle") }}</h3>
-        <p class="dialog-text">{{ $t("files.remote.unknownMessage", { name: unknown.row.name }) }}</p>
-        <div class="dialog-actions">
-          <ScButton :disabled="unknownBusy" @click="closeUnknown">
-            {{ $t("common.cancel") }}
-          </ScButton>
-          <ScButton type="primary" :disabled="unknownBusy" @click="openWithSystem">
-            {{ unknownBusy ? $t("files.remote.opening") : $t("files.remote.openWithSystem") }}
-          </ScButton>
-        </div>
-      </div>
-    </div>
+    <ScDialog :open="!!unknown" :title='$t("files.remote.unknownTitle")' @close="closeUnknown">
+      <p class="dialog-text">{{ $t("files.remote.unknownMessage", { name: unknown.row.name }) }}</p>
+      <template #actions>
+        <ScButton :disabled="unknownBusy" @click="closeUnknown">
+          {{ $t("common.cancel") }}
+        </ScButton>
+        <ScButton type="primary" :disabled="unknownBusy" @click="openWithSystem">
+          {{ unknownBusy ? $t("files.remote.opening") : $t("files.remote.openWithSystem") }}
+        </ScButton>
+      </template>
+    </ScDialog>
 
     <ScDialog :open="clearOpen" :title="$t('files.trash.clear')" @close="clearOpen = false">
       <p class="dialog-text">{{ clearTip }}</p>

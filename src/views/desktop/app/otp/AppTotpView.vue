@@ -1,6 +1,7 @@
 <!-- 桌面端动态口令：表格直接展示实时口令，支持复制与弹窗编辑。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import ScTable from "@/components/ScTable.vue";
@@ -176,16 +177,41 @@ onBeforeUnmount(stopTimer);
       </div>
     </div>
 
-    <div v-if="editorOpen" class="dialog-mask" @click.self="editorOpen = false"><form class="dialog otp-editor" @submit.prevent="submit"><h3 class="dialog-title">{{ form.id ? $t("app.totp.editTitle") : $t("app.totp.addTitle") }}</h3><div class="form-grid">
-      <label class="field"><span>{{ $t("app.totp.issuer") }}</span><input v-model="form.issuer" class="input" :placeholder="$t('app.totp.issuerHint')" /></label>
-      <label class="field"><span>{{ $t("app.totp.account") }}</span><input v-model="form.account" class="input" :placeholder="$t('app.totp.accountHint')" /></label>
+    <ScDialog v-model:open="editorOpen"
+      :title='form.id ? $t("app.totp.editTitle") : $t("app.totp.addTitle")' width="600px">
+      <form id="otp-editor-form" @submit.prevent="submit">
+        <div class="form-grid">
+          <label class="field"><span>{{ $t("app.totp.issuer") }}</span><input v-model="form.issuer" class="input" :placeholder="$t('app.totp.issuerHint')" /></label>
+          <label class="field"><span>{{ $t("app.totp.account") }}</span><input v-model="form.account" class="input" :placeholder="$t('app.totp.accountHint')" /></label>
       <label class="field full"><span>{{ $t("app.totp.secret") }}</span><input v-model="form.secret" class="input secret" :placeholder="$t('app.totp.secretHint')" spellcheck="false" /><small>{{ $t("app.totp.secretHelper") }}</small></label>
-      <label class="field"><span>{{ $t("app.totp.algorithm") }}</span><select v-model.number="form.algorithm" class="select"><option :value="1">SHA1</option><option :value="2">SHA256</option><option :value="3">SHA512</option></select></label>
-      <label class="field"><span>{{ $t("app.totp.digits") }}</span><select v-model.number="form.digits" class="select"><option :value="4">4</option><option :value="6">6</option><option :value="8">8</option></select></label>
-      <label class="field"><span>{{ $t("app.totp.period") }}</span><input v-model="form.period" class="input" type="number" min="1" max="999" /></label>
-    </div><div class="dialog-actions"><ScButton @click="editorOpen = false">{{ $t("common.cancel") }}</ScButton><ScButton type="primary" native-type="submit">{{ $t("common.save") }}</ScButton></div></form></div>
-    <div v-if="uriOpen" class="dialog-mask" @click.self="uriOpen = false"><form class="dialog otp-editor" @submit.prevent="addFromUri"><h3 class="dialog-title">{{ $t("app.totp.uri") }}</h3><label class="field"><span>{{ $t("app.totp.uriLabel") }}</span><textarea v-model="uriText" class="input uri-input" rows="5" :placeholder="$t('app.totp.uriHint')"></textarea><small>{{ $t("app.totp.uriHelper") }}</small></label><div class="dialog-actions"><ScButton @click="uriOpen = false">{{ $t("common.cancel") }}</ScButton><ScButton type="primary" native-type="submit">{{ $t("app.totp.add") }}</ScButton></div></form></div>
-    <div v-if="deleteOpen" class="dialog-mask" @click.self="deleteOpen = false"><div class="dialog"><h3 class="dialog-title">{{ $t("common.delete") }}</h3><p class="dialog-text">{{ selected.length === 1 ? $t("app.totp.deleteConfirm", { title: displayTitle(rows.find((row) => row.id === selected[0])) }) : $t("app.contacts.deleteConfirm") }}</p><div class="dialog-actions"><ScButton @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton><ScButton type="danger" @click="removeSelected">{{ $t("common.delete") }}</ScButton></div></div></div>
+          <label class="field"><span>{{ $t("app.totp.algorithm") }}</span><select v-model.number="form.algorithm" class="select"><option :value="1">SHA1</option><option :value="2">SHA256</option><option :value="3">SHA512</option></select></label>
+          <label class="field"><span>{{ $t("app.totp.digits") }}</span><select v-model.number="form.digits" class="select"><option :value="4">4</option><option :value="6">6</option><option :value="8">8</option></select></label>
+          <label class="field"><span>{{ $t("app.totp.period") }}</span><input v-model="form.period" class="input" type="number" min="1" max="999" /></label>
+        </div>
+        <button type="submit" hidden></button>
+      </form>
+      <template #actions>
+        <ScButton @click="editorOpen = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="primary" native-type="submit" form="otp-editor-form">{{ $t("common.save") }}</ScButton>
+      </template>
+    </ScDialog>
+    <ScDialog v-model:open="uriOpen" :title='$t("app.totp.uri")' width="600px">
+      <form id="otp-uri-form" @submit.prevent="addFromUri">
+        <label class="field"><span>{{ $t("app.totp.uriLabel") }}</span><textarea v-model="uriText" class="input uri-input" rows="5" :placeholder="$t('app.totp.uriHint')"></textarea><small>{{ $t("app.totp.uriHelper") }}</small></label>
+        <button type="submit" hidden></button>
+      </form>
+      <template #actions>
+        <ScButton @click="uriOpen = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="primary" native-type="submit" form="otp-uri-form">{{ $t("app.totp.add") }}</ScButton>
+      </template>
+    </ScDialog>
+    <ScDialog v-model:open="deleteOpen" :title='$t("common.delete")'>
+      <p class="dialog-text">{{ selected.length === 1 ? $t("app.totp.deleteConfirm", { title: displayTitle(rows.find((row) => row.id === selected[0])) }) : $t("app.contacts.deleteConfirm") }}</p>
+      <template #actions>
+        <ScButton @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="danger" @click="removeSelected">{{ $t("common.delete") }}</ScButton>
+      </template>
+    </ScDialog>
   </ScPage>
 </template>
 
@@ -195,7 +221,6 @@ onBeforeUnmount(stopTimer);
 .code:hover { background: var(--accent-soft); }
 .row-actions { display: flex; gap: 6px; }
 .row-actions :deep(.sc-button) { height: 26px; padding: 0 8px; font-size: 12px; }
-.otp-editor { width: 600px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field.full { grid-column: 1 / -1; }

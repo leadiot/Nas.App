@@ -189,9 +189,9 @@ function chooseFile(event) {
       </div>
     </div>
 
-    <div v-if="editorOpen" class="dialog-mask" @click.self="editorOpen = false">
-      <form class="dialog contact-editor" @submit.prevent="submit">
-        <h3 class="dialog-title">{{ form.id ? $t("app.contacts.edit") : $t("app.contacts.add") }}</h3>
+    <ScDialog v-model:open="editorOpen"
+      :title='form.id ? $t("app.contacts.edit") : $t("app.contacts.add")' width="720px">
+      <form id="contact-editor-form" @submit.prevent="submit">
         <div class="contact-tabs" role="tablist" :aria-label="$t('app.contacts.edit')">
           <button
             v-for="(tab, index) in CONTACT_TABS"
@@ -239,9 +239,13 @@ function chooseFile(event) {
             <label class="field"><span>{{ $t("app.contacts.note") }}</span><textarea v-model="form.note" class="input textarea" rows="10"></textarea></label>
           </section>
         </div>
-        <div class="dialog-actions"><ScButton @click="editorOpen = false">{{ $t("common.cancel") }}</ScButton><ScButton type="primary" native-type="submit">{{ $t("common.save") }}</ScButton></div>
+        <button type="submit" hidden></button>
       </form>
-    </div>
+      <template #actions>
+        <ScButton @click="editorOpen = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="primary" native-type="submit" form="contact-editor-form">{{ $t("common.save") }}</ScButton>
+      </template>
+    </ScDialog>
 
     <ScDialog v-model:open="deleteOpen" :title="$t('common.delete')">
       <p class="dialog-text">{{ $t("app.contacts.deleteConfirm") }}</p>
@@ -258,7 +262,6 @@ function chooseFile(event) {
 .contact-name svg { width: 18px; height: 18px; color: var(--accent); }
 .row-actions { display: flex; gap: 6px; }
 .row-actions :deep(.sc-button) { height: 26px; padding: 0 8px; font-size: 12px; }
-.contact-editor { width: 720px; }
 .contact-tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--border); }
 .contact-tab { flex: 1; min-width: 72px; min-height: 38px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-soft); white-space: nowrap; }
 .contact-tab:hover { background: var(--hover); }

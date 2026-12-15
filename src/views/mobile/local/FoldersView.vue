@@ -29,7 +29,6 @@ import { errorText } from "@/utils/format";
 import { openFolderFiles } from "@/views/common/folderFiles";
 import { filterLogsByFolder } from "@/views/common/logFilter";
 import { ensureStoragePermission } from "@/composables/useStoragePermission";
-import { useBackHandler } from "@/composables/useBackHandler";
 
 const { folderStatus, gateBanner, refreshStatus, startStatusTimer, stopStatusTimer, statusOf } = useSyncStatus();
 
@@ -48,7 +47,6 @@ const editorItem = ref(null);
 const deleting = ref(null);
 const terminalCodes = ref("");
 
-useBackHandler(editorOpen, () => { editorOpen.value = false; });
 
 const editorStatus = computed(() => (editorItem.value ? statusOf(editorItem.value.id) : null));
 

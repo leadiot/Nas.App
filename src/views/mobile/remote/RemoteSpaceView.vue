@@ -4,6 +4,7 @@
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
@@ -186,9 +187,6 @@ const opening = ref(false);
 const unknownRow = ref(null);
 
 // 系统返回键：最上层弹层先关，再回上级目录（canGoUp 为真时）
-useBackHandler(dialog, closeDialog);
-useBackHandler(infoRow, () => { infoRow.value = null; });
-useBackHandler(unknownRow, () => { unknownRow.value = null; });
 useBackHandler(canGoUp, goUp);
 
 // Vf 只用于图片预览；音视频用 Df 下载地址，与原生播放器一致。
@@ -268,7 +266,7 @@ function onRowClick(row) {
 </script>
 
 <template>
-  <ScPage ref="root" body-class="mr" layout="flush" fill>
+  <ScPage ref="root" layout="flush" fill>
     <template #actions>
       <template v-if="active">
         <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.refresh')"
@@ -332,73 +330,58 @@ function onRowClick(row) {
       </template>
     </ScPanel>
 
-    <div v-if="dialog" class="dialog-mask" @click.self="closeDialog">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ dialog.title }}</h3>
-        <p v-if="dialog.mode === 'delete'" class="dialog-text">
-          {{ $t("files.remote.deleteConfirm", { count: selectedIds.length }) }}
-        </p>
-        <input v-else v-model="dialogValue" class="dialog-input" :placeholder="dialog.mode === 'create'
-          ? $t('files.folderNamePlaceholder')
-          : $t('files.newNamePlaceholder')" @keyup.enter="confirmDialog" />
-        <div class="dialog-actions">
-          <ScButton :disabled="busy" @click="closeDialog">
-            {{ $t("common.cancel") }}
-          </ScButton>
-          <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy"
-            @click="confirmDialog">
-            {{ dialog.confirmText }}
-          </ScButton>
-        </div>
-      </div>
-    </div>
+    <ScDialog :open="!!dialog" :title="dialog?.title || ''" @close="closeDialog">
+      <p v-if="dialog.mode === 'delete'" class="dialog-text">
+        {{ $t("files.remote.deleteConfirm", { count: selectedIds.length }) }}
+      </p>
+      <input v-else v-model="dialogValue" class="dialog-input" :placeholder="dialog.mode === 'create'
+        ? $t('files.folderNamePlaceholder')
+        : $t('files.newNamePlaceholder')" @keyup.enter="confirmDialog" />
+      <template #actions>
+        <ScButton :disabled="busy" @click="closeDialog">
+          {{ $t("common.cancel") }}
+        </ScButton>
+        <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy"
+          @click="confirmDialog">
+          {{ dialog.confirmText }}
+        </ScButton>
+      </template>
+    </ScDialog>
 
-    <div v-if="infoRow" class="dialog-mask" @click.self="infoRow = null">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t("files.remote.detail") }}</h3>
-        <dl class="mr-info">
-          <dt>{{ $t("common.name") }}</dt>
-          <dd>{{ infoRow.name }}</dd>
-          <dt>{{ $t("common.type") }}</dt>
-          <dd>{{ infoRow.type === FILE_TYPE.DIR ? $t("files.folder") : $t("files.file") }}</dd>
-          <dt>{{ $t("common.size") }}</dt>
-          <dd>{{ infoRow.type === FILE_TYPE.DIR ? "—" : formatSize(infoRow.size) }}</dd>
-          <dt>{{ $t("common.modified") }}</dt>
-          <dd>{{ formatTime(infoRow) }}</dd>
-          <dt>{{ $t("common.path") }}</dt>
-          <dd>{{ infoPath }}</dd>
-        </dl>
-        <div class="dialog-actions">
-          <ScButton @click="infoRow = null">
-            {{ $t("common.close") }}
-          </ScButton>
-        </div>
-      </div>
-    </div>
+    <ScDialog :open="!!infoRow" :title='$t("files.remote.detail")' @close="infoRow = null">
+      <dl class="mr-info">
+        <dt>{{ $t("common.name") }}</dt>
+        <dd>{{ infoRow.name }}</dd>
+        <dt>{{ $t("common.type") }}</dt>
+        <dd>{{ infoRow.type === FILE_TYPE.DIR ? $t("files.folder") : $t("files.file") }}</dd>
+        <dt>{{ $t("common.size") }}</dt>
+        <dd>{{ infoRow.type === FILE_TYPE.DIR ? "—" : formatSize(infoRow.size) }}</dd>
+        <dt>{{ $t("common.modified") }}</dt>
+        <dd>{{ formatTime(infoRow) }}</dd>
+        <dt>{{ $t("common.path") }}</dt>
+        <dd>{{ infoPath }}</dd>
+      </dl>
+      <template #actions>
+        <ScButton @click="infoRow = null">
+          {{ $t("common.close") }}
+        </ScButton>
+      </template>
+    </ScDialog>
 
-    <div v-if="unknownRow" class="dialog-mask" @click.self="unknownRow = null">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t("files.remote.unknownTitle") }}</h3>
-        <p class="dialog-text mr-dialog-name">{{ unknownRow.name }}</p>
-        <p class="dialog-text">{{ $t("files.remote.unsupported") }}</p>
-        <div class="dialog-actions">
-          <ScButton type="primary" @click="unknownRow = null">
-            {{ $t("common.confirm") }}
-          </ScButton>
-        </div>
-      </div>
-    </div>
+    <ScDialog :open="!!unknownRow" :title='$t("files.remote.unknownTitle")' @close="unknownRow = null">
+      <p class="dialog-text mr-dialog-name">{{ unknownRow.name }}</p>
+      <p class="dialog-text">{{ $t("files.remote.unsupported") }}</p>
+      <template #actions>
+        <ScButton type="primary" @click="unknownRow = null">
+          {{ $t("common.confirm") }}
+        </ScButton>
+      </template>
+    </ScDialog>
 
   </ScPage>
 </template>
 
 <style scoped>
-:deep(.mr) {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 .mr-search {
   display: flex;
   flex: none;

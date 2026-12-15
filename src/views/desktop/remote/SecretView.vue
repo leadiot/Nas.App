@@ -3,6 +3,7 @@
  */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import { onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
@@ -256,41 +257,35 @@ function lock() {
         </div>
       </div>
 
-      <div v-if="dialog" class="dialog-mask" @click.self="closeDialog">
-        <div class="dialog">
-          <h3 class="dialog-title">{{ dialog.title }}</h3>
-          <p v-if="dialog.mode === 'delete'" class="dialog-text">
-            {{ $t("files.remote.deleteConfirm", { count: selectedIds.length }) }}
-          </p>
-          <input v-else v-model="dialogValue" class="dialog-input" :placeholder="dialog.mode === 'create'
-            ? $t('files.folderNamePlaceholder')
-            : $t('files.newNamePlaceholder')
-            " @keyup.enter="confirmDialog" />
-          <div class="dialog-actions">
-            <ScButton :disabled="busy" @click="closeDialog">
-              {{ $t("common.cancel") }}
-            </ScButton>
-            <ScButton type="danger" :disabled="busy" @click="confirmDialog">
-              {{ dialog.confirmText }}
-            </ScButton>
-          </div>
-        </div>
-      </div>
+      <ScDialog :open="!!dialog" :title="dialog?.title || ''" @close="closeDialog">
+        <p v-if="dialog.mode === 'delete'" class="dialog-text">
+          {{ $t("files.remote.deleteConfirm", { count: selectedIds.length }) }}
+        </p>
+        <input v-else v-model="dialogValue" class="dialog-input" :placeholder="dialog.mode === 'create'
+          ? $t('files.folderNamePlaceholder')
+          : $t('files.newNamePlaceholder')
+          " @keyup.enter="confirmDialog" />
+        <template #actions>
+          <ScButton :disabled="busy" @click="closeDialog">
+            {{ $t("common.cancel") }}
+          </ScButton>
+          <ScButton type="danger" :disabled="busy" @click="confirmDialog">
+            {{ dialog.confirmText }}
+          </ScButton>
+        </template>
+      </ScDialog>
 
-      <div v-if="unknown" class="dialog-mask" @click.self="closeUnknown">
-        <div class="dialog">
-          <h3 class="dialog-title">{{ $t("files.remote.unknownTitle") }}</h3>
-          <p class="dialog-text">{{ $t("files.remote.unknownMessage", { name: unknown.row.name }) }}</p>
-          <div class="dialog-actions">
-            <ScButton :disabled="unknownBusy" @click="closeUnknown">
-              {{ $t("common.cancel") }}
-            </ScButton>
-            <ScButton type="primary" :disabled="unknownBusy" @click="openWithSystem">
-              {{ unknownBusy ? $t("files.remote.opening") : $t("files.remote.openWithSystem") }}
-            </ScButton>
-          </div>
-        </div>
-      </div>
+      <ScDialog :open="!!unknown" :title='$t("files.remote.unknownTitle")' @close="closeUnknown">
+        <p class="dialog-text">{{ $t("files.remote.unknownMessage", { name: unknown.row.name }) }}</p>
+        <template #actions>
+          <ScButton :disabled="unknownBusy" @click="closeUnknown">
+            {{ $t("common.cancel") }}
+          </ScButton>
+          <ScButton type="primary" :disabled="unknownBusy" @click="openWithSystem">
+            {{ unknownBusy ? $t("files.remote.opening") : $t("files.remote.openWithSystem") }}
+          </ScButton>
+        </template>
+      </ScDialog>
 
       <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
         :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" />

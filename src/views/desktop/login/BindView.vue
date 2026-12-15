@@ -3,6 +3,7 @@
 */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
@@ -247,35 +248,28 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
       <p v-if="version" class="bind-hint">{{ version }}</p>
     </div>
 
-    <div v-if="scan.visible" class="dialog-mask" @click.self="scan.visible = false">
-      <div class="dialog bind-scan-dialog">
-        <h3 class="dialog-title">{{ $t("bind.scanTitle") }}</h3>
-        <p class="dialog-text">{{ $t("bind.scanHint") }}</p>
+    <ScDialog :open="scan.visible" :title='$t("bind.scanTitle")' width="320px" @close="scan.visible = false">
+      <p class="dialog-text">{{ $t("bind.scanHint") }}</p>
 
-        <div v-if="scan.error" class="bind-error">{{ scan.error }}</div>
+      <div v-if="scan.error" class="bind-error">{{ scan.error }}</div>
+      <template #actions>
+        <ScButton :disabled="scan.busy" @click="scan.visible = false">
+          {{ $t("bind.close") }}
+        </ScButton>
+        <ScButton type="primary" :disabled="scan.busy" @click="pickImage">
+          {{ scan.busy ? $t("bind.scanBusy") : $t("bind.scanPick") }}
+        </ScButton>
+      </template>
+    </ScDialog>
 
-        <div class="dialog-actions">
-          <ScButton :disabled="scan.busy" @click="scan.visible = false">
-            {{ $t("bind.close") }}
-          </ScButton>
-          <ScButton type="primary" :disabled="scan.busy" @click="pickImage">
-            {{ scan.busy ? $t("bind.scanBusy") : $t("bind.scanPick") }}
-          </ScButton>
-        </div>
-      </div>
-    </div>
-
-    <div v-if="doc.visible" class="dialog-mask" @click.self="doc.visible = false">
-      <div class="dialog bind-doc-dialog">
-        <h3 class="dialog-title">{{ $t(doc.key) }}</h3>
-        <iframe class="bind-doc" :src="doc.src" :title="$t(doc.key)" />
-        <div class="dialog-actions">
-          <ScButton type="primary" @click="doc.visible = false">
-            {{ $t("bind.close") }}
-          </ScButton>
-        </div>
-      </div>
-    </div>
+    <ScDialog :open="doc.visible" :title='$t(doc.key)' width="620px" @close="doc.visible = false">
+      <iframe class="bind-doc" :src="doc.src" :title="$t(doc.key)" />
+      <template #actions>
+        <ScButton type="primary" @click="doc.visible = false">
+          {{ $t("bind.close") }}
+        </ScButton>
+      </template>
+    </ScDialog>
   </div>
 </template>
 
@@ -395,16 +389,6 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
 
 .bind-split {
   color: var(--border);
-}
-
-.bind-scan-dialog {
-  width: 320px;
-}
-
-.dialog.bind-doc-dialog {
-  display: flex;
-  flex-direction: column;
-  width: 620px;
 }
 
 .bind-doc {

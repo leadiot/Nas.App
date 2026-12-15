@@ -95,17 +95,21 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
       </div>
     </div>
 
-    <div v-if="editorOpen" class="dialog-mask" @click.self="editorOpen = false">
-      <form class="dialog sms-editor" @submit.prevent="submit">
-        <h3 class="dialog-title">{{ form.id ? $t("app.sms.edit") : $t("app.sms.add") }}</h3>
+    <ScDialog v-model:open="editorOpen" :title='form.id ? $t("app.sms.edit") : $t("app.sms.add")'
+      width="540px">
+      <form id="sms-editor-form" @submit.prevent="submit">
         <div class="form-stack">
           <label class="field"><span>{{ $t("app.sms.address") }}</span><input v-model="form.address" class="input" /></label>
           <label class="field"><span>{{ $t("app.sms.type") }}</span><select v-model.number="form.type" class="select"><option v-for="item in SMS_TYPES" :key="item.value" :value="item.value">{{ $t(item.label) }}</option></select></label>
           <label class="field"><span>{{ $t("app.sms.body") }}</span><textarea v-model="form.body" class="input message-input" rows="7"></textarea><small>{{ $t("app.sms.charCount", { count: String(form.body || "").length }) }}</small></label>
         </div>
-        <div class="dialog-actions"><ScButton @click="editorOpen = false">{{ $t("common.cancel") }}</ScButton><ScButton type="primary" native-type="submit">{{ $t("common.save") }}</ScButton></div>
+        <button type="submit" hidden></button>
       </form>
-    </div>
+      <template #actions>
+        <ScButton @click="editorOpen = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="primary" native-type="submit" form="sms-editor-form">{{ $t("common.save") }}</ScButton>
+      </template>
+    </ScDialog>
     <ScDialog v-model:open="deleteOpen" :title="$t('common.delete')">
       <p class="dialog-text">{{ $t("app.sms.deleteConfirm") }}</p>
       <template #actions>
@@ -121,7 +125,6 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
 .message { display: block; max-width: 520px; overflow: hidden; text-overflow: ellipsis; }
 .row-actions { display: flex; gap: 6px; }
 .row-actions :deep(.sc-button) { height: 26px; padding: 0 8px; font-size: 12px; }
-.sms-editor { width: 540px; }
 .form-stack { display: flex; flex-direction: column; gap: 14px; }
 .form-stack .input, .form-stack .select { width: 100%; }
 .field { display: flex; flex-direction: column; gap: 6px; }

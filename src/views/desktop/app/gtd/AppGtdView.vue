@@ -3,6 +3,7 @@
 */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -494,93 +495,86 @@ onMounted(() => load());
       </template>
     </div>
 
-    <div v-if="dialogOpen" class="dialog-mask" @click.self="closeDialog">
-      <div class="dialog gtd-dialog">
-        <h3 class="dialog-title">{{ $t(editing ? "app.gtd.editTitle" : "app.gtd.createTitle") }}</h3>
+    <ScDialog :open="dialogOpen" :title='$t(editing ? "app.gtd.editTitle" : "app.gtd.createTitle")' @close="closeDialog">
+
+      <div class="form-row">
+        <label>{{ $t("app.gtd.formTitle") }}</label>
+        <input v-model="form.title" class="input" :placeholder="$t('app.gtd.titlePlaceholder')" />
+      </div>
+
+      <div class="form-row">
+        <label>{{ $t("app.gtd.remark") }}</label>
+        <textarea v-model="form.remark" class="input textarea" rows="3"
+          :placeholder="$t('app.gtd.contentPlaceholder')" />
+      </div>
+
+      <div class="form-grid">
+        <div class="form-row">
+          <label>{{ $t("common.status") }}</label>
+          <select v-model.number="form.handle" class="select">
+            <option v-for="(key, value) in HANDLE_KEYS" :key="value" :value="Number(value)">
+              {{ $t(key) }}
+            </option>
+          </select>
+        </div>
 
         <div class="form-row">
-          <label>{{ $t("app.gtd.formTitle") }}</label>
-          <input v-model="form.title" class="input" :placeholder="$t('app.gtd.titlePlaceholder')" />
+          <label>{{ $t("app.gtd.criticality") }}</label>
+          <select v-model.number="form.criticality" class="select">
+            <option v-for="(key, value) in CRITICALITY_KEYS" :key="value" :value="Number(value)">
+              {{ $t(key) }}
+            </option>
+          </select>
         </div>
 
         <div class="form-row">
-          <label>{{ $t("app.gtd.remark") }}</label>
-          <textarea v-model="form.remark" class="input textarea" rows="3"
-            :placeholder="$t('app.gtd.contentPlaceholder')" />
+          <label>{{ $t("app.gtd.priority") }}</label>
+          <select v-model.number="form.priority" class="select">
+            <option v-for="(key, value) in PRIORITY_KEYS" :key="value" :value="Number(value)">
+              {{ $t(key) }}
+            </option>
+          </select>
         </div>
 
-        <div class="form-grid">
-          <div class="form-row">
-            <label>{{ $t("common.status") }}</label>
-            <select v-model.number="form.handle" class="select">
-              <option v-for="(key, value) in HANDLE_KEYS" :key="value" :value="Number(value)">
-                {{ $t(key) }}
-              </option>
-            </select>
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("app.gtd.criticality") }}</label>
-            <select v-model.number="form.criticality" class="select">
-              <option v-for="(key, value) in CRITICALITY_KEYS" :key="value" :value="Number(value)">
-                {{ $t(key) }}
-              </option>
-            </select>
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("app.gtd.priority") }}</label>
-            <select v-model.number="form.priority" class="select">
-              <option v-for="(key, value) in PRIORITY_KEYS" :key="value" :value="Number(value)">
-                {{ $t(key) }}
-              </option>
-            </select>
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("app.gtd.dueDate") }}</label>
-            <input v-model="form.nextTime" class="input" type="datetime-local" />
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("app.gtd.remind") }}</label>
-            <select v-model.number="form.remind" class="select" disabled>
-              <option v-for="(key, value) in REMIND_KEYS" :key="value" :value="Number(value)">
-                {{ $t(key) }}
-              </option>
-            </select>
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("app.gtd.notice") }}</label>
-            <select v-model.number="form.notice" class="select" disabled>
-              <option v-for="(key, value) in NOTICE_KEYS" :key="value" :value="Number(value)">
-                {{ $t(key) }}
-              </option>
-            </select>
-          </div>
-
+        <div class="form-row">
+          <label>{{ $t("app.gtd.dueDate") }}</label>
+          <input v-model="form.nextTime" class="input" type="datetime-local" />
         </div>
 
-        <p v-if="formError" class="form-status error">{{ formError }}</p>
-
-        <div class="dialog-actions">
-          <ScButton @click="closeDialog">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="primary" @click="saveTask">{{ $t("common.save") }}</ScButton>
+        <div class="form-row">
+          <label>{{ $t("app.gtd.remind") }}</label>
+          <select v-model.number="form.remind" class="select" disabled>
+            <option v-for="(key, value) in REMIND_KEYS" :key="value" :value="Number(value)">
+              {{ $t(key) }}
+            </option>
+          </select>
         </div>
+
+        <div class="form-row">
+          <label>{{ $t("app.gtd.notice") }}</label>
+          <select v-model.number="form.notice" class="select" disabled>
+            <option v-for="(key, value) in NOTICE_KEYS" :key="value" :value="Number(value)">
+              {{ $t(key) }}
+            </option>
+          </select>
+        </div>
+
       </div>
-    </div>
 
-    <div v-if="pendingDelete" class="dialog-mask" @click.self="pendingDelete = null">
-      <div class="dialog">
-        <h3 class="dialog-title">{{ $t("app.gtd.deleteTitle") }}</h3>
-        <p class="dialog-text">{{ $t("app.gtd.deleteConfirm", { name: pendingDelete.title }) }}</p>
-        <div class="dialog-actions">
-          <ScButton @click="pendingDelete = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
-        </div>
-      </div>
-    </div>
+      <p v-if="formError" class="form-status error">{{ formError }}</p>
+      <template #actions>
+        <ScButton @click="closeDialog">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="primary" @click="saveTask">{{ $t("common.save") }}</ScButton>
+      </template>
+    </ScDialog>
+
+    <ScDialog :open="!!pendingDelete" :title='$t("app.gtd.deleteTitle")' @close="pendingDelete = null">
+      <p class="dialog-text">{{ $t("app.gtd.deleteConfirm", { name: pendingDelete.title }) }}</p>
+      <template #actions>
+        <ScButton @click="pendingDelete = null">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+      </template>
+    </ScDialog>
   </ScPage>
 </template>
 
@@ -766,11 +760,6 @@ onMounted(() => load());
 
 .gtd-action.danger:hover {
   color: var(--danger);
-}
-
-.gtd-dialog {
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
 }
 
 .gtd-details {

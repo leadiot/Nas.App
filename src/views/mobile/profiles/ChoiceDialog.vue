@@ -4,6 +4,7 @@
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
 
 defineProps({
@@ -16,32 +17,34 @@ const emit = defineEmits(["close", "select"]);
 </script>
 
 <template>
-  <div class="dialog-mask" @click.self="emit('close')">
-    <div class="dialog" role="dialog" :aria-label="title">
-      <h3 class="dialog-title">{{ title }}</h3>
-      <div class="choice-options">
-        <button
-          v-for="option in options"
-          :key="option.value"
-          type="button"
-          class="choice-option"
-          :class="{ active: value === option.value }"
-          @click="emit('select', option.value)"
-        >
-          <span>{{ option.label }}</span>
-          <ScIcon v-if="value === option.value" class="choice-check" name="check" />
-        </button>
-      </div>
-      <div class="dialog-actions">
-        <ScButton @click="emit('close')">
-          {{ $t("common.cancel") }}
-        </ScButton>
-      </div>
+  <ScDialog :open="true" :title="title" @close="emit('close')">
+    <div class="choice-options">
+      <button
+        v-for="option in options"
+        :key="option.value"
+        type="button"
+        class="choice-option"
+        :class="{ active: value === option.value }"
+        @click="emit('select', option.value)"
+      >
+        <span>{{ option.label }}</span>
+        <ScIcon v-if="value === option.value" class="choice-check" name="check" />
+      </button>
     </div>
-  </div>
+    <template #actions>
+      <ScButton @click="emit('close')">
+        {{ $t("common.cancel") }}
+      </ScButton>
+    </template>
+  </ScDialog>
 </template>
 
 <style scoped>
+:deep(.sc-dialog__actions .sc-button) {
+  flex: 1;
+  justify-content: center;
+}
+
 .choice-options {
   display: flex;
   flex-direction: column;

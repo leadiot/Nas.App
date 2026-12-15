@@ -52,10 +52,6 @@ const syncOpen = ref(false);
 const syncSaving = ref(false);
 const syncError = ref("");
 
-useBackHandler(themeOpen, () => { themeOpen.value = false; });
-useBackHandler(paletteOpen, () => { paletteOpen.value = false; });
-useBackHandler(languageOpen, () => { languageOpen.value = false; });
-useBackHandler(syncOpen, () => { syncOpen.value = false; });
 useBackHandler(doc, () => { doc.value = null; });
 
 usePageToast({ themeError, paletteError, syncError, notice });
@@ -373,94 +369,90 @@ async function handleLogout() {
       </template>
     </ScDialog>
 
-    <div v-if="syncOpen" class="dialog-mask" @click.self="syncOpen = false">
-      <div class="dialog sync-dialog">
-        <h3 class="dialog-title">{{ $t("sync.config.title") }}</h3>
+    <ScDialog :open="syncOpen" :title='$t("sync.config.title")' @close="syncOpen = false">
 
-        <div class="sync-body">
-          <section class="config-section">
-            <h4 class="section-title">{{ $t("sync.config.section.transfer") }}</h4>
-            <div class="config-row">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
-                <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
-              </div>
-              <input v-model.number="syncForm.sync.concurrency" class="config-number"
-                type="number" min="1" inputmode="numeric"
-                :aria-label="$t('settings.syncConcurrency')" />
+      <div class="sync-body">
+        <section class="config-section">
+          <h4 class="section-title">{{ $t("sync.config.section.transfer") }}</h4>
+          <div class="config-row">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
+              <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
             </div>
-            <div class="config-row">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.chunkSize") }}</span>
-                <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
-              </div>
-              <input v-model.number="syncForm.sync.chunk_size_mb" class="config-number"
-                type="number" min="1" inputmode="numeric"
-                :aria-label="$t('settings.chunkSize')" />
+            <input v-model.number="syncForm.sync.concurrency" class="config-number"
+              type="number" min="1" inputmode="numeric"
+              :aria-label="$t('settings.syncConcurrency')" />
+          </div>
+          <div class="config-row">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.chunkSize") }}</span>
+              <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
             </div>
-            <div class="config-row">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.wifiOnly") }}</span>
-                <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
-              </div>
-              <ScSwitch v-model="syncForm.sync.wifi_only" :aria-label="$t('settings.wifiOnly')" />
+            <input v-model.number="syncForm.sync.chunk_size_mb" class="config-number"
+              type="number" min="1" inputmode="numeric"
+              :aria-label="$t('settings.chunkSize')" />
+          </div>
+          <div class="config-row">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.wifiOnly") }}</span>
+              <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
             </div>
-          </section>
+            <ScSwitch v-model="syncForm.sync.wifi_only" :aria-label="$t('settings.wifiOnly')" />
+          </div>
+        </section>
 
-          <section class="config-section">
-            <h4 class="section-title">{{ $t("sync.config.section.backup") }}</h4>
-            <div class="config-row">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.backupAutoClean") }}</span>
-              </div>
-              <ScSwitch v-model="syncForm.backup.auto_clean" :aria-label="$t('settings.backupAutoClean')" />
+        <section class="config-section">
+          <h4 class="section-title">{{ $t("sync.config.section.backup") }}</h4>
+          <div class="config-row">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.backupAutoClean") }}</span>
             </div>
-            <div class="config-row" :class="{ off: !syncForm.backup.auto_clean }">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
-              </div>
-              <span class="unit-field">
-                <input v-model.number="syncForm.backup.retain_days" class="config-number"
-                  type="number" min="1" max="365" inputmode="numeric"
-                  :disabled="!syncForm.backup.auto_clean" />
-                <span class="unit">{{ $t("sync.config.days") }}</span>
-              </span>
+            <ScSwitch v-model="syncForm.backup.auto_clean" :aria-label="$t('settings.backupAutoClean')" />
+          </div>
+          <div class="config-row" :class="{ off: !syncForm.backup.auto_clean }">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
             </div>
-          </section>
+            <span class="unit-field">
+              <input v-model.number="syncForm.backup.retain_days" class="config-number"
+                type="number" min="1" max="365" inputmode="numeric"
+                :disabled="!syncForm.backup.auto_clean" />
+              <span class="unit">{{ $t("sync.config.days") }}</span>
+            </span>
+          </div>
+        </section>
 
-          <section class="config-section">
-            <h4 class="section-title">{{ $t("sync.config.section.trash") }}</h4>
-            <div class="config-row">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.trashAutoClean") }}</span>
-              </div>
-              <ScSwitch v-model="syncForm.trash.auto_clean" :aria-label="$t('settings.trashAutoClean')" />
+        <section class="config-section">
+          <h4 class="section-title">{{ $t("sync.config.section.trash") }}</h4>
+          <div class="config-row">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.trashAutoClean") }}</span>
             </div>
-            <div class="config-row" :class="{ off: !syncForm.trash.auto_clean }">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.trashRetainDays") }}</span>
-              </div>
-              <span class="unit-field">
-                <input v-model.number="syncForm.trash.retain_days" class="config-number"
-                  type="number" min="1" max="365" inputmode="numeric"
-                  :disabled="!syncForm.trash.auto_clean" />
-                <span class="unit">{{ $t("sync.config.days") }}</span>
-              </span>
+            <ScSwitch v-model="syncForm.trash.auto_clean" :aria-label="$t('settings.trashAutoClean')" />
+          </div>
+          <div class="config-row" :class="{ off: !syncForm.trash.auto_clean }">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.trashRetainDays") }}</span>
             </div>
-          </section>
-        </div>
-
-        <div class="dialog-actions">
-          <ScButton :disabled="syncSaving" @click="syncOpen = false">
-            {{ $t("common.cancel") }}
-          </ScButton>
-          <ScButton type="primary" :disabled="syncSaving" :loading="syncSaving"
-            :aria-busy="syncSaving" @click="saveSync">
-            {{ syncSaving ? $t("settings.saving") : $t("common.save") }}
-          </ScButton>
-        </div>
+            <span class="unit-field">
+              <input v-model.number="syncForm.trash.retain_days" class="config-number"
+                type="number" min="1" max="365" inputmode="numeric"
+                :disabled="!syncForm.trash.auto_clean" />
+              <span class="unit">{{ $t("sync.config.days") }}</span>
+            </span>
+          </div>
+        </section>
       </div>
-    </div>
+      <template #actions>
+        <ScButton :disabled="syncSaving" @click="syncOpen = false">
+          {{ $t("common.cancel") }}
+        </ScButton>
+        <ScButton type="primary" :disabled="syncSaving" :loading="syncSaving"
+          :aria-busy="syncSaving" @click="saveSync">
+          {{ syncSaving ? $t("settings.saving") : $t("common.save") }}
+        </ScButton>
+      </template>
+    </ScDialog>
 
     <MobileDocViewer v-if="doc" :title="$t(doc.titleKey)" :src="doc.src" @close="doc = null" />
   </div>
@@ -581,14 +573,6 @@ async function handleLogout() {
   width: 18px;
   height: 18px;
   color: var(--muted);
-}
-
-/* 同步配置弹窗：内容按传输 / 备份 / 回收站分组，超长时可滚动，操作按钮固定底部 */
-.sync-dialog {
-  display: flex;
-  flex-direction: column;
-  width: min(420px, calc(100vw - 24px));
-  max-height: calc(100vh - 80px);
 }
 
 .sync-body {

@@ -510,9 +510,3 @@
 .mobile .search-input {
   width: 96px;
 }
-
-/* 对话框按钮改为等宽铺满，便于单手操作 */
-.mobile .dialog-actions .btn {
-  flex: 1;
-  justify-content: center;
-}
