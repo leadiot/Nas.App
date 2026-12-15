@@ -12,7 +12,7 @@ const loading = ref(false);
 const hasMore = ref(true);
 let timer = null;
 
-// 真实演示：哨兵进入 .view 滚动容器视口即 @load，这里模拟一次分页请求
+// 真实演示：哨兵进入 .sc-panel__body 滚动容器视口即 @load，这里模拟一次分页请求
 function loadMore() {
   if (loading.value || !hasMore.value) return;
   loading.value = true;
@@ -65,13 +65,13 @@ const propsInfo = [
 <template>
   <ScExampleBlock
     title="ScLoadMore"
-    description="移动端上滑加载更多（平台专属）。内部自持哨兵并调用 composables/useLoadMore，以 .view 滚动容器为 root、提前 240px 触发 @load；加载中 / 没有更多数据了两态文案走 i18n。ScList 保持不变，页面只需把业务请求放进 @load。"
+    description="移动端上滑加载更多（平台专属）。内部自持哨兵并调用 composables/useLoadMore，以最近的 .sc-panel__body（未用 ScPanel 时退回宿主 .host-body）滚动容器为 root、提前 240px 触发 @load；加载中 / 没有更多数据了两态文案走 i18n。ScList 保持不变，页面只需把业务请求放进 @load。"
     :code="code"
     :props-info="propsInfo"
   >
     <div class="load-demo">
-      <!-- .view 是 useLoadMore 查找滚动根容器的锚点，示例内自带可滚动区域 -->
-      <div class="view load-demo__view">
+      <!-- .sc-panel__body 是 useLoadMore 查找滚动根容器的锚点，示例内自带可滚动区域 -->
+      <div class="sc-panel__body load-demo__view">
         <div v-for="row in rows" :key="row" class="load-demo__row">{{ row }}</div>
         <ScLoadMore :loading="loading" :has-more="hasMore" :count="rows.length" @load="loadMore" />
       </div>

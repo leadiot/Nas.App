@@ -99,7 +99,10 @@ async function loadDir() {
 }
 
 function scrollToTop() {
-  root.value?.$el?.closest(".view")?.scrollTo({ top: 0 });
+  // 宿主 chrome 方案后滚动层是 ScPanel 的 .sc-panel__body（旧 .view 已删除），
+  // 未用 ScPanel 时退回宿主 .host-body。
+  const el = root.value?.$el;
+  (el?.querySelector(".sc-panel__body") || el?.closest(".host-body"))?.scrollTo({ top: 0 });
 }
 
 function enter(entry) {

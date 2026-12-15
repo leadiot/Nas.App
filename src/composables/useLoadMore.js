@@ -24,8 +24,10 @@ export function useLoadMore(loadMore, canLoad) {
         }
       },
       {
-        // 移动端列表滚动容器是布局里的 .view，以其为根才能按 rootMargin 提前触发
-        root: sentinel.value.closest(".view") ?? null,
+        // 宿主 chrome 方案后，页面滚动层是 ScPanel 的 .sc-panel__body（fill 布局），
+        // 未用 ScPanel 的遗留页退回宿主 .host-body；旧 .view 容器已移除。
+        // 以真实滚动容器为根才能按 rootMargin 提前触发。
+        root: sentinel.value.closest(".sc-panel__body") ?? sentinel.value.closest(".host-body") ?? null,
         rootMargin: "240px 0px",
       },
     );

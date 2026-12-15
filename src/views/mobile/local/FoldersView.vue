@@ -1,20 +1,29 @@
 <!--
- * 移动端同步目录入口页：列表 + 左滑操作 + 顶部「+ / 更多」菜单，编辑复用 SyncFolderEditor。
- * 对应 Nas.Android CfgFolderActivity + activity_cfg_folder_swipe.xml。
- * 数据加载/状态轮询逻辑抽自原 desktop/FoldersView.vue 的 mobile 分支；桌面端保留表格版本。
+ * 移动端同步目录入口页（宿主 chrome 方案）：
+ *   - 顶栏 / 分段 / 全局通知由 MobileLayout 统一渲染，本页只通过 ScPage 的
+ *     #actions 注册「新建 + 更多」两个操作；「更多」用标准 ScPopupMenu；
+ *   - 内容骨架 = ScPage(layout="fill") → ScPanel（单一滚动层）→ ScList / ScSwipeRow
+ *     → ScLoadMore，不再手写 ul / 底部提示 / 页面内边距；
+ *   - 同步闸门暂停提示属于「持续状态通知」，交给全局 ScNoticeBar（pushNotice），
+ *     失活 / 卸载时撤销，页面不再自绘横幅；
+ *   - 编辑复用 SyncFolderEditor，由 ScFullscreenDialog 包装成 Activity 窗口。
+ * 对应 Nas.Android CfgFolderActivity；桌面端保留表格版本。
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
-import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScList from "@/components/ScList.vue";
+import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPanel from "@/components/ScPanel.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import SyncFolderEditor from "@/views/common/SyncFolderEditor.vue";
 import {
   syncCommonFolderCandidates,
-  syncFolderDelete,
   syncFolderList,
   syncFolderRestore,
   syncFolderSave,
@@ -28,19 +37,33 @@ import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { useSyncStatus, watchStatusText } from "@/composables/useSyncStatus";
 import { usePageToast, showToast } from "@/composables/useToast";
+import { dismissNotice, pushNotice } from "@/composables/useGlobalNotices";
 import { BOOLEAN, CONFLICT, DELETE_STRATEGY, FREQUENCY, REMOTE_NODE, SYNC_MODE, WATCH } from "@/enums";
 import { errorText } from "@/utils/format";
 import { openFolderFiles } from "@/views/common/folderFiles";
 import { filterLogsByFolder } from "@/views/common/logFilter";
 import { ensureStoragePermission } from "@/composables/useStoragePermission";
 import { closeOpenSwipe } from "@/composables/useSwipe";
-import { useBackHandler } from "@/composables/useBackHandler";
 
 const { folderStatus, gateBanner, refreshStatus, startStatusTimer, stopStatusTimer, statusOf } = useSyncStatus();
 
 const rows = ref([]);
-const loading = ref(false);
+// 首帧即「加载中」：避免 ScList 先闪一下空态再切到加载态（旧模板也有该问题）。
+const loading = ref(true);
 const active = ref(false);
+
+// 同步闸门暂停提示：页面只负责「注册 / 撤销」，真实渲染由宿主 ScNoticeBar 在
+// appbar 正下方统一完成（与离线通知同源），不再在页面内容区自绘横幅。
+const GATE_NOTICE_ID = "sync-gate";
+function updateGateNotice() {
+  if (active.value && gateBanner.value) {
+    pushNotice({ id: GATE_NOTICE_ID, message: gateBanner.value });
+  } else {
+    dismissNotice(GATE_NOTICE_ID);
+  }
+}
+watch(gateBanner, updateGateNotice);
+onBeforeUnmount(() => dismissNotice(GATE_NOTICE_ID));
 
 const busy = ref(false);
 const error = ref("");
@@ -50,7 +73,6 @@ usePageToast({ error, notice });
 
 const editorOpen = ref(false);
 const editorItem = ref(null);
-const deleting = ref(null);
 const terminalCodes = ref("");
 // 编辑器只负责内容：移动端由 ScFullscreenDialog 包装成 Activity 窗口。
 const editorRef = ref(null);
@@ -217,22 +239,6 @@ async function onEditorDeleted() {
   await refresh();
 }
 
-async function remove() {
-  if (!deleting.value || busy.value) return;
-  busy.value = true;
-  error.value = "";
-  try {
-    await syncFolderDelete(deleting.value.id);
-    deleting.value = null;
-    notice.value = t("sync.folders.deleted");
-    await refresh();
-  } catch (e) {
-    error.value = errorText(e);
-  } finally {
-    busy.value = false;
-  }
-}
-
 async function loadTerminalCodes() {
   try {
     const info = await terminalStatus();
@@ -243,6 +249,7 @@ async function loadTerminalCodes() {
 }
 
 onMounted(async () => {
+  active.value = true;
   await refresh();
   loadTerminalCodes();
 });
@@ -254,11 +261,14 @@ onActivated(() => {
   startStatusTimer();
   if (activated) refresh();
   activated = true;
+  updateGateNotice();
 });
 
 onDeactivated(() => {
   active.value = false;
   stopStatusTimer();
+  // KeepAlive 缓存页失活即撤销通知，避免把同步暂停状态带到其它页面。
+  updateGateNotice();
 });
 // 「详情 / 编辑」两项操作，总宽 160px，与原生 CfgFolderSwipeCallback 对齐
 const SWIPE_ACTIONS = computed(() => [
@@ -363,28 +373,30 @@ function onCreate() {
   openCreate();
 }
 
-// 「更多」菜单与常用目录对话框：候选由 Rust 扫描设备目录并过滤已配置项。
-const menuOpen = ref(false);
+// 「更多」菜单改用标准 ScPopupMenu：开关 / 返回键 / 外部点击 / Escape 由组件自管，
+// 页面只提供 items 与选中后的业务动作；候选由 Rust 扫描设备目录并过滤已配置项。
+const MENU_ITEMS = [
+  { key: "common", labelKey: "sync.folders.addCommon" },
+  { key: "restore", labelKey: "sync.folders.restoreFromServer" },
+];
 const commonOpen = ref(false);
 const commonLoading = ref(false);
 const commonError = ref("");
 const candidates = ref([]);
 const selected = ref({});
 
-useBackHandler(menuOpen, () => { menuOpen.value = false; });
 // 「常用目录」对话框由 ScDialog 内部接管返回键关闭
-
 const selectedItems = computed(() =>
   candidates.value.filter((item) => selected.value[item.path]),
 );
 
-function toggleMenu() {
-  menuOpen.value = !menuOpen.value;
+function onMenu(key) {
+  if (key === "common") openCommon();
+  else if (key === "restore") restoreFolders();
 }
 
 async function openCommon() {
   if (!(await ensureStoragePermission())) return;
-  menuOpen.value = false;
   commonOpen.value = true;
   commonLoading.value = true;
   commonError.value = "";
@@ -417,11 +429,6 @@ function confirmCommon() {
 
   commonOpen.value = false;
   addCommonFolders(selectedItems.value);
-}
-
-function onRestore() {
-  menuOpen.value = false;
-  restoreFolders();
 }
 
 // 整行默认动作：打开该目录的同步文件（对齐原生列表项进入目录视图）
@@ -475,9 +482,10 @@ function onRowKeydown(event, row) {
 </script>
 
 <template>
-  <ScPage :title="$t('menu.local')" layout="flush">
+  <!-- #actions 经 pageMeta 注册给宿主 ScAppBar；ownerKey 保证只有激活页会被渲染，
+       因此不再需要 Teleport 时代的 active 守卫。 -->
+  <ScPage :title="$t('menu.local')" layout="fill">
     <template #actions>
-      <template v-if="active">
       <button
         type="button"
         class="appbar-btn"
@@ -488,35 +496,14 @@ function onRowKeydown(event, row) {
       >
         <ScIcon name="plus" />
       </button>
-      <button
-        type="button"
-        class="appbar-btn"
+      <ScPopupMenu
+        :items="MENU_ITEMS"
+        align="end"
         :disabled="busy"
-        :title="$t('sync.folders.more')"
         :aria-label="$t('sync.folders.more')"
-        :aria-expanded="menuOpen"
-        @click.stop="toggleMenu"
-      >
-        <ScIcon name="more" />
-      </button>
-      </template>
+        @select="onMenu"
+      />
     </template>
-
-    <div v-if="menuOpen" class="mf-menu-mask" @click="menuOpen = false"></div>
-    <div v-if="menuOpen" class="mf-menu" role="menu">
-      <button type="button" class="mf-menu-item" role="menuitem" @click="openCommon">
-        {{ $t("sync.folders.addCommon") }}
-      </button>
-      <button
-        type="button"
-        class="mf-menu-item"
-        role="menuitem"
-        :disabled="busy"
-        @click="onRestore"
-      >
-        {{ $t("sync.folders.restoreFromServer") }}
-      </button>
-    </div>
 
     <ScDialog v-model:open="commonOpen" :title="$t('sync.folders.commonDialogTitle')">
       <p v-if="commonLoading" class="mf-dialog-tip">{{ $t("common.loading") }}</p>
@@ -547,22 +534,25 @@ function onRowKeydown(event, row) {
       </template>
     </ScDialog>
 
-    <p v-if="gateBanner" class="notice sync-gate-banner">
-      {{ gateBanner }}
-    </p>
-    <p v-if="loading && displayRows.length === 0" class="mobile-empty">
-      {{ $t("common.loading") }}
-    </p>
-    <div v-else-if="displayRows.length === 0" class="mobile-empty-card">
-      <span class="mobile-empty-icon" aria-hidden="true"><ScIcon name="folder" /></span>
-      <p class="mobile-empty-text">{{ $t("sync.folders.empty") }}</p>
-      <ScButton type="primary" class="mf-create-btn" :disabled="busy" @click="onCreate">
-        {{ $t("sync.folders.create") }}
-      </ScButton>
-    </div>
-    <ul v-else class="mobile-list">
-      <li v-for="row in displayRows" :key="row.id" class="mobile-row">
+    <!-- ScPanel 是唯一滚动承载层：列表 / 空态 / 尾部提示都在其中，
+         ScPage(layout="fill") 只提供高度链路，宿主 .host-body 不再承担页面滚动。 -->
+    <ScPanel surface>
+      <ScList
+        :loading="loading && displayRows.length === 0"
+        :empty="!loading && displayRows.length === 0"
+      >
+        <template #empty>
+          <div class="mf-empty">
+            <span class="mobile-empty-icon" aria-hidden="true"><ScIcon name="folder" /></span>
+            <p class="mobile-empty-text">{{ $t("sync.folders.empty") }}</p>
+            <ScButton type="primary" class="mf-create-btn" :disabled="busy" @click="onCreate">
+              {{ $t("sync.folders.create") }}
+            </ScButton>
+          </div>
+        </template>
         <ScSwipeRow
+          v-for="row in displayRows"
+          :key="row.id"
           :ref="(el) => setRowRef(row.id, el)"
           :actions="SWIPE_ACTIONS"
           @action="onSwipeAction(row, $event)"
@@ -570,8 +560,10 @@ function onRowKeydown(event, row) {
           @open="openRowId = row.id"
           @close="openRowId = null"
         >
+          <!-- 行内含 watch / more 两个按钮，不能用 ScListItem（其根节点是 button）。
+               分隔线由 ScList 统一提供，本行只补布局与点击态。 -->
           <div
-            class="mobile-row-front"
+            class="mf-row-front"
             role="button"
             tabindex="0"
             :aria-label="rowAriaLabel(row)"
@@ -621,13 +613,16 @@ function onRowKeydown(event, row) {
             </button>
           </div>
         </ScSwipeRow>
-      </li>
-    </ul>
+      </ScList>
 
-    <div v-if="displayRows.length" class="mobile-more">
-      <span v-if="loading">{{ $t("common.loading") }}</span>
-      <span v-else>{{ $t("common.noMore") }}</span>
-    </div>
+      <!-- 一次性列完即「没有更多数据了」；刷新期间显示加载中。 -->
+      <ScLoadMore
+        v-if="displayRows.length"
+        :loading="loading"
+        :has-more="false"
+        :count="displayRows.length"
+      />
+    </ScPanel>
   </ScPage>
 
   <ScFullscreenDialog v-if="editorOpen" :open="true"
@@ -651,24 +646,35 @@ function onRowKeydown(event, row) {
     />
   </ScFullscreenDialog>
 
-  <ScDialog :open="!!deleting" :title="$t('sync.folders.deleteTitle')" @close="deleting = null">
-    <p class="dialog-text">
-      {{ $t("sync.folders.deleteConfirm", { name: deleting.name }) }}
-    </p>
-    <template #actions>
-      <ScButton :disabled="busy" @click="deleting = null">
-        {{ $t("common.cancel") }}
-      </ScButton>
-      <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="remove">
-        {{ $t("common.delete") }}
-      </ScButton>
-    </template>
-  </ScDialog>
 </template>
 
 <style scoped>
-.sync-gate-banner {
-  margin: 0;
+/* 行内容：分隔线由 ScList 统一提供（.sc-list--divided > * + *），这里只做横向布局
+   与点击 / 焦点态，不再自带 border-bottom，避免与列表分隔线叠成双线。
+   背景交给 ScSwipeRow 的 .sc-swipe__front（--sc-row），故用 transparent。 */
+.mf-row-front {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: transparent;
+}
+
+.mf-row-front:active {
+  background: var(--sc-hover);
+}
+
+.mf-row-front:focus-visible {
+  outline: 2px solid var(--sc-focus-ring);
+  outline-offset: -2px;
+}
+
+/* 空态：ScList 的 .sc-list__state 已居中并给最小高度，这里只补纵向间距。 */
+.mf-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 
 .mf-create-btn {
@@ -765,45 +771,6 @@ function onRowKeydown(event, row) {
 .mf-more:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-}
-
-/* 「更多」菜单：固定在顶栏下方，遮罩点击关闭 */
-.mf-menu-mask {
-  position: fixed;
-  z-index: 40;
-  inset: 0;
-}
-
-.mf-menu {
-  position: fixed;
-  z-index: 41;
-  top: 52px;
-  right: 10px;
-  display: flex;
-  flex-direction: column;
-  min-width: 168px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--row-bg);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-}
-
-.mf-menu-item {
-  padding: 13px 16px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 14px;
-  text-align: left;
-}
-
-.mf-menu-item:active {
-  background: var(--hover);
-}
-
-.mf-menu-item:disabled {
-  opacity: 0.5;
 }
 
 /* 常用目录弹窗的纵向布局与高度由 ScDialog 提供，本块只补列表与文本样式 */

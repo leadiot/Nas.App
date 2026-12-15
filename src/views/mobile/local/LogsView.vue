@@ -245,7 +245,8 @@ let pullActive = false;
 
 // 列表滚动已移入 ScPanel 内部（.sc-panel__body），下拉刷新需读它的 scrollTop
 function panelScrollEl() {
-  return root.value?.$el?.querySelector(".sc-panel__body") || root.value?.$el?.closest(".view");
+  // 宿主 chrome 方案：优先 ScPanel 内部滚动层，未用 ScPanel 时退回宿主 .host-body。
+  return root.value?.$el?.querySelector(".sc-panel__body") || root.value?.$el?.closest(".host-body");
 }
 
 function onPullStart(event) {

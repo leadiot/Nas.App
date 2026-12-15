@@ -62,6 +62,12 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 - 全局通知：`useGlobalNotices` 的 `globalNotices`（`session.offline` 派生 + `pushNotice`），
   与 `ScToast`（瞬时浮层）分工：通知条是常驻状态，页面零感知。
 
+**页面级业务态通知范式**（`views/mobile/local/FoldersView.vue`）：同步闸门暂停提示不在页面
+内容区自绘横幅，而是 `watch(gateBanner)` → `pushNotice({ id: "sync-gate", message })`；
+文案随轮询 / 语言切换由 watch 重新注册，`onDeactivated` / `onBeforeUnmount` 调用
+`dismissNotice(id)` 撤销，避免 KeepAlive 缓存页把状态带到其它页面。新增同类持续状态提示
+沿用此模式，不要再往 `.sc-page__body` 里塞 `<p class="notice">`。
+
 `ScPage` props：
 - `title`：页面标题（**方案 A：每页显式传入**；移动端留空时回退动态标题 / 导航标题）。
 - `description`：桌面副标题。
@@ -242,6 +248,12 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   详见 §3「`ScPage` + 宿主 chrome」。
 - **遗留页**：首页 / 搜索仍自绘内容（未用 `ScPage`），由 `meta.padding: true` 让宿主补内边距；
   四类查看器用 `meta.chrome: "none"` 保持沉浸式。二者迁移到 `ScPage` 后即可删掉对应 meta。
+- **同步目录页**（`views/mobile/local/FoldersView.vue`）：按宿主 chrome 方案重排为
+  `ScPage(layout="fill")` → `ScPanel surface`（唯一滚动层）→ `ScList`（内建 loading / empty +
+  `ScSwipeRow` 行）→ `ScLoadMore`；顶栏操作走 `#actions` 注册的「新建 + `ScPopupMenu`」，
+  闸门暂停提示走全局 `ScNoticeBar`。删除手写 `ul.mobile-list`、`.mobile-more`、`.mf-menu`
+  遮罩菜单、页面内 `gateBanner` 横幅与未使用的删除确认框；`useLoadMore` 的哨兵滚动根同步
+  改为 `.sc-panel__body`（旧 `.view` 容器已删除，未用 `ScPanel` 的页退回 `.host-body`）。
 - **桌面**：`DesktopLayout` 状态栏的离线标记保持原样，本轮未统一到 `ScNoticeBar`。
 - **按钮**：全项目 274 处 `class="btn*"`（51 个视图文件）与 13 处 `class="icon-btn"`（6 个文件）
   已替换为 `ScButton`；仅 `main.css` 中的旧 `.btn*` 规则和列表页骨架
