@@ -1,6 +1,7 @@
 <!-- 便签：对应 Nas.Android AppNotesActivity / AppNotesEditActivity。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -70,9 +71,8 @@ function prefixLine(prefix) {
 }
 usePageToast({ error, notice });
 
-// 系统返回键：最上层先关（确认框 → 预览模式 → 编辑器 → 多选），
+// 系统返回键：最上层先关（确认框由 ScDialog 内部接管 → 预览模式 → 编辑器 → 多选），
 // 编辑器复用 requestCloseEditor 以保留未保存丢弃确认。
-useBackHandler(dialog, () => { dialog.value = null; });
 useBackHandler(previewMode, () => { previewMode.value = false; });
 useBackHandler(editor, requestCloseEditor);
 useBackHandler(selectMode, exitSelect);
@@ -524,42 +524,40 @@ onDeactivated(() => {
         </div>
     </ScFullscreenDialog>
 
-    <div v-if="dialog === 'delete'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("common.delete") }}</h3>
-        <p class="ap-hint">{{ $t("app.notes.deleteConfirm", { name: form.title || $t("app.notes.untitled") }) }}</p>
-        <div class="ap-dialog-actions">
+    <ScDialog :open="!!dialog"
+      :title="dialog === 'delete' ? $t('common.delete') : dialog === 'export' ? $t('app.exportFormat') : ''"
+      @close="dialog = null">
+      <p v-if="dialog === 'delete'" class="ap-hint">
+        {{ $t("app.notes.deleteConfirm", { name: form.title || $t("app.notes.untitled") }) }}
+      </p>
+      <p v-else-if="dialog === 'discard'" class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
+      <template #actions>
+        <template v-if="dialog === 'delete'">
           <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
           <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
-        </div>
-      </div>
-    </div>
-
-    <div v-else-if="dialog === 'discard'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
-        <div class="ap-dialog-actions">
+        </template>
+        <template v-else-if="dialog === 'discard'">
           <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
           <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</ScButton>
           <ScButton @click="dialog = null; save()">{{ $t("common.save") }}</ScButton>
-        </div>
-      </div>
-    </div>
-
-    <div v-else-if="dialog === 'export'" class="ap-dialog-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("app.exportFormat") }}</h3>
-        <div class="ap-dialog-actions">
+        </template>
+        <template v-else>
           <ScButton @click="exportRows('json')">JSON</ScButton>
           <ScButton @click="exportRows('md')">Markdown</ScButton>
           <ScButton @click="exportRows('txt')">TXT</ScButton>
-        </div>
-      </div>
-    </div>
+        </template>
+      </template>
+    </ScDialog>
   </ScPage>
 </template>
 
 <style scoped>
+/* 沿用旧居中确认框的等宽操作按钮，其余外观交给 ScDialog。 */
+:deep(.sc-dialog__actions .sc-button) {
+  flex: 1;
+  justify-content: center;
+}
+
 /* ScPanel 的默认槽是唯一滚动承载层：卡片型列表需要四周留白，且 .notes-empty
    是 absolute inset:0，故在滚动层上补内边距并作为定位容器。layout="fill" 时
    ScPage 的 body 无内边距，间距由这里单一提供，不再叠加。 */

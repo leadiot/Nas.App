@@ -1,6 +1,7 @@
 <!-- 相册图片网格：对应 Nas.Android AppPhotoAlbumImagesActivity。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -15,7 +16,6 @@ import { appDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
 import { asArray, pageOf } from "../shared";
 import "../app.css";
-import { useBackHandler } from "@/composables/useBackHandler";
 
 const rows = ref([]);
 const urls = ref({});
@@ -27,7 +27,6 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const candidates = ref([]);
-useBackHandler(dialog, () => { dialog.value = null; });
 usePageToast({ error, notice });
 
 let longPressTimer = null;
@@ -218,9 +217,10 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
       <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
     </div>
 
-    <div v-if="dialog === 'picker'" class="ap-dialog-mask" @click.self="dialog = null">
-      <div class="ap-dialog">
-        <h3>{{ $t("app.photo.addImage") }}</h3>
+    <ScDialog :open="!!dialog"
+      :title="dialog === 'picker' ? $t('app.photo.addImage') : $t('common.delete')"
+      @close="dialog = null">
+      <template v-if="dialog === 'picker'">
         <p v-if="!candidates.length" class="ap-empty">{{ $t("common.empty") }}</p>
         <ul v-else class="ap-list">
           <li v-for="row in candidates" :key="row.id" class="ap-row">
@@ -230,26 +230,26 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
             </button>
           </li>
         </ul>
-        <div class="ap-dialog-actions">
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-        </div>
-      </div>
-    </div>
-
-    <div v-else-if="dialog && typeof dialog === 'object'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("common.delete") }}</h3>
-        <p class="ap-hint">{{ $t("app.photo.deleteConfirm", { name: nameOf(dialog) }) }}</p>
-        <div class="ap-dialog-actions">
+      </template>
+      <p v-else class="ap-hint">{{ $t("app.photo.deleteConfirm", { name: nameOf(dialog) }) }}</p>
+      <template #actions>
+        <ScButton v-if="dialog === 'picker'" @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+        <template v-else>
           <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
           <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
-        </div>
-      </div>
-    </div>
+        </template>
+      </template>
+    </ScDialog>
   </ScPage>
 </template>
 
 <style scoped>
+/* 沿用旧居中确认框的等宽操作按钮，其余外观交给 ScDialog。 */
+:deep(.sc-dialog__actions .sc-button) {
+  flex: 1;
+  justify-content: center;
+}
+
 .ap-grid {
   gap: 2px;
   padding: 2px;

@@ -1,6 +1,7 @@
 <!-- 动态口令：对应 Nas.Android AppTotpActivity / Info / Edit / Uri。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -41,8 +42,7 @@ const scanError = ref("");
 const scanVideo = ref(null);
 usePageToast({ error, notice });
 
-// 系统返回键：扫码层与确认框先关闭，再退出子视图（编辑/详情/导入）回列表
-useBackHandler(dialog, () => { dialog.value = null; });
+// 系统返回键：确认框由 ScDialog 内部接管，扫码层先关闭，再退出子视图（编辑/详情/导入）回列表
 useBackHandler(scanVisible, closeScan);
 useBackHandler(() => view.value !== "list", () => {
   if (view.value === "edit") {
@@ -748,31 +748,31 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 添加方式：原生 AlertDialog.setItems 的三项列表 -->
-    <div v-if="dialog === 'choice'" class="ap-dialog-mask totp-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog totp-chooser">
-        <h3>{{ $t("app.totp.addTitle") }}</h3>
-        <div class="totp-chooser-list">
-          <button type="button" @click="scan">{{ $t("app.totp.scan") }}</button>
-          <button type="button" @click="openUri">{{ $t("app.totp.uri") }}</button>
-          <button type="button" @click="openManual">{{ $t("app.totp.manual") }}</button>
-        </div>
+    <ScDialog :open="dialog === 'choice'" :title="$t('app.totp.addTitle')" @close="dialog = null">
+      <div class="totp-chooser-list">
+        <button type="button" @click="scan">{{ $t("app.totp.scan") }}</button>
+        <button type="button" @click="openUri">{{ $t("app.totp.uri") }}</button>
+        <button type="button" @click="openManual">{{ $t("app.totp.manual") }}</button>
       </div>
-    </div>
+    </ScDialog>
 
-    <div v-else-if="dialog === 'delete'" class="ap-dialog-mask ap-center-mask totp-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("common.delete") }}</h3>
-        <p class="ap-hint">{{ $t("app.totp.deleteConfirm", { title: displayTitle(current) }) }}</p>
-        <div class="ap-dialog-actions">
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
-        </div>
-      </div>
-    </div>
+    <ScDialog :open="dialog === 'delete'" :title="$t('common.delete')" @close="dialog = null">
+      <p class="ap-hint">{{ $t("app.totp.deleteConfirm", { title: displayTitle(current) }) }}</p>
+      <template #actions>
+        <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+      </template>
+    </ScDialog>
   </ScPage>
 </template>
 
 <style scoped>
+/* 沿用旧居中确认框的等宽操作按钮，其余外观交给 ScDialog。 */
+:deep(.sc-dialog__actions .sc-button) {
+  flex: 1;
+  justify-content: center;
+}
+
 :deep(.totp-home) {
   position: relative;
   padding: 12px;
@@ -1052,24 +1052,8 @@ onBeforeUnmount(() => {
   height: 24px;
 }
 
-/* 添加方式：原生 setItems 列表，行高 48、文字 16sp、左右 24、分割线 */
-.totp-mask {
-  align-items: center;
-  padding: 24px;
-}
-
-.totp-chooser {
-  max-height: 70vh;
-  padding: 24px 0 8px;
-}
-
-.totp-chooser h3 {
-  margin: 0;
-  padding: 0 24px 16px;
-  font-size: 18px;
-  font-weight: 600;
-}
-
+/* 添加方式：原生 setItems 列表，行高 48、文字 16sp、左右 24、分割线；
+   遮罩 / 卡片 / 标题由 ScDialog 提供，这里只留列表行样式。 */
 .totp-chooser-list {
   display: flex;
   flex-direction: column;

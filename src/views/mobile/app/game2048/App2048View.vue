@@ -1,8 +1,8 @@
 <!-- 2048：对应 Nas.Android App2048Activity / Game2048View。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import { useBackHandler } from "@/composables/useBackHandler";
 
 const BEST_KEY = "game_2048.best_score";
 const SIZE = 4;
@@ -15,7 +15,6 @@ const won = ref(false);
 const dialog = ref(null);
 const start = ref({ x: 0, y: 0 });
 
-useBackHandler(dialog, () => { dialog.value = null; });
 
 function emptyBoard() {
   return Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
@@ -209,35 +208,32 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
       {{ $t("app.game.new") }}
     </button>
 
-    <div v-if="dialog" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>
-          {{ dialog === "new" ? $t("app.game.new") : dialog === "win" ? $t("app.game.win") : $t("app.game.over") }}
-        </h3>
-        <p class="ap-hint">
-          {{
-            dialog === "new"
-              ? $t("app.game.newConfirm")
-              : dialog === "win"
-                ? $t("app.game.winMessage", { score })
-                : $t("app.game.overMessage", { score })
-          }}
-        </p>
-        <div class="ap-dialog-actions">
-          <ScButton v-if="dialog === 'win'" @click="dialog = null">
-            {{ $t("app.game.keepPlaying") }}
-          </ScButton>
-          <ScButton v-else-if="dialog === 'over'" @click="dialog = null">
-            {{ $t("common.close") }}
-          </ScButton>
-          <ScButton type="primary" @click="newGame">{{ $t("app.game.new") }}</ScButton>
-        </div>
-      </div>
-    </div>
+    <ScDialog :open="!!dialog"
+      :title="dialog === 'new' ? $t('app.game.new') : dialog === 'win' ? $t('app.game.win') : $t('app.game.over')"
+      @close="dialog = null">
+      <p class="ap-hint">
+        {{ dialog === 'new' ? $t('app.game.newConfirm') : dialog === 'win' ? $t('app.game.winMessage', { score }) : $t('app.game.overMessage', { score }) }}
+      </p>
+      <template #actions>
+        <ScButton v-if="dialog === 'win'" @click="dialog = null">
+          {{ $t("app.game.keepPlaying") }}
+        </ScButton>
+        <ScButton v-else-if="dialog === 'over'" @click="dialog = null">
+          {{ $t("common.close") }}
+        </ScButton>
+        <ScButton type="primary" @click="newGame">{{ $t("app.game.new") }}</ScButton>
+      </template>
+    </ScDialog>
   </div>
 </template>
 
 <style scoped>
+/* 沿用旧居中确认框的等宽操作按钮，其余外观交给 ScDialog。 */
+:deep(.sc-dialog__actions .sc-button) {
+  flex: 1;
+  justify-content: center;
+}
+
 /* 该页在 FLUSH_PAGE_KEYS 中（布局不加四周边衬）：页面自管留白并铺满高度 */
 .game-page {
   display: flex;

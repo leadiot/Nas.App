@@ -1,5 +1,6 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScToast from "@/components/ScToast.vue";
@@ -14,7 +15,7 @@ import {
 } from "@/mobileNav";
 import { t } from "@/i18n";
 import { FLUSH_PAGE_KEYS, VIEWER_KEYS } from "@/pageKeys";
-import { consumeBack, useBackHandler } from "@/composables/useBackHandler";
+import { consumeBack } from "@/composables/useBackHandler";
 import { quitApp } from "@/privacy";
 import { session } from "@/session";
 
@@ -39,13 +40,10 @@ const immersive = computed(() => VIEWER_KEYS.has(currentPage.value.key));
 // 本布局让出全局 appbar 与分段，避免重复渲染；未迁移页维持现状。
 const ownAppbar = computed(() => currentPage.value.ownAppbar === true);
 
-// 根页系统返回时的退出确认：确认框本身也注册为返回键消费方，
+// 根页系统返回时的退出确认：确认框本身由 ScDialog 接管返回键，
 // 再次按返回 = 关闭确认框（取消退出），不会递归弹出或直接退出。
 const exitConfirm = ref(false);
 const exiting = ref(false);
-useBackHandler(exitConfirm, () => {
-  exitConfirm.value = false;
-});
 
 function confirmExit() {
   if (exiting.value) return;
@@ -129,22 +127,25 @@ onBeforeUnmount(() => {
 
     <ScToast />
 
-    <div v-if="exitConfirm" class="ap-dialog-mask ap-center-mask" @click.self="exitConfirm = false">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("common.exit") }}</h3>
-        <p class="ap-hint">{{ $t("common.exitMessage") }}</p>
-        <div class="ap-dialog-actions">
-          <ScButton @click="exitConfirm = false">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="primary" :loading="exiting" :aria-busy="exiting" @click="confirmExit">
-            {{ $t("common.confirm") }}
-          </ScButton>
-        </div>
-      </div>
-    </div>
+    <ScDialog v-model:open="exitConfirm" :title="$t('common.exit')">
+      <p class="ap-hint">{{ $t("common.exitMessage") }}</p>
+      <template #actions>
+        <ScButton @click="exitConfirm = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="primary" :loading="exiting" :aria-busy="exiting" @click="confirmExit">
+          {{ $t("common.confirm") }}
+        </ScButton>
+      </template>
+    </ScDialog>
   </div>
 </template>
 
 <style scoped>
+/* 沿用旧居中确认框的等宽操作按钮，其余外观交给 ScDialog。 */
+:deep(.sc-dialog__actions .sc-button) {
+  flex: 1;
+  justify-content: center;
+}
+
 .shell {
   display: flex;
   flex-direction: column;

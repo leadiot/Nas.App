@@ -5,6 +5,7 @@
 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -15,7 +16,6 @@ import { GTD_HANDLE, GTD_CRITICALITY, GTD_PRIORITY } from "@/enums";
 import { t } from "@/i18n";
 import { errorText, formatDateTime } from "@/utils/format";
 import "../app.css";
-import { useBackHandler } from "@/composables/useBackHandler";
 
 const FILTERS = [
   { value: null, label: "common.all" },
@@ -54,7 +54,6 @@ const form = ref({
 });
 usePageToast({ error, notice });
 
-useBackHandler(dialog, () => { dialog.value = null; });
 
 const menuItems = computed(() => [
   { key: "sync", label: t("app.gtd.sync") },
@@ -319,11 +318,11 @@ onDeactivated(() => {
       <p>{{ emptyText }}</p>
     </div>
 
-    <!-- 编辑弹窗：对齐 activity_app_gtd_edit 的双卡片结构 -->
-    <div v-if="dialog === 'edit'" class="ap-dialog-mask" @click.self="dialog = null">
-      <div class="ap-dialog gtd-edit-dialog">
-        <h3>{{ form.id ? $t("common.edit") : $t("app.gtd.add") }}</h3>
-
+    <!-- 编辑 / 删除：统一用 ScDialog；class 透传到组件根，保留 .gtd-edit-dialog 命名空间样式 -->
+    <ScDialog :open="!!dialog" class="gtd-edit-dialog"
+      :title="dialog === 'edit' ? (form.id ? $t('common.edit') : $t('app.gtd.add')) : $t('common.delete')"
+      @close="dialog = null">
+      <template v-if="dialog === 'edit'">
         <div class="mobile-card gtd-card">
           <label class="gtd-field">
             <span>{{ $t("app.gtd.titleLabel") }}</span>
@@ -357,28 +356,29 @@ onDeactivated(() => {
             <textarea v-model="form.remark" class="ap-textarea" :placeholder="$t('app.gtd.remark')" />
           </label>
         </div>
-
-        <div class="ap-dialog-actions">
+      </template>
+      <p v-else class="ap-hint">{{ $t("app.gtd.deleteConfirm", { name: form.title }) }}</p>
+      <template #actions>
+        <template v-if="dialog === 'edit'">
           <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
           <ScButton type="primary" @click="save">{{ $t("common.save") }}</ScButton>
-        </div>
-      </div>
-    </div>
-
-    <div v-else-if="dialog === 'delete'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("common.delete") }}</h3>
-        <p class="ap-hint">{{ $t("app.gtd.deleteConfirm", { name: form.title }) }}</p>
-        <div class="ap-dialog-actions">
+        </template>
+        <template v-else>
           <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
           <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
-        </div>
-      </div>
-    </div>
+        </template>
+      </template>
+    </ScDialog>
   </ScPage>
 </template>
 
 <style scoped>
+/* 沿用旧居中确认框的等宽操作按钮，其余外观交给 ScDialog。 */
+:deep(.sc-dialog__actions .sc-button) {
+  flex: 1;
+  justify-content: center;
+}
+
 /* 页面：原生 activity_app_gtd 为灰底 + 四周 16dp 内边距，内容纵向铺满 */
 :deep(.gtd-page) {
   display: flex;

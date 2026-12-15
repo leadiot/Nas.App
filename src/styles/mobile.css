@@ -421,42 +421,7 @@
   padding: 12px;
 }
 
-.ap-dialog-mask {
-  position: fixed;
-  z-index: 90;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.42);
-}
-
-/* 阻断式确认框：在扣除系统栏后的可用区域内居中；操作菜单仍使用底部弹层 */
-.ap-dialog-mask.ap-center-mask {
-  align-items: center;
-  padding: calc(16px + var(--inset-top)) 16px calc(16px + var(--inset-bottom));
-}
-
-.ap-center-mask .ap-dialog {
-  max-height: 100%;
-  padding-bottom: 16px;
-}
-
-.ap-dialog {
-  width: 100%;
-  max-height: 86vh;
-  padding: 16px 16px calc(16px + var(--inset-bottom));
-  overflow-y: auto;
-  border-radius: 16px 16px 0 0;
-  background: var(--panel);
-  color: var(--text);
-}
-
-.ap-dialog h3 {
-  margin: 0 0 14px;
-  font-size: 17px;
-}
-
+/* 弹层骨架已统一收敛到 ScDialog / ScFullscreenDialog；以下保留通用表单与提示文本类。 */
 .ap-field {
   display: flex;
   flex-direction: column;
@@ -488,33 +453,12 @@
   resize: vertical;
 }
 
-.ap-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
-}
-
 .ap-hint {
   margin: 0;
   padding: 12px;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
-}
-
-.ap-center-dialog {
-  width: min(88vw, 360px);
-  border-radius: 12px;
-}
-
-.ap-center-dialog .ap-dialog-actions {
-  justify-content: stretch;
-}
-
-.ap-center-dialog .ap-dialog-actions .btn {
-  flex: 1;
-  justify-content: center;
 }
 
 /* ── 移动端适配：MobileLayout 根节点带 .mobile，放大触控尺寸并压缩留白 ── */

@@ -1,6 +1,7 @@
 <!-- 通话记录：Nas.Android 依赖系统 ContentProvider，Web 端降级为 JSON 导入查看。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import AppBarMenu from "../AppBarMenu.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -10,7 +11,6 @@ import { t } from "@/i18n";
 import { errorText, formatShortTime } from "@/utils/format";
 import { asArray, downloadText, readJsonFile } from "../shared";
 import "../app.css";
-import { useBackHandler } from "@/composables/useBackHandler";
 
 const CACHE_KEY = "app.calllog.cache";
 
@@ -21,7 +21,6 @@ const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
 const fileInput = ref(null);
-useBackHandler(dialog, () => { dialog.value = null; });
 usePageToast({ error, notice });
 
 const menuItems = computed(() => [
@@ -169,20 +168,23 @@ onDeactivated(() => {
     </div>
     <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importJson" />
 
-    <div v-if="dialog === 'export'" class="ap-dialog-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("app.exportFormat") }}</h3>
-        <div class="ap-dialog-actions">
-          <ScButton @click="exportRows('json')">JSON</ScButton>
-          <ScButton @click="exportRows('csv')">CSV</ScButton>
-          <ScButton @click="exportRows('txt')">TXT</ScButton>
-        </div>
-      </div>
-    </div>
+    <ScDialog :open="!!dialog" :title="$t('app.exportFormat')" @close="dialog = null">
+      <template #actions>
+        <ScButton @click="exportRows('json')">JSON</ScButton>
+        <ScButton @click="exportRows('csv')">CSV</ScButton>
+        <ScButton @click="exportRows('txt')">TXT</ScButton>
+      </template>
+    </ScDialog>
   </ScPage>
 </template>
 
 <style scoped>
+/* 沿用旧居中确认框的等宽操作按钮，其余外观交给 ScDialog。 */
+:deep(.sc-dialog__actions .sc-button) {
+  flex: 1;
+  justify-content: center;
+}
+
 .ap-call-row {
   display: flex;
   align-items: flex-start;

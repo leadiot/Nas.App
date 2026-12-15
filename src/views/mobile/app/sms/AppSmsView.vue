@@ -1,6 +1,7 @@
 <!-- 短信：对应 Nas.Android AppSmsActivity / Info / Edit。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
@@ -28,10 +29,8 @@ const original = ref("");
 const deleteTarget = ref(null);
 const typePicking = ref(false);
 
-// 系统返回键：最上层先关（确认框 → 类型选择 → 编辑器 → 详情 → 多选），
+// 系统返回键：最上层先关（确认框与类型选择由 ScDialog 内部接管 → 编辑器 → 详情 → 多选），
 // 编辑器复用 requestCloseEditor 以保留未保存丢弃确认。
-useBackHandler(dialog, () => { dialog.value = null; });
-useBackHandler(typePicking, () => { typePicking.value = false; });
 useBackHandler(editor, requestCloseEditor);
 useBackHandler(detail, () => { detail.value = null; });
 useBackHandler(selectMode, exitSelect);
@@ -303,69 +302,55 @@ onDeactivated(() => {
         </div>
     </ScFullscreenDialog>
 
-    <div v-if="dialog === 'delete'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("common.delete") }}</h3>
-        <p class="ap-hint">{{ $t("app.sms.deleteConfirm") }}</p>
-        <div class="ap-dialog-actions">
+    <ScDialog :open="!!dialog"
+      :title="dialog === 'delete' ? $t('common.delete') : dialog === 'systemImport' ? $t('app.sms.importSystem') : dialog === 'export' ? $t('app.exportFormat') : ''"
+      @close="dialog = null">
+      <p v-if="dialog === 'delete'" class="ap-hint">{{ $t("app.sms.deleteConfirm") }}</p>
+      <p v-else-if="dialog === 'discard'" class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
+      <p v-else-if="dialog === 'systemImport'" class="ap-hint">{{ $t("app.sms.importSystemConfirm") }}</p>
+      <template #actions>
+        <template v-if="dialog === 'delete'">
           <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
           <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
-        </div>
-      </div>
-    </div>
-
-    <div v-else-if="dialog === 'discard'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <p class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
-        <div class="ap-dialog-actions">
+        </template>
+        <template v-else-if="dialog === 'discard'">
           <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.discard")
-            }}</ScButton>
+          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</ScButton>
           <ScButton @click="dialog = null; save()">{{ $t("common.save") }}</ScButton>
-        </div>
-      </div>
-    </div>
-
-    <div v-else-if="dialog === 'systemImport'" class="ap-dialog-mask ap-center-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("app.sms.importSystem") }}</h3>
-        <p class="ap-hint">{{ $t("app.sms.importSystemConfirm") }}</p>
-        <div class="ap-dialog-actions">
+        </template>
+        <template v-else-if="dialog === 'systemImport'">
           <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
           <ScButton type="primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</ScButton>
-        </div>
-      </div>
-    </div>
-
-    <div v-else-if="dialog === 'export'" class="ap-dialog-mask" @click.self="dialog = null">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("app.exportFormat") }}</h3>
-        <div class="ap-dialog-actions">
+        </template>
+        <template v-else>
           <ScButton @click="exportFile('json')">JSON</ScButton>
           <ScButton @click="exportFile('csv')">CSV</ScButton>
           <ScButton @click="exportFile('txt')">TXT</ScButton>
-        </div>
-      </div>
-    </div>
+        </template>
+      </template>
+    </ScDialog>
 
-    <div v-else-if="typePicking" class="ap-dialog-mask" @click.self="typePicking = false">
-      <div class="ap-dialog ap-center-dialog">
-        <h3>{{ $t("app.sms.typePicker") }}</h3>
-        <div class="ap-dialog-list">
-          <button v-for="item in TYPES" :key="item.value" type="button" class="ap-dialog-item"
-            :class="{ active: Number(form.type) === item.value }" @click="pickType(item.value)">
-            {{ $t(item.label) }}
-          </button>
-        </div>
-        <div class="ap-dialog-actions">
-          <ScButton @click="typePicking = false">{{ $t("common.cancel") }}</ScButton>
-        </div>
+    <ScDialog v-model:open="typePicking" :title="$t('app.sms.typePicker')">
+      <div class="sms-type-list">
+        <button v-for="item in TYPES" :key="item.value" type="button" class="sms-type-item"
+          :class="{ active: Number(form.type) === item.value }" @click="pickType(item.value)">
+          {{ $t(item.label) }}
+        </button>
       </div>
-    </div>
+      <template #actions>
+        <ScButton @click="typePicking = false">{{ $t("common.cancel") }}</ScButton>
+      </template>
+    </ScDialog>
   </ScPage>
 </template>
 
 <style scoped>
+/* 沿用旧居中确认框的等宽操作按钮，其余外观交给 ScDialog。 */
+:deep(.sc-dialog__actions .sc-button) {
+  flex: 1;
+  justify-content: center;
+}
+
 .sms-check {
   margin-right: 12px;
 }
@@ -548,12 +533,12 @@ onDeactivated(() => {
   text-align: right;
 }
 
-.ap-dialog-list {
+.sms-type-list {
   display: flex;
   flex-direction: column;
 }
 
-.ap-dialog-item {
+.sms-type-item {
   min-height: 44px;
   border: 0;
   border-radius: 8px;
@@ -564,13 +549,13 @@ onDeactivated(() => {
   padding: 0 12px;
 }
 
-.ap-dialog-item.active {
+.sms-type-item.active {
   background: var(--brand-soft);
   color: var(--brand);
   font-weight: 700;
 }
 
-.ap-dialog-item:active {
+.sms-type-item:active {
   background: var(--hover);
 }
 </style>

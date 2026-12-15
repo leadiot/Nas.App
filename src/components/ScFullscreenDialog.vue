@@ -6,7 +6,7 @@
  * （或页面 v-if 分支 + :open="true"）控制。
  * 返回箭头与系统返回键统一走 useBackHandler，保证「最上层窗口先关闭」；
  * back 传函数时交给页面拦截（如编辑器的未保存确认）。
- * 后续收敛非 ScDialog 手写弹层时，内容较多的 .ap-dialog 表单 / 选择器应迁到本组件。
+ * 移动端手写弹层已全量收敛到 ScDialog；内容较多、需要完整窗口与返回按钮的交互用本组件。
 -->
 <script setup>
 import { computed } from "vue";
@@ -71,7 +71,7 @@ useBackHandler(() => open.value, onBack);
 </template>
 
 <style scoped>
-/* z-index 与迁移前全屏子视图一致（50），低于 .ap-dialog-mask（90），
+/* z-index 与迁移前全屏子视图一致（50），低于 ScDialog 遮罩（100），
    使「编辑器未保存 → 弹确认框」等弹层仍能叠在全屏窗口之上。 */
 .sc-fullscreen-dialog {
   position: fixed;

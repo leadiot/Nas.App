@@ -108,8 +108,10 @@ props：
   `--sc-surface` 圆点），与迁移前两端各自的 `.switch` 一致。
 - `ScDialog`：`v-model:open`、`title`、`closeOnMask`、`#header/#actions`。
   **只负责弹出对话框的一致性**（遮罩 / 标题 / 关闭 / 返回键），不接管 Activity。
-  遮罩 `z-index:100`（高于 `.ap-dialog-mask` 90 与 `ScFullscreenDialog` 80），
+  遮罩 `z-index:100`（高于 `ScFullscreenDialog` 50），
   保证「全屏编辑器 → 未保存确认」时确认框仍在窗口之上；桌面 `.dialog-mask` 仍为 50。
+  移动端 `.ap-dialog-mask / .ap-dialog / .ap-center-dialog / .ap-dialog-actions` 已全量收敛到本组件，
+  `mobile.css` 只保留 `.ap-field / .ap-input / .ap-select / .ap-textarea / .ap-hint` 等通用表单与提示类。
   内容较多、需要完整窗口与返回按钮的交互改用 `ScFullscreenDialog`（见「平台专属」）。
 - `ScCard`：`hoverable`、`flush`（面板型，去内边距 / gap 并裁圆角）、`#header/#footer`。
 - `ScList` + `ScListItem`：列表容器与行。容器管滚动（`maxHeight`）、分隔（`divided`）、
@@ -146,8 +148,8 @@ props：
   **只做交互骨架**：分页请求留在页面的 `@load`，`ScList` 保持不变，二者只渲染列表尾部一小块。
   与 `ScTable` 的「桌面专属」一样，这是文档约定 + 使用范围的平台分层，组件内没有 `isMobile()` 运行时守卫。
 - `ScFullscreenDialog`（移动）：**全屏「Activity 风格」对话框**，与 `ScDialog` 的遮罩卡片并列，
-  用于内容较多、需要完整窗口与返回按钮的交互。只做窗口骨架——`fixed inset:0`（z-index 80，
-  低于 `.ap-dialog-mask` 90，保证确认弹层能叠在其上）+ 品牌色 appbar（返回箭头 / 标题 / `#actions`）
+  用于内容较多、需要完整窗口与返回按钮的交互。只做窗口骨架——`fixed inset:0`（z-index 50，
+  低于 `ScDialog` 遮罩 100，保证确认弹层能叠在其上）+ 品牌色 appbar（返回箭头 / 标题 / `#actions`）
   + 滚动 body + `#footer` 固定底栏；业务内容与表单留在页面。
   `v-model:open`（或页面 `v-if` 分支 + `:open="true"`）、`title`（或 `#title` 槽）、
   `back`（`false` 隐藏；**函数为自定义返回拦截**，如编辑器的未保存确认）、`bodyClass`（透传到滚动 body，
@@ -156,8 +158,9 @@ props：
   **不接管 `mobileNav` / Activity 栈**；返回箭头与系统返回键统一经 `useBackHandler(() => open, onBack)`，
   函数型 `back` 完全交由页面处理（与 `ScPage.onBack` 一致）。appbar 走 `--sc-secondary` /
   `--sc-on-secondary`，根背景 `--sc-background`，不复制旧 `.ap-subbar` 的 `#ffffff` / `--brand` 硬编码。
-  **后续收敛方向**：非 `ScDialog` 手写弹层会逐步收敛；内容较多的 `.ap-dialog` 表单 / 选择器应迁到本组件，
-  简短确认 / 菜单归 `ScDialog`（遮罩 100，高于本组件的 80），`.ap-dialog` 居中态逐步替换。
+  **收敛已完成**：移动端 `.ap-dialog` 手写弹层（含表单 / 选择器 / 底部弹层）全量迁到 `ScDialog`，
+  需要完整窗口与返回按钮的 8 个子视图用本组件；`ScDialog` 遮罩 100 高于本组件的 50，
+  「全屏编辑器 → 未保存确认」等叠加场景仍成立。
 
 ### 组合：`ScList` + `ScSwipeRow`
 移动端需要左滑操作的列表直接叠三层，无需适配代码或 `:deep()` 覆盖：
@@ -477,7 +480,41 @@ props：
     `[data-v-bdd0a47b] .sc-dialog__actions .sc-button{flex:1;justify-content:center}`。
     另用 `createRenderer` 假 DOM 挂载 + 真实 `useBackHandler` 模块验证返回栈顺序：
     `consumeBack()` 依次消费 `dialog` → `editor`，且 `dialog` 关闭后自动注销 handler。
-  - 其余 `.ap-dialog` 弹层（sms / notes / gtd / photo / otp / calllog / music 等）按此形态逐步收敛。
+  - 其余 `.ap-dialog` 弹层（sms / notes / gtd / photo / otp / calllog / music 等）已在下一轮全量收敛（见下条）。
+
+- **移动端 `.ap-dialog` 全量收敛到 `ScDialog`**：用户要求「项目中的 ap-dialog 统一替换为 ScDialog」。
+  盘点 23 处 `.ap-dialog-mask`（11 个文件 + 上一轮已迁的 contacts），两种形态：
+  `.ap-center-mask + .ap-center-dialog` 居中确认框（`.ap-center-dialog .ap-dialog-actions .btn{flex:1}`
+  等宽按钮）与无 `ap-center-mask` 的底部表单 / 选择器（`.ap-dialog` 圆角 `16px 16px 0 0`、
+  padding 含 `--inset-bottom`）。按用户要求统一收敛为 `ScDialog` 居中卡片，不再保留两套弹层骨架。
+  - 迁移形态：单值 `dialog`（字符串或对象）的多个 `v-if/v-else-if` 块合并为**一个** `ScDialog`
+    （`:open="!!dialog"` + `@close="dialog = null"`，标题用模板内三元切已有 i18n key，
+    内容与 `#actions` 按 `dialog` 分支）；独立布尔态用 `v-model:open`
+    （`MobileLayout` 的 `exitConfirm`、sms 的 `typePicking`）。otp 的 choice 与 delete
+    因内容差异大拆为两个 `ScDialog`。共 12 个文件 14 处 `ScDialog`，无新增文案。
+  - 删掉所有页面级 `useBackHandler(dialog, ...)` / `useBackHandler(typePicking, ...)` 与
+    `MobileLayout` 的 `useBackHandler(exitConfirm, ...)`，返回键由 `ScDialog` 内部接管；
+    无剩余调用的文件同步删 `useBackHandler` import，保留 notes / otp / sms 其余 handler
+    与 `MobileLayout` 的 `consumeBack`。
+  - 样式：`mobile.css` 删 `.ap-dialog-mask / .ap-dialog-mask.ap-center-mask / .ap-center-mask .ap-dialog /
+    .ap-dialog / .ap-dialog h3 / .ap-dialog-actions / .ap-center-dialog` 及按钮等宽规则，
+    保留通用 `.ap-field / .ap-field>span / .ap-input / .ap-select / .ap-textarea / .ap-hint`；
+    每个迁移文件补 `:deep(.sc-dialog__actions .sc-button){flex:1;justify-content:center}`
+    延续等宽按钮观感（music detail / music header / photo albums 三个原本无 `<style scoped>`
+    的文件新增样式块）。`ScDialog` 的 `class` 经 `$attrs` 落到组件根，故 gtd 的
+    `class="gtd-edit-dialog"` 让 `.gtd-edit-dialog .gtd-card` / `.gtd-edit-dialog .ap-textarea`
+    继续生效；otp 删 `.totp-mask / .totp-chooser / .totp-chooser h3`、保留 `.totp-chooser-list`；
+    sms 的 `.ap-dialog-list / .ap-dialog-item` 改名 `.sms-type-list / .sms-type-item`。
+  - 层级与注释：最终 `ScFullscreenDialog` 50 < `ScDialog` 100（桌面 `.dialog-mask` 仍 50），
+    两个组件的头部 / 样式注释同步去掉已删除的 `.ap-dialog-mask` 90 并修正旧的 80 数值。
+  - 验证：`npm run build` 通过（1.72s）；`ScDialog` 因被多入口共享提升进主包
+    `index-Bi2FCIAa.js`（`__name:"ScDialog"` + `useBackHandler(()=>open,requestClose)`），
+    CSS 在 `index-BSslDK58.css` 含 `z-index:100`；按 `mobileNav-i_jS0mXt.js` 定位 7 个生效
+    app chunk 均含 `onClose:` / `actions:` 且 `ap-dialog-mask` 零残留；`src` 全量 grep
+    `ap-dialog` 零命中。Vite `ssrLoadModule` 编译验证 14 个 SFC 全 OK（calllog / music / photo
+    等 5 页未进生产包，故 build 不覆盖、必须单独编译验证）；另用 `@vue/compiler-sfc` 编译
+    `ScDialog.vue` + `createRenderer` 假 DOM 真实挂载两个实例，验证「只渲染打开的遮罩、
+    返回键与点遮罩各关闭一次并 emit close、`v-model:open` / `:open + @close` 两种契约」，PASS。
 
 ## 5. 预览与验证
 
@@ -518,8 +555,8 @@ props：
 4. 内容较多、需要完整窗口与返回按钮的移动端交互用 `ScFullscreenDialog`（`v-model:open`，或页面
    `v-if` 分支 + `:open="true"`），配 `title` / `#actions` / `#footer` / `bodyClass`；返回拦截用函数型
    `back`，系统返回键由组件内 `useBackHandler` 自动接管。简短确认仍用 `ScDialog`（遮罩 100，
-   高于 `ScFullscreenDialog` 的 80，可叠在其上；页面不要再为同一弹层重复注册 `useBackHandler`），
-   不要再手写 `.ap-subview` / `.ap-subbar` / `.ap-dialog-mask`；非 `ScDialog` 手写弹层后续逐步收敛。
+   高于 `ScFullscreenDialog` 的 50，可叠在其上；页面不要再为同一弹层重复注册 `useBackHandler`），
+   不要再手写 `.ap-subview` / `.ap-subbar` / `.ap-dialog-mask`；移动端手写弹层已全量收敛。
 5. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。
 6. 轻提示调 `showToast` / `toastSuccess` / `toastError`（或 `usePageToast` 接入页面 error/notice），
    宿主 `ScToast` 由 `App.vue` 与两端布局统一挂载，页面不要重复挂载或手写 `.toast*` 结构。

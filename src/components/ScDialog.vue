@@ -56,7 +56,7 @@ useBackHandler(() => open.value, requestClose);
 </template>
 
 <style scoped>
-/* 遮罩 100，高于 .ap-dialog-mask（90）与 ScFullscreenDialog（80），
+/* 遮罩 100，高于 ScFullscreenDialog（50），
    保证「全屏编辑器 → 未保存确认」这类弹层能叠在窗口之上。 */
 .sc-dialog__mask {
   position: fixed;
