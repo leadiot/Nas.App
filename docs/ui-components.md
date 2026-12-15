@@ -42,33 +42,48 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 
 ## 3. 组件清单
 
-### 页面壳：`ScPage`
-一套组件，通过 `data-platform="desktop|mobile"` 做外观差异：
+### 页面壳：`ScPage` + 宿主 chrome（`ScAppBar` / `ScNoticeBar`）
 
-- 桌面：文档式页头（标题 / 副标题 / 操作区 / 面包屑）+ 内容区 + 底栏。
-- 移动：品牌色 appbar（返回 + 标题 + 操作区）+ 分段栏 + 内容区 + 底栏，appbar / 分段 sticky 吸顶。
+**分层原则**：全局状态归宿主，页面外观归页面；页面只「声明」，宿主只「摆放」。
 
-props：
-- `title`：页面标题（**方案 A：每页显式传入**；移动端留空时回退导航动态标题）。
+- `ScPage`：内容页壳。桌面渲染文档式页头（标题 / 副标题 / 操作区 / 面包屑）+ 内容区 + 底栏；
+  移动端只负责内容区与 `layout`，并通过 `usePageMeta` 注册 `title / back / actions / segments / layout`。
+- `MobileLayout`（宿主）：按 `pageMeta` 在页面之上渲染一次 `ScAppBar`（品牌色顶栏）
+  → `ScNoticeBar`（全局持续状态通知）→ 分段栏 → 页面容器 `.host-body` → 底栏。
+  顶栏不参与页面滚动，通知条位于顶栏正下方、参与布局、由 appbar 统一处理 `inset-top`。
+- `ScDemo` / `PageExample` 等独立预览显式传 `platform`，不向宿主注册，自行组合 `ScAppBar` 模拟宿主。
+
+**元数据来源**（`src/composables/pageMeta.js`）：
+- 静态默认值：`mobileNav.js` 的 `MOBILE_PAGES[key].meta` —— `chrome: "none"`（沉浸式查看器，
+  宿主让出全部 chrome）、`padding: true`（未用 `ScPage` 的遗留页，宿主补内边距），缺省即宿主默认。
+- 运行时覆盖：`ScPage` 的 `usePageMeta`；只认「已激活且 `ownerKey === currentPage.key`」的注册项，
+  KeepAlive 缓存页 `onDeactivated` 让出 owner（激活时固化 key，避免旧页误清新页注册）。
+- 动态标题：`setMobileTitle()` 写入 `pageTitleOverride`，`selectSection / selectPage / goBack` 清空。
+- 全局通知：`useGlobalNotices` 的 `globalNotices`（`session.offline` 派生 + `pushNotice`），
+  与 `ScToast`（瞬时浮层）分工：通知条是常驻状态，页面零感知。
+
+`ScPage` props：
+- `title`：页面标题（**方案 A：每页显式传入**；移动端留空时回退动态标题 / 导航标题）。
 - `description`：桌面副标题。
-- `back`：是否显示返回按钮；不传则移动端二级页自动显示。点击语义与系统返回键一致：
-  先 `consumeBack()` 让最上层弹层 / 子视图消费，再 `goBack()` 走二级页返回栈，
-  返回栈为空时回退到当前分区入口页（不会变成死按钮）。
-- `layout`：`normal | fill | flush | immersive`。immersive 无 appbar / 页头，全屏（查看器）。
-  移动端根级 `gap` 恒为 0，appbar 与内容紧贴：`normal` 的间距来自 `.sc-page__body` 的 padding
-  （12px/16px），`fill`/`flush`/`immersive` 的 body 无内边距，列表页应在 `ScPanel` 的
-  滚动层上给内边距（单一来源，不叠加）；桌面页头与内容仍保留 16px 间距。
+- `back`：是否显示返回按钮；不传则移动端二级页自动显示。点击由宿主走
+  `consumeBack()` → `goBack()` → `selectSection()`，与系统返回键同语义、不会变成死按钮。
+- `layout`：`normal | fill | flush | immersive`，**页面内边距的唯一来源**。
+  移动端根级 `gap` 恒为 0：`normal` 的间距来自 `.sc-page__body` 的 padding，
+  `fill`/`flush`/`immersive` 的 body 无内边距，列表页在 `ScPanel` 滚动层上给内边距（不叠加）。
   **卡片型列表用 `layout="fill"` + `ScPanel surface`**，不要用 `flush` 再靠 `body-class` 补内边距。
 - `fill`：等价于 `layout="fill"` 的便捷写法（15 处列表页 / 示例在用）。
 - `platform`：`desktop | mobile`，强制外观（预览用），留空按 `isMobile()` 自动判定。
-- `segments` / `activeSegment` / `useNavSegments`：移动端分段栏数据与状态。
-- `bodyClass`：附加到**内容区**的 class（迁移页保留原内容布局样式，避免影响 appbar）。
+- `segments` / `activeSegment` / `useNavSegments`：分段数据注册给宿主渲染，不传自动读当前分区。
+- `bodyClass`：附加到**内容区**的 class（迁移页保留原内容布局样式）。
 
-槽：`#actions`（头部操作区）、`#body`（内容区，默认槽等价）、`#footer`（底栏）、`#breadcrumb`（桌面面包屑）。
+槽：`#actions`（操作区；桌面在页头、移动端由宿主 `ScAppBar` 渲染）、`#body`、
+`#footer`、`#breadcrumb`（桌面面包屑）。
 
-职责边界：**ScPage 负责"页面像 Activity"**——标题栏、返回、分段、整体布局；
+职责边界：`ScPage` 只管内容排版与整体布局，不自持顶栏、不渲染全局通知；
 不接管 touch 手势（左滑交给 `ScSwipeRow`），不渲染弹层（卡片交给 `ScDialog`，
 全屏 Activity 风格窗口交给 `ScFullscreenDialog`）。
+旧的 `ownAppbar`、`FLUSH_PAGE_KEYS`、`#mobile-appbar-actions` Teleport 与
+`.mobile .view` 全局边距规则均已删除。
 
 ### 内容容器：`ScPanel`
 建立从外到内的高度链路，实现「头部固定 / 数据区铺满并内部滚动 / 底部固定」的列表页骨架。
@@ -221,11 +236,13 @@ props：
 ## 4. 迁移状态与兼容
 
 - **桌面**：全部列表/表单页统一使用 `ScPage`；全部 11 个列表页已从 `DataTable` 迁移到 `ScTable`。
-- **移动**：用 Teleport 投送 appbar 按钮的页面已迁移到 `ScPage`，按钮改走 `#actions` 槽，
-  不再依赖 `#mobile-appbar-actions`。迁移页在 `mobileNav.js` 的 `MOBILE_PAGES` 标记
-  `ownAppbar: true`，`MobileLayout` 据此让出全局 appbar / 分段，避免重复渲染。
-- **渐进策略**：仅 `remote` 分区根页、`about` 与四类查看器仍用布局的全局 appbar（未用 `ScPage`），
-  详见 §4「`.mobile-page` 收敛到 `ScPage`」；二者可共存。新页面一律直接用 `ScPage`，不再新增 Teleport。
+- **移动（宿主 chrome 收敛）**：appbar、分段、全局通知统一由 `MobileLayout` 渲染一次；
+  `ScPage` 通过 `usePageMeta` 注册元数据，页面不再自持顶栏。`ownAppbar` 开关、
+  `FLUSH_PAGE_KEYS` 静态表、`#mobile-appbar-actions` Teleport 与 `.mobile .view` 全局边距规则全部删除，
+  详见 §3「`ScPage` + 宿主 chrome」。
+- **遗留页**：首页 / 搜索仍自绘内容（未用 `ScPage`），由 `meta.padding: true` 让宿主补内边距；
+  四类查看器用 `meta.chrome: "none"` 保持沉浸式。二者迁移到 `ScPage` 后即可删掉对应 meta。
+- **桌面**：`DesktopLayout` 状态栏的离线标记保持原样，本轮未统一到 `ScNoticeBar`。
 - **按钮**：全项目 274 处 `class="btn*"`（51 个视图文件）与 13 处 `class="icon-btn"`（6 个文件）
   已替换为 `ScButton`；仅 `main.css` 中的旧 `.btn*` 规则和列表页骨架
   `.row-actions .sc-button.sc-button` 保留兼容，旧 `.icon-btn` 规则已删除。
@@ -936,7 +953,8 @@ props：
    两者都靠 `fill` 让 body 有确定高度，ScPanel 才能建立滚动链路。操作按钮放 `#actions`，
    左滑用 `ScSwipeRow`，上滑分页在列表尾部放 `ScLoadMore`（与 `ScList` 并列置于 `ScPanel`
    默认槽，`@load` 里发请求，不要再自己调 `useLoadMore`）；便签的本地切片分页也用标准
-   `ScLoadMore`（无异步请求，省略 `loading`）。在 `mobileNav.js` 对应页标记 `ownAppbar: true`。
+   `ScLoadMore`（无异步请求，省略 `loading`）。新页面一律用 `ScPage`（自动 `usePageMeta` 注册），
+   `mobileNav.js` 的 `meta` 只在 `chrome: "none"`（沉浸式）或 `padding: true`（未用 ScPage 的遗留页）时显式写。
    只被单一页面引用的页面专属列表 / 面板子组件直接并入该页面（如 `mobile/local/FoldersList.vue`
    已整合进 `FoldersView.vue`），不要额外建一层 props / emit 转接。
 4. 内容较多、需要完整窗口与返回按钮的移动端交互用 `ScFullscreenDialog`（`v-model:open`，或页面

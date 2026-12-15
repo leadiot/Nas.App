@@ -3,7 +3,11 @@ import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScAppBar from "@/components/ScAppBar.vue";
+import ScNoticeBar from "@/components/ScNoticeBar.vue";
 import ScToast from "@/components/ScToast.vue";
+import { pageMetaState, pageTitleOverride } from "@/composables/pageMeta";
+import { globalNotices } from "@/composables/useGlobalNotices";
 import {
   currentPage,
   currentSection,
@@ -14,31 +18,49 @@ import {
   selectSection,
 } from "@/mobileNav";
 import { t } from "@/i18n";
-import { FLUSH_PAGE_KEYS, VIEWER_KEYS } from "@/pageKeys";
 import { consumeBack } from "@/composables/useBackHandler";
 import { quitApp } from "@/privacy";
-import { session } from "@/session";
 
-// 二级页（如从“详情”进入的同步日志、首页进入的文本库与其查看器）
-// 显示页面自己的标题并隐藏分段栏；返回栈非空即视为二级页，避免查看器返回后
-// 文本页因父级被消费而错误回落到分区标题（如「首页」）。
+// 二级页（如从"详情"进入的同步日志、首页进入的文本库与其查看器）隐藏底栏与分段。
 const isChildPage = computed(() => mobileNav.history.length > 0);
-const titleKey = computed(() =>
-  isChildPage.value ? currentPage.value.titleKey : currentSection.value.titleKey,
+
+// 沉浸式查看器页由页面注册表声明 chrome: none，宿主让出全部 chrome（含全局通知）。
+const immersive = computed(() => (currentPage.value.meta?.chrome || "default") === "none");
+
+// 页面运行时元数据：只认「已激活且 key 与当前导航页一致」的 ScPage 注册项，
+// KeepAlive 缓存页失活即让出 owner，不会串台。
+const liveMeta = computed(() => {
+  const state = pageMetaState;
+  return state.getMeta && state.key === currentPage.value.key ? state.getMeta() : null;
+});
+
+// 未使用 ScPage 的遗留页（首页 / 搜索）：沿用旧的分区标题 + 动态标题兜底。
+const fallbackTitle = computed(() => {
+  if (pageTitleOverride.value) return pageTitleOverride.value;
+  return t(isChildPage.value ? currentPage.value.titleKey : currentSection.value.titleKey);
+});
+
+// 宿主 chrome 的唯一数据来源：运行时注册覆盖，注册表 meta 提供静态默认值。
+const meta = computed(() => {
+  const live = liveMeta.value;
+  const defaults = currentPage.value.meta || {};
+  return {
+    title: live?.title || fallbackTitle.value,
+    showBack: live ? live.showBack : (defaults.showBack ?? isChildPage.value),
+    back: live?.back ?? null,
+    actions: live?.actions ?? null,
+    segments: live?.segments ?? defaults.segments ?? currentSection.value.items,
+    activeSegment: live?.activeSegment || mobileNav.pageKey,
+    onSelectSegment: live?.onSelectSegment ?? ((key) => selectPage(key)),
+    layout: live?.layout || defaults.layout || "normal",
+    // 未用 ScPage 的页面没有 body padding，由宿主补一份；迁移后该字段即可删除。
+    padding: !live && !!defaults.padding,
+  };
+});
+
+const showSegments = computed(
+  () => !immersive.value && !isChildPage.value && meta.value.segments.length > 1,
 );
-// 预览页等二级页可设动态标题（文件名），优先级高于静态 i18n 标题
-const titleText = computed(() => mobileNav.titleOverride || t(titleKey.value));
-
-// 需要满宽贴边的列表页：同步目录、同步任务/日志与远端各页去掉四周边衬，
-// 白色数据区直接贴边（对齐 Nas.Android 的全屏 RecyclerView 列表）
-const flushView = computed(() => FLUSH_PAGE_KEYS.has(currentPage.value.key));
-
-// 四类查看器页独占全屏（无分段栏与底部标签），对齐原生全屏预览 Activity
-const immersive = computed(() => VIEWER_KEYS.has(currentPage.value.key));
-
-// 已迁移到 ScPage 的页面自持 appbar / 分段栏（页面即 Activity），
-// 本布局让出全局 appbar 与分段，避免重复渲染；未迁移页维持现状。
-const ownAppbar = computed(() => currentPage.value.ownAppbar === true);
 
 // 根页系统返回时的退出确认：确认框本身由 ScDialog 接管返回键，
 // 再次按返回 = 关闭确认框（取消退出），不会递归弹出或直接退出。
@@ -51,8 +73,15 @@ function confirmExit() {
   quitApp();
 }
 
-// 分发壳移除后，由布局统一处理沉浸式查看器页的 Esc 返回；
-// 视频播放器全屏时由其自身优先处理（body 上标记），避免同时退出页面。
+// 顶栏返回按钮：与系统返回键同语义，先让最上层弹层消费，再走二级页返回栈。
+// 不改 goBack() 本身——根页返回 false 时系统返回键还要弹退出确认。
+function onAppBarBack() {
+  if (consumeBack()) return;
+  if (goBack()) return;
+  selectSection(currentSection.value);
+}
+
+// 沉浸式查看器页的 Esc 返回；视频播放器全屏时由其自身优先处理。
 function onKeydown(event) {
   if (event.defaultPrevented || document.body.dataset.viewerFullscreen === "1") {
     return;
@@ -86,27 +115,31 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="mobile shell" data-platform="mobile">
-    <header v-if="!immersive && !ownAppbar" class="appbar">
-      <button v-if="isChildPage" type="button" class="appbar-back" :aria-label="$t('common.back')" @click="goBack">
-        <ScIcon name="arrow-back" />
-      </button>
-      <h1 class="title">{{ titleText }}</h1>
-      <div id="mobile-appbar-actions" class="appbar-actions"></div>
-    </header>
+    <!-- 宿主 chrome：appbar → 全局通知 → 分段，全部只渲染一次，页面零感知 -->
+    <template v-if="!immersive">
+      <ScAppBar
+        :title="meta.title"
+        :show-back="meta.showBack"
+        :back="meta.back"
+        :actions="meta.actions"
+        @back="onAppBarBack"
+      />
+      <ScNoticeBar :items="globalNotices" />
+      <nav v-if="showSegments" class="segments">
+        <button
+          v-for="item in meta.segments"
+          :key="item.key"
+          type="button"
+          class="segment"
+          :class="{ active: item.key === meta.activeSegment }"
+          @click="meta.onSelectSegment(item.key)"
+        >
+          {{ $t(item.titleKey) }}
+        </button>
+      </nav>
+    </template>
 
-    <!-- 会话离线横幅：未通过联网验证时提示展示的是本地缓存；沉浸式查看器不遮挡 -->
-    <div v-if="!immersive && session.offline" class="offline-banner">
-      <span class="offline-dot" />{{ $t("layout.offlineModeHint") }}
-    </div>
-
-    <nav v-if="!isChildPage && !immersive && !ownAppbar && currentSection.items.length > 1" class="segments">
-      <button v-for="item in currentSection.items" :key="item.key" type="button" class="segment"
-        :class="{ active: item.key === mobileNav.pageKey }" @click="selectPage(item.key)">
-        {{ $t(item.titleKey) }}
-      </button>
-    </nav>
-
-    <main class="view" :class="{ flush: flushView, immersive, scpage: ownAppbar }">
+    <main class="host-body" :class="{ 'host-body--padded': meta.padding, immersive }">
       <!-- 分区页与二级页都会进缓存，限制数量避免查看器、大列表实例长期驻留 -->
       <KeepAlive :max="10">
         <component :is="currentPage.component" :key="currentPage.key" />
@@ -147,82 +180,6 @@ onBeforeUnmount(() => {
   background: var(--bg);
 }
 
-.appbar {
-  display: flex;
-  align-items: center;
-  flex: none;
-  height: calc(56px + var(--inset-top));
-  padding: var(--inset-top) 16px 0;
-  background: var(--brand);
-}
-
-.appbar-back {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  margin-left: -10px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #ffffff;
-}
-
-.appbar-back svg {
-  width: 22px;
-  height: 22px;
-}
-
-.appbar-back:active {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.title {
-  flex: 1;
-  min-width: 0;
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: 0.2px;
-  color: #ffffff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.appbar-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  padding-left: 8px;
-}
-
-/* 会话离线横幅：通栏琥珀色提示，圆点 + 一句说明 */
-.offline-banner {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-bottom: 1px solid var(--notice-border);
-  background: var(--notice-bg);
-  color: var(--notice-text);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.offline-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
 .segments {
   display: flex;
   flex: none;
@@ -255,26 +212,21 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.view {
+/* 页面容器：滚动由宿主统一承担，内边距交给 ScPage 的 layout 决定。 */
+.host-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+/* 未使用 ScPage 的遗留页（首页 / 搜索）由宿主补一份常规内边距。 */
+.host-body--padded {
   padding: 12px 14px 16px;
 }
 
-/* 满宽列表页：去掉四周边衬，让白色数据区直接贴边；浅灰页面底色用于衬托白色行 */
-.view.flush {
-  padding: 0;
-}
-
-/* 已迁移到 ScPage 的页面：内边距与 appbar 安全区由页面自身管理，布局不再插手 */
-.view.scpage {
-  padding: 0;
-}
-
 /* 预览页：深色铺满可用区，隐藏滚动条，内容由查看器自行管理 */
-.view.immersive {
+.host-body.immersive {
   overflow: hidden;
   background: #171a20;
 }

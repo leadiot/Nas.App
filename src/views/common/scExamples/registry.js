@@ -14,6 +14,12 @@ export const scExamples = [
     component: example(() => import("./PageExample.vue")),
   },
   {
+    key: "appBar",
+    name: "ScAppBar / ScNoticeBar",
+    group: "shell",
+    component: example(() => import("./AppBarExample.vue")),
+  },
+  {
     key: "panel",
     name: "ScPanel",
     group: "shell",

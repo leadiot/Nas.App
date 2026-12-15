@@ -24,6 +24,8 @@ import ScInputGroup from "./ScInputGroup.vue";
 import ScLoadMore from "./ScLoadMore.vue";
 import ScFullscreenDialog from "./ScFullscreenDialog.vue";
 import ScToast from "./ScToast.vue";
+import ScAppBar from "./ScAppBar.vue";
+import ScNoticeBar from "./ScNoticeBar.vue";
 import { showToast, toastError, toastSuccess } from "@/composables/useToast";
 
 const palette = ref("china");
@@ -170,27 +172,29 @@ const ICON_SAMPLES = [
       </div>
     </div>
 
-    <!-- ScPage 形态预览 -->
+    <!-- ScPage 形态预览：移动端显式组合宿主 chrome，模拟 MobileLayout 的一层 -->
     <div class="demo-section">
       <h2>ScPage（{{ platform }}）</h2>
       <div class="demo-frame" :class="`demo-frame--${platform}`">
+        <template v-if="platform === 'mobile'">
+          <ScAppBar title="示例页面" :show-back="true">
+            <template #actions>
+              <button type="button" class="appbar-btn" aria-label="刷新"><ScIcon name="refresh" /></button>
+            </template>
+          </ScAppBar>
+          <ScNoticeBar :items="[{ id: 'demo', level: 'warning', messageKey: 'layout.offlineModeHint' }]" />
+        </template>
         <ScPage
           :platform="platform"
           title="示例页面"
           description="标题采用方案 A，每页显式传入"
-          :back="platform === 'mobile'"
-          :segments="platform === 'mobile' ? [
-            { key: 'a', titleKey: 'menu.home' },
-            { key: 'b', titleKey: 'menu.folders' },
-          ] : null"
-          active-segment="a"
         >
           <template #actions>
             <ScButton size="small" variant="plain">
               <ScIcon name="refresh" /> 刷新
             </ScButton>
           </template>
-          <p class="demo-note">这是 ScPage 的内容区（默认槽）。移动端 appbar / 分段由页面自持。</p>
+          <p class="demo-note">这是 ScPage 的内容区（默认槽）。移动端 appbar / 分段 / 全局通知由宿主统一渲染。</p>
           <template #footer>
             <ScButton>底部操作</ScButton>
           </template>

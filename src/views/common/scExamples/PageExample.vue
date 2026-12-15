@@ -3,6 +3,8 @@ import { ref } from "vue";
 import ScExampleBlock from "@/components/ScExampleBlock.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScAppBar from "@/components/ScAppBar.vue";
+import ScNoticeBar from "@/components/ScNoticeBar.vue";
 import ScPage from "@/components/ScPage.vue";
 
 const platform = ref("desktop");
@@ -13,39 +15,40 @@ import ScPage from "@/components/ScPage.vue";
 <\/script>
 
 <template>
-  <!-- title 用方案 A：每页显式传入；back 不传时移动端二级页自动显示 -->
+  <!-- 页面只声明自己；移动端 appbar / 全局通知 / 分段由宿主 MobileLayout 统一渲染 -->
   <ScPage title="示例页面" description="副标题（桌面页头）" layout="normal">
-    <!-- 顶栏操作区 -->
     <template #actions>
       <ScButton size="small">刷新</ScButton>
     </template>
 
-    <!-- 主体内容（默认槽，也可用 #body） -->
-    <p>页面内容</p>
+    <p>页面内容（默认槽，也可用 #body）</p>
 
-    <!-- 底栏 -->
     <template #footer>
       <ScButton>底部操作</ScButton>
     </template>
   </ScPage>
-</template>`;
+</template>
+
+<!-- 宿主侧（应用里只有这一份，页面无需重复） -->
+<ScAppBar :title="meta.title" :show-back="meta.showBack" :actions="meta.actions" @back="onAppBarBack" />
+<ScNoticeBar :items="globalNotices" />`;
 
 const propsInfo = [
-  { name: "title", type: "string", default: '""', desc: "页面标题（方案 A 每页传入；移动端空时回退导航标题）" },
+  { name: "title", type: "string", default: '""', desc: "页面标题；移动端空时回退动态标题 / 导航标题" },
   { name: "description", type: "string", default: '""', desc: "桌面页头副标题" },
-  { name: "back", type: "boolean | function", default: "自动", desc: "返回按钮；不传时移动端二级页自动显示" },
-  { name: "layout", type: "normal | fill | flush | immersive", default: "normal", desc: "布局模式" },
-  { name: "platform", type: "desktop | mobile", default: "自动", desc: "强制平台外观（预览用），留空按 isMobile 判定" },
-  { name: "segments / activeSegment", type: "Array / string", default: "null / ''", desc: "移动分段导航，不传自动读当前分区" },
+  { name: "back", type: "boolean | function", default: "自动", desc: "返回按钮；不传时移动端二级页自动显示，点击由宿主走返回栈" },
+  { name: "layout", type: "normal | fill | flush | immersive", default: "normal", desc: "布局模式（页面内边距的唯一来源）" },
+  { name: "platform", type: "desktop | mobile", default: "自动", desc: "强制外观（预览用）；显式传入时不向宿主注册元数据" },
+  { name: "segments / activeSegment", type: "Array / string", default: "null / ''", desc: "分段数据，注册给宿主渲染；不传自动读当前分区" },
   { name: "bodyClass", type: "string | object | array", default: '""', desc: "附加到内容区（非根）的 class" },
-  { name: "#actions / #body / #footer / #breadcrumb", type: "slot", default: "—", desc: "顶栏操作 / 主体 / 底栏 / 面包屑" },
+  { name: "#actions / #body / #footer / #breadcrumb", type: "slot", default: "—", desc: "操作区 / 主体 / 底栏 / 面包屑；#actions 移动端由宿主 ScAppBar 渲染" },
 ];
 </script>
 
 <template>
   <ScExampleBlock
     title="ScPage"
-    description="sc 体系页面壳，相当于一个 Activity：统一承载头 / 体 / 尾，一套组件用 data-platform 做桌面与移动的差异化。移动端 appbar 与分段由页面自持，不再依赖 Teleport。"
+    description="sc 体系内容页壳：桌面渲染文档式页头，移动端只声明 title / back / actions / segments / layout，由宿主 ScAppBar + ScNoticeBar 统一摆放顶栏与全局通知。页面不再自持 appbar，也不依赖 Teleport。"
     :code="code"
     :props-info="propsInfo"
   >
@@ -72,13 +75,22 @@ const propsInfo = [
       </div>
     </div>
     <div class="page-demo-frame" :class="`page-demo-frame--${platform}`">
+      <!-- 宿主 chrome 模拟：独立预览里显式组合，真实应用由 MobileLayout 渲染一份 -->
+      <template v-if="platform === 'mobile'">
+        <ScAppBar title="示例页面" :show-back="true">
+          <template #actions>
+            <button type="button" class="appbar-btn" aria-label="刷新">
+              <ScIcon name="refresh" />
+            </button>
+          </template>
+        </ScAppBar>
+        <ScNoticeBar :items="[{ id: 'demo', level: 'warning', messageKey: 'layout.offlineModeHint' }]" />
+      </template>
       <ScPage
         :platform="platform"
         :layout="layout"
         title="示例页面"
         description="副标题（桌面页头）"
-        :back="platform === 'mobile'"
-        :segments="platform === 'mobile' ? [] : null"
       >
         <template #actions>
           <ScButton size="small" variant="plain"><ScIcon name="refresh" /> 刷新</ScButton>

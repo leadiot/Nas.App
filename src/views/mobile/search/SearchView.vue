@@ -11,7 +11,6 @@ import ScTabs from "@/components/ScTabs.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
-import ScPage from "@/components/ScPage.vue";
 import {
   docList,
   localSearch,

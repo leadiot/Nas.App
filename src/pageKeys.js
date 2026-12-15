@@ -91,22 +91,6 @@ export const APP_PAGE_KEYS = Object.freeze([
   PAGE_KEYS.game2048,
 ]);
 
-/** 移动端需要满宽贴边的页面（含沉浸式查看器）。 */
-export const FLUSH_PAGE_KEYS = Object.freeze(
-  new Set([
-    ...DOC_PAGE_KEYS,
-    PAGE_KEYS.folders,
-    PAGE_KEYS.sync,
-    PAGE_KEYS.logs,
-    PAGE_KEYS.remote,
-    PAGE_KEYS.devices,
-    PAGE_KEYS.public,
-    PAGE_KEYS.secret,
-    PAGE_KEYS.trash,
-    ...APP_PAGE_KEYS,
-    PAGE_KEYS.notes,
-    PAGE_KEYS.gtd,
-    PAGE_KEYS.mine,
-    ...VIEWER_KEYS,
-  ]),
-);
+/* 页面贴边 / 沉浸式等外观改由页面自身声明：
+   ScPage 的 layout prop（normal | fill | flush | immersive）+ mobileNav 的 meta。
+   旧的静态 key 表已移除，新增页面无需再改本文件。 */

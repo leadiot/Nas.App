@@ -4,7 +4,7 @@
   --tabbar-height: 56px;
 }
 
-/* ── 顶栏操作按钮：页面 Teleport 到 #mobile-appbar-actions 的按钮共用 ── */
+/* ── 顶栏操作按钮：ScPage 的 #actions 由宿主 ScAppBar 渲染，按钮样式共用 ── */
 .appbar-btn {
   display: inline-flex;
   align-items: center;
@@ -31,7 +31,7 @@
   opacity: 0.5;
 }
 
-/* ── 全宽列表：配合 .view.flush 去掉页面边衬后直接贴边 ── */
+/* ── 全宽列表：配合 ScPage layout="flush" 去掉页面边衬后直接贴边 ── */
 .mobile-list {
   margin: 0;
   padding: 0;
@@ -461,9 +461,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.mobile .view {
-  padding: 10px 12px 14px;
-}
+/* 页面内边距不再由宿主全局规则决定：ScPage 的 layout 是单一来源，
+   未使用 ScPage 的遗留页由 MobileLayout 的 .host-body--padded 兜底。 */
 
 .mobile .btn,
 .mobile .input,

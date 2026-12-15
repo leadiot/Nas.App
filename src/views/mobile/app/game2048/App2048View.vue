@@ -237,7 +237,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
   justify-content: center;
 }
 
-/* 该页在 FLUSH_PAGE_KEYS 中（布局不加四周边衬）：页面自管留白并铺满高度 */
+/* 该页用 ScPage layout="flush"（布局不加四周边衬）：页面自管留白并铺满高度 */
 .game-page {
   display: flex;
   flex-direction: column;

@@ -43,7 +43,7 @@ const error = ref("");
 // 移动端统一用全局 Toast 展示错误，不渲染内联提示
 usePageToast({ error });
 
-const active = ref(false); // 控制顶栏 Teleport 的刷新按钮
+const active = ref(false); // 控制 ScPage #actions 中刷新按钮的显示（由宿主 ScAppBar 渲染）
 const detail = ref(null); // 左滑「详情」弹窗的条目
 
 // 系统返回键：目录下钻时回上一级，根目录交由布局退页面（详情弹层由 ScDialog 接管）
