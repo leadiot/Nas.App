@@ -9,8 +9,8 @@ import { computed, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScSwitch from "@/components/ScSwitch.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScChoiceDialog from "@/components/ScChoiceDialog.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
-import ChoiceDialog from "@/views/mobile/profiles/ChoiceDialog.vue";
 import { getAppInfo, getConfig } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { usePageToast, toastError } from "@/composables/useToast";
@@ -31,10 +31,10 @@ const DOCS = {
   privacy: { titleKey: "mine.privacy", src: "/privacy.html" },
 };
 
-const THEME_OPTIONS = [
-  { value: "system", titleKey: "settings.followSystem" },
-  { value: "light", titleKey: "settings.themeLight" },
-  { value: "dark", titleKey: "settings.themeDark" },
+const THEME_ITEMS = [
+  { key: "system", labelKey: "settings.followSystem" },
+  { key: "light", labelKey: "settings.themeLight" },
+  { key: "dark", labelKey: "settings.themeDark" },
 ];
 
 const version = ref("");
@@ -68,8 +68,8 @@ const terminalName = computed(() => session.info?.terminal_names || "");
 const terminalCodes = computed(() => session.info?.terminal_codes || "");
 const userCodes = computed(() => session.info?.user_codes || "");
 const themeLabel = computed(() => {
-  const option = THEME_OPTIONS.find((item) => item.value === themePreference.value);
-  return t(option?.titleKey ?? "settings.followSystem");
+  const option = THEME_ITEMS.find((item) => item.key === themePreference.value);
+  return t(option?.labelKey ?? "settings.followSystem");
 });
 const paletteLabel = computed(() => {
   const option = paletteOptions.find((item) => item.value === palettePreference.value);
@@ -80,19 +80,16 @@ const languageLabel = computed(() => {
   return option ? (option.label ?? t(option.labelKey)) : t("settings.followSystem");
 });
 
-// 三个选择弹窗只负责展示，label 在此按当前语言展开
-const themeChoices = computed(() =>
-  THEME_OPTIONS.map((option) => ({ value: option.value, label: t(option.titleKey) })),
-);
-const paletteChoices = computed(() =>
-  paletteOptions.map((option) => ({ value: option.value, label: t(option.labelKey) })),
-);
-const languageChoices = computed(() =>
-  localeOptions.map((option) => ({
-    value: option.value,
-    label: option.label ?? t(option.labelKey),
-  })),
-);
+// 单选弹层的 items 用标准契约 { key, labelKey | label }，文案由 ScChoiceDialog 内 $t 展开
+const PALETTE_ITEMS = paletteOptions.map((option) => ({
+  key: option.value,
+  labelKey: option.labelKey,
+}));
+const LANGUAGE_ITEMS = localeOptions.map((option) => ({
+  key: option.value,
+  labelKey: option.labelKey,
+  label: option.label,
+}));
 
 onMounted(loadInfo);
 
@@ -346,14 +343,14 @@ async function handleLogout() {
       {{ $t("layout.logout") }}
     </ScButton>
 
-    <ChoiceDialog v-if="themeOpen" :title="$t('mine.appearance')" :options="themeChoices" :value="themePreference"
-      @close="themeOpen = false" @select="chooseTheme" />
+    <ScChoiceDialog v-model:open="themeOpen" :title="$t('mine.appearance')" :items="THEME_ITEMS"
+      :value="themePreference" @select="chooseTheme" />
 
-    <ChoiceDialog v-if="paletteOpen" :title="$t('settings.accentColor')" :options="paletteChoices"
-      :value="palettePreference" @close="paletteOpen = false" @select="choosePalette" />
+    <ScChoiceDialog v-model:open="paletteOpen" :title="$t('settings.accentColor')" :items="PALETTE_ITEMS"
+      :value="palettePreference" @select="choosePalette" />
 
-    <ChoiceDialog v-if="languageOpen" :title="$t('settings.language')" :options="languageChoices"
-      :value="localePreference" @close="languageOpen = false" @select="chooseLanguage" />
+    <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language')" :items="LANGUAGE_ITEMS"
+      :value="localePreference" @select="chooseLanguage" />
 
     <ScDialog v-model:open="updateOpen" :title="$t('mine.checkUpdate')">
       <p class="dialog-text">

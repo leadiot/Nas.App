@@ -115,6 +115,19 @@ props：
   `main.css` 只保留 `.dialog-text / .dialog-input` 内容类。
   `mobile.css` 只保留 `.ap-field / .ap-input / .ap-select / .ap-textarea / .ap-hint` 等通用表单与提示类。
   内容较多、需要完整窗口与返回按钮的交互改用 `ScFullscreenDialog`（见「平台专属」）。
+- `ScChoiceDialog`：**单选弹层**（对齐 Android `AlertDialog.setSingleChoiceItems` / Material
+  simple dialog），填「模态 + 标题 + 显示当前值 + 点击即选」这一档，与 `ScSegmented`
+  （内联胶囊、无遮罩 / 无标题）、`ScPopupMenu`（锚定动作菜单、不显示当前值、选中即收起）分工。
+  `v-model:open` + `title` + `items`（`{ key, labelKey | label, disabled? }`，与
+  `ScSegmented` / `ScTabs` / `ScPopupMenu` 同构）+ `value`（**只读**展示当前项 key，选中项显示
+  `check` 图标）+ `ariaLabel`（默认取 `title`）+ `@select(key)` / `@close`，`#actions` 默认内置
+  `$t('common.cancel')` 取消按钮。内建 `role=radiogroup/radio`、`aria-checked` 与
+  ←/→/Home/End 键盘导航（跳过禁用项）；全 sc 令牌（选中项 `--sc-primary` +
+  `--sc-primary-soft`），`[data-platform="mobile"]` 加高到 44px。
+  **刻意不提供 `v-model`、不改值、不自动关窗、不做相等守卫**：`chooseTheme` / `choosePalette`
+  这类选择是异步写配置、失败要回滚、成功才关窗，值与显隐必须由页面掌控；点击当前项同样 emit。
+  关闭语义全部交给内层 `ScDialog`（返回键 / 遮罩 / `@close`），本组件不重复注册
+  `useBackHandler`。已用于移动「我的」页的外观 / 主题色 / 界面语言三处设置。
 - `ScCard`：`hoverable`、`flush`（面板型，去内边距 / gap 并裁圆角）、`#header/#footer`。
 - `ScList` + `ScListItem`：列表容器与行。容器管滚动（`maxHeight`）、分隔（`divided`）、
   形态（`variant="rows" | "cards"`）与**内建加载态 / 空态**（`loading`/`empty`，文案可用
@@ -570,7 +583,8 @@ props：
     `ProfilesView` 4 个、`RemoteSpaceView` 3 个重复注册，统一交给 ScDialog 内部；
     `ChoiceDialog.vue` 保留为业务封装（选项列表），内部骨架换成 ScDialog。
     `ProfilesView` / `RemoteSpaceView` / `ChoiceDialog` 补 `:deep(.sc-dialog__actions .sc-button){flex:1}`
-    延续移动端等宽按钮观感。
+    延续移动端等宽按钮观感。**后续已调整**：见 §4 最后一条「`ChoiceDialog` 标准化 →
+    `ScChoiceDialog`」，该业务封装已删除，等宽按钮规则移入标准组件。
   - CSS：`main.css` 删 `.dialog-mask / .dialog / .dialog-title / .dialog-actions` 四条骨架规则
     （保留 `.dialog-text / .dialog-input`），`mobile.css` 删死规则 `.mobile .dialog-actions .btn`。
     至此 `src` 全量 grep `dialog-mask` / `dialog-title` / `dialog-actions` 零命中。
@@ -779,13 +793,46 @@ props：
   - **约定**：锚定弹出菜单一律 `ScPopupMenu`；触发形态由页面指定（默认 `more` 图标，
     自定义走 `#trigger` 并 `v-bind="bind"`），`items` 用 `labelKey`、动作走 `@select`；
     关闭语义由组件内聚，页面不要重复注册 `useBackHandler`。
+- **`ChoiceDialog` 标准化 → `ScChoiceDialog`**：`views/mobile/profiles/ChoiceDialog.vue` 原是
+  「我的」页专属子组件（81 行，包 `ScDialog` 渲染一组 44px 选项按钮 + 选中项 `check`），
+  仅 `ProfilesView.vue` 引用 3 次，用旧变量 `--border/--panel/--text/--accent-soft`、
+  无 ARIA / 键盘、`options: {value,label}` 由页面用 `t()` 预算。讨论「是否有必要独立成标准组件」
+  时确认体系里**确有空档**（`ScSegmented` 内联、`ScPopupMenu` 锚定动作菜单、`ScDialog` 纯壳，
+  都不覆盖「模态 + 标题 + 显示当前值 + 点击即选」），且 `chooseTheme` / `choosePalette` 是异步
+  写配置、失败回滚、成功才关窗，**选中即收起的 `ScPopupMenu` 不能复用**；反论点是
+  「只被单一页面引用的页面专属子组件直接并入该页」的既有约定，但按「全量收敛到 Sc 体系」
+  的方向与「用于选择项的交互」的通用定位，选**抽标准组件**。
+  - 新增 `src/components/ScChoiceDialog.vue`（§3）：契约同构为
+    `v-model:open` + `items: { key, labelKey | label, disabled? }` + `value` + `@select`，
+    令牌化并补 `radiogroup/radio` ARIA、键盘导航、`[data-platform="mobile"]` 行高差异化；
+    关闭语义交给内层 `ScDialog`。**不给 `v-model`、不改值、不自动关窗、不做相等守卫**，
+    这是与 `ScSegmented`（`v-model` 已更新状态、`@change` 只放副作用）最关键的差异。
+  - 迁移：`ProfilesView.vue` 的 `THEME_OPTIONS` → `THEME_ITEMS: {key,labelKey}`，
+    `themeLabel` 同步改 `key/labelKey`；删掉 3 个预算 label 的 computed，改为静态
+    `PALETTE_ITEMS` / `LANGUAGE_ITEMS`（`paletteOptions` / `localeOptions` 的
+    `value` → `key`，`label` 直接文案保留，由组件内 `$t` 展开）；3 处调用改
+    `<ScChoiceDialog v-model:open ... :items=... :value=... @select=...>`，
+    页面原有 `saving` 守卫 / 失败回滚 / 成功关窗逻辑不动。旧 `ChoiceDialog.vue` 删除。
+    配套 `ChoiceDialogExample.vue` + registry `choiceDialog` + ScDemo 小节。
+  - 验证：`npm run build` 通过（2.10s）；产物 `ScChoiceDialog-CBFxo4Cs.js` 含
+    `role:radiogroup` / `role:radio` / `aria-checked` / `$t(labelKey)` / `check` 图标，
+    CSS 含全 sc 令牌与 `[data-platform=mobile] .sc-choice-dialog__item{height:44px}`；
+    `ProfilesView` chunk 编译出 3 组 `open` + `onUpdate:open` + `title` + `items` + `value` + `onSelect`。
+    `ssrLoadModule` + `compileTemplate` 编译 5 个 SFC 模板错误 0（`_ctx` 只剩 `$t`/`$slots`）；
+    `renderToString` 验证 ARIA / 文案 / 选中态 / 取消按钮 / `open=false` 不渲染；
+    客户端编译版 + `createRenderer` 假 DOM 验证「点击 emit select 但不改值不关窗 /
+    点击当前项仍 emit / disabled 不 emit / 方向键跳过禁用并移动焦点 / End / 取消与
+    内层 `@close` 转发 `update:open=false` + `close`」，全 PASS。
+  - **约定**：需要「模态单选、显示当前值」的设置项一律 `ScChoiceDialog`；`items` 用 `labelKey`，
+    值与关窗由页面掌控（异步成功后再关），组件不自动关窗、不加相等守卫；
+    `ScSegmented` 管内联筛选、`ScPopupMenu` 管锚定动作菜单，三者不要混用。
 
 ## 5. 预览与验证
 
 开发期启动 `npm run dev`，访问 `http://127.0.0.1:1420/sc-demo.html`：
 
 - 顶部控制条切换 **5 色板 × 明暗 2 主题 × 桌面/移动 2 平台**。
-- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScToast、ScIcon、ScLoadMore、ScFullscreenDialog、ScSegmented、ScPopupMenu。
+- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScChoiceDialog、ScToast、ScIcon、ScLoadMore、ScFullscreenDialog、ScSegmented、ScPopupMenu。
 - 验证任意色板/主题组合下 `sc-*` 令牌的一致性。
 
 `sc-demo.html` 与 `src/sc-demo-main.js` 不进入生产包（build 只打 `index.html`）。
@@ -797,7 +844,7 @@ props：
 - 入口：桌面「系统」菜单 →「组件示例」；移动端「我的」→「组件示例」。
 - 页面：`src/views/common/scExamples/ScGalleryView.vue`（两端共用 `ScPage`），
   左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
-- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,Card,List,Switch,Tabs,Segmented,PopupMenu,Tag,Icon,Toast,Table,SwipeRow,LoadMore,FullscreenDialog}Example.vue`，
+- 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,ChoiceDialog,Card,List,Switch,Tabs,Segmented,PopupMenu,Tag,Icon,Toast,Table,SwipeRow,LoadMore,FullscreenDialog}Example.vue`，
   统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
 - 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
   三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。
@@ -838,3 +885,9 @@ props：
    `align` 管左右贴边；不再手写 `.ap-menu` / `.appbar-btn` / `.action-menu` 菜单组合。
    返回键、外部点击、Escape 的收起语义由组件内聚，页面不要为同一菜单重复注册
    `useBackHandler`。
+9. 模态单选（显示当前值）用 `ScChoiceDialog`（`v-model:open` + `items: { key, labelKey | label,
+   disabled? }` + `value` + `@select`）：组件只发 `select`、不改值、不自动关窗、不做相等守卫，
+   异步写配置成功后再由页面更新值与关窗（失败回滚 + 报错），与 `ScSegmented`（内联筛选
+   `v-model`）/`ScPopupMenu`（锚定动作菜单、选中即收起）分工，不要混用。
+   关闭语义交给内层 `ScDialog`，页面不要重复注册 `useBackHandler`；也不再写页面专属的
+   `ChoiceDialog` 子组件。

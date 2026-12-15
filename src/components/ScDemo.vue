@@ -13,6 +13,7 @@ import ScInput from "./ScInput.vue";
 import ScTag from "./ScTag.vue";
 import ScCard from "./ScCard.vue";
 import ScDialog from "./ScDialog.vue";
+import ScChoiceDialog from "./ScChoiceDialog.vue";
 import ScTable from "./ScTable.vue";
 import ScIcon from "./ScIcon.vue";
 import ScTabs from "./ScTabs.vue";
@@ -30,6 +31,9 @@ const theme = ref("light");
 const platform = ref("desktop");
 
 const dialogOpen = ref(false);
+const demoChoiceOpen = ref(false);
+const demoChoiceValue = ref("local");
+const demoChoiceKey = ref("");
 const fullscreenOpen = ref(false);
 const keyword = ref("");
 const demoTab = ref("local");
@@ -78,6 +82,19 @@ const demoMenuItems = [
   { key: "export", label: "导出" },
   { key: "soon", label: "稍后开放", disabled: true },
 ];
+
+const demoChoiceItems = [
+  { key: "local", labelKey: "settings.followSystem" },
+  { key: "remote", label: "远端文件（直接文案）" },
+  { key: "cloud", labelKey: "sync.node.public" },
+  { key: "soon", label: "稍后开放", disabled: true },
+];
+
+function onDemoChoice(key) {
+  demoChoiceKey.value = key;
+  demoChoiceValue.value = key;
+  demoChoiceOpen.value = false;
+}
 
 function choosePalette(value) {
   palette.value = value;
@@ -344,6 +361,18 @@ const ICON_SAMPLES = [
           <ScButton type="primary" @click="dialogOpen = false">确定</ScButton>
         </template>
       </ScDialog>
+    </div>
+
+    <!-- 单选弹层 -->
+    <div class="demo-section">
+      <h2>ScChoiceDialog</h2>
+      <ScButton type="primary" @click="demoChoiceOpen = true">打开选择弹层</ScButton>
+      <p style="margin: 12px 4px 0; color: var(--sc-on-surface-variant); font-size: var(--sc-font-sm)">
+        当前值：{{ demoChoiceValue }}；最近选中：{{ demoChoiceKey || "—" }}
+        （组件只发 select，值与关窗由页面掌控）
+      </p>
+      <ScChoiceDialog v-model:open="demoChoiceOpen" title="选择示例" :items="demoChoiceItems"
+        :value="demoChoiceValue" @select="onDemoChoice" />
     </div>
 
     <!-- 全屏 Activity 风格窗口（移动专属） -->

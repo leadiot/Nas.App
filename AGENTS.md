@@ -38,7 +38,7 @@ src/
   mobileNav.js          移动端页面表、分区、二级页返回栈与动态标题（findMobilePage）
   tabs.js / session.js  标签页与登录会话状态
   layouts/              DesktopLayout（顶栏 + 侧边菜单 + 标签页）、MobileLayout
-  components/           ScPage / ScButton / ScInput / ScInputGroup / ScDialog / ScCard / ScList + ScListItem / ScSwitch / ScTabs / ScSegmented / ScPopupMenu / ScTag / ScToast / ScTable / ScLoadMore /
+  components/           ScPage / ScButton / ScInput / ScInputGroup / ScDialog / ScChoiceDialog / ScCard / ScList + ScListItem / ScSwitch / ScTabs / ScSegmented / ScPopupMenu / ScTag / ScToast / ScTable / ScLoadMore /
                         ScSwipeRow / ScFullscreenDialog / ScIcon / ScExampleBlock（示例块）/ ScDemo（预览）
   views/common/scExamples/  应用内组件示例页（ScGalleryView + 每组件一个示例 SFC + registry.js）
   styles/tokens.css     sc-* 结构令牌（品牌色令牌由 palettes.js 派生）
@@ -67,7 +67,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 ## 前端约定
 
 - 统一 `<script setup>` + Composition API，`@/` 指向 `src/`；不使用 Element Plus 等 UI 框架。按钮一律用 `ScButton`（`.btn` 与 `.icon-btn` 系列已全量迁移，图标按钮用 `icon` prop，旧 `.btn*` 全局类仅作兼容保留），其余复用 `components/` 与 `styles/main.css` 的全局类（`.input`、`.toolbar`、`.dialog-mask`、`.dialog` 等）。
-- **Sc 组件体系（新建页面一律使用）**：组件名与样式变量/类名统一 `sc` 前缀（`ScXxx` / `sc-* / --sc-*`）。页面壳用 `ScPage`（标题方案 A 每页传 `title`，`layout=normal|fill|flush|immersive`，槽 `#actions/#body/#footer`；移动 appbar/分段由页面自持、不再用 Teleport），基础控件 `ScButton/ScInput/ScInputGroup/ScDialog/ScCard/ScList + ScListItem/ScSwitch/ScTabs/ScSegmented/ScPopupMenu/ScTag/ScToast`，平台专属 `ScTable`（桌面）/`ScSwipeRow`、`ScLoadMore`、`ScFullscreenDialog`（移动），图标 `ScIcon`（兼容转发层已删除，全项目统一引用）。颜色只用 `sc-*` 令牌：结构令牌在 `styles/tokens.css`，品牌令牌由 `palettes.js` 按色板派生；Android 语义色单向映射，`syncNativeTheme` 只传 accent/brand 种子。完整规范与迁移状态见 `docs/ui-components.md`，预览 dev 访问 `/sc-demo.html`。应用内另有正式可达的组件示例页（pageKey `scGallery`，桌面「系统」菜单 / 移动端「我的」进入）：`views/common/scExamples/ScGalleryView.vue` 聚合，每个组件一个独立示例 SFC，统一用 `ScExampleBlock`（说明 + 实时演示 + 可复制代码 + Props），清单元数据见 `scExamples/registry.js`；新增示例在此登记并补三语 `scdemo.*` 文案。
+- **Sc 组件体系（新建页面一律使用）**：组件名与样式变量/类名统一 `sc` 前缀（`ScXxx` / `sc-* / --sc-*`）。页面壳用 `ScPage`（标题方案 A 每页传 `title`，`layout=normal|fill|flush|immersive`，槽 `#actions/#body/#footer`；移动 appbar/分段由页面自持、不再用 Teleport），基础控件 `ScButton/ScInput/ScInputGroup/ScDialog/ScChoiceDialog/ScCard/ScList + ScListItem/ScSwitch/ScTabs/ScSegmented/ScPopupMenu/ScTag/ScToast`，平台专属 `ScTable`（桌面）/`ScSwipeRow`、`ScLoadMore`、`ScFullscreenDialog`（移动），图标 `ScIcon`（兼容转发层已删除，全项目统一引用）。颜色只用 `sc-*` 令牌：结构令牌在 `styles/tokens.css`，品牌令牌由 `palettes.js` 按色板派生；Android 语义色单向映射，`syncNativeTheme` 只传 accent/brand 种子。完整规范与迁移状态见 `docs/ui-components.md`，预览 dev 访问 `/sc-demo.html`。应用内另有正式可达的组件示例页（pageKey `scGallery`，桌面「系统」菜单 / 移动端「我的」进入）：`views/common/scExamples/ScGalleryView.vue` 聚合，每个组件一个独立示例 SFC，统一用 `ScExampleBlock`（说明 + 实时演示 + 可复制代码 + Props），清单元数据见 `scExamples/registry.js`；新增示例在此登记并补三语 `scdemo.*` 文案。
 - 页面注册：先在 `src/pageKeys.js` 定义 key；桌面端页面在 `src/desktopNav.js` 注册（侧边菜单项或 `desktopPages` 非菜单页），新增菜单项时同步补齐三套 `menu.*` 文案；移动端页面在 `src/mobileNav.js` 的 `MOBILE_PAGES` 注册，并登记到对应分区的 `pages`/`extras`。两端表互相独立，`goTo` 按平台解析，key 写错不会跨端兜底。`MobileLayout.vue` 等只从 `pageKeys.js` 取值，不要再写死页面 key。约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
 - 列表型页面（远端空间、回收站、同步日志、同步管理、同步任务）沿用统一布局：
   - 骨架样式（`.toolbar-group`、`.table-body`、`.table-footer`、`.footer-tools`、`.search-group/.search-input/.search-btn`、`.export-menu/.menu-item`、`.row-actions`、`.path-row/.path-input`、`.link-btn`、`.notice.success`）已提取到 `styles/main.css` 末尾的"列表页骨架"，视图内不要再抄一份 scoped 副本；只在需要差异（如更宽的搜索框）时写局部覆盖。
@@ -101,7 +101,9 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   `isMobile()` 判断；桌面由 `ScDialog`、移动端由 `ScFullscreenDialog` 各自包装，内容组件用
   `defineExpose` 暴露 `requestClose` / `askDelete` 供包装方转发关闭与 appbar 工具按钮。
   只被单一页面引用的页面专属子组件直接并入该页（`mobile/local/FoldersList.vue` 已整合进
-  `FoldersView.vue`），不额外建一层 props / emit 转接。
+  `FoldersView.vue`），不额外建一层 props / emit 转接；**通用交互原语例外**：
+  语义可跨页复用的选择 / 菜单类组件仍抽成 `Sc*` 标准组件（如 `ChoiceDialog` → `ScChoiceDialog`）。
+- 模态单选（显示当前值）一律 `ScChoiceDialog`（`v-model:open` + `items: { key, labelKey | label, disabled? }` + `value` + `@select`）：组件只发 `select`、**不改值、不自动关窗、不做相等守卫**，异步写配置成功后再由页面更新值与关窗（失败回滚 + 报错）；`role=radiogroup/radio` + 方向键导航、全 sc 令牌、移动端 44px 行高由组件内聚，关闭语义交给内层 `ScDialog`，页面不要重复注册 `useBackHandler`。与 `ScSegmented`（内联筛选 `v-model` + `@change`）、`ScPopupMenu`（锚定动作菜单、选中即收起）分工，不要混用。`views/mobile/profiles/ChoiceDialog.vue` 已删除，移动「我的」页外观 / 主题色 / 界面语言 3 处已收敛。详见 `docs/ui-components.md` §3 / §4。
 - 轻提示统一走 `composables/useToast`（`showToast` / `toastSuccess` / `toastError` / `usePageToast`），宿主为 `ScToast`（原 `ToastHost.vue`，已更名并 sc 化），由 `App.vue` 绑定页与 `DesktopLayout` / `MobileLayout` 各挂载一次；页面不要重复挂载，类名一律 `sc-toast__*`，配色用 `--sc-error/-success/-warning-*`。
 
 ## 后端约定
