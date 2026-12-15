@@ -4,10 +4,11 @@
  */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import ScTable from "@/components/ScTable.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import ScPage from "@/components/ScPage.vue";
 import SyncFolderEditor from "@/views/common/SyncFolderEditor.vue";
 import {
@@ -47,6 +48,16 @@ usePageToast({ error, notice });
 const editorOpen = ref(false);
 const editorItem = ref(null);
 const terminalCodes = ref("");
+// 编辑器只负责内容：桌面端由 ScDialog 包装，关闭统一转发给内容组件的 requestClose。
+const editorRef = ref(null);
+const editorDialogOpen = ref(true);
+watch(editorOpen, (open) => {
+  if (open) editorDialogOpen.value = true;
+});
+function requestCloseEditor() {
+  // 内部目录选择器仍打开时 requestClose 返回 false，恢复对话框 open。
+  if (editorRef.value?.requestClose() === false) editorDialogOpen.value = true;
+}
 
 const ACTIONS = {
   start: { run: syncStart, messageKey: "sync.tasks.notice.started" },
@@ -346,14 +357,17 @@ onDeactivated(stopStatusTimer);
     </div>
   </ScPage>
 
-  <SyncFolderEditor
-    v-if="editorOpen"
-    :folder="editorItem"
-    :status="editorStatus"
-    :terminal-codes="terminalCodes"
-    @close="editorOpen = false"
-    @saved="onEditorSaved"
-  />
+  <ScDialog v-if="editorOpen" v-model:open="editorDialogOpen"
+    :title="editorItem?.id ? $t('sync.folders.editTitle') : $t('sync.folders.createTitle')"
+    width="620px" @close="requestCloseEditor">
+    <SyncFolderEditor ref="editorRef"
+      :folder="editorItem"
+      :status="editorStatus"
+      :terminal-codes="terminalCodes"
+      @close="editorOpen = false"
+      @saved="onEditorSaved"
+    />
+  </ScDialog>
 </template>
 
 <style scoped>

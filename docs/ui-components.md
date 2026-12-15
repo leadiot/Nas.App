@@ -542,8 +542,9 @@ props：
     放 `#header` 槽固定顶栏，`.dialog-body` 放默认槽，按钮放 `#actions`；`.editor-full :deep(.sc-dialog)`
     去 gap / 圆角 / 阴影并铺满，`.editor-full :deep(.sc-dialog__actions)` 保住底部固定操作条，
     标题类改名 `.editor-title` 并补桌面字号规则。3 个子弹层（deleting / picker / remote）同样收敛，
-    picker / remote 用 `:close-on-mask="false"` 保持原「不能点遮罩关闭」；删 `.picker-mask` /
+    picker / remote 用 `:close-on-mask="false"` 保持原「不能点遮罩关闭」；    删 `.picker-mask` /
     `.confirm-mask` 的 z-index 80/90（ScDialog 同为 100，靠 DOM 顺序叠放）。
+    **后续已调整**：见 §4 最后一条「`SyncFolderEditor` 拆成内容组件」，本段为当时的迁移记录。
   - 返回键：删除 `mobile/local/FoldersView` 的 `useBackHandler(editorOpen, ...)`、
     `ProfilesView` 4 个、`RemoteSpaceView` 3 个重复注册，统一交给 ScDialog 内部；
     `ChoiceDialog.vue` 保留为业务封装（选项列表），内部骨架换成 ScDialog。
@@ -557,6 +558,35 @@ props：
     `AppContactsView-*.js` 等含 `form:"...-form"` 与 `native-type:"submit"` 关联；
     `@vue/server-renderer` 真实渲染 ScDialog 验证「默认标题 + #actions / #header 覆盖 + width /
     open=false 不渲染」PASS；57 处 `ScDialog` 调用契约（`v-model:open` 或 `@close`）零异常。
+
+- **「`SyncFolderEditor` 做如下调整」→ 内容组件与窗口包装分离**：用户要求 ① 组件本身只负责
+  编辑内容的布局交互；② 桌面端与移动端分别自行用 `ScDialog` / `ScFullscreenDialog` 包装。
+  - `src/views/common/SyncFolderEditor.vue`：删主壳 `<ScDialog :open="true" ...>`、`#header` 槽、
+    `.editor-bar`（返回 / 标题 / 删除）、`isMobile()` 与 `mobile` 变量、`.editor-full` 全屏覆盖样式
+    和 `.editor-bar .editor-title` / `@media` 中 `.picker-dialog` 死规则。根改为 `<div class="sync-editor">`
+    （flex column、`min-height:100%`）：`.tabs` 用 `position:sticky; top:0` 固定在包装器滚动区顶部，
+    `.dialog-body` `flex:1`，新增 `.editor-actions` 用 `sticky; bottom:0` 固定取消 / 保存按钮；
+    背景统一 `var(--sc-surface, var(--panel))`。3 个内部编辑子弹层（删除确认 / 本地目录 / 远端目录）
+    仍属编辑交互，保留 `ScDialog`（遮罩 100 > `ScFullscreenDialog` 50，可叠在全屏窗口上）。
+  - 新增 `showCancel` prop（默认 true）控制底部取消按钮；`close()` 改名 `requestClose()` 并返回
+    布尔（`busy` / `pickerOpen` / `remoteOpen` 时返回 false 不 emit close），`defineExpose({ requestClose, askDelete })`
+    供包装方转发关闭与 appbar 删除。`onMounted` 的相册权限查询不再带 `!mobile` 守卫。
+  - `desktop/local/FoldersView.vue`：`<ScDialog v-if="editorOpen" v-model:open="editorDialogOpen"
+    :title="editorItem?.id ? ... : ..." width="620px" @close="requestCloseEditor">` 包 `<SyncFolderEditor ref="editorRef">`；
+    `watch(editorOpen)` 打开时重置 `editorDialogOpen`，`requestCloseEditor` 转发 `requestClose()`，
+    返回 false 时恢复 open，避免内部弹层打开时对话框被关掉。内容组件的 `@close` 关闭 `editorOpen`。
+  - `mobile/local/FoldersView.vue`：`<ScFullscreenDialog v-if="editorOpen" :open="true" :title=...
+    :back="requestCloseEditor" @close="editorOpen = false">` 包同一个内容组件，`:show-cancel="false"`
+    （appbar 已有返回箭头）；`#actions` 放 appbar 删除按钮（`editorItem?.id` 时显示，
+    `editorStatus?.watch === WATCH.RUNNING` 禁用，点 `@click="editorRef?.askDelete()"`）。
+    返回箭头与系统返回键走 `back` 函数 → `requestClose`，被子弹层拦截时不关窗口。
+    页面自身的列表删除确认 `ScDialog` 保持不变。
+  - 验证：`npm run build` 通过（2.23s）；产物共享 chunk 含 `expose({requestClose:...,askDelete:...})`、
+    `sync-editor` / `editor-actions`；桌面 `FoldersView-*.js` 含 `width:"620px"` + `onUpdate:open`
+    + 标题三元，移动 `FoldersView-*.js` 含 `back:` + `#actions` 的 `askDelete` 调用；
+    源码 `editor-full` / `isMobile` / 旧标题类零命中。Vite `ssrLoadModule` 编译 5 个相关 SFC 全 OK；
+    `@vue/server-renderer` 渲染包装契约（桌面 mask/title/width/#actions/默认槽，移动
+    appbar/标题/#actions/body 默认槽）PASS。
 
 ## 5. 预览与验证
 
@@ -600,6 +630,9 @@ props：
    高于 `ScFullscreenDialog` 的 50，可叠在其上；页面不要再为同一弹层重复注册 `useBackHandler`），
    不要再手写 `.ap-subview` / `.ap-subbar` / `.ap-dialog-mask` / `.dialog-mask`；
    移动端与桌面 / common 手写弹层均已全量收敛。
+   跨端共用的编辑内容组件（如 `SyncFolderEditor`）**不自带窗口骨架、不做 `isMobile()` 判断**，
+   由桌面 `ScDialog` / 移动端 `ScFullscreenDialog` 各自包装；内容组件用 `defineExpose` 暴露
+   `requestClose` / `askDelete` 给包装方，返回拦截交给函数型 `back` 或 `@close` 转发。
 5. 颜色只用 `sc-*` 令牌；新增文案补三语 i18n。
 6. 轻提示调 `showToast` / `toastSuccess` / `toastError`（或 `usePageToast` 接入页面 error/notice），
    宿主 `ScToast` 由 `App.vue` 与两端布局统一挂载，页面不要重复挂载或手写 `.toast*` 结构。

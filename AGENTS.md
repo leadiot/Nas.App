@@ -94,6 +94,9 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   `main.css` 只留 `.dialog-text / .dialog-input` 内容类。自定义宽度用 `width` prop，
   需覆盖卡片样式时把 `class` 经 `$attrs` 落到组件根再写 `:deep(.sc-dialog)`；
   表单提交用 `<form id>` + 按钮 `form="id"`，新增弹层一律用 `ScDialog`。
+  跨端共用的编辑内容组件（如 `SyncFolderEditor`）只负责内容布局交互，不自带弹层骨架、不做
+  `isMobile()` 判断；桌面由 `ScDialog`、移动端由 `ScFullscreenDialog` 各自包装，内容组件用
+  `defineExpose` 暴露 `requestClose` / `askDelete` 供包装方转发关闭与 appbar 工具按钮。
 - 轻提示统一走 `composables/useToast`（`showToast` / `toastSuccess` / `toastError` / `usePageToast`），宿主为 `ScToast`（原 `ToastHost.vue`，已更名并 sc 化），由 `App.vue` 绑定页与 `DesktopLayout` / `MobileLayout` 各挂载一次；页面不要重复挂载，类名一律 `sc-toast__*`，配色用 `--sc-error/-success/-warning-*`。
 
 ## 后端约定

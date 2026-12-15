@@ -1,10 +1,12 @@
 <!--
- * 同步目录编辑页：桌面端以对话框展示，移动端为全屏页面（对齐原生 CfgFolderActivity）。
+ * 同步目录编辑内容：只负责编辑内容的布局交互（标签页 / 表单 / 保存 / 目录选择器）。
+ * 不持有窗口骨架，也不做平台判断；桌面端由 ScDialog、移动端由 ScFullscreenDialog
+ * 各自包装，标题、返回、appbar 工具按钮与关闭语义归包装方。
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { computed, onMounted, ref, watch } from "vue";
-import ScIcon from "@/components/ScIcon.vue";
 import {
   mediaAccessStatus,
   mediaRequestAccess,
@@ -14,7 +16,6 @@ import {
 } from "@/api";
 import { useLocalBrowser } from "@/composables/useLocalBrowser";
 import { t } from "@/i18n";
-import { isMobile } from "@/platform";
 import {
   BOOLEAN,
   CONFLICT,
@@ -35,6 +36,8 @@ const props = defineProps({
   folder: { type: Object, default: null },
   status: { type: Object, default: null },
   terminalCodes: { type: String, default: "" },
+  /** 是否在底部操作条显示取消按钮（包装器已有返回按钮的移动端可关闭）。 */
+  showCancel: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(["close", "saved", "deleted"]);
@@ -110,8 +113,6 @@ const TABS = [
   { key: "include", label: "sync.tab.include" },
   { key: "exclude", label: "sync.tab.exclude" },
 ];
-
-const mobile = isMobile();
 
 /** 相册数据源标识，与 Rust 侧 media::MEDIA_SCHEME 保持一致。 */
 const MEDIA_PATH = "media://external_primary";
@@ -234,7 +235,7 @@ const albumHint = computed(() => {
 });
 
 onMounted(async () => {
-  if (!mediaSource.value || !mobile) {
+  if (!mediaSource.value) {
     return;
   }
   try {
@@ -387,11 +388,20 @@ function folderToForm(item) {
   };
 }
 
-function close() {
-  if (!busy.value && !pickerOpen.value && !remoteOpen.value) {
-    emit("close");
+/**
+ * 请求关闭：包装方（返回箭头 / 点遮罩 / 系统返回键）统一走这里，
+ * 目录选择器等内部弹层仍打开时先由它们自己消费返回，不直接关闭窗口。
+ * 返回是否允许关闭，供包装方在被拦截时恢复自己的 open。
+ */
+function requestClose() {
+  if (busy.value || pickerOpen.value || remoteOpen.value) {
+    return false;
   }
+  emit("close");
+  return true;
 }
+
+defineExpose({ requestClose, askDelete });
 
 function suggestRemotePath(force = false) {
   const current = form.value;
@@ -642,515 +652,467 @@ function chooseRemotePath() {
 </script>
 
 <template>
-  <div class="dialog-mask" :class="{ 'editor-mask-full': mobile }"
-    @click.self="!mobile && close()">
-    <div class="dialog editor-dialog" :class="{ 'editor-full': mobile }">
-      <div class="editor-bar">
-        <button
-          v-if="mobile"
-          type="button"
-          class="editor-back"
-          :aria-label="$t('common.back')"
-          @click="close"
-        >
-          <ScIcon name="arrow-back" />
-        </button>
-        <h3 class="dialog-title">
-          {{ form.id ? $t("sync.folders.editTitle") : $t("sync.folders.createTitle") }}
-        </h3>
-        <button
-          v-if="mobile && form.id"
-          type="button"
-          class="editor-delete"
-          :disabled="busy || running"
-          :aria-label="$t('common.delete')"
-          @click="askDelete"
-        >
-          <ScIcon name="trash" />
-        </button>
+  <div class="sync-editor">
+    <div class="tabs">
+      <button
+        v-for="tab in TABS"
+        :key="tab.key"
+        type="button"
+        class="tab"
+        :class="{ active: activeTab === tab.key }"
+        @click="activeTab = tab.key"
+      >
+        {{ $t(tab.label) }}
+      </button>
+    </div>
+
+    <div class="dialog-body">
+      <div v-if="running" class="notice">
+        {{ $t("sync.folders.runningLocked") }}
       </div>
 
-      <div class="tabs">
-        <button
-          v-for="tab in TABS"
-          :key="tab.key"
-          type="button"
-          class="tab"
-          :class="{ active: activeTab === tab.key }"
-          @click="activeTab = tab.key"
-        >
-          {{ $t(tab.label) }}
-        </button>
-      </div>
-
-      <div class="dialog-body">
-        <div v-if="running && (mobile || !editorError)" class="notice">
-          {{ $t("sync.folders.runningLocked") }}
+      <template v-if="activeTab === 'basic'">
+        <div class="form-row">
+          <label>{{ $t("common.name") }}</label>
+          <input
+            v-model="form.name"
+            class="input"
+            :placeholder="$t('sync.folders.namePlaceholder')"
+          />
         </div>
 
-        <template v-if="activeTab === 'basic'">
-          <div class="form-row">
-            <label>{{ $t("common.name") }}</label>
+        <div class="form-row">
+          <label>{{ $t("sync.folders.localDir") }}</label>
+          <div class="path-row">
             <input
-              v-model="form.name"
+              v-model="form.localPath"
               class="input"
-              :placeholder="$t('sync.folders.namePlaceholder')"
+              :placeholder="$t('sync.folders.localPathPlaceholder')"
+              @blur="suggestRemotePath()"
             />
-          </div>
+            <ScButton
+              v-if="!mediaSource"
 
-          <div class="form-row">
-            <label>{{ $t("sync.folders.localDir") }}</label>
-            <div class="path-row">
-              <input
-                v-model="form.localPath"
-                class="input"
-                :placeholder="$t('sync.folders.localPathPlaceholder')"
-                @blur="suggestRemotePath()"
-              />
-              <ScButton
-                v-if="!mediaSource"
-               
-               
-                :disabled="busy"
-                @click="openPicker"
-              >
-                {{ $t("sync.folders.choose") }}
-              </ScButton>
-            </div>
-            <!-- <div v-if="mobile && !mediaSource" class="album-row">
-              <ScButton :disabled="busy" @click="chooseAlbum">
-                {{ $t("sync.folders.useAlbum") }}
-              </ScButton>
-            </div> -->
-            <span v-if="mediaSource" class="hint">{{ albumHint }}</span>
-          </div>
 
-          <div class="form-row">
-            <label>{{ $t("sync.folders.remoteNode") }}</label>
-            <div class="seg">
-              <button
-                v-for="node in NODES"
-                :key="node.value"
-                type="button"
-                class="seg-item"
-                :class="{ active: form.remoteNode === node.value }"
-                @click="setNode(node.value)"
-              >
-                {{ $t(node.label) }}
-              </button>
-            </div>
+              :disabled="busy"
+              @click="openPicker"
+            >
+              {{ $t("sync.folders.choose") }}
+            </ScButton>
           </div>
+          <!-- <div v-if="!mediaSource" class="album-row">
+            <ScButton :disabled="busy" @click="chooseAlbum">
+              {{ $t("sync.folders.useAlbum") }}
+            </ScButton>
+          </div> -->
+          <span v-if="mediaSource" class="hint">{{ albumHint }}</span>
+        </div>
 
-          <div class="form-row">
-            <label>{{ $t("sync.folders.remotePath") }}</label>
-            <div class="path-row">
-              <input
-                v-model="form.remotePath"
-                class="input"
-                :placeholder="$t('sync.folders.remotePathPlaceholder')"
-              />
-              <ScButton :disabled="busy" @click="openRemotePicker">
-                {{ $t("sync.folders.choose") }}
-              </ScButton>
-            </div>
-            <span class="hint">{{ $t("sync.folders.remotePathHint") }}</span>
+        <div class="form-row">
+          <label>{{ $t("sync.folders.remoteNode") }}</label>
+          <div class="seg">
+            <button
+              v-for="node in NODES"
+              :key="node.value"
+              type="button"
+              class="seg-item"
+              :class="{ active: form.remoteNode === node.value }"
+              @click="setNode(node.value)"
+            >
+              {{ $t(node.label) }}
+            </button>
           </div>
-        </template>
+        </div>
 
-        <template v-else-if="activeTab === 'policy'">
-          <div class="form-row">
-            <label>{{ $t("sync.folders.syncDirection") }}</label>
-            <select v-model.number="form.sync" class="select" :disabled="mediaSource">
-              <option v-for="item in SYNC_OPTIONS" :key="item.value" :value="item.value">
+        <div class="form-row">
+          <label>{{ $t("sync.folders.remotePath") }}</label>
+          <div class="path-row">
+            <input
+              v-model="form.remotePath"
+              class="input"
+              :placeholder="$t('sync.folders.remotePathPlaceholder')"
+            />
+            <ScButton :disabled="busy" @click="openRemotePicker">
+              {{ $t("sync.folders.choose") }}
+            </ScButton>
+          </div>
+          <span class="hint">{{ $t("sync.folders.remotePathHint") }}</span>
+        </div>
+      </template>
+
+      <template v-else-if="activeTab === 'policy'">
+        <div class="form-row">
+          <label>{{ $t("sync.folders.syncDirection") }}</label>
+          <select v-model.number="form.sync" class="select" :disabled="mediaSource">
+            <option v-for="item in SYNC_OPTIONS" :key="item.value" :value="item.value">
+              {{ $t(item.label) }}
+            </option>
+          </select>
+          <span v-if="mediaSource" class="hint">{{ $t("sync.folders.albumUploadOnly") }}</span>
+        </div>
+
+        <div class="form-row">
+          <label>{{ $t("sync.folders.syncPolicy") }}</label>
+          <select v-model.number="form.inc" class="select" :disabled="incDisabled">
+            <option v-for="item in INC_OPTIONS" :key="item.value" :value="item.value">
+              {{ $t(item.label) }}
+            </option>
+          </select>
+          <span v-if="incDisabled" class="hint">{{ $t("sync.folders.twoWayFullOnly") }}</span>
+        </div>
+
+        <div class="form-row">
+          <label>{{ $t("sync.folders.deletePolicy") }}</label>
+          <select v-model.number="form.dss" class="select" :disabled="form.sync === SYNC_MODE.UPLOAD">
+            <option v-for="item in DSS_OPTIONS" :key="item.value" :value="item.value">
+              {{ $t(item.label) }}
+            </option>
+          </select>
+          <span class="hint">{{ $t("sync.folders.deletePolicyHint") }}</span>
+        </div>
+
+        <div class="form-row">
+          <label>{{ $t("sync.folders.conflictPolicy") }}</label>
+          <select v-model.number="form.css" class="select" :disabled="form.sync === SYNC_MODE.UPLOAD">
+            <option v-for="item in CSS_OPTIONS" :key="item.value" :value="item.value">
+              {{ $t(item.label) }}
+            </option>
+          </select>
+          <span class="hint">{{ $t("sync.folders.conflictPolicyHint") }}</span>
+        </div>
+
+        <div class="form-row">
+          <label>{{ $t("sync.folders.frequency") }}</label>
+          <div class="inline-row">
+            <select v-model.number="form.feq" class="select">
+              <option v-for="item in FEQ_OPTIONS" :key="item.value" :value="item.value">
                 {{ $t(item.label) }}
               </option>
             </select>
-            <span v-if="mediaSource" class="hint">{{ $t("sync.folders.albumUploadOnly") }}</span>
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("sync.folders.syncPolicy") }}</label>
-            <select v-model.number="form.inc" class="select" :disabled="incDisabled">
-              <option v-for="item in INC_OPTIONS" :key="item.value" :value="item.value">
+            <input
+              v-model.number="form.feqQty"
+              class="input size-input"
+              type="number"
+              min="1"
+              max="366"
+              :disabled="form.feq !== FREQUENCY.INTERVAL && form.feq !== FREQUENCY.AT"
+            />
+            <select
+              v-model.number="form.feqUom"
+              class="select size-unit"
+              :disabled="form.feq !== FREQUENCY.INTERVAL && form.feq !== FREQUENCY.AT"
+            >
+              <option v-for="item in FEQ_UNITS" :key="item.value" :value="item.value">
                 {{ $t(item.label) }}
               </option>
             </select>
-            <span v-if="incDisabled" class="hint">{{ $t("sync.folders.twoWayFullOnly") }}</span>
           </div>
+        </div>
 
-          <div class="form-row">
-            <label>{{ $t("sync.folders.deletePolicy") }}</label>
-            <select v-model.number="form.dss" class="select" :disabled="form.sync === SYNC_MODE.UPLOAD">
-              <option v-for="item in DSS_OPTIONS" :key="item.value" :value="item.value">
-                {{ $t(item.label) }}
-              </option>
-            </select>
-            <span class="hint">{{ $t("sync.folders.deletePolicyHint") }}</span>
+        <div class="form-row">
+          <label class="checkbox">
+            <input
+              v-model="form.autoClean"
+              type="checkbox"
+              :disabled="!keepDaysEnabled"
+            />
+            {{ $t("sync.folders.keepEnabled") }}
+          </label>
+          <div class="inline-row">
+            <input
+              v-model.number="form.keepDays"
+              class="input size-input"
+              type="number"
+              min="1"
+              max="365"
+              :disabled="!keepDaysEnabled || !form.autoClean"
+            />
+            <span class="hint">{{ $t("sync.unit.day") }}</span>
           </div>
+          <span class="hint">{{ $t("sync.folders.keepHint") }}</span>
+        </div>
+      </template>
 
-          <div class="form-row">
-            <label>{{ $t("sync.folders.conflictPolicy") }}</label>
-            <select v-model.number="form.css" class="select" :disabled="form.sync === SYNC_MODE.UPLOAD">
-              <option v-for="item in CSS_OPTIONS" :key="item.value" :value="item.value">
-                {{ $t(item.label) }}
-              </option>
-            </select>
-            <span class="hint">{{ $t("sync.folders.conflictPolicyHint") }}</span>
-          </div>
+      <template v-else-if="activeTab === 'include'">
+        <div class="form-row">
+          <label class="checkbox">
+            <input v-model="form.includeAll" type="checkbox" />
+            {{ $t("sync.folders.includeAll") }}
+          </label>
+          <span class="hint">{{ $t("sync.folders.includeAllHint") }}</span>
+        </div>
 
-          <div class="form-row">
-            <label>{{ $t("sync.folders.frequency") }}</label>
-            <div class="inline-row">
-              <select v-model.number="form.feq" class="select">
-                <option v-for="item in FEQ_OPTIONS" :key="item.value" :value="item.value">
-                  {{ $t(item.label) }}
-                </option>
-              </select>
+        <div class="form-row">
+          <label>{{ $t("sync.folders.fileCategories") }}</label>
+          <div class="checks">
+            <label
+              v-for="cat in CATS"
+              :key="cat.value"
+              class="checkbox"
+              :class="{ disabled: form.includeAll }"
+            >
               <input
-                v-model.number="form.feqQty"
-                class="input size-input"
-                type="number"
-                min="1"
-                max="366"
-                :disabled="form.feq !== FREQUENCY.INTERVAL && form.feq !== FREQUENCY.AT"
-              />
-              <select
-                v-model.number="form.feqUom"
-                class="select size-unit"
-                :disabled="form.feq !== FREQUENCY.INTERVAL && form.feq !== FREQUENCY.AT"
-              >
-                <option v-for="item in FEQ_UNITS" :key="item.value" :value="item.value">
-                  {{ $t(item.label) }}
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <label class="checkbox">
-              <input
-                v-model="form.autoClean"
                 type="checkbox"
-                :disabled="!keepDaysEnabled"
+                :checked="form.includeCats.includes(cat.value)"
+                :disabled="form.includeAll"
+                @change="toggleCat('includeCats', cat.value)"
               />
-              {{ $t("sync.folders.keepEnabled") }}
+              {{ $t(cat.label) }}
             </label>
-            <div class="inline-row">
-              <input
-                v-model.number="form.keepDays"
-                class="input size-input"
-                type="number"
-                min="1"
-                max="365"
-                :disabled="!keepDaysEnabled || !form.autoClean"
-              />
-              <span class="hint">{{ $t("sync.unit.day") }}</span>
-            </div>
-            <span class="hint">{{ $t("sync.folders.keepHint") }}</span>
           </div>
-        </template>
-
-        <template v-else-if="activeTab === 'include'">
-          <div class="form-row">
-            <label class="checkbox">
-              <input v-model="form.includeAll" type="checkbox" />
-              {{ $t("sync.folders.includeAll") }}
-            </label>
-            <span class="hint">{{ $t("sync.folders.includeAllHint") }}</span>
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("sync.folders.fileCategories") }}</label>
-            <div class="checks">
-              <label
-                v-for="cat in CATS"
-                :key="cat.value"
-                class="checkbox"
-                :class="{ disabled: form.includeAll }"
-              >
-                <input
-                  type="checkbox"
-                  :checked="form.includeCats.includes(cat.value)"
-                  :disabled="form.includeAll"
-                  @change="toggleCat('includeCats', cat.value)"
-                />
-                {{ $t(cat.label) }}
-              </label>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("sync.folders.customExts") }}</label>
-            <input
-              v-model="form.includeExtsText"
-              class="input"
-              :disabled="form.includeAll"
-              :placeholder="$t('sync.folders.extsPlaceholder')"
-            />
-            <span class="hint">{{ $t("sync.folders.extsHint") }}</span>
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("sync.folders.includeNames") }}</label>
-            <input
-              v-model="form.includeDocsText"
-              class="input"
-              :disabled="form.includeAll"
-              :placeholder="$t('sync.folders.includeNamesPlaceholder')"
-            />
-            <span class="hint">{{ $t("sync.folders.includeNamesHint") }}</span>
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("sync.folders.includeDirs") }}</label>
-            <input
-              v-model="form.includeDirsText"
-              class="input"
-              :disabled="form.includeAll"
-              :placeholder="$t('sync.folders.includeDirsPlaceholder')"
-            />
-            <span class="hint">{{ $t("sync.folders.dirsHint") }}</span>
-          </div>
-        </template>
-
-        <template v-else>
-          <div class="form-row">
-            <label>{{ $t("sync.folders.excludeExts") }}</label>
-            <input
-              v-model="form.excludeExtsText"
-              class="input"
-              :placeholder="$t('sync.folders.excludeExtsPlaceholder')"
-            />
-            <span class="hint">{{ $t("sync.folders.extsHint") }}</span>
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("sync.folders.excludeNames") }}</label>
-            <input
-              v-model="form.excludeDocsText"
-              class="input"
-              :placeholder="$t('sync.folders.excludeNamesPlaceholder')"
-            />
-            <span class="hint">{{ $t("sync.folders.excludeNamesHint") }}</span>
-          </div>
-
-          <div class="form-row">
-            <label>{{ $t("sync.folders.excludeDirs") }}</label>
-            <input
-              v-model="form.excludeDirsText"
-              class="input"
-              :placeholder="$t('sync.folders.excludeDirsPlaceholder')"
-            />
-            <span class="hint">{{ $t("sync.folders.dirsHint") }}</span>
-          </div>
-
-          <div class="form-row">
-            <label class="checkbox">
-              <input v-model="form.minSizeEnabled" type="checkbox" />
-              {{ $t("sync.folders.minSize") }}
-            </label>
-            <div class="inline-row">
-              <input
-                v-model.number="form.minSizeValue"
-                class="input size-input"
-                type="number"
-                min="0"
-                :disabled="!form.minSizeEnabled"
-              />
-              <select
-                v-model.number="form.minSizeUnit"
-                class="select size-unit"
-                :disabled="!form.minSizeEnabled"
-              >
-                <option v-for="unit in SIZE_UNITS" :key="unit.value" :value="unit.value">
-                  {{ unit.label }}
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <label class="checkbox">
-              <input v-model="form.maxSizeEnabled" type="checkbox" />
-              {{ $t("sync.folders.maxSize") }}
-            </label>
-            <div class="inline-row">
-              <input
-                v-model.number="form.maxSizeValue"
-                class="input size-input"
-                type="number"
-                min="0"
-                :disabled="!form.maxSizeEnabled"
-              />
-              <select
-                v-model.number="form.maxSizeUnit"
-                class="select size-unit"
-                :disabled="!form.maxSizeEnabled"
-              >
-                <option v-for="unit in SIZE_UNITS" :key="unit.value" :value="unit.value">
-                  {{ unit.label }}
-                </option>
-              </select>
-            </div>
-          </div>
-        </template>
-      </div>
-
-      <div class="dialog-actions">
-        <ScButton v-if="!mobile" :disabled="busy" @click="close">
-          {{ $t("common.cancel") }}
-        </ScButton>
-        <ScButton type="primary" :disabled="busy || running" :loading="busy || running" :aria-busy="busy || running" @click="save">
-          {{ $t("common.save") }}
-        </ScButton>
-      </div>
-    </div>
-  </div>
-
-  <div v-if="deleting" class="dialog-mask confirm-mask" @click.self="deleting = null">
-    <div class="dialog">
-      <h3 class="dialog-title">{{ $t("sync.folders.deleteTitle") }}</h3>
-      <p class="dialog-text">
-        {{ $t("sync.folders.deleteConfirm", { name: deleting.name }) }}
-      </p>
-      <div class="dialog-actions">
-        <ScButton :disabled="busy" @click="deleting = null">
-          {{ $t("common.cancel") }}
-        </ScButton>
-        <ScButton type="danger" :disabled="busy" @click="remove">
-          {{ $t("common.delete") }}
-        </ScButton>
-      </div>
-    </div>
-  </div>
-
-  <div v-if="pickerOpen" class="dialog-mask picker-mask">
-    <div class="dialog picker-dialog">
-      <h3 class="dialog-title">{{ $t("sync.folders.pickLocalTitle") }}</h3>
-
-      <!-- 存储卷切换：桌面端为磁盘盘符，移动端为内部存储 / 外置卡，当前卷高亮 -->
-      <div class="picker-toolbar">
-        <div class="drive-list">
-          <button
-            v-for="root in roots"
-            :key="root"
-            type="button"
-            class="chip"
-            :class="{ active: isPickerRoot(root) }"
-            @click="openDir(root)"
-          >
-            {{ rootLabel(root) }}
-          </button>
         </div>
-      </div>
 
-      <div class="picker-pathbar">
-        <p class="path" :title="pickerPath">{{ pickerPath || "—" }}</p>
-        <button
-          type="button"
-          class="chip picker-up"
-          :disabled="!canGoUp"
-          @click="goUp"
-        >
-          {{ $t("common.up") }}
-        </button>
-      </div>
-      <div class="picker-list">
-        <p v-if="pickerLoading" class="picker-empty">{{ $t("common.loading") }}</p>
-        <p v-else-if="pickerDirs.length === 0" class="picker-empty">
-          {{ $t("sync.folders.noSubdirs") }}
-        </p>
-        <button
-          v-for="entry in pickerDirs"
-          :key="entry.path"
-          type="button"
-          class="picker-item"
-          @dblclick="enterDir(entry)"
-          @click="enterDir(entry)"
-        >
-          <span class="file-mark dir">D</span>
-          <span class="file-name">{{ entry.name }}</span>
-        </button>
-      </div>
+        <div class="form-row">
+          <label>{{ $t("sync.folders.customExts") }}</label>
+          <input
+            v-model="form.includeExtsText"
+            class="input"
+            :disabled="form.includeAll"
+            :placeholder="$t('sync.folders.extsPlaceholder')"
+          />
+          <span class="hint">{{ $t("sync.folders.extsHint") }}</span>
+        </div>
 
-      <div class="dialog-actions">
-        <ScButton @click="pickerOpen = false">
-          {{ $t("common.cancel") }}
-        </ScButton>
-        <ScButton type="primary" :disabled="!pickerPath" @click="chooseDir">
-          {{ $t("sync.folders.chooseThis") }}
-        </ScButton>
-      </div>
+        <div class="form-row">
+          <label>{{ $t("sync.folders.includeNames") }}</label>
+          <input
+            v-model="form.includeDocsText"
+            class="input"
+            :disabled="form.includeAll"
+            :placeholder="$t('sync.folders.includeNamesPlaceholder')"
+          />
+          <span class="hint">{{ $t("sync.folders.includeNamesHint") }}</span>
+        </div>
+
+        <div class="form-row">
+          <label>{{ $t("sync.folders.includeDirs") }}</label>
+          <input
+            v-model="form.includeDirsText"
+            class="input"
+            :disabled="form.includeAll"
+            :placeholder="$t('sync.folders.includeDirsPlaceholder')"
+          />
+          <span class="hint">{{ $t("sync.folders.dirsHint") }}</span>
+        </div>
+      </template>
+
+      <template v-else>
+        <div class="form-row">
+          <label>{{ $t("sync.folders.excludeExts") }}</label>
+          <input
+            v-model="form.excludeExtsText"
+            class="input"
+            :placeholder="$t('sync.folders.excludeExtsPlaceholder')"
+          />
+          <span class="hint">{{ $t("sync.folders.extsHint") }}</span>
+        </div>
+
+        <div class="form-row">
+          <label>{{ $t("sync.folders.excludeNames") }}</label>
+          <input
+            v-model="form.excludeDocsText"
+            class="input"
+            :placeholder="$t('sync.folders.excludeNamesPlaceholder')"
+          />
+          <span class="hint">{{ $t("sync.folders.excludeNamesHint") }}</span>
+        </div>
+
+        <div class="form-row">
+          <label>{{ $t("sync.folders.excludeDirs") }}</label>
+          <input
+            v-model="form.excludeDirsText"
+            class="input"
+            :placeholder="$t('sync.folders.excludeDirsPlaceholder')"
+          />
+          <span class="hint">{{ $t("sync.folders.dirsHint") }}</span>
+        </div>
+
+        <div class="form-row">
+          <label class="checkbox">
+            <input v-model="form.minSizeEnabled" type="checkbox" />
+            {{ $t("sync.folders.minSize") }}
+          </label>
+          <div class="inline-row">
+            <input
+              v-model.number="form.minSizeValue"
+              class="input size-input"
+              type="number"
+              min="0"
+              :disabled="!form.minSizeEnabled"
+            />
+            <select
+              v-model.number="form.minSizeUnit"
+              class="select size-unit"
+              :disabled="!form.minSizeEnabled"
+            >
+              <option v-for="unit in SIZE_UNITS" :key="unit.value" :value="unit.value">
+                {{ unit.label }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label class="checkbox">
+            <input v-model="form.maxSizeEnabled" type="checkbox" />
+            {{ $t("sync.folders.maxSize") }}
+          </label>
+          <div class="inline-row">
+            <input
+              v-model.number="form.maxSizeValue"
+              class="input size-input"
+              type="number"
+              min="0"
+              :disabled="!form.maxSizeEnabled"
+            />
+            <select
+              v-model.number="form.maxSizeUnit"
+              class="select size-unit"
+              :disabled="!form.maxSizeEnabled"
+            >
+              <option v-for="unit in SIZE_UNITS" :key="unit.value" :value="unit.value">
+                {{ unit.label }}
+              </option>
+            </select>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <div class="editor-actions">
+      <ScButton v-if="showCancel" :disabled="busy" @click="requestClose">
+        {{ $t("common.cancel") }}
+      </ScButton>
+      <ScButton type="primary" :disabled="busy || running" :loading="busy || running" :aria-busy="busy || running" @click="save">
+        {{ $t("common.save") }}
+      </ScButton>
     </div>
   </div>
 
-  <div v-if="remoteOpen" class="dialog-mask picker-mask">
-    <div class="dialog picker-dialog">
-      <h3 class="dialog-title">{{ $t("sync.folders.pickRemoteTitle") }}</h3>
+  <ScDialog :open="!!deleting" :title='$t("sync.folders.deleteTitle")' @close="deleting = null">
+    <p class="dialog-text">
+      {{ $t("sync.folders.deleteConfirm", { name: deleting.name }) }}
+    </p>
+    <template #actions>
+      <ScButton :disabled="busy" @click="deleting = null">
+        {{ $t("common.cancel") }}
+      </ScButton>
+      <ScButton type="danger" :disabled="busy" @click="remove">
+        {{ $t("common.delete") }}
+      </ScButton>
+    </template>
+  </ScDialog>
 
-      <div class="crumbs">
-        <template v-for="(node, index) in remoteStack" :key="node.id || 'root'">
-          <button
-            type="button"
-            class="crumb"
-            :class="{ current: index === remoteStack.length - 1 }"
-            @click="goRemote(index)"
-          >
-            {{ index === 0 ? $t("sync.folders.rootDir") : node.name }}
-          </button>
-          <span v-if="index < remoteStack.length - 1" class="crumb-sep">/</span>
-        </template>
-      </div>
-
-      <p class="path" :title="remoteCurrentPath">{{ remoteCurrentPath || "/" }}</p>
-      <div class="picker-list">
-        <p v-if="remoteLoading" class="picker-empty">{{ $t("common.loading") }}</p>
-        <p v-else-if="remoteItems.length === 0" class="picker-empty">
-          {{ $t("sync.folders.noSubdirs") }}
-        </p>
+  <ScDialog :open="pickerOpen" :title='$t("sync.folders.pickLocalTitle")' :close-on-mask="false" width="520px" @close="pickerOpen = false">
+    <!-- 存储卷切换：桌面端为磁盘盘符，移动端为内部存储 / 外置卡，当前卷高亮 -->
+    <div class="picker-toolbar">
+      <div class="drive-list">
         <button
-          v-for="entry in remoteItems"
-          :key="entry.id"
+          v-for="root in roots"
+          :key="root"
           type="button"
-          class="picker-item"
-          :class="{ active: remoteSelected?.id === entry.id }"
-          @click="selectRemote(entry)"
-          @dblclick="enterRemote(entry)"
+          class="chip"
+          :class="{ active: isPickerRoot(root) }"
+          @click="openDir(root)"
         >
-          <span class="file-mark dir">D</span>
-          <span class="file-name">{{ entry.name }}</span>
+          {{ rootLabel(root) }}
         </button>
       </div>
-
-      <div class="dialog-actions">
-        <ScButton @click="remoteOpen = false">
-          {{ $t("common.cancel") }}
-        </ScButton>
-        <ScButton type="primary"
-         
-         
-          :disabled="!remoteSelected && !remoteCurrentPath"
-          @click="chooseRemotePath"
-        >
-          {{ $t("sync.folders.chooseThis") }}
-        </ScButton>
-      </div>
     </div>
-  </div>
+
+    <div class="picker-pathbar">
+      <p class="path" :title="pickerPath">{{ pickerPath || "—" }}</p>
+      <button
+        type="button"
+        class="chip picker-up"
+        :disabled="!canGoUp"
+        @click="goUp"
+      >
+        {{ $t("common.up") }}
+      </button>
+    </div>
+    <div class="picker-list">
+      <p v-if="pickerLoading" class="picker-empty">{{ $t("common.loading") }}</p>
+      <p v-else-if="pickerDirs.length === 0" class="picker-empty">
+        {{ $t("sync.folders.noSubdirs") }}
+      </p>
+      <button
+        v-for="entry in pickerDirs"
+        :key="entry.path"
+        type="button"
+        class="picker-item"
+        @dblclick="enterDir(entry)"
+        @click="enterDir(entry)"
+      >
+        <span class="file-mark dir">D</span>
+        <span class="file-name">{{ entry.name }}</span>
+      </button>
+    </div>
+    <template #actions>
+      <ScButton @click="pickerOpen = false">
+        {{ $t("common.cancel") }}
+      </ScButton>
+      <ScButton type="primary" :disabled="!pickerPath" @click="chooseDir">
+        {{ $t("sync.folders.chooseThis") }}
+      </ScButton>
+    </template>
+  </ScDialog>
+
+  <ScDialog :open="remoteOpen" :title='$t("sync.folders.pickRemoteTitle")' :close-on-mask="false" width="520px" @close="remoteOpen = false">
+
+    <div class="crumbs">
+      <template v-for="(node, index) in remoteStack" :key="node.id || 'root'">
+        <button
+          type="button"
+          class="crumb"
+          :class="{ current: index === remoteStack.length - 1 }"
+          @click="goRemote(index)"
+        >
+          {{ index === 0 ? $t("sync.folders.rootDir") : node.name }}
+        </button>
+        <span v-if="index < remoteStack.length - 1" class="crumb-sep">/</span>
+      </template>
+    </div>
+
+    <p class="path" :title="remoteCurrentPath">{{ remoteCurrentPath || "/" }}</p>
+    <div class="picker-list">
+      <p v-if="remoteLoading" class="picker-empty">{{ $t("common.loading") }}</p>
+      <p v-else-if="remoteItems.length === 0" class="picker-empty">
+        {{ $t("sync.folders.noSubdirs") }}
+      </p>
+      <button
+        v-for="entry in remoteItems"
+        :key="entry.id"
+        type="button"
+        class="picker-item"
+        :class="{ active: remoteSelected?.id === entry.id }"
+        @click="selectRemote(entry)"
+        @dblclick="enterRemote(entry)"
+      >
+        <span class="file-mark dir">D</span>
+        <span class="file-name">{{ entry.name }}</span>
+      </button>
+    </div>
+    <template #actions>
+      <ScButton @click="remoteOpen = false">
+        {{ $t("common.cancel") }}
+      </ScButton>
+      <ScButton type="primary"
+
+
+        :disabled="!remoteSelected && !remoteCurrentPath"
+        @click="chooseRemotePath"
+      >
+        {{ $t("sync.folders.chooseThis") }}
+      </ScButton>
+    </template>
+  </ScDialog>
 </template>
 
 <style scoped>
-.editor-dialog {
-  width: 620px;
-  max-height: 88vh;
-  display: flex;
-  flex-direction: column;
-}
-
 .dialog-body {
-  padding: 12px 2px;
-  overflow: auto;
   flex: 1;
+  padding: 12px 2px;
 }
 
 .form-row {
@@ -1191,11 +1153,36 @@ function chooseRemotePath() {
   color: var(--accent);
 }
 
+.sync-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
 .tabs {
+  position: sticky;
+  z-index: 1;
+  top: 0;
   display: flex;
   gap: 4px;
+  flex: none;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
+  background: var(--sc-surface, var(--panel));
+}
+
+/* 保存 / 取消属于编辑内容，但固定在包装器滚动区底部，不随表单滚动。 */
+.editor-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 2px;
+  border-top: 1px solid var(--border);
+  background: var(--sc-surface, var(--panel));
 }
 
 .tab {
@@ -1243,19 +1230,7 @@ function chooseRemotePath() {
   cursor: not-allowed;
 }
 
-.picker-mask {
-  z-index: 80;
-}
-
-.confirm-mask {
-  z-index: 90;
-}
-
-.picker-dialog {
-  width: 520px;
-  display: flex;
-  flex-direction: column;
-}
+/* 弹层骨架统一由 ScDialog 提供（遮罩 100），子弹层按 DOM 顺序叠在主编辑器之上。 */
 
 .picker-toolbar {
   display: flex;
@@ -1340,12 +1315,6 @@ function chooseRemotePath() {
 }
 
 @media (max-width: 640px) {
-  .editor-dialog,
-  .picker-dialog {
-    width: calc(100vw - 24px);
-    max-height: 90vh;
-  }
-
   .tabs {
     flex: none;
     overflow-x: auto;
@@ -1360,119 +1329,4 @@ function chooseRemotePath() {
   }
 }
 
-/* 移动端全屏编辑，结构对齐原生 CfgFolderActivity：蓝色顶栏 + 标签栏 + 底部保存 */
-.editor-mask-full {
-  z-index: 70;
-  background: var(--bg);
-}
-
-.editor-full {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  padding: 0;
-  padding-top: var(--inset-top);
-  border-radius: 0;
-  background: var(--bg);
-}
-
-.editor-full .editor-bar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 56px;
-  padding: 0 4px;
-  background: var(--brand);
-}
-
-.editor-full .dialog-title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 0 4px;
-  overflow: hidden;
-  color: #ffffff;
-  font-size: 18px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.editor-full .editor-back,
-.editor-full .editor-delete {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #ffffff;
-}
-
-.editor-full .editor-back svg,
-.editor-full .editor-delete svg {
-  width: 22px;
-  height: 22px;
-}
-
-.editor-full .editor-back:active,
-.editor-full .editor-delete:active {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.editor-full .editor-delete:disabled {
-  opacity: 0.5;
-}
-
-.editor-full .tabs {
-  flex: none;
-  gap: 0;
-  padding: 0 4px;
-  overflow-x: auto;
-  border-bottom: 0;
-  background: var(--brand);
-}
-
-.editor-full .tab {
-  flex: none;
-  height: 40px;
-  padding: 0 12px;
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 13px;
-}
-
-.editor-full .tab:hover {
-  background: transparent;
-  color: #ffffff;
-}
-
-.editor-full .tab.active {
-  border-bottom-color: #ffffff;
-  background: transparent;
-  color: #ffffff;
-}
-
-.editor-full .dialog-body {
-  min-height: 0;
-  padding: 12px 14px;
-  background: var(--panel);
-}
-
-.editor-full .dialog-actions {
-  flex: none;
-  gap: 8px;
-  margin-top: 0;
-  padding: 10px 12px calc(10px + var(--inset-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--panel);
-}
 </style>
