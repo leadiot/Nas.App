@@ -16,6 +16,7 @@ import ScDialog from "@/components/ScDialog.vue";
 import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
@@ -66,6 +67,12 @@ watch(gateBanner, updateGateNotice);
 onBeforeUnmount(() => dismissNotice(GATE_NOTICE_ID));
 
 const busy = ref(false);
+// watch 操作独立守卫：不与「常用目录 / 恢复目录」共享 busy，避免某个异步操作
+// 长时间挂起时把整列 watch 按钮都变成 disabled（表现为点了没反应）。
+const watchBusyId = ref(null);
+// 乐观状态：点击瞬间先翻转图标 / aria-label，等 refresh() 拉回真实状态再撤销，
+// 让按钮在 API 往返期间就有明确反馈。
+const pendingWatch = ref({});
 const error = ref("");
 const notice = ref("");
 
@@ -103,12 +110,19 @@ async function refresh() {
 }
 
 async function toggleWatch(row) {
-  if (busy.value) return;
-  busy.value = true;
+  // 只与自身操作互斥：不与「常用目录 / 恢复目录」共享 busy，
+  // 否则任何长时间挂起的批量操作都会把整列 watch 按钮变成 disabled。
+  if (watchBusyId.value !== null) return;
+  watchBusyId.value = row.id;
   error.value = "";
   notice.value = "";
+  const stopping = row.status?.watch === WATCH.RUNNING;
+  pendingWatch.value = {
+    ...pendingWatch.value,
+    [String(row.id)]: stopping ? WATCH.STOPPED : WATCH.RUNNING,
+  };
   try {
-    if (row.status?.watch === WATCH.RUNNING) {
+    if (stopping) {
       await syncStop(row.id);
     } else if (row.enabled) {
       await syncStart(row.id);
@@ -119,7 +133,10 @@ async function toggleWatch(row) {
   } catch (e) {
     error.value = errorText(e);
   } finally {
-    busy.value = false;
+    const next = { ...pendingWatch.value };
+    delete next[String(row.id)];
+    pendingWatch.value = next;
+    watchBusyId.value = null;
   }
 }
 
@@ -317,7 +334,8 @@ function formatRowTime(value) {
 }
 
 function isRunning(row) {
-  return row.status?.watch === WATCH.RUNNING;
+  const pending = pendingWatch.value[String(row.id)];
+  return (pending ?? row.status?.watch) === WATCH.RUNNING;
 }
 
 // 主状态单独一行；错误文案可能较长，允许折到第二行。
@@ -455,7 +473,50 @@ function onRowClick(row) {
   openView(row);
 }
 
+/**
+ * watch 按钮的触摸兜底：部分 Android WebView 在祖先 touch-action / 手势接管下
+ * 会吞掉合成 click，只靠 @click 会表现为「点了没反应」。这里在 touchend 上
+ * 判定为短距离轻触即执行业务，并用 lastTap 去重避免与随后的 click 双触发。
+ */
+const tapStart = { x: 0, y: 0, id: null };
+let lastTapId = null;
+let lastTapAt = 0;
+
+function onWatchTouchStart(event, row) {
+  const touch = event.changedTouches?.[0];
+  tapStart.x = touch?.clientX ?? 0;
+  tapStart.y = touch?.clientY ?? 0;
+  tapStart.id = row.id;
+}
+
+function onWatchTouchEnd(event, row) {
+  if (tapStart.id !== row.id) return;
+  tapStart.id = null;
+  const touch = event.changedTouches?.[0];
+  // 有位移说明是滑动意图，交给 ScSwipeRow 的手势，不算点击
+  if (
+    touch &&
+    (Math.abs(touch.clientX - tapStart.x) > 10 ||
+      Math.abs(touch.clientY - tapStart.y) > 10)
+  ) {
+    return;
+  }
+  lastTapId = row.id;
+  lastTapAt = Date.now();
+  startWatch(row);
+}
+
 function onWatchClick(row) {
+  alert(row.id);
+  if (lastTapId === row.id && Date.now() - lastTapAt < 700) {
+    lastTapId = null;
+    return;
+  }
+  alert("row.id");
+  startWatch(row);
+}
+
+function startWatch(row) {
   closeOpenSwipe();
   toggleWatch(row);
 }
@@ -504,35 +565,6 @@ function onRowKeydown(event, row) {
         @select="onMenu"
       />
     </template>
-
-    <ScDialog v-model:open="commonOpen" :title="$t('sync.folders.commonDialogTitle')">
-      <p v-if="commonLoading" class="mf-dialog-tip">{{ $t("common.loading") }}</p>
-      <p v-else-if="commonError" class="mf-dialog-tip danger">{{ commonError }}</p>
-      <p v-else-if="candidates.length === 0" class="mf-dialog-tip">
-        {{ $t("sync.folders.commonEmpty") }}
-      </p>
-      <div v-else class="mf-dialog-list">
-        <label v-for="item in candidates" :key="item.path" class="mf-dialog-item">
-          <input
-            type="checkbox"
-            :checked="!!selected[item.path]"
-            @change="toggleCandidate(item.path)"
-          />
-          <span class="mf-dialog-texts">
-            <span class="mf-dialog-name">{{ item.name }}</span>
-            <span class="mf-dialog-path">{{ item.path }}</span>
-          </span>
-        </label>
-      </div>
-      <template #actions>
-        <ScButton @click="commonOpen = false">
-          {{ $t("common.cancel") }}
-        </ScButton>
-        <ScButton type="primary" :disabled="selectedItems.length === 0 || busy" @click="confirmCommon">
-          {{ $t("common.confirm") }}
-        </ScButton>
-      </template>
-    </ScDialog>
 
     <!-- ScPanel 是唯一滚动承载层：列表 / 空态 / 尾部提示都在其中，
          ScPage(layout="fill") 只提供高度链路，宿主 .host-body 不再承担页面滚动。 -->
@@ -590,12 +622,17 @@ function onRowKeydown(event, row) {
               </span>
             </div>
 
+            <!-- 忙碌态用 aria-disabled / aria-busy，不用 disabled：后者会让合成 click
+                 穿透到行，冒泡到 onFrontClick 后误打开同步文件 -->
             <button
               type="button"
               class="mf-watch"
               :class="{ running: isRunning(row) }"
-              :disabled="busy"
+              :aria-disabled="watchBusyId === row.id"
+              :aria-busy="watchBusyId === row.id"
               :aria-label="isRunning(row) ? $t('sync.tasks.stop') : $t('sync.tasks.start')"
+              @touchstart.passive="onWatchTouchStart($event, row)"
+              @touchend="onWatchTouchEnd($event, row)"
               @click.stop="onWatchClick(row)"
             >
               <ScIcon v-if="isRunning(row)" name="watch-pause" />
@@ -625,6 +662,7 @@ function onRowKeydown(event, row) {
     </ScPanel>
   </ScPage>
 
+  <!-- 编辑/创建文件夹弹窗 -->
   <ScFullscreenDialog v-if="editorOpen" :open="true"
     :title="editorItem?.id ? $t('sync.folders.editTitle') : $t('sync.folders.createTitle')"
     :back="requestCloseEditor" @close="editorOpen = false">
@@ -646,6 +684,49 @@ function onRowKeydown(event, row) {
     />
   </ScFullscreenDialog>
 
+  <!-- 公共文件夹弹窗：加载 / 空态 / 分隔与行骨架统一交给 ScList + ScListItem，
+       勾选框走 #leading，页面只保留候选数据与选中态。
+       ScDialog__content 已是唯一滚动层，故 ScList 不再自带 overflow。 -->
+  <ScDialog v-model:open="commonOpen" :title="$t('sync.folders.commonDialogTitle')">
+    <p v-if="commonError" class="mf-dialog-tip danger">{{ commonError }}</p>
+    <ScList
+      v-else
+      class="mf-dialog-list"
+      :divided="false"
+      :loading="commonLoading"
+      :empty="!commonLoading && candidates.length === 0"
+    >
+      <template #empty>
+        <p class="mf-dialog-tip">{{ $t("sync.folders.commonEmpty") }}</p>
+      </template>
+      <ScListItem
+        v-for="item in candidates"
+        :key="item.path"
+        :title="item.name"
+        :subtitle="item.path"
+        :arrow="false"
+        @click="toggleCandidate(item.path)"
+      >
+        <template #leading>
+          <input
+            type="checkbox"
+            class="mf-dialog-check"
+            :checked="!!selected[item.path]"
+            :aria-label="item.name"
+            @click.stop="toggleCandidate(item.path)"
+          />
+        </template>
+      </ScListItem>
+    </ScList>
+    <template #actions>
+      <ScButton @click="commonOpen = false">
+        {{ $t("common.cancel") }}
+      </ScButton>
+      <ScButton type="primary" :disabled="selectedItems.length === 0 || busy" @click="confirmCommon">
+        {{ $t("common.confirm") }}
+      </ScButton>
+    </template>
+  </ScDialog>
 </template>
 
 <style scoped>
@@ -719,17 +800,32 @@ function onRowKeydown(event, row) {
 }
 
 .mf-watch {
+  /* 行内按钮压在前置层之上，避免被前景层 / 手势层的合成层遮挡命中测试 */
+  position: relative;
+  z-index: 2;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: var(--brand-soft);
   color: var(--text);
+  /* 禁用双击缩放等延迟手势，让 WebView 尽快派发点击 */
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.mf-watch:active {
+  background: var(--hover);
+}
+
+.mf-watch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .mf-watch.running {
@@ -741,22 +837,30 @@ function onRowKeydown(event, row) {
   height: 16px;
 }
 
-.mf-watch:disabled {
-  opacity: 0.5;
+/* 忙碌态只用 aria 语义 + 视觉，绝不用 disabled 属性：
+   disabled 的 button 不派发 click，合成 click 会落到父级 .mf-row-front 并冒泡到
+   ScSwipeRow.onFrontClick，表现为「点 watch 却打开了同步文件」。
+   防重复由 toggleWatch 的 watchBusyId 守卫负责。 */
+.mf-watch[aria-busy="true"] {
+  opacity: 0.6;
 }
 
 .mf-more {
+  position: relative;
+  z-index: 2;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
+  touch-action: manipulation;
+  cursor: pointer;
 }
 
 .mf-more svg {
@@ -773,7 +877,8 @@ function onRowKeydown(event, row) {
   outline-offset: -2px;
 }
 
-/* 常用目录弹窗的纵向布局与高度由 ScDialog 提供，本块只补列表与文本样式 */
+/* 常用目录弹窗：纵向布局与滚动由 ScDialog__content 提供，行骨架 / 加载 / 空态
+   由 ScList + ScListItem 提供，本块只补提示文案与勾选框尺寸。 */
 .mf-dialog-tip {
   margin: 0;
   color: var(--muted);
@@ -785,38 +890,14 @@ function onRowKeydown(event, row) {
   color: var(--danger);
 }
 
-.mf-dialog-list {
-  overflow-y: auto;
-}
-
-.mf-dialog-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.mf-dialog-item:last-child {
+.mf-dialog-list :deep(.sc-list-item:last-child) {
   border-bottom: 0;
 }
 
-.mf-dialog-texts {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.mf-dialog-name {
-  font-size: 14px;
-}
-
-.mf-dialog-path {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.mf-dialog-check {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
 }
 </style>
