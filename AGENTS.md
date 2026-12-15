@@ -88,6 +88,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 - 全局搜索入口：`views/common/docSearch.js` 是跨页面请求的唯一通道，`openSearch(keyword)`（顶栏）写入关键词、`openDocSearch(kind)`（首页搜索栏 / 文档库）指定分类，两者都递增 `docSearch.requestId` 后由 `openSearch` 自身或调用方 `goTo(search)`；桌面 / 移动 `SearchView` 一律 `watch(() => docSearch.requestId)` 消费请求，`onMounted` / `onActivated` 按 `handledRequestId` 补消费一次（覆盖「页签尚未挂载」）。不要退回「写 keyword + 激活时消费」的一次性信号——KeepAlive 下搜索页签已激活时 `onActivated` 不会触发。`performSearch` 用 `searchSeq` 丢弃过期响应；`loadFolderMap` 走 `ensureFolders()` 缓存 promise，不得在激活钩子里 `await` 阻塞搜索。
 - 移动端左滑列表用 `ScList` → `ScSwipeRow` → `ScListItem` 三层组合：点击只绑 `ScSwipeRow` 的 `@click`（`ScListItem` 的 `v-bind="$attrs"` 会让重复绑定冒泡后触发两次），`@action` 收到 `action.key` 字符串而非对象，左滑行配 `:arrow="false"`；单例互斥状态与 `closeOpenSwipe()` 来自 `composables/useSwipe`；详见 `docs/ui-components.md` §3「组合」。
 - 移动端上滑分页用 `ScLoadMore`（平台专属，与桌面 `ScTable` 对称）：`<ScLoadMore :loading="loading" :has-more="canLoadMore" :count="items.length" @load="loadMore" />`，组件内自持哨兵并调 `composables/useLoadMore`，页面不要再写 `ref="sentinel"` 或三行条件分支；`count=0` 时只留哨兵不显文案，`margin-tabbar` 等 class 经 `$attrs` 透传。点按钮加载与「一次列完」仍用 `mobile.css` 的 `.mobile-more` 全局容器，`ScList` 内建 `loading`/`empty` 是整体态，不要与尾部追加态混用；详见 `docs/ui-components.md` §3「平台专属」。
+- 页内选项卡一律 `ScTabs`（`v-model` + `items: { key, labelKey, disabled? }`，`labelKey` 走 `$t`），不要手写 `.tabs/.tab`；`SyncFolderEditor` 的 4 个编辑标签页已收敛。需要 sticky / 覆盖容器样式时给组件传 `class` 经 `$attrs` 落到根 `.sc-tabs`，页面写 `:deep(.sc-tabs.xxx)` 覆盖（特异性高于组件自身 `.sc-tabs[data-v]`），不要改组件内部样式。
 - 弹层统一用 `ScDialog`（`v-model:open` 或 `:open + @close`，按钮放 `#actions` 槽，返回键由组件内 `useBackHandler` 接管）。遮罩 `z-index:100`（高于 `ScFullscreenDialog` 50），保证全屏编辑器内的「未保存确认」能叠在上层；页面不要为同一弹层重复注册 `useBackHandler`。`DialogShell.vue` 已删除；全项目手写弹层骨架已全量收敛到 `ScDialog`（移动端
   `.ap-dialog*` 与桌面 / common `.dialog-mask / .dialog / .dialog-title / .dialog-actions` 均已删除）：
   `mobile.css` 只留 `.ap-field / .ap-input / .ap-select / .ap-textarea / .ap-hint`，
@@ -97,6 +98,8 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   跨端共用的编辑内容组件（如 `SyncFolderEditor`）只负责内容布局交互，不自带弹层骨架、不做
   `isMobile()` 判断；桌面由 `ScDialog`、移动端由 `ScFullscreenDialog` 各自包装，内容组件用
   `defineExpose` 暴露 `requestClose` / `askDelete` 供包装方转发关闭与 appbar 工具按钮。
+  只被单一页面引用的页面专属子组件直接并入该页（`mobile/local/FoldersList.vue` 已整合进
+  `FoldersView.vue`），不额外建一层 props / emit 转接。
 - 轻提示统一走 `composables/useToast`（`showToast` / `toastSuccess` / `toastError` / `usePageToast`），宿主为 `ScToast`（原 `ToastHost.vue`，已更名并 sc 化），由 `App.vue` 绑定页与 `DesktopLayout` / `MobileLayout` 各挂载一次；页面不要重复挂载，类名一律 `sc-toast__*`，配色用 `--sc-error/-success/-warning-*`。
 
 ## 后端约定

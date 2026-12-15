@@ -6,6 +6,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScTabs from "@/components/ScTabs.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import {
   mediaAccessStatus,
@@ -108,10 +109,10 @@ const SIZE_UNITS = [
 ];
 
 const TABS = [
-  { key: "basic", label: "sync.tab.basic" },
-  { key: "policy", label: "sync.tab.policy" },
-  { key: "include", label: "sync.tab.include" },
-  { key: "exclude", label: "sync.tab.exclude" },
+  { key: "basic", labelKey: "sync.tab.basic" },
+  { key: "policy", labelKey: "sync.tab.policy" },
+  { key: "include", labelKey: "sync.tab.include" },
+  { key: "exclude", labelKey: "sync.tab.exclude" },
 ];
 
 /** 相册数据源标识，与 Rust 侧 media::MEDIA_SCHEME 保持一致。 */
@@ -653,18 +654,7 @@ function chooseRemotePath() {
 
 <template>
   <div class="sync-editor">
-    <div class="tabs">
-      <button
-        v-for="tab in TABS"
-        :key="tab.key"
-        type="button"
-        class="tab"
-        :class="{ active: activeTab === tab.key }"
-        @click="activeTab = tab.key"
-      >
-        {{ $t(tab.label) }}
-      </button>
-    </div>
+    <ScTabs v-model="activeTab" :items="TABS" class="editor-tabs" />
 
     <div class="dialog-body">
       <div v-if="running" class="notice">
@@ -1159,18 +1149,6 @@ function chooseRemotePath() {
   min-height: 100%;
 }
 
-.tabs {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  display: flex;
-  gap: 4px;
-  flex: none;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-  background: var(--sc-surface, var(--panel));
-}
-
 /* 保存 / 取消属于编辑内容，但固定在包装器滚动区底部，不随表单滚动。 */
 .editor-actions {
   position: sticky;
@@ -1183,26 +1161,6 @@ function chooseRemotePath() {
   padding: 10px 2px;
   border-top: 1px solid var(--border);
   background: var(--sc-surface, var(--panel));
-}
-
-.tab {
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-soft);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.tab:hover {
-  background: var(--hover);
-}
-
-.tab.active {
-  background: var(--accent-soft, #e8f0fe);
-  color: var(--accent);
-  font-weight: 600;
 }
 
 .inline-row {
@@ -1315,15 +1273,6 @@ function chooseRemotePath() {
 }
 
 @media (max-width: 640px) {
-  .tabs {
-    flex: none;
-    overflow-x: auto;
-  }
-
-  .tab {
-    flex: none;
-  }
-
   .picker-list {
     height: 44vh;
   }

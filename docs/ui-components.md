@@ -129,7 +129,8 @@ props：
   `@change`。容器 + 行边界，只管显示 / 选中 / 发事件，不承载面板、不发起业务请求；
   内建 `role="tablist"/"tab"`、`aria-selected` 与 ←/→/Home/End 键盘导航，跳过禁用项。
   外观沿用 `data-platform`：桌面 2px 下划线，移动端纯文字变色。已用于桌面 / 移动搜索页的
-  「本地 / 远端」切换（重搜副作用仍留在页面）。
+  「本地 / 远端」切换（重搜副作用仍留在页面），以及 `SyncFolderEditor` 的
+  基础 / 策略 / 包含 / 排除 四个编辑标签页（`items` 用 `labelKey` 走 i18n）。
 - `ScTag`：`type`、`variant`（soft/solid/outline）、`round`。
 - `ScToast`：轻提示宿主，无 props，读取 `composables/useToast` 的 `toasts` 只读状态；
   `TransitionGroup` 进出场、2.8 秒自动消失、最多 3 条、点击 × 关闭，底部居中并避让底部导航与安全区。
@@ -235,7 +236,7 @@ props：
   因无 sc 对应而保留。无外部类名依赖，视觉零差异。配套 `ToastExample.vue` +
   registry base 组 + ScDemo 小节。
 - **左滑行全量迁移**：`SwipeRow.vue` 已删除，6 个移动视图（music 详情/头部、photo 相册、
-  local `FoldersList`/`SyncView`、remote `RemoteSpaceView`）共 6 处统一用 `ScSwipeRow`。
+  local `FoldersList`（现整合入 `FoldersView`）/`SyncView`、remote `RemoteSpaceView`）共 6 处统一用 `ScSwipeRow`。
   两者脚本逐行一致（props / 4 emit / `defineExpose` / touch 手势 / `useSwipe` 单例互斥），
   调用侧零适配：`:actions`、`:width`、事件、`variant: "muted"` 与 `FoldersList` 的
   `:ref + toggle()` 展开方式全部保留。无全局 `.ap-swipe*` 规则、无 `:deep()` 依赖，
@@ -587,6 +588,51 @@ props：
     源码 `editor-full` / `isMobile` / 旧标题类零命中。Vite `ssrLoadModule` 编译 5 个相关 SFC 全 OK；
     `@vue/server-renderer` 渲染包装契约（桌面 mask/title/width/#actions/默认槽，移动
     appbar/标题/#actions/body 默认槽）PASS。
+- **移动 `FoldersList.vue` 整合进 `FoldersView.vue`**：`FoldersList.vue` 只被
+  `mobile/local/FoldersView.vue` 单页引用，属页面专属子组件，删除文件并把内容并入父页：
+  - `<FoldersList :rows :loading :busy :active :gate-banner @事件>` 的 7 个 emit 与 5 个 props
+    全部取消；列表根 `<ScPage layout="flush">`（含 `#actions` 的「+ / 更多」、`mf-menu` 菜单、
+    常用目录 `ScDialog`、gate banner、空态、`ScSwipeRow` 列表、`.mobile-more` 尾部）直接成为
+    `FoldersView` 模板首块；两个窗口 / 确认弹层（`ScFullscreenDialog`、列表删除 `ScDialog`）
+    仍为并列根元素。
+  - 原 `:rows="rows.map(...)"` 改为父页 `displayRows` computed（把 `folderStatus[id]` 合并到行上），
+    模板中 `rows` 引用统一换成 `displayRows`；`emit("create"/"view"/"edit"/"logs"/"toggle"/
+    "add-common"/"restore")` 改为直调 `openCreate` / `openFolderSync` / `openEdit` /
+    `openFolderLogs` / `toggleWatch` / `addCommonFolders` / `restoreFolders`，`closeOpenSwipe()`
+    保留在对应入口。子组件版 `openEdit` 与父页同名，已删除并在 `onSwipeAction` 的 edit 分支
+    补 `closeOpenSwipe()`。
+  - import 合并：`ScPage` / `ScSwipeRow` / `syncCommonFolderCandidates` / `watchStatusText` /
+    `closeOpenSwipe` / `useBackHandler`；`menuOpen` 的 `useBackHandler` 保留（菜单非 ScDialog），
+    常用目录 `ScDialog` 的返回键仍由组件内部接管。scoped 样式 31 条 `mf-* / .sync-gate-banner /
+    .mf-create-btn` 等整体并入父页 `<style scoped>`。
+  - 验证：`npm run build` 通过（3.09s）；`mobileNav` 引用的生效 chunk `FoldersView-*.js` 含
+    `mf-menu` / `mf-dialog-item` / `sync.folders.commonDialogTitle` / `onUpdate:open` 等，
+    CSS 产物含全部 `mf-*` 规则；对比合并前两文件，31 个 i18n key、32 个函数零丢失（新增的
+    `createTitle` / `editTitle` / `requestCloseEditor` 来自上一轮），仅 `mobile-folders` 类随
+    外部改动消失。Vite `ssrLoadModule` 编译 6 个相关 SFC 全 OK；`@vue/compiler-sfc`
+    `compileTemplate` 模板错误 0、`_ctx` 只剩 `$t`（无未定义 setup 变量）。
+  - **约定**：只被单一页面引用的页面专属列表 / 面板子组件不单独建文件，直接并入页面，
+    避免一层无意义的 props / emit 转接。
+- **`SyncFolderEditor` 标签栏换用 `ScTabs`**：手写 `.tabs/.tab`（含 `.tab:hover`、`.tab.active`
+  与 `@media` 里的 `.tabs/.tab` 规则）全部删除，改为
+  `<ScTabs v-model="activeTab" :items="TABS" class="editor-tabs" />`；`TABS` 的 `label`
+  改为 `labelKey`（`sync.tab.basic/policy/include/exclude`，4 个 key 不变），由组件内
+  `$t(item.labelKey)` 渲染。`activeTab` 与 4 个 `<template v-if/v-else-if>` 分支不变，
+  `@change` 不需要（v-model 已驱动分支）。
+  - 标签栏的 sticky 固定属包装器滚动链路，不能丢：`class="editor-tabs"` 经 `$attrs`
+    合并到 `ScTabs` 根 `.sc-tabs`，内容组件写 `:deep(.sc-tabs.editor-tabs)`（0,3,0 特异性，
+    稳定高于组件自身 `.sc-tabs[data-v]`）覆盖 `position:sticky; top:0; z-index:1; flex:none;
+    margin-top:0; overflow-x:auto; background:var(--sc-surface,var(--panel))`。
+    `ScTabs` 自带的桌面下划线与 `[data-platform="mobile"] .sc-tabs` 居中 / 去下划线规则保留。
+  - 验证：`npm run build` 通过（1.83s）；共享 chunk `useSyncStatus-*.js` 编译出
+    `modelValue` + `"onUpdate:modelValue"` + `items` + `class:"editor-tabs"`，CSS
+    `useSyncStatus-*.css` 含 `[data-v-*] .sc-tabs.editor-tabs{...position:sticky;top:0...}`；
+    Vite `ssrLoadModule` + `@vue/compiler-sfc` 编译 2 个 SFC 模板错误 0；用真实 `ScTabs`
+    组件 `renderToString` 渲染验证 `class="sc-tabs editor-tabs"` 落到根、`role=tablist`、
+    4 个 `role=tab`、`aria-selected="true"`、`labelKey` 经 `$t` 出中文，全 PASS。
+  - **约定**：页内选项卡一律 `ScTabs` + `labelKey`，不再手写 `.tabs/.tab`；需要 sticky /
+    覆盖容器样式时用 `class` 经 `$attrs` 落到组件根并写 `:deep(.sc-tabs.xxx)`，
+    不要改组件内部样式。
 
 ## 5. 预览与验证
 
@@ -624,6 +670,8 @@ props：
    左滑用 `ScSwipeRow`，上滑分页在列表尾部放 `ScLoadMore`（与 `ScList` 并列置于 `ScPanel`
    默认槽，`@load` 里发请求，不要再自己调 `useLoadMore`）；便签的本地切片分页也用标准
    `ScLoadMore`（无异步请求，省略 `loading`）。在 `mobileNav.js` 对应页标记 `ownAppbar: true`。
+   只被单一页面引用的页面专属列表 / 面板子组件直接并入该页面（如 `mobile/local/FoldersList.vue`
+   已整合进 `FoldersView.vue`），不要额外建一层 props / emit 转接。
 4. 内容较多、需要完整窗口与返回按钮的移动端交互用 `ScFullscreenDialog`（`v-model:open`，或页面
    `v-if` 分支 + `:open="true"`），配 `title` / `#actions` / `#footer` / `bodyClass`；返回拦截用函数型
    `back`，系统返回键由组件内 `useBackHandler` 自动接管。简短确认仍用 `ScDialog`（遮罩 100，
