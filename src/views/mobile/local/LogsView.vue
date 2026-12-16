@@ -440,7 +440,7 @@ onBeforeUnmount(() => {
           </span>
         </div>
 
-        <div class="ml-tools">
+        <div class="ml-search">
           <ScInputGroup>
             <ScInput v-model="filters.keyword" type="search" :placeholder="$t('sync.logs.keywordPlaceholder')"
               @keyup.enter="search" />
@@ -663,7 +663,7 @@ onBeforeUnmount(() => {
   transition: height var(--sc-motion-fast) ease;
 }
 
-.ml-tools {
+.ml-search {
   padding: 10px 14px;
 }
 

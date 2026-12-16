@@ -244,6 +244,7 @@ async function handleLogout() {
 
 <template>
   <ScPage :title="$t('mobile.nav.mine')">
+      <!-- 用户信息 -->
       <section class="mobile-card profile">
         <span class="avatar">
           <ScIcon name="avatar" />
@@ -254,6 +255,7 @@ async function handleLogout() {
         </div>
       </section>
 
+      <!-- 终端信息 -->
       <section class="mobile-card">
         <div class="row">
           <span class="label">{{ $t("mine.terminalName") }}</span>
@@ -269,6 +271,7 @@ async function handleLogout() {
         </div>
       </section>
 
+      <!-- 同步参数 -->
       <section class="group">
         <h2 class="group-title">{{ $t("menu.group.sync") }}</h2>
         <div class="mobile-card">
@@ -279,6 +282,7 @@ async function handleLogout() {
         </div>
       </section>
 
+      <!-- 一般设置 -->
       <section class="group">
         <h2 class="group-title">{{ $t("mine.group.general") }}</h2>
         <div class="mobile-card">
@@ -306,6 +310,7 @@ async function handleLogout() {
         </div>
       </section>
 
+      <!-- 关于 -->
       <section class="group">
         <h2 class="group-title">{{ $t("menu.about") }}</h2>
         <div class="mobile-card">
@@ -344,15 +349,19 @@ async function handleLogout() {
         {{ $t("layout.logout") }}
       </ScButton>
 
+      <!-- 主题选择 -->
       <ScChoiceDialog v-model:open="themeOpen" :title="$t('mine.appearance')" :items="THEME_ITEMS"
         :value="themePreference" @select="chooseTheme" />
 
+      <!-- 颜色选择 -->
       <ScChoiceDialog v-model:open="paletteOpen" :title="$t('settings.accentColor')" :items="PALETTE_ITEMS"
         :value="palettePreference" @select="choosePalette" />
-
+      
+      <!-- 语言选择 -->
       <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language')" :items="LANGUAGE_ITEMS"
         :value="localePreference" @select="chooseLanguage" />
 
+      <!-- 更新检查 -->
       <ScDialog v-model:open="updateOpen" :title="$t('mine.checkUpdate')">
         <p class="dialog-text">
           {{ $t("mine.updateHint", { version: version || "—" }) }}
@@ -367,8 +376,8 @@ async function handleLogout() {
         </template>
       </ScDialog>
 
+      <!-- 同步参数 -->
       <ScDialog :open="syncOpen" :title='$t("sync.config.title")' @close="syncOpen = false">
-
         <div class="sync-body">
           <section class="config-section">
             <h4 class="section-title">{{ $t("sync.config.section.transfer") }}</h4>

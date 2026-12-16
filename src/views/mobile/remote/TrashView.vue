@@ -5,6 +5,10 @@
 import ScButton from "@/components/ScButton.vue";
 import { onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScInput from "@/components/ScInput.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -156,7 +160,7 @@ async function confirmClear() {
 </script>
 
 <template>
-  <ScPage ref="root" body-class="mt" layout="flush">
+  <ScPage ref="root" layout="flush">
     <template #actions>
       <template v-if="active">
       <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.refresh')"
@@ -171,34 +175,38 @@ async function confirmClear() {
     </template>
 
     <div class="mt-search">
-      <input v-model="keyword" class="input" type="search" :placeholder="$t('files.trash.searchPlaceholder')"
-        @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-      <ScButton :disabled="loading" @click="applySearch">
-        {{ $t("common.search") }}
-      </ScButton>
+      <ScInputGroup>
+        <ScInput v-model="keyword" type="search" :placeholder="$t('files.trash.searchPlaceholder')"
+          @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+        <ScButton :disabled="loading" @click="applySearch">
+          {{ $t("common.search") }}
+        </ScButton>
+      </ScInputGroup>
     </div>
 
-    <p v-if="loading && items.length === 0" class="mobile-empty">{{ $t("common.loading") }}</p>
-    <p v-else-if="items.length === 0" class="mobile-empty">
-      {{ key ? $t("files.trash.emptyFiltered") : $t("files.trash.empty") }}
-    </p>
-    <ul v-else class="mobile-list">
-      <li v-for="row in items" :key="row.id" class="mobile-row">
-        <div class="mobile-row-front" :class="{ selected: isSelected(row) }" @click="toggle(row)">
+    <ScList
+      :loading="loading && items.length === 0"
+      :empty="!loading && items.length === 0"
+      :divided="false"
+    >
+      <template #empty>
+        <p>{{ key ? $t("files.trash.emptyFiltered") : $t("files.trash.empty") }}</p>
+      </template>
+      <ScListItem v-for="row in items" :key="row.id"
+        class="mt-row" :class="{ selected: isSelected(row) }" :arrow="false"
+        :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'"
+        :aria-label="row.name" @click="toggle(row)">
+        <template #leading>
           <span class="mt-check" :class="{ on: isSelected(row) }" aria-hidden="true">
-            <ScIcon v-if="isSelected(row)" name="check" />
+            <ScIcon :name="isSelected(row) ? 'check' : 'circle'" />
           </span>
-          <span class="mt-icon" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'" aria-hidden="true">
-            <ScIcon :name="fileIconName(row)" />
-          </span>
-          <div class="cell-body">
-            <span class="cell-title" :title="row.name">{{ row.name }}</span>
-            <span class="cell-sub" :title="row.path">{{ row.path || "—" }}</span>
-            <span class="cell-meta">{{ formatTime(row) }}</span>
-          </div>
-        </div>
-      </li>
-    </ul>
+        </template>
+        <template #icon><ScIcon :name="fileIconName(row)" /></template>
+        <span class="mt-name" :title="row.name">{{ row.name }}</span>
+        <span class="mt-desc" :title="row.path">{{ row.path || "—" }}</span>
+        <template #trailing>{{ formatTime(row) }}</template>
+      </ScListItem>
+    </ScList>
 
     <ScLoadMore class="margin-tabbar" :loading="loading" :has-more="canLoadMore" :count="items.length" @load="loadMore" />
 
@@ -230,27 +238,30 @@ async function confirmClear() {
 </template>
 
 <style scoped>
-:deep(.mt) {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 .mt-search {
   display: flex;
-  flex: none;
-  gap: 8px;
-  /* 页面无四周边衬，工具区自行保留水平留白 */
-  padding: 12px 14px 0;
+  flex-direction: column;
+  padding: 10px 14px;
 }
 
-.mt-search .input {
-  flex: 1;
-  min-width: 0;
+/* 对齐原生：勾选圈 + 40px 圆形图标 + 两行文字 + 右侧时间 */
+:deep(.mt-row.sc-list-item) {
+  padding: 10px 14px;
 }
 
-.mobile-row-front.selected {
-  background: var(--brand-soft);
+:deep(.mt-row.selected.sc-list-item) {
+  background: var(--sc-primary-soft);
+}
+
+:deep(.mt-row .sc-list-item__icon) {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+:deep(.mt-row .sc-list-item__icon svg) {
+  width: 22px;
+  height: 22px;
 }
 
 .mt-check {
@@ -260,14 +271,9 @@ async function confirmClear() {
   justify-content: center;
   width: 22px;
   height: 22px;
-  border: 2px solid var(--border);
+  border: 2px solid var(--sc-outline);
   border-radius: 50%;
-  color: #ffffff;
-}
-
-.mt-check.on {
-  border-color: var(--brand);
-  background: var(--brand);
+  color: var(--sc-on-primary);
 }
 
 .mt-check svg {
@@ -275,28 +281,25 @@ async function confirmClear() {
   height: 14px;
 }
 
-.mt-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+.mt-check.on {
+  border-color: var(--sc-primary);
+  background: var(--sc-primary);
 }
 
-.mt-icon svg {
-  width: 22px;
-  height: 22px;
+.mt-name {
+  overflow: hidden;
+  color: var(--sc-on-surface);
+  font-size: var(--sc-font-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.mt-icon.dir {
-  background: var(--brand-soft);
-  color: #ffd700;
-}
-
-.mt-icon.doc {
-  background: var(--brand-soft);
-  color: var(--accent);
+.mt-desc {
+  overflow: hidden;
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

@@ -7,6 +7,8 @@ import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScInput from "@/components/ScInput.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
@@ -287,11 +289,13 @@ function onRowClick(row) {
     <ScPanel surface>
       <template #header>
         <div class="mr-search">
-          <input v-model="keyword" class="input" type="search" :placeholder="$t('files.table.searchPlaceholder')"
-            @keyup.enter="submitSearch" @keyup.esc="resetSearch" />
-          <ScButton :disabled="loading" @click="submitSearch">
-            {{ $t("common.search") }}
-          </ScButton>
+          <ScInputGroup>
+            <ScInput v-model="keyword" type="search" :placeholder="$t('files.table.searchPlaceholder')"
+              @keyup.enter="submitSearch" @keyup.esc="resetSearch" />
+            <ScButton :disabled="loading" @click="submitSearch">
+              {{ $t("common.search") }}
+            </ScButton>
+          </ScInputGroup>
         </div>
 
         <nav v-if="stack.length > 1" class="crumbs mr-crumbs" :aria-label="$t('common.path')">
@@ -305,16 +309,20 @@ function onRowClick(row) {
         </nav>
       </template>
 
-      <p v-if="loading && items.length === 0" class="mobile-empty">{{ $t("common.loading") }}</p>
-      <p v-else-if="items.length === 0" class="mobile-empty">
-        {{ key ? $t("files.table.emptyFiltered") : $t("files.currentEmpty") }}
-      </p>
-      <ScList v-else>
+      <ScList
+        :loading="loading && items.length === 0"
+        :empty="!loading && items.length === 0"
+        :divided="false"
+      >
+        <template #empty>
+          <p>{{ key ? $t("files.table.emptyFiltered") : $t("files.currentEmpty") }}</p>
+        </template>
         <ScSwipeRow v-for="row in items" :key="row.id"
           :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)" @click="onRowClick(row)">
-          <ScListItem :title="row.name" :subtitle="formatTime(row)"
-            :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'">
+          <ScListItem class="mr-row" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'">
             <template #icon><ScIcon :name="fileIconName(row)" /></template>
+            <span class="mr-name" :title="row.name">{{ row.name }}</span>
+            <span class="mr-desc">{{ formatTime(row) }}</span>
           </ScListItem>
         </ScSwipeRow>
       </ScList>
@@ -384,15 +392,42 @@ function onRowClick(row) {
 <style scoped>
 .mr-search {
   display: flex;
-  flex: none;
-  gap: 8px;
-  /* 页面无四周边衬，工具区自行保留水平留白 */
-  padding: 12px 14px 0;
+  flex-direction: column;
+  padding: 10px 14px;
 }
 
-.mr-search .input {
-  flex: 1;
-  min-width: 0;
+/* 列表行对齐原生：40px 圆形图标 + 加粗文件名 + 单行时间描述 */
+:deep(.mr-row.sc-list-item) {
+  padding: 10px 14px;
+}
+
+:deep(.mr-row .sc-list-item__icon) {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+:deep(.mr-row .sc-list-item__icon svg) {
+  width: 22px;
+  height: 22px;
+}
+
+.mr-name {
+  overflow: hidden;
+  color: var(--sc-on-surface);
+  font-size: var(--sc-font-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mr-desc {
+  overflow: hidden;
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mr-crumbs {
@@ -419,7 +454,7 @@ function onRowClick(row) {
 }
 
 .mr-info dt {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .mr-info dd {
@@ -428,7 +463,7 @@ function onRowClick(row) {
 }
 
 .mr-dialog-name {
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-weight: 600;
   word-break: break-all;
 }

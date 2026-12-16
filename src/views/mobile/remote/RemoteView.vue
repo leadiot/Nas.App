@@ -4,6 +4,8 @@
  -->
 <script setup>
 import ScIcon from "@/components/ScIcon.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
 import { openMobilePage } from "@/mobileNav";
 import { PAGE_KEYS } from "@/pageKeys";
@@ -22,87 +24,35 @@ function open(key) {
 
 <template>
   <ScPage :title="$t('menu.remote')" layout="flush">
-  <ul class="remote-entries">
-    <li v-for="entry in entries" :key="entry.key">
-      <button type="button" class="remote-entry" :class="entry.key" @click="open(entry.key)">
-        <span class="remote-entry-icon" aria-hidden="true">
-          <ScIcon :name="entry.icon" />
-        </span>
-        <span class="remote-entry-title">{{ $t(entry.titleKey) }}</span>
-        <ScIcon class="remote-entry-chevron" name="chevron-right" />
-      </button>
-    </li>
-  </ul>
+    <ScList :divided="false">
+      <ScListItem v-for="entry in entries" :key="entry.key"
+        class="rv-row" :class="entry.key" :title="$t(entry.titleKey)"
+        :aria-label="$t(entry.titleKey)" @click="open(entry.key)">
+        <template #icon><ScIcon :name="entry.icon" /></template>
+      </ScListItem>
+    </ScList>
   </ScPage>
 </template>
 
 <style scoped>
-.remote-entries {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
+/* 入口行对齐原生：40px 圆形图标 + 回收站红色；沿用 ScListItem 的箭头与点击态 */
+:deep(.rv-row.sc-list-item) {
+  min-height: 64px;
+  padding: 10px 14px;
 }
 
-.remote-entry {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  background: var(--row-bg);
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 500;
-  text-align: left;
-}
-
-.remote-entry:last-child {
-  border-bottom: 0;
-}
-
-.remote-entry:active {
-  background: var(--brand-soft);
-}
-
-.remote-entry-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
+:deep(.rv-row .sc-list-item__icon) {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--accent);
 }
 
-.remote-entry-icon svg {
+:deep(.rv-row .sc-list-item__icon svg) {
   width: 22px;
   height: 22px;
 }
 
-.remote-entry.trash .remote-entry-icon {
-  color: var(--danger);
-}
-
-.remote-entry-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.remote-entry-chevron {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--muted);
+:deep(.rv-row.trash .sc-list-item__icon) {
+  color: var(--sc-error);
 }
 </style>

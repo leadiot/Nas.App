@@ -6,6 +6,7 @@
 import ScButton from "@/components/ScButton.vue";
 import { onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScInput from "@/components/ScInput.vue";
 import ScPage from "@/components/ScPage.vue";
 import RemoteSpaceView from "@/views/mobile/remote/RemoteSpaceView.vue";
 import { secretStatus, secretUnlock } from "@/api";
@@ -113,10 +114,11 @@ function lock() {
     </ScButton>
 
     <form v-else-if="!checking" class="secret-form" @submit.prevent="unlock">
-      <input
+      <ScInput
         v-model="passcode"
-        class="secret-input"
+        class="secret-field"
         type="password"
+        size="large"
         :placeholder="needSetup
           ? $t('files.private.newPasscode')
           : $t('files.private.enterPasscode')"
@@ -128,13 +130,14 @@ function lock() {
         autocorrect="off"
         spellcheck="false"
         maxlength="32"
-        @input="message = ''"
+        @update:model-value="message = ''"
       />
-      <input
+      <ScInput
         v-if="needSetup"
         v-model="confirmText"
-        class="secret-input"
+        class="secret-field"
         type="password"
+        size="large"
         :placeholder="$t('files.private.confirmPasscode')"
         :aria-label="$t('files.private.confirmPasscode')"
         autocomplete="new-password"
@@ -142,7 +145,7 @@ function lock() {
         autocorrect="off"
         spellcheck="false"
         maxlength="32"
-        @input="message = ''"
+        @update:model-value="message = ''"
       />
       <p v-if="needSetup" class="secret-hint">{{ $t("files.private.lengthHint") }}</p>
       <p v-if="message" class="secret-error" role="alert">{{ message }}</p>
@@ -188,8 +191,8 @@ function lock() {
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--sc-secondary-soft);
+  color: var(--sc-secondary);
 }
 
 .secret-badge svg {
@@ -200,21 +203,21 @@ function lock() {
 .secret-title {
   font-size: 20px;
   font-weight: 600;
-  color: var(--text);
+  color: var(--sc-on-surface);
 }
 
 .secret-desc {
   max-width: 300px;
   font-size: 13px;
   line-height: 1.6;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   text-align: center;
   word-break: break-word;
 }
 
 .secret-desc.danger,
 .secret-error {
-  color: var(--danger);
+  color: var(--sc-error);
 }
 
 .secret-form {
@@ -223,35 +226,30 @@ function lock() {
   gap: 12px;
 }
 
-/* 48px 输入 + 16px 字号：对齐原生输入高度，同时避免移动端聚焦缩放 */
-.secret-input {
+/* 48px 输入 + 16px 字号：对齐原生输入高度，同时避免移动端聚焦缩放。
+   沿用 ScInput 的边框/聚焦/令牌，只覆盖尺寸与口令字距。 */
+:deep(.secret-field.sc-input) {
   width: 100%;
   height: 48px;
   padding: 0 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--text);
+  border-radius: var(--sc-radius-md);
+}
+
+:deep(.secret-field .sc-input__inner) {
   font-size: 16px;
   letter-spacing: 1px;
 }
 
-.secret-input::placeholder {
-  color: var(--muted);
+:deep(.secret-field .sc-input__inner::placeholder) {
   font-size: 14px;
   letter-spacing: 0;
-}
-
-.secret-input:focus {
-  border-color: var(--brand);
-  outline: none;
 }
 
 .secret-hint {
   margin: -2px 2px 0;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .secret-error {
