@@ -166,6 +166,9 @@ function onGoUp() {
   scrollToTop();
 }
 
+// 底部左侧数量提示，与本地同步文件页一致
+const countText = computed(() => t("files.itemCount", { count: items.value.length }));
+
 // 空间名与远端首页入口文案一致（设备 / 公共 / 私密），作为路径导航首级
 const SPACE_LABEL_KEY = {
   devices: "menu.devices",
@@ -338,9 +341,12 @@ function onRowClick(row) {
       <ScLoadMore :loading="loading" :has-more="canLoadMore" :count="items.length" @load="loadMore" />
 
       <template #footer>
-        <div v-if="canGoUp" class="mobile-footer">
-          <ScButton type="primary" block :disabled="loading" @click="onGoUp">
-            {{ $t("files.remote.goUp") }}
+        <!-- 底部左右分布：左侧条目计数，右侧「返回上层」（根目录禁用），与本地同步文件页一致 -->
+        <div class="mobile-footer">
+          <span class="mr-summary">{{ countText }}</span>
+          <ScButton type="primary" :disabled="!canGoUp || loading" @click="onGoUp">
+            <ScIcon name="go-up" />
+            <span>{{ $t("files.remote.goUp") }}</span>
           </ScButton>
         </div>
       </template>
@@ -397,6 +403,12 @@ function onRowClick(row) {
 </template>
 
 <style scoped>
+/* 底部栏：左侧计数 / 右侧返回上层，左右分布 */
+.mr-summary {
+  color: var(--sc-on-surface-variant);
+  font-size: 12px;
+}
+
 .mr-search {
   display: flex;
   flex-direction: column;
