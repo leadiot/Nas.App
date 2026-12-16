@@ -29,10 +29,8 @@ const original = ref("");
 const deleteTarget = ref(null);
 const typePicking = ref(false);
 
-// 系统返回键：最上层先关（确认框与类型选择由 ScDialog 内部接管 → 编辑器 → 详情 → 多选），
-// 编辑器复用 requestCloseEditor 以保留未保存丢弃确认。
-useBackHandler(editor, requestCloseEditor);
-useBackHandler(detail, () => { detail.value = null; });
+// 系统返回键：确认框 / 类型选择 / 详情 / 编辑器的关闭由 ScDialog、ScFullscreenDialog
+// 的 :back 内聚接管（编辑器复用 requestCloseEditor 保留未保存确认），这里只管多选模式。
 useBackHandler(selectMode, exitSelect);
 
 const menuItems = computed(() => {
@@ -207,7 +205,7 @@ onDeactivated(() => {
     </template>
 
       <ScPanel surface>
-        <ScList class="ap-list">
+        <ScList :empty="!rows.length">
           <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
             @click="selectMode ? toggleSelect(row) : (detail = row)">
             <template #leading>
@@ -222,10 +220,12 @@ onDeactivated(() => {
               <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
             </span>
           </ScListItem>
+          <template #empty>
+            <button type="button" class="sms-empty" @click="requestSystemImport">
+              {{ $t("app.sms.empty") }}
+            </button>
+          </template>
         </ScList>
-        <p v-if="!rows.length" class="ap-empty sms-empty" @click="requestSystemImport">
-          {{ $t("app.sms.empty") }}
-        </p>
       </ScPanel>
       <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.sms.add')" @click="openCreate">
         <ScIcon name="plus" />
@@ -355,16 +355,14 @@ onDeactivated(() => {
   margin-right: 12px;
 }
 
+/* 空态点击导入：ScList 内建空态提供居中骨架，这里只保留文案外观与点击热区。 */
 .sms-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  color: var(--brand);
+  border: 0;
+  background: transparent;
+  color: var(--sc-secondary);
   font-size: 16px;
   text-align: center;
+  cursor: pointer;
 }
 
 :deep(.sc-fullscreen-dialog__body.sms-detail-body) {
@@ -373,7 +371,7 @@ onDeactivated(() => {
 
 .sms-section-title {
   margin: 16px 0 8px 4px;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 14px;
   font-weight: 700;
   line-height: 1.25;
@@ -384,7 +382,7 @@ onDeactivated(() => {
   align-items: center;
   min-height: 56px;
   padding: 12px;
-  color: var(--text);
+  color: var(--sc-on-surface);
   text-decoration: none;
 }
 
@@ -400,13 +398,13 @@ onDeactivated(() => {
 }
 
 .sms-detail-label {
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 12px;
   line-height: 1.3;
 }
 
 .sms-detail-value {
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 14px;
   line-height: 1.4;
   word-break: break-all;
@@ -417,13 +415,13 @@ onDeactivated(() => {
   width: 20px;
   height: 20px;
   margin-left: 8px;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
 }
 
 .sms-card-divider {
   height: 1px;
   margin: 0 12px;
-  background: var(--border);
+  background: var(--sc-outline);
 }
 
 .sms-body-card {
@@ -432,7 +430,7 @@ onDeactivated(() => {
 
 .sms-body-text {
   margin: 0;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -463,8 +461,8 @@ onDeactivated(() => {
   height: 36px;
   padding: 8px;
   border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--sc-secondary-soft);
+  color: var(--sc-secondary);
 }
 
 .sms-input {
@@ -474,13 +472,13 @@ onDeactivated(() => {
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 14px;
 }
 
 .sms-input::placeholder,
 .sms-textarea::placeholder {
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
 }
 
 .sms-type-row {
@@ -493,7 +491,7 @@ onDeactivated(() => {
 
 .sms-type-value {
   flex: 1;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 14px;
 }
 
@@ -501,7 +499,7 @@ onDeactivated(() => {
   flex: none;
   width: 20px;
   height: 20px;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
 }
 
 .sms-body-head {
@@ -518,7 +516,7 @@ onDeactivated(() => {
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-family: inherit;
   font-size: 14px;
   line-height: 1.6;
@@ -528,7 +526,7 @@ onDeactivated(() => {
 .sms-count {
   display: block;
   margin-top: 8px;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 12px;
   text-align: right;
 }
@@ -543,15 +541,15 @@ onDeactivated(() => {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 14px;
   text-align: left;
   padding: 0 12px;
 }
 
 .sms-type-item.active {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--sc-secondary-soft);
+  color: var(--sc-secondary);
   font-weight: 700;
 }
 

@@ -2,6 +2,8 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import { onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -168,21 +170,16 @@ onDeactivated(() => {
       </template>
     </template>
 
-    <p v-if="loading && !rows.length" class="ap-empty">{{ $t("common.loading") }}</p>
-    <p v-else-if="!rows.length" class="ap-empty">{{ $t("app.music.songEmpty") }}</p>
-    <ul v-else class="ap-list">
-      <li v-for="(row, index) in rows" :key="row.id" class="ap-row">
-        <ScSwipeRow :actions="SWIPE_ACTIONS" @action="requestDelete(row)" @click="play(index)">
-          <div class="ap-row-btn">
-            <span class="ap-icon"><ScIcon name="play" /></span>
-            <span class="ap-body">
-              <span class="ap-name">{{ row.namec || "—" }}</span>
-            </span>
-            <ScIcon class="ap-arrow" name="chevron-right" />
-          </div>
-        </ScSwipeRow>
-      </li>
-    </ul>
+    <ScList :loading="loading && !rows.length" :empty="!loading && !rows.length" :divided="false">
+      <ScSwipeRow v-for="(row, index) in rows" :key="row.id"
+        :actions="SWIPE_ACTIONS" @action="requestDelete(row)" @click="play(index)">
+        <ScListItem class="md-row">
+          <template #icon><ScIcon name="play" /></template>
+          <span class="cell-title">{{ row.namec || "—" }}</span>
+        </ScListItem>
+      </ScSwipeRow>
+      <template #empty><p>{{ $t("app.music.songEmpty") }}</p></template>
+    </ScList>
     <div class="mobile-more">
       <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.loading") }}</ScButton>
       <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
@@ -192,15 +189,13 @@ onDeactivated(() => {
       :title="dialog === 'picker' ? $t('app.music.addSong') : $t('common.delete')"
       @close="dialog = null">
       <template v-if="dialog === 'picker'">
-        <p v-if="!candidates.length" class="ap-empty">{{ $t("common.empty") }}</p>
-        <ul v-else class="ap-list">
-          <li v-for="row in candidates" :key="row.id" class="ap-row">
-            <button type="button" class="ap-row-btn" @click="addSong(row)">
-              <span class="ap-icon"><ScIcon name="music" /></span>
-              <span class="ap-body"><span class="ap-name">{{ row.name }}</span><span class="ap-desc">{{ row.path || "—" }}</span></span>
-            </button>
-          </li>
-        </ul>
+        <ScList :empty="!candidates.length" :divided="false">
+          <ScListItem v-for="row in candidates" :key="row.id" @click="addSong(row)">
+            <template #icon><ScIcon name="music" /></template>
+            <span class="cell-title">{{ row.name }}</span>
+            <span class="cell-meta">{{ row.path || "—" }}</span>
+          </ScListItem>
+        </ScList>
       </template>
       <p v-else class="ap-hint">{{ $t("app.music.deleteConfirm", { name: dialog.namec }) }}</p>
       <template #actions>
@@ -219,5 +214,17 @@ onDeactivated(() => {
 :deep(.sc-dialog__actions .sc-button) {
   flex: 1;
   justify-content: center;
+}
+
+/* 原生 40px 圆形浅蓝底图标；ScSwipeRow 包裹时关掉 ScList 通栏线，只留 ScListItem 底线。 */
+:deep(.md-row .sc-list-item__icon) {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+:deep(.md-row .sc-list-item__icon svg) {
+  width: 22px;
+  height: 22px;
 }
 </style>

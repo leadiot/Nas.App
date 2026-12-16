@@ -2,6 +2,8 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -221,15 +223,13 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
       :title="dialog === 'picker' ? $t('app.photo.addImage') : $t('common.delete')"
       @close="dialog = null">
       <template v-if="dialog === 'picker'">
-        <p v-if="!candidates.length" class="ap-empty">{{ $t("common.empty") }}</p>
-        <ul v-else class="ap-list">
-          <li v-for="row in candidates" :key="row.id" class="ap-row">
-            <button type="button" class="ap-row-btn" @click="addImage(row)">
-              <span class="ap-icon"><ScIcon name="image" /></span>
-              <span class="ap-body"><span class="ap-name">{{ row.name }}</span><span class="ap-desc">{{ row.path || "—" }}</span></span>
-            </button>
-          </li>
-        </ul>
+        <ScList :empty="!candidates.length" :divided="false">
+          <ScListItem v-for="row in candidates" :key="row.id" @click="addImage(row)">
+            <template #icon><ScIcon name="image" /></template>
+            <span class="cell-title">{{ row.name }}</span>
+            <span class="cell-meta">{{ row.path || "—" }}</span>
+          </ScListItem>
+        </ScList>
       </template>
       <p v-else class="ap-hint">{{ $t("app.photo.deleteConfirm", { name: nameOf(dialog) }) }}</p>
       <template #actions>

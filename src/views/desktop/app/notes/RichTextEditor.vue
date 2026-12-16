@@ -230,8 +230,8 @@ defineExpose({ focus: focusEditor });
 .rt-select {
   display: inline-block;
   width: 82px;
-  border: 1px solid var(--border);
-  background: var(--panel);
+  border: 1px solid var(--sc-outline);
+  background: var(--sc-surface);
   cursor: pointer;
 }
 
@@ -267,7 +267,7 @@ defineExpose({ focus: focusEditor });
 .rt-color-fill {
   width: 14px;
   height: 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sc-outline);
   border-radius: 3px;
 }
 
@@ -281,7 +281,7 @@ defineExpose({ focus: focusEditor });
 
 .rt-editor:empty::before {
   content: attr(data-placeholder);
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   pointer-events: none;
 }
 

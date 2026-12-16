@@ -456,9 +456,9 @@ onBeforeUnmount(() => {
   flex-direction: column;
   width: 280px;
   flex: none;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sc-outline);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--sc-surface);
   overflow: hidden;
 }
 
@@ -466,7 +466,7 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 8px;
   padding: 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sc-outline);
 }
 
 .note-search .input {
@@ -483,7 +483,7 @@ onBeforeUnmount(() => {
   padding: 24px 12px;
   text-align: center;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .note-item {
@@ -494,7 +494,7 @@ onBeforeUnmount(() => {
   width: 100%;
   padding: 10px 30px 10px 12px;
   border: none;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sc-outline);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -505,7 +505,7 @@ onBeforeUnmount(() => {
 }
 
 .note-item.active {
-  background: var(--accent-soft);
+  background: var(--sc-primary-soft);
 }
 
 .note-item-head {
@@ -519,7 +519,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   font-size: 13px;
   font-weight: 600;
-  color: var(--text);
+  color: var(--sc-on-surface);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -527,7 +527,7 @@ onBeforeUnmount(() => {
 .note-item-time {
   flex: none;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .note-item-summary {
@@ -536,7 +536,7 @@ onBeforeUnmount(() => {
   gap: 4px;
   overflow: hidden;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .note-item-preview {
@@ -549,8 +549,8 @@ onBeforeUnmount(() => {
   flex: none;
   padding: 0 4px;
   border-radius: 3px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
   font-size: 10px;
   line-height: 16px;
 }
@@ -566,7 +566,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 5px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   cursor: pointer;
 }
 
@@ -580,7 +580,7 @@ onBeforeUnmount(() => {
   width: 18px;
   height: 18px;
   border-radius: 4px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 14px;
   line-height: 1;
   opacity: 0;
@@ -591,15 +591,15 @@ onBeforeUnmount(() => {
 }
 
 .note-item-delete:hover {
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: var(--sc-error-soft);
+  color: var(--sc-error);
 }
 
 .note-count {
   padding: 8px 12px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--sc-outline);
   font-size: 12px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .note-editor {
@@ -607,9 +607,9 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   flex-direction: column;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sc-outline);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--sc-surface);
   overflow: hidden;
 }
 
@@ -617,9 +617,9 @@ onBeforeUnmount(() => {
   height: 48px;
   padding: 0 16px;
   border: none;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sc-outline);
   background: transparent;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 16px;
   font-weight: 600;
   outline: none;
@@ -630,7 +630,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   padding: 8px 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sc-outline);
 }
 
 .note-folder {
@@ -650,9 +650,9 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   padding: 8px 16px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--sc-outline);
   font-size: 12px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .note-status-right {
@@ -666,7 +666,7 @@ onBeforeUnmount(() => {
 }
 
 .note-hint {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .note-placeholder {
@@ -674,16 +674,16 @@ onBeforeUnmount(() => {
   flex: 1;
   align-items: center;
   justify-content: center;
-  border: 1px dashed var(--border);
+  border: 1px dashed var(--sc-outline);
   border-radius: 8px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 13px;
 }
 
 .dialog-text {
   margin: 0 0 16px;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   word-break: break-all;
 }
 </style>

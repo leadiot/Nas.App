@@ -129,14 +129,14 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
 </template>
 
 <style scoped>
-.address { color: var(--text); }
+.address { color: var(--sc-on-surface); }
 .message { display: block; max-width: 520px; overflow: hidden; text-overflow: ellipsis; }
 .row-actions { display: flex; gap: 6px; }
 .row-actions :deep(.sc-button) { height: 26px; padding: 0 8px; font-size: 12px; }
 .form-stack { display: flex; flex-direction: column; gap: 14px; }
 .form-stack .input, .form-stack .select { width: 100%; }
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field > span { color: var(--text-soft); font-size: 12px; }
-.field small { align-self: flex-end; color: var(--muted); }
+.field > span { color: var(--sc-on-surface-variant); font-size: 12px; }
+.field small { align-self: flex-end; color: var(--sc-on-surface-hint); }
 .message-input { height: auto; padding: 10px; resize: vertical; }
 </style>

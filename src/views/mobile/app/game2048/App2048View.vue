@@ -258,7 +258,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
   min-width: 0;
   padding: 8px 12px;
   border-radius: 10px;
-  background: var(--brand);
+  background: var(--sc-secondary);
   color: #ffffff;
 }
 
@@ -340,7 +340,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 
 .game-hint {
   margin: 0;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
   text-align: center;
 }
@@ -351,7 +351,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
   min-height: 46px;
   border: 0;
   border-radius: 23px;
-  background: var(--brand);
+  background: var(--sc-secondary);
   color: #ffffff;
   font-size: 15px;
   font-weight: 600;

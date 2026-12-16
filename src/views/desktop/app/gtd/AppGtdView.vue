@@ -578,10 +578,10 @@ onMounted(() => load());
 
 .gtd-notice {
   padding: 10px 12px;
-  border: 1px solid var(--success-border);
+  border: 1px solid var(--sc-success-border);
   border-radius: 6px;
-  background: var(--success-soft);
-  color: var(--success);
+  background: var(--sc-success-soft);
+  color: var(--sc-success);
   font-size: 13px;
 }
 
@@ -593,9 +593,9 @@ onMounted(() => load());
 
 .gtd-empty {
   padding: 48px 12px;
-  border: 1px dashed var(--border);
+  border: 1px dashed var(--sc-outline);
   border-radius: 8px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 13px;
   text-align: center;
 }
@@ -607,9 +607,9 @@ onMounted(() => load());
   gap: 12px;
   overflow: hidden;
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sc-outline);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--sc-surface);
 }
 
 .gtd-status {
@@ -622,7 +622,7 @@ onMounted(() => load());
   padding: 0;
   border: none;
   background: none;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   cursor: pointer;
 }
 
@@ -633,11 +633,11 @@ onMounted(() => load());
 }
 
 .gtd-status:hover {
-  color: var(--accent);
+  color: var(--sc-primary);
 }
 
 .gtd-status.h1 {
-  color: var(--accent);
+  color: var(--sc-primary);
 }
 
 .gtd-status.h2 {
@@ -645,7 +645,7 @@ onMounted(() => load());
 }
 
 .gtd-status.h3 {
-  color: var(--success);
+  color: var(--sc-success);
 }
 
 .gtd-main {
@@ -666,12 +666,12 @@ onMounted(() => load());
 .gtd-title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--text);
+  color: var(--sc-on-surface);
   word-break: break-all;
 }
 
 .gtd-title.done {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   text-decoration: line-through;
 }
 
@@ -687,10 +687,10 @@ onMounted(() => load());
 .gtd-overdue {
   flex: none;
   padding: 0 6px;
-  border: 1px solid var(--danger-border);
+  border: 1px solid var(--sc-error-border);
   border-radius: 4px;
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: var(--sc-error-soft);
+  color: var(--sc-error);
   font-size: 11px;
   line-height: 18px;
 }
@@ -698,17 +698,17 @@ onMounted(() => load());
 .gtd-pending {
   flex: none;
   padding: 0 6px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sc-outline);
   border-radius: 4px;
-  background: var(--panel-alt);
-  color: var(--muted);
+  background: var(--sc-surface-variant);
+  color: var(--sc-on-surface-hint);
   font-size: 11px;
   line-height: 18px;
 }
 
 .gtd-content {
   overflow: hidden;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -718,7 +718,7 @@ onMounted(() => load());
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
 }
 
@@ -737,7 +737,7 @@ onMounted(() => load());
   padding: 0;
   border: none;
   background: none;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   cursor: pointer;
 }
 
@@ -748,11 +748,11 @@ onMounted(() => load());
 }
 
 .gtd-action:hover {
-  color: var(--accent);
+  color: var(--sc-primary);
 }
 
 .gtd-action.danger:hover {
-  color: var(--danger);
+  color: var(--sc-error);
 }
 
 .gtd-details {
@@ -760,7 +760,7 @@ onMounted(() => load());
   flex-direction: column;
   gap: 8px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--sc-outline);
 }
 
 .gtd-details-head {
@@ -772,7 +772,7 @@ onMounted(() => load());
 }
 
 .gtd-details-count {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
   font-weight: 400;
 }
@@ -797,12 +797,12 @@ onMounted(() => load());
 }
 
 .gtd-detail-title.done {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   text-decoration: line-through;
 }
 
 .gtd-detail-empty {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
 }
 
@@ -819,12 +819,12 @@ onMounted(() => load());
   max-width: calc(100vw - 32px);
   padding: 20px;
   border-radius: 10px;
-  background: var(--panel, #fff);
+  background: var(--sc-surface, #fff);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
 }
 
 .dialog-text {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 13px;
   word-break: break-all;
 }

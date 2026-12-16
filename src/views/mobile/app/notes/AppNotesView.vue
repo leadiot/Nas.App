@@ -71,10 +71,9 @@ function prefixLine(prefix) {
 }
 usePageToast({ error, notice });
 
-// 系统返回键：最上层先关（确认框由 ScDialog 内部接管 → 预览模式 → 编辑器 → 多选），
-// 编辑器复用 requestCloseEditor 以保留未保存丢弃确认。
+// 系统返回键：确认框 / 编辑器的关闭由 ScDialog、ScFullscreenDialog 的 :back 内聚接管
+// （编辑器复用 requestCloseEditor 保留未保存确认）；这里处理编辑器内的预览切换与多选模式。
 useBackHandler(previewMode, () => { previewMode.value = false; });
-useBackHandler(editor, requestCloseEditor);
 useBackHandler(selectMode, exitSelect);
 
 /** 关键字过滤后的完整列表：数据一次性由 noteList 返回，limit 只作用于展示切片。 */
@@ -516,7 +515,7 @@ onDeactivated(() => {
             v-if="!previewMode"
             ref="contentEl"
             v-model="form.content"
-            style="flex: 1; min-height: 0; width: 100%; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font-size: 15px; line-height: 1.6"
+            style="flex: 1; min-height: 0; width: 100%; border: 0; outline: none; resize: none; background: transparent; color: var(--sc-on-surface); font-size: 15px; line-height: 1.6"
             :placeholder="$t('app.notes.content')"
           ></textarea>
           <div v-else class="md-body ap-md-preview" v-html="renderedContent"></div>
@@ -592,7 +591,7 @@ onDeactivated(() => {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  color: var(--brand);
+  color: var(--sc-secondary);
   font-size: 16px;
 }
 
@@ -613,7 +612,7 @@ onDeactivated(() => {
   flex-wrap: wrap;
   gap: 2px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sc-outline);
 }
 
 .ap-md-toolbar button {
@@ -623,7 +622,7 @@ onDeactivated(() => {
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 13px;
 }
 
@@ -636,7 +635,7 @@ onDeactivated(() => {
 }
 
 .ap-md-toggle {
-  color: var(--accent);
+  color: var(--sc-primary);
 }
 
 .ap-md-preview {

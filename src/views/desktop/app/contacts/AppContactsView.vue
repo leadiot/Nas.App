@@ -266,19 +266,19 @@ function chooseFile(event) {
 </template>
 
 <style scoped>
-.contact-name { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
-.contact-name svg { width: 18px; height: 18px; color: var(--accent); }
+.contact-name { display: inline-flex; align-items: center; gap: 8px; color: var(--sc-on-surface); }
+.contact-name svg { width: 18px; height: 18px; color: var(--sc-primary); }
 .row-actions { display: flex; gap: 6px; }
 .row-actions :deep(.sc-button) { height: 26px; padding: 0 8px; font-size: 12px; }
-.contact-tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--border); }
-.contact-tab { flex: 1; min-width: 72px; min-height: 38px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-soft); white-space: nowrap; }
+.contact-tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--sc-outline); }
+.contact-tab { flex: 1; min-width: 72px; min-height: 38px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--sc-on-surface-variant); white-space: nowrap; }
 .contact-tab:hover { background: var(--hover); }
-.contact-tab.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
-.contact-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.contact-tab.active { border-bottom-color: var(--sc-primary); color: var(--sc-primary); font-weight: 600; }
+.contact-tab:focus-visible { outline: 2px solid var(--sc-primary); outline-offset: -2px; }
 .editor-body { height: min(430px, 56vh); padding: 16px 2px 4px; overflow-y: auto; }
 .basic-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field > span { color: var(--text-soft); font-size: 12px; }
+.field > span { color: var(--sc-on-surface-variant); font-size: 12px; }
 .field-group { padding: 2px; }
 .field-row { display: flex; gap: 8px; margin-bottom: 8px; }
 .field-row .select { width: 116px; }

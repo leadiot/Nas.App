@@ -37,10 +37,8 @@ const form = ref({});
 const original = ref("");
 const deleteTarget = ref(null);
 
-// 系统返回键：最上层先关（确认框由 ScDialog 内部接管 → 编辑器 → 详情 → 多选），
-// 编辑器复用 requestCloseEditor 以保留未保存丢弃确认。
-useBackHandler(editor, requestCloseEditor);
-useBackHandler(detail, () => { detail.value = null; });
+// 系统返回键：确认框 / 详情 / 编辑器的关闭由 ScDialog、ScFullscreenDialog 的
+// :back 内聚接管（编辑器复用 requestCloseEditor 保留未保存确认），这里只管多选模式。
 useBackHandler(selectMode, exitSelect);
 
 const menuItems = computed(() => {
@@ -272,7 +270,7 @@ onDeactivated(() => {
     </template>
 
       <ScPanel surface>
-        <ScList class="ap-list">
+        <ScList :empty="!rows.length">
           <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
             @click="selectMode ? toggleSelect(row) : (detail = row)">
             <template #leading>
@@ -286,10 +284,12 @@ onDeactivated(() => {
               <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
             </span>
           </ScListItem>
+          <template #empty>
+            <button type="button" class="contacts-empty" @click="requestSystemImport">
+              {{ $t("app.contacts.empty") }}
+            </button>
+          </template>
         </ScList>
-        <p v-if="!rows.length" class="ap-empty contacts-empty" @click="requestSystemImport">
-          {{ $t("app.contacts.empty") }}
-        </p>
       </ScPanel>
       <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.contacts.add')" @click="openCreate">
         <ScIcon name="plus" />
@@ -489,15 +489,14 @@ onDeactivated(() => {
   margin-right: 8px;
 }
 
+/* 空态点击导入：ScList 内建空态提供居中骨架，这里只保留文案外观与点击热区。 */
 .contacts-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  color: var(--brand);
+  border: 0;
+  background: transparent;
+  color: var(--sc-secondary);
   font-size: 16px;
+  text-align: center;
+  cursor: pointer;
 }
 
 :deep(.sc-fullscreen-dialog__body.contacts-detail-body),
@@ -529,13 +528,13 @@ onDeactivated(() => {
 
 .contacts-detail-hero .ap-hero-sub {
   margin-top: 4px;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 14px;
 }
 
 .contacts-section-title {
   margin: 16px 0 8px 4px;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 14px;
   font-weight: 700;
   line-height: 1.25;
@@ -546,7 +545,7 @@ onDeactivated(() => {
   align-items: center;
   min-height: 56px;
   padding: 12px;
-  color: var(--text);
+  color: var(--sc-on-surface);
   text-decoration: none;
 }
 
@@ -561,7 +560,7 @@ onDeactivated(() => {
   width: 24px;
   height: 24px;
   margin-right: 8px;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
 }
 
 .contacts-detail-copy {
@@ -572,7 +571,7 @@ onDeactivated(() => {
 }
 
 .contacts-detail-type {
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 12px;
   line-height: 1.3;
 }
@@ -580,7 +579,7 @@ onDeactivated(() => {
 .contacts-detail-value {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 14px;
   line-height: 1.4;
   -webkit-box-orient: vertical;
@@ -596,13 +595,13 @@ onDeactivated(() => {
   width: 20px;
   height: 20px;
   margin-left: 8px;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
 }
 
 .contacts-card-divider {
   height: 1px;
   margin: 0 12px 0 56px;
-  background: var(--border);
+  background: var(--sc-outline);
 }
 
 .contacts-edit-avatar {
@@ -613,8 +612,8 @@ onDeactivated(() => {
   height: 72px;
   margin: 12px auto 16px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--brand-soft), var(--panel));
-  color: var(--brand);
+  background: linear-gradient(135deg, var(--sc-secondary-soft), var(--sc-surface));
+  color: var(--sc-secondary);
 }
 
 .contacts-edit-avatar svg {
@@ -632,7 +631,7 @@ onDeactivated(() => {
   flex: none;
   width: 24px;
   height: 24px;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
 }
 
 .contacts-name-card input {
@@ -642,7 +641,7 @@ onDeactivated(() => {
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 18px;
   font-weight: 700;
 }
@@ -660,7 +659,7 @@ onDeactivated(() => {
   flex: none;
   width: 24px;
   height: 24px;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
 }
 
 .contacts-type-select {
@@ -673,8 +672,8 @@ onDeactivated(() => {
   border: 0;
   border-radius: 14px;
   outline: none;
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--sc-secondary-soft);
+  color: var(--sc-secondary);
   font-size: 12px;
   font-weight: 700;
 }
@@ -689,7 +688,7 @@ onDeactivated(() => {
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 14px;
 }
 
@@ -705,7 +704,7 @@ onDeactivated(() => {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
 }
 
 .contacts-field-row button svg {
@@ -725,7 +724,7 @@ onDeactivated(() => {
 .contacts-static-input textarea::placeholder,
 .contacts-field-row input::placeholder,
 .contacts-name-card input::placeholder {
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
 }
 
 .contacts-note-input {
@@ -753,8 +752,8 @@ onDeactivated(() => {
   margin-top: 16px;
   border: 0;
   border-radius: 8px;
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--sc-secondary-soft);
+  color: var(--sc-secondary);
   font-size: 14px;
   font-weight: 700;
 }

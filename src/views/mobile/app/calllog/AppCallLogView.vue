@@ -2,6 +2,8 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -149,23 +151,27 @@ onDeactivated(() => {
       </template>
     </template>
 
-    <div class="ap-list">
-      <div v-for="row in visible" :key="rowId(row)" class="ap-row">
-        <div class="ap-call-row" @click="toggleSelect(row)">
-          <input type="checkbox" class="ap-check" :checked="selected.includes(rowId(row))" @click.stop="toggleSelect(row)" />
-          <div class="cell-body">
-            <div class="cell-title call-name">{{ row.name || "—" }}</div>
-            <div class="cell-sub call-number">{{ row.number || "—" }}</div>
-            <div class="cell-sub">{{ typeText(row.type) }}</div>
-          </div>
-          <div class="cell-side">
+    <ScList :empty="!visible.length" :divided="false">
+      <ScListItem v-for="row in visible" :key="rowId(row)"
+        :active="selected.includes(rowId(row))" :arrow="false" class="ac-row" @click="toggleSelect(row)">
+        <template #leading>
+          <input type="checkbox" class="ap-check" :checked="selected.includes(rowId(row))"
+            @click.stop="toggleSelect(row)" />
+        </template>
+        <span class="cell-body">
+          <span class="cell-title call-name">{{ row.name || "—" }}</span>
+          <span class="cell-sub call-number">{{ row.number || "—" }}</span>
+          <span class="cell-sub">{{ typeText(row.type) }}</span>
+        </span>
+        <template #trailing>
+          <span class="cell-side">
             <span>{{ durationText(row.duration) }}</span>
             <span>{{ formatShortTime(row.date) }}</span>
-          </div>
-        </div>
-      </div>
-      <p v-if="!visible.length" class="ap-empty">{{ $t("common.empty") }}</p>
-    </div>
+          </span>
+        </template>
+      </ScListItem>
+      <template #empty><p>{{ $t("common.empty") }}</p></template>
+    </ScList>
     <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importJson" />
 
     <ScDialog :open="!!dialog" :title="$t('app.exportFormat')" @close="dialog = null">
@@ -185,12 +191,16 @@ onDeactivated(() => {
   justify-content: center;
 }
 
-.ap-call-row {
-  display: flex;
+/* ScList 承担空态与分隔；行内是勾选框 + 三行文本 + 右侧时长，
+   ScListItem 默认透明背景，这里补回原生通话行的浅色底与顶部对齐。 */
+:deep(.ac-row.sc-list-item) {
   align-items: flex-start;
-  gap: 8px;
   padding: 12px;
-  background: var(--row-bg);
+  background: var(--sc-row);
+}
+
+:deep(.ac-row .ap-check) {
+  margin-top: 3px;
 }
 
 /* 对齐原生通话记录：姓名加粗、号码比通用副标题略大 */

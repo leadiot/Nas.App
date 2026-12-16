@@ -41,17 +41,17 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
   gap: 12px;
   min-width: 0;
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sc-outline);
   border-radius: 10px;
-  background: var(--panel);
-  color: var(--text);
+  background: var(--sc-surface);
+  color: var(--sc-on-surface);
   cursor: pointer;
   text-align: left;
   transition: background 150ms ease, border-color 150ms ease;
 }
 
 .app-entry:hover {
-  border-color: var(--accent-border);
+  border-color: var(--sc-primary-border);
   background: var(--hover);
 }
 
@@ -63,8 +63,8 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent-soft), var(--accent-border));
-  color: var(--accent);
+  background: linear-gradient(135deg, var(--sc-primary-soft), var(--sc-primary-border));
+  color: var(--sc-primary);
 }
 
 .app-icon svg {
@@ -85,12 +85,12 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
   flex: none;
   width: 16px;
   height: 16px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .app-empty {
   padding: 32px 0;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 13px;
   text-align: center;
 }

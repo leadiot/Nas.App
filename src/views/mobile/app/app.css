@@ -2,7 +2,7 @@
    通用列表 / 弹窗 / 输入框骨架已提取至 styles/mobile.css；页面壳统一用 ScPage。 */
 
 .ap-code {
-  color: var(--brand);
+  color: var(--sc-secondary);
   font-size: 19px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -14,7 +14,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
   padding: 2px;
-  background: var(--border);
+  background: var(--sc-outline);
 }
 
 .ap-tile {
@@ -24,7 +24,7 @@
   overflow: hidden;
   aspect-ratio: 1;
   border: 0;
-  background: var(--panel-alt);
+  background: var(--sc-surface-variant);
 }
 
 .ap-tile img {
@@ -62,7 +62,7 @@
   height: 56px;
   border: 0;
   border-radius: 50%;
-  background: var(--brand);
+  background: var(--sc-secondary);
   color: #fff;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
 }
@@ -81,7 +81,7 @@
   padding: 12px;
   border: 0;
   background: transparent;
-  color: var(--text);
+  color: var(--sc-on-surface);
   text-align: left;
 }
 
@@ -89,7 +89,7 @@
   flex: none;
   width: 18px;
   height: 18px;
-  accent-color: var(--brand);
+  accent-color: var(--sc-secondary);
 }
 
 .ap-avatar {
@@ -100,7 +100,7 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--brand);
+  background: var(--sc-secondary);
   color: #fff;
   font-size: 17px;
   font-weight: 700;
@@ -108,14 +108,14 @@
 
 .ap-star {
   flex: none;
-  color: var(--accent);
+  color: var(--sc-primary);
   font-size: 16px;
 }
 
 .ap-tabs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  background: var(--brand);
+  background: var(--sc-secondary);
 }
 
 .ap-tabs button {
@@ -149,8 +149,8 @@
   flex: none;
   gap: 12px;
   padding: 12px 16px calc(12px + var(--inset-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--panel);
+  border-top: 1px solid var(--sc-outline);
+  background: var(--sc-surface);
 }
 
 .ap-bottom-actions .btn {
@@ -182,7 +182,7 @@
   height: 32px;
   border: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .ap-field-row .ap-icon-btn svg {
@@ -192,7 +192,7 @@
 
 .ap-count {
   align-self: flex-end;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
 }
 
@@ -205,7 +205,7 @@
   height: 44px;
   border: 0;
   border-radius: 50%;
-  background: var(--brand);
+  background: var(--sc-secondary);
   color: #fff;
 }
 
@@ -228,7 +228,7 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 15px;
 }
 
@@ -259,13 +259,13 @@
 }
 
 .ap-detail-hero .ap-hero-sub {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 13px;
 }
 
 .ap-section-title {
   margin: 12px 0 4px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
 }
 
@@ -275,10 +275,10 @@
   gap: 8px;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sc-outline);
   border-radius: 8px;
-  background: var(--panel);
-  color: var(--text);
+  background: var(--sc-surface);
+  color: var(--sc-on-surface);
   font-size: 14px;
   text-decoration: none;
 }
@@ -286,12 +286,12 @@
 .ap-detail-row svg {
   width: 18px;
   height: 18px;
-  color: var(--brand);
+  color: var(--sc-secondary);
 }
 
 .ap-totp-code {
   margin: 16px 0 4px;
-  color: var(--brand);
+  color: var(--sc-secondary);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 40px;
   font-weight: 700;
@@ -304,13 +304,13 @@
   margin-top: 12px;
   overflow: hidden;
   border-radius: 3px;
-  background: var(--border);
+  background: var(--sc-outline);
 }
 
 .ap-progress > i {
   display: block;
   height: 100%;
-  background: var(--brand);
+  background: var(--sc-secondary);
   transition: width 0.8s linear;
 }
 

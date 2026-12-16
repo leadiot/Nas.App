@@ -403,12 +403,12 @@ onDeactivated(() => {
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 16px;
 }
 
 .gtd-quick-input::placeholder {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .gtd-add-btn {
@@ -420,7 +420,7 @@ onDeactivated(() => {
   height: 44px;
   border: 0;
   border-radius: 50%;
-  background: var(--brand);
+  background: var(--sc-secondary);
   color: #ffffff;
 }
 
@@ -452,16 +452,16 @@ onDeactivated(() => {
   flex: none;
   min-height: 34px;
   padding: 0 16px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sc-outline);
   border-radius: 999px;
-  background: var(--panel);
-  color: var(--text);
+  background: var(--sc-surface);
+  color: var(--sc-on-surface);
   font-size: 14px;
 }
 
 .gtd-chip.active {
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--sc-secondary);
+  color: var(--sc-secondary);
 }
 
 /* ── 任务卡片列表：RecyclerView paddingTop 2dp + paddingBottom 8dp ── */
@@ -498,11 +498,11 @@ onDeactivated(() => {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .gtd-check.h1 {
-  color: var(--brand);
+  color: var(--sc-secondary);
 }
 
 .gtd-check.h2 {
@@ -510,7 +510,7 @@ onDeactivated(() => {
 }
 
 .gtd-check.h3 {
-  color: var(--success);
+  color: var(--sc-success);
 }
 
 .gtd-check svg {
@@ -531,7 +531,7 @@ onDeactivated(() => {
 }
 
 .gtd-task.done .cell-title {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   text-decoration: line-through;
 }
 
@@ -546,7 +546,7 @@ onDeactivated(() => {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .gtd-del svg {
@@ -572,8 +572,8 @@ onDeactivated(() => {
   width: 88px;
   height: 88px;
   border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--sc-secondary-soft);
+  color: var(--sc-secondary);
 }
 
 .gtd-empty-icon svg {
@@ -583,7 +583,7 @@ onDeactivated(() => {
 
 .gtd-empty p {
   margin: 16px 0 0;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 16px;
 }
 
@@ -605,7 +605,7 @@ onDeactivated(() => {
 }
 
 .gtd-field>span {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
 }
 

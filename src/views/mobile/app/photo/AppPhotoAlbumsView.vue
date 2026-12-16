@@ -2,6 +2,8 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -181,30 +183,17 @@ onDeactivated(() => {
       </button>
     </div>
 
-    <p v-if="loading && !rows.length" class="ap-empty">{{ $t("common.loading") }}</p>
-    <p v-else-if="!rows.length" class="ap-empty">{{ $t("app.photo.empty") }}</p>
-    <ul v-else class="ap-list">
-      <li v-for="row in rows" :key="row.id" class="ap-row">
-        <ScSwipeRow v-if="canManage" :actions="SWIPE_ACTIONS" @action="onSwipe(row, $event)" @click="openImages(row)">
-          <button type="button" class="ap-row-btn">
-            <span class="ap-icon"><ScIcon :name="current().icon" /></span>
-            <span class="ap-body">
-              <span class="ap-name">{{ displayName(row) }}</span>
-              <span class="ap-desc">{{ row.qty ?? row.total ?? 0 }} {{ $t("app.photo.images") }}</span>
-            </span>
-            <ScIcon class="ap-arrow" name="chevron-right" />
-          </button>
-        </ScSwipeRow>
-        <button v-else type="button" class="ap-row-btn" @click="openImages(row)">
-          <span class="ap-icon"><ScIcon :name="current().icon" /></span>
-          <span class="ap-body">
-            <span class="ap-name">{{ displayName(row) }}</span>
-            <span class="ap-desc">{{ row.qty ?? row.total ?? 0 }} {{ $t("app.photo.images") }}</span>
-          </span>
-          <ScIcon class="ap-arrow" name="chevron-right" />
-        </button>
-      </li>
-    </ul>
+    <ScList :loading="loading && !rows.length" :empty="!loading && !rows.length" :divided="false">
+      <ScSwipeRow v-for="row in rows" :key="row.id"
+        :actions="canManage ? SWIPE_ACTIONS : []" @action="onSwipe(row, $event)" @click="openImages(row)">
+        <ScListItem class="pa-row">
+          <template #icon><ScIcon :name="current().icon" /></template>
+          <span class="cell-title">{{ displayName(row) }}</span>
+          <span class="cell-meta">{{ row.qty ?? row.total ?? 0 }} {{ $t("app.photo.images") }}</span>
+        </ScListItem>
+      </ScSwipeRow>
+      <template #empty><p>{{ $t("app.photo.empty") }}</p></template>
+    </ScList>
     <div class="mobile-more">
       <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.loading") }}</ScButton>
       <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
@@ -234,5 +223,18 @@ onDeactivated(() => {
 :deep(.sc-dialog__actions .sc-button) {
   flex: 1;
   justify-content: center;
+}
+
+/* 原生 item_app_* 是 40px 圆形浅蓝底图标，ScListItem 默认是 34px 圆角方块，这里覆盖回来。
+   ScSwipeRow 包裹时 ScList 的通栏顶线会命中外层，故 :divided=false，由 ScListItem 自带底线画线。 */
+:deep(.pa-row .sc-list-item__icon) {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+:deep(.pa-row .sc-list-item__icon svg) {
+  width: 22px;
+  height: 22px;
 }
 </style>

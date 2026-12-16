@@ -42,15 +42,9 @@ const scanError = ref("");
 const scanVideo = ref(null);
 usePageToast({ error, notice });
 
-// 系统返回键：确认框由 ScDialog 内部接管，扫码层先关闭，再退出子视图（编辑/详情/导入）回列表
+// 系统返回键：确认框与三个子视图（详情/编辑/导入）由 ScDialog、ScFullscreenDialog
+// 的 :back 内聚接管；手写扫码取景层无对应标准组件，这里单独处理它的关闭。
 useBackHandler(scanVisible, closeScan);
-useBackHandler(() => view.value !== "list", () => {
-  if (view.value === "edit") {
-    closeEditor();
-  } else {
-    backToList();
-  }
-});
 
 let scanStream = null;
 let scanFrameId = 0;
@@ -617,7 +611,7 @@ onBeforeUnmount(() => {
                 <span class="cell-title">{{ row.issuer || $t("app.totp.untitled") }}</span>
                 <span class="cell-sub">{{ row.account }}</span>
               </span>
-              <ScIcon class="ap-arrow" name="chevron-right" />
+              <ScIcon class="totp-arrow" name="chevron-right" />
             </button>
           </ScCard>
         </ScList>
@@ -789,6 +783,14 @@ onBeforeUnmount(() => {
   background: var(--hover);
 }
 
+/* 卡片行右箭头：尺寸与颜色改为组件内局部样式，不再依赖全局 .ap-arrow */
+.totp-arrow {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--sc-on-surface-hint);
+}
+
 .totp-initial {
   font-size: 17px;
   font-weight: 700;
@@ -803,7 +805,7 @@ onBeforeUnmount(() => {
   padding: 16px;
   border: 0;
   background: transparent;
-  color: var(--brand);
+  color: var(--sc-secondary);
   font-size: 16px;
 }
 
@@ -836,7 +838,7 @@ onBeforeUnmount(() => {
 
 .totp-hero-issuer {
   margin-top: 12px;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 20px;
   font-weight: 700;
   line-height: 1.25;
@@ -844,14 +846,14 @@ onBeforeUnmount(() => {
 
 .totp-hero-account {
   margin-top: 2px;
-  color: var(--text-hint, var(--muted));
+  color: var(--sc-on-surface-hint);
   font-size: 14px;
   line-height: 1.3;
 }
 
 .totp-code {
   margin-top: 20px;
-  color: var(--brand-strong, var(--brand));
+  color: var(--sc-secondary);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 40px;
   font-weight: 700;
@@ -862,7 +864,7 @@ onBeforeUnmount(() => {
 
 .totp-countdown {
   margin-top: 8px;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 13px;
 }
 
@@ -872,19 +874,19 @@ onBeforeUnmount(() => {
   margin-top: 12px;
   overflow: hidden;
   border-radius: 3px;
-  background: var(--border);
+  background: var(--sc-outline);
 }
 
 .totp-progress>i {
   display: block;
   height: 100%;
-  background: var(--brand);
+  background: var(--sc-secondary);
   transition: width 0.9s linear;
 }
 
 .totp-tip {
   margin: 24px 24px 0;
-  color: var(--text-hint, var(--muted));
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
   line-height: 1.6;
   text-align: center;
@@ -904,12 +906,12 @@ onBeforeUnmount(() => {
 }
 
 .totp-label {
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 13px;
 }
 
 .totp-label.danger {
-  color: var(--danger);
+  color: var(--sc-error);
 }
 
 .totp-input {
@@ -917,16 +919,16 @@ onBeforeUnmount(() => {
   min-height: 44px;
   margin-top: 4px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--sc-outline);
   border-radius: 8px;
   outline: none;
-  background: var(--panel);
-  color: var(--text);
+  background: var(--sc-surface);
+  color: var(--sc-on-surface);
   font-size: 14px;
 }
 
 .totp-input:focus {
-  border-color: var(--brand);
+  border-color: var(--sc-secondary);
 }
 
 .totp-secret {
@@ -944,13 +946,13 @@ onBeforeUnmount(() => {
 
 .totp-error {
   margin-top: 4px;
-  color: var(--danger);
+  color: var(--sc-error);
   font-size: 12px;
 }
 
 .totp-helper {
   margin-top: 4px;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -958,7 +960,7 @@ onBeforeUnmount(() => {
 .totp-footer {
   flex: none;
   padding: 8px 16px;
-  background: var(--bg);
+  background: var(--sc-background);
 }
 
 .totp-save {
@@ -1057,16 +1059,16 @@ onBeforeUnmount(() => {
 .totp-chooser-list {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--sc-outline);
 }
 
 .totp-chooser-list button {
   min-height: 48px;
   padding: 0 24px;
   border: 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sc-outline);
   background: transparent;
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-size: 16px;
   text-align: left;
 }

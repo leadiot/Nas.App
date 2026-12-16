@@ -216,16 +216,16 @@ onBeforeUnmount(stopTimer);
 </template>
 
 <style scoped>
-.issuer { color: var(--text); }
-.code { padding: 2px 6px; border: 0; border-radius: 4px; background: transparent; color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
-.code:hover { background: var(--accent-soft); }
+.issuer { color: var(--sc-on-surface); }
+.code { padding: 2px 6px; border: 0; border-radius: 4px; background: transparent; color: var(--sc-primary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
+.code:hover { background: var(--sc-primary-soft); }
 .row-actions { display: flex; gap: 6px; }
 .row-actions :deep(.sc-button) { height: 26px; padding: 0 8px; font-size: 12px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field.full { grid-column: 1 / -1; }
-.field > span { color: var(--text-soft); font-size: 12px; }
-.field small { color: var(--muted); font-size: 12px; }
+.field > span { color: var(--sc-on-surface-variant); font-size: 12px; }
+.field small { color: var(--sc-on-surface-hint); font-size: 12px; }
 .secret, .uri-input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .uri-input { height: auto; padding: 10px; resize: vertical; }
 </style>
