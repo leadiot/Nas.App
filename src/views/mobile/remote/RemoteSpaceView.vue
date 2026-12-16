@@ -166,12 +166,20 @@ function onGoUp() {
   scrollToTop();
 }
 
-// 完整层级映射为路径导航项；首层统一显示「根目录」，中间折叠由 ScBreadcrumb 负责
-const crumbItems = computed(() => crumbs.value.length > 1 ? crumbs.value.map((node) => ({
-  label: node.index === 0 ? t("files.rootDir") : node.name,
+// 空间名与远端首页入口文案一致（设备 / 公共 / 私密），作为路径导航首级
+const SPACE_LABEL_KEY = {
+  devices: "menu.devices",
+  public: "menu.public",
+  secret: "menu.secret",
+};
+
+// 完整层级映射为路径导航项：首级显示当前空间名，其余为目录名；中间折叠由 ScBreadcrumb 负责。
+// 根目录（仅一级）也显示空间名，既标识当前所处空间，也作为进入子目录后的回根锚点。
+const crumbItems = computed(() => crumbs.value.map((node) => ({
+  label: node.index === 0 ? t(SPACE_LABEL_KEY[props.space] ?? "files.rootDir") : node.name,
   index: node.index,
   current: node.current,
-})) : []);
+})));
 
 function onCrumb(index) {
   closeOpenSwipe();
@@ -279,6 +287,10 @@ function onRowClick(row) {
   <ScPage ref="root" layout="flush" fill>
     <template #actions>
       <template v-if="active">
+        <button v-if="space === 'secret'" type="button" class="appbar-btn" :disabled="busy"
+          :title="$t('files.private.lock')" :aria-label="$t('files.private.lock')" @click="$emit('lock')">
+          <ScIcon name="lock" />
+        </button>
         <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.refresh')"
           :aria-label="$t('common.refresh')" @click="load">
           <ScIcon name="refresh" />
@@ -286,10 +298,6 @@ function onRowClick(row) {
         <button type="button" class="appbar-btn" :disabled="busy" :title="$t('files.newFolder')"
           :aria-label="$t('files.newFolder')" @click="onCreate">
           <ScIcon name="plus" />
-        </button>
-        <button v-if="space === 'secret'" type="button" class="appbar-btn" :disabled="busy"
-          :title="$t('files.private.lock')" :aria-label="$t('files.private.lock')" @click="$emit('lock')">
-          <ScIcon name="lock" />
         </button>
       </template>
     </template>

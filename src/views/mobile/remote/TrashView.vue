@@ -11,6 +11,7 @@ import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPanel from "@/components/ScPanel.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { remoteList, trashClear, trashRestore } from "@/api";
 import { useTable } from "@/composables/useTable";
@@ -174,47 +175,51 @@ async function confirmClear() {
       </template>
     </template>
 
-    <div class="mt-search" style="display: none;">
-      <ScInputGroup>
-        <ScInput v-model="keyword" type="search" :placeholder="$t('files.trash.searchPlaceholder')"
-          @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-        <ScButton :disabled="loading" @click="applySearch">
-          {{ $t("common.search") }}
-        </ScButton>
-      </ScInputGroup>
-    </div>
-
-    <ScList :loading="loading && items.length === 0" :empty="!loading && items.length === 0" :divided="false">
-      <template #empty>
-        <p>{{ key ? $t("files.trash.emptyFiltered") : $t("files.trash.empty") }}</p>
+    <ScPanel surface>
+      <template #header>
+        <div class="mt-search" style="display: none;">
+          <ScInputGroup>
+            <ScInput v-model="keyword" type="search" :placeholder="$t('files.trash.searchPlaceholder')"
+              @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+            <ScButton :disabled="loading" @click="applySearch">
+              {{ $t("common.search") }}
+            </ScButton>
+          </ScInputGroup>
+        </div>
       </template>
-      <ScListItem v-for="row in items" :key="row.id" class="mt-row" :class="{ selected: isSelected(row) }"
-        :arrow="false" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" :aria-label="row.name"
-        @click="toggle(row)">
-        <template #leading>
-          <span class="mt-check" :class="{ on: isSelected(row) }" aria-hidden="true">
-            <ScIcon :name="isSelected(row) ? 'check' : 'circle'" />
-          </span>
-        </template>
-        <template #icon>
-          <ScIcon :name="fileIconName(row)" />
-        </template>
-        <span class="mt-name" :title="row.name">{{ row.name }}</span>
-        <span class="mt-desc" :title="row.path">{{ row.path || "—" }}</span>
-        <template #trailing>{{ formatTime(row) }}</template>
-      </ScListItem>
-    </ScList>
 
-    <ScLoadMore :loading="loading" :has-more="canLoadMore" :count="items.length"
-      @load="loadMore" />
+      <ScList :loading="loading && items.length === 0" :empty="!loading && items.length === 0" :divided="false">
+        <template #empty>
+          <p>{{ key ? $t("files.trash.emptyFiltered") : $t("files.trash.empty") }}</p>
+        </template>
+        <ScListItem v-for="row in items" :key="row.id" class="mt-row" :class="{ selected: isSelected(row) }"
+          :arrow="false" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" :aria-label="row.name"
+          @click="toggle(row)">
+          <template #leading>
+            <span class="mt-check" :class="{ on: isSelected(row) }" aria-hidden="true">
+              <ScIcon :name="isSelected(row) ? 'check' : 'circle'" />
+            </span>
+          </template>
+          <template #icon>
+            <ScIcon :name="fileIconName(row)" />
+          </template>
+          <span class="mt-name" :title="row.name">{{ row.name }}</span>
+          <span class="mt-desc" :title="row.path">{{ row.path || "—" }}</span>
+          <template #trailing>{{ formatTime(row) }}</template>
+        </ScListItem>
+      </ScList>
 
-    <template #footer>
-      <div class="mobile-footer">
-        <ScButton type="primary" block :disabled="busy || selectedIds.length === 0" @click="restore">
-          {{ $t("files.trash.restoreSelected") }} ({{ selectedIds.length }})
-        </ScButton>
-      </div>
-    </template>
+      <ScLoadMore :loading="loading" :has-more="canLoadMore" :count="items.length"
+        @load="loadMore" />
+
+      <template #footer>
+        <div class="mobile-footer">
+          <ScButton type="primary" block :disabled="busy || selectedIds.length === 0" @click="restore">
+            {{ $t("files.trash.restoreSelected") }} ({{ selectedIds.length }})
+          </ScButton>
+        </div>
+      </template>
+    </ScPanel>
 
     <!-- 确认删除弹窗 -->
     <ScDialog v-model:open="confirmOpen" :title="$t('files.trash.clear')">

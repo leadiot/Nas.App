@@ -109,8 +109,10 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 文档库 `.dl-crumbs`、远端空间全局 `.crumbs` + `.mr-crumbs`）。
 
 - `items`：`[{ label, index, current?, disabled? }]` **完整层级**，调用方无需预先折叠；
-  `label` 由调用方翻译好（含首层「根目录」），`index` 点击时原样经 `@select` 回传；
+  `label` 由调用方翻译好（含首层文案），`index` 点击时原样经 `@select` 回传；
   `current` 是不可点当前层（加粗 + `aria-current="page"`），`disabled` 是调用方自行禁用的项。
+  移动端远端空间页首级固定显示当前空间名（「设备 / 公共 / 私密」，与首页入口一致），
+  根目录（仅一级）也显示该项作为空间标识与回根锚点；其余页面首级仍为「根目录」。
 - **中间层级折叠内聚在组件**：`items` 数量超过 `maxItems`（默认 `3`）时保留
   「首级 + `gapLabel`（默认 `…`）+ 末 `maxItems-1` 级」；默认即「首级 / … / 父级 / 当前级」，
   既能一键回根，也能快速返回上级。省略项不可点；阈值内全部显示。`maxItems="0"` 表示永不折叠。

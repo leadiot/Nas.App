@@ -87,7 +87,7 @@ onBeforeUnmount(() => {
         :disabled="disabled"
         @click="toggle"
       >
-        <ScIcon name="more" />
+        <ScIcon name="menu" />
       </button>
     </slot>
     <div v-if="open" class="sc-popup-menu__pop" role="menu">
