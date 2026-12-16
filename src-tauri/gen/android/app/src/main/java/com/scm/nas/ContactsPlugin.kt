@@ -130,7 +130,7 @@ class ContactsPlugin(private val activity: Activity) : Plugin(activity) {
                     item.put("photoUri", it.text(photoColumn))
                     item.put("photoThumbUri", it.text(thumbnailColumn))
                     item.put("resId", contactId.toString())
-                    item.put("source", contactSource(contactId))
+                    item.put("source", "android")
 
                     val phones = JSArray()
                     val emails = JSArray()
@@ -155,37 +155,6 @@ class ContactsPlugin(private val activity: Activity) : Plugin(activity) {
         } catch (error: Exception) {
             invoke.reject("读取系统通讯录失败：${error.message}")
         }
-    }
-
-    private fun contactSource(contactId: Long): String {
-        resolver.query(
-            ContactsContract.RawContacts.CONTENT_URI,
-            arrayOf(
-                ContactsContract.RawContacts.ACCOUNT_NAME,
-                ContactsContract.RawContacts.ACCOUNT_TYPE,
-            ),
-            "${ContactsContract.RawContacts.CONTACT_ID} = ?",
-            arrayOf(contactId.toString()),
-            null,
-        )?.use { cursor ->
-            val accountNameColumn = cursor.getColumnIndexOrThrow(
-                ContactsContract.RawContacts.ACCOUNT_NAME
-            )
-            val accountTypeColumn = cursor.getColumnIndexOrThrow(
-                ContactsContract.RawContacts.ACCOUNT_TYPE
-            )
-            while (cursor.moveToNext()) {
-                val accountName = cursor.text(accountNameColumn)
-                if (accountName.isNotBlank()) {
-                    return accountName
-                }
-                val accountType = cursor.text(accountTypeColumn)
-                if (accountType.isNotBlank()) {
-                    return accountType
-                }
-            }
-        }
-        return "android"
     }
 
     private fun readContactData(
