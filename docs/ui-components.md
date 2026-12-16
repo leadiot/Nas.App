@@ -116,11 +116,18 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   真实 prop（自动 disabled + spinner）；自定义 class 保留用于局部尺寸覆盖。
   `main.css` 的 `.btn*` 与列表页骨架 `.row-actions .sc-button.sc-button` 保留作兼容。
 - `ScFab`：**悬浮操作按钮**（对齐 Nas.Android `FloatingActionButton`），移动端 app 主操作。
-  只固化「圆形悬浮按钮」的一致性：右下角 `fixed` 定位（`max(16px, safe-area)` + 避开 78px
-  底栏与 `--inset-bottom`）、56px 圆形、品牌色 `--sc-secondary` + 白图标、阴影、26px 图标尺寸。
-  图标走默认槽（通常是 `<ScIcon name="plus" />`）；显隐（`v-if`）、`aria-label`、`disabled`、
-  `@click` 全部经 `$attrs` 透传到根 `button`，不额外暴露 API（如无必要勿增实体）。
-  原 `.ap-fab` 已删除；短信 / 联系人 / 便签 / 动态口令四处统一为本组件。
+  右下角 `fixed` 定位（`max(16px, safe-area)` + 避开 78px 底栏与 `--inset-bottom`）、56px 圆形、
+  品牌色 `--sc-secondary` + 白图标、阴影、26px 图标尺寸。图标走默认槽（通常 `<ScIcon name="plus" />`）。
+  **两种形态、同一组件（勿增实体），由 `items` / `mode` 配置**：
+  - 纯按钮：不传 `items`，退化为单个 `button`；显隐（`v-if`）、`aria-label`、`disabled`、
+    `@click` 全部经 `$attrs` 透传。原 `.ap-fab` 已删除；短信 / 联系人 / 便签 / 动态口令四处即此形态。
+  - 弹出菜单：传 `items`（`[{ key, labelKey | label, icon?, disabled? }]`，与 `ScPopupMenu` 同构）后
+    点击主 FAB 向上弹出，选中发 `@select(key)`；`mode="menu"`（默认）是浅底描边文字菜单，
+    `mode="dial"` 是 Material 速度拨号（图标圆形子按钮 + 可选标签）。展开时主图标旋转为 ×；
+    再次点击 / 选中 / 点外部 / Escape / 返回键收起，关闭语义组件内聚。
+  - 定位要点：菜单形态下 fixed 锚点即包含块，弹出层是主按钮的 `absolute` 子元素向上弹
+    （`bottom: calc(100% + 12px)`），不依赖父容器——这正是不能直接把 `ScFab` 塞进
+    `ScPopupMenu #trigger` 的原因（后者弹出层固定向下、且 fixed 子元素会脱离其 relative 锚点）。
 - `ScInput`：`v-model`、`clearable`、`size`、`#prefix/#suffix`。
 - `ScInputGroup`：纯拼合容器，把相邻 `input` / `ScInput` / `ScButton` 拼成一个视觉整体。
   容器只管外观——`gap:0`、相邻 `-1px` 负边距、接缝圆角裁 0、聚焦时抬 `z-index`；
