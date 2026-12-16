@@ -157,6 +157,12 @@ export const scExamples = [
     group: "platform",
     component: example(() => import("./FullscreenDialogExample.vue")),
   },
+  {
+    key: "scanner",
+    name: "ScScanner",
+    group: "platform",
+    component: example(() => import("./ScannerExample.vue")),
+  },
 ];
 
 export const exampleGroups = [

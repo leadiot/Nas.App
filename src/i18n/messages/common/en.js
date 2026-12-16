@@ -318,4 +318,8 @@ export default {
   "search.remote": "Remote",
   "search.empty": "No matching files found",
   "search.inCategory": "Search within {name} only",
+  "scan.hint": "Align the QR code inside the frame",
+  "scan.preparing": "Opening camera...",
+  "scan.busy": "Reading...",
+  "scan.unsupported": "Scanning is not available in this environment",
 };

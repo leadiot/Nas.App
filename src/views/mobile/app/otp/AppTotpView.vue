@@ -13,6 +13,7 @@ import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScProgress from "@/components/ScProgress.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
+import ScScanner from "@/components/ScScanner.vue";
 import { getSetting, otpDelete, otpGet, otpImport, otpList, otpSave, otpSync, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -39,21 +40,10 @@ const syncing = ref(false);
 const active = ref(false);
 const form = ref(blankForm());
 const scanVisible = ref(false);
-const scanPreparing = ref(false);
-const scanBusy = ref(false);
-const scanError = ref("");
-const scanVideo = ref(null);
 usePageToast({ error, notice });
 
-// 系统返回键：确认框与三个子视图（详情/编辑/导入）由 ScDialog、ScFullscreenDialog
-// 的 :back 内聚接管；手写扫码取景层无对应标准组件，这里单独处理它的关闭。
-useBackHandler(scanVisible, closeScan);
-
-let scanStream = null;
-let scanFrameId = 0;
-let scanResumeTimer = null;
-let scanCanvas = null;
-let scanDecoder = null;
+// 系统返回键：确认框、三个子视图（详情/编辑/导入）与扫码取景层分别由
+// ScDialog、ScFullscreenDialog、ScScanner 内聚接管，页面不再单独注册。
 
 let timer = null;
 let refreshToken = 0;
@@ -237,133 +227,35 @@ function openAddMenu() {
 }
 
 function onAddSelect(key) {
-  if (key === "scan") scan();
+  if (key === "scan") scanVisible.value = true;
   else if (key === "uri") openUri();
   else if (key === "manual") openManual();
 }
 
-function cleanupScan() {
-  if (scanFrameId) cancelAnimationFrame(scanFrameId);
-  scanFrameId = 0;
-  clearTimeout(scanResumeTimer);
-  scanResumeTimer = null;
-  scanStream?.getTracks().forEach((track) => track.stop());
-  scanStream = null;
-  if (scanVideo.value) scanVideo.value.srcObject = null;
-}
-
-function closeScan() {
-  scanVisible.value = false;
-  scanBusy.value = false;
-  cleanupScan();
-}
-
-function resumeScanLater() {
-  clearTimeout(scanResumeTimer);
-  scanResumeTimer = setTimeout(() => {
-    scanBusy.value = false;
-    if (scanVisible.value) scanFrameId = requestAnimationFrame(decodeScanFrame);
-  }, 1200);
-}
-
-async function saveScanned(text) {
+// ScScanner 的成功/失败契约：解析 otpauth:// → 校验去重 → 保存。
+// 返回 null 告知组件识别成功（组件自动关闭取景层）；返回文案则显示并继续扫描。
+async function verifyScanned(text) {
   const parsed = parseOtpAuthUri(text);
-  if (!parsed || !isValidSecret(parsed.secret)) {
-    scanError.value = t("app.totp.invalidUri");
-    return false;
-  }
-  if (accountExists(parsed.secret, null)) {
-    scanError.value = t("app.totp.duplicate");
-    return false;
-  }
+  if (!parsed || !isValidSecret(parsed.secret)) return t("app.totp.invalidUri");
+  if (accountExists(parsed.secret, null)) return t("app.totp.duplicate");
 
   try {
     await otpSave(parsed);
-    notice.value = t("app.totp.added");
-    closeScan();
-    view.value = "list";
-    await load();
-    return true;
   } catch (e) {
-    scanError.value = errorText(e);
-    return false;
+    return errorText(e);
   }
+  notice.value = t("app.totp.added");
+  view.value = "list";
+  await load();
+  return null;
 }
 
-function decodeScanFrame() {
-  const video = scanVideo.value;
-  if (!scanVisible.value || !video || scanBusy.value) return;
-  if (!video.videoWidth || !scanDecoder) {
-    scanFrameId = requestAnimationFrame(decodeScanFrame);
-    return;
-  }
-
-  if (!scanCanvas) scanCanvas = document.createElement("canvas");
-  const scale = Math.max(video.videoWidth, video.videoHeight) > 640
-    ? 640 / Math.max(video.videoWidth, video.videoHeight)
-    : 1;
-  const width = Math.round(video.videoWidth * scale);
-  const height = Math.round(video.videoHeight * scale);
-  if (scanCanvas.width !== width) scanCanvas.width = width;
-  if (scanCanvas.height !== height) scanCanvas.height = height;
-
-  try {
-    const ctx = scanCanvas.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(video, 0, 0, width, height);
-    const image = ctx.getImageData(0, 0, width, height);
-    const result = scanDecoder(image.data, width, height);
-    if (result?.data) {
-      scanBusy.value = true;
-      scanError.value = "";
-      saveScanned(result.data).then((added) => {
-        if (!added && scanVisible.value) resumeScanLater();
-      });
-      return;
-    }
-  } catch {
-    // 首帧尚未就绪时等待下一帧
-  }
-  scanFrameId = requestAnimationFrame(decodeScanFrame);
-}
-
-async function scan() {
-  scanVisible.value = true;
-  scanPreparing.value = true;
-  scanBusy.value = false;
-  scanError.value = "";
-
-  try {
-    if (!scanDecoder) {
-      const { default: jsQR } = await import("jsqr");
-      scanDecoder = jsQR;
-    }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      scanError.value = t("app.totp.scanUnsupported");
-      return;
-    }
-
-    await nextTick();
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false,
-    });
-    // 权限弹窗期间用户可能已关闭扫码页，避免遗留相机流。
-    if (!scanVisible.value) {
-      stream.getTracks().forEach((track) => track.stop());
-      return;
-    }
-
-    scanStream = stream;
-    scanVideo.value.srcObject = stream;
-    await scanVideo.value.play();
-    scanFrameId = requestAnimationFrame(decodeScanFrame);
-  } catch (e) {
-    cleanupScan();
-    scanError.value = errorText(e);
-  } finally {
-    scanPreparing.value = false;
-  }
-}
+// 令牌页提示文案覆盖通用扫码文案（对齐原生「令牌二维码」措辞）。
+const scanLabels = {
+  hint: t("app.totp.scanHint"),
+  busy: t("app.totp.scanBusy"),
+  unsupported: t("app.totp.scanUnsupported"),
+};
 
 function openUri() {
   uriText.value = "";
@@ -595,13 +487,13 @@ onActivated(() => {
 onDeactivated(() => {
   active.value = false;
   stopTimer();
-  closeScan();
+  scanVisible.value = false;
 });
 onBeforeUnmount(() => {
   active.value = false;
   stopTimer();
   clearTimeout(longPressTimer);
-  cleanupScan();
+  scanVisible.value = false;
 });
 </script>
 
@@ -707,20 +599,8 @@ onBeforeUnmount(() => {
       </div>
     </ScFullscreenDialog>
 
-    <!-- 相机直扫：解析并校验 otpauth:// 后直接添加 -->
-    <div v-if="scanVisible" class="totp-scan-mask">
-      <video ref="scanVideo" class="totp-scan-video" playsinline muted autoplay></video>
-      <div class="totp-scan-overlay">
-        <div class="totp-scan-frame"></div>
-        <p class="totp-scan-hint">{{ $t("app.totp.scanHint") }}</p>
-        <p v-if="scanError" class="totp-scan-error">{{ scanError }}</p>
-        <p v-else-if="scanPreparing" class="totp-scan-status">{{ $t("app.totp.scanPreparing") }}</p>
-        <p v-else-if="scanBusy" class="totp-scan-status">{{ $t("app.totp.scanBusy") }}</p>
-        <button type="button" class="totp-scan-close" :aria-label="$t('common.close')" @click="closeScan">
-          <ScIcon name="close" />
-        </button>
-      </div>
-    </div>
+    <!-- 相机直扫：取景层由 ScScanner 内聚，校验 / 保存走 verifyScanned -->
+    <ScScanner v-model:open="scanVisible" :verify="verifyScanned" :labels="scanLabels" />
 
     <!-- 链接添加：对应 activity_app_totp_uri -->
     <ScDialog :open="dialog === 'uri'" :title="$t('app.totp.addTitle')" @close="dialog = null">
@@ -912,85 +792,6 @@ onBeforeUnmount(() => {
 .totp-bar-gap {
   width: 40px;
   height: 40px;
-}
-
-/* 相机扫码：视频铺满，扫描框与状态层独立，关闭按钮避开状态栏 */
-.totp-scan-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  background: #000;
-}
-
-.totp-scan-video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.totp-scan-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  pointer-events: none;
-}
-
-.totp-scan-frame {
-  width: min(64vw, 240px);
-  aspect-ratio: 1;
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  border-radius: 12px;
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
-}
-
-.totp-scan-hint {
-  margin-top: 24px;
-  padding: 0 24px;
-  font-size: 14px;
-  text-align: center;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-}
-
-.totp-scan-error,
-.totp-scan-status {
-  max-width: calc(100vw - 48px);
-  margin-top: 12px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.65);
-  font-size: 12px;
-  text-align: center;
-}
-
-.totp-scan-error {
-  background: rgba(214, 69, 69, 0.9);
-}
-
-.totp-scan-close {
-  position: absolute;
-  top: calc(16px + var(--inset-top));
-  right: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  pointer-events: auto;
-}
-
-.totp-scan-close svg {
-  width: 24px;
-  height: 24px;
 }
 
 </style>

@@ -318,4 +318,8 @@ export default {
   "search.remote": "远端",
   "search.empty": "没有找到相关文件",
   "search.inCategory": "仅在「{name}」中搜索",
+  "scan.hint": "将二维码对准扫描框",
+  "scan.preparing": "正在启动相机...",
+  "scan.busy": "正在识别...",
+  "scan.unsupported": "当前环境不支持扫码",
 };

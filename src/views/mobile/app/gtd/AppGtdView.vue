@@ -1,7 +1,8 @@
 <!--
  * 待办：布局与风格对齐 Nas.Android activity_app_gtd / activity_app_gtd_edit / item_app_gtd_task。
  * 顶部快速添加卡片 + 药丸筛选 + 卡片列表（勾选 / 标题 / 时间 / 删除），空态按筛选切换文案；
- * 编辑弹窗拆为「标题/紧要性/优先级/状态」与「备注」两张卡片，紧要性显示语义标签。
+ * 编辑界面使用 ScFullscreenDialog，表单拆为「标题/紧要性/优先级/状态」与「备注」两张卡片，
+ * 紧要性显示语义标签；删除仍使用居中确认对话框。
 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
@@ -10,6 +11,7 @@ import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { gtdTaskDelete, gtdTaskList, gtdTaskSave, gtdTaskSync, gtdTaskToggle } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -44,6 +46,7 @@ const draft = ref("");
 const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
+const editor = ref(false);
 const active = ref(false);
 const form = ref({
   id: "",
@@ -129,7 +132,7 @@ function openCreate() {
     priority: GTD_PRIORITY.MEDIUM,
     handle: GTD_HANDLE.TODO,
   };
-  dialog.value = "edit";
+  editor.value = true;
 }
 
 function handleText(value) {
@@ -165,7 +168,7 @@ function openEdit(row) {
     priority: Number(row.priority ?? GTD_PRIORITY.MEDIUM),
     handle: Number(row.handle ?? GTD_HANDLE.TODO),
   };
-  dialog.value = "edit";
+  editor.value = true;
 }
 
 async function save() {
@@ -181,7 +184,7 @@ async function save() {
       priority: Number(form.value.priority),
       handle: Number(form.value.handle),
     });
-    dialog.value = null;
+    editor.value = false;
     draft.value = "";
     notice.value = t("app.saved");
     await load();
@@ -319,55 +322,55 @@ onDeactivated(() => {
       <p>{{ emptyText }}</p>
     </div>
 
-    <!-- 编辑 / 删除：统一用 ScDialog；class 透传到组件根，保留 .gtd-edit-dialog 命名空间样式 -->
-    <ScDialog :open="!!dialog" class="gtd-edit-dialog"
-      :title="dialog === 'edit' ? (form.id ? $t('common.edit') : $t('app.gtd.add')) : $t('common.delete')"
-      @close="dialog = null">
-      <template v-if="dialog === 'edit'">
-        <ScCard bare class="gtd-card">
-          <label class="gtd-field">
-            <span>{{ $t("app.gtd.titleLabel") }}</span>
-            <input v-model="form.title" class="ap-input" :placeholder="$t('app.gtd.addPlaceholder')" />
-          </label>
-          <label class="gtd-field">
-            <span>{{ $t("app.gtd.criticality") }}</span>
-            <select v-model.number="form.criticality" class="ap-select">
-              <option v-for="n in 4" :key="n" :value="n">{{ $t(`app.gtd.criticality.level${n}`) }}</option>
-            </select>
-          </label>
-          <label class="gtd-field">
-            <span>{{ $t("app.gtd.priority") }}</span>
-            <select v-model.number="form.priority" class="ap-select">
-              <option v-for="n in 3" :key="n" :value="n">{{ $t(`app.gtd.priority.level${n}`) }}</option>
-            </select>
-          </label>
-          <label class="gtd-field">
-            <span>{{ $t("app.gtd.handle") }}</span>
-            <select v-model.number="form.handle" class="ap-select">
-              <option :value="GTD_HANDLE.TODO">{{ $t("app.gtd.handle.todo") }}</option>
-              <option :value="GTD_HANDLE.DOING">{{ $t("app.gtd.handle.doing") }}</option>
-              <option :value="GTD_HANDLE.DONE">{{ $t("app.gtd.handle.done") }}</option>
-            </select>
-          </label>
-        </ScCard>
-
-        <ScCard bare class="gtd-card">
-          <label class="gtd-field">
-            <span>{{ $t("app.gtd.remark") }}</span>
-            <textarea v-model="form.remark" class="ap-textarea" :placeholder="$t('app.gtd.remark')" />
-          </label>
-        </ScCard>
-      </template>
-      <p v-else class="ap-hint">{{ $t("app.gtd.deleteConfirm", { name: form.title }) }}</p>
+    <!-- 新增 / 编辑任务：全屏对话框，返回与保存放在 appbar -->
+    <ScFullscreenDialog :open="editor" :title='form.id ? $t("common.edit") : $t("app.gtd.add")'
+      :back="() => (editor = false)" body-class="gtd-edit-body">
       <template #actions>
-        <template v-if="dialog === 'edit'">
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="primary" @click="save">{{ $t("common.save") }}</ScButton>
-        </template>
-        <template v-else>
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
-        </template>
+        <button type="button" :aria-label="$t('common.save')" @click="save">
+          <ScIcon name="check" />
+        </button>
+      </template>
+      <ScCard bare class="gtd-card">
+        <label class="gtd-field">
+          <span>{{ $t("app.gtd.titleLabel") }}</span>
+          <input v-model="form.title" class="ap-input" :placeholder="$t('app.gtd.addPlaceholder')" />
+        </label>
+        <label class="gtd-field">
+          <span>{{ $t("app.gtd.criticality") }}</span>
+          <select v-model.number="form.criticality" class="ap-select">
+            <option v-for="n in 4" :key="n" :value="n">{{ $t(`app.gtd.criticality.level${n}`) }}</option>
+          </select>
+        </label>
+        <label class="gtd-field">
+          <span>{{ $t("app.gtd.priority") }}</span>
+          <select v-model.number="form.priority" class="ap-select">
+            <option v-for="n in 3" :key="n" :value="n">{{ $t(`app.gtd.priority.level${n}`) }}</option>
+          </select>
+        </label>
+        <label class="gtd-field">
+          <span>{{ $t("app.gtd.handle") }}</span>
+          <select v-model.number="form.handle" class="ap-select">
+            <option :value="GTD_HANDLE.TODO">{{ $t("app.gtd.handle.todo") }}</option>
+            <option :value="GTD_HANDLE.DOING">{{ $t("app.gtd.handle.doing") }}</option>
+            <option :value="GTD_HANDLE.DONE">{{ $t("app.gtd.handle.done") }}</option>
+          </select>
+        </label>
+      </ScCard>
+
+      <ScCard bare class="gtd-card">
+        <label class="gtd-field">
+          <span>{{ $t("app.gtd.remark") }}</span>
+          <textarea v-model="form.remark" class="ap-textarea" :placeholder="$t('app.gtd.remark')" />
+        </label>
+      </ScCard>
+    </ScFullscreenDialog>
+
+    <!-- 删除确认保持居中对话框，层级高于全屏编辑页 -->
+    <ScDialog :open="dialog === 'delete'" :title="$t('common.delete')" @close="dialog = null">
+      <p class="ap-hint">{{ $t("app.gtd.deleteConfirm", { name: form.title }) }}</p>
+      <template #actions>
+        <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
       </template>
     </ScDialog>
   </ScPage>
@@ -588,9 +591,15 @@ onDeactivated(() => {
   font-size: 16px;
 }
 
-/* ── 编辑弹窗：双卡片 ── */
-.gtd-edit-dialog .gtd-card {
-  margin-bottom: 12px;
+/* ── 编辑全屏对话框：双卡片 ── */
+:deep(.sc-fullscreen-dialog__body.gtd-edit-body) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.gtd-card {
   padding: 16px;
 }
 
@@ -610,7 +619,7 @@ onDeactivated(() => {
   font-size: 12px;
 }
 
-.gtd-edit-dialog .ap-textarea {
+:deep(.sc-fullscreen-dialog__body.gtd-edit-body) .ap-textarea {
   min-height: 96px;
 }
 </style>

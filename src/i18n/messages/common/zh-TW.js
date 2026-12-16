@@ -318,4 +318,8 @@ export default {
   "search.remote": "遠端",
   "search.empty": "沒有找到相關檔案",
   "search.inCategory": "僅在「{name}」中搜尋",
+  "scan.hint": "將 QR Code 對準掃描框",
+  "scan.preparing": "正在啟動相機...",
+  "scan.busy": "正在辨識...",
+  "scan.unsupported": "目前環境不支援掃碼",
 };

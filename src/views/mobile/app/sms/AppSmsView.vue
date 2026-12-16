@@ -231,7 +231,7 @@ onDeactivated(() => {
         </template>
       </ScList>
     </ScPanel>
-    <ScFab v-if="!selectMode" :aria-label="$t('app.sms.add')" @click="openCreate">
+    <ScFab v-if="!selectMode && !editor && !detail" :aria-label="$t('app.sms.add')" @click="openCreate">
       <ScIcon name="plus" />
     </ScFab>
     <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
