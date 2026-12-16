@@ -595,8 +595,8 @@ onBeforeUnmount(() => {
   flex: none;
   min-width: 38px;
   color: #ffffff;
-  font-family: ui-monospace, monospace;
-  font-size: 11px;
+  font-size: var(--sc-font-xs);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 

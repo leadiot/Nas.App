@@ -7,6 +7,7 @@
 import { computed, nextTick, onActivated, onBeforeUnmount, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScIcon from "@/components/ScIcon.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
@@ -45,13 +46,11 @@ const seekValue = ref(0);
 const seeking = ref(false);
 const playMode = ref(0);
 const playlistVisible = ref(false);
-const timerMenuOpen = ref(false);
 const timerMode = ref(""); // "" 无定时 / current 播完当前 / "30" "60" "90" 分钟
 const timerRemaining = ref(0);
 const autoPlayNext = ref(true);
 
-// 系统返回键：定时菜单与播放列表先关闭
-useBackHandler(timerMenuOpen, () => { timerMenuOpen.value = false; });
+// 系统返回键：定时菜单由 ScPopupMenu 内部接管，这里只处理播放列表
 useBackHandler(playlistVisible, () => { playlistVisible.value = false; });
 
 // 本地队列快照：KeepAlive 缓存的播放器失活后，全局 previewFile 会被随后打开的
@@ -240,9 +239,17 @@ function clearTimer() {
   timerRemaining.value = 0;
 }
 
+// ScPopupMenu 的 items：key 用 "" 代表关闭定时，回调里原样传给 setTimer。
+// 用 computed 保证切换语言时菜单文案同步更新。
+const timerItems = computed(() =>
+  TIMER_OPTIONS.map((option) => ({
+    key: option.value,
+    label: option.count ? t(option.key, { count: option.count }) : t(option.key),
+  })),
+);
+
 function setTimer(value) {
   clearTimer();
-  timerMenuOpen.value = false;
   if (!value) {
     return;
   }
@@ -259,10 +266,6 @@ function setTimer(value) {
       showToast(t("audioPlayer.timerDone"));
     }
   }, 1000);
-}
-
-function timerLabel(option) {
-  return option.count ? t(option.key, { count: option.count }) : t(option.key);
 }
 
 // —— 播放列表 ——
@@ -352,18 +355,13 @@ onBeforeUnmount(clearTimer);
       </button>
       <span class="top-title">{{ $t("audioPlayer.title") }}</span>
       <span v-if="timerText" class="timer-left">{{ $t("audioPlayer.timer.active", { time: timerText }) }}</span>
-      <div class="timer-wrap">
-        <button type="button" class="bar-btn" :aria-label="$t('audioPlayer.timer')"
-          @click="timerMenuOpen = !timerMenuOpen">
-          <ScIcon name="timer" />
-        </button>
-        <div v-if="timerMenuOpen" class="timer-menu">
-          <button v-for="option in TIMER_OPTIONS" :key="option.value || 'off'" type="button"
-            :class="{ active: timerMode === option.value }" @click="setTimer(option.value)">
-            {{ timerLabel(option) }}
+      <ScPopupMenu :items="timerItems" align="end" :aria-label="$t('audioPlayer.timer')" @select="setTimer">
+        <template #trigger="{ bind }">
+          <button type="button" class="bar-btn" v-bind="bind" :aria-label="$t('audioPlayer.timer')">
+            <ScIcon name="timer" />
           </button>
-        </div>
-      </div>
+        </template>
+      </ScPopupMenu>
     </header>
 
     <div class="player-panel" :class="{ 'list-open': playlistVisible }" @touchstart="onPanelTouchStart"
@@ -439,8 +437,8 @@ onBeforeUnmount(clearTimer);
   box-sizing: border-box;
   height: 100%;
   min-height: 0;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--sc-background);
+  color: var(--sc-on-surface);
 }
 
 .top-bar {
@@ -450,7 +448,7 @@ onBeforeUnmount(clearTimer);
   gap: 4px;
   height: calc(48px + var(--inset-top));
   padding: var(--inset-top) 8px 0;
-  background: var(--brand);
+  background: var(--sc-secondary);
 }
 
 .top-title {
@@ -468,40 +466,6 @@ onBeforeUnmount(clearTimer);
   color: #ffffff;
   font-size: 12px;
   opacity: 0.9;
-}
-
-.timer-wrap {
-  position: relative;
-  flex: none;
-}
-
-.timer-menu {
-  position: absolute;
-  top: 44px;
-  right: 0;
-  z-index: 5;
-  min-width: 150px;
-  padding: 4px;
-  border-radius: 8px;
-  background: var(--panel);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
-}
-
-.timer-menu button {
-  display: block;
-  width: 100%;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  font-size: 14px;
-  text-align: left;
-}
-
-.timer-menu button.active {
-  background: var(--brand-soft);
-  color: var(--brand);
 }
 
 .bar-btn {
@@ -562,7 +526,7 @@ onBeforeUnmount(clearTimer);
   margin-bottom: 20px;
   overflow: hidden;
   border-radius: 16px;
-  background: linear-gradient(135deg, var(--brand), var(--brand-soft));
+  background: linear-gradient(135deg, var(--sc-secondary), var(--sc-secondary-soft));
   color: #ffffff;
   box-shadow: 0 10px 28px rgba(26, 104, 184, 0.24);
 }
@@ -631,7 +595,7 @@ onBeforeUnmount(clearTimer);
 
 .song-artist {
   margin: 6px 0 20px;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 14px;
 }
 
@@ -646,9 +610,9 @@ onBeforeUnmount(clearTimer);
 .seek-time {
   flex: none;
   min-width: 38px;
-  color: var(--text-soft);
-  font-family: ui-monospace, monospace;
-  font-size: 12px;
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-xs);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
@@ -657,7 +621,7 @@ onBeforeUnmount(clearTimer);
   min-width: 0;
   height: 20px;
   margin: 0;
-  accent-color: var(--brand);
+  accent-color: var(--sc-secondary);
 }
 
 .controls {
@@ -670,36 +634,6 @@ onBeforeUnmount(clearTimer);
   margin-top: 16px;
 }
 
-.mode-btn {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-soft);
-}
-
-.mode-icon {
-  position: relative;
-  display: inline-flex;
-}
-
-.mode-icon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.mode-icon small {
-  position: absolute;
-  right: -5px;
-  bottom: -4px;
-  font-size: 10px;
-}
-
 .play-btn {
   display: inline-flex;
   flex: none;
@@ -710,7 +644,7 @@ onBeforeUnmount(clearTimer);
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--brand);
+  background: var(--sc-secondary);
   color: #ffffff;
   box-shadow: 0 6px 16px rgba(26, 104, 184, 0.32);
 }
@@ -722,7 +656,7 @@ onBeforeUnmount(clearTimer);
 
 .queue-hint {
   margin: 12px 0 0;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
 }
 
@@ -731,8 +665,8 @@ onBeforeUnmount(clearTimer);
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
+  border-top: 1px solid var(--sc-outline);
+  background: var(--sc-surface);
 }
 
 .playlist-head {
@@ -741,7 +675,7 @@ onBeforeUnmount(clearTimer);
   align-items: center;
   justify-content: space-between;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sc-outline);
   font-size: 14px;
   font-weight: 600;
 }
@@ -754,7 +688,7 @@ onBeforeUnmount(clearTimer);
 
 .playlist-empty {
   padding: 24px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 14px;
   text-align: center;
 }
@@ -765,18 +699,18 @@ onBeforeUnmount(clearTimer);
   gap: 10px;
   min-height: 48px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sc-outline);
 }
 
 .song-row.active {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--sc-secondary-soft);
+  color: var(--sc-secondary);
 }
 
 .song-index {
   flex: none;
   width: 24px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
   text-align: center;
 }
@@ -801,7 +735,7 @@ onBeforeUnmount(clearTimer);
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .song-remove svg {

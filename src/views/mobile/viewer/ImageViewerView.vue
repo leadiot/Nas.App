@@ -8,6 +8,7 @@
 import ScButton from "@/components/ScButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import { localDelete } from "@/api";
 import { showToast } from "@/composables/useToast";
@@ -35,8 +36,8 @@ const fullscreen = ref(false);
 const confirmOpen = ref(false);
 const busy = ref(false);
 
-// 系统返回键：先关删除确认框，再退出全屏（都关不掉时由布局退页面）
-useBackHandler(confirmOpen, () => { confirmOpen.value = false; });
+// 系统返回键：删除确认框由 ScDialog 内部接管，这里只处理退出全屏
+// （都关不掉时由布局退页面）
 useBackHandler(fullscreen, exitFullscreen);
 
 // 原生按 resId 在目录列表里反查当前位置；这里用打开时算好的 index。
@@ -466,6 +467,7 @@ onBeforeUnmount(() => {
       />
       <div v-if="loading" class="state">{{ $t("common.loading") }}</div>
       <div v-else-if="failed" class="state state-error">
+        <ScIcon name="toast-alert" class="state-icon" />
         <span>{{ $t("imageViewer.loadFailed") }}</span>
         <ScButton round class="retry-btn" @click="retryLoad">
           {{ $t("common.retry") }}
@@ -526,21 +528,19 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div v-if="confirmOpen" class="confirm-mask" @click.self="confirmOpen = false">
-      <div class="confirm-card">
-        <p class="confirm-text">
-          {{ $t("imageViewer.deleteConfirm", { name: current?.name || "" }) }}
-        </p>
-        <div class="confirm-actions">
-          <ScButton class="confirm-btn" @click="confirmOpen = false">
-            {{ $t("common.cancel") }}
-          </ScButton>
-          <ScButton type="danger" class="confirm-btn" :disabled="busy" :loading="busy" :aria-busy="busy" @click="removeCurrent">
-            {{ $t("common.delete") }}
-          </ScButton>
-        </div>
-      </div>
-    </div>
+    <ScDialog v-model:open="confirmOpen" :title="$t('common.delete')">
+      <p class="iv-confirm-text">
+        {{ $t("imageViewer.deleteConfirm", { name: current?.name || "" }) }}
+      </p>
+      <template #actions>
+        <ScButton @click="confirmOpen = false">
+          {{ $t("common.cancel") }}
+        </ScButton>
+        <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="removeCurrent">
+          {{ $t("common.delete") }}
+        </ScButton>
+      </template>
+    </ScDialog>
   </div>
 </template>
 
@@ -592,6 +592,12 @@ onBeforeUnmount(() => {
   gap: 12px;
   padding: 0 24px;
   text-align: center;
+}
+
+.state-icon {
+  width: 40px;
+  height: 40px;
+  color: var(--sc-on-surface-hint);
 }
 
 .retry-btn {
@@ -686,41 +692,12 @@ onBeforeUnmount(() => {
   flex: none;
   color: #ffffff;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
-.confirm-mask {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.5);
-}
-
-.confirm-card {
-  width: min(320px, calc(100% - 40px));
-  padding: 20px;
-  border-radius: 12px;
-  background: var(--panel);
-  color: var(--text);
-}
-
-.confirm-text {
-  margin: 0 0 18px;
-  font-size: 14px;
+.iv-confirm-text {
+  margin: 0;
   line-height: 1.5;
   overflow-wrap: anywhere;
-}
-
-.confirm-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.confirm-btn {
-  min-width: 64px;
-  font-size: 14px;
 }
 </style>

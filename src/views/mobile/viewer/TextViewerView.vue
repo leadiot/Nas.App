@@ -240,7 +240,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--panel);
+  background: var(--sc-surface);
 }
 
 .tv-bar {
@@ -250,9 +250,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
   gap: 4px;
   height: calc(56px + var(--inset-top));
   padding: var(--inset-top) 8px 0;
-  background: var(--brand);
-  color: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  background: var(--sc-secondary);
+  color: var(--sc-on-secondary);
+  box-shadow: var(--sc-shadow-sm);
 }
 
 .tv-back {
@@ -322,7 +322,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  background: var(--panel);
+  background: var(--sc-surface);
 }
 
 .tv-content,
@@ -334,11 +334,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
   padding: 16px;
   border: 0;
   outline: none;
-  background: var(--panel);
-  color: var(--text);
+  background: var(--sc-surface);
+  color: var(--sc-on-surface);
   font-family: inherit;
-  font-size: 16px;
-  line-height: 1.2;
+  font-size: var(--sc-font-lg);
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   tab-size: 4;
@@ -351,9 +351,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
 .tv-info {
   flex: none;
   padding: 16px 16px;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
-  color: var(--text-soft);
+  border-top: 1px solid var(--sc-outline);
+  background: var(--sc-surface);
+  color: var(--sc-on-surface-variant);
   font-size: 14px;
   text-align: center;
 }
