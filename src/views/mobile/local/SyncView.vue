@@ -1,8 +1,9 @@
 <!--
- * 移动版「同步文件」：布局参照 Nas.Android 的 ResLocalActivity ——
- * 按本地资源台账浏览某个同步目录下已同步的文件，目录栈下钻、
- * 全屏原生列表（圆形图标 + 名称 + 描述 + 右箭头）、文件项左滑露出「详情」、
- * 底部固定「返回上层」大按钮。点击文件按类型压栈打开 views/mobile/viewer 下的独立查看器，
+ * 移动版「同步文件」：对齐 Nas.Android 的 ResLocalActivity ——
+ * 按本地资源台账浏览某个同步目录下已同步的文件，目录栈下钻；
+ * 顶部浅灰面包屑区显示当前目录与条目数，列表为圆形图标 + 加粗文件名 +
+ * 单行描述 + 右箭头 + 通栏分隔线，文件项左滑露出「详情」，底部固定「返回上层」；
+ * 加载 / 空态由 ScList 内建承担。点击文件按类型压栈打开 views/mobile/viewer 下的独立查看器，
  * 列表页由 KeepAlive 保留目录层级。提示统一走全局 Toast。
  -->
 <script setup>
@@ -262,22 +263,25 @@ onBeforeUnmount(() => {
         </div>
       </template>
 
-      <p v-if="loading && entries.length === 0" class="mobile-empty">
-        {{ $t("common.loading") }}
-      </p>
-      <div v-else-if="entries.length === 0" class="mobile-empty-card">
-        <span class="mobile-empty-icon" aria-hidden="true">
-          <ScIcon name="folder" />
-        </span>
-        <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
-      </div>
-      <ScList v-else>
+      <ScList
+        :loading="loading && entries.length === 0"
+        :empty="!loading && entries.length === 0"
+        :divided="false"
+      >
+        <template #empty>
+          <div class="ms-empty">
+            <span class="mobile-empty-icon" aria-hidden="true"><ScIcon name="folder" /></span>
+            <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
+          </div>
+        </template>
         <ScSwipeRow v-for="entry in entries" :key="entry.path"
           :actions="entry.isDir ? [] : SWIPE_ACTIONS" :width="88" @action="showDetail(entry)"
           @click="onRowClick(entry)">
-          <ScListItem :title="entry.name" :subtitle="entryDesc(entry)"
-            :icon-tone="entry.isDir ? 'folder' : 'default'" :aria-label="rowAriaLabel(entry)">
+          <ScListItem class="ms-row" :aria-label="rowAriaLabel(entry)"
+            :icon-tone="entry.isDir ? 'folder' : 'default'">
             <template #icon><ScIcon :name="fileIconName(entry)" /></template>
+            <span class="ms-name" :title="entry.name">{{ entry.name }}</span>
+            <span class="ms-desc">{{ entryDesc(entry) }}</span>
           </ScListItem>
         </ScSwipeRow>
       </ScList>
@@ -325,10 +329,12 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 页面已无四周边衬，非列表区域自己补回水平留白 */
+/* 面包屑区：对齐原生 ResLocalActivity 的浅灰信息条（目录名 + 条目数） */
 .ms-header {
   flex: none;
-  padding: 10px 14px 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--sc-outline);
+  background: var(--sc-surface-variant);
 }
 
 .ms-crumbs {
@@ -344,26 +350,50 @@ onBeforeUnmount(() => {
   padding: 2px 0;
   border: 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--sc-primary);
   font-size: 13px;
 }
 
 .ms-crumb.current {
-  color: var(--text);
-  font-weight: 500;
+  color: var(--sc-on-surface);
+  font-weight: 600;
 }
 
 .ms-sep {
   flex: none;
   padding: 0 6px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
 }
 
 .ms-summary {
   margin-top: 2px;
-  color: var(--muted);
+  color: var(--sc-on-surface-variant);
   font-size: 12px;
+}
+
+.ms-name {
+  overflow: hidden;
+  color: var(--sc-on-surface);
+  font-size: var(--sc-font-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ms-desc {
+  overflow: hidden;
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ms-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sc-space-2);
 }
 
 /* 详情弹窗 */
@@ -376,12 +406,12 @@ onBeforeUnmount(() => {
 }
 
 .ms-detail dt {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .ms-detail dd {
   margin: 0;
-  color: var(--text);
+  color: var(--sc-on-surface);
   word-break: break-all;
 }
 </style>

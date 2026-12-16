@@ -463,11 +463,13 @@ onBeforeUnmount(() => {
         <div v-if="selectMode" class="ml-select-hint">{{ $t("sync.logs.selectHint") }}</div>
       </template>
 
-      <p v-if="loading && items.length === 0" class="mobile-empty">
-        {{ $t("common.loading") }}
-      </p>
-      <p v-else-if="items.length === 0" class="mobile-empty">{{ $t("sync.logs.empty") }}</p>
-      <ScList v-else>
+      <ScList
+        :loading="loading && items.length === 0"
+        :empty="!loading && items.length === 0"
+      >
+        <template #empty>
+          <p>{{ $t("sync.logs.empty") }}</p>
+        </template>
         <ScListItem v-for="row in items" :key="row.id"
           class="ml-row" :class="{ selected: selectMode && isSelected(row), failed: isFailed(row) }"
           :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" :aria-label="row.name"
