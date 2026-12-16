@@ -35,10 +35,8 @@ const {
   items,
   loading,
   canLoadMore,
-  canGoUp,
   load,
   loadMore,
-  goUp,
   jumpTo,
   open,
 } = useDocLibrary({ kind: props.kind, viewer: props.viewer });
@@ -65,11 +63,6 @@ function scrollToTop() {
 
 function onCrumb(index) {
   jumpTo(index);
-  scrollToTop();
-}
-
-function onGoUp() {
-  goUp();
   scrollToTop();
 }
 
@@ -114,18 +107,7 @@ onDeactivated(() => {
 
     <ScPanel surface>
       <template #header>
-        <ScBreadcrumb class="dl-crumbs" :items="crumbItems" :aria-label="$t('common.path')" @select="onCrumb">
-          <template #leading>
-            <button type="button" class="sc-breadcrumb__nav" :aria-label="$t('files.rootDir')"
-              :disabled="!canGoUp" @click="onCrumb(0)">
-              <ScIcon name="nav-home" :size="18" />
-            </button>
-            <button type="button" class="sc-breadcrumb__nav" :aria-label="$t('files.remote.goUp')"
-              :disabled="!canGoUp" @click="onGoUp">
-              <ScIcon name="go-up" :size="18" />
-            </button>
-          </template>
-        </ScBreadcrumb>
+        <ScBreadcrumb class="dl-crumbs" :items="crumbItems" :aria-label="$t('common.path')" @select="onCrumb" />
       </template>
 
       <ScList

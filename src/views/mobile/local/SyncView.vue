@@ -258,19 +258,7 @@ onBeforeUnmount(() => {
     <ScPanel surface>
       <template #header>
         <div class="ms-header">
-          <ScBreadcrumb :items="crumbItems" @select="goToCrumb">
-            <template #leading>
-              <button type="button" class="sc-breadcrumb__nav" :aria-label="$t('files.rootDir')"
-                :disabled="stack.length <= 1" @click="goToCrumb(0)">
-                <ScIcon name="nav-home" :size="18" />
-              </button>
-              <button type="button" class="sc-breadcrumb__nav" :aria-label="$t('files.remote.goUp')"
-                :disabled="stack.length <= 1" @click="goUp">
-                <ScIcon name="go-up" :size="18" />
-              </button>
-            </template>
-          </ScBreadcrumb>
-          <div class="ms-summary">{{ countText }}</div>
+          <ScBreadcrumb :items="crumbItems" @select="goToCrumb" />
         </div>
       </template>
 
@@ -300,16 +288,16 @@ onBeforeUnmount(() => {
       <!-- 一次性列完即「没有更多数据了」；刷新期间显示加载中。 -->
       <ScLoadMore
         v-if="entries.length"
-        class="margin-tabbar"
         :loading="loading"
         :has-more="false"
         :count="entries.length"
       />
 
       <template #footer>
-        <!-- 对齐原生 activity_res_local 底部固定的「返回上层」大按钮 -->
-        <div class="ap-bottom-actions">
-          <ScButton type="primary" block @click="goUp">
+        <!-- 底部左右分布：左侧条目计数，右侧「返回上层」（根目录禁用） -->
+        <div class="ms-footer">
+          <span class="ms-summary">{{ countText }}</span>
+          <ScButton type="primary" :disabled="stack.length <= 1" @click="goUp">
             <ScIcon name="go-up" />
             <span>{{ $t("files.remote.goUp") }}</span>
           </ScButton>
@@ -343,16 +331,30 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 面包屑区：对齐原生 ResLocalActivity 的浅灰信息条（目录名 + 条目数） */
+/* 路径条：强调色浅底 + 描边的独立卡片，四周围框 + 圆角 + 外留白，
+   区别于通栏列表与底栏（沿用选择态 / chip 激活态的 primary-soft + primary-border 配对） */
 .ms-header {
   flex: none;
+  margin: 10px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--sc-primary-border);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-primary-soft);
+}
+
+/* 底部栏：左侧计数 / 右侧返回上层，左右分布 */
+.ms-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
   padding: 10px 14px;
-  border-bottom: 1px solid var(--sc-outline);
-  background: var(--sc-surface-variant);
+  border-top: 1px solid var(--sc-outline);
+  background: var(--sc-surface);
 }
 
 .ms-summary {
-  margin-top: 2px;
   color: var(--sc-on-surface-variant);
   font-size: 12px;
 }
