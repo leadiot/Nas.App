@@ -82,7 +82,6 @@ function onKeydown(event, index) {
 .sc-tabs {
   display: flex;
   gap: var(--sc-space-5);
-  margin-top: var(--sc-space-4);
   padding: 0 var(--sc-space-1) var(--sc-space-2);
   border-bottom: 1px solid var(--sc-outline);
 }

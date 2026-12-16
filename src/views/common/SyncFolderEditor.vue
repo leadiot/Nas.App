@@ -40,8 +40,6 @@ const props = defineProps({
   folder: { type: Object, default: null },
   status: { type: Object, default: null },
   terminalCodes: { type: String, default: "" },
-  /** 是否在底部操作条显示取消按钮（包装器已有返回按钮的移动端可关闭）。 */
-  showCancel: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(["close", "saved", "deleted"]);
@@ -413,7 +411,9 @@ function requestClose() {
   return true;
 }
 
-defineExpose({ requestClose, askDelete });
+// 保存按钮由包装方渲染（桌面 ScDialog #actions / 移动端 ScFullscreenDialog #footer），
+// 因此把保存动作与忙碌 / 运行中状态一并暴露，按钮的禁用与 loading 与内容保持同步。
+defineExpose({ requestClose, askDelete, save, busy, running });
 
 function suggestRemotePath(force = false) {
   const current = form.value;
@@ -665,7 +665,7 @@ function chooseRemotePath() {
 
 <template>
   <div class="sync-editor">
-    <ScTabs v-model="activeTab" :items="TABS" class="editor-tabs" />
+    <ScTabs v-model="activeTab" :items="TABS" />
 
     <div class="dialog-body">
       <div v-if="running" class="notice">
@@ -967,15 +967,6 @@ function chooseRemotePath() {
         </div>
       </template>
     </div>
-
-    <div class="editor-actions">
-      <ScButton v-if="showCancel" :disabled="busy" @click="requestClose">
-        {{ $t("common.cancel") }}
-      </ScButton>
-      <ScButton type="primary" :disabled="busy || running" :loading="busy || running" :aria-busy="busy || running" @click="save">
-        {{ $t("common.save") }}
-      </ScButton>
-    </div>
   </div>
 
   <ScDialog :open="!!deleting" :title='$t("sync.folders.deleteTitle")' @close="deleting = null">
@@ -1120,20 +1111,6 @@ function chooseRemotePath() {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-}
-
-/* 保存 / 取消属于编辑内容，但固定在包装器滚动区底部，不随表单滚动。 */
-.editor-actions {
-  position: sticky;
-  z-index: 1;
-  bottom: 0;
-  display: flex;
-  flex: none;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 10px 2px;
-  border-top: 1px solid var(--border);
-  background: var(--sc-surface, var(--panel));
 }
 
 .inline-row {

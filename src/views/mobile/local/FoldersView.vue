@@ -85,6 +85,10 @@ function requestCloseEditor() {
 
 const editorStatus = computed(() => (editorItem.value ? statusOf(editorItem.value.id) : null));
 
+// 保存按钮在 ScFullscreenDialog #footer 里，状态读编辑器暴露的 ref（defineExpose 已解包）。
+const editorBusy = computed(() => !!editorRef.value?.busy);
+const editorRunning = computed(() => !!editorRef.value?.running);
+
 // 列表展示数据：把状态轮询结果合并到行上，供模板直接渲染。
 const displayRows = computed(() =>
   rows.value.map((row) => ({ ...row, status: folderStatus[String(row.id)] ?? null })),
@@ -604,11 +608,19 @@ function onRowKeydown(event, row) {
       :folder="editorItem"
       :status="editorStatus"
       :terminal-codes="terminalCodes"
-      :show-cancel="false"
       @close="editorOpen = false"
       @saved="onEditorSaved"
       @deleted="onEditorDeleted"
     />
+    <template #footer>
+      <div class="mobile-footer">
+        <ScButton type="primary" block :disabled="editorBusy || editorRunning"
+          :loading="editorBusy || editorRunning" :aria-busy="editorBusy || editorRunning"
+          @click="editorRef?.save()">
+          {{ $t("common.save") }}
+        </ScButton>
+      </div>
+    </template>
   </ScFullscreenDialog>
 
   <!-- 公共文件夹弹窗：候选用 ScList 承载，加载 / 空 / 错误态走内建状态插槽；

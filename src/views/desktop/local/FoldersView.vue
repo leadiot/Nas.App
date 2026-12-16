@@ -59,6 +59,10 @@ function requestCloseEditor() {
   if (editorRef.value?.requestClose() === false) editorDialogOpen.value = true;
 }
 
+// 保存按钮在对话框 #actions 里，状态读编辑器暴露的 ref（defineExpose 已解包）。
+const editorBusy = computed(() => !!editorRef.value?.busy);
+const editorRunning = computed(() => !!editorRef.value?.running);
+
 const ACTIONS = {
   start: { run: syncStart, messageKey: "sync.tasks.notice.started" },
   stop: { run: syncStop, messageKey: "sync.tasks.notice.stopped" },
@@ -367,6 +371,16 @@ onDeactivated(stopStatusTimer);
       @close="editorOpen = false"
       @saved="onEditorSaved"
     />
+    <template #actions>
+      <ScButton :disabled="editorBusy" @click="requestCloseEditor">
+        {{ $t("common.cancel") }}
+      </ScButton>
+      <ScButton type="primary" :disabled="editorBusy || editorRunning"
+        :loading="editorBusy || editorRunning" :aria-busy="editorBusy || editorRunning"
+        @click="editorRef?.save()">
+        {{ $t("common.save") }}
+      </ScButton>
+    </template>
   </ScDialog>
 </template>
 

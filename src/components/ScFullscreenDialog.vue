@@ -67,6 +67,8 @@ useBackHandler(() => open.value, onBack);
     <div class="sc-fullscreen-dialog__body" :class="bodyClass"><slot /></div>
 
     <footer v-if="$slots.footer" class="sc-fullscreen-dialog__footer"><slot name="footer" /></footer>
+    
+    <div style="height: var(--inset-bottom);"></div>
   </div>
 </template>
 

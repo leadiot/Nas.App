@@ -123,6 +123,6 @@ function onKeydown(event, index) {
      移动端加高分段按钮，与迁移前 .mobile .seg-item 的 34px 一致。 -->
 <style>
 [data-platform="mobile"] .sc-segmented__item {
-  height: 34px;
+  /* height: 34px; */
 }
 </style>

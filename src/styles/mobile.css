@@ -372,12 +372,6 @@
 /* 页面内边距不再由宿主全局规则决定：ScPage 的 layout 是单一来源，
    未使用 ScPage 的遗留页由 MobileLayout 的 .host-body--padded 兜底。 */
 
-.mobile .btn,
-.mobile .sc-button,
-.mobile .input,
-.mobile .select {
-  height: 40px;
-}
 
 .mobile .cards {
   grid-template-columns: 1fr;
