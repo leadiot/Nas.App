@@ -291,15 +291,15 @@ watch(key, () => {
   min-height: 0;
 }
 .text-stage {
-  background: var(--panel);
-  border-radius: 8px;
+  background: var(--sc-surface);
+  border-radius: var(--sc-radius-md);
 }
 .viewer-loading {
   display: flex;
   flex: 1;
   align-items: center;
   justify-content: center;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 13px;
 }
 </style>

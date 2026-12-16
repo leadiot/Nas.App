@@ -121,13 +121,20 @@ onDeactivated(() => {
         </nav>
       </template>
 
-      <p v-if="loading && items.length === 0" class="dl-empty">{{ $t("common.loading") }}</p>
-      <p v-else-if="items.length === 0" class="dl-empty">{{ $t("common.noMore") }}</p>
-      <ScList v-else>
+      <ScList
+        :loading="loading && items.length === 0"
+        :empty="!loading && items.length === 0"
+        :divided="false"
+      >
+        <template #empty>
+          <p>{{ $t("common.noMore") }}</p>
+        </template>
         <ScListItem v-for="row in items" :key="row.id"
-          :title="row.name" :subtitle="formatShortTime(row.createTime || row.updateTime)"
-          :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" @click="onRowClick(row)">
+          class="dl-row" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'"
+          @click="onRowClick(row)">
           <template #icon><ScIcon :name="rowIcon(row)" /></template>
+          <span class="dl-name" :title="row.name">{{ row.name }}</span>
+          <span class="dl-desc">{{ formatShortTime(row.createTime || row.updateTime) }}</span>
         </ScListItem>
       </ScList>
 
@@ -145,11 +152,11 @@ onDeactivated(() => {
   padding: 10px 14px;
   overflow-x: auto;
   white-space: nowrap;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sc-outline);
 }
 
 .dl-sep {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
   font-size: 13px;
 }
 
@@ -157,20 +164,46 @@ onDeactivated(() => {
   padding: 2px 0;
   border: 0;
   background: transparent;
-  color: var(--brand);
+  color: var(--sc-primary);
   font-size: 13px;
 }
 
 .dl-crumb.current {
-  color: var(--text);
+  color: var(--sc-on-surface);
   font-weight: 600;
 }
 
-.dl-empty {
-  margin: 0;
-  padding: 40px 16px;
-  color: var(--muted);
-  font-size: 14px;
-  text-align: center;
+/* 列表行对齐原生：40px 圆形图标 + 加粗文件名 + 单行创建时间 */
+:deep(.dl-row.sc-list-item) {
+  padding: 10px 14px;
+}
+
+:deep(.dl-row .sc-list-item__icon) {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+:deep(.dl-row .sc-list-item__icon svg) {
+  width: 22px;
+  height: 22px;
+}
+
+.dl-name {
+  overflow: hidden;
+  color: var(--sc-on-surface);
+  font-size: var(--sc-font-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-desc {
+  overflow: hidden;
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
