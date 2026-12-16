@@ -318,7 +318,7 @@ function onRowClick(row) {
           </ScInputGroup>
         </div>
 
-        <div class="path-nav">
+        <div class="path-nav sc-margin">
           <ScBreadcrumb :items="crumbItems" :aria-label="$t('common.path')" @select="onCrumb" />
         </div>
       </template>

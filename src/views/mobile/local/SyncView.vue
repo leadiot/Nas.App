@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
 
     <ScPanel surface>
       <template #header>
-        <div class="path-nav">
+        <div class="path-nav sc-margin">
           <ScBreadcrumb :items="crumbItems" @select="goToCrumb" />
         </div>
       </template>

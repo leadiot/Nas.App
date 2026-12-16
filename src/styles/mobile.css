@@ -411,3 +411,7 @@
 .mobile .search-input {
   width: 96px;
 }
+
+.mobile .sc-margin {
+  margin: 10px 14px;
+}
