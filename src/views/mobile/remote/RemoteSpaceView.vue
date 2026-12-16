@@ -296,7 +296,7 @@ function onRowClick(row) {
 
     <ScPanel surface>
       <template #header>
-        <div class="mr-search">
+        <div class="mr-search" style="display: none;">
           <ScInputGroup>
             <ScInput v-model="keyword" type="search" :placeholder="$t('files.table.searchPlaceholder')"
               @keyup.enter="submitSearch" @keyup.esc="resetSearch" />
@@ -306,28 +306,28 @@ function onRowClick(row) {
           </ScInputGroup>
         </div>
 
-        <ScBreadcrumb class="mr-crumbs" :items="crumbItems" :aria-label="$t('common.path')" @select="onCrumb" />
+        <div class="path-nav">
+          <ScBreadcrumb :items="crumbItems" :aria-label="$t('common.path')" @select="onCrumb" />
+        </div>
       </template>
 
-      <ScList
-        :loading="loading && items.length === 0"
-        :empty="!loading && items.length === 0"
-        :divided="false"
-      >
+      <ScList :loading="loading && items.length === 0" :empty="!loading && items.length === 0" :divided="false">
         <template #empty>
           <p>{{ key ? $t("files.table.emptyFiltered") : $t("files.currentEmpty") }}</p>
         </template>
-        <ScSwipeRow v-for="row in items" :key="row.id"
-          :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)" @click="onRowClick(row)">
+        <ScSwipeRow v-for="row in items" :key="row.id" :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)"
+          @click="onRowClick(row)">
           <ScListItem class="mr-row" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'">
-            <template #icon><ScIcon :name="fileIconName(row)" /></template>
+            <template #icon>
+              <ScIcon :name="fileIconName(row)" />
+            </template>
             <span class="mr-name" :title="row.name">{{ row.name }}</span>
             <span class="mr-desc">{{ formatTime(row) }}</span>
           </ScListItem>
         </ScSwipeRow>
       </ScList>
 
-      <ScLoadMore class="margin-tabbar" :loading="loading" :has-more="canLoadMore" :count="items.length" @load="loadMore" />
+      <ScLoadMore :loading="loading" :has-more="canLoadMore" :count="items.length" @load="loadMore" />
 
       <template #footer>
         <div v-if="canGoUp" class="mobile-footer">
@@ -349,8 +349,7 @@ function onRowClick(row) {
         <ScButton :disabled="busy" @click="closeDialog">
           {{ $t("common.cancel") }}
         </ScButton>
-        <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy"
-          @click="confirmDialog">
+        <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="confirmDialog">
           {{ dialog.confirmText }}
         </ScButton>
       </template>
@@ -412,11 +411,6 @@ function onRowClick(row) {
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* 内边距由外层保留；层级项的布局与配色归 ScBreadcrumb */
-.mr-crumbs {
-  padding: 0 14px;
 }
 
 .mr-info {

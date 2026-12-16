@@ -103,11 +103,11 @@
   word-break: break-word;
 }
 
-.md-body > :first-child {
+.md-body> :first-child {
   margin-top: 0;
 }
 
-.md-body > :last-child {
+.md-body> :last-child {
   margin-bottom: 0;
 }
 
@@ -430,15 +430,15 @@ button {
 }
 
 /* 图标沿用 ScIcon，也可直接放置 img 图片。 */
-.btn > svg,
-.btn > img {
+.btn>svg,
+.btn>img {
   flex: none;
   width: 16px;
   height: 16px;
   object-fit: contain;
 }
 
-.btn > img {
+.btn>img {
   border-radius: 2px;
 }
 
@@ -458,14 +458,14 @@ button {
   font-size: 12px;
 }
 
-.btn-large > svg,
-.btn-large > img {
+.btn-large>svg,
+.btn-large>img {
   width: 18px;
   height: 18px;
 }
 
-.btn-small > svg,
-.btn-small > img {
+.btn-small>svg,
+.btn-small>img {
   width: 14px;
   height: 14px;
 }
@@ -548,12 +548,12 @@ button {
   animation: btn-loading-spin 0.75s linear infinite;
 }
 
-.btn-loading > svg,
-.btn-loading > img,
-.btn[loading]:not([loading="false"]) > svg,
-.btn[loading]:not([loading="false"]) > img,
-.btn[aria-busy="true"] > svg,
-.btn[aria-busy="true"] > img {
+.btn-loading>svg,
+.btn-loading>img,
+.btn[loading]:not([loading="false"])>svg,
+.btn[loading]:not([loading="false"])>img,
+.btn[aria-busy="true"]>svg,
+.btn[aria-busy="true"]>img {
   display: none;
 }
 
@@ -641,7 +641,7 @@ button {
   gap: 6px;
 }
 
-.form-row > label {
+.form-row>label {
   font-size: 13px;
   color: var(--text-soft);
 }
@@ -911,7 +911,7 @@ button {
 
 /* 列表页搜索框：拼合外观（无缝隙 / 接缝无圆角 / 聚焦抬层级）由 ScInputGroup 提供，
    这里只给原生 input 一个默认宽度；独立搜索页的 .search-input 是各自的 scoped 类，不在此列。 */
-.sc-input-group > .input {
+.sc-input-group>.input {
   width: 120px;
 }
 
@@ -940,6 +940,15 @@ button {
 }
 
 /* 路径输入行：输入框占满剩余宽度。 */
+.path-nav {
+  flex: none;
+  margin: 10px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--sc-primary-border);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-primary-soft);
+}
+
 .path-row {
   display: flex;
   gap: 8px;
@@ -996,3 +1005,6 @@ button {
   text-align: center;
 }
 
+.sc-hidden {
+  display: none;
+}

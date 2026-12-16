@@ -249,36 +249,35 @@ onBeforeUnmount(() => {
   <ScPage ref="root" layout="flush" fill>
     <template #actions>
       <template v-if="active">
-      <button type="button" class="appbar-btn" :aria-label="$t('common.refresh')" :disabled="loading" @click="refresh">
-        <ScIcon name="refresh" />
-      </button>
+        <button type="button" class="appbar-btn" :aria-label="$t('common.refresh')" :disabled="loading"
+          @click="refresh">
+          <ScIcon name="refresh" />
+        </button>
       </template>
     </template>
 
     <ScPanel surface>
       <template #header>
-        <div class="ms-header">
+        <div class="path-nav">
           <ScBreadcrumb :items="crumbItems" @select="goToCrumb" />
         </div>
       </template>
 
-      <ScList
-        :loading="loading && entries.length === 0"
-        :empty="!loading && entries.length === 0"
-        :divided="false"
-      >
+      <ScList :loading="loading && entries.length === 0" :empty="!loading && entries.length === 0" :divided="false">
         <template #empty>
           <div class="ms-empty">
-            <span class="mobile-empty-icon" aria-hidden="true"><ScIcon name="folder" /></span>
+            <span class="mobile-empty-icon" aria-hidden="true">
+              <ScIcon name="folder" />
+            </span>
             <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
           </div>
         </template>
-        <ScSwipeRow v-for="entry in entries" :key="entry.path"
-          :actions="entry.isDir ? [] : SWIPE_ACTIONS" :width="88" @action="showDetail(entry)"
-          @click="onRowClick(entry)">
-          <ScListItem class="ms-row" :aria-label="rowAriaLabel(entry)"
-            :icon-tone="entry.isDir ? 'folder' : 'default'">
-            <template #icon><ScIcon :name="fileIconName(entry)" /></template>
+        <ScSwipeRow v-for="entry in entries" :key="entry.path" :actions="entry.isDir ? [] : SWIPE_ACTIONS" :width="88"
+          @action="showDetail(entry)" @click="onRowClick(entry)">
+          <ScListItem class="ms-row" :aria-label="rowAriaLabel(entry)" :icon-tone="entry.isDir ? 'folder' : 'default'">
+            <template #icon>
+              <ScIcon :name="fileIconName(entry)" />
+            </template>
             <span class="ms-name" :title="entry.name">{{ entry.name }}</span>
             <span class="ms-desc">{{ entryDesc(entry) }}</span>
           </ScListItem>
@@ -286,16 +285,11 @@ onBeforeUnmount(() => {
       </ScList>
 
       <!-- 一次性列完即「没有更多数据了」；刷新期间显示加载中。 -->
-      <ScLoadMore
-        v-if="entries.length"
-        :loading="loading"
-        :has-more="false"
-        :count="entries.length"
-      />
+      <ScLoadMore v-if="entries.length" :loading="loading" :has-more="false" :count="entries.length" />
 
       <template #footer>
         <!-- 底部左右分布：左侧条目计数，右侧「返回上层」（根目录禁用） -->
-        <div class="ms-footer">
+        <div class="mobile-footer">
           <span class="ms-summary">{{ countText }}</span>
           <ScButton type="primary" :disabled="stack.length <= 1" @click="goUp">
             <ScIcon name="go-up" />
@@ -331,29 +325,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 路径条：强调色浅底 + 描边的独立卡片，四周围框 + 圆角 + 外留白，
-   区别于通栏列表与底栏（沿用选择态 / chip 激活态的 primary-soft + primary-border 配对） */
-.ms-header {
-  flex: none;
-  margin: 10px 12px;
-  padding: 8px 10px;
-  border: 1px solid var(--sc-primary-border);
-  border-radius: var(--sc-radius-md);
-  background: var(--sc-primary-soft);
-}
-
 /* 底部栏：左侧计数 / 右侧返回上层，左右分布 */
-.ms-footer {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sc-space-3);
-  padding: 10px 14px;
-  border-top: 1px solid var(--sc-outline);
-  background: var(--sc-surface);
-}
-
 .ms-summary {
   color: var(--sc-on-surface-variant);
   font-size: 12px;

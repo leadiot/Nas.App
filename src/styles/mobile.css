@@ -239,14 +239,13 @@
 
 /* ── 页面底部操作栏 ── */
 .mobile-footer {
-  position: absolute;
-  width: 100%;
-  bottom: 0;
-  z-index: 2;
-  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
   padding: 10px 14px;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
+  border-top: 1px solid var(--sc-outline);
+  background: var(--sc-surface);
 }
 
 .margin-tabbar {
