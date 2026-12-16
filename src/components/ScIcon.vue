@@ -1,6 +1,7 @@
 <!--
  * 通用图标：优先迁移 Nas.Android VectorDrawable 原始路径，颜色统一继承 currentColor。
- * 项目专属图标保留线性绘制；size 仅表示 SVG viewBox 尺寸，实际显示尺寸由 CSS 控制。
+ * 项目专属图标保留线性绘制；图标集内 size 表示 SVG viewBox 尺寸，组件 size 属性表示显示尺寸，
+ * color 属性覆盖 currentColor。两者都不传时沿用外部 CSS，保持既有布局不变。
  -->
 <script setup>
 import { computed } from "vue";
@@ -330,26 +331,51 @@ const ICONS = {
 
 const props = defineProps({
   name: { type: String, required: true },
+  /** 显示尺寸：数字按 px 处理，字符串按 CSS 尺寸处理；不传则沿用外部 CSS。 */
+  size: { type: [Number, String], default: null },
+  /** 图标颜色；不传则继承 currentColor。 */
+  color: { type: String, default: "" },
 });
 
 const icon = computed(() => ICONS[props.name] ?? { paths: [] });
-const size = computed(() => icon.value.size ?? 24);
-const viewBox = computed(() => `0 0 ${size.value} ${size.value}`);
+// 图标集内的 size 是 viewBox 尺寸，与组件对外暴露的显示尺寸属性区分开。
+const viewBoxSize = computed(() => icon.value.size ?? 24);
+const viewBox = computed(() => `0 0 ${viewBoxSize.value} ${viewBoxSize.value}`);
 const shape = computed(() =>
   icon.value.stroke
     ? {
       fill: "none",
       stroke: "currentColor",
-      "stroke-width": size.value === 16 ? 1.5 : 2,
+      "stroke-width": viewBoxSize.value === 16 ? 1.5 : 2,
       "stroke-linecap": "round",
       "stroke-linejoin": "round",
     }
     : { fill: "currentColor" },
 );
+
+const displaySize = computed(() => {
+  if (props.size === null || props.size === undefined || props.size === "") {
+    return null;
+  }
+  const value = String(props.size).trim();
+  return /^\d+(?:\.\d+)?$/.test(value) ? `${value}px` : value;
+});
+
+const iconStyle = computed(() => {
+  const style = {};
+  if (displaySize.value) {
+    style.width = displaySize.value;
+    style.height = displaySize.value;
+  }
+  if (props.color) {
+    style.color = props.color;
+  }
+  return style;
+});
 </script>
 
 <template>
-  <svg :viewBox="viewBox" v-bind="shape" aria-hidden="true">
+  <svg :viewBox="viewBox" :style="iconStyle" v-bind="shape" aria-hidden="true">
     <rect v-for="(rect, index) in icon.rects ?? []" :key="`rect-${index}`" v-bind="rect" />
     <path v-for="d in icon.paths" :key="d" :d="d" />
   </svg>

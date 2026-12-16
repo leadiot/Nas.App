@@ -56,7 +56,6 @@ export default {
   "common.all": "全部",
   "common.no": "否",
 
-  "menu.home": "首页",
   "menu.group.remote": "远端",
   "menu.group.sync": "同步",
   "menu.group.tools": "工具",
@@ -80,10 +79,12 @@ export default {
   "menu.video": "视频播放",
   "menu.settings": "配置",
   "menu.about": "关于",
+  "menu.remote": "远端文件",
 
-  "mobile.nav.folders": "同步目录",
-  "mobile.nav.remote": "远端文件",
-  "mobile.nav.mine": "我的",
+  "menu.nav.home": "首页",
+  "menu.nav.local": "同步目录",
+  "menu.nav.remote": "远端文件",
+  "menu.nav.mine": "我的",
 
   "doc.text": "文本",
   "doc.image": "图片",

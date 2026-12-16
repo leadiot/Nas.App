@@ -56,7 +56,7 @@ const ScGalleryView = page(() => import("@/views/common/scExamples/ScGalleryView
  */
 const MOBILE_PAGES = {
   [PAGE_KEYS.bind]: { titleKey: "bind.title", component: MobileBindView, closable: false },
-  [PAGE_KEYS.home]: { titleKey: "menu.home", component: MobileHomeView, closable: false, meta: { padding: true } },
+  [PAGE_KEYS.home]: { titleKey: "menu.nav.home", component: MobileHomeView, closable: false, meta: { padding: true } },
   [PAGE_KEYS.folders]: { titleKey: "menu.folders", component: FoldersView },
   // 桌面 menu.sync 是「同步任务」列表，移动端改为浏览目录文件，标题单独使用 syncFiles
   [PAGE_KEYS.sync]: { titleKey: "menu.syncFiles", component: SyncView },
@@ -71,7 +71,7 @@ const MOBILE_PAGES = {
   [PAGE_KEYS.sms]: { titleKey: "quick.sms", component: AppSmsView },
   [PAGE_KEYS.totp]: { titleKey: "quick.totp", component: AppTotpView },
   [PAGE_KEYS.search]: { titleKey: "search.title", component: SearchView },
-  [PAGE_KEYS.remote]: { titleKey: "mobile.nav.remote", component: RemoteView },
+  [PAGE_KEYS.remote]: { titleKey: "menu.nav.remote", component: RemoteView },
   [PAGE_KEYS.mine]: { titleKey: "mine.title", component: ProfilesView },
   [PAGE_KEYS.about]: { titleKey: "menu.about", component: AboutView },
   [PAGE_KEYS.scGallery]: { titleKey: "menu.scGallery", component: ScGalleryView },
@@ -118,7 +118,7 @@ const APP_KEYS = APP_PAGE_KEYS;
 const SECTION_DEFS = [
   {
     key: PAGE_KEYS.home,
-    titleKey: "menu.home",
+    titleKey: "menu.nav.home",
     icon: "nav-home",
     pages: [PAGE_KEYS.home],
     // 搜索页、六类文档页与文档内打开的查看器都作为首页二级页压栈，返回回到首页
@@ -133,7 +133,7 @@ const SECTION_DEFS = [
   },
   {
     key: PAGE_KEYS.folders,
-    titleKey: "mobile.nav.folders",
+    titleKey: "menu.nav.local",
     icon: "nav-folders",
     pages: [PAGE_KEYS.folders],
     // 同步文件点开后按类型压入独立查看器页，返回回到文件列表（对齐原生 Activity 返回栈）
@@ -141,7 +141,7 @@ const SECTION_DEFS = [
   },
   {
     key: PAGE_KEYS.remote,
-    titleKey: "mobile.nav.remote",
+    titleKey: "menu.nav.remote",
     icon: "nav-remote",
     pages: [PAGE_KEYS.remote],
     // 设备 / 公共 / 私密 / 回收站里打开的图片、文本、音视频查看器同样作为本分区二级页，
@@ -150,7 +150,7 @@ const SECTION_DEFS = [
   },
   {
     key: PAGE_KEYS.mine,
-    titleKey: "mobile.nav.mine",
+    titleKey: "menu.nav.mine",
     icon: "nav-mine",
     pages: [PAGE_KEYS.mine],
     extras: [PAGE_KEYS.notes, PAGE_KEYS.gtd, PAGE_KEYS.about, PAGE_KEYS.scGallery, PAGE_KEYS.bind],

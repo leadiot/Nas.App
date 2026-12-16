@@ -56,7 +56,6 @@ export default {
   "common.all": "All",
   "common.no": "No",
 
-  "menu.home": "Home",
   "menu.group.remote": "Remote",
   "menu.group.sync": "Sync",
   "menu.group.tools": "Tools",
@@ -80,10 +79,12 @@ export default {
   "menu.video": "Video Player",
   "menu.settings": "Settings",
   "menu.about": "About",
+  "menu.remote": "Remote",
 
-  "mobile.nav.folders": "Sync Folders",
-  "mobile.nav.remote": "Remote Files",
-  "mobile.nav.mine": "Me",
+  "menu.nav.home": "Home",
+  "menu.nav.local": "Sync Folders",
+  "menu.nav.remote": "Remote Files",
+  "menu.nav.mine": "Me",
 
   "doc.text": "Text",
   "doc.image": "Images",

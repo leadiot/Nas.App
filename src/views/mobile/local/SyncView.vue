@@ -12,6 +12,7 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref }
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
+import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -286,15 +287,18 @@ onBeforeUnmount(() => {
         </ScSwipeRow>
       </ScList>
 
-      <!-- 对齐原生 foot_item_res_file：一次性列完即「没有更多数据了」 -->
-      <div v-if="entries.length" class="mobile-more margin-tabbar">
-        <span v-if="loading">{{ $t("common.loading") }}</span>
-        <span v-else>{{ $t("common.noMore") }}</span>
-      </div>
+      <!-- 一次性列完即「没有更多数据了」；刷新期间显示加载中。 -->
+      <ScLoadMore
+        v-if="entries.length"
+        class="margin-tabbar"
+        :loading="loading"
+        :has-more="false"
+        :count="entries.length"
+      />
 
       <template #footer>
         <!-- 对齐原生 activity_res_local 底部固定的「返回上层」大按钮 -->
-        <div class="mobile-footer">
+        <div class="ap-bottom-actions">
           <ScButton type="primary" block @click="goUp">
             <ScIcon name="go-up" />
             <span>{{ $t("files.remote.goUp") }}</span>

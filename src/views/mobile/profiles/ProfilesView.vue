@@ -246,7 +246,7 @@ async function handleLogout() {
 </script>
 
 <template>
-  <ScPage :title="$t('mobile.nav.mine')">
+  <ScPage :title="$t('menu.nav.mine')">
     <!-- 用户信息：原生风格的圆形头像 + 两行资料 -->
     <ScCard>
       <div class="profile">

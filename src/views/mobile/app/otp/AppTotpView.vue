@@ -546,8 +546,8 @@ onBeforeUnmount(() => {
       <p class="totp-tip">{{ $t("app.totp.detailTip") }}</p>
       <template #footer>
         <div class="ap-bottom-actions">
-          <ScButton type="primary" @click="copyCode">{{ $t("app.totp.copy") }}</ScButton>
-          <ScButton type="danger" @click="requestDelete(current)">{{ $t("common.delete") }}</ScButton>
+          <ScButton type="primary" block @click="copyCode">{{ $t("app.totp.copy") }}</ScButton>
+          <ScButton type="danger" block @click="requestDelete(current)">{{ $t("common.delete") }}</ScButton>
         </div>
       </template>
     </ScFullscreenDialog>

@@ -288,7 +288,8 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 
 ### 图标：`ScIcon`
 统一图标组件，图标名保持不变，SVG 内联且颜色继承 `currentColor`；全项目一律用 `ScIcon`，
-兼容转发层已删除。
+兼容转发层已删除。`size` 设置显示尺寸：数字按 `px`，字符串按 CSS 尺寸（支持 `rem`、`em`、
+`var(--token)` 等）；`color` 覆盖图标颜色。两者都不传时沿用外部 CSS，保持既有布局不变。
 
 ## 4. 迁移状态与兼容
 
@@ -975,9 +976,9 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
     `game2048` 标记 `ownAppbar: true`，`MobileLayout` 据此让出全局 appbar 与分段，
     改由 `ScPage` 自持（`.view.scpage` 也去 padding）；删除 `mobile.css` 的 `.mobile-page` 规则，
     `app.css` 顶部注释同步。至此仅 `remote` 分区根页、`about`、四类查看器仍用布局全局 appbar。
-  - **标题**：按方案 A 每页显式传 `title`。`home` 用 `menu.home`、`search` 用 `search.title`、
+  - **标题**：按方案 A 每页显式传 `title`。`home` 用 `menu.nav.home`、`search` 用 `search.title`、
     `appList` 用 `app.list`、`game2048` 用 `app.game2048`；**`mine` 必须用
-    `mobile.nav.mine`（「我的」）而非 `mine.title`（「账户」）** —— 布局根页标题取
+    `menu.nav.mine`（「我的」）而非 `mine.title`（「账户」）** —— 布局根页标题取
     `currentSection.titleKey`，而 `ScPage` 不传 title 时回退的是 `currentPage.titleKey`，
     两者在「我的」分区并不相同。
   - **已知差异**：`ScPage` 的 appbar 是 `.view` 内 `position:sticky`，布局的

@@ -44,7 +44,7 @@ const AppTotpView = page(() => import("@/views/desktop/app/otp/AppTotpView.vue")
 export const menuGroups = [
   {
     titleKey: "",
-    items: [{ key: PAGE_KEYS.home, titleKey: "menu.home", component: HomeView, closable: false }],
+    items: [{ key: PAGE_KEYS.home, titleKey: "menu.nav.home", component: HomeView, closable: false }],
   },
   {
     titleKey: "menu.group.sync",

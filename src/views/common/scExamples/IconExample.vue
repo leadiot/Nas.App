@@ -13,18 +13,21 @@ import ScIcon from "@/components/ScIcon.vue";
 <\/script>
 
 <template>
-  <!-- name 为图标名；颜色继承 currentColor -->
+  <!-- name 为图标名；不传 size / color 时继承外部 CSS -->
   <ScIcon name="folder" />
   <ScIcon name="search" />
   <ScIcon name="refresh" />
 
-  <!-- 可通过 class / style 控制尺寸与颜色 -->
-  <ScIcon name="plus" style="width: 24px; height: 24px; color: var(--sc-primary)" />
+  <!-- size：数字按 px，字符串按 CSS 尺寸；color 覆盖 currentColor -->
+  <ScIcon name="plus" :size="24" color="var(--sc-primary)" />
+  <ScIcon name="check" size="2rem" color="var(--sc-success)" />
 </template>`;
 
 const propsInfo = [
   { name: "name", type: "string", default: "必填", desc: "图标名（ScIcon 图标集中的名称）" },
-  { name: "class / style", type: "—", default: "—", desc: "控制尺寸与颜色（继承 currentColor）" },
+  { name: "size", type: "number | string", default: "null", desc: "显示尺寸；数字按 px，字符串按 CSS 尺寸。不传沿用外部 CSS" },
+  { name: "color", type: "string", default: '""', desc: "图标颜色；不传继承 currentColor" },
+  { name: "class / style", type: "—", default: "—", desc: "仍可用于局部覆盖，属性不传时行为不变" },
 ];
 </script>
 
@@ -35,6 +38,12 @@ const propsInfo = [
     :code="code"
     :props-info="propsInfo"
   >
+    <div class="icon-props-demo">
+      <span><ScIcon name="plus" :size="20" color="var(--sc-primary)" /> size=20 / primary</span>
+      <span><ScIcon name="check" size="2rem" color="var(--sc-success)" /> size=2rem / success</span>
+      <span><ScIcon name="close" :size="28" color="var(--sc-error)" /> size=28 / error</span>
+    </div>
+
     <div class="icon-grid">
       <div v-for="name in ICON_SAMPLES" :key="name" class="icon-cell">
         <ScIcon :name="name" />
@@ -45,6 +54,23 @@ const propsInfo = [
 </template>
 
 <style scoped>
+.icon-props-demo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 12px;
+  color: var(--sc-on-surface-variant);
+  font-size: 12px;
+}
+
+.icon-props-demo span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
 .icon-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
