@@ -3,6 +3,7 @@
 import ScButton from "@/components/ScButton.vue";
 import { computed, onDeactivated, onMounted, onActivated, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScCard from "@/components/ScCard.vue";
 import ScFab from "@/components/ScFab.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
@@ -266,109 +267,152 @@ onDeactivated(() => {
   <ScPage :title="$t('quick.contacts')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && !editor && !detail">
-      <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
+        <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
       </template>
     </template>
 
-      <ScPanel surface>
-        <ScList :empty="!rows.length">
-          <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
-            @click="selectMode ? toggleSelect(row) : (detail = row)">
-            <template #leading>
-              <input v-if="selectMode" type="checkbox" class="ap-check contacts-check"
-                :checked="selected.includes(row.id)" @click.stop="toggleSelect(row)" />
-            </template>
-            <template #icon><ScIcon name="app-contacts" /></template>
-            <span class="cell-title">{{ row.name }}</span>
-            <span class="cell-meta">
-              <span>{{ primaryPhone(row) }}</span>
-              <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
-            </span>
-          </ScListItem>
-          <template #empty>
-            <button type="button" class="contacts-empty" @click="requestSystemImport">
-              {{ $t("app.contacts.empty") }}
-            </button>
+    <ScPanel surface>
+      <ScList :empty="!rows.length">
+        <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
+          @click="selectMode ? toggleSelect(row) : (detail = row)">
+          <template #leading>
+            <input v-if="selectMode" type="checkbox" class="ap-check contacts-check"
+              :checked="selected.includes(row.id)" @click.stop="toggleSelect(row)" />
           </template>
-        </ScList>
-      </ScPanel>
-      <ScFab v-if="!selectMode" :aria-label="$t('app.contacts.add')" @click="openCreate">
-        <ScIcon name="plus" />
-      </ScFab>
-      <input ref="fileInput" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden @change="importFile" />
-
-    <ScFullscreenDialog :open="detail" :title='$t("app.contacts.detail")' :back="() => (detail = null)" body-class="contacts-detail-body">
-        <div class="ap-detail-hero contacts-detail-hero">
-          <span class="ap-avatar">{{ Array.from(detail.name || "?")[0].toUpperCase() }}</span>
-          <span class="ap-hero-name">{{ detail.name }}</span>
-          <span v-if="detail.company || detail.title" class="ap-hero-sub">
-            {{ [detail.title, detail.company].filter(Boolean).join(" · ") }}
+          <template #icon>
+            <ScIcon name="app-contacts" />
+          </template>
+          <span class="cell-title">{{ row.name }}</span>
+          <span class="cell-meta">
+            <span>{{ primaryPhone(row) }}</span>
+            <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
           </span>
-        </div>
-
-        <template v-for="group in FIELD_GROUPS" :key="group.key">
-          <template v-if="fieldEntries(detail, group).length">
-            <div class="contacts-section-title">{{ $t(group.label) }}</div>
-            <div class="mobile-card contacts-detail-card">
-              <template v-for="(item, index) in fieldEntries(detail, group)" :key="`${group.key}-${index}`">
-                <div v-if="index" class="contacts-card-divider"></div>
-                <component :is="group.prefix ? 'a' : 'div'" class="contacts-detail-row"
-                  :class="{ linked: group.prefix }" :href="fieldHref(group, item.value)">
-                  <ScIcon :name="group.icon" />
-                  <span class="contacts-detail-copy">
-                    <span class="contacts-detail-type">{{ typeLabel(group, item.type) }}</span>
-                    <span class="contacts-detail-value">{{ item.value }}</span>
-                  </span>
-                  <ScIcon v-if="group.prefix" class="contacts-detail-arrow" name="chevron-right" />
-                </component>
-              </template>
-            </div>
-          </template>
+        </ScListItem>
+        <template #empty>
+          <button type="button" class="contacts-empty" @click="requestSystemImport">
+            {{ $t("app.contacts.empty") }}
+          </button>
         </template>
+      </ScList>
+    </ScPanel>
+    <ScFab v-if="!selectMode" :aria-label="$t('app.contacts.add')" @click="openCreate">
+      <ScIcon name="plus" />
+    </ScFab>
+    <input ref="fileInput" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden @change="importFile" />
 
-        <template v-for="section in staticSections" :key="section.key">
-          <div class="contacts-section-title">{{ section.title }}</div>
-          <div class="mobile-card contacts-detail-card">
-            <template v-for="(item, index) in section.rows" :key="item.label">
+    <ScFullscreenDialog :open="detail" :title='$t("app.contacts.detail")' :back="() => (detail = null)"
+      body-class="contacts-detail-body">
+      <div class="ap-detail-hero contacts-detail-hero">
+        <span class="ap-avatar">{{ Array.from(detail.name || "?")[0].toUpperCase() }}</span>
+        <span class="ap-hero-name">{{ detail.name }}</span>
+        <span v-if="detail.company || detail.title" class="ap-hero-sub">
+          {{ [detail.title, detail.company].filter(Boolean).join(" · ") }}
+        </span>
+      </div>
+
+      <template v-for="group in FIELD_GROUPS" :key="group.key">
+        <template v-if="fieldEntries(detail, group).length">
+          <div class="contacts-section-title">{{ $t(group.label) }}</div>
+          <ScCard bare class="contacts-detail-card">
+            <template v-for="(item, index) in fieldEntries(detail, group)" :key="`${group.key}-${index}`">
               <div v-if="index" class="contacts-card-divider"></div>
-              <component :is="item.website ? 'a' : 'div'" class="contacts-detail-row" :class="{ linked: item.website }"
-                :href="item.website ? websiteHref(item.value) : null"
-                @click.prevent="item.website && openWebsite(item.value)">
-                <ScIcon :name="item.icon" />
+              <component :is="group.prefix ? 'a' : 'div'" class="contacts-detail-row" :class="{ linked: group.prefix }"
+                :href="fieldHref(group, item.value)">
+                <ScIcon :name="group.icon" />
                 <span class="contacts-detail-copy">
-                  <span class="contacts-detail-type">{{ item.label }}</span>
-                  <span class="contacts-detail-value" :class="{ multiline: item.multiline }">{{ item.value }}</span>
+                  <span class="contacts-detail-type">{{ typeLabel(group, item.type) }}</span>
+                  <span class="contacts-detail-value">{{ item.value }}</span>
                 </span>
-                <ScIcon v-if="item.website" class="contacts-detail-arrow" name="chevron-right" />
+                <ScIcon v-if="group.prefix" class="contacts-detail-arrow" name="chevron-right" />
               </component>
             </template>
-          </div>
+          </ScCard>
         </template>
+      </template>
+
+      <template v-for="section in staticSections" :key="section.key">
+        <div class="contacts-section-title">{{ section.title }}</div>
+        <ScCard bare class="contacts-detail-card">
+          <template v-for="(item, index) in section.rows" :key="item.label">
+            <div v-if="index" class="contacts-card-divider"></div>
+            <component :is="item.website ? 'a' : 'div'" class="contacts-detail-row" :class="{ linked: item.website }"
+              :href="item.website ? websiteHref(item.value) : null"
+              @click.prevent="item.website && openWebsite(item.value)">
+              <ScIcon :name="item.icon" />
+              <span class="contacts-detail-copy">
+                <span class="contacts-detail-type">{{ item.label }}</span>
+                <span class="contacts-detail-value" :class="{ multiline: item.multiline }">{{ item.value }}</span>
+              </span>
+              <ScIcon v-if="item.website" class="contacts-detail-arrow" name="chevron-right" />
+            </component>
+          </template>
+        </ScCard>
+      </template>
       <template #footer>
         <div class="ap-bottom-actions">
-        <ScButton type="primary" @click="openEdit(detail)">{{ $t("common.edit") }}</ScButton>
-        <ScButton type="danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</ScButton>
+          <ScButton type="primary" block @click="openEdit(detail)">{{ $t("common.edit") }}</ScButton>
+          <ScButton type="danger" block @click="requestDelete(detail)">{{ $t("common.delete") }}</ScButton>
         </div>
       </template>
     </ScFullscreenDialog>
 
-    <ScFullscreenDialog :open="editor" :title='form.id ? $t("app.contacts.edit") : $t("app.contacts.add")' :back="requestCloseEditor" body-class="contacts-edit-body">
+    <ScFullscreenDialog :open="editor" :title='form.id ? $t("app.contacts.edit") : $t("app.contacts.add")'
+      :back="requestCloseEditor" body-class="contacts-edit-body">
       <template #actions>
         <button type="button" :aria-label="$t('common.save')" @click="save">
-        <ScIcon name="check" />
+          <ScIcon name="check" />
         </button>
       </template>
-        <div class="contacts-edit-avatar">
-          <ScIcon name="app-contacts" />
-        </div>
-        <div class="mobile-card contacts-name-card">
-          <ScIcon name="app-contacts" />
-          <input v-model="form.name" :placeholder="$t('app.contacts.name')" maxlength="256" />
-        </div>
+      <div class="contacts-edit-avatar">
+        <ScIcon name="app-contacts" />
+      </div>
+      <ScCard bare class="contacts-name-card">
+        <ScIcon name="app-contacts" />
+        <input v-model="form.name" :placeholder="$t('app.contacts.name')" maxlength="256" />
+      </ScCard>
 
-        <template v-for="group in baseGroups" :key="group.key">
+      <template v-for="group in baseGroups" :key="group.key">
+        <div class="contacts-section-title">{{ $t(group.label) }}</div>
+        <ScCard bare class="contacts-edit-card">
+          <template v-for="(item, index) in form[group.key]" :key="index">
+            <div v-if="index" class="contacts-card-divider"></div>
+            <div class="contacts-field-row">
+              <ScIcon :name="group.icon" />
+              <select v-model="item.type" class="contacts-type-select" :aria-label="$t(group.label)">
+                <option v-for="[value, label] in group.types" :key="value" :value="value">{{ $t(label) }}</option>
+              </select>
+              <input v-model="item.value" :placeholder="$t(group.label)" />
+              <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.delete')"
+                @click="removeField(group, index)">
+                <ScIcon name="trash" />
+              </button>
+            </div>
+          </template>
+          <ScButton type="primary" variant="plain" class="contacts-add-field" @click="addField(group)">+&nbsp;
+            {{
+              $t("app.contacts.addField") }}</ScButton>
+        </ScCard>
+      </template>
+
+      <div v-show="moreExpanded">
+        <div class="contacts-section-title">{{ $t("app.contacts.organization") }}</div>
+        <ScCard bare class="contacts-edit-card">
+          <div class="contacts-static-input">
+            <ScIcon name="office" /><input v-model="form.company" :placeholder="$t('app.contacts.company')" />
+          </div>
+          <div class="contacts-card-divider"></div>
+          <div class="contacts-static-input">
+            <ScIcon name="doc-text" /><input v-model="form.title" :placeholder="$t('app.contacts.jobTitle')" />
+          </div>
+          <div class="contacts-card-divider"></div>
+          <div class="contacts-static-input">
+            <ScIcon name="users" /><input v-model="form.department" :placeholder="$t('app.contacts.department')" />
+          </div>
+        </ScCard>
+
+        <template v-for="group in moreGroups" :key="group.key">
           <div class="contacts-section-title">{{ $t(group.label) }}</div>
-          <div class="mobile-card contacts-edit-card">
+          <ScCard bare class="contacts-edit-card">
             <template v-for="(item, index) in form[group.key]" :key="index">
               <div v-if="index" class="contacts-card-divider"></div>
               <div class="contacts-field-row">
@@ -383,74 +427,33 @@ onDeactivated(() => {
                 </button>
               </div>
             </template>
-            <ScButton type="primary" variant="plain" class="contacts-add-field" @click="addField(group)">+&nbsp;
-              {{
-                $t("app.contacts.addField") }}</ScButton>
-          </div>
+            <ScButton type="primary" variant="plain" class="contacts-add-field" @click="addField(group)">+&nbsp; {{
+              $t("app.contacts.addField") }}</ScButton>
+          </ScCard>
         </template>
 
-        <div v-show="moreExpanded">
-          <div class="contacts-section-title">{{ $t("app.contacts.organization") }}</div>
-          <div class="mobile-card contacts-edit-card">
-            <div class="contacts-static-input">
-              <ScIcon name="office" /><input v-model="form.company" :placeholder="$t('app.contacts.company')" />
-            </div>
-            <div class="contacts-card-divider"></div>
-            <div class="contacts-static-input">
-              <ScIcon name="doc-text" /><input v-model="form.title" :placeholder="$t('app.contacts.jobTitle')" />
-            </div>
-            <div class="contacts-card-divider"></div>
-            <div class="contacts-static-input">
-              <ScIcon name="users" /><input v-model="form.department" :placeholder="$t('app.contacts.department')" />
-            </div>
+        <div class="contacts-section-title">{{ $t("app.contacts.personal") }}</div>
+        <ScCard bare class="contacts-edit-card">
+          <div class="contacts-static-input">
+            <ScIcon name="app-contacts" /><input v-model="form.nickname" :placeholder="$t('app.contacts.nickname')" />
           </div>
-
-          <template v-for="group in moreGroups" :key="group.key">
-            <div class="contacts-section-title">{{ $t(group.label) }}</div>
-            <div class="mobile-card contacts-edit-card">
-              <template v-for="(item, index) in form[group.key]" :key="index">
-                <div v-if="index" class="contacts-card-divider"></div>
-                <div class="contacts-field-row">
-                  <ScIcon :name="group.icon" />
-                  <select v-model="item.type" class="contacts-type-select" :aria-label="$t(group.label)">
-                    <option v-for="[value, label] in group.types" :key="value" :value="value">{{ $t(label) }}</option>
-                  </select>
-                  <input v-model="item.value" :placeholder="$t(group.label)" />
-                  <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.delete')"
-                    @click="removeField(group, index)">
-                    <ScIcon name="trash" />
-                  </button>
-                </div>
-              </template>
-              <ScButton type="primary" variant="plain" class="contacts-add-field"
-                @click="addField(group)">+&nbsp; {{
-                  $t("app.contacts.addField") }}</ScButton>
-            </div>
-          </template>
-
-          <div class="contacts-section-title">{{ $t("app.contacts.personal") }}</div>
-          <div class="mobile-card contacts-edit-card">
-            <div class="contacts-static-input">
-              <ScIcon name="app-contacts" /><input v-model="form.nickname"
-                :placeholder="$t('app.contacts.nickname')" />
-            </div>
-            <div class="contacts-card-divider"></div>
-            <div class="contacts-static-input">
-              <ScIcon name="globe" /><input v-model="form.website" :placeholder="$t('app.contacts.website')"
-                inputmode="url" />
-            </div>
-            <div class="contacts-card-divider"></div>
-            <div class="contacts-static-input contacts-note-input">
-              <ScIcon name="doc-text" /><textarea v-model="form.note" :placeholder="$t('app.contacts.note')"
-                rows="4"></textarea>
-            </div>
+          <div class="contacts-card-divider"></div>
+          <div class="contacts-static-input">
+            <ScIcon name="globe" /><input v-model="form.website" :placeholder="$t('app.contacts.website')"
+              inputmode="url" />
           </div>
-        </div>
+          <div class="contacts-card-divider"></div>
+          <div class="contacts-static-input contacts-note-input">
+            <ScIcon name="doc-text" /><textarea v-model="form.note" :placeholder="$t('app.contacts.note')"
+              rows="4"></textarea>
+          </div>
+        </ScCard>
+      </div>
 
-        <button type="button" class="contacts-more-toggle" @click="moreExpanded = !moreExpanded">
-          {{ $t(moreExpanded ? "app.contacts.hideMore" : "app.contacts.showMore") }}
-          <ScIcon name="chevron-right" :class="{ expanded: moreExpanded }" />
-        </button>
+      <button type="button" class="contacts-more-toggle" @click="moreExpanded = !moreExpanded">
+        {{ $t(moreExpanded ? "app.contacts.hideMore" : "app.contacts.showMore") }}
+        <ScIcon name="chevron-right" :class="{ expanded: moreExpanded }" />
+      </button>
     </ScFullscreenDialog>
 
     <ScDialog :open="!!dialog" :title="dialogTitle" @close="dialog = null">

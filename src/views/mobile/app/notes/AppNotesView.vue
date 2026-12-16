@@ -493,10 +493,10 @@ onDeactivated(() => {
       <template #actions>
         <button type="button" style="width: auto; padding: 0 12px" @click="save">{{ $t("common.save") }}</button>
       </template>
-        <div class="mobile-card" style="padding: 4px 16px">
+        <ScCard bare style="padding: 4px 16px">
           <input v-model="form.title" class="ap-input" style="border: 0; background: transparent; min-height: 48px" :placeholder="$t('app.notes.titleLabel')" />
-        </div>
-        <div class="mobile-card notes-content" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 16px; ">
+        </ScCard>
+        <ScCard bare class="notes-content" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 16px; ">
           <div class="ap-md-toolbar">
             <button type="button" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
             <button type="button" :title="$t('app.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
@@ -521,7 +521,7 @@ onDeactivated(() => {
           ></textarea>
           <div v-else class="md-body ap-md-preview" v-html="renderedContent"></div>
           <span class="ap-count">{{ $t("app.notes.charCount", { count: form.content.length }) }}</span>
-        </div>
+        </ScCard>
     </ScFullscreenDialog>
 
     <ScDialog :open="!!dialog"

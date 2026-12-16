@@ -120,11 +120,15 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   品牌色 `--sc-secondary` + 白图标、阴影、26px 图标尺寸。图标走默认槽（通常 `<ScIcon name="plus" />`）。
   **两种形态、同一组件（勿增实体），由 `items` / `mode` 配置**：
   - 纯按钮：不传 `items`，退化为单个 `button`；显隐（`v-if`）、`aria-label`、`disabled`、
-    `@click` 全部经 `$attrs` 透传。原 `.ap-fab` 已删除；短信 / 联系人 / 便签 / 动态口令四处即此形态。
+    `@click` 全部经 `$attrs` 透传。原 `.ap-fab` 已删除；短信 / 联系人 / 便签三处即此形态。
   - 弹出菜单：传 `items`（`[{ key, labelKey | label, icon?, disabled? }]`，与 `ScPopupMenu` 同构）后
     点击主 FAB 向上弹出，选中发 `@select(key)`；`mode="menu"`（默认）是浅底描边文字菜单，
     `mode="dial"` 是 Material 速度拨号（图标圆形子按钮 + 可选标签）。展开时主图标旋转为 ×；
     再次点击 / 选中 / 点外部 / Escape / 返回键收起，关闭语义组件内聚。
+    另 `defineExpose({ open })`（仅菜单模式生效），供页面从别处展开同一菜单——动态口令页
+    FAB 已接入「扫码 / 快速添加 / 手动输入」三项菜单，替换原 `ScDialog` 选择列表；其空态按钮
+    「暂无令牌，点击添加」复用同一菜单，通过 `nextTick(() => fab.open())` 延迟调用以避开
+    组件外部点击自动关闭。
   - 定位要点：菜单形态下 fixed 锚点即包含块，弹出层是主按钮的 `absolute` 子元素向上弹
     （`bottom: calc(100% + 12px)`），不依赖父容器——这正是不能直接把 `ScFab` 塞进
     `ScPopupMenu #trigger` 的原因（后者弹出层固定向下、且 fixed 子元素会脱离其 relative 锚点）。
@@ -186,7 +190,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   这类选择是异步写配置、失败要回滚、成功才关窗，值与显隐必须由页面掌控；点击当前项同样 emit。
   关闭语义全部交给内层 `ScDialog`（返回键 / 遮罩 / `@close`），本组件不重复注册
   `useBackHandler`。已用于移动「我的」页的外观 / 主题色 / 界面语言三处设置。
-- `ScCard`：`hoverable`、`flush`（面板型，去内边距 / gap 并裁圆角）、`#header/#footer`。
+- `ScCard`：`hoverable`、`flush`（面板型，去内边距 / gap 并裁圆角）、`bare`（纯外壳：等价旧 `.mobile-card`，根不带 `sc-card` 类、无 display/padding/gap，默认槽不包 `.sc-card__body`，内容结构与直接子元素完全交给使用方；视觉由全局块的 `.sc-card--bare` 提供，页面自身的 `display` 类不会被 scoped 压制）、`#header/#footer`。
 - `ScList` + `ScListItem`：列表容器与行。容器管滚动（`maxHeight`）、分隔（`divided`）、
   形态（`variant="rows" | "cards"`）与**内建加载态 / 空态**（`loading`/`empty`，文案可用
   `#loading/#empty` 插槽覆盖）；行管「图标 + 文案 + 尾部 + 箭头」骨架（`title/subtitle`、
@@ -539,6 +543,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
     12 个 `app-item` / 无 `sc-list--divided` / 无手写 `.app-list` / 内建空态分支，全 PASS。
   - **约定**：移动端卡片型列表一律 `ScList variant="cards"` + `ScCard flush` + 内部 button，
     不要手写 `<ul class="app-list">` / `.mobile-card` 组合，也不要用 `ScListItem` 覆盖成卡片。
+  - **纯外壳卡片统一到 `ScCard bare`**：用户问「mobile-card 是否都可以换成 ScCard」，结论是外观层等价、结构层有差异——`.mobile-card` 是无 padding/flex/包裹层的纯视觉壳，而 `ScCard` 默认带 16px padding + `.sc-card__body` 包裹，直接换会凭空多出布局。故给 `ScCard` 加 `bare` 模式（根不带 `sc-card` 类、默认槽不包 body、无 display/padding/gap），一次迁移短信(5)/待办(4)/令牌(1)/联系人(7)/便签(2) 共 19 处，保留各页 `display:flex` 行卡片与 `inline style`，`.mobile-card` 全局定义已删除。
 - **便签尾部收敛到标准 `ScLoadMore`**：用户要求把「没有更多数据了」提示与「加载更多」按钮
   一起换成**标准** `ScLoadMore`（不扩展 `trigger` / `manual` 等模式）。便签原先是点按钮本地切片
   （`limit += PAGE_SIZE`，无网络请求、无 `loading`），与组件的上滑自动触发语义不同；直接用标准

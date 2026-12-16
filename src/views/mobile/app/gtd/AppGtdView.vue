@@ -8,6 +8,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScCard from "@/components/ScCard.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { gtdTaskDelete, gtdTaskList, gtdTaskSave, gtdTaskSync, gtdTaskToggle } from "@/api";
@@ -269,13 +270,13 @@ onDeactivated(() => {
     </template>
 
     <!-- 快速添加：MaterialCardView + EditText + 圆形主色按钮 -->
-    <div class="mobile-card gtd-quick-add">
+    <ScCard bare class="gtd-quick-add">
       <input v-model="draft" class="gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
         @keyup.enter="quickAdd" />
       <button type="button" class="gtd-add-btn" :aria-label="$t('app.add')" @click="quickAdd">
         <ScIcon name="plus" />
       </button>
-    </div>
+    </ScCard>
 
     <!-- 筛选标签：药丸 Chip，选中仅文字与描边变主题色（底色保持白） -->
     <div class="gtd-chips">
@@ -287,7 +288,7 @@ onDeactivated(() => {
 
     <!-- 任务列表 -->
     <div v-if="visible.length" class="gtd-list">
-      <div v-for="row in visible" :key="row.id" class="mobile-card gtd-task" :class="{ done: row.handle === GTD_HANDLE.DONE }">
+      <ScCard bare v-for="row in visible" :key="row.id" class="gtd-task" :class="{ done: row.handle === GTD_HANDLE.DONE }">
         <span class="cell-rail" :class="priorityRail(row.priority)"></span>
         <button type="button" class="gtd-check" :class="`h${row.handle}`" :aria-label="handleText(row.handle)"
           @click="toggle(row)">
@@ -307,7 +308,7 @@ onDeactivated(() => {
         <button type="button" class="gtd-del" :aria-label="$t('common.delete')" @click="requestDelete(row)">
           <ScIcon name="delete" />
         </button>
-      </div>
+      </ScCard>
     </div>
 
     <!-- 空态：居中圆形图标 + 提示文案 -->
@@ -323,7 +324,7 @@ onDeactivated(() => {
       :title="dialog === 'edit' ? (form.id ? $t('common.edit') : $t('app.gtd.add')) : $t('common.delete')"
       @close="dialog = null">
       <template v-if="dialog === 'edit'">
-        <div class="mobile-card gtd-card">
+        <ScCard bare class="gtd-card">
           <label class="gtd-field">
             <span>{{ $t("app.gtd.titleLabel") }}</span>
             <input v-model="form.title" class="ap-input" :placeholder="$t('app.gtd.addPlaceholder')" />
@@ -348,14 +349,14 @@ onDeactivated(() => {
               <option :value="GTD_HANDLE.DONE">{{ $t("app.gtd.handle.done") }}</option>
             </select>
           </label>
-        </div>
+        </ScCard>
 
-        <div class="mobile-card gtd-card">
+        <ScCard bare class="gtd-card">
           <label class="gtd-field">
             <span>{{ $t("app.gtd.remark") }}</span>
             <textarea v-model="form.remark" class="ap-textarea" :placeholder="$t('app.gtd.remark')" />
           </label>
-        </div>
+        </ScCard>
       </template>
       <p v-else class="ap-hint">{{ $t("app.gtd.deleteConfirm", { name: form.title }) }}</p>
       <template #actions>

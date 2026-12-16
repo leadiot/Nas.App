@@ -4,6 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScCard from "@/components/ScCard.vue";
 import ScFab from "@/components/ScFab.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
@@ -201,106 +202,110 @@ onDeactivated(() => {
   <ScPage :title="$t('quick.sms')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && !editor && !detail">
-      <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
+        <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
       </template>
     </template>
 
-      <ScPanel surface>
-        <ScList :empty="!rows.length">
-          <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
-            @click="selectMode ? toggleSelect(row) : (detail = row)">
-            <template #leading>
-              <input v-if="selectMode" type="checkbox" class="ap-check sms-check" :checked="selected.includes(row.id)"
-                @click.stop="toggleSelect(row)" />
-            </template>
-            <template #icon><ScIcon name="chat" /></template>
-            <span class="cell-title">{{ row.address || "—" }}</span>
-            <span class="cell-sub">{{ row.body || "—" }}</span>
-            <span class="cell-meta">
-              <span>{{ formatShortTime(row.date) }}</span>
-              <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
-            </span>
-          </ScListItem>
-          <template #empty>
-            <button type="button" class="sms-empty" @click="requestSystemImport">
-              {{ $t("app.sms.empty") }}
-            </button>
+    <ScPanel surface>
+      <ScList :empty="!rows.length">
+        <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
+          @click="selectMode ? toggleSelect(row) : (detail = row)">
+          <template #leading>
+            <input v-if="selectMode" type="checkbox" class="ap-check sms-check" :checked="selected.includes(row.id)"
+              @click.stop="toggleSelect(row)" />
           </template>
-        </ScList>
-      </ScPanel>
-      <ScFab v-if="!selectMode" :aria-label="$t('app.sms.add')" @click="openCreate">
-        <ScIcon name="plus" />
-      </ScFab>
-      <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
+          <template #icon>
+            <ScIcon name="chat" />
+          </template>
+          <span class="cell-title">{{ row.address || "—" }}</span>
+          <span class="cell-sub">{{ row.body || "—" }}</span>
+          <span class="cell-meta">
+            <span>{{ formatShortTime(row.date) }}</span>
+            <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
+          </span>
+        </ScListItem>
+        <template #empty>
+          <button type="button" class="sms-empty" @click="requestSystemImport">
+            {{ $t("app.sms.empty") }}
+          </button>
+        </template>
+      </ScList>
+    </ScPanel>
+    <ScFab v-if="!selectMode" :aria-label="$t('app.sms.add')" @click="openCreate">
+      <ScIcon name="plus" />
+    </ScFab>
+    <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
 
-    <ScFullscreenDialog :open="detail" :title='$t("app.sms.detail")' :back="() => (detail = null)" body-class="sms-detail-body">
-        <div class="sms-section-title">{{ $t("app.sms.basic") }}</div>
-        <div class="mobile-card">
-          <a class="sms-detail-row linked" :href="fieldHref(detail.address)" @click.prevent="openSms(detail.address)">
-            <span class="sms-detail-copy">
-              <span class="sms-detail-label">{{ $t("app.sms.address") }}</span>
-              <span class="sms-detail-value">{{ detail.address || "—" }}</span>
-            </span>
-            <ScIcon class="sms-detail-arrow" name="chevron-right" />
-          </a>
-          <div class="sms-card-divider"></div>
-          <div class="sms-detail-row">
-            <span class="sms-detail-copy">
-              <span class="sms-detail-label">{{ $t("app.sms.date") }}</span>
-              <span class="sms-detail-value">{{ formatShortTime(detail.date) }}</span>
-            </span>
-          </div>
-          <div class="sms-card-divider"></div>
-          <div class="sms-detail-row">
-            <span class="sms-detail-copy">
-              <span class="sms-detail-label">{{ $t("app.sms.status") }}</span>
-              <span class="sms-detail-value">{{ typeLabel(detail.type) }}</span>
-            </span>
-          </div>
+    <ScFullscreenDialog :open="detail" :title='$t("app.sms.detail")' :back="() => (detail = null)"
+      body-class="sms-detail-body">
+      <div class="sms-section-title">{{ $t("app.sms.basic") }}</div>
+      <ScCard bare>
+        <a class="sms-detail-row linked" :href="fieldHref(detail.address)" @click.prevent="openSms(detail.address)">
+          <span class="sms-detail-copy">
+            <span class="sms-detail-label">{{ $t("app.sms.address") }}</span>
+            <span class="sms-detail-value">{{ detail.address || "—" }}</span>
+          </span>
+          <ScIcon class="sms-detail-arrow" name="chevron-right" />
+        </a>
+        <div class="sms-card-divider"></div>
+        <div class="sms-detail-row">
+          <span class="sms-detail-copy">
+            <span class="sms-detail-label">{{ $t("app.sms.date") }}</span>
+            <span class="sms-detail-value">{{ formatShortTime(detail.date) }}</span>
+          </span>
         </div>
+        <div class="sms-card-divider"></div>
+        <div class="sms-detail-row">
+          <span class="sms-detail-copy">
+            <span class="sms-detail-label">{{ $t("app.sms.status") }}</span>
+            <span class="sms-detail-value">{{ typeLabel(detail.type) }}</span>
+          </span>
+        </div>
+      </ScCard>
 
-        <div class="sms-section-title">{{ $t("app.sms.body") }}</div>
-        <div class="mobile-card sms-body-card">
-          <p class="sms-body-text">{{ detail.body || "—" }}</p>
-        </div>
+      <div class="sms-section-title">{{ $t("app.sms.body") }}</div>
+      <ScCard bare class="sms-body-card">
+        <p class="sms-body-text">{{ detail.body || "—" }}</p>
+      </ScCard>
       <template #footer>
         <div class="ap-bottom-actions">
-        <ScButton type="primary" @click="openEdit(detail)">{{ $t("common.edit") }}</ScButton>
-        <ScButton type="danger" @click="requestDelete(detail)">{{ $t("common.delete") }}</ScButton>
+          <ScButton type="primary" block @click="openEdit(detail)">{{ $t("common.edit") }}</ScButton>
+          <ScButton type="danger" block @click="requestDelete(detail)">{{ $t("common.delete") }}</ScButton>
         </div>
       </template>
     </ScFullscreenDialog>
 
-    <ScFullscreenDialog :open="editor" :title='form.id ? $t("app.sms.edit") : $t("app.sms.add")' :back="requestCloseEditor" body-class="sms-edit-body">
+    <ScFullscreenDialog :open="editor" :title='form.id ? $t("app.sms.edit") : $t("app.sms.add")'
+      :back="requestCloseEditor" body-class="sms-edit-body">
       <template #actions>
         <button type="button" :aria-label="$t('common.save')" @click="save">
-        <ScIcon name="check" />
+          <ScIcon name="check" />
         </button>
       </template>
-        <div class="mobile-card sms-edit-row">
-          <span class="sms-edit-icon">
-            <ScIcon name="phone" />
-          </span>
-          <input v-model="form.address" class="sms-input" inputmode="tel" :placeholder="$t('app.sms.address')" />
-        </div>
+      <ScCard bare class="sms-edit-row">
+        <span class="sms-edit-icon">
+          <ScIcon name="phone" />
+        </span>
+        <input v-model="form.address" class="sms-input" inputmode="tel" :placeholder="$t('app.sms.address')" />
+      </ScCard>
 
-        <div v-if="form.id" class="mobile-card sms-edit-row sms-type-row" role="button" @click="typePicking = true">
-          <span class="sms-edit-icon">
-            <ScIcon name="label" />
-          </span>
-          <span class="sms-type-value">{{ typeLabel(form.type) }}</span>
-          <ScIcon class="sms-type-arrow" name="chevron-right" />
-        </div>
+      <ScCard bare v-if="form.id" class="sms-edit-row sms-type-row" role="button" @click="typePicking = true">
+        <span class="sms-edit-icon">
+          <ScIcon name="label" />
+        </span>
+        <span class="sms-type-value">{{ typeLabel(form.type) }}</span>
+        <ScIcon class="sms-type-arrow" name="chevron-right" />
+      </ScCard>
 
-        <div class="mobile-card sms-body-card">
-          <div class="sms-body-head">
-            <span class="sms-edit-icon">
-              <ScIcon name="chat" />
-            </span>
-            <textarea v-model="form.body" class="sms-textarea" :placeholder="$t('app.sms.body')" rows="6"></textarea>
-          </div>
-          <span class="sms-count">{{ $t("app.sms.charCount", { count: String(form.body || "").length }) }}</span>
+      <ScCard bare class="sms-body-card">
+        <div class="sms-body-head">
+          <span class="sms-edit-icon">
+            <ScIcon name="chat" />
+          </span>
+          <textarea v-model="form.body" class="sms-textarea" :placeholder="$t('app.sms.body')" rows="6"></textarea>
         </div>
+        <span class="sms-count">{{ $t("app.sms.charCount", { count: String(form.body || "").length }) }}</span>
+      </ScCard>
     </ScFullscreenDialog>
 
     <ScDialog :open="!!dialog"

@@ -72,18 +72,6 @@
   border-bottom: 0;
 }
 
-/* ── 卡片容器：列表项以独立卡片呈现时使用（圆角 + 描边 + 轻阴影） ──
- * 纯容器工具类：不设 padding / flex / gap，内部布局由各页自己的 class 控制。
- * 取值统一走 sc-* 令牌（与 ScCard 同源），保持纯容器语义不变。 */
-.mobile-card {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--sc-outline);
-  border-radius: var(--sc-radius-lg);
-  background: var(--sc-surface);
-  box-shadow: var(--sc-shadow-sm);
-}
-
 /* ── 列表单元格文本：各页统一的标题 / 副标题 / 元信息 / 侧栏 ── */
 .cell-body {
   display: flex;
@@ -176,7 +164,7 @@
   color: #ffffff;
 }
 
-/* 行首竖向色条：父级需 position: relative（.mobile-card / .ap-row / li.mobile-row） */
+/* 行首竖向色条：父级需 position: relative（.sc-card--bare / .ap-row / li.mobile-row） */
 .cell-rail {
   position: absolute;
   top: 0;

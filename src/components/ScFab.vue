@@ -66,6 +66,13 @@ useBackHandler(
     open.value = false;
   },
 );
+
+// 供页面从别处（如空态引导）展开同一个菜单；纯按钮模式无菜单，调用无效。
+defineExpose({
+  open: () => {
+    if (hasMenu.value) open.value = true;
+  },
+});
 </script>
 
 <template>

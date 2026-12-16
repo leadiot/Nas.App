@@ -4,6 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScCard from "@/components/ScCard.vue";
 import ScFab from "@/components/ScFab.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
@@ -223,8 +224,22 @@ function backToList() {
   load();
 }
 
-function openChoice() {
-  dialog.value = "choice";
+const addFab = ref(null);
+const ADD_ITEMS = [
+  { key: "scan", labelKey: "app.totp.scan", icon: "scan" },
+  { key: "uri", labelKey: "app.totp.uri", icon: "format-link" },
+  { key: "manual", labelKey: "app.totp.manual", icon: "edit" },
+];
+
+function openAddMenu() {
+  // 放到 document 的外部点击关闭逻辑之后，避免刚展开就被同一点击关闭
+  nextTick(() => addFab.value?.open());
+}
+
+function onAddSelect(key) {
+  if (key === "scan") scan();
+  else if (key === "uri") openUri();
+  else if (key === "manual") openManual();
 }
 
 function cleanupScan() {
@@ -312,7 +327,6 @@ function decodeScanFrame() {
 }
 
 async function scan() {
-  dialog.value = null;
   scanVisible.value = true;
   scanPreparing.value = true;
   scanBusy.value = false;
@@ -352,7 +366,6 @@ async function scan() {
 }
 
 function openUri() {
-  dialog.value = null;
   uriText.value = "";
   uriError.value = "";
   navigator.clipboard
@@ -364,11 +377,10 @@ function openUri() {
       }
     })
     .catch(() => { });
-  view.value = "uri";
+  dialog.value = "uri";
 }
 
 function openManual() {
-  dialog.value = null;
   form.value = blankForm();
   formError.value = { account: "", secret: "" };
   view.value = "edit";
@@ -613,13 +625,13 @@ onBeforeUnmount(() => {
             <span class="cell-sub">{{ row.account }}</span>
           </ScListItem>
           <template #empty>
-            <button type="button" class="totp-empty" @click="openChoice">
+            <button type="button" class="totp-empty" @click="openAddMenu">
               {{ $t("app.totp.empty") }}
             </button>
           </template>
         </ScList>
       </ScPanel>
-      <ScFab :aria-label="$t('app.totp.addTitle')" @click="openChoice">
+      <ScFab ref="addFab" :aria-label="$t('app.totp.addTitle')" :items="ADD_ITEMS" mode="dial" @select="onAddSelect">
         <ScIcon name="plus" />
       </ScFab>
     </template>
@@ -631,14 +643,14 @@ onBeforeUnmount(() => {
           <ScIcon name="edit" />
         </button>
       </template>
-      <div class="mobile-card totp-info-card">
+      <ScCard bare class="totp-info-card">
         <span class="ap-avatar totp-hero-avatar">{{ initial(current) }}</span>
         <span class="totp-hero-issuer">{{ current?.issuer || $t("app.totp.untitled") }}</span>
         <span class="totp-hero-account">{{ current?.account }}</span>
         <span class="totp-code">{{ displayCode }}</span>
         <span class="totp-countdown">{{ $t("app.totp.remaining", { count: remaining }) }}</span>
         <ScProgress class="totp-hero-progress" :value="progress" />
-      </div>
+      </ScCard>
       <p class="totp-tip">{{ $t("app.totp.detailTip") }}</p>
       <template #footer>
         <div class="ap-bottom-actions">
@@ -653,7 +665,7 @@ onBeforeUnmount(() => {
       <template #actions>
         <span class="totp-bar-gap"></span>
       </template>
-      <div class="totp-form">
+      <div class="totp-form" style="padding: 16px;">
         <label class="totp-field">
           <span class="totp-label">{{ $t("app.totp.issuer") }}</span>
           <input v-model="form.issuer" class="totp-input" :placeholder="$t('app.totp.issuerHint')" maxlength="64" />
@@ -691,35 +703,8 @@ onBeforeUnmount(() => {
           <input v-model="form.period" class="totp-input" type="number" inputmode="numeric" min="1" max="999"
             maxlength="3" :placeholder="$t('app.totp.periodHint')" />
         </label>
+        <ScButton type="primary" block class="totp-save" @click="save">{{ $t("common.save") }}</ScButton>
       </div>
-      <template #footer>
-        <div class="totp-footer">
-          <ScButton type="primary" block class="totp-save" @click="save">{{ $t("common.save") }}</ScButton>
-        </div>
-      </template>
-    </ScFullscreenDialog>
-
-    <!-- 链接添加：对应 activity_app_totp_uri -->
-    <ScFullscreenDialog v-else :open="true" :title="$t('app.totp.addTitle')" :back="backToList" body-class="totp-form-body">
-      <template #actions>
-        <span class="totp-bar-gap"></span>
-      </template>
-      <div class="totp-form">
-        <label class="totp-field">
-          <span class="totp-label">{{ $t("app.totp.uriLabel") }}</span>
-          <textarea v-model="uriText" class="totp-input totp-uri" rows="4" :placeholder="$t('app.totp.uriHint')"
-            spellcheck="false"></textarea>
-          <span v-if="uriError" class="totp-error">{{ uriError }}</span>
-          <span class="totp-helper">{{ $t("app.totp.uriHelper") }}</span>
-        </label>
-      </div>
-      <template #footer>
-        <div class="totp-footer">
-          <ScButton type="primary" block class="totp-save" @click="addFromUri">
-            {{ $t("app.totp.add") }}
-          </ScButton>
-        </div>
-      </template>
     </ScFullscreenDialog>
 
     <!-- 相机直扫：解析并校验 otpauth:// 后直接添加 -->
@@ -737,13 +722,22 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 添加方式：原生 AlertDialog.setItems 的三项列表 -->
-    <ScDialog :open="dialog === 'choice'" :title="$t('app.totp.addTitle')" @close="dialog = null">
-      <div class="totp-chooser-list">
-        <button type="button" @click="scan">{{ $t("app.totp.scan") }}</button>
-        <button type="button" @click="openUri">{{ $t("app.totp.uri") }}</button>
-        <button type="button" @click="openManual">{{ $t("app.totp.manual") }}</button>
+    <!-- 链接添加：对应 activity_app_totp_uri -->
+    <ScDialog :open="dialog === 'uri'" :title="$t('app.totp.addTitle')" @close="dialog = null">
+      <div class="totp-form">
+        <label class="totp-field">
+          <span class="totp-label">{{ $t("app.totp.uriLabel") }}</span>
+          <textarea v-model="uriText" class="totp-input totp-uri" rows="4" :placeholder="$t('app.totp.uriHint')"
+            spellcheck="false"></textarea>
+          <span v-if="uriError" class="totp-error">{{ uriError }}</span>
+          <span class="totp-helper">{{ $t("app.totp.uriHelper") }}</span>
+        </label>
       </div>
+      <template #actions>
+        <ScButton type="primary" block class="totp-save" @click="addFromUri">
+          {{ $t("app.totp.add") }}
+        </ScButton>
+      </template>
     </ScDialog>
 
     <ScDialog :open="dialog === 'delete'" :title="$t('common.delete')" @close="dialog = null">
@@ -855,7 +849,6 @@ onBeforeUnmount(() => {
 .totp-form {
   flex: 1;
   overflow-y: auto;
-  padding: 16px;
 }
 
 .totp-field {
@@ -914,19 +907,6 @@ onBeforeUnmount(() => {
   color: var(--sc-on-surface-variant);
   font-size: 12px;
   line-height: 1.4;
-}
-
-.totp-footer {
-  flex: none;
-  padding: 8px 16px;
-  background: var(--sc-background);
-}
-
-.totp-save {
-  min-height: 48px;
-  border-radius: 8px;
-  font-size: 15px;
-  font-weight: 600;
 }
 
 .totp-bar-gap {
@@ -1013,30 +993,4 @@ onBeforeUnmount(() => {
   height: 24px;
 }
 
-/* 添加方式：原生 setItems 列表，行高 48、文字 16sp、左右 24、分割线；
-   遮罩 / 卡片 / 标题由 ScDialog 提供，这里只留列表行样式。 */
-.totp-chooser-list {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--sc-outline);
-}
-
-.totp-chooser-list button {
-  min-height: 48px;
-  padding: 0 24px;
-  border: 0;
-  border-bottom: 1px solid var(--sc-outline);
-  background: transparent;
-  color: var(--sc-on-surface);
-  font-size: 16px;
-  text-align: left;
-}
-
-.totp-chooser-list button:last-child {
-  border-bottom: 0;
-}
-
-.totp-chooser-list button:active {
-  background: var(--hover);
-}
 </style>

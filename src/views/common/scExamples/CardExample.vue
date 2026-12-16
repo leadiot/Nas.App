@@ -23,11 +23,18 @@ import ScCard from "@/components/ScCard.vue";
     </header>
     <div style="padding: 14px">面板内容自己控制内边距。</div>
   </ScCard>
+
+  <!-- bare：纯外壳，等价旧 .mobile-card，内部布局与子元素结构完全自管 -->
+  <ScCard bare class="my-row" style="display: flex; align-items: center; gap: 12px; padding: 12px">
+    <span class="cell-icon">A</span>
+    <span class="cell-body">标题与副标题由页面自己的类控制</span>
+  </ScCard>
 </template>`;
 
 const propsInfo = [
   { name: "hoverable", type: "boolean", default: "false", desc: "悬停时抬升阴影" },
   { name: "flush", type: "boolean", default: "false", desc: "去内边距 / gap 并裁圆角，用于面板型卡片" },
+  { name: "bare", type: "boolean", default: "false", desc: "纯外壳：无 display/padding/gap、不包 body，等价旧 .mobile-card" },
   { name: "header", type: "slot", default: "—", desc: "卡片头部" },
   { name: "default", type: "slot", default: "—", desc: "卡片主体内容" },
   { name: "footer", type: "slot", default: "—", desc: "卡片底部操作区" },
@@ -57,6 +64,13 @@ const propsInfo = [
       <ScCard flush>
         <header style="padding: 10px 12px; border-bottom: 1px solid var(--sc-outline); font-weight: 600">面板标题</header>
         <div style="padding: 12px">内容内边距由自身控制</div>
+      </ScCard>
+    </div>
+    <div style="width: 240px" data-platform="mobile">
+      <p style="margin: 0 0 6px; font-size: var(--sc-font-xs); color: var(--sc-on-surface-hint)">bare（纯外壳）</p>
+      <ScCard bare style="display: flex; align-items: center; gap: 10px; padding: 12px">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sc-primary-soft); color: var(--sc-primary); font-weight: 700">A</span>
+        <span>内部 display / padding 完全自管</span>
       </ScCard>
     </div>
   </ScExampleBlock>

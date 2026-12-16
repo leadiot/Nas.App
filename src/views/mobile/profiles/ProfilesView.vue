@@ -7,6 +7,9 @@
 import ScButton from "@/components/ScButton.vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScCard from "@/components/ScCard.vue";
+import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
 import ScSwitch from "@/components/ScSwitch.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScChoiceDialog from "@/components/ScChoiceDialog.vue";
@@ -244,8 +247,9 @@ async function handleLogout() {
 
 <template>
   <ScPage :title="$t('mobile.nav.mine')">
-      <!-- 用户信息 -->
-      <section class="mobile-card profile">
+    <!-- 用户信息：原生风格的圆形头像 + 两行资料 -->
+    <ScCard>
+      <div class="profile">
         <span class="avatar">
           <ScIcon name="avatar" />
         </span>
@@ -253,232 +257,204 @@ async function handleLogout() {
           <p class="name">{{ displayName || "—" }}</p>
           <p class="code">{{ userCodes || "—" }}</p>
         </div>
-      </section>
+      </div>
+    </ScCard>
 
-      <!-- 终端信息 -->
-      <section class="mobile-card">
-        <div class="row">
-          <span class="label">{{ $t("mine.terminalName") }}</span>
-          <span class="value">{{ terminalName || "—" }}</span>
-        </div>
-        <div class="row">
-          <span class="label">{{ $t("mine.terminalCodes") }}</span>
-          <span class="value">{{ terminalCodes || "—" }}</span>
-        </div>
-        <div class="row">
-          <span class="label">{{ $t("bind.host") }}</span>
-          <span class="value">{{ session.info?.host || "—" }}</span>
-        </div>
-      </section>
+    <!-- 终端信息 -->
+    <ScCard flush>
+      <ScList :divided="false">
+        <ScListItem :title="$t('mine.terminalName')" :arrow="false">
+          <template #trailing>{{ terminalName || "—" }}</template>
+        </ScListItem>
+        <ScListItem :title="$t('mine.terminalCodes')" :arrow="false">
+          <template #trailing>{{ terminalCodes || "—" }}</template>
+        </ScListItem>
+        <ScListItem :title="$t('bind.host')" :arrow="false">
+          <template #trailing>{{ session.info?.host || "—" }}</template>
+        </ScListItem>
+      </ScList>
+    </ScCard>
 
-      <!-- 同步参数 -->
-      <section class="group">
-        <h2 class="group-title">{{ $t("menu.group.sync") }}</h2>
-        <div class="mobile-card">
-          <button type="button" class="row action" @click="openSync">
-            <span class="label">{{ $t("sync.config.title") }}</span>
-            <ScIcon class="chevron" name="chevron-right" />
-          </button>
-        </div>
-      </section>
+    <!-- 同步参数 -->
+    <section class="group">
+      <h2 class="group-title">{{ $t("menu.group.sync") }}</h2>
+      <ScCard flush>
+        <ScList :divided="false">
+          <ScListItem :title="$t('sync.config.title')" @click="openSync" />
+        </ScList>
+      </ScCard>
+    </section>
 
-      <!-- 一般设置 -->
-      <section class="group">
-        <h2 class="group-title">{{ $t("mine.group.general") }}</h2>
-        <div class="mobile-card">
-          <button type="button" class="row action" @click="openTheme">
-            <span class="label">{{ $t("mine.appearance") }}</span>
-            <span class="row-side">
-              <span class="value">{{ themeLabel }}</span>
-              <ScIcon class="chevron" name="chevron-right" />
-            </span>
-          </button>
-          <button type="button" class="row action" @click="openPalette">
-            <span class="label">{{ $t("settings.accentColor") }}</span>
-            <span class="row-side">
-              <span class="value">{{ paletteLabel }}</span>
-              <ScIcon class="chevron" name="chevron-right" />
-            </span>
-          </button>
-          <button type="button" class="row action" @click="languageOpen = true">
-            <span class="label">{{ $t("settings.language") }}</span>
-            <span class="row-side">
-              <span class="value">{{ languageLabel }}</span>
-              <ScIcon class="chevron" name="chevron-right" />
-            </span>
-          </button>
-        </div>
-      </section>
+    <!-- 一般设置 -->
+    <section class="group">
+      <h2 class="group-title">{{ $t("mine.group.general") }}</h2>
+      <ScCard flush>
+        <ScList :divided="false">
+          <ScListItem :title="$t('mine.appearance')" @click="openTheme">
+            <template #trailing>{{ themeLabel }}</template>
+          </ScListItem>
+          <ScListItem :title="$t('settings.accentColor')" @click="openPalette">
+            <template #trailing>{{ paletteLabel }}</template>
+          </ScListItem>
+          <ScListItem :title="$t('settings.language')" @click="languageOpen = true">
+            <template #trailing>{{ languageLabel }}</template>
+          </ScListItem>
+        </ScList>
+      </ScCard>
+    </section>
 
-      <!-- 关于 -->
-      <section class="group">
-        <h2 class="group-title">{{ $t("menu.about") }}</h2>
-        <div class="mobile-card">
-          <button type="button" class="row action" @click="openPage('scGallery')">
-            <span class="label">{{ $t("menu.scGallery") }}</span>
-            <ScIcon class="chevron" name="chevron-right" />
-          </button>
-          <button type="button" class="row action" @click="openPage('about')">
-            <span class="label">{{ $t("menu.about") }}</span>
-            <ScIcon class="chevron" name="chevron-right" />
-          </button>
-          <button type="button" class="row action" @click="openDoc('help')">
-            <span class="label">{{ $t("mine.help") }}</span>
-            <ScIcon class="chevron" name="chevron-right" />
-          </button>
-          <button type="button" class="row action" @click="openDoc('terms')">
-            <span class="label">{{ $t("mine.terms") }}</span>
-            <ScIcon class="chevron" name="chevron-right" />
-          </button>
-          <button type="button" class="row action" @click="openDoc('privacy')">
-            <span class="label">{{ $t("mine.privacy") }}</span>
-            <ScIcon class="chevron" name="chevron-right" />
-          </button>
-          <button type="button" class="row action" @click="updateOpen = true">
-            <span class="label">{{ $t("mine.checkUpdate") }}</span>
-            <ScIcon class="chevron" name="chevron-right" />
-          </button>
-          <div class="row" @click="onVersionTap">
-            <span class="label">{{ $t("mine.version") }}</span>
-            <span class="value">{{ version || "—" }}</span>
+    <!-- 关于 -->
+    <section class="group">
+      <h2 class="group-title">{{ $t("menu.about") }}</h2>
+      <ScCard flush>
+        <ScList :divided="false">
+          <ScListItem :title="$t('menu.scGallery')" @click="openPage('scGallery')" />
+          <ScListItem :title="$t('menu.about')" @click="openPage('about')" />
+          <ScListItem :title="$t('mine.help')" @click="openDoc('help')" />
+          <ScListItem :title="$t('mine.terms')" @click="openDoc('terms')" />
+          <ScListItem :title="$t('mine.privacy')" @click="openDoc('privacy')" />
+          <ScListItem :title="$t('mine.checkUpdate')" @click="updateOpen = true" />
+          <ScListItem :title="$t('mine.version')" :arrow="false" @click="onVersionTap">
+            <template #trailing>{{ version || "—" }}</template>
+          </ScListItem>
+        </ScList>
+      </ScCard>
+    </section>
+
+    <ScButton type="primary" block class="logout" @click="handleLogout">
+      {{ $t("layout.logout") }}
+    </ScButton>
+
+    <!-- 主题选择 -->
+    <ScChoiceDialog v-model:open="themeOpen" :title="$t('mine.appearance')" :items="THEME_ITEMS"
+      :value="themePreference" @select="chooseTheme" />
+
+    <!-- 颜色选择 -->
+    <ScChoiceDialog v-model:open="paletteOpen" :title="$t('settings.accentColor')" :items="PALETTE_ITEMS"
+      :value="palettePreference" @select="choosePalette" />
+
+    <!-- 语言选择 -->
+    <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language')" :items="LANGUAGE_ITEMS"
+      :value="localePreference" @select="chooseLanguage" />
+
+    <!-- 更新检查 -->
+    <ScDialog v-model:open="updateOpen" :title="$t('mine.checkUpdate')">
+      <p class="dialog-text">
+        {{ $t("mine.updateHint", { version: version || "—" }) }}
+      </p>
+      <template #actions>
+        <ScButton @click="updateOpen = false">
+          {{ $t("common.cancel") }}
+        </ScButton>
+        <ScButton type="primary" @click="openSite">
+          {{ $t("mine.openSite") }}
+        </ScButton>
+      </template>
+    </ScDialog>
+
+    <!-- 同步参数 -->
+    <ScDialog :open="syncOpen" :title="$t('sync.config.title')" @close="syncOpen = false">
+      <div class="sync-body">
+        <section class="config-section">
+          <h4 class="section-title">{{ $t("sync.config.section.transfer") }}</h4>
+          <div class="config-row">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
+              <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
+            </div>
+            <input v-model.number="syncForm.sync.concurrency" class="config-number" type="number" min="1"
+              inputmode="numeric" :aria-label="$t('settings.syncConcurrency')" />
           </div>
-        </div>
-      </section>
-
-      <ScButton type="primary" block @click="handleLogout">
-        {{ $t("layout.logout") }}
-      </ScButton>
-
-      <!-- 主题选择 -->
-      <ScChoiceDialog v-model:open="themeOpen" :title="$t('mine.appearance')" :items="THEME_ITEMS"
-        :value="themePreference" @select="chooseTheme" />
-
-      <!-- 颜色选择 -->
-      <ScChoiceDialog v-model:open="paletteOpen" :title="$t('settings.accentColor')" :items="PALETTE_ITEMS"
-        :value="palettePreference" @select="choosePalette" />
-      
-      <!-- 语言选择 -->
-      <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language')" :items="LANGUAGE_ITEMS"
-        :value="localePreference" @select="chooseLanguage" />
-
-      <!-- 更新检查 -->
-      <ScDialog v-model:open="updateOpen" :title="$t('mine.checkUpdate')">
-        <p class="dialog-text">
-          {{ $t("mine.updateHint", { version: version || "—" }) }}
-        </p>
-        <template #actions>
-          <ScButton @click="updateOpen = false">
-            {{ $t("common.cancel") }}
-          </ScButton>
-          <ScButton type="primary" @click="openSite">
-            {{ $t("mine.openSite") }}
-          </ScButton>
-        </template>
-      </ScDialog>
-
-      <!-- 同步参数 -->
-      <ScDialog :open="syncOpen" :title='$t("sync.config.title")' @close="syncOpen = false">
-        <div class="sync-body">
-          <section class="config-section">
-            <h4 class="section-title">{{ $t("sync.config.section.transfer") }}</h4>
-            <div class="config-row">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
-                <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
-              </div>
-              <input v-model.number="syncForm.sync.concurrency" class="config-number"
-                type="number" min="1" inputmode="numeric"
-                :aria-label="$t('settings.syncConcurrency')" />
+          <div class="config-row">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.chunkSize") }}</span>
+              <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
             </div>
-            <div class="config-row">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.chunkSize") }}</span>
-                <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
-              </div>
-              <input v-model.number="syncForm.sync.chunk_size_mb" class="config-number"
-                type="number" min="1" inputmode="numeric"
-                :aria-label="$t('settings.chunkSize')" />
+            <input v-model.number="syncForm.sync.chunk_size_mb" class="config-number" type="number" min="1"
+              inputmode="numeric" :aria-label="$t('settings.chunkSize')" />
+          </div>
+          <div class="config-row">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.wifiOnly") }}</span>
+              <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
             </div>
-            <div class="config-row">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.wifiOnly") }}</span>
-                <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
-              </div>
-              <ScSwitch v-model="syncForm.sync.wifi_only" :aria-label="$t('settings.wifiOnly')" />
-            </div>
-          </section>
+            <ScSwitch v-model="syncForm.sync.wifi_only" :aria-label="$t('settings.wifiOnly')" />
+          </div>
+        </section>
 
-          <section class="config-section">
-            <h4 class="section-title">{{ $t("sync.config.section.backup") }}</h4>
-            <div class="config-row">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.backupAutoClean") }}</span>
-              </div>
-              <ScSwitch v-model="syncForm.backup.auto_clean" :aria-label="$t('settings.backupAutoClean')" />
+        <section class="config-section">
+          <h4 class="section-title">{{ $t("sync.config.section.backup") }}</h4>
+          <div class="config-row">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.backupAutoClean") }}</span>
             </div>
-            <div class="config-row" :class="{ off: !syncForm.backup.auto_clean }">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
-              </div>
-              <span class="unit-field">
-                <input v-model.number="syncForm.backup.retain_days" class="config-number"
-                  type="number" min="1" max="365" inputmode="numeric"
-                  :disabled="!syncForm.backup.auto_clean" />
-                <span class="unit">{{ $t("sync.config.days") }}</span>
-              </span>
+            <ScSwitch v-model="syncForm.backup.auto_clean" :aria-label="$t('settings.backupAutoClean')" />
+          </div>
+          <div class="config-row" :class="{ off: !syncForm.backup.auto_clean }">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
             </div>
-          </section>
+            <span class="unit-field">
+              <input v-model.number="syncForm.backup.retain_days" class="config-number" type="number" min="1" max="365"
+                inputmode="numeric" :disabled="!syncForm.backup.auto_clean" />
+              <span class="unit">{{ $t("sync.config.days") }}</span>
+            </span>
+          </div>
+        </section>
 
-          <section class="config-section">
-            <h4 class="section-title">{{ $t("sync.config.section.trash") }}</h4>
-            <div class="config-row">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.trashAutoClean") }}</span>
-              </div>
-              <ScSwitch v-model="syncForm.trash.auto_clean" :aria-label="$t('settings.trashAutoClean')" />
+        <section class="config-section">
+          <h4 class="section-title">{{ $t("sync.config.section.trash") }}</h4>
+          <div class="config-row">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.trashAutoClean") }}</span>
             </div>
-            <div class="config-row" :class="{ off: !syncForm.trash.auto_clean }">
-              <div class="row-main">
-                <span class="config-label">{{ $t("settings.trashRetainDays") }}</span>
-              </div>
-              <span class="unit-field">
-                <input v-model.number="syncForm.trash.retain_days" class="config-number"
-                  type="number" min="1" max="365" inputmode="numeric"
-                  :disabled="!syncForm.trash.auto_clean" />
-                <span class="unit">{{ $t("sync.config.days") }}</span>
-              </span>
+            <ScSwitch v-model="syncForm.trash.auto_clean" :aria-label="$t('settings.trashAutoClean')" />
+          </div>
+          <div class="config-row" :class="{ off: !syncForm.trash.auto_clean }">
+            <div class="row-main">
+              <span class="config-label">{{ $t("settings.trashRetainDays") }}</span>
             </div>
-          </section>
-        </div>
-        <template #actions>
-          <ScButton :disabled="syncSaving" @click="syncOpen = false">
-            {{ $t("common.cancel") }}
-          </ScButton>
-          <ScButton type="primary" :disabled="syncSaving" :loading="syncSaving"
-            :aria-busy="syncSaving" @click="saveSync">
-            {{ syncSaving ? $t("settings.saving") : $t("common.save") }}
-          </ScButton>
-        </template>
-      </ScDialog>
+            <span class="unit-field">
+              <input v-model.number="syncForm.trash.retain_days" class="config-number" type="number" min="1" max="365"
+                inputmode="numeric" :disabled="!syncForm.trash.auto_clean" />
+              <span class="unit">{{ $t("sync.config.days") }}</span>
+            </span>
+          </div>
+        </section>
+      </div>
+      <template #actions>
+        <ScButton :disabled="syncSaving" @click="syncOpen = false">
+          {{ $t("common.cancel") }}
+        </ScButton>
+        <ScButton type="primary" :disabled="syncSaving" :loading="syncSaving" :aria-busy="syncSaving" @click="saveSync">
+          {{ syncSaving ? $t("settings.saving") : $t("common.save") }}
+        </ScButton>
+      </template>
+    </ScDialog>
 
-      <MobileDocViewer v-if="doc" :title="$t(doc.titleKey)" :src="doc.src" @close="doc = null" />
+    <MobileDocViewer v-if="doc" :title="$t(doc.titleKey)" :src="doc.src" @close="doc = null" />
   </ScPage>
 </template>
 
 <style scoped>
+/* 用户资料：圆形头像 + 两行资料，对齐 Nas.Android 账号头图 */
 .profile {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 16px 14px;
+  gap: var(--sc-space-3);
 }
 
 .avatar {
+  display: inline-flex;
   flex: none;
-  width: 48px;
-  height: 48px;
-  color: var(--brand);
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .profile-text {
@@ -487,19 +463,20 @@ async function handleLogout() {
 }
 
 .name {
-  font-size: 16px;
-  font-weight: 600;
   text-align: center;
+  font-size: var(--sc-font-lg);
+  font-weight: 600;
+  color: var(--sc-on-surface);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .code {
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--muted);
   text-align: center;
+  margin-top: 2px;
+  font-size: var(--sc-font-xs);
+  color: var(--sc-on-surface-variant);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -508,68 +485,26 @@ async function handleLogout() {
 .group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sc-space-2);
 }
 
 .group-title {
-  padding: 0 4px;
-  font-size: 12px;
+  padding: 0 var(--sc-space-1);
+  font-size: var(--sc-font-xs);
   font-weight: 500;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  width: 100%;
-  padding: 13px 14px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
+/* ScListItem 的尾部值（终端名 / 主题语言 / 版本号）过长时省略，不挤压标题 */
+.sc-list :deep(.sc-list-item__trailing) {
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.row+.row {
-  border-top: 1px solid var(--border);
-}
-
-.row.action {
-  font: inherit;
-}
-
-.row.action:active {
-  background: var(--brand-soft);
-}
-
-.label {
-  flex: none;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text);
-}
-
-.value {
-  min-width: 0;
-  font-size: 13px;
-  color: var(--muted);
-  word-break: break-all;
-  text-align: right;
-}
-
-.row-side {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-}
-
-.chevron {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--muted);
+.logout {
+  margin-top: var(--sc-space-2);
 }
 
 .sync-body {
@@ -586,16 +521,16 @@ async function handleLogout() {
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-alt);
+  border: 1px solid var(--sc-outline);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-surface-variant);
 }
 
 .section-title {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--sc-font-xs);
   font-weight: 600;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .config-row {
@@ -617,14 +552,14 @@ async function handleLogout() {
 }
 
 .config-label {
-  font-size: 14px;
-  color: var(--text);
+  font-size: var(--sc-font-md);
+  color: var(--sc-on-surface);
 }
 
 .config-hint {
-  font-size: 12px;
+  font-size: var(--sc-font-xs);
   line-height: 1.4;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .config-number {
@@ -632,16 +567,16 @@ async function handleLogout() {
   width: 72px;
   height: 34px;
   padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--text);
-  font-size: 14px;
+  border: 1px solid var(--sc-outline);
+  border-radius: var(--sc-radius-sm);
+  background: var(--sc-surface);
+  color: var(--sc-on-surface);
+  font-size: var(--sc-font-md);
   text-align: center;
 }
 
 .config-number:focus {
-  border-color: var(--accent);
+  border-color: var(--sc-primary);
   outline: none;
 }
 
@@ -653,8 +588,7 @@ async function handleLogout() {
 }
 
 .unit {
-  font-size: 13px;
-  color: var(--muted);
+  font-size: var(--sc-font-sm);
+  color: var(--sc-on-surface-hint);
 }
-
 </style>
