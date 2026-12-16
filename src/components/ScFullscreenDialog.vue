@@ -60,7 +60,7 @@ useBackHandler(() => open.value, onBack);
       >
         <ScIcon name="arrow-back" />
       </button>
-      <span class="sc-fullscreen-dialog__title"><slot name="title">{{ title }}</slot></span>
+      <h1 class="sc-fullscreen-dialog__title"><slot name="title">{{ title }}</slot></h1>
       <div class="sc-fullscreen-dialog__actions"><slot name="actions" /></div>
     </header>
 
@@ -82,17 +82,16 @@ useBackHandler(() => open.value, onBack);
   background: var(--sc-background);
 }
 
-/* 品牌底的前景必须与 brand 配对，沿用 ScPage 修过的 --sc-on-secondary。 */
+/* 顶栏骨架与全局 ScAppBar 保持一致（字体 / padding / 前景），仅保留全屏窗口特有
+   的层级与 #actions 圆形外观；品牌底前景沿用 --sc-on-secondary。 */
 .sc-fullscreen-dialog__appbar {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
   height: calc(56px + var(--inset-top));
-  padding: var(--inset-top) var(--sc-space-2) 0;
+  padding: var(--inset-top) var(--sc-space-4) 0;
   background: var(--sc-secondary);
   color: var(--sc-on-secondary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
 }
 
 .sc-fullscreen-dialog__back {
@@ -102,6 +101,7 @@ useBackHandler(() => open.value, onBack);
   justify-content: center;
   width: 40px;
   height: 40px;
+  margin-left: -10px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -122,8 +122,10 @@ useBackHandler(() => open.value, onBack);
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--sc-font-xl);
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  color: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -132,7 +134,9 @@ useBackHandler(() => open.value, onBack);
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: var(--sc-space-2);
+  margin-left: auto;
+  padding-left: var(--sc-space-2);
 }
 
 /* 槽内容编译在页面作用域，这里只补齐工具按钮的圆形外观与前景继承。 */

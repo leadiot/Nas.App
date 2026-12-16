@@ -172,7 +172,7 @@ class SmsPlugin(private val activity: Activity) : Plugin(activity) {
                     item.put("priority", it.number(it.getColumnIndex("priority")).toInt())
                     item.put(
                         "replyPathPresent",
-                        it.number(it.getColumnIndex(Telephony.Sms.REPLY_PATH_PRESENT)).toInt(),
+                        it.text(it.getColumnIndex(Telephony.Sms.REPLY_PATH_PRESENT)),
                     )
                     item.put("deliveryDate", 0)
                     item.put("lockedAs", 0)

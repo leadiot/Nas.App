@@ -295,11 +295,16 @@ onDeactivated(() => {
         </template>
       </ScList>
     </ScPanel>
-    <ScFab v-if="!selectMode" :aria-label="$t('app.contacts.add')" @click="openCreate">
+
+    <!-- 添加联系人按钮 -->
+    <ScFab v-if="!selectMode && !editor && !detail" :aria-label="$t('app.contacts.add')" @click="openCreate">
       <ScIcon name="plus" />
     </ScFab>
+
+    <!-- 导入联系人按钮 -->
     <input ref="fileInput" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden @change="importFile" />
 
+    <!-- 详情弹窗 -->
     <ScFullscreenDialog :open="detail" :title='$t("app.contacts.detail")' :back="() => (detail = null)"
       body-class="contacts-detail-body">
       <div class="ap-detail-hero contacts-detail-hero">
@@ -356,6 +361,7 @@ onDeactivated(() => {
       </template>
     </ScFullscreenDialog>
 
+    <!-- 编辑/添加联系人弹窗 -->
     <ScFullscreenDialog :open="editor" :title='form.id ? $t("app.contacts.edit") : $t("app.contacts.add")'
       :back="requestCloseEditor" body-class="contacts-edit-body">
       <template #actions>
@@ -456,6 +462,7 @@ onDeactivated(() => {
       </button>
     </ScFullscreenDialog>
 
+    <!-- 确认弹窗 -->
     <ScDialog :open="!!dialog" :title="dialogTitle" @close="dialog = null">
       <p class="contacts-dialog-hint">{{ dialogHint }}</p>
       <template #actions>
