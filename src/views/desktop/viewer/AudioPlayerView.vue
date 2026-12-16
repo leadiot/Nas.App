@@ -388,7 +388,8 @@ function handleClose() {
       >
         <span class="au-track-index">{{ at + 1 }}</span>
         <span class="au-track-name">{{ track.name }}</span>
-        <ScIcon v-if="at === index" class="au-track-state" :name="playing ? 'pause' : 'play'" />
+        <ScIcon v-if="at === index" :name="playing ? 'pause' : 'play'" :size="16"
+          color="var(--accent)" />
       </button>
     </div>
 
@@ -585,14 +586,6 @@ function handleClose() {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* ScIcon 的 class 会合并到 svg 根节点，这里直接约束根节点尺寸（:deep(svg) 不会命中自身） */
-.au-track-state {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--accent);
 }
 
 .au-bottom {

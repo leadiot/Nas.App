@@ -186,7 +186,7 @@ onActivated(loadRecent);
 <template>
   <div class="home-page">
     <button type="button" class="search-bar" @click="openSearch">
-      <ScIcon name="search" class="search-icon" />
+      <ScIcon name="search" :size="24" />
       <span class="search-hint">{{ $t("home.searchHint") }}</span>
     </button>
 
@@ -259,12 +259,6 @@ onActivated(loadRecent);
   color: var(--text-soft);
   cursor: pointer;
   text-align: left;
-}
-
-.search-icon {
-  flex: none;
-  width: 24px;
-  height: 24px;
 }
 
 .search-hint {

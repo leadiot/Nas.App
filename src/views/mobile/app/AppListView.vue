@@ -15,7 +15,7 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
           <button type="button" class="app-item" @click="goTo(entry.page)">
             <span class="app-icon"><ScIcon :name="entry.icon" /></span>
             <span class="app-name">{{ $t(entry.titleKey) }}</span>
-            <ScIcon class="app-arrow" name="chevron-right" />
+            <ScIcon name="chevron-right" :size="18" color="var(--sc-on-surface-hint)" />
           </button>
         </ScCard>
       </ScList>
@@ -65,12 +65,5 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
   font-size: var(--sc-font-lg);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.app-arrow {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--sc-on-surface-hint);
 }
 </style>

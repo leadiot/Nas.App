@@ -148,7 +148,7 @@ async function onVersionTap() {
               <span class="link-card-title">{{ $t(item.titleKey) }}</span>
               <span class="link-card-sub">{{ item.subtitle || $t(item.subtitleKey) }}</span>
             </span>
-            <ScIcon v-if="item.url" class="link-card-arrow" name="external" />
+            <ScIcon v-if="item.url" name="external" :size="16" color="var(--muted)" />
           </button>
         </div>
       </ScCard>
@@ -303,12 +303,6 @@ async function onVersionTap() {
   white-space: nowrap;
 }
 
-.link-card-arrow {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--muted);
-}
 
 @media (max-width: 640px) {
   .about-grid,

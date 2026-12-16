@@ -221,7 +221,7 @@ onActivated(loadRecent);
       <div v-if="cards.length > 1" class="ticker-controls">
         <button type="button" class="ticker-arrow" :aria-label="$t('home.ticker.prev')"
           @click="scrollTicker(activeDot - 1)">
-          <ScIcon name="chevron-right" class="arrow-left" />
+          <ScIcon name="chevron-left" :size="16" />
         </button>
         <div class="ticker-dots" aria-hidden="true">
           <button v-for="(_, index) in cards" :key="index" type="button" class="ticker-dot"
@@ -230,7 +230,7 @@ onActivated(loadRecent);
         </div>
         <button type="button" class="ticker-arrow" :aria-label="$t('home.ticker.next')"
           @click="scrollTicker(activeDot + 1)">
-          <ScIcon name="chevron-right" />
+          <ScIcon name="chevron-right" :size="16" />
         </button>
       </div>
     </ScCard>
@@ -245,7 +245,7 @@ onActivated(loadRecent);
           <button v-for="entry in QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
             @click="openQuick(entry)">
             <span class="quick-icon">
-              <ScIcon :name="entry.icon" />
+              <ScIcon :name="entry.icon" :size="22" />
             </span>
             <span class="quick-copy">
               <span class="quick-name">{{ $t(entry.titleKey) }}</span>
@@ -276,7 +276,7 @@ onActivated(loadRecent);
         <ScList :loading="loading" :empty="!recent.length" max-height="460px">
           <template #loading>{{ $t("home.recent.loading") }}</template>
           <template #empty>
-            <ScIcon name="file" class="placeholder-icon" />
+            <ScIcon name="file" :size="32" color="var(--sc-on-surface-hint)" />
             <p>{{ $t("home.recent.empty") }}</p>
           </template>
           <ScListItem v-for="(row, index) in recent" :key="row.id || index" @click="openRecent(row)">
@@ -427,15 +427,6 @@ onActivated(loadRecent);
   color: var(--accent);
 }
 
-.ticker-arrow svg {
-  width: 16px;
-  height: 16px;
-}
-
-.arrow-left {
-  transform: rotate(180deg);
-}
-
 .ticker-dots {
   display: flex;
   align-items: center;
@@ -528,10 +519,6 @@ onActivated(loadRecent);
   color: var(--accent);
 }
 
-.quick-icon svg {
-  width: 22px;
-  height: 22px;
-}
 
 .quick-copy {
   display: flex;
@@ -603,11 +590,6 @@ onActivated(loadRecent);
   font-size: var(--sc-font-xs);
 }
 
-.placeholder-icon {
-  width: 32px;
-  height: 32px;
-  color: var(--sc-on-surface-hint);
-}
 
 button:focus-visible {
   outline: 2px solid var(--accent);

@@ -46,7 +46,7 @@ const propsInfo = [
 
     <div class="icon-grid">
       <div v-for="name in ICON_SAMPLES" :key="name" class="icon-cell">
-        <ScIcon :name="name" />
+        <ScIcon :name="name" :size="22" color="var(--sc-primary)" />
         <span>{{ name }}</span>
       </div>
     </div>
@@ -87,10 +87,5 @@ const propsInfo = [
   border-radius: var(--sc-radius-sm);
   font-size: 11px;
   color: var(--sc-on-surface-variant);
-}
-.icon-cell svg {
-  width: 22px;
-  height: 22px;
-  color: var(--sc-primary);
 }
 </style>

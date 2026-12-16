@@ -43,7 +43,8 @@ defineProps({
       </slot>
     </span>
     <span v-if="$slots.trailing" class="sc-list-item__trailing"><slot name="trailing" /></span>
-    <ScIcon v-if="arrow" name="chevron-right" class="sc-list-item__arrow" />
+    <ScIcon v-if="arrow" name="chevron-right" :size="16"
+      color="var(--sc-on-surface-hint)" />
   </button>
 </template>
 
@@ -137,13 +138,6 @@ defineProps({
   color: var(--sc-on-surface-hint);
   font-size: var(--sc-font-xs);
   font-variant-numeric: tabular-nums;
-}
-
-.sc-list-item__arrow {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--sc-on-surface-hint);
 }
 
 @media (prefers-reduced-motion: reduce) {

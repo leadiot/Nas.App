@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
     <nav v-if="!isChildPage && !immersive" class="tabbar">
       <button v-for="section in mobileSections" :key="section.key" type="button" class="tab"
         :class="{ active: section.key === currentSection.key }" @click="selectSection(section)">
-        <ScIcon class="tab-icon" :name="section.icon" />
+        <ScIcon :name="section.icon" :size="22" />
         <span class="tab-label">{{ $t(section.titleKey) }}</span>
       </button>
     </nav>
@@ -250,11 +250,6 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--muted);
   font-size: 12px;
-}
-
-.tab-icon {
-  width: 22px;
-  height: 22px;
 }
 
 .tab-label {

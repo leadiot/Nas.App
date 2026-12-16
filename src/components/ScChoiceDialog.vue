@@ -86,7 +86,7 @@ function onKeydown(event, index) {
         @keydown="onKeydown($event, index)"
       >
         <span>{{ item.labelKey ? $t(item.labelKey) : item.label }}</span>
-        <ScIcon v-if="item.key === value" name="check" class="sc-choice-dialog__check" />
+        <ScIcon v-if="item.key === value" name="check" :size="18" />
       </button>
     </div>
     <template #actions>
@@ -140,12 +140,6 @@ function onKeydown(event, index) {
 .sc-choice-dialog__item:focus-visible {
   outline: 2px solid var(--sc-focus-ring);
   outline-offset: 2px;
-}
-
-.sc-choice-dialog__check {
-  flex: none;
-  width: 18px;
-  height: 18px;
 }
 </style>
 

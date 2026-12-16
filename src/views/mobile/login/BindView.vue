@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
 
         <div class="bind-actions">
           <button type="button" class="bind-scan" :disabled="submitting" @click="openScan">
-            <ScIcon name="scan" class="bind-scan-icon" />
+            <ScIcon name="scan" :size="16" />
             <span>{{ $t("bind.scan") }}</span>
           </button>
           <button type="button" class="bind-demo" :disabled="submitting" @click="useDemo">
@@ -454,11 +454,6 @@ onBeforeUnmount(() => {
   color: var(--brand);
 }
 
-.bind-scan-icon {
-  width: 16px;
-  height: 16px;
-  color: currentColor;
-}
 
 .bind-demo {
   color: var(--muted);

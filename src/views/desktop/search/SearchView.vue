@@ -281,7 +281,7 @@ onActivated(() => {
   <ScPage :title="$t('search.title')">
     <div class="search-page">
       <form class="search-form" @submit.prevent="performSearch()">
-        <ScIcon name="search" class="search-icon" />
+        <ScIcon name="search" :size="18" color="var(--muted)" />
         <input
           v-model="keyword"
           type="text"
@@ -382,11 +382,6 @@ onActivated(() => {
   border-color: var(--accent);
 }
 
-.search-icon {
-  width: 18px;
-  height: 18px;
-  color: var(--muted);
-}
 
 .search-input {
   flex: 1;

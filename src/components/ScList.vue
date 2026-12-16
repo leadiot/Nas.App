@@ -39,7 +39,7 @@ defineProps({
     </div>
     <div v-else-if="empty" class="sc-list__state sc-list__state--empty">
       <slot name="empty">
-        <ScIcon v-if="emptyIcon" :name="emptyIcon" class="sc-list__state-icon" />
+        <ScIcon v-if="emptyIcon" :name="emptyIcon" :size="32" color="var(--sc-on-surface-hint)" />
         <p>{{ $t("common.empty") }}</p>
       </slot>
     </div>
@@ -87,9 +87,4 @@ defineProps({
   margin: 0;
 }
 
-.sc-list__state-icon {
-  width: 32px;
-  height: 32px;
-  color: var(--sc-on-surface-hint);
-}
 </style>

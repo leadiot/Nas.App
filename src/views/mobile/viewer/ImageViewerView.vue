@@ -467,7 +467,7 @@ onBeforeUnmount(() => {
       />
       <div v-if="loading" class="state">{{ $t("common.loading") }}</div>
       <div v-else-if="failed" class="state state-error">
-        <ScIcon name="toast-alert" class="state-icon" />
+        <ScIcon name="toast-alert" :size="40" color="var(--sc-on-surface-hint)" />
         <span>{{ $t("imageViewer.loadFailed") }}</span>
         <ScButton round class="retry-btn" @click="retryLoad">
           {{ $t("common.retry") }}
@@ -594,11 +594,6 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
-.state-icon {
-  width: 40px;
-  height: 40px;
-  color: var(--sc-on-surface-hint);
-}
 
 .retry-btn {
   padding: 0 16px;

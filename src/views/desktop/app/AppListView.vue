@@ -21,7 +21,7 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
       >
         <span class="app-icon"><ScIcon :name="entry.icon" /></span>
         <span class="app-name">{{ $t(entry.titleKey) }}</span>
-        <ScIcon class="app-arrow" name="chevron-right" />
+        <ScIcon name="chevron-right" :size="16" color="var(--sc-on-surface-hint)" />
       </button>
     </div>
     <p v-else class="app-empty">{{ $t("common.empty") }}</p>
@@ -79,13 +79,6 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.app-arrow {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--sc-on-surface-hint);
 }
 
 .app-empty {

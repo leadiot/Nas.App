@@ -172,7 +172,7 @@ function chooseFile(event) {
     </div>
 
     <ScTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.contacts.empty')" @row-dblclick="openEdit">
-      <template #cell-name="{ row }"><span class="contact-name"><ScIcon name="app-contacts" />{{ row.name || "—" }}</span></template>
+      <template #cell-name="{ row }"><span class="contact-name"><ScIcon name="app-contacts" :size="18" color="var(--sc-primary)" />{{ row.name || "—" }}</span></template>
       <template #cell-phone="{ row }">{{ contactPrimaryPhone(row) || "—" }}</template>
       <template #cell-email="{ row }">{{ contactPrimaryEmail(row) || "—" }}</template>
       <template #cell-company="{ row }">{{ row.company || "—" }}</template>
@@ -267,7 +267,6 @@ function chooseFile(event) {
 
 <style scoped>
 .contact-name { display: inline-flex; align-items: center; gap: 8px; color: var(--sc-on-surface); }
-.contact-name svg { width: 18px; height: 18px; color: var(--sc-primary); }
 .row-actions { display: flex; gap: 6px; }
 .row-actions :deep(.sc-button) { height: 26px; padding: 0 8px; font-size: 12px; }
 .contact-tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--sc-outline); }

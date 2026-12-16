@@ -245,7 +245,7 @@ onDeactivated(() => {
             <span class="sms-detail-label">{{ $t("app.sms.address") }}</span>
             <span class="sms-detail-value">{{ detail.address || "—" }}</span>
           </span>
-          <ScIcon class="sms-detail-arrow" name="chevron-right" />
+          <ScIcon name="chevron-right" :size="20" color="var(--sc-on-surface-variant)" />
         </a>
         <div class="sms-card-divider"></div>
         <div class="sms-detail-row">
@@ -294,7 +294,7 @@ onDeactivated(() => {
           <ScIcon name="label" />
         </span>
         <span class="sms-type-value">{{ typeLabel(form.type) }}</span>
-        <ScIcon class="sms-type-arrow" name="chevron-right" />
+        <ScIcon name="chevron-right" :size="20" color="var(--sc-on-surface-variant)" />
       </ScCard>
 
       <ScCard bare class="sms-body-card">
@@ -416,14 +416,6 @@ onDeactivated(() => {
   word-break: break-all;
 }
 
-.sms-detail-arrow {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin-left: 8px;
-  color: var(--sc-on-surface-variant);
-}
-
 .sms-card-divider {
   height: 1px;
   margin: 0 12px;
@@ -499,13 +491,6 @@ onDeactivated(() => {
   flex: 1;
   color: var(--sc-on-surface);
   font-size: 14px;
-}
-
-.sms-type-arrow {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  color: var(--sc-on-surface-variant);
 }
 
 .sms-body-head {

@@ -328,7 +328,8 @@ onDeactivated(() => {
                   <span class="contacts-detail-type">{{ typeLabel(group, item.type) }}</span>
                   <span class="contacts-detail-value">{{ item.value }}</span>
                 </span>
-                <ScIcon v-if="group.prefix" class="contacts-detail-arrow" name="chevron-right" />
+                <ScIcon v-if="group.prefix" name="chevron-right" :size="20"
+                  color="var(--sc-on-surface-variant)" />
               </component>
             </template>
           </ScCard>
@@ -348,7 +349,8 @@ onDeactivated(() => {
                 <span class="contacts-detail-type">{{ item.label }}</span>
                 <span class="contacts-detail-value" :class="{ multiline: item.multiline }">{{ item.value }}</span>
               </span>
-              <ScIcon v-if="item.website" class="contacts-detail-arrow" name="chevron-right" />
+              <ScIcon v-if="item.website" name="chevron-right" :size="20"
+                color="var(--sc-on-surface-variant)" />
             </component>
           </template>
         </ScCard>
@@ -599,14 +601,6 @@ onDeactivated(() => {
 
 .contacts-detail-value.multiline {
   white-space: pre-wrap;
-}
-
-.contacts-detail-arrow {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin-left: 8px;
-  color: var(--sc-on-surface-variant);
 }
 
 .contacts-card-divider {
