@@ -4,11 +4,14 @@
  * 点击结果跳转对应查看器页面（与移动端公共空间一致）。
  -->
 <script setup>
-import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onMounted, ref, watch } from "vue";
+import ScPage from "@/components/ScPage.vue";
+import ScButton from "@/components/ScButton.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScTabs from "@/components/ScTabs.vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScInput from "@/components/ScInput.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import {
@@ -104,6 +107,13 @@ async function clearHistory() {
   } catch (e) {
     error.value = errorText(e);
   }
+}
+
+// ScInput 的 clearable 只清 v-model；这里同步把结果态退回初始，等价于原手写清除按钮。
+function onClear() {
+  searched.value = false;
+  results.value = [];
+  error.value = "";
 }
 
 // 每次搜索递增序号，过期响应直接丢弃，避免连续搜索时旧结果覆盖新结果。
@@ -213,152 +223,100 @@ onActivated(() => {
 </script>
 
 <template>
-  <div class="search-page">
-      <form class="search-form" @submit.prevent="performSearch()">
-        <ScIcon name="search" class="search-icon" />
-        <input v-model="keyword" type="text" class="search-input" :placeholder="$t('home.searchHint')"
-          :aria-label="$t('home.searchHint')" />
-        <button v-if="keyword" type="button" class="clear-button" :aria-label="$t('common.clear')"
-          @click="keyword = ''; searched = false; results = []">
-          <ScIcon name="close" />
-        </button>
-        <ScButton type="primary" native-type="submit" class="search-button">{{ $t("common.search") }}</ScButton>
-      </form>
+  <ScPage :title="$t('search.title')">
+    <form class="sv-search-form" @submit.prevent="performSearch()">
+      <ScInputGroup class="sv-search-group">
+        <ScInput v-model="keyword" clearable size="large" type="search"
+          :placeholder="$t('home.searchHint')" :aria-label="$t('home.searchHint')" @clear="onClear">
+          <template #prefix><ScIcon name="search" /></template>
+        </ScInput>
+        <ScButton type="primary" size="large" native-type="submit">{{ $t("common.search") }}</ScButton>
+      </ScInputGroup>
+    </form>
 
-      <p v-if="kindTitle" class="kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>
+    <p v-if="kindTitle" class="sv-kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>
 
-      <template v-if="!searched">
-        <ScCard v-if="history.length" flush>
-          <div class="panel-head">
-            <span>{{ $t("search.history") }}</span>
-            <button type="button" class="text-button" @click="clearHistory">
-              {{ $t("common.clear") }}
-            </button>
-          </div>
-          <div class="history-chips">
-            <button v-for="item in history" :key="item.id" type="button" class="history-chip" @click="useHistory(item)">
-              {{ item.keyword }}
-            </button>
-          </div>
-        </ScCard>
-        <p class="search-tip">{{ $t("search.tip") }}</p>
-      </template>
+    <template v-if="!searched">
+      <ScCard v-if="history.length" flush>
+        <div class="sv-panel-head">
+          <span>{{ $t("search.history") }}</span>
+          <ScButton variant="text" size="small" @click="clearHistory">{{ $t("common.clear") }}</ScButton>
+        </div>
+        <div class="sv-history-chips">
+          <ScButton v-for="item in history" :key="item.id" variant="plain" round class="sv-history-chip"
+            @click="useHistory(item)">
+            {{ item.keyword }}
+          </ScButton>
+        </div>
+      </ScCard>
+      <p class="sv-tip">{{ $t("search.tip") }}</p>
+    </template>
 
-      <template v-else>
-        <ScTabs v-model="tab" :items="tabs" :aria-label="$t('search.title')" @change="onTabChange" />
+    <template v-else>
+      <ScTabs v-model="tab" :items="tabs" :aria-label="$t('search.title')" @change="onTabChange" />
 
-        <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
-        <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
-        <ScCard v-else flush>
-          <ScList>
-            <ScListItem v-for="row in results" :key="row.key"
-              :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" @click="openResult(row)">
-              <template #icon><ScIcon :name="fileIconName(row)" /></template>
-              <span class="cell-title">{{ row.name }}</span>
-              <span class="cell-sub">{{ row.meta || $t("files.file") }}</span>
-              <span class="cell-meta">{{ formatShortTime(row.time) }}</span>
-            </ScListItem>
-          </ScList>
-        </ScCard>
-      </template>
-  </div>
+      <ScCard flush>
+        <ScList :loading="loading" :empty="!loading && !results.length" empty-icon="search">
+          <template #empty><p>{{ $t("search.empty") }}</p></template>
+          <ScListItem v-for="row in results" :key="row.key"
+            :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" @click="openResult(row)">
+            <template #icon><ScIcon :name="fileIconName(row)" /></template>
+            <span class="cell-title">{{ row.name }}</span>
+            <span class="cell-sub">{{ row.meta || $t("files.file") }}</span>
+            <span class="cell-meta">{{ formatShortTime(row.time) }}</span>
+          </ScListItem>
+        </ScList>
+      </ScCard>
+    </template>
+  </ScPage>
 </template>
 
 <style scoped>
-.kind-hint {
-  margin: 10px 0 0;
-  color: var(--accent);
-  font-size: 12px;
-}
-
-.search-form {
+/* 搜索组撑满：ScInputGroup 默认 inline-flex，这里占满整行并让输入框吃掉剩余宽度。
+   拼合外观（无缝、接缝无圆角、聚焦抬层级）由 ScInputGroup 内聚。 */
+.sv-search-group {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 4px 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--panel);
+  width: 100%;
 }
 
-.search-icon {
-  width: 18px;
-  height: 18px;
-  color: var(--muted);
-}
-
-.search-input {
+.sv-search-group :deep(.sc-input) {
   flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--text);
-  font-size: 14px;
 }
 
-.search-button {
-  flex: none;
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 16px;
-  font-size: 13px;
+.sv-kind-hint {
+  margin: 0;
+  color: var(--sc-primary);
+  font-size: var(--sc-font-sm);
 }
 
-.clear-button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
-}
-
-.panel-head {
+.sv-panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px 6px;
-  color: var(--muted);
-  font-size: 13px;
+  padding: var(--sc-space-3) var(--sc-space-4) var(--sc-space-1);
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-sm);
 }
 
-.text-button {
-  border: none;
-  background: transparent;
-  color: var(--accent);
-  font-size: 13px;
-}
-
-.history-chips {
+.sv-history-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 6px 14px 14px;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-1) var(--sc-space-4) var(--sc-space-4);
 }
 
-.history-chip {
+.sv-history-chip {
   max-width: 100%;
-  padding: 6px 12px;
   overflow: hidden;
-  border: none;
-  border-radius: 16px;
-  background: var(--panel-alt);
-  color: var(--text);
-  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.search-tip {
-  padding: 32px 8px;
-  color: var(--muted);
-  font-size: 13px;
+.sv-tip {
+  margin: 0;
+  padding: var(--sc-space-6) var(--sc-space-2);
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-sm);
   text-align: center;
 }
 </style>

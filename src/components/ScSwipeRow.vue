@@ -11,6 +11,8 @@ import { swipeState } from "@/composables/useSwipe";
 const props = defineProps({
   // 单个操作按钮宽度（px），总宽度 = width × actions.length
   width: { type: Number, default: 80 },
+  // 是否显示分隔线（cards 形态下忽略）
+  divided: { type: Boolean, default: false },
   // { key, label, variant }；variant 缺省时 delete 按危险色、其余按品牌色
   actions: { type: Array, default: () => [] },
 });
@@ -138,7 +140,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="sc-swipe" @touchstart.passive="onStart" @touchmove="onMove" @touchend="onEnd" @touchcancel="onEnd">
+  <div class="sc-swipe" :class="{'sc-swipe--divided': divided}" @touchstart.passive="onStart" @touchmove="onMove" @touchend="onEnd" @touchcancel="onEnd">
     <div
       v-if="actions.length"
       class="sc-swipe__actions"
@@ -176,6 +178,10 @@ onBeforeUnmount(() => {
   position: relative;
   overflow: hidden;
   background: var(--sc-row);
+}
+
+.sc-swipe--divided {
+  border-bottom: 1px solid var(--sc-outline);
 }
 
 .sc-swipe__actions {

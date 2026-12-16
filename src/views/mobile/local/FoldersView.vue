@@ -500,6 +500,7 @@ function onRowKeydown(event, row) {
       <ScList
         :loading="loading && displayRows.length === 0"
         :empty="!loading && displayRows.length === 0"
+        :divided="false"
       >
         <template #empty>
           <div class="mf-empty">
@@ -519,6 +520,7 @@ function onRowKeydown(event, row) {
           @click="onRowClick(row)"
           @open="openRowId = row.id"
           @close="openRowId = null"
+          :divided="true"
         >
           <!-- 行内含 watch / more 两个按钮，不能用 ScListItem（其根节点是 button）。
                分隔线由 ScList 统一提供，本行只补布局与点击态。 -->

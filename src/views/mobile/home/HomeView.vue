@@ -225,8 +225,8 @@ onActivated(loadRecent);
     <ScTabs v-model="tab" :items="tabs" :aria-label="$t('home.section.recent')" @change="onTabChange" />
 
     <ScCard v-if="recent.length" flush class="recent-card">
-      <ScList>
-        <ScListItem v-for="(row, index) in recent" :key="row.id || index"
+      <ScList :divided="true">
+        <ScListItem v-for="(row, index) in recent" :key="row.id || index" :divided="false"
           :title="row.name" :subtitle="formatShortTime(row.time)" @click="openRecent(row)">
           <template #icon><ScIcon :name="fileIconName(row)" /></template>
         </ScListItem>

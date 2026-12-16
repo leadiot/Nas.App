@@ -24,7 +24,7 @@ function open(key) {
 
 <template>
   <ScPage :title="$t('menu.remote')" layout="flush">
-    <ScList :divided="false">
+    <ScList>
       <ScListItem v-for="entry in entries" :key="entry.key"
         class="rv-row" :class="entry.key" :title="$t(entry.titleKey)"
         :aria-label="$t(entry.titleKey)" @click="open(entry.key)">
@@ -35,23 +35,6 @@ function open(key) {
 </template>
 
 <style scoped>
-/* 入口行对齐原生：40px 圆形图标 + 回收站红色；沿用 ScListItem 的箭头与点击态 */
-:deep(.rv-row.sc-list-item) {
-  min-height: 64px;
-  padding: 10px 14px;
-}
-
-:deep(.rv-row .sc-list-item__icon) {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-}
-
-:deep(.rv-row .sc-list-item__icon svg) {
-  width: 22px;
-  height: 22px;
-}
-
 :deep(.rv-row.trash .sc-list-item__icon) {
   color: var(--sc-error);
 }

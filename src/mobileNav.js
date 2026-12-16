@@ -70,7 +70,7 @@ const MOBILE_PAGES = {
   [PAGE_KEYS.contacts]: { titleKey: "quick.contacts", component: AppContactsView },
   [PAGE_KEYS.sms]: { titleKey: "quick.sms", component: AppSmsView },
   [PAGE_KEYS.totp]: { titleKey: "quick.totp", component: AppTotpView },
-  [PAGE_KEYS.search]: { titleKey: "search.title", component: SearchView, meta: { padding: true } },
+  [PAGE_KEYS.search]: { titleKey: "search.title", component: SearchView },
   [PAGE_KEYS.remote]: { titleKey: "mobile.nav.remote", component: RemoteView },
   [PAGE_KEYS.mine]: { titleKey: "mine.title", component: ProfilesView },
   [PAGE_KEYS.about]: { titleKey: "menu.about", component: AboutView },

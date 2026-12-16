@@ -13,8 +13,8 @@ defineProps({
   loading: { type: Boolean, default: false },
   /** 空数据：显示内建空态，替代默认槽 */
   empty: { type: Boolean, default: false },
-  /** 行间显示分隔线（cards 形态下忽略） */
-  divided: { type: Boolean, default: true },
+  /** 行间显示分隔线 */
+  divided: { type: Boolean, default: false },
   /** 列表形态：rows 连续行 + 分隔线；cards 独立卡片 + 间隙（行用 ScCard） */
   variant: {
     type: String,

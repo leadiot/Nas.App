@@ -173,22 +173,6 @@ onDeactivated(() => {
   font-weight: 600;
 }
 
-/* 列表行对齐原生：40px 圆形图标 + 加粗文件名 + 单行创建时间 */
-:deep(.dl-row.sc-list-item) {
-  padding: 10px 14px;
-}
-
-:deep(.dl-row .sc-list-item__icon) {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-}
-
-:deep(.dl-row .sc-list-item__icon svg) {
-  width: 22px;
-  height: 22px;
-}
-
 .dl-name {
   overflow: hidden;
   color: var(--sc-on-surface);

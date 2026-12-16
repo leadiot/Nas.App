@@ -14,6 +14,8 @@ defineProps({
   subtitle: { type: String, default: "" },
   /** 键盘 / 选中高亮态 */
   active: { type: Boolean, default: false },
+  /** 是否显示分隔线 */
+  divided: { type: Boolean, default: true },
   /** 是否显示右侧箭头 */
   arrow: { type: Boolean, default: true },
   /** 图标色调：default 用主色，folder 用目录金色（--sc-folder），底色不变 */
@@ -25,7 +27,7 @@ defineProps({
   <button
     type="button"
     class="sc-list-item"
-    :class="{ 'sc-list-item--active': active }"
+    :class="{ 'sc-list-item--active': active, 'sc-list-item--divided': divided }"
     v-bind="$attrs"
   >
     <span v-if="$slots.leading" class="sc-list-item__leading"><slot name="leading" /></span>
@@ -54,12 +56,15 @@ defineProps({
   min-height: 54px;
   padding: var(--sc-space-2) var(--sc-space-4);
   border: 0;
-  border-bottom: 1px solid var(--sc-outline);
   background: transparent;
   color: var(--sc-on-surface);
   text-align: left;
   cursor: pointer;
   transition: background var(--sc-motion-fast) var(--sc-ease);
+}
+
+.sc-list-item--divided {
+  border-bottom: 1px solid var(--sc-outline);
 }
 
 .sc-list-item:hover,
@@ -73,16 +78,19 @@ defineProps({
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 34px;
+  /* width: 34px;
   height: 34px;
-  border-radius: var(--sc-radius-md);
+  border-radius: var(--sc-radius-md); */
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
   background: var(--sc-primary-soft);
   color: var(--sc-primary);
 }
 
 .sc-list-item__icon :deep(svg) {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
 }
 
 .sc-list-item__icon--folder {

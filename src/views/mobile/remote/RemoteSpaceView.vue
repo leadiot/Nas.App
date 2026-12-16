@@ -396,22 +396,6 @@ function onRowClick(row) {
   padding: 10px 14px;
 }
 
-/* 列表行对齐原生：40px 圆形图标 + 加粗文件名 + 单行时间描述 */
-:deep(.mr-row.sc-list-item) {
-  padding: 10px 14px;
-}
-
-:deep(.mr-row .sc-list-item__icon) {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-}
-
-:deep(.mr-row .sc-list-item__icon svg) {
-  width: 22px;
-  height: 22px;
-}
-
 .mr-name {
   overflow: hidden;
   color: var(--sc-on-surface);

@@ -244,26 +244,6 @@ async function confirmClear() {
   padding: 10px 14px;
 }
 
-/* 对齐原生：勾选圈 + 40px 圆形图标 + 两行文字 + 右侧时间 */
-:deep(.mt-row.sc-list-item) {
-  padding: 10px 14px;
-}
-
-:deep(.mt-row.selected.sc-list-item) {
-  background: var(--sc-primary-soft);
-}
-
-:deep(.mt-row .sc-list-item__icon) {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-}
-
-:deep(.mt-row .sc-list-item__icon svg) {
-  width: 22px;
-  height: 22px;
-}
-
 .mt-check {
   display: inline-flex;
   flex: none;

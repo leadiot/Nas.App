@@ -287,8 +287,15 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   `ScPage` 通过 `usePageMeta` 注册元数据，页面不再自持顶栏。`ownAppbar` 开关、
   `FLUSH_PAGE_KEYS` 静态表、`#mobile-appbar-actions` Teleport 与 `.mobile .view` 全局边距规则全部删除，
   详见 §3「`ScPage` + 宿主 chrome」。
-- **遗留页**：首页 / 搜索仍自绘内容（未用 `ScPage`），由 `meta.padding: true` 让宿主补内边距；
-  四类查看器用 `meta.chrome: "none"` 保持沉浸式。二者迁移到 `ScPage` 后即可删掉对应 meta。
+- **遗留页**：首页仍自绘内容（未用 `ScPage`），由 `meta.padding: true` 让宿主补内边距，
+  后续迁移到 `ScPage` 后即可删掉该 meta；搜索页已迁移到 `ScPage`，`meta.padding` 已删除。
+  四类查看器用 `meta.chrome: "none"` 保持沉浸式。
+- **移动端搜索页**（`views/mobile/search/SearchView.vue`）：按宿主 chrome 方案重排为 `ScPage`
+  → `ScInputGroup + ScInput(clearable, #prefix 搜索图标) + ScButton` 搜索组（撑满整行，`ScInputGroup`
+  内聚拼合外观）→ 未搜索时历史 chip（手写按钮改 `ScButton variant="plain" round`）；搜索时
+  `ScTabs` → `ScCard flush + ScList`（loading / empty / 结果三态合并到列表内建态，`#empty` 覆盖
+  搜索空文案）。令牌归一到 sc-*，原 `.search-*` / `.panel-head` / `.history-*` / `.search-tip`
+  手写样式全部删除，`mobileNav.js` 的 `meta.padding` 同步删除。
 - **同步目录页**（`views/mobile/local/FoldersView.vue`）：按宿主 chrome 方案重排为
   `ScPage(layout="fill")` → `ScPanel surface`（唯一滚动层）→ `ScList`（内建 loading / empty +
   `ScSwipeRow` 行）→ `ScLoadMore`；顶栏操作走 `#actions` 注册的「新建 + `ScPopupMenu`」，
@@ -318,6 +325,8 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   **独立搜索页不动**：桌面 / 移动 `SearchView.vue` 各有自己的 scoped `.search-input`，
   `mobile.css` 的 `.mobile .search-input { width:96px }` 与 `DesktopLayout` 的
   `topbar-search-input` 均保留。
+  （后续移动端 `SearchView` 已重排到 `ScPage + ScInputGroup`，其 scoped `.search-input` 删除；
+  `.mobile .search-input { width:96px }` 现仅剩列表页拼合搜索框的潜在命中，桌面搜索页原样保留。）
 - **表格全量迁移**：`DataTable.vue` 已删除，11 个桌面列表页统一用 `ScTable`；`main.css` 的
   `.table-wrap` / `.data-table*` / `.col-check` / `.empty-row` 规则同步删除，
   `mobile.css` 的 `.mobile .data-table th/td` 死规则清除。`.cell-name` / `.file-name` /
