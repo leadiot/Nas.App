@@ -4,6 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScFab from "@/components/ScFab.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -227,9 +228,9 @@ onDeactivated(() => {
           </template>
         </ScList>
       </ScPanel>
-      <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.sms.add')" @click="openCreate">
+      <ScFab v-if="!selectMode" :aria-label="$t('app.sms.add')" @click="openCreate">
         <ScIcon name="plus" />
-      </button>
+      </ScFab>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
 
     <ScFullscreenDialog :open="detail" :title='$t("app.sms.detail")' :back="() => (detail = null)" body-class="sms-detail-body">

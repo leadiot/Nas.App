@@ -48,29 +48,8 @@
   white-space: nowrap;
 }
 
-/* ── 原生对齐补充：顶栏溢出菜单、悬浮按钮、卡片列表、多选与左滑 ── */
-
-.ap-fab {
-  position: fixed;
-  z-index: 60;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: calc(78px + var(--inset-bottom));
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--sc-secondary);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
-}
-
-.ap-fab svg {
-  width: 26px;
-  height: 26px;
-}
+/* ── 原生对齐补充：顶栏溢出菜单、卡片列表、多选与左滑 ──
+   悬浮按钮已收敛为 ScFab（含 fixed 定位与尺寸），此处不再保留 .ap-fab。 */
 
 .ap-card-btn {
   display: flex;

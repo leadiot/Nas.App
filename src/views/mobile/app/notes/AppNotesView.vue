@@ -4,6 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScFab from "@/components/ScFab.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPanel from "@/components/ScPanel.vue";
@@ -482,9 +483,9 @@ onDeactivated(() => {
         <p v-if="!visible.length" class="ap-empty notes-empty" @click="fileInput?.click()">{{ $t("app.notes.empty") }}</p>
       </ScPanel>
 
-      <button v-if="!selectMode" type="button" class="ap-fab" :aria-label="$t('app.notes.new')" @click="openCreate">
+      <ScFab v-if="!selectMode" :aria-label="$t('app.notes.new')" @click="openCreate">
         <ScIcon name="plus" />
-      </button>
+      </ScFab>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
     </template>
 

@@ -115,6 +115,12 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   `btn-small`→`size="small"`、`btn-round`→`round`；原 `:loading` 从无效 HTML 属性变为
   真实 prop（自动 disabled + spinner）；自定义 class 保留用于局部尺寸覆盖。
   `main.css` 的 `.btn*` 与列表页骨架 `.row-actions .sc-button.sc-button` 保留作兼容。
+- `ScFab`：**悬浮操作按钮**（对齐 Nas.Android `FloatingActionButton`），移动端 app 主操作。
+  只固化「圆形悬浮按钮」的一致性：右下角 `fixed` 定位（`max(16px, safe-area)` + 避开 78px
+  底栏与 `--inset-bottom`）、56px 圆形、品牌色 `--sc-secondary` + 白图标、阴影、26px 图标尺寸。
+  图标走默认槽（通常是 `<ScIcon name="plus" />`）；显隐（`v-if`）、`aria-label`、`disabled`、
+  `@click` 全部经 `$attrs` 透传到根 `button`，不额外暴露 API（如无必要勿增实体）。
+  原 `.ap-fab` 已删除；短信 / 联系人 / 便签 / 动态口令四处统一为本组件。
 - `ScInput`：`v-model`、`clearable`、`size`、`#prefix/#suffix`。
 - `ScInputGroup`：纯拼合容器，把相邻 `input` / `ScInput` / `ScButton` 拼成一个视觉整体。
   容器只管外观——`gap:0`、相邻 `-1px` 负边距、接缝圆角裁 0、聚焦时抬 `z-index`；
@@ -428,7 +434,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   .sc-page__body` 的 `padding-top` 12px + `.ap-card-list` 的 `padding` 4px = 32 CSS px，与实测吻合。
   - **便签不能用 `layout="flush"`**：`flush` 语义是「贴边全宽列表」（去 body 内边距、根高 100%、
     不给 body `--fill`），供文档库 / 联系人 / 短信这类白色贴边行列表使用；便签是**卡片型页面**
-    （`.mobile-card` 圆角卡片 + `.ap-fab` fixed + `.notes-empty` 绝对定位），需要四周内边距。
+    （`.mobile-card` 圆角卡片 + `ScFab` fixed + `.notes-empty` 绝对定位），需要四周内边距。
     曾尝试改为 `flush` 再用 `body-class` + `:deep(.notes-home){padding:12px}` 补回来，
     属「换错布局再打补丁」，已撤销——`layout` 应由内容形态决定，间距问题归组件层。
   - 间距修复在 `ScPage`（见上一条「移动端根级 gap 统一清零」）：**不改便签的 layout 语义**，
@@ -440,7 +446,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
     而便签不能用 `flush`，故改为 `<ScPage ... layout="fill">`（不带 `flush`）——`ScPage` 的
     `effectiveFill` 使 body 拿到 `flex:1; min-height:0`，根拿到 `height:100%`，链路成立。
     `<ScPanel surface>` 只包 `.ap-card-list.notes-list` 与 `.ap-empty.notes-empty`（数据主体 +
-    空态都进默认槽即唯一滚动层），`.ap-fab`（`position:fixed`）与 `<input hidden>` 留在
+    空态都进默认槽即唯一滚动层），`ScFab`（`position:fixed`）与 `<input hidden>` 留在
     `ScPanel` 外、仍在 `v-if="!editor"` 内。scoped 样式补
     `:deep(.sc-panel__body) { position: relative; padding: 12px 16px }`：卡片型列表需要四周
     留白，且 `.notes-empty` 是 `absolute; inset:0`，需要滚动层作定位容器。`layout="fill"` 时

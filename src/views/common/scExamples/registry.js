@@ -32,6 +32,12 @@ export const scExamples = [
     component: example(() => import("./ButtonExample.vue")),
   },
   {
+    key: "fab",
+    name: "ScFab",
+    group: "base",
+    component: example(() => import("./FabExample.vue")),
+  },
+  {
     key: "input",
     name: "ScInput",
     group: "base",

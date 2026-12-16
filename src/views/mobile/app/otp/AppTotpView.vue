@@ -4,6 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScFab from "@/components/ScFab.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPanel from "@/components/ScPanel.vue";
@@ -619,9 +620,9 @@ onBeforeUnmount(() => {
       <button v-if="!rows.length" type="button" class="totp-empty" @click="openChoice">
         {{ $t("app.totp.empty") }}
       </button>
-      <button type="button" class="ap-fab" :aria-label="$t('app.totp.addTitle')" @click="openChoice">
+      <ScFab :aria-label="$t('app.totp.addTitle')" @click="openChoice">
         <ScIcon name="plus" />
-      </button>
+      </ScFab>
     </template>
 
     <!-- 详情：对应 activity_app_totp_info -->
