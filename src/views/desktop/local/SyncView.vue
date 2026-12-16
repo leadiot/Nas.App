@@ -181,25 +181,18 @@ onActivated(() => {
       </div>
     </div>
 
-    <div class="browser-location">
+    <div class="path-nav">
       <ScBreadcrumb :items="crumbItems" :max-items="0" @select="goToCrumb" />
     </div>
 
     <div v-if="error" class="notice">{{ error }}</div>
 
-    <ScTable
-      class="table-body"
-      row-key="path"
-      :columns="columns"
-      :rows="entries"
-      :selectable="false"
-      :loading="loading"
-      :clickable="true"
-      :empty-text="$t('files.currentEmpty')"
-      @row-dblclick="openEntry"
-    >
+    <ScTable class="table-body" row-key="path" :columns="columns" :rows="entries" :selectable="false" :loading="loading"
+      :clickable="true" :empty-text="$t('files.currentEmpty')" @row-dblclick="openEntry">
       <template #cell-name="{ row }">
-        <span class="file-mark" :class="row.isDir ? 'dir' : 'doc'"><ScIcon :name="fileIconName(row)" /></span>
+        <span class="file-mark" :class="row.isDir ? 'dir' : 'doc'">
+          <ScIcon :name="fileIconName(row)" />
+        </span>
         <span class="file-name" :title="row.name">{{ row.name }}</span>
       </template>
       <template #cell-type="{ row }">{{ row.isDir ? $t("files.folder") : $t("files.file") }}</template>
@@ -221,12 +214,18 @@ onActivated(() => {
 
     <ScDialog :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
       <dl class="detail-list">
-        <dt>{{ $t("common.name") }}</dt><dd>{{ detail.name }}</dd>
-        <dt>{{ $t("common.type") }}</dt><dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
-        <dt>{{ $t("files.virtualPath") }}</dt><dd>{{ detail.path }}</dd>
-        <dt>{{ $t("files.localPath") }}</dt><dd>{{ detail.realPath }}</dd>
-        <dt>{{ $t("common.size") }}</dt><dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
-        <dt>{{ $t("common.modified") }}</dt><dd>{{ formatTime(detail.modifyTime) }}</dd>
+        <dt>{{ $t("common.name") }}</dt>
+        <dd>{{ detail.name }}</dd>
+        <dt>{{ $t("common.type") }}</dt>
+        <dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
+        <dt>{{ $t("files.virtualPath") }}</dt>
+        <dd>{{ detail.path }}</dd>
+        <dt>{{ $t("files.localPath") }}</dt>
+        <dd>{{ detail.realPath }}</dd>
+        <dt>{{ $t("common.size") }}</dt>
+        <dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
+        <dt>{{ $t("common.modified") }}</dt>
+        <dd>{{ formatTime(detail.modifyTime) }}</dd>
       </dl>
       <template #actions>
         <ScButton @click="detail = null">{{ $t("common.close") }}</ScButton>
@@ -240,9 +239,36 @@ onActivated(() => {
 </template>
 
 <style scoped>
-.current-path { min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.detail-list { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px 14px; margin: 0; font-size: 13px; }
-.detail-list dt { color: var(--muted); }
-.detail-list dd { margin: 0; word-break: break-all; }
+.current-path {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-list {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.detail-list dt {
+  color: var(--muted);
+}
+
+.detail-list dd {
+  margin: 0;
+  word-break: break-all;
+}
 </style>

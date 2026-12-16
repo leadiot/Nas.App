@@ -718,16 +718,6 @@ button {
 }
 
 /* 路径导航条容器：同步文件 / 远端空间共用，层级标签由 ScBreadcrumb 渲染 */
-.browser-location {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-
 .pager {
   display: flex;
   align-items: center;
@@ -942,7 +932,6 @@ button {
 /* 路径输入行：输入框占满剩余宽度。 */
 .path-nav {
   flex: none;
-  margin: 10px 12px;
   padding: 8px 10px;
   border: 1px solid var(--sc-primary-border);
   border-radius: var(--sc-radius-md);

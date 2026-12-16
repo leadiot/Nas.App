@@ -180,7 +180,7 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div class="browser-location">
+    <div class="path-nav">
       <ScBreadcrumb :items="crumbItems" :max-items="0" @select="goTo" />
     </div>
 
