@@ -38,7 +38,7 @@ src/
   mobileNav.js          移动端页面表、分区、二级页返回栈；页面外观默认值在 meta（findMobilePage）
   tabs.js / session.js  标签页与登录会话状态
   layouts/              DesktopLayout（顶栏 + 侧边菜单 + 标签页）、MobileLayout
-  components/           ScPage / ScAppBar（宿主顶栏）/ ScNoticeBar（全局状态通知）/ ScButton / ScFab / ScProgress / ScSlider / ScInput / ScInputGroup / ScDialog / ScDrawer / ScChoiceDialog / ScCard / ScList + ScListItem / ScSwitch / ScTabs / ScSegmented / ScPopupMenu / ScTag / ScToast / ScTable / ScLoadMore /
+  components/           ScPage / ScAppBar（宿主顶栏）/ ScNoticeBar（全局状态通知）/ ScBreadcrumb（路径导航）/ ScButton / ScFab / ScProgress / ScSlider / ScInput / ScInputGroup / ScDialog / ScDrawer / ScChoiceDialog / ScCard / ScList + ScListItem / ScSwitch / ScTabs / ScSegmented / ScPopupMenu / ScTag / ScToast / ScTable / ScLoadMore /
                         ScSwipeRow / ScFullscreenDialog / ScScanner / ScIcon / ScExampleBlock（示例块）/ ScDemo（预览）
   views/common/scExamples/  应用内组件示例页（ScGalleryView + 每组件一个示例 SFC + registry.js）
   styles/tokens.css     sc-* 结构令牌（品牌色令牌由 palettes.js 派生）

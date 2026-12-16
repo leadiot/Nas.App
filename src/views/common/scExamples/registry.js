@@ -128,6 +128,12 @@ export const scExamples = [
     component: example(() => import("./IconExample.vue")),
   },
   {
+    key: "breadcrumb",
+    name: "ScBreadcrumb",
+    group: "shell",
+    component: example(() => import("./BreadcrumbExample.vue")),
+  },
+  {
     key: "toast",
     name: "ScToast",
     group: "base",

@@ -104,6 +104,26 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 职责边界：**背景与边框归 ScPanel 不归 ScList**——ScList 保持透明，只渲染行与分隔；
 高度与滚动只在 ScPanel 的 body 上发生，避免页面与列表双层滚动。
 
+### 路径导航：`ScBreadcrumb`
+统一文件 / 目录层级的路径展示，替换移动端原先三套手写面包屑（同步文件 `.ms-crumbs`、
+文档库 `.dl-crumbs`、远端空间全局 `.crumbs` + `.mr-crumbs`）。
+
+- `items`：`[{ label, index, current?, disabled? }]` **完整层级**，调用方无需预先折叠；
+  `label` 由调用方翻译好（含首层「根目录」），`index` 点击时原样经 `@select` 回传；
+  `current` 是不可点当前层（加粗 + `aria-current="page"`），`disabled` 是调用方自行禁用的项。
+- **中间层级折叠内聚在组件**：`items` 数量超过 `maxItems`（默认 `2`）时只保留首级与末级
+  （当前层），中间以 `gapLabel`（默认 `…`）占位且不可点；阈值内全部显示。`maxItems="0"`
+  表示永不折叠。`useDocLibrary` / `useRemoteExplorer` 已删除各自的 `gap` 折叠分支，
+  只返回完整层级映射；同步文件页本地栈也直接透传。折叠规则只有一处，避免双重折叠。
+- `separator`（默认 `/`）与 `ariaLabel` 可配，`class/style/aria-*` 经 `$attrs` 透传。
+- **职责边界**：组件管层级标签、折叠、分隔符、横向滚动与状态色；背景、内边距、描边仍由
+  外层容器负责——移动端是 `ScPanel #header`（页面自管 padding / 描边），桌面端是
+  `.browser-location`（保留边框 + 内灰底），避免把页面布局写死在组件里。
+- **迁移范围（已全覆盖）**：移动端同步文件 / 文档库 / 远端空间 3 处用默认折叠；
+  桌面同步文件、远端 Device / Public / Secret 3 页与 `SyncFolderEditor` 远端目录选择弹窗
+  保留原有「完整层级不折叠」行为（`max-items="0"`）——这些页允许点击任意中间层级回跳，
+  折叠会让中间层不可达。全局旧 `.crumbs/.crumb/.crumb-sep` 样式已删除。
+
 ### 基础控件
 - `ScButton`：`type`（default/primary/success/warning/danger/info）、
   `variant`（solid/plain/text）、`size`、`icon/round/circle/dashed/block/loading/disabled`、
@@ -1002,7 +1022,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 开发期启动 `npm run dev`，访问 `http://127.0.0.1:1420/sc-demo.html`：
 
 - 顶部控制条切换 **5 色板 × 明暗 2 主题 × 桌面/移动 2 平台**。
-- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScChoiceDialog、ScToast、ScIcon、ScLoadMore、ScFullscreenDialog、ScSegmented、ScPopupMenu。
+- 集中展示 ScPage 两端形态、全部基础控件、ScTable、ScDialog、ScChoiceDialog、ScToast、ScIcon、ScLoadMore、ScBreadcrumb、ScFullscreenDialog、ScSegmented、ScPopupMenu。
 - 验证任意色板/主题组合下 `sc-*` 令牌的一致性。
 
 `sc-demo.html` 与 `src/sc-demo-main.js` 不进入生产包（build 只打 `index.html`）。

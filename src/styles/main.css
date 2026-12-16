@@ -717,46 +717,7 @@ button {
   color: var(--text-soft);
 }
 
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.crumb {
-  padding: 2px 4px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-soft);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.crumb:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.crumb.current {
-  color: var(--text);
-  font-weight: 600;
-  cursor: default;
-}
-
-.crumb.current:hover {
-  background: transparent;
-  color: var(--text);
-}
-
-.crumb-sep {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-/* 路径导航条：同步文件 / 远端空间共用，完整层级不折叠；限定容器作用域，不影响移动端 crumbs */
+/* 路径导航条容器：同步文件 / 远端空间共用，层级标签由 ScBreadcrumb 渲染 */
 .browser-location {
   display: flex;
   align-items: center;
@@ -765,26 +726,6 @@ button {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--panel);
-}
-.browser-location .crumbs {
-  display: flex;
-  flex: none;
-  align-items: center;
-  white-space: nowrap;
-}
-.browser-location .crumb {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--brand);
-}
-.browser-location .crumb.current {
-  color: var(--text);
-  font-weight: 600;
-}
-.browser-location .separator {
-  padding: 0 7px;
-  color: var(--muted);
 }
 
 .pager {

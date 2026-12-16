@@ -1,5 +1,6 @@
 <!-- 桌面版同步文件：接收目录管理传入的目录，按本地资源台账浏览已同步的文件，预览走桌面公共预览弹层。 -->
 <script setup>
+import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -101,6 +102,13 @@ function enter(entry) {
   load();
 }
 
+// 桌面宽屏保留完整层级、不折叠（任意一级均可点击回跳）
+const crumbItems = computed(() => stack.value.map((crumb, index) => ({
+  label: crumb.name,
+  index,
+  current: index === stack.value.length - 1,
+})));
+
 function goToCrumb(index) {
   if (index >= stack.value.length - 1) return;
   stack.value = stack.value.slice(0, index + 1);
@@ -174,13 +182,7 @@ onActivated(() => {
     </div>
 
     <div class="browser-location">
-      <div class="crumbs">
-        <template v-for="(crumb, index) in stack" :key="crumb.dirId">
-          <button v-if="index < stack.length - 1" type="button" class="crumb" @click="goToCrumb(index)">{{ crumb.name }}</button>
-          <span v-else class="crumb current">{{ crumb.name }}</span>
-          <span v-if="index < stack.length - 1" class="separator">/</span>
-        </template>
-      </div>
+      <ScBreadcrumb :items="crumbItems" :max-items="0" @select="goToCrumb" />
     </div>
 
     <div v-if="error" class="notice">{{ error }}</div>

@@ -4,6 +4,7 @@
  * 各自包装，标题、返回、appbar 工具按钮与关闭语义归包装方。
  -->
 <script setup>
+import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScSegmented from "@/components/ScSegmented.vue";
@@ -194,6 +195,13 @@ const remoteSpace = ref("devices");
 const remoteItems = ref([]);
 const remoteSelected = ref(null);
 const remoteStack = ref([{ id: "", name: "", path: "" }]);
+
+// 目录选择弹窗保留完整层级、不折叠（任意一级均可点击回跳）
+const remoteCrumbItems = computed(() => remoteStack.value.map((node, index) => ({
+  label: index === 0 ? t("sync.folders.rootDir") : node.name,
+  index,
+  current: index === remoteStack.value.length - 1,
+})));
 
 usePageToast({ editorError, pickerError, remoteError });
 
@@ -1042,19 +1050,7 @@ function chooseRemotePath() {
 
   <ScDialog :open="remoteOpen" :title='$t("sync.folders.pickRemoteTitle")' :close-on-mask="false" width="520px" @close="remoteOpen = false">
 
-    <div class="crumbs">
-      <template v-for="(node, index) in remoteStack" :key="node.id || 'root'">
-        <button
-          type="button"
-          class="crumb"
-          :class="{ current: index === remoteStack.length - 1 }"
-          @click="goRemote(index)"
-        >
-          {{ index === 0 ? $t("sync.folders.rootDir") : node.name }}
-        </button>
-        <span v-if="index < remoteStack.length - 1" class="crumb-sep">/</span>
-      </template>
-    </div>
+    <ScBreadcrumb :items="remoteCrumbItems" :max-items="0" @select="goRemote" />
 
     <p class="path" :title="remoteCurrentPath">{{ remoteCurrentPath || "/" }}</p>
     <div class="picker-list">

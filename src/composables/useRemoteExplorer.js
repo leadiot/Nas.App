@@ -108,27 +108,13 @@ export function useRemoteExplorer(options = {}) {
 
   const canGoUp = computed(() => stack.value.length > 1);
 
-  // 层级较深时只展示根目录与当前目录，中间层级用省略号折叠
-  const crumbs = computed(() => {
-    const list = stack.value;
-    const last = list.length - 1;
-
-    if (list.length <= 2) {
-      return list.map((node, index) => ({
-        id: node.id,
-        name: node.name,
-        index,
-        gap: false,
-        current: index === last,
-      }));
-    }
-
-    return [
-      { id: list[0].id, name: list[0].name, index: 0, gap: false, current: false },
-      { id: "gap", name: "", index: 0, gap: true, current: false },
-      { id: list[last].id, name: list[last].name, index: last, gap: false, current: true },
-    ];
-  });
+  // 完整层级交给 ScBreadcrumb，中间层级的折叠由组件内聚处理，此处不再各写一份
+  const crumbs = computed(() => stack.value.map((node, index) => ({
+    name: node.name,
+    index,
+    id: node.id,
+    current: index === stack.value.length - 1,
+  })));
 
   function goUp() {
     return goTo(stack.value.length - 2);

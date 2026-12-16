@@ -5,6 +5,7 @@
 -->
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
@@ -12,6 +13,7 @@ import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import { FILE_TYPE } from "@/enums";
+import { t } from "@/i18n";
 import { formatShortTime } from "@/utils/format";
 import { KIND_ICON } from "@/utils/fileIcon";
 import { goTo } from "@/navigate";
@@ -42,6 +44,13 @@ const {
 
 const active = ref(false);
 const root = ref(null);
+
+// 完整层级映射为路径导航项；首层统一显示「根目录」，中间折叠由 ScBreadcrumb 负责
+const crumbItems = computed(() => crumbs.value.length > 1 ? crumbs.value.map((node) => ({
+  label: node.index === 0 ? t("files.rootDir") : node.name,
+  index: node.index,
+  current: node.current,
+})) : []);
 
 // 图标映射统一收敛到 @/utils/fileIcon 的 KIND_ICON
 const rowIcon = computed(() => (row) =>
@@ -104,21 +113,7 @@ onDeactivated(() => {
 
     <ScPanel surface>
       <template #header>
-        <nav v-if="crumbs.length > 1" class="dl-crumbs" :aria-label="$t('common.path')">
-          <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
-            <span v-if="index > 0" class="dl-sep">/</span>
-            <span v-if="node.gap" class="dl-sep">…</span>
-            <button
-              v-else
-              type="button"
-              class="dl-crumb"
-              :class="{ current: node.current }"
-              @click="onCrumb(node.index)"
-            >
-              {{ node.index === 0 ? $t("files.rootDir") : node.name }}
-            </button>
-          </template>
-        </nav>
+        <ScBreadcrumb class="dl-crumbs" :items="crumbItems" :aria-label="$t('common.path')" @select="onCrumb" />
       </template>
 
       <ScList
@@ -144,33 +139,10 @@ onDeactivated(() => {
 </template>
 
 <style scoped>
+/* 头部内边距与描边由外层提供；层级项的布局与配色归 ScBreadcrumb */
 .dl-crumbs {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
   padding: 10px 14px;
-  overflow-x: auto;
-  white-space: nowrap;
   border-bottom: 1px solid var(--sc-outline);
-}
-
-.dl-sep {
-  color: var(--sc-on-surface-hint);
-  font-size: 13px;
-}
-
-.dl-crumb {
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: var(--sc-primary);
-  font-size: 13px;
-}
-
-.dl-crumb.current {
-  color: var(--sc-on-surface);
-  font-weight: 600;
 }
 
 .dl-name {

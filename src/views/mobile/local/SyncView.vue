@@ -7,6 +7,7 @@
  * 列表页由 KeepAlive 保留目录层级。提示统一走全局 Toast。
  -->
 <script setup>
+import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -52,7 +53,12 @@ const detail = ref(null); // 左滑「详情」弹窗的条目
 useBackHandler(() => stack.value.length > 1, () => goToCrumb(stack.value.length - 2));
 
 const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
-const crumbs = computed(() => stack.value);
+// 目录栈直接映射为路径导航项：末级为当前层，其余可点击回跳
+const crumbItems = computed(() => stack.value.map((crumb, index) => ({
+  label: crumb.name,
+  index,
+  current: index === stack.value.length - 1,
+})));
 const countText = computed(() => t("files.itemCount", { count: entries.value.length }));
 
 /** 台账里存的是虚拟路径（nas:/ 开头），预览与详情需要同步根下的真实路径。 */
@@ -251,15 +257,7 @@ onBeforeUnmount(() => {
     <ScPanel surface>
       <template #header>
         <div class="ms-header">
-          <div class="ms-crumbs">
-            <template v-for="(crumb, index) in crumbs" :key="crumb.dirId">
-              <button v-if="index < crumbs.length - 1" type="button" class="ms-crumb" @click="goToCrumb(index)">
-                {{ crumb.name }}
-              </button>
-              <span v-else class="ms-crumb current">{{ crumb.name }}</span>
-              <span v-if="index < crumbs.length - 1" class="ms-sep">/</span>
-            </template>
-          </div>
+          <ScBreadcrumb :items="crumbItems" @select="goToCrumb" />
           <div class="ms-summary">{{ countText }}</div>
         </div>
       </template>
@@ -339,35 +337,6 @@ onBeforeUnmount(() => {
   padding: 10px 14px;
   border-bottom: 1px solid var(--sc-outline);
   background: var(--sc-surface-variant);
-}
-
-.ms-crumbs {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  overflow-x: auto;
-  white-space: nowrap;
-}
-
-.ms-crumb {
-  flex: none;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: var(--sc-primary);
-  font-size: 13px;
-}
-
-.ms-crumb.current {
-  color: var(--sc-on-surface);
-  font-weight: 600;
-}
-
-.ms-sep {
-  flex: none;
-  padding: 0 6px;
-  color: var(--sc-on-surface-hint);
-  font-size: 12px;
 }
 
 .ms-summary {

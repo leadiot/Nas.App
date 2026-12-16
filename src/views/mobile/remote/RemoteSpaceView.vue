@@ -3,6 +3,7 @@
  * 点目录进入、点文件预览；目录内底部固定「返回上层」。
  -->
 <script setup>
+import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
@@ -165,6 +166,13 @@ function onGoUp() {
   scrollToTop();
 }
 
+// 完整层级映射为路径导航项；首层统一显示「根目录」，中间折叠由 ScBreadcrumb 负责
+const crumbItems = computed(() => crumbs.value.length > 1 ? crumbs.value.map((node) => ({
+  label: node.index === 0 ? t("files.rootDir") : node.name,
+  index: node.index,
+  current: node.current,
+})) : []);
+
 function onCrumb(index) {
   closeOpenSwipe();
   goTo(index);
@@ -298,15 +306,7 @@ function onRowClick(row) {
           </ScInputGroup>
         </div>
 
-        <nav v-if="stack.length > 1" class="crumbs mr-crumbs" :aria-label="$t('common.path')">
-          <template v-for="(node, index) in crumbs" :key="node.gap ? 'gap' : node.id || 'root'">
-            <span v-if="index > 0" class="crumb-sep">/</span>
-            <span v-if="node.gap" class="crumb-sep">…</span>
-            <button v-else type="button" class="crumb" :class="{ current: node.current }" @click="onCrumb(node.index)">
-              {{ node.index === 0 ? $t("files.rootDir") : node.name }}
-            </button>
-          </template>
-        </nav>
+        <ScBreadcrumb class="mr-crumbs" :items="crumbItems" :aria-label="$t('common.path')" @select="onCrumb" />
       </template>
 
       <ScList
@@ -414,19 +414,9 @@ function onRowClick(row) {
   white-space: nowrap;
 }
 
+/* 内边距由外层保留；层级项的布局与配色归 ScBreadcrumb */
 .mr-crumbs {
-  flex: none;
-  flex-wrap: nowrap;
-  overflow-x: auto;
   padding: 0 14px;
-}
-
-.mr-crumbs::-webkit-scrollbar {
-  height: 0;
-}
-
-.mr-crumbs .crumb {
-  flex: none;
 }
 
 .mr-info {

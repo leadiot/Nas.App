@@ -2,10 +2,11 @@
  * 公共空间（桌面端）：表格浏览与图片 / 音频 / 视频 / 文本预览。
  */
 <script setup>
+import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import ScTable from "@/components/ScTable.vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -14,6 +15,7 @@ import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { useFilePreview } from "@/composables/useFilePreview";
+import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
 import { errorText } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
@@ -62,6 +64,13 @@ const {
 } = useRemoteExplorer({ space: "public" });
 
 const columnPanelOpen = ref(false);
+
+// 桌面宽屏保留完整层级、不折叠（任意一级均可点击回跳）
+const crumbItems = computed(() => stack.value.map((node, index) => ({
+  label: index === 0 ? t("files.rootDir") : node.name,
+  index,
+  current: index === stack.value.length - 1,
+})));
 
 // 文件预览弹层（复用 composable）：公共空间为远端文件，行标识用 id，地址走远端流式 / 文本接口
 const {
@@ -172,15 +181,7 @@ onMounted(async () => {
     </div>
 
     <div class="browser-location">
-      <div class="crumbs">
-        <template v-for="(node, index) in stack" :key="node.id || 'root'">
-          <button v-if="index < stack.length - 1" type="button" class="crumb" @click="goTo(index)">
-            {{ index === 0 ? $t("files.rootDir") : node.name }}
-          </button>
-          <span v-else class="crumb current">{{ index === 0 ? $t("files.rootDir") : node.name }}</span>
-          <span v-if="index < stack.length - 1" class="separator">/</span>
-        </template>
-      </div>
+      <ScBreadcrumb :items="crumbItems" :max-items="0" @select="goTo" />
     </div>
 
     <div v-if="error" class="notice">{{ error }}</div>
