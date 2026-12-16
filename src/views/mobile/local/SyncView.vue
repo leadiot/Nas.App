@@ -11,6 +11,7 @@ import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
@@ -257,7 +258,18 @@ onBeforeUnmount(() => {
     <ScPanel surface>
       <template #header>
         <div class="ms-header">
-          <ScBreadcrumb :items="crumbItems" @select="goToCrumb" />
+          <ScBreadcrumb :items="crumbItems" @select="goToCrumb">
+            <template #leading>
+              <button type="button" class="sc-breadcrumb__nav" :aria-label="$t('files.rootDir')"
+                :disabled="stack.length <= 1" @click="goToCrumb(0)">
+                <ScIcon name="nav-home" :size="18" />
+              </button>
+              <button type="button" class="sc-breadcrumb__nav" :aria-label="$t('files.remote.goUp')"
+                :disabled="stack.length <= 1" @click="goUp">
+                <ScIcon name="go-up" :size="18" />
+              </button>
+            </template>
+          </ScBreadcrumb>
           <div class="ms-summary">{{ countText }}</div>
         </div>
       </template>
