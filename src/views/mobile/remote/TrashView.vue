@@ -177,7 +177,8 @@ async function confirmClear() {
 
     <ScPanel surface>
       <template #header>
-        <div class="mt-search" style="display: none;">
+        <!-- 搜索入口临时隐藏：待产品确认后移除 v-if 即可恢复，相关状态与逻辑保留 -->
+        <div class="mt-search" v-if="false">
           <ScInputGroup>
             <ScInput v-model="keyword" type="search" :placeholder="$t('files.trash.searchPlaceholder')"
               @keyup.enter="applySearch" @keyup.esc="clearSearch" />

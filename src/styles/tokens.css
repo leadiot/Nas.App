@@ -60,6 +60,16 @@
 
   /* ---------- 特殊图标色（目录金色等，固定值不随主题派生） ---------- */
   --sc-folder: #ffd700;
+  --sc-brand-gitee: #c71d23;
+  --sc-brand-github: #24292f;
+  /* 固定品牌蓝底上的勾/文字对比色（--brand 不随明暗主题切换，故此色固定） */
+  --sc-on-brand: #ffffff;
+
+  /* ---------- GTD 紧要性色阶（四级，双端共用；集中定义便于主题与换肤） ---------- */
+  --sc-criticality-1: #ef5350;
+  --sc-criticality-2: #ff8a65;
+  --sc-criticality-3: #ffd54f;
+  --sc-criticality-4: #90caf9;
 
   /* ---------- 交互反馈 ---------- */
   --sc-hover: var(--hover);

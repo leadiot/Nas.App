@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from "vue";
+import { defineAsyncComponent, onMounted, onUnmounted, ref } from "vue";
 import DesktopLayout from "@/layouts/DesktopLayout.vue";
 import MobileLayout from "@/layouts/MobileLayout.vue";
 import PrivacyConsentDialog from "@/components/PrivacyConsentDialog.vue";

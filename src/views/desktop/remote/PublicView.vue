@@ -162,10 +162,11 @@ onMounted(async () => {
         <ScButton type="primary" :disabled="busy" @click="openCreate">
           {{ $t("files.newFolder") }}
         </ScButton>
-        <ScButton :disabled="busy || selectedIds.length !== 1" @click="openRename" style="display: none;">
+        <!-- 重命名/删除入口临时隐藏：待产品确认后移除 v-if 即可恢复，对话框逻辑保留 -->
+        <ScButton :disabled="busy || selectedIds.length !== 1" @click="openRename" v-if="false">
           {{ $t("common.rename") }}
         </ScButton>
-        <ScButton type="danger" :disabled="busy || selectedIds.length === 0" @click="openDelete" style="display: none;">
+        <ScButton type="danger" :disabled="busy || selectedIds.length === 0" @click="openDelete" v-if="false">
           {{ $t("common.delete") }}
         </ScButton>
       </div>

@@ -11,7 +11,6 @@ import ScPage from "@/components/ScPage.vue";
 import { t } from "@/i18n";
 import {
   CONTACT_FIELD_GROUPS,
-  contactEntries,
   contactForm,
   contactPrimaryEmail,
   contactPrimaryPhone,

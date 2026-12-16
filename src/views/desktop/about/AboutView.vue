@@ -270,11 +270,11 @@ async function onVersionTap() {
 }
 
 .tone-gitee .link-card-icon {
-  background: #c71d23;
+  background: var(--sc-brand-gitee);
 }
 
 .tone-github .link-card-icon {
-  background: #24292f;
+  background: var(--sc-brand-github);
 }
 
 .tone-contact .link-card-icon {

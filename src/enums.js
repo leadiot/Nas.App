@@ -66,6 +66,14 @@ export const GTD_HANDLE = { TODO: 1, DOING: 2, DONE: 3 };
 
 export const GTD_CRITICALITY = { LEVEL_1: 1, LEVEL_2: 2, LEVEL_3: 3, LEVEL_4: 4 };
 
+// 紧要性色阶（CSS 语义令牌，集中定义避免双端各写一份硬编码；tokens.css 提供实际色值）
+export const GTD_CRITICALITY_COLOR = {
+  [GTD_CRITICALITY.LEVEL_1]: "var(--sc-criticality-1)",
+  [GTD_CRITICALITY.LEVEL_2]: "var(--sc-criticality-2)",
+  [GTD_CRITICALITY.LEVEL_3]: "var(--sc-criticality-3)",
+  [GTD_CRITICALITY.LEVEL_4]: "var(--sc-criticality-4)",
+};
+
 export const GTD_PRIORITY = { LOW: 1, MEDIUM: 2, HIGH: 3 };
 
 export const GTD_REMIND = { CLOSE: 1, OPEN: 2 };

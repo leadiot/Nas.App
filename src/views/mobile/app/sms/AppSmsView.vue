@@ -14,7 +14,6 @@ import ScPanel from "@/components/ScPanel.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { browserOpen } from "@/api";
 import { SMS_TYPES as TYPES, smsPayload as payload, smsTypeLabel as typeLabel, useSms } from "@/composables/useSms";
-import { t } from "@/i18n";
 import { errorText, formatShortTime } from "@/utils/format";
 import { useBackHandler } from "@/composables/useBackHandler";
 import "../app.css";

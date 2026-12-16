@@ -1,5 +1,4 @@
 <script setup>
-import { ref } from "vue";
 import ScExampleBlock from "@/components/ScExampleBlock.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScIcon from "@/components/ScIcon.vue";

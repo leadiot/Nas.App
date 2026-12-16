@@ -134,7 +134,7 @@ function cellClass(column, row) {
   overflow: auto;
   border: 1px solid var(--sc-outline);
   border-radius: var(--sc-radius-md);
-  background: var(--bg);
+  background: var(--sc-background);
 }
 .sc-table {
   width: 100%;
@@ -173,8 +173,8 @@ function cellClass(column, row) {
 .sc-table__check {
   width: 36px;
 }
-.sc-table__empty {
-  padding: 36px 12px !important;
+td.sc-table__empty {
+  padding: 36px 12px;
   color: var(--sc-on-surface-hint);
   text-align: center;
 }

@@ -14,6 +14,7 @@
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import { useBackHandler } from "@/composables/useBackHandler";
+import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
 
 const open = defineModel("open", { type: Boolean, default: false });
@@ -120,7 +121,7 @@ async function start() {
       decoder = jsQR;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
-      error.value = props.labels.unsupported || "当前环境不支持扫码";
+      error.value = props.labels.unsupported || t("scan.unsupported");
       return;
     }
 

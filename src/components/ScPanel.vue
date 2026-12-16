@@ -44,7 +44,7 @@ defineProps({
 }
 
 .sc-panel--surface {
-  background: var(--bg);
+  background: var(--sc-background);
 }
 
 .sc-panel__header {

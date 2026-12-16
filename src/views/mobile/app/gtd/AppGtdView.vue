@@ -15,7 +15,7 @@ import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { gtdTaskDelete, gtdTaskList, gtdTaskSave, gtdTaskSync, gtdTaskToggle } from "@/api";
 import { usePageToast } from "@/composables/useToast";
-import { GTD_HANDLE, GTD_CRITICALITY, GTD_PRIORITY } from "@/enums";
+import { GTD_HANDLE, GTD_CRITICALITY, GTD_CRITICALITY_COLOR, GTD_PRIORITY } from "@/enums";
 import { t } from "@/i18n";
 import { errorText, formatDateTime } from "@/utils/format";
 import "../app.css";
@@ -31,13 +31,6 @@ const HANDLE_ICONS = {
   [GTD_HANDLE.TODO]: "app-gtd-todo",
   [GTD_HANDLE.DOING]: "app-gtd-doing",
   [GTD_HANDLE.DONE]: "app-gtd-done",
-};
-
-const CRITICALITY_COLORS = {
-  [GTD_CRITICALITY.LEVEL_1]: "#ef5350",
-  [GTD_CRITICALITY.LEVEL_2]: "#ff8a65",
-  [GTD_CRITICALITY.LEVEL_3]: "#ffd54f",
-  [GTD_CRITICALITY.LEVEL_4]: "#90caf9",
 };
 
 const rows = ref([]);
@@ -140,12 +133,12 @@ function handleText(value) {
 }
 
 function criticalityText(value) {
-  const level = CRITICALITY_COLORS[value] ? value : GTD_CRITICALITY.LEVEL_3;
+  const level = GTD_CRITICALITY_COLOR[value] ? value : GTD_CRITICALITY.LEVEL_3;
   return t(`app.gtd.criticality.level${level}`);
 }
 
 function criticalityColor(value) {
-  return CRITICALITY_COLORS[value] ?? CRITICALITY_COLORS[GTD_CRITICALITY.LEVEL_3];
+  return GTD_CRITICALITY_COLOR[value] ?? GTD_CRITICALITY_COLOR[GTD_CRITICALITY.LEVEL_3];
 }
 
 function priorityRail(value) {

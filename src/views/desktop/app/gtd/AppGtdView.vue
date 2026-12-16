@@ -20,7 +20,14 @@ import {
 } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
-import { GTD_HANDLE, GTD_NOTICE, GTD_CRITICALITY, GTD_PRIORITY, GTD_REMIND } from "@/enums";
+import {
+  GTD_HANDLE,
+  GTD_NOTICE,
+  GTD_CRITICALITY,
+  GTD_CRITICALITY_COLOR,
+  GTD_PRIORITY,
+  GTD_REMIND,
+} from "@/enums";
 import { errorText, formatDateTime } from "@/utils/format";
 
 // ScSegmented 的 items 契约：key 为选中值（null 表示「全部」），labelKey 走 $t。
@@ -54,13 +61,6 @@ const CRITICALITY_KEYS = {
   [GTD_CRITICALITY.LEVEL_2]: "app.gtd.criticality.level2",
   [GTD_CRITICALITY.LEVEL_3]: "app.gtd.criticality.level3",
   [GTD_CRITICALITY.LEVEL_4]: "app.gtd.criticality.level4",
-};
-
-const CRITICALITY_COLOR = {
-  [GTD_CRITICALITY.LEVEL_1]: "#ef5350",
-  [GTD_CRITICALITY.LEVEL_2]: "#ff8a65",
-  [GTD_CRITICALITY.LEVEL_3]: "#ffd54f",
-  [GTD_CRITICALITY.LEVEL_4]: "#90caf9",
 };
 
 const PRIORITY_KEYS = {
@@ -172,7 +172,7 @@ function priorityRail(value) {
 }
 
 function criticalityColor(value) {
-  return CRITICALITY_COLOR[value] ?? CRITICALITY_COLOR[GTD_CRITICALITY.LEVEL_3];
+  return GTD_CRITICALITY_COLOR[value] ?? GTD_CRITICALITY_COLOR[GTD_CRITICALITY.LEVEL_3];
 }
 
 async function load(silent = false) {
