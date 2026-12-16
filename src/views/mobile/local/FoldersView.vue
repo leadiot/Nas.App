@@ -36,7 +36,7 @@ import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { useSyncStatus } from "@/composables/useSyncStatus";
-import { usePageToast, showToast } from "@/composables/useToast";
+import { usePageToast } from "@/composables/useToast";
 import { dismissNotice, pushNotice } from "@/composables/useGlobalNotices";
 import { BOOLEAN, CONFLICT, DELETE_STRATEGY, FREQUENCY, REMOTE_NODE, SYNC_MODE, WATCH } from "@/enums";
 import { errorText } from "@/utils/format";
@@ -180,11 +180,11 @@ async function addCommonFolders(items) {
     }
     const text = t("sync.folders.commonAdded", { count: created.length });
     notice.value = text;
-    showToast(text);
     await refresh();
   } catch (e) {
-    error.value = errorText(e);
+    // refresh 会清空 error，先刷新再赋值，避免提示被清掉。
     await refresh();
+    error.value = errorText(e);
   } finally {
     busy.value = false;
   }
@@ -203,7 +203,6 @@ async function restoreFolders() {
         ? t("sync.folders.restored", { count: result.restored })
         : t("sync.folders.restoreNone");
     notice.value = text;
-    showToast(text);
     await refresh();
   } catch (e) {
     error.value = errorText(e);

@@ -116,6 +116,12 @@ pub fn is_system_file(path: &Path, name: &str) -> bool {
     if is_nas_path(path) {
         return true;
     }
+    // Android / Linux 没有隐藏属性位，隐藏文件的唯一约定是 "." 前缀；
+    // 点目录（.thumbnails / .trashed / .nomedia 等）同样命中，与 Windows 跳过隐藏属性
+    // 文件的行为对齐，避免两端「隐藏文件是否同步」不一致。
+    if name.starts_with('.') {
+        return true;
+    }
     let lower = name.to_ascii_lowercase();
     if matches!(
         lower.as_str(),
@@ -287,5 +293,30 @@ mod tests {
         assert_eq!(kind_of("a.JPG"), kind::IMAGE);
         assert_eq!(kind_of("a.mp4"), kind::VIDEO);
         assert_eq!(kind_of("a.zip"), kind::ARCHIVE);
+    }
+
+    #[test]
+    fn ignores_dot_prefixed_entries() {
+        // Android / Linux 以 "." 前缀表示隐藏，点文件与点目录都不参与同步。
+        assert!(is_system_file(Path::new("nas:/photos/.nomedia"), ".nomedia"));
+        assert!(is_system_file(
+            Path::new("nas:/photos/.thumbnails"),
+            ".thumbnails"
+        ));
+        assert!(is_system_file(
+            Path::new("nas:/photos/.hidden.jpg"),
+            ".hidden.jpg"
+        ));
+    }
+
+    #[test]
+    fn keeps_regular_entries() {
+        assert!(!is_system_file(
+            Path::new("nas:/photos/IMG_0001.jpg"),
+            "IMG_0001.jpg"
+        ));
+        assert!(!is_system_file(Path::new("nas:/docs/notes.txt"), "notes.txt"));
+        // 只认开头的点；名字中间的 "." 是扩展名分隔符，不影响判断。
+        assert!(!is_system_file(Path::new("nas:/docs/a.b.txt"), "a.b.txt"));
     }
 }
