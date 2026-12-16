@@ -373,6 +373,7 @@
    未使用 ScPage 的遗留页由 MobileLayout 的 .host-body--padded 兜底。 */
 
 .mobile .btn,
+.mobile .sc-button,
 .mobile .input,
 .mobile .select {
   height: 40px;

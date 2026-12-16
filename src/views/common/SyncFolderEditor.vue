@@ -7,6 +7,7 @@
 import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScSegmented from "@/components/ScSegmented.vue";
 import ScTabs from "@/components/ScTabs.vue";
 import { computed, onMounted, ref, watch } from "vue";
@@ -683,7 +684,7 @@ function chooseRemotePath() {
 
         <div class="form-row">
           <label>{{ $t("sync.folders.localDir") }}</label>
-          <div class="path-row">
+          <ScInputGroup class="path-group">
             <input
               v-model="form.localPath"
               class="input"
@@ -692,14 +693,12 @@ function chooseRemotePath() {
             />
             <ScButton
               v-if="!mediaSource"
-
-
               :disabled="busy"
               @click="openPicker"
             >
               {{ $t("sync.folders.choose") }}
             </ScButton>
-          </div>
+          </ScInputGroup>
           <!-- <div v-if="!mediaSource" class="album-row">
             <ScButton :disabled="busy" @click="chooseAlbum">
               {{ $t("sync.folders.useAlbum") }}
@@ -716,7 +715,7 @@ function chooseRemotePath() {
 
         <div class="form-row">
           <label>{{ $t("sync.folders.remotePath") }}</label>
-          <div class="path-row">
+          <ScInputGroup class="path-group">
             <input
               v-model="form.remotePath"
               class="input"
@@ -725,7 +724,7 @@ function chooseRemotePath() {
             <ScButton :disabled="busy" @click="openRemotePicker">
               {{ $t("sync.folders.choose") }}
             </ScButton>
-          </div>
+          </ScInputGroup>
           <span class="hint">{{ $t("sync.folders.remotePathHint") }}</span>
         </div>
       </template>
@@ -1097,6 +1096,17 @@ function chooseRemotePath() {
   margin-bottom: 12px;
 }
 
+/* 本地 / 远端路径组与上方名称输入框等宽：组占满整行，输入框吃掉按钮之外的剩余宽度
+   （ScInputGroup 默认 inline-flex 按内容宽度收缩）。 */
+.path-group {
+  width: 100%;
+}
+
+.path-group > .input {
+  flex: 1;
+  min-width: 0;
+}
+
 .hint {
   font-size: 12px;
   color: var(--muted);
@@ -1210,7 +1220,7 @@ function chooseRemotePath() {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 6px 10px;
+  padding: 10px 14px;
   border: 0;
   background: transparent;
   font-size: 13px;
