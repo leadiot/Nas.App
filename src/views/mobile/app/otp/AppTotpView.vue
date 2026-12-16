@@ -8,8 +8,9 @@ import ScFab from "@/components/ScFab.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPanel from "@/components/ScPanel.vue";
-import ScCard from "@/components/ScCard.vue";
 import ScList from "@/components/ScList.vue";
+import ScListItem from "@/components/ScListItem.vue";
+import ScProgress from "@/components/ScProgress.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { getSetting, otpDelete, otpGet, otpImport, otpList, otpSave, otpSync, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
@@ -603,58 +604,52 @@ onBeforeUnmount(() => {
     <!-- 列表：对应 activity_app_totp + item_app_totp -->
     <template v-if="view === 'list'">
       <ScPanel surface>
-        <ScList variant="cards">
-          <ScCard v-for="row in rows" :key="row.id" flush>
-            <button type="button" class="ap-card-btn totp-row" @click="openInfo(row)" @touchstart.passive="onRowDown(row)"
-              @touchend="onRowUp" @touchcancel="onRowUp" @contextmenu.prevent="requestDelete(row)">
-              <span class="cell-icon totp-initial">{{ initial(row) }}</span>
-              <span class="cell-body">
-                <span class="cell-title">{{ row.issuer || $t("app.totp.untitled") }}</span>
-                <span class="cell-sub">{{ row.account }}</span>
-              </span>
-              <ScIcon class="totp-arrow" name="chevron-right" />
+        <ScList :empty="!rows.length">
+          <ScListItem v-for="row in rows" :key="row.id"
+            @click="openInfo(row)" @touchstart.passive="onRowDown(row)"
+            @touchend="onRowUp" @touchcancel="onRowUp" @contextmenu.prevent="requestDelete(row)">
+            <template #icon><span class="totp-initial">{{ initial(row) }}</span></template>
+            <span class="cell-title">{{ row.issuer || $t("app.totp.untitled") }}</span>
+            <span class="cell-sub">{{ row.account }}</span>
+          </ScListItem>
+          <template #empty>
+            <button type="button" class="totp-empty" @click="openChoice">
+              {{ $t("app.totp.empty") }}
             </button>
-          </ScCard>
+          </template>
         </ScList>
       </ScPanel>
-      <button v-if="!rows.length" type="button" class="totp-empty" @click="openChoice">
-        {{ $t("app.totp.empty") }}
-      </button>
       <ScFab :aria-label="$t('app.totp.addTitle')" @click="openChoice">
         <ScIcon name="plus" />
       </ScFab>
     </template>
 
     <!-- 详情：对应 activity_app_totp_info -->
-    <ScFullscreenDialog v-else-if="view === 'info'" :open="true" :title='barTitle' :back="backToList" body-class="totp-info-body">
+    <ScFullscreenDialog v-else-if="view === 'info'" :open="true" :title="barTitle" :back="backToList" body-class="totp-info-body">
       <template #actions>
         <button type="button" :aria-label="$t('common.edit')" @click="openEditor(current)">
-        <ScIcon name="edit" />
+          <ScIcon name="edit" />
         </button>
       </template>
-        <div class="mobile-card totp-info-card">
-          <span class="ap-avatar totp-hero-avatar">{{ initial(current) }}</span>
-          <span class="totp-hero-issuer">{{ current?.issuer || $t("app.totp.untitled") }}</span>
-          <span class="totp-hero-account">{{ current?.account }}</span>
-          <span class="totp-code">{{ displayCode }}</span>
-          <span class="totp-countdown">{{ $t("app.totp.remaining", { count: remaining }) }}</span>
-          <div class="totp-progress"><i :style="{ width: `${progress}%` }"></i></div>
-        </div>
-        <p class="totp-tip">{{ $t("app.totp.detailTip") }}</p>
+      <div class="mobile-card totp-info-card">
+        <span class="ap-avatar totp-hero-avatar">{{ initial(current) }}</span>
+        <span class="totp-hero-issuer">{{ current?.issuer || $t("app.totp.untitled") }}</span>
+        <span class="totp-hero-account">{{ current?.account }}</span>
+        <span class="totp-code">{{ displayCode }}</span>
+        <span class="totp-countdown">{{ $t("app.totp.remaining", { count: remaining }) }}</span>
+        <ScProgress class="totp-hero-progress" :value="progress" />
+      </div>
+      <p class="totp-tip">{{ $t("app.totp.detailTip") }}</p>
       <template #footer>
         <div class="ap-bottom-actions">
-        <ScButton type="primary" @click="copyCode">
-        {{ $t("app.totp.copy") }}
-        </ScButton>
-        <ScButton type="danger" @click="requestDelete(current)">
-        {{ $t("common.delete") }}
-        </ScButton>
+          <ScButton type="primary" @click="copyCode">{{ $t("app.totp.copy") }}</ScButton>
+          <ScButton type="danger" @click="requestDelete(current)">{{ $t("common.delete") }}</ScButton>
         </div>
       </template>
     </ScFullscreenDialog>
 
     <!-- 手动添加/编辑：对应 activity_app_totp_edit -->
-    <ScFullscreenDialog v-else-if="view === 'edit'" :open="true" :title='form.id ? $t("app.totp.editTitle") : $t("app.totp.addTitle")' :back="closeEditor" body-class="totp-form-body">
+    <ScFullscreenDialog v-else-if="view === 'edit'" :open="true" :title="form.id ? $t('app.totp.editTitle') : $t('app.totp.addTitle')" :back="closeEditor" body-class="totp-form-body">
       <template #actions>
         <span class="totp-bar-gap"></span>
       </template>
@@ -699,13 +694,13 @@ onBeforeUnmount(() => {
       </div>
       <template #footer>
         <div class="totp-footer">
-        <ScButton type="primary" block class="totp-save" @click="save">{{ $t("common.save") }}</ScButton>
+          <ScButton type="primary" block class="totp-save" @click="save">{{ $t("common.save") }}</ScButton>
         </div>
       </template>
     </ScFullscreenDialog>
 
     <!-- 链接添加：对应 activity_app_totp_uri -->
-    <ScFullscreenDialog v-else :open="true" :title='$t("app.totp.addTitle")' :back="backToList" body-class="totp-form-body">
+    <ScFullscreenDialog v-else :open="true" :title="$t('app.totp.addTitle')" :back="backToList" body-class="totp-form-body">
       <template #actions>
         <span class="totp-bar-gap"></span>
       </template>
@@ -720,9 +715,9 @@ onBeforeUnmount(() => {
       </div>
       <template #footer>
         <div class="totp-footer">
-        <ScButton type="primary" block class="totp-save" @click="addFromUri">
-        {{ $t("app.totp.add") }}
-        </ScButton>
+          <ScButton type="primary" block class="totp-save" @click="addFromUri">
+            {{ $t("app.totp.add") }}
+          </ScButton>
         </div>
       </template>
     </ScFullscreenDialog>
@@ -768,46 +763,20 @@ onBeforeUnmount(() => {
   justify-content: center;
 }
 
-:deep(.totp-home) {
-  position: relative;
-  padding: 12px;
-}
-
-/* 列表：卡片间隙与上下 4px 内边距由 ScList variant="cards" 提供 */
-.totp-row {
-  min-height: 0;
-  padding: 12px;
-  gap: 12px;
-}
-
-.totp-row:active {
-  background: var(--hover);
-}
-
-/* 卡片行右箭头：尺寸与颜色改为组件内局部样式，不再依赖全局 .ap-arrow */
-.totp-arrow {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--sc-on-surface-hint);
-}
-
+/* 首字母进 ScListItem 的 #icon 槽，沿用组件默认圆形软底皮肤，仅调字重字号。 */
 .totp-initial {
-  font-size: 17px;
+  font-size: var(--sc-font-lg);
   font-weight: 700;
+  line-height: 1;
 }
 
+/* 空态进 ScList 的 #empty 槽，居中骨架由组件提供，这里只留文案热区。 */
 .totp-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
   border: 0;
   background: transparent;
   color: var(--sc-secondary);
   font-size: 16px;
+  cursor: pointer;
 }
 
 /* 详情：卡片 margin 16，内边距 20×24 */
@@ -869,20 +838,9 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 
-.totp-progress {
-  width: 100%;
-  height: 6px;
+/* ScProgress 不含外边距，间距由使用场景决定 */
+.totp-hero-progress {
   margin-top: 12px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--sc-outline);
-}
-
-.totp-progress>i {
-  display: block;
-  height: 100%;
-  background: var(--sc-secondary);
-  transition: width 0.9s linear;
 }
 
 .totp-tip {

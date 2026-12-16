@@ -38,6 +38,18 @@ export const scExamples = [
     component: example(() => import("./FabExample.vue")),
   },
   {
+    key: "progress",
+    name: "ScProgress",
+    group: "base",
+    component: example(() => import("./ProgressExample.vue")),
+  },
+  {
+    key: "slider",
+    name: "ScSlider",
+    group: "base",
+    component: example(() => import("./SliderExample.vue")),
+  },
+  {
     key: "input",
     name: "ScInput",
     group: "base",

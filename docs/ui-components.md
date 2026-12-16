@@ -128,6 +128,23 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   - 定位要点：菜单形态下 fixed 锚点即包含块，弹出层是主按钮的 `absolute` 子元素向上弹
     （`bottom: calc(100% + 12px)`），不依赖父容器——这正是不能直接把 `ScFab` 塞进
     `ScPopupMenu #trigger` 的原因（后者弹出层固定向下、且 fixed 子元素会脱离其 relative 锚点）。
+- `ScProgress`：**只读线性进度条**（对齐 Nas.Android `LinearProgressIndicator`），用于倒计时 /
+  上传 / 存储用量等确定性进度。`value / max`（默认 0..100）算百分比，`type` 取
+  `secondary`（默认，令牌页倒计时）/`primary`/`success`/`warning`/`danger`，走对应 sc 令牌；
+  根元素带 `role="progressbar"` 与 `aria-valuenow/min/max`，`class/style/aria-*` 经 `$attrs` 透传。
+  外观可用 CSS 变量局部覆盖：`--sc-progress-height`（默认 6px）/ `--sc-progress-track` /
+  `--sc-progress-fill` / `--sc-progress-transition`（默认 `0.9s linear`，与令牌页倒计时一致）。
+  组件不含外边距，间距由使用场景给出；可拖动的 range（桌面音频播放器 `.au-progress`）
+  是表单控件组合，不属于本组件职责。`AppTotpView` 详情弹层已接入，原 `.totp-progress` 已删除。
+- `ScSlider`：**可拖动滑杆**，原生 `input[type=range]` 的皮肤统一层，与 `ScProgress` 读写分离
+  （前者是输入控件、原生 `role=slider` + 键盘操作；后者是只读 `role=progressbar` 指示器）。
+  `v-model` + `min/max/step/disabled`，`variant="light"`（默认，sc 令牌）/ `"dark"`（深色播放器：
+  半透明轨道 + 白滑块 + `--sc-primary` 填充，即旧 `--accent`）；`@input/@change/aria-*` 经 `$attrs`
+  透传到原生 input，保留移动端音视频「拖动中 + 松手提交」的两阶段 seek 逻辑。
+  外观可用 `--sc-slider-track / --sc-slider-fill / --sc-slider-thumb / --sc-slider-track-height /
+  --sc-slider-thumb-size / --sc-slider-height` 覆盖；双引擎伪元素样式内聚在组件里。
+  已替换桌面音频播放器（进度 + 音量）与移动端音频 / 视频播放器共 4 处原生 range，
+  原 `.au-range` 伪元素样式与冗余的 `progressPercent/progressStyle` 状态已删除。
 - `ScInput`：`v-model`、`clearable`、`size`、`#prefix/#suffix`。
 - `ScInputGroup`：纯拼合容器，把相邻 `input` / `ScInput` / `ScButton` 拼成一个视觉整体。
   容器只管外观——`gap:0`、相邻 `-1px` 负边距、接缝圆角裁 0、聚焦时抬 `z-index`；

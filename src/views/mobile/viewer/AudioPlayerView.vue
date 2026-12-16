@@ -8,6 +8,7 @@ import { computed, nextTick, onActivated, onBeforeUnmount, ref, watch } from "vu
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
+import ScSlider from "@/components/ScSlider.vue";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
@@ -378,8 +379,15 @@ onBeforeUnmount(clearTimer);
 
       <div class="seek-row">
         <span class="seek-time">{{ formatTime(currentTime) }}</span>
-        <input v-model.number="seekValue" class="seek" type="range" min="0" :max="duration || 0" step="1"
-          :disabled="!duration" :aria-label="$t('videoPlayer.play')" @input="onSeekInput" @change="onSeekChange" />
+        <ScSlider
+          v-model="seekValue"
+          class="seek"
+          :max="duration || 0"
+          :disabled="!duration"
+          :aria-label="$t('videoPlayer.play')"
+          @input="onSeekInput"
+          @change="onSeekChange"
+        />
         <span class="seek-time">{{ formatTime(duration) }}</span>
       </div>
 
@@ -616,12 +624,10 @@ onBeforeUnmount(clearTimer);
   text-align: center;
 }
 
-.seek {
+/* 提高特异性，稳定压过 ScSlider 根元素的 width:100%；皮肤由组件承担 */
+.seek-row .seek {
   flex: 1;
   min-width: 0;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--sc-secondary);
 }
 
 .controls {

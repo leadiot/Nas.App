@@ -268,28 +268,3 @@
   color: var(--sc-secondary);
 }
 
-.ap-totp-code {
-  margin: 16px 0 4px;
-  color: var(--sc-secondary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 40px;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  font-variant-numeric: tabular-nums;
-}
-
-.ap-progress {
-  height: 6px;
-  margin-top: 12px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--sc-outline);
-}
-
-.ap-progress > i {
-  display: block;
-  height: 100%;
-  background: var(--sc-secondary);
-  transition: width 0.8s linear;
-}
-

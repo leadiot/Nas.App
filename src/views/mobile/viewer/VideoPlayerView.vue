@@ -17,6 +17,7 @@ import {
 } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScIcon from "@/components/ScIcon.vue";
+import ScSlider from "@/components/ScSlider.vue";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
@@ -449,13 +450,11 @@ onBeforeUnmount(() => {
 
     <div class="controls-bar" :class="{ hidden: fullscreen && !controlsVisible }">
       <span class="seek-time">{{ formatTime(currentTime) }}</span>
-      <input
-        v-model.number="seekValue"
+      <ScSlider
+        v-model="seekValue"
         class="seek"
-        type="range"
-        min="0"
+        variant="dark"
         :max="duration || 0"
-        step="1"
         :disabled="!duration"
         :aria-label="$t('videoPlayer.play')"
         @input="onSeekInput"
@@ -583,12 +582,10 @@ onBeforeUnmount(() => {
   height: 24px;
 }
 
-.seek {
+/* 深色控制条用 dark 皮肤（白滑块 / 主题色填充）；特异性压过组件 width:100% */
+.controls-bar .seek {
   flex: 1;
   min-width: 0;
-  height: 20px;
-  margin: 0;
-  accent-color: #ffffff;
 }
 
 .seek-time {

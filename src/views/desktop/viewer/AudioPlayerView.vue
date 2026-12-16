@@ -11,6 +11,7 @@ import ScButton from "@/components/ScButton.vue";
 import { computed, nextTick, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScIcon from "@/components/ScIcon.vue";
+import ScSlider from "@/components/ScSlider.vue";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { previewFile } from "@/views/common/filePreview";
@@ -93,8 +94,6 @@ const index = ref(0);
 const playing = ref(false);
 const currentTime = ref(0);
 const duration = ref(0);
-// 已播放百分比：直接由音频元素计算，避免 duration 未知时进度恒为 0
-const progressPercent = ref(0);
 const volume = ref(0.8);
 const muted = ref(false);
 const mode = ref("order");
@@ -136,15 +135,6 @@ const isFavorite = computed(() => Boolean(current.value && favorites.value.has(t
 
 const volumePercent = computed(() => Math.round((muted.value ? 0 : volume.value) * 100));
 
-// 已播放部分用主题色填充，剩余部分保持浅灰轨道。
-// 渐变通过 CSS 变量挂到轨道伪元素上，保证轨道高度与滑块完整显示。
-const progressStyle = computed(() => {
-  const percent = progressPercent.value;
-  return {
-    "--range-bg": `linear-gradient(to right, var(--accent) ${percent}%, rgba(255, 255, 255, 0.2) ${percent}%)`,
-  };
-});
-
 watch(
   () => [playlist.value.length, props.defaultIndex],
   () => {
@@ -157,7 +147,6 @@ watch(
 watch(currentSrc, async () => {
   currentTime.value = 0;
   duration.value = 0;
-  progressPercent.value = 0;
   await nextTick();
   const el = audioEl.value;
   if (!el) {
@@ -277,7 +266,6 @@ function onSeek(event) {
     el.currentTime = value;
   }
   currentTime.value = value;
-  progressPercent.value = duration.value > 0 ? Math.min(100, (value / duration.value) * 100) : 0;
 }
 
 function onVolumeInput(event) {
@@ -357,7 +345,6 @@ function onTimeUpdate() {
   const total = trackTotal(el);
   if (total > 0) {
     duration.value = total;
-    progressPercent.value = Math.min(100, (currentTime.value / total) * 100);
   }
 }
 
@@ -418,14 +405,12 @@ function handleClose() {
 
       <div class="au-progress">
         <span class="au-time">{{ formatTime(currentTime) }}</span>
-        <input
-          class="au-range"
-          type="range"
-          min="0"
+        <ScSlider
+          class="au-seek"
+          variant="dark"
           :max="duration || 0"
-          step="0.1"
-          :value="currentTime"
-          :style="progressStyle"
+          :step="0.1"
+          :model-value="currentTime"
           @input="onSeek"
         />
         <span class="au-time">{{ formatTime(duration) }}</span>
@@ -462,13 +447,12 @@ function handleClose() {
         <button type="button" class="au-btn" :title="$t('viewer.volume')" @click="toggleMute">
           <ScIcon :name="volumePercent === 0 ? 'volume-off' : 'volume-up'" />
         </button>
-        <input
-          class="au-range au-volume"
-          type="range"
-          min="0"
-          max="100"
-          step="1"
-          :value="volumePercent"
+        <ScSlider
+          class="au-volume"
+          variant="dark"
+          :max="100"
+          :model-value="volumePercent"
+          :aria-label="$t('viewer.volume')"
           @input="onVolumeInput"
         />
       </div>
@@ -689,52 +673,7 @@ function handleClose() {
   text-align: right;
 }
 
-/* 进度 / 音量滑杆：细轨道 + 圆形滑块，避免各 WebView 原生样式差异 */
-.au-range {
-  width: 100%;
-  min-width: 0;
-  /* 输入框本身留足高度，保证轨道与滑块完整显示 */
-  height: 16px;
-  margin: 0;
-  background: transparent;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-}
-
-/* 轨道承载「已播放进度」渐变，见 progressStyle 的 --range-bg */
-.au-range::-webkit-slider-runnable-track {
-  height: 6px;
-  border: none;
-  border-radius: 3px;
-  background: var(--range-bg, rgba(255, 255, 255, 0.2));
-}
-
-.au-range::-webkit-slider-thumb {
-  width: 12px;
-  height: 12px;
-  margin-top: -3px;
-  border: none;
-  border-radius: 50%;
-  background: #fff;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.au-range::-moz-range-track {
-  height: 6px;
-  border: none;
-  border-radius: 3px;
-  background: var(--range-bg, rgba(255, 255, 255, 0.2));
-}
-
-.au-range::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border: none;
-  border-radius: 50%;
-  background: #fff;
-}
+/* 进度 / 音量滑杆皮肤已收敛到 ScSlider variant="dark"（含双引擎伪元素） */
 
 .au-controls {
   display: flex;
@@ -781,7 +720,8 @@ function handleClose() {
   height: 22px;
 }
 
-.au-volume {
+/* 提高特异性，稳定压过 ScSlider 根元素的 width:100% */
+.au-controls .au-volume {
   flex: none;
   width: 90px;
 }
