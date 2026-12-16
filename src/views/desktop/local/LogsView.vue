@@ -10,6 +10,7 @@ import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import ScTable from "@/components/ScTable.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScDrawer from "@/components/ScDrawer.vue";
 import ScPage from "@/components/ScPage.vue";
 import {
   syncFolderList,
@@ -598,73 +599,62 @@ onBeforeUnmount(() => {
         </ScButton>
       </template>
     </ScDialog>
-    <div v-if="advancedOpen" class="drawer-mask" @click.self="advancedOpen = false">
-      <aside class="drawer">
-        <header class="drawer-head">
-          <h3 class="drawer-title">{{ $t("sync.logs.advancedTitle") }}</h3>
-          <ScButton icon :aria-label="$t('common.close')" @click="advancedOpen = false">
-            <ScIcon name="close" />
-          </ScButton>
-        </header>
+    <ScDrawer v-model:open="advancedOpen" :title="$t('sync.logs.advancedTitle')">
+      <label class="field">
+        <span>{{ $t("sync.logs.folder") }}</span>
+        <select v-model="filters.folderId" class="select" @change="search">
+          <option value="">{{ $t("common.all") }}</option>
+          <option v-for="folder in folders" :key="folder.id" :value="folder.id">
+            {{ folder.name }}
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ $t("sync.folders.syncDirection") }}</span>
+        <select v-model="filters.dir" class="select" @change="search">
+          <option value="">{{ $t("common.all") }}</option>
+          <option v-for="item in dirOptions" :key="item.value" :value="item.value">
+            {{ $t(item.label) }}
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ $t("sync.logs.syncOperation") }}</span>
+        <select v-model="filters.opt" class="select" @change="search">
+          <option value="">{{ $t("common.all") }}</option>
+          <option v-for="item in optOptions" :key="item.value" :value="item.value">
+            {{ $t(item.label) }}
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ $t("sync.logs.syncStatus") }}</span>
+        <select v-model="filters.handle" class="select" @change="search">
+          <option value="">{{ $t("common.all") }}</option>
+          <option v-for="item in handleOptions" :key="item.value" :value="item.value">
+            {{ $t(item.label) }}
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ $t("sync.logs.syncResult") }}</span>
+        <select v-model="filters.result" class="select" @change="search">
+          <option value="">{{ $t("common.all") }}</option>
+          <option v-for="item in resultOptions" :key="item.value" :value="item.value">
+            {{ $t(item.label) }}
+          </option>
+        </select>
+      </label>
 
-        <div class="drawer-body">
-          <label class="field">
-            <span>{{ $t("sync.logs.folder") }}</span>
-            <select v-model="filters.folderId" class="select" @change="search">
-              <option value="">{{ $t("common.all") }}</option>
-              <option v-for="folder in folders" :key="folder.id" :value="folder.id">
-                {{ folder.name }}
-              </option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{{ $t("sync.folders.syncDirection") }}</span>
-            <select v-model="filters.dir" class="select" @change="search">
-              <option value="">{{ $t("common.all") }}</option>
-              <option v-for="item in dirOptions" :key="item.value" :value="item.value">
-                {{ $t(item.label) }}
-              </option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{{ $t("sync.logs.syncOperation") }}</span>
-            <select v-model="filters.opt" class="select" @change="search">
-              <option value="">{{ $t("common.all") }}</option>
-              <option v-for="item in optOptions" :key="item.value" :value="item.value">
-                {{ $t(item.label) }}
-              </option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{{ $t("sync.logs.syncStatus") }}</span>
-            <select v-model="filters.handle" class="select" @change="search">
-              <option value="">{{ $t("common.all") }}</option>
-              <option v-for="item in handleOptions" :key="item.value" :value="item.value">
-                {{ $t(item.label) }}
-              </option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{{ $t("sync.logs.syncResult") }}</span>
-            <select v-model="filters.result" class="select" @change="search">
-              <option value="">{{ $t("common.all") }}</option>
-              <option v-for="item in resultOptions" :key="item.value" :value="item.value">
-                {{ $t(item.label) }}
-              </option>
-            </select>
-          </label>
-        </div>
-
-        <footer class="drawer-foot">
-          <ScButton :disabled="loading" @click="resetFilters">
-            {{ $t("sync.logs.reset") }}
-          </ScButton>
-          <ScButton @click="advancedOpen = false">
-            {{ $t("common.close") }}
-          </ScButton>
-        </footer>
-      </aside>
-    </div>
+      <template #actions>
+        <ScButton :disabled="loading" @click="resetFilters">
+          {{ $t("sync.logs.reset") }}
+        </ScButton>
+        <ScButton @click="advancedOpen = false">
+          {{ $t("common.close") }}
+        </ScButton>
+      </template>
+    </ScDrawer>
   </ScPage>
 </template>
 
@@ -683,56 +673,6 @@ onBeforeUnmount(() => {
   gap: 6px;
   font-size: 12px;
   color: var(--muted);
-}
-
-.drawer-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: flex;
-  justify-content: flex-end;
-  background: rgba(0, 0, 0, 0.32);
-}
-
-.drawer {
-  display: flex;
-  flex-direction: column;
-  width: 340px;
-  max-width: 100vw;
-  height: 100%;
-  background: var(--panel, #fff);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.16);
-}
-
-.drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.drawer-title {
-  margin: 0;
-  font-size: 15px;
-}
-
-.drawer-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 16px;
-}
-
-.drawer-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--border);
 }
 
 .table-body :deep(.sc-table__check) {

@@ -38,7 +38,7 @@ src/
   mobileNav.js          移动端页面表、分区、二级页返回栈；页面外观默认值在 meta（findMobilePage）
   tabs.js / session.js  标签页与登录会话状态
   layouts/              DesktopLayout（顶栏 + 侧边菜单 + 标签页）、MobileLayout
-  components/           ScPage / ScAppBar（宿主顶栏）/ ScNoticeBar（全局状态通知）/ ScButton / ScInput / ScInputGroup / ScDialog / ScChoiceDialog / ScCard / ScList + ScListItem / ScSwitch / ScTabs / ScSegmented / ScPopupMenu / ScTag / ScToast / ScTable / ScLoadMore /
+  components/           ScPage / ScAppBar（宿主顶栏）/ ScNoticeBar（全局状态通知）/ ScButton / ScInput / ScInputGroup / ScDialog / ScDrawer / ScChoiceDialog / ScCard / ScList + ScListItem / ScSwitch / ScTabs / ScSegmented / ScPopupMenu / ScTag / ScToast / ScTable / ScLoadMore /
                         ScSwipeRow / ScFullscreenDialog / ScIcon / ScExampleBlock（示例块）/ ScDemo（预览）
   views/common/scExamples/  应用内组件示例页（ScGalleryView + 每组件一个示例 SFC + registry.js）
   styles/tokens.css     sc-* 结构令牌（品牌色令牌由 palettes.js 派生）
@@ -98,7 +98,9 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   `mobile.css` 只留 `.ap-field / .ap-input / .ap-select / .ap-textarea / .ap-hint`，
   `main.css` 只留 `.dialog-text / .dialog-input` 内容类。自定义宽度用 `width` prop，
   需覆盖卡片样式时把 `class` 经 `$attrs` 落到组件根再写 `:deep(.sc-dialog)`；
-  表单提交用 `<form id>` + 按钮 `form="id"`，新增弹层一律用 `ScDialog`。
+  表单提交用 `<form id>` + 按钮 `form="id"`，新增卡片型弹层一律用 `ScDialog`；
+  桌面整屏侧边筛选 / 设置面板用 `ScDrawer`（`v-model:open` / `title` / `width` / `placement` /
+  `#actions`，遮罩 `z-index:40`，关闭语义同 `ScDialog`），不要把抽屉骨架写在页面里。
   跨端共用的编辑内容组件（如 `SyncFolderEditor`）只负责内容布局交互，不自带弹层骨架、不做
   `isMobile()` 判断；桌面由 `ScDialog`、移动端由 `ScFullscreenDialog` 各自包装，内容组件用
   `defineExpose` 暴露 `requestClose` / `askDelete` 供包装方转发关闭与 appbar 工具按钮。

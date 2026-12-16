@@ -50,6 +50,12 @@ export const scExamples = [
     component: example(() => import("./DialogExample.vue")),
   },
   {
+    key: "drawer",
+    name: "ScDrawer",
+    group: "base",
+    component: example(() => import("./DrawerExample.vue")),
+  },
+  {
     key: "choiceDialog",
     name: "ScChoiceDialog",
     group: "base",

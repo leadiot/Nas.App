@@ -1,20 +1,23 @@
 <!--
- * 移动版日志视图：布局参照 Nas.Android 的 LogFileActivity ——
- * SafeSwipeRefreshLayout 下拉刷新 + 全屏 RecyclerView；列表项对齐 item_log_file
- * （圆形文件图标、文件名、方向小图标 + 时间、描述、右侧箭头、1dp 分隔线），
- * 点击整行进入详情（原生 LogInfoActivity），触底加载更多 + foot item。
- * 与桌面版 views/desktop/local/LogsView.vue 拆分独立；提示统一走全局 Toast。
+ * 移动版日志视图：顶部搜索 + ScDrawer 高级筛选，
+ * 列表行用 ScListItem 的 #trailing 承载时间 / 方向 / 结果，主区只留文件名与一行描述，
+ * 失败行左侧高亮，点行进详情、多选由顶栏「选择」切换，触底加载更多。
+ * 全部复用现有 sc 组件；提示统一走全局 Toast。
+ * 与桌面版 views/desktop/local/LogsView.vue 拆分独立。
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from "vue";
+import ScDialog from "@/components/ScDialog.vue";
+import ScDrawer from "@/components/ScDrawer.vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScInput from "@/components/ScInput.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
-import ScDialog from "@/components/ScDialog.vue";
 import {
   syncFolderList,
   syncLogClear,
@@ -54,8 +57,8 @@ const advancedOpen = ref(false);
 const active = ref(false);
 const selectMode = ref(false);
 
-// 系统返回键：筛选抽屉与多选模式（确认框 / 详情弹层由 ScDialog 接管）
-useBackHandler(advancedOpen, () => { advancedOpen.value = false; });
+// 系统返回键：退出多选。筛选抽屉由 ScDrawer 内部 useBackHandler 接管，
+// 确认框 / 详情弹层由 ScDialog 接管，这里不要重复注册。
 useBackHandler(selectMode, toggleSelectMode);
 
 const filters = reactive({
@@ -207,7 +210,7 @@ function dirColor(row) {
   if (row.dir === DIRECTION.DOWNLOAD) {
     return "var(--accent)";
   }
-  return "var(--muted)";
+  return "var(--sc-on-surface-hint)";
 }
 
 function isFailed(row) {
@@ -438,16 +441,16 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="ml-tools">
-          <div class="ml-search">
-            <input v-model="filters.keyword" class="input" type="search" :placeholder="$t('sync.logs.keywordPlaceholder')"
+          <ScInputGroup>
+            <ScInput v-model="filters.keyword" type="search" :placeholder="$t('sync.logs.keywordPlaceholder')"
               @keyup.enter="search" />
             <ScButton :disabled="loading" @click="search">
               {{ $t("common.search") }}
             </ScButton>
-          </div>
-          <ScButton class="ml-advanced" @click="advancedOpen = true">
-            {{ $t("sync.logs.advanced") }}
-          </ScButton>
+            <ScButton :aria-expanded="advancedOpen" @click="advancedOpen = !advancedOpen">
+              {{ $t("sync.logs.advanced") }}
+            </ScButton>
+          </ScInputGroup>
         </div>
 
         <div v-if="filters.folderId" class="ml-folder-filter">
@@ -466,7 +469,7 @@ onBeforeUnmount(() => {
       <p v-else-if="items.length === 0" class="mobile-empty">{{ $t("sync.logs.empty") }}</p>
       <ScList v-else>
         <ScListItem v-for="row in items" :key="row.id"
-          class="ml-row" :class="{ selected: selectMode && isSelected(row) }"
+          class="ml-row" :class="{ selected: selectMode && isSelected(row), failed: isFailed(row) }"
           :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" :aria-label="row.name"
           @click="onRowClick(row)">
           <template #leading>
@@ -476,15 +479,19 @@ onBeforeUnmount(() => {
           </template>
           <template #icon><ScIcon :name="rowIconName(row)" /></template>
           <span class="cell-title" :title="row.name">{{ row.name }}</span>
-          <span class="cell-meta">
-            <span class="ml-dir" :style="{ color: dirColor(row) }">
-              <ScIcon :name="dirIconName(row)" />
-            </span>
-            <span>{{ formatShortTime(row.updateTime) }}</span>
-            <span v-if="isFailed(row)" class="ml-result failed">{{ resultText(row.result) }}</span>
-            <span v-else-if="row.result === RESULT.SUCCESS" class="ml-result success">{{ resultText(row.result) }}</span>
-          </span>
           <span class="ml-desc" :class="{ failed: isFailed(row) }" :title="rowDesc(row)">{{ rowDesc(row) }}</span>
+          <template #trailing>
+            <span class="ml-row-meta">
+              <span class="ml-time">{{ formatShortTime(row.updateTime) }}</span>
+              <span class="ml-row-badges">
+                <span class="ml-dir" :style="{ color: dirColor(row) }">
+                  <ScIcon :name="dirIconName(row)" />
+                </span>
+                <span v-if="isFailed(row)" class="ml-result failed">{{ resultText(row.result) }}</span>
+                <span v-else-if="row.result === RESULT.SUCCESS" class="ml-result success">{{ resultText(row.result) }}</span>
+              </span>
+            </span>
+          </template>
         </ScListItem>
       </ScList>
 
@@ -498,17 +505,18 @@ onBeforeUnmount(() => {
             <ScButton :disabled="busy || selectedIds.length === 0" @click="retrySelected">
               {{ $t("common.retry") }}
             </ScButton>
+            <ScButton type="primary" :disabled="busy" @click="openClear">
+              {{ $t("sync.logs.clear") }}
+            </ScButton>
             <ScButton type="danger" :disabled="busy || selectedIds.length === 0" @click="openDelete">
               {{ $t("common.delete") }}
-            </ScButton>
-            <ScButton :disabled="busy" @click="openClear">
-              {{ $t("sync.logs.clear") }}
             </ScButton>
           </div>
         </div>
       </template>
     </ScPanel>
 
+    <!-- 操作弹窗 -->
     <ScDialog :open="!!dialog" :title="dialog ? $t(dialog.titleKey) : ''" @close="closeDialog">
       <p v-if="dialog.mode === 'delete'" class="dialog-text">
         {{ $t("sync.logs.deleteConfirm", { count: selectedIds.length }) }}
@@ -532,6 +540,7 @@ onBeforeUnmount(() => {
       </template>
     </ScDialog>
 
+    <!-- 详情弹窗 -->
     <ScDialog :open="!!detail" :title="detail?.name ?? ''" @close="detail = null">
       <dl class="detail-list">
         <dt>{{ $t("sync.logs.detail.folder") }}</dt>
@@ -566,73 +575,59 @@ onBeforeUnmount(() => {
       </template>
     </ScDialog>
 
-    <div v-if="advancedOpen" class="drawer-mask" @click.self="advancedOpen = false">
-      <aside class="drawer">
-        <header class="drawer-head">
-          <h3 class="drawer-title">{{ $t("sync.logs.advancedTitle") }}</h3>
-          <ScButton icon :aria-label="$t('common.close')" @click="advancedOpen = false">
-            <ScIcon name="close" />
-          </ScButton>
-        </header>
+    <ScDrawer v-model:open="advancedOpen" :title="$t('sync.logs.advancedTitle')" width="min(340px, 88vw)">
+      <label class="field">
+        <span>{{ $t("sync.logs.folder") }}</span>
+        <select v-model="filters.folderId" class="select" @change="search">
+          <option value="">{{ $t("common.all") }}</option>
+          <option v-for="folder in folders" :key="folder.id" :value="folder.id">
+            {{ folder.name }}
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ $t("sync.folders.syncDirection") }}</span>
+        <select v-model="filters.dir" class="select" @change="search">
+          <option value="">{{ $t("common.all") }}</option>
+          <option v-for="item in dirOptions" :key="item.value" :value="item.value">
+            {{ $t(item.label) }}
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ $t("sync.logs.syncOperation") }}</span>
+        <select v-model="filters.opt" class="select" @change="search">
+          <option value="">{{ $t("common.all") }}</option>
+          <option v-for="item in optOptions" :key="item.value" :value="item.value">
+            {{ $t(item.label) }}
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ $t("sync.logs.syncStatus") }}</span>
+        <select v-model="filters.handle" class="select" @change="search">
+          <option value="">{{ $t("common.all") }}</option>
+          <option v-for="item in handleOptions" :key="item.value" :value="item.value">
+            {{ $t(item.label) }}
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ $t("sync.logs.syncResult") }}</span>
+        <select v-model="filters.result" class="select" @change="search">
+          <option value="">{{ $t("common.all") }}</option>
+          <option v-for="item in resultOptions" :key="item.value" :value="item.value">
+            {{ $t(item.label) }}
+          </option>
+        </select>
+      </label>
+      <template #actions>
+        <ScButton :disabled="loading" @click="resetFilters">
+          {{ $t("sync.logs.reset") }}
+        </ScButton>
+      </template>
+    </ScDrawer>
 
-        <div class="drawer-body">
-          <label class="field">
-            <span>{{ $t("sync.logs.folder") }}</span>
-            <select v-model="filters.folderId" class="select" @change="search">
-              <option value="">{{ $t("common.all") }}</option>
-              <option v-for="folder in folders" :key="folder.id" :value="folder.id">
-                {{ folder.name }}
-              </option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{{ $t("sync.folders.syncDirection") }}</span>
-            <select v-model="filters.dir" class="select" @change="search">
-              <option value="">{{ $t("common.all") }}</option>
-              <option v-for="item in dirOptions" :key="item.value" :value="item.value">
-                {{ $t(item.label) }}
-              </option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{{ $t("sync.logs.syncOperation") }}</span>
-            <select v-model="filters.opt" class="select" @change="search">
-              <option value="">{{ $t("common.all") }}</option>
-              <option v-for="item in optOptions" :key="item.value" :value="item.value">
-                {{ $t(item.label) }}
-              </option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{{ $t("sync.logs.syncStatus") }}</span>
-            <select v-model="filters.handle" class="select" @change="search">
-              <option value="">{{ $t("common.all") }}</option>
-              <option v-for="item in handleOptions" :key="item.value" :value="item.value">
-                {{ $t(item.label) }}
-              </option>
-            </select>
-          </label>
-          <label class="field">
-            <span>{{ $t("sync.logs.syncResult") }}</span>
-            <select v-model="filters.result" class="select" @change="search">
-              <option value="">{{ $t("common.all") }}</option>
-              <option v-for="item in resultOptions" :key="item.value" :value="item.value">
-                {{ $t(item.label) }}
-              </option>
-            </select>
-          </label>
-        </div>
-
-        <footer class="drawer-foot">
-          <ScButton :disabled="loading" @click="resetFilters">
-            {{ $t("sync.logs.reset") }}
-          </ScButton>
-          <ScButton @click="advancedOpen = false">
-            {{ $t("common.close") }}
-          </ScButton>
-        </footer>
-      </aside>
-    </div>
   </ScPage>
 </template>
 
@@ -641,17 +636,18 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 32px;
+  min-height: 36px;
   padding: 0 10px;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--sc-radius-sm);
   background: transparent;
-  color: #ffffff;
-  font-size: 14px;
+  color: var(--sc-on-secondary);
+  font-size: var(--sc-font-md);
+  font-weight: 500;
 }
 
 .appbar-select.active {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgb(255 255 255 / 20%);
 }
 
 .ml-pull {
@@ -660,64 +656,38 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  transition: height 0.12s ease;
+  color: var(--sc-on-surface-hint);
+  font-size: var(--sc-font-xs);
+  transition: height var(--sc-motion-fast) ease;
 }
 
 .ml-tools {
-  display: flex;
-  flex: none;
-  gap: 8px;
-  padding: 10px 14px 12px;
+  padding: 10px 14px;
 }
 
-.ml-search {
-  display: flex;
-  flex: 1;
-  gap: 8px;
-  min-width: 0;
-}
-
-.ml-search .input {
-  flex: 1;
-  min-width: 0;
-}
-
-.ml-advanced {
-  flex: none;
-}
-
+/* 目录筛选提示：对齐原生 item 上方的浅色通栏条 + 强调色链接 */
 .ml-folder-filter {
   display: flex;
   flex: none;
   align-items: center;
   gap: 8px;
-  padding: 0 14px 10px;
-  color: var(--text-soft);
-  font-size: 12px;
+  padding: 8px 14px;
+  background: var(--sc-primary-soft);
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-xs);
+}
+
+.ml-folder-filter .link-btn {
+  color: var(--sc-primary);
+  font-weight: 600;
 }
 
 .ml-select-hint {
   flex: none;
-  padding: 0 14px 10px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-/* 长列表由浏览器跳过屏幕外行的布局与绘制，配合 useTable 的页数上限使用 */
-:deep(.ml-row) {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 64px;
-}
-
-:deep(.ml-row.selected) {
-  background: var(--brand-soft);
-}
-
-:deep(.ml-row:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  padding: 8px 14px;
+  background: var(--sc-warning-soft);
+  color: var(--sc-warning);
+  font-size: var(--sc-font-xs);
 }
 
 .ml-check {
@@ -728,7 +698,7 @@ onBeforeUnmount(() => {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .ml-check svg {
@@ -737,8 +707,30 @@ onBeforeUnmount(() => {
 }
 
 .ml-check.on {
-  background: var(--brand);
-  color: #ffffff;
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
+}
+
+/* 右侧状态区：时间与结果右对齐，扫读时与左侧文件名形成清晰对照 */
+.ml-row-meta {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.ml-time {
+  color: var(--sc-on-surface-hint);
+  font-size: var(--sc-font-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ml-row-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .ml-dir {
@@ -748,39 +740,40 @@ onBeforeUnmount(() => {
 }
 
 .ml-dir svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 
 .ml-result {
   flex: none;
-  padding: 0 5px;
+  padding: 1px 8px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 1.6;
 }
 
 .ml-result.failed {
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: var(--sc-error-soft);
+  color: var(--sc-error);
 }
 
 .ml-result.success {
-  background: var(--success-soft);
-  color: var(--success);
+  background: var(--sc-success-soft);
+  color: var(--sc-success);
 }
 
+/* 原生描述只有一行；长消息用省略号并保留 title 悬浮全文 */
 .ml-desc {
-  display: -webkit-box;
   overflow: hidden;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 12px;
   line-height: 1.4;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ml-desc.failed {
-  color: var(--danger);
+  color: var(--sc-error);
 }
 
 .ml-footer {
@@ -795,12 +788,12 @@ onBeforeUnmount(() => {
   gap: 8px;
   margin-top: auto;
   padding: 10px 14px;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
+  border-top: 1px solid var(--sc-outline);
+  background: var(--sc-surface);
 }
 
 .ml-selected {
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   font-size: 12px;
 }
 
@@ -813,57 +806,9 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
   font-size: 12px;
-  color: var(--muted);
-}
-
-.drawer-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: flex;
-  justify-content: flex-end;
-  background: rgba(0, 0, 0, 0.32);
-}
-
-.drawer {
-  display: flex;
-  flex-direction: column;
-  width: min(340px, 88vw);
-  height: 100%;
-  background: var(--panel);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.16);
-}
-
-.drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.drawer-title {
-  margin: 0;
-  font-size: 15px;
-}
-
-.drawer-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 16px;
-}
-
-.drawer-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--border);
+  color: var(--sc-on-surface-hint);
 }
 
 .dialog-field {
@@ -871,7 +816,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 6px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .detail-list {
@@ -885,12 +830,12 @@ onBeforeUnmount(() => {
 }
 
 .detail-list dt {
-  color: var(--muted);
+  color: var(--sc-on-surface-hint);
 }
 
 .detail-list dd {
   margin: 0;
-  color: var(--text-soft);
+  color: var(--sc-on-surface-variant);
   word-break: break-all;
 }
 </style>

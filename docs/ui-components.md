@@ -136,6 +136,13 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   `main.css` 只保留 `.dialog-text / .dialog-input` 内容类。
   `mobile.css` 只保留 `.ap-field / .ap-input / .ap-select / .ap-textarea / .ap-hint` 等通用表单与提示类。
   内容较多、需要完整窗口与返回按钮的交互改用 `ScFullscreenDialog`（见「平台专属」）。
+- `ScDrawer`：**侧滑抽屉（桌面平台专属）**，与 `ScDialog` 的居中卡片并列，适合整屏高度的侧边筛选 / 设置面板。
+  `v-model:open` + `title`（可用 `#header` 覆盖）+ `width`（默认 `340px`）+ `placement`
+  （`right` 默认 / `left`）+ `closeOnMask` + 默认槽（滚动内容区）+ `#actions`（底部操作）+ `@close`。
+  只负责遮罩 / 侧栏 / 标题 / 滚动区 / 底部操作 / 关闭语义（遮罩 / 关闭按钮 / 返回键 / v-model），
+  表单与业务留在页面；返回键同样由组件内 `useBackHandler` 接管，页面不要重复注册。
+  遮罩 `z-index:40`（低于 `ScFullscreenDialog` 50 与 `ScDialog` 100），全 sc 令牌。
+  已从桌面同步日志页「高级筛选」抽出，移动端日志页仍内联一份（形态一致，后续可收敛）。
 - `ScChoiceDialog`：**单选弹层**（对齐 Android `AlertDialog.setSingleChoiceItems` / Material
   simple dialog），填「模态 + 标题 + 显示当前值 + 点击即选」这一档，与 `ScSegmented`
   （内联胶囊、无遮罩 / 无标题）、`ScPopupMenu`（锚定动作菜单、不显示当前值、选中即收起）分工。
