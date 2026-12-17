@@ -98,6 +98,9 @@ pub fn run() {
             return;
         }
     };
+    // 识别环境后立即应用日志级别：数据库迁移等早期日志也遵循有效环境，
+    // 而不是只用构建形态的初值；显式 NAS_LOG_LEVEL 由 configure_level 覆盖。
+    logger::configure_level(environment.default_log_level());
 
     // 桌面端沿用启动目录规则；移动端没有可靠的工作目录，在 setup 中改用应用沙箱。
     // 桌面占用句柄留在 run 作用域，移动端实例则由 Tauri 状态持有到进程结束。

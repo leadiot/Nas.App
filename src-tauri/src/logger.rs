@@ -29,7 +29,7 @@ fn level_of(name: &str) -> u8 {
     }
 }
 
-/// 初始化前按构建形态过滤；初始化后再应用运行环境默认值与 NAS_LOG_LEVEL 覆盖。
+/// 启动早期按构建形态过滤；识别运行环境后立即应用环境默认值与 NAS_LOG_LEVEL 覆盖。
 #[cfg(debug_assertions)]
 const BUILD_LOG_LEVEL: u8 = 0;
 #[cfg(not(debug_assertions))]
@@ -52,9 +52,18 @@ struct Writer {
 
 static LOGGER: OnceLock<Logger> = OnceLock::new();
 
-/// 设置最低输出级别（DEBUG/INFO/WARN/ERROR），可由启动参数或环境变量调用。
+/// 设置最低输出级别（DEBUG/INFO/WARN/ERROR）。
 pub fn set_level(name: &str) {
     LOG_LEVEL.store(level_of(name), Ordering::Relaxed);
+}
+
+/// 按环境默认级别初始化，显式 NAS_LOG_LEVEL 始终优先。
+/// 启动早期与运行时改配置都走这里，保证优先级一致。
+pub fn configure_level(default_level: &str) {
+    set_level(default_level);
+    if let Ok(level) = std::env::var("NAS_LOG_LEVEL") {
+        set_level(&level);
+    }
 }
 
 /// 当前配置下是否会输出指定级别：调用方可据此跳过昂贵的日志准备。
@@ -71,10 +80,7 @@ pub fn init(data_dir: &Path, default_level: &str) {
         return;
     }
 
-    set_level(default_level);
-    if let Ok(level) = std::env::var("NAS_LOG_LEVEL") {
-        set_level(&level);
-    }
+    configure_level(default_level);
     let dir = data_dir.join(LOG_DIR);
     let _ = fs::create_dir_all(&dir);
     let (tx, rx) = mpsc::sync_channel::<String>(QUEUE_CAPACITY);

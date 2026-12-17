@@ -73,15 +73,18 @@ pub fn autostart_arg(root: &Path) -> String {
     format!("{ARG_DATA_DIR}=\"{}\"", root.display())
 }
 
-/// 报告启动失败：控制台可见，发布版还要弹窗，否则用户只会觉得双击没反应。
+/// 报告启动失败：控制台可见；发布构建还要弹窗，否则双击的用户只会觉得没反应。
+/// Debug 构建不弹窗，避免开发调试时模态框卡住 tauri dev。
 pub fn report(error: &AppError) {
     let text = error.to_string();
     eprintln!("启动失败：{text}");
-    popup(&text);
+    if !cfg!(debug_assertions) {
+        popup(&text);
+    }
 }
 
-/// 发布版没有控制台，启动错误必须能被看见。
-#[cfg(windows)]
+/// 发布构建没有控制台，启动错误必须能被看见。
+#[cfg(all(desktop, windows))]
 fn popup(text: &str) {
     use windows::Win32::UI::WindowsAndMessaging::{MB_OK, MessageBoxW};
 
@@ -90,7 +93,30 @@ fn popup(text: &str) {
     unsafe { MessageBoxW(None, &text, &caption, MB_OK) };
 }
 
-#[cfg(not(windows))]
+/// Linux 桌面通知走 notify-send；缺失或无桌面会话时静默，不影响启动失败退出。
+#[cfg(all(desktop, unix, not(target_os = "macos")))]
+fn popup(text: &str) {
+    let _ = std::process::Command::new("notify-send")
+        .arg("松果（Nas.Net）启动失败")
+        .arg(text)
+        .status();
+}
+
+/// macOS 用 osascript 弹系统对话框，效果与 Windows 模态框一致。
+#[cfg(all(desktop, target_os = "macos"))]
+fn popup(text: &str) {
+    let escaped = text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', " ");
+    let script = format!(
+        "display dialog \"{escaped}\" buttons {{\"确定\"}} with title \"松果（Nas.Net）\""
+    );
+    let _ = std::process::Command::new("osascript")
+        .arg("-e")
+        .arg(script)
+        .status();
+}
+
+/// 移动端没有桌面弹窗能力，控制台输出由调用方负责。
+#[cfg(not(desktop))]
 fn popup(_text: &str) {}
 
 /// 解析并创建数据目录，同时认领实例；失败时调用方应直接退出。

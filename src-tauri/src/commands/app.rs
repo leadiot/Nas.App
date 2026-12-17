@@ -229,12 +229,14 @@ pub fn config_set(
     engine: tauri::State<'_, SyncEngine>,
 ) -> AppResult<()> {
     config::save(&state.config_dir, &config)?;
-    // 调试模式随配置持久化，切换后立即生效：关闭时退回当前环境的默认级别
-    crate::logger::set_level(if config.debug.enabled {
+    // 调试模式随配置持久化，切换后立即生效：关闭时退回当前环境的默认级别。
+    // 显式 NAS_LOG_LEVEL 优先，运行时改配置不能把它冲掉。
+    let level = if config.debug.enabled {
         "DEBUG"
     } else {
         state.environment.default_log_level()
-    });
+    };
+    crate::logger::configure_level(level);
     let chunk_size = (config.sync.chunk_size_mb.max(1) as u64) * 1024 * 1024;
     let concurrency = config.sync.concurrency.max(1) as usize;
     engine.apply_transfer_config(chunk_size, concurrency);
