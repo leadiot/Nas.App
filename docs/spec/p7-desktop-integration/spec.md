@@ -66,7 +66,7 @@
   "platforms": {
     "windows-x86_64": {
       "signature": "（.sig 文件内容）",
-      "url": "http://www.c-nas.net/updates/Nas.Net_0.1.0_x64-setup.nsis.zip"
+      "url": "http://www.c-nas.net/updates/Nas.App_0.1.0_x64-setup.nsis.zip"
     }
   }
 }

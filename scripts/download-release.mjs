@@ -97,7 +97,7 @@ function createProgress(label, total) {
   }
   return { tick, done };
 }
-// 产物段形如 Nas.Net_<版本>_<平台>-<架构>-<类型>，平台段前是下划线、后是连字符。
+// 产物段形如 Nas.App_<版本>_<平台>-<架构>-<类型>，平台段前是下划线、后是连字符。
 const platformOfName = (name) => {
   const n = name.toLowerCase();
   if (/_android[-_.]/.test(n)) return "android";

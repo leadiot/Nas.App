@@ -7,7 +7,7 @@
 3、本目录下每个发布文件都附带同名 .sha256 校验文件，下载后请先校验（见文末）。
 
 【文件名规则】
-  Nas.Net_<版本>_<平台>-<架构>_<用途>.<后缀>
+  Nas.App_<版本>_<平台>-<架构>_<用途>.<后缀>
     平台-架构：windows-x86_64 / linux-x86_64
     用途：
       -setup.exe            Windows NSIS 安装包（同时是自动更新包）
@@ -28,12 +28,12 @@
 【免安装通用包（portable）怎么用】
   这是与平台专用安装包并列的「通用版本」：不含安装程序，不修改系统设置，
   解压到任意目录即可运行，适合 U 盘随身带、多实例、或无管理员权限的环境。
-  压缩包内为 Nas.Net/ 目录，其下内容：
-    Windows  Nas.Net.exe + readme.txt
-    Linux    Nas.Net（可执行文件，zip 内已写入 0755 权限）+ readme.txt
-  启动方式（进入 Nas.Net/ 目录后）：
-    Windows  双击 Nas.Net.exe
-    Linux    ./Nas.Net        （若提示 Permission denied：chmod +x Nas.Net）
+  压缩包内为 Nas.App/ 目录，其下内容：
+    Windows  Nas.App.exe + readme.txt
+    Linux    Nas.App（可执行文件，zip 内已写入 0755 权限）+ readme.txt
+  启动方式（进入 Nas.App/ 目录后）：
+    Windows  双击 Nas.App.exe
+    Linux    ./Nas.App        （若提示 Permission denied：chmod +x Nas.App）
   数据默认写在启动目录下的 data/，可用 --app-data <路径> 或环境变量
   NAS_DATA_DIR 指定；从不同目录启动，就是互相独立的一套账号与同步状态。
   免安装版不参与程序内自动更新，升级时重新下载覆盖即可。
@@ -46,7 +46,7 @@
 
 【校验下载文件】
   Windows PowerShell：
-    Get-FileHash .\Nas.Net_<版本>_windows-x86_64-setup.exe -Algorithm SHA256
+    Get-FileHash .\Nas.App_<版本>_windows-x86_64-setup.exe -Algorithm SHA256
   Linux：
-    sha256sum Nas.Net_<版本>_linux-x86_64.deb
+    sha256sum Nas.App_<版本>_linux-x86_64.deb
   把输出与同名 .sha256 文件里的值比对，一致再使用。

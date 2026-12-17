@@ -188,10 +188,10 @@ jobs:
           for apk in src-tauri/gen/android/app/build/outputs/apk/*/release/*.apk; do
             [ -f "$apk" ] || continue
             abi=$(basename "$(dirname "$(dirname "$apk")")")
-            cp "$apk" "release/android/Nas.Net_${version}_android-${abi}.apk"
+            cp "$apk" "release/android/Nas.App_${version}_android-${abi}.apk"
           done
           cp src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab \
-            "release/android/Nas.Net_${version}_android-universal.aab"
+            "release/android/Nas.App_${version}_android-universal.aab"
           # Android 产物同样给出 SHA256，与桌面端保持一致
           cd release/android
           for f in *.apk *.aab; do

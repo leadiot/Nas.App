@@ -1,20 +1,20 @@
 ﻿<#
 .SYNOPSIS
-    Nas.Net 桌面客户端发布打包脚本（本地与 GitHub Actions 共用）。
+    Nas.App 打包脚本（本地与 GitHub Actions 共用），产物文件名以 Nas.App_ 开头。
 
 .DESCRIPTION
     完成以下工作：
       1. 读取 src-tauri/tauri.conf.json 的版本号（或由 -Version 显式指定）；
       2. 识别当前主机平台与架构，按平台选用对应的 release 配置执行 Tauri 构建；
       3. 整理平台专用安装包 / 更新包及其 .sig 签名，统一命名；
-      4. 生成免安装通用包（-portable.zip）：解压后为 Nas.Net/ 目录，内含主程序与 readme.txt，Unix 可执行文件补 0755 权限；
+      4. 生成免安装通用包（-portable.zip）：解压后为 Nas.App/ 目录，内含主程序与 readme.txt，Unix 可执行文件补 0755 权限；
       5. 为每个发布文件生成 .sha256 校验文件，并输出 manifest.json 产物清单。
 
     重要约束（与项目 AGENTS.md 一致）：Tauri 不能交叉编译，一个平台必须一台机器。
     本脚本只构建「当前主机」对应的平台；若要一次产出全部平台包，请推送 vX.Y.Z
     标签走 GitHub Actions（每个平台一个 runner）。
 
-    产物命名：Nas.Net_<版本>_<平台>-<架构>_<用途>.<后缀>
+    产物命名：Nas.App_<版本>_<平台>-<架构>_<用途>.<后缀>
       windows-x86_64 : -setup.exe（NSIS，兼自动更新包）、-portable.zip
       linux-x86_64   : .deb、.AppImage、.AppImage.tar.gz（自动更新包）、-portable.zip
     每个发布文件另有同名 .sha256；更新包的 .sig 由 Tauri 生成，原样一并复制。
@@ -42,7 +42,7 @@
     .\scripts\pack.ps1
 
 .EXAMPLE
-    .\scripts\pack.ps1 -Version 2.0.13 -OutputDir D:\Release\Nas.Net
+    .\scripts\pack.ps1 -Version 2.0.13 -OutputDir D:\Release\Nas.App
 
 .EXAMPLE
     .\scripts\pack.ps1 -Platform windows -Arch x86_64 -SkipBuild
@@ -139,7 +139,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $root $config))) {
     throw "缺少发布配置：$config"
 }
 
-Write-Host "=== Nas.Net 打包 ==="
+Write-Host "=== Nas.App 打包 ==="
 Write-Host "  版本    : $Version"
 Write-Host "  平台    : $rid"
 Write-Host "  配置    : $config"
@@ -201,7 +201,7 @@ function Find-First([string]$dir, [string]$filter) {
 }
 
 Write-Host '[2/4] 整理平台专用安装包 ...'
-$prefix = "Nas.Net_${Version}_${rid}"
+$prefix = "Nas.App_${Version}_${rid}"
 
 switch ($Platform) {
     'windows' {
@@ -229,8 +229,9 @@ switch ($Platform) {
 # ---------------------------------------------------------------------------
 Write-Host '[3/4] 生成免安装通用包 ...'
 if (Test-Path -LiteralPath $workDir) { [IO.Directory]::Delete($workDir, $true) }
-# 压缩包顶层为 Nas.Net/，其下放主程序与 readme.txt；解压后不会散落一地。
-$payloadName = 'Nas.Net'
+# 压缩包顶层为 Nas.App/，其下放主程序与 readme.txt；解压后不会散落一地。
+# 编译产物名由 mainBinaryName 决定仍是 Nas.Net(.exe)，这里只把发布包内的副本改名为 Nas.App*。
+$payloadName = 'Nas.App'
 $payload = Join-Path $workDir $payloadName
 New-Item -ItemType Directory -Force -Path $payload | Out-Null
 Copy-Item -LiteralPath $readme -Destination (Join-Path $payload 'readme.txt') -Force
@@ -242,7 +243,7 @@ switch ($Platform) {
             Where-Object { Test-Path -LiteralPath $_ } |
             Select-Object -First 1
         if (-not $bin) { throw "未找到主程序 exe：$releaseDir/Nas.Net.exe" }
-        Copy-Item -LiteralPath $bin -Destination (Join-Path $payload 'Nas.Net.exe') -Force
+        Copy-Item -LiteralPath $bin -Destination (Join-Path $payload 'Nas.App.exe') -Force
     }
     'linux' {
         $bin = @('Nas.Net', 'nas-net') |
@@ -250,7 +251,7 @@ switch ($Platform) {
             Where-Object { Test-Path -LiteralPath $_ } |
             Select-Object -First 1
         if (-not $bin) { throw "未找到主程序二进制：$releaseDir/Nas.Net" }
-        Copy-Item -LiteralPath $bin -Destination (Join-Path $payload 'Nas.Net') -Force
+        Copy-Item -LiteralPath $bin -Destination (Join-Path $payload 'Nas.App') -Force
     }
 }
 
@@ -271,7 +272,7 @@ $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.Zi
 try {
     foreach ($entry in $zip.Entries) {
         $n = $entry.FullName.Replace('\', '/')
-        $isExec = ($Platform -eq 'linux' -and $n -eq "$payloadName/Nas.Net")
+        $isExec = ($Platform -eq 'linux' -and $n -eq "$payloadName/Nas.App")
         if ($isExec) { $entry.ExternalAttributes = [int](0x81ED0000) }
     }
 } finally { $zip.Dispose() }

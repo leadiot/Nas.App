@@ -81,16 +81,16 @@ Gitee 限制：**单附件 ≤100MB**（GVP 200MB），**仓库附件总容量 �
 ```text
 [v2.0.14] v2.0.14
   已创建 Gitee Release
-  已上传            Nas.Net_2.0.14_windows-x86_64-setup.exe  30.0MB
-  超限未传          Nas.Net_2.0.14_android-universal.apk  180.0MB
-  已上传            Nas.Net_2.0.14_android-arm64-v8a.apk  45.0MB
+  已上传            Nas.App_2.0.14_windows-x86_64-setup.exe  30.0MB
+  超限未传          Nas.App_2.0.14_android-universal.apk  180.0MB
+  已上传            Nas.App_2.0.14_android-arm64-v8a.apk  45.0MB
   跳过（已存在）    latest.json
   忽略（不在白名单）  weird.7z
 
 === 汇总 ===
 版本 1 个；上传附件 5 个，共 75.0MB
 超限 2 个（未上传）：
-  v2.0.14  Nas.Net_2.0.14_android-universal.apk  180.0MB
+  v2.0.14  Nas.App_2.0.14_android-universal.apk  180.0MB
     → universal 包含 4 份原生库，建议只传分 ABI 包，universal 留外链
 ```
 
