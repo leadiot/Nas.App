@@ -40,6 +40,7 @@ import { usePageToast } from "@/composables/useToast";
 import { dismissNotice, pushNotice } from "@/composables/useGlobalNotices";
 import { BOOLEAN, CONFLICT, DELETE_STRATEGY, FREQUENCY, REMOTE_NODE, SYNC_MODE, WATCH } from "@/enums";
 import { errorText } from "@/utils/format";
+import { DEFAULT_EXCLUDE_DOCS, DEFAULT_EXCLUDE_EXTS } from "@/views/common/syncDefaults";
 import { openFolderFiles } from "@/views/common/folderFiles";
 import { filterLogsByFolder } from "@/views/common/logFilter";
 import { ensureStoragePermission } from "@/composables/useStoragePermission";
@@ -167,8 +168,8 @@ async function addCommonFolders(items) {
         includeDocs: [],
         includeDirs: [],
         excludeCats: [],
-        excludeExts: [],
-        excludeDocs: [],
+        excludeExts: DEFAULT_EXCLUDE_EXTS.split(";"),
+        excludeDocs: DEFAULT_EXCLUDE_DOCS.split(";"),
         excludeDirs: [".nas", "cache"],
         minSize: 0,
         maxSize: 0,

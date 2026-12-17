@@ -35,6 +35,7 @@ import {
 } from "@/enums";
 import { usePageToast } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
+import { DEFAULT_EXCLUDE_DOCS, DEFAULT_EXCLUDE_EXTS } from "@/views/common/syncDefaults";
 
 const props = defineProps({
   folder: { type: Object, default: null },
@@ -349,8 +350,8 @@ function emptyEditor() {
     includeDocsText: "",
     includeDirsText: "",
     excludeCats: [],
-    excludeExtsText: "tmp;temp;swp;log;lnk",
-    excludeDocsText: "",
+    excludeExtsText: DEFAULT_EXCLUDE_EXTS,
+    excludeDocsText: DEFAULT_EXCLUDE_DOCS,
     excludeDirsText: "",
     minSizeEnabled: false,
     minSizeValue: 0,

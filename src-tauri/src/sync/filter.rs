@@ -112,6 +112,11 @@ impl Filter {
 }
 
 /// 系统文件或临时文件。
+///
+/// 这里只保留「无法用目录排除规则表达」的硬边界：隐藏文件前缀、`.nas`、
+/// ext 分区根的 `lost+found`，以及非普通文件（见 `system_attributes`）。
+/// `Thumbs.db` / `desktop.ini` / `~$*` / `*.part` 等垃圾文件改为目录级排除规则，
+/// 新建目录时由前端预填默认值，用户可自行增删。
 pub fn is_system_file(path: &Path, name: &str) -> bool {
     if is_nas_path(path) {
         return true;
@@ -122,14 +127,8 @@ pub fn is_system_file(path: &Path, name: &str) -> bool {
     if name.starts_with('.') {
         return true;
     }
-    let lower = name.to_ascii_lowercase();
-    if matches!(
-        lower.as_str(),
-        "thumbs.db" | "desktop.ini" | ".ds_store" | "ehthumbs.db"
-    ) {
-        return true;
-    }
-    if lower.starts_with("~$") || lower.ends_with(".tmp") || lower.ends_with(".part") {
+    // ext 分区根的 fsck 恢复目录：通常 root 独占，读取必然权限报错。
+    if name.eq_ignore_ascii_case("lost+found") {
         return true;
     }
 
@@ -153,8 +152,19 @@ fn system_attributes(path: &Path) -> bool {
 
 #[cfg(not(windows))]
 fn system_attributes(path: &Path) -> bool {
+    use std::os::unix::fs::FileTypeExt;
+
     std::fs::symlink_metadata(path)
-        .map(|meta| meta.file_type().is_symlink())
+        .map(|meta| {
+            let ft = meta.file_type();
+            // 链接、FIFO、socket、设备节点都不是可同步的普通文件：链接会带来目录环与
+            // 越界访问，其余读取会阻塞或直接失败（如 ~/.gnupg/S.gpg-agent）。
+            ft.is_symlink()
+                || ft.is_fifo()
+                || ft.is_socket()
+                || ft.is_block_device()
+                || ft.is_char_device()
+        })
         .unwrap_or(false)
 }
 
@@ -307,6 +317,62 @@ mod tests {
             Path::new("nas:/photos/.hidden.jpg"),
             ".hidden.jpg"
         ));
+        // macOS Finder 的目录元数据也由这条规则覆盖，不再单独列名。
+        assert!(is_system_file(
+            Path::new("nas:/photos/.DS_Store"),
+            ".DS_Store"
+        ));
+    }
+
+    #[test]
+    fn keeps_junk_names_for_configurable_excludes() {
+        // 垃圾文件名单已改为目录级排除规则（新建目录默认预填），扫描层不再固定跳过。
+        assert!(!is_system_file(
+            Path::new("nas:/photos/Thumbs.db"),
+            "Thumbs.db"
+        ));
+        assert!(!is_system_file(
+            Path::new("nas:/photos/desktop.ini"),
+            "desktop.ini"
+        ));
+        assert!(!is_system_file(
+            Path::new("nas:/docs/~$report.docx"),
+            "~$report.docx"
+        ));
+        assert!(!is_system_file(
+            Path::new("nas:/downloads/a.zip.part"),
+            "a.zip.part"
+        ));
+    }
+
+    #[test]
+    fn ignores_lost_found() {
+        // 不可读目录属于硬边界，仍由扫描层固定跳过（大小写不敏感）。
+        assert!(is_system_file(Path::new("nas:/mnt/lost+found"), "lost+found"));
+        assert!(is_system_file(Path::new("nas:/mnt/Lost+Found"), "Lost+Found"));
+    }
+
+    #[test]
+    fn exclude_docs_patterns_cover_default_junk() {
+        // 新建目录预填的默认排除项必须能盖住这些名字（与前端 syncDefaults.js 保持一致）。
+        let filter = Filter {
+            include_all: true,
+            include_cats: vec![],
+            include_exts: vec![],
+            include_docs: vec![],
+            include_dirs: vec![],
+            exclude_exts: vec![],
+            exclude_docs: split_list(Some("thumbs.db;desktop.ini;ehthumbs.db;~$*;*.part")),
+            exclude_dirs: vec![],
+            min_size: 0,
+            max_size: 0,
+        };
+        assert!(!filter.is_accept("", "Thumbs.db", 10));
+        assert!(!filter.is_accept("", "desktop.ini", 10));
+        assert!(!filter.is_accept("", "ehthumbs.db", 10));
+        assert!(!filter.is_accept("", "~$report.docx", 10));
+        assert!(!filter.is_accept("", "a.zip.part", 10));
+        assert!(filter.is_accept("", "report.docx", 10));
     }
 
     #[test]
@@ -318,5 +384,42 @@ mod tests {
         assert!(!is_system_file(Path::new("nas:/docs/notes.txt"), "notes.txt"));
         // 只认开头的点；名字中间的 "." 是扩展名分隔符，不影响判断。
         assert!(!is_system_file(Path::new("nas:/docs/a.b.txt"), "a.b.txt"));
+    }
+
+    #[test]
+    fn keeps_regular_file_on_disk() {
+        // 名字不在黑名单、也不是隐藏或特殊文件的真实文件应正常参与同步。
+        let path = std::env::temp_dir().join(format!(
+            "nas-filter-regular-{}.txt",
+            std::process::id()
+        ));
+        std::fs::write(&path, b"x").unwrap();
+        assert!(!is_system_file(&path, "nas-filter-regular.txt"));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ignores_symlink_and_socket() {
+        use std::os::unix::fs::symlink;
+        use std::os::unix::net::UnixListener;
+
+        let base = std::env::temp_dir().join(format!("nas-filter-unix-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+
+        let target = base.join("target.txt");
+        std::fs::write(&target, b"x").unwrap();
+        let link = base.join("link.txt");
+        symlink(&target, &link).unwrap();
+        assert!(is_system_file(&link, "link.txt"));
+
+        // socket 与 FIFO / 设备节点同属「非普通文件」，用 socket 覆盖该分支（建 FIFO 需要 mkfifo）。
+        let sock = base.join("agent.sock");
+        let listener = UnixListener::bind(&sock).unwrap();
+        assert!(is_system_file(&sock, "agent.sock"));
+        drop(listener);
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
