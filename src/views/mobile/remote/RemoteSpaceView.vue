@@ -22,7 +22,7 @@ import { t } from "@/i18n";
 import { goTo as goPage } from "@/navigate";
 import { setMobileTitle } from "@/mobileNav";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
-import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
+import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { usePageToast } from "@/composables/useToast";
 import { FILE_TYPE } from "@/enums";
 import { errorText, formatSize } from "@/utils/format";
@@ -168,13 +168,6 @@ function onGoUp() {
 
 // 底部左侧数量提示，与本地同步文件页一致
 const countText = computed(() => t("files.itemCount", { count: items.value.length }));
-
-// 空间名与远端首页入口文案一致（设备 / 公共 / 私密），作为路径导航首级
-const SPACE_LABEL_KEY = {
-  devices: "menu.devices",
-  public: "menu.public",
-  secret: "menu.secret",
-};
 
 // 完整层级映射为路径导航项：首级显示当前空间名，其余为目录名；中间折叠由 ScBreadcrumb 负责。
 // 根目录（仅一级）也显示空间名，既标识当前所处空间，也作为进入子目录后的回根锚点。
@@ -347,7 +340,7 @@ function onRowClick(row) {
           <span class="mr-summary">{{ countText }}</span>
           <ScButton type="primary" :disabled="!canGoUp || loading" @click="onGoUp">
             <ScIcon name="go-up" />
-            <span>{{ $t("files.remote.goUp") }}</span>
+            <span>{{ $t("common.up") }}</span>
           </ScButton>
         </div>
       </template>

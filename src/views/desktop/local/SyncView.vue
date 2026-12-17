@@ -176,7 +176,7 @@ onActivated(() => {
   <ScPage fill :title="folderName" :description="$t('sync.files.description')">
     <div class="toolbar">
       <div class="toolbar-group">
-        <ScButton @click="goUp">{{ $t("files.remote.goUp") }}</ScButton>
+        <ScButton @click="goUp">{{ $t("common.up") }}</ScButton>
         <ScButton :disabled="loading || !stack.length" @click="refresh">{{ $t("common.refresh") }}</ScButton>
       </div>
     </div>

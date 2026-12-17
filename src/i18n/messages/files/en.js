@@ -15,7 +15,6 @@ export default {
   "files.remote.renameSuccess": "Renamed successfully",
   "files.remote.deleteSuccess": "Selected items deleted",
   "files.remote.detail": "Details",
-  "files.remote.goUp": "Up one level",
   "files.virtualPath": "Virtual path",
   "files.localPath": "Local path",
 

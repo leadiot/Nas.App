@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
           <span class="ms-summary">{{ countText }}</span>
           <ScButton type="primary" :disabled="stack.length <= 1" @click="goUp">
             <ScIcon name="go-up" />
-            <span>{{ $t("files.remote.goUp") }}</span>
+            <span>{{ $t("common.up") }}</span>
           </ScButton>
         </div>
       </template>

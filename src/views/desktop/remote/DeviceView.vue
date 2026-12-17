@@ -13,13 +13,15 @@ import ScIcon from "@/components/ScIcon.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScPage from "@/components/ScPage.vue";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
-import { useRemoteExplorer } from "@/composables/useRemoteExplorer";
+import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { useFilePreview } from "@/composables/useFilePreview";
 import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
 import { errorText } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { mediaKind } from "@/utils/media";
+
+const space = "devices";
 
 const {
   stack,
@@ -61,13 +63,13 @@ const {
   confirmDialog,
   formatSize,
   formatTime,
-} = useRemoteExplorer({ space: "devices" });
+} = useRemoteExplorer({ space });
 
 const columnPanelOpen = ref(false);
 
-// 桌面宽屏保留完整层级、不折叠（任意一级均可点击回跳）
+// 桌面宽屏保留完整层级、不折叠（任意一级均可点击回跳）；首级显示空间名
 const crumbItems = computed(() => stack.value.map((node, index) => ({
-  label: index === 0 ? t("files.rootDir") : node.name,
+  label: index === 0 ? t(SPACE_LABEL_KEY[space] ?? "files.rootDir") : node.name,
   index,
   current: index === stack.value.length - 1,
 })));

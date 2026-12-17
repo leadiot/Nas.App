@@ -15,7 +15,6 @@ export default {
   "files.remote.renameSuccess": "更名成功",
   "files.remote.deleteSuccess": "已刪除選取項",
   "files.remote.detail": "詳情",
-  "files.remote.goUp": "返回上層",
   "files.virtualPath": "虛擬路徑",
   "files.localPath": "本機路徑",
 

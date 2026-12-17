@@ -19,6 +19,13 @@ import {
   isUnauthorizedCode,
 } from "@/utils/format";
 
+// 远端空间首级路径导航的文案 key，与菜单 / 移动端标题一致（设备 / 公共 / 私密）
+export const SPACE_LABEL_KEY = {
+  devices: "menu.devices",
+  public: "menu.public",
+  secret: "menu.secret",
+};
+
 const COLUMN_DEFAULTS = [
   { key: "name", label: "common.name", width: 0, class: "cell-name" },
   { key: "type", label: "common.type", width: 100 },
