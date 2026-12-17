@@ -15,6 +15,11 @@
   --success: #2e7d32;
   --success-soft: #f1f9f1;
   --success-border: #cfe3cf;
+  /* 状态色实心背景上的前景色（ScButton solid 用），深色主题下反转为深色文字 */
+  --on-danger: #ffffff;
+  --on-success: #ffffff;
+  --on-warning: #ffffff;
+  --on-info: #1f2430;
   --notice-bg: #fdf6e8;
   --notice-border: #f0d6a8;
   --notice-text: #8a6a20;
@@ -54,6 +59,11 @@
   --success: #6fbf73;
   --success-soft: #1d2f21;
   --success-border: #2e4a33;
+  /* 深色主题的状态色偏浅，实心背景上改用深色文字 */
+  --on-danger: #1f2430;
+  --on-success: #1f2430;
+  --on-warning: #1f2430;
+  --on-info: #1f2430;
   --notice-bg: #2a2316;
   --notice-border: #59451f;
   --notice-text: #d8bb76;

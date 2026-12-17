@@ -51,12 +51,17 @@
   --sc-error: var(--danger);
   --sc-error-soft: var(--danger-soft);
   --sc-error-border: var(--danger-border);
+  --sc-on-error: var(--on-danger);
   --sc-success: var(--success);
   --sc-success-soft: var(--success-soft);
   --sc-success-border: var(--success-border);
+  --sc-on-success: var(--on-success);
   --sc-warning: var(--notice-text);
   --sc-warning-soft: var(--notice-bg);
   --sc-warning-border: var(--notice-border);
+  --sc-on-warning: var(--on-warning);
+  --sc-info: var(--muted);
+  --sc-on-info: var(--on-info);
 
   /* ---------- 特殊图标色（目录金色等，固定值不随主题派生） ---------- */
   --sc-folder: #ffd700;

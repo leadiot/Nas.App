@@ -68,6 +68,8 @@ const classes = computed(() => [
   --btn-type: var(--sc-on-surface);
   --btn-strong: var(--sc-outline-strong);
   --btn-soft: var(--sc-hover);
+  /* 实心填充时的前景色：彩色类型各自覆盖为与其背景成对比的颜色 */
+  --btn-on: var(--sc-on-surface);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -85,14 +87,17 @@ const classes = computed(() => [
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease),
     border-color var(--sc-motion-fast) var(--sc-ease),
+    box-shadow var(--sc-motion-fast) var(--sc-ease),
     color var(--sc-motion-fast) var(--sc-ease),
     filter var(--sc-motion-fast) var(--sc-ease),
     transform 0.1s var(--sc-ease);
 }
 
+/* 描边按钮的 hover：边框与文字转主题色，底色铺一层浅主题色，反馈比单纯变灰明显 */
 .sc-button:not(:disabled):hover {
-  border-color: var(--btn-strong);
-  color: var(--btn-strong);
+  border-color: var(--sc-primary);
+  color: var(--sc-primary);
+  background: var(--sc-primary-soft);
 }
 .sc-button:not(:disabled):active {
   border-color: var(--btn-strong);
@@ -105,26 +110,31 @@ const classes = computed(() => [
   --btn-type: var(--sc-primary);
   --btn-strong: var(--sc-primary-strong);
   --btn-soft: var(--sc-primary-soft);
+  --btn-on: var(--sc-on-primary);
 }
 .sc-button--success {
   --btn-type: var(--sc-success);
   --btn-strong: var(--sc-success);
   --btn-soft: var(--sc-success-soft);
+  --btn-on: var(--sc-on-success);
 }
 .sc-button--warning {
   --btn-type: var(--sc-warning);
   --btn-strong: var(--sc-warning);
   --btn-soft: var(--sc-warning-soft);
+  --btn-on: var(--sc-on-warning);
 }
 .sc-button--danger {
   --btn-type: var(--sc-error);
   --btn-strong: var(--sc-error);
   --btn-soft: var(--sc-error-soft);
+  --btn-on: var(--sc-on-error);
 }
 .sc-button--info {
-  --btn-type: var(--sc-on-surface-hint);
+  --btn-type: var(--sc-info);
   --btn-strong: var(--sc-on-surface-variant);
   --btn-soft: var(--sc-hover);
+  --btn-on: var(--sc-on-info);
 }
 
 /* solid 填充 */
@@ -134,15 +144,20 @@ const classes = computed(() => [
 .sc-button--solid:not(.sc-button--default) {
   border-color: var(--btn-type);
   background: var(--btn-type);
+  color: var(--btn-on);
 }
-.sc-button--solid.sc-button--primary {
-  color: var(--sc-on-primary);
+/* 实心彩色按钮：文字色与填充色保持对比，鼠标经过只压暗背景 */
+.sc-button--solid:not(.sc-button--default):not(:disabled):hover {
+  border-color: var(--btn-type);
+  background: var(--btn-type);
+  color: var(--btn-on);
+  filter: brightness(0.88);
 }
-.sc-button--solid:not(.sc-button--default):not(.sc-button--primary):not(:disabled):hover,
-.sc-button--solid:not(.sc-button--default):not(.sc-button--primary):not(:disabled):active {
-  border-color: transparent;
-  color: #fff;
-  filter: brightness(0.9);
+.sc-button--solid:not(.sc-button--default):not(:disabled):active {
+  border-color: var(--btn-type);
+  background: var(--btn-type);
+  color: var(--btn-on);
+  filter: brightness(0.78);
 }
 
 /* plain 浅底描边 */
@@ -155,6 +170,9 @@ const classes = computed(() => [
 .sc-button--plain:not(:disabled):active {
   border-color: var(--btn-strong);
   color: var(--btn-strong);
+  /* 浅底按钮沿用类型色浅底，靠加粗描边提高辨识度（基类的主题色底色在这里不适用） */
+  background: var(--btn-soft);
+  box-shadow: inset 0 0 0 1px var(--btn-strong);
   filter: none;
 }
 
@@ -168,6 +186,8 @@ const classes = computed(() => [
 .sc-button--text:not(:disabled):active {
   border-color: transparent;
   background: var(--btn-soft);
+  /* 文字按钮必须重申类型色，否则会继承基类 hover 的主题色（危险按钮会变蓝） */
+  color: var(--btn-strong);
 }
 
 /* 尺寸 */
@@ -201,6 +221,8 @@ const classes = computed(() => [
 .sc-button--icon:not(:disabled):active {
   border-color: var(--sc-primary);
   color: var(--sc-on-surface);
+  /* 图标按钮保持中性底色：常出现在表格行 / 深色遮罩上，避免整片泛蓝 */
+  background: var(--sc-hover);
 }
 /* text 变体下保持无边框，只由 --btn-soft 提供 hover 底色 */
 .sc-button--icon.sc-button--text:not(:disabled):hover,
