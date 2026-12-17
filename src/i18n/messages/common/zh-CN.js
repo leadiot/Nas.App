@@ -60,6 +60,7 @@ export default {
   "menu.group.sync": "同步",
   "menu.group.tools": "工具",
   "menu.group.system": "系统",
+  "menu.group.dev": "开发",
   "menu.local": "本地目录",
   "menu.devices": "设备",
   "menu.public": "公共",

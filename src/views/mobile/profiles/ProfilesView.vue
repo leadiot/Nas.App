@@ -19,6 +19,7 @@ import { getAppInfo, getConfig } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { usePageToast, toastError } from "@/composables/useToast";
 import { noteDebugTap } from "@/debug";
+import { runtimeConfig } from "@/runtime";
 import { HELP_URL, SITE_URL } from "@/links";
 import { openMobilePage } from "@/mobileNav";
 import { logout, session } from "@/session";
@@ -308,7 +309,6 @@ async function handleLogout() {
       <h2 class="group-title">{{ $t("menu.about") }}</h2>
       <ScCard flush>
         <ScList :divided="false">
-          <ScListItem :title="$t('menu.scGallery')" @click="openPage('scGallery')" />
           <ScListItem :title="$t('menu.about')" @click="openPage('about')" />
           <ScListItem :title="$t('mine.help')" @click="openDoc('help')" />
           <ScListItem :title="$t('mine.terms')" @click="openDoc('terms')" />
@@ -317,6 +317,16 @@ async function handleLogout() {
           <ScListItem :title="$t('mine.version')" :arrow="false" @click="onVersionTap">
             <template #trailing>{{ version || "—" }}</template>
           </ScListItem>
+        </ScList>
+      </ScCard>
+    </section>
+
+    <!-- 开发分组：与桌面端一致，由应用模式配置控制，与调试模式独立 -->
+    <section v-if="runtimeConfig.showDevMenu" class="group">
+      <h2 class="group-title">{{ $t("menu.group.dev") }}</h2>
+      <ScCard flush>
+        <ScList :divided="false">
+          <ScListItem :title="$t('menu.scGallery')" @click="openPage('scGallery')" />
         </ScList>
       </ScCard>
     </section>

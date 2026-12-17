@@ -60,6 +60,7 @@ export default {
   "menu.group.sync": "Sync",
   "menu.group.tools": "Tools",
   "menu.group.system": "System",
+  "menu.group.dev": "Development",
   "menu.local": "Local",
   "menu.devices": "Device",
   "menu.public": "Public",

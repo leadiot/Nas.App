@@ -8,6 +8,7 @@ import { openAppDir } from "@/api";
 import { isMobile } from "@/platform";
 import { loadPreferences } from "@/preferences";
 import { debugMode, loadDebugMode } from "@/debug";
+import { loadRuntimeInfo } from "@/runtime";
 import { bootstrap, session } from "@/session";
 import { isAgreed, markAgreed, quitApp } from "@/privacy";
 
@@ -96,6 +97,7 @@ onMounted(async () => {
       const agreed = await isAgreed();
       if (!agreed) {
         showPrivacy.value = true;
+        loadRuntimeInfo();
         loadPreferences();
         loadDebugMode();
         window.addEventListener("keydown", onKeydown);
@@ -107,6 +109,7 @@ onMounted(async () => {
   }
 
   bootstrap();
+  loadRuntimeInfo();
   loadPreferences();
   loadDebugMode();
   window.addEventListener("keydown", onKeydown);

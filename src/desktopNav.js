@@ -1,5 +1,6 @@
-import { defineAsyncComponent } from "vue";
+import { computed, defineAsyncComponent } from "vue";
 import { PAGE_KEYS } from "@/pageKeys";
+import { runtimeConfig } from "@/runtime";
 
 // 页面组件按需加载：菜单只持有 loader，首次打开某页时才拉取对应 chunk，
 // 避免启动时解析全部页面（查看器、文档库、各类 app 都不在首屏路径上）。
@@ -41,7 +42,7 @@ const AppTotpView = page(() => import("@/views/desktop/app/otp/AppTotpView.vue")
 // const AppPhotoImagesView = page(() => import("@/views/mobile/app/photo/AppPhotoImagesView.vue"));
 // const App2048View = page(() => import("@/views/mobile/app/game2048/App2048View.vue"));
 
-export const menuGroups = [
+const BASE_MENU_GROUPS = [
   {
     titleKey: "",
     items: [{ key: PAGE_KEYS.home, titleKey: "menu.nav.home", component: HomeView, closable: false }],
@@ -65,13 +66,24 @@ export const menuGroups = [
     titleKey: "menu.group.system",
     items: [
       { key: PAGE_KEYS.settings, titleKey: "menu.settings", component: SettingsView },
-      { key: PAGE_KEYS.scGallery, titleKey: "menu.scGallery", component: ScGalleryView },
       { key: PAGE_KEYS.about, titleKey: "menu.about", component: AboutView },
     ],
   },
 ];
 
-export const defaultMenu = menuGroups[0].items[0];
+// 开发分组由应用模式配置控制；调试模式是独立开关，不影响这里。
+const DEV_MENU_GROUP = {
+  titleKey: "menu.group.dev",
+  items: [
+    { key: PAGE_KEYS.scGallery, titleKey: "menu.scGallery", component: ScGalleryView },
+  ],
+};
+
+export const menuGroups = computed(() =>
+  runtimeConfig.value.showDevMenu ? [...BASE_MENU_GROUPS, DEV_MENU_GROUP] : BASE_MENU_GROUPS,
+);
+
+export const defaultMenu = BASE_MENU_GROUPS[0].items[0];
 
 // 桌面端可达但不在侧边菜单里的页面：首页快捷入口、目录管理打开的同步/日志、
 // 全局搜索、搜索结果打开的查看器与文档库，以及「全部应用」及其分发目标。
@@ -111,7 +123,7 @@ const desktopPages = [
 ];
 
 export function findDesktopPage(key) {
-  return [...menuGroups.flatMap((group) => group.items), ...desktopPages].find(
+  return [...menuGroups.value.flatMap((group) => group.items), ...desktopPages].find(
     (item) => item.key === key,
   );
 }
