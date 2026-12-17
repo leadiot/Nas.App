@@ -1,5 +1,6 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getAppInfo } from "@/api";
 import ScToast from "@/components/ScToast.vue";
@@ -72,7 +73,10 @@ onBeforeUnmount(() => {
   window.clearInterval(clockTimer);
 });
 
-// 启动后静默检查更新，发现新版本时由用户确认后再下载安装。
+// 启动后静默检查更新，发现新版本时弹应用内对话框，由用户确认后再下载安装。
+const updatePromptOpen = ref(false);
+const pendingUpdate = ref(null);
+
 async function checkUpdateOnStartup() {
   try {
     const update = await checkForUpdate();
@@ -80,17 +84,26 @@ async function checkUpdateOnStartup() {
       return;
     }
 
-    const confirmed = window.confirm(
-      t("update.availablePrompt", {
-        version: update.version,
-        current: update.currentVersion,
-      }),
-    );
-    if (confirmed) {
-      await installUpdate(update);
-    }
+    pendingUpdate.value = update;
+    updatePromptOpen.value = true;
   } catch {
     // 启动检查失败不打扰用户，可在配置页手动重试
+  }
+}
+
+// 确认安装：先关弹窗再下载，安装由 update 封装接管（下载完成后重启应用）。
+async function confirmInstallUpdate() {
+  const update = pendingUpdate.value;
+  updatePromptOpen.value = false;
+  pendingUpdate.value = null;
+  if (!update) {
+    return;
+  }
+
+  try {
+    await installUpdate(update);
+  } catch {
+    // 安装失败不打断主界面，可在配置页手动重试
   }
 }
 
@@ -201,6 +214,25 @@ async function handleLogout() {
       </span>
       <span class="status-item status-clock">{{ clockText }}</span>
     </footer>
+
+    <ScDialog
+      :open="updatePromptOpen"
+      :title="$t('update.availableTitle')"
+      width="420px"
+      @close="updatePromptOpen = false"
+    >
+      <p class="dialog-text">
+        {{ $t("update.availablePrompt", {
+          version: pendingUpdate?.version,
+          current: pendingUpdate?.currentVersion,
+        }) }}
+      </p>
+      <template #actions>
+        <ScButton @click="updatePromptOpen = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton type="primary" @click="confirmInstallUpdate">{{ $t("settings.installUpdate") }}</ScButton>
+      </template>
+    </ScDialog>
+
     <ScToast />
   </div>
 </template>

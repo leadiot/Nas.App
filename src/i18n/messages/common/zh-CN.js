@@ -249,6 +249,7 @@ export default {
   "settings.updateNotConfigured": "当前构建未配置更新源，无法检查更新。",
   "settings.updatePreviewOnly": "自动更新仅在桌面客户端中可用。",
 
+  "update.availableTitle": "发现新版本",
   "update.availablePrompt": "发现新版本 {version}（当前 {current}），是否下载并安装？",
 
   "about.title": "关于",

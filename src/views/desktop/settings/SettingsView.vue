@@ -14,6 +14,7 @@ import { errorText } from "@/utils/format";
 import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
 import { loadPreferences, updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
+import { showToast, toastError, toastSuccess } from "@/composables/useToast";
 import {
   checkForUpdate,
   installUpdate,
@@ -46,8 +47,6 @@ const themeError = ref("");
 const paletteError = ref("");
 
 const updateState = ref("idle");
-const updateMessage = ref("");
-const updateFailed = ref(false);
 const available = ref(null);
 const updateProgress = ref(0);
 let progressState = { downloaded: 0, total: 0 };
@@ -130,40 +129,37 @@ async function checkUpdate() {
   }
 
   if (!isDesktop()) {
-    updateFailed.value = true;
-    updateMessage.value = t("settings.updatePreviewOnly");
+    showToast(t("settings.updatePreviewOnly"), "error");
     return;
   }
 
   if (!(await updateConfigured())) {
-    updateFailed.value = true;
-    updateMessage.value = t("settings.updateNotConfigured");
+    showToast(t("settings.updateNotConfigured"), "error");
     return;
   }
 
   updateState.value = "checking";
-  updateFailed.value = false;
-  updateMessage.value = "";
   available.value = null;
 
   try {
     const update = await checkForUpdate();
     if (!update) {
       updateState.value = "idle";
-      updateMessage.value = t("settings.updateLatest");
+      showToast(t("settings.updateLatest"), "success");
       return;
     }
 
     available.value = update;
     updateState.value = "available";
-    updateMessage.value = t("settings.updateAvailable", {
-      version: update.version,
-      current: update.currentVersion,
-    });
+    showToast(
+      t("settings.updateAvailable", {
+        version: update.version,
+        current: update.currentVersion,
+      }),
+    );
   } catch (e) {
     updateState.value = "idle";
-    updateFailed.value = true;
-    updateMessage.value = errorText(e);
+    toastError(errorText(e));
   }
 }
 
@@ -173,7 +169,6 @@ async function installAvailable() {
   }
 
   updateState.value = "downloading";
-  updateFailed.value = false;
   updateProgress.value = 0;
   progressState = { downloaded: 0, total: 0 };
 
@@ -185,11 +180,10 @@ async function installAvailable() {
       }
     });
     updateState.value = "idle";
-    updateMessage.value = t("settings.updateRestarting");
+    toastSuccess(t("settings.updateRestarting"));
   } catch (e) {
     updateState.value = "available";
-    updateFailed.value = true;
-    updateMessage.value = errorText(e);
+    toastError(errorText(e));
   }
 }
 
@@ -389,9 +383,6 @@ async function save() {
             <div class="setting-text">
               <span class="setting-label">{{ $t("settings.updateSection") }}</span>
               <span class="setting-desc">{{ $t("settings.updateHint") }}</span>
-              <span v-if="updateMessage" class="setting-message" :class="{ error: updateFailed }">
-                {{ updateMessage }}
-              </span>
             </div>
             <div class="setting-control">
               <ScButton :disabled="updateBusy" :loading="updateBusy" :aria-busy="updateBusy" @click="checkUpdate">

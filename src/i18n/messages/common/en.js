@@ -249,6 +249,7 @@ export default {
   "settings.updateNotConfigured": "This build has no update source configured, so updates cannot be checked.",
   "settings.updatePreviewOnly": "Automatic updates are only available in the desktop client.",
 
+  "update.availableTitle": "Update available",
   "update.availablePrompt": "Version {version} is available (current {current}). Download and install now?",
 
   "about.title": "About",
