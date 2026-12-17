@@ -139,6 +139,7 @@ export default {
   "boot.loading": "Initializing...",
 
   "api.previewOnly": "Browser preview mode. Please run in the desktop client (npm run tauri dev)",
+  "api.startupTimeout": "Timed out while verifying the session. Check your network and try again.",
 
   "bind.title": "Connect to your NAS",
   "bind.subtitle": "Enter the server address and the device code provided by your administrator",

@@ -139,6 +139,7 @@ export default {
   "boot.loading": "正在初始化...",
 
   "api.previewOnly": "目前為瀏覽器預覽模式，請在桌面用戶端中執行（npm run tauri dev）",
+  "api.startupTimeout": "校驗登入狀態逾時，請檢查網路後重試",
 
   "bind.title": "連接你的 NAS",
   "bind.subtitle": "輸入服務位址與管理員提供的裝置碼完成綁定",

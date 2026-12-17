@@ -6,7 +6,8 @@ import {
   terminalRefresh,
   terminalStatus,
 } from "@/api";
-import { errorText } from "@/utils/format";
+import { errorCode, errorText } from "@/utils/format";
+import { t } from "@/i18n";
 
 /**
  * 启动阶段：
@@ -26,6 +27,32 @@ function isTauri() {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+// 启动校验最多等这么久：服务端不响应时不能让界面停在「正在初始化」。
+const STARTUP_VERIFY_MS = 10000;
+
+/// 给启动阶段的网络请求加超时，避免 reqwest 的长超时（300s）把首屏拖住。
+function withTimeout(promise, ms) {
+  let timer = 0;
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(t("api.startupTimeout"))), ms);
+  });
+  return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
+}
+
+/// 宽限期内先进入主界面，令牌刷新放后台；只有服务端判定凭证失效才回绑定页。
+async function verifyInBackground() {
+  try {
+    session.info = await terminalRefresh();
+    session.offline = false;
+  } catch (error) {
+    if (errorCode(error) === "unauthorized") {
+      session.error = errorText(error);
+      session.phase = "bind";
+    }
+    // 其余失败（断网 / 超时 / 5xx）保持离线态，等待同步引擎下一次刷新。
+  }
+}
+
 export async function bootstrap() {
   session.phase = "loading";
   session.error = "";
@@ -42,22 +69,24 @@ export async function bootstrap() {
     }
 
     session.info = info;
+    // 宽限期内不等刷新结果：服务端挂起时也能进入主界面（顶栏显示离线徽标）。
+    if (info.offline_ok) {
+      session.offline = true;
+      session.phase = "ready";
+      verifyInBackground();
+      return;
+    }
+
+    // 宽限期已过：必须联网验证后才能进入，但仍只等一个短超时。
     try {
-      session.info = await terminalRefresh();
+      session.info = await withTimeout(terminalRefresh(), STARTUP_VERIFY_MS);
       session.phase = "ready";
     } catch (error) {
       // 黑名单：只有服务端明确判定凭证失效(401/403)才回绑定页。
-      if (error?.code === "unauthorized") {
+      if (errorCode(error) === "unauthorized") {
         session.phase = "bind";
         return;
       }
-      // 其余失败(断网/超时/5xx/DNS/TLS)按离线处理：宽限期内放行进入主界面。
-      if (info.offline_ok) {
-        session.offline = true;
-        session.phase = "ready";
-        return;
-      }
-      // 超过宽限期仍未验证：要求联网重新验证，避免失效凭证被无限期放行。
       session.error = errorText(error);
       session.phase = "bind";
     }
