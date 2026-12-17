@@ -1,68 +1,95 @@
-# Songguo (Nas.Net) Desktop Client
+# Songguo (Nas.Net) Client
 
 English | [简体中文](README.md)
 
 Songguo (Nas.Net) is a cross-platform private cloud storage application for individuals, families and small teams. It runs directly on hardware you already own — an idle computer, a NAS, any available machine — turning it into a data sync and backup center that you fully control. All data is transferred and stored over your local network; nothing passes through a third-party cloud.
 
-This repository is the desktop client: it talks to the Nas.Net server and provides remote file browsing, two-way sync, a recycle bin, notes / GTD tasks and media preview.
+This repository is its **unified client**: one codebase, one Rust core and one Vue frontend, compiled into desktop apps for Windows and Linux plus a mobile app for Android. All targets talk to the same Nas.Net server and provide remote file browsing, two-way sync, a recycle bin, notes / tasks and media preview.
+
+## Platform support
+
+| Platform | Form | Package | Status |
+| --- | --- | --- | --- |
+| Windows x86_64 | Desktop | NSIS `*-setup.exe` + portable `*-portable.zip` | Released, built in CI |
+| Linux x86_64 | Desktop | `.deb` + `.AppImage` + portable `*-portable.zip` | Built in CI |
+| Android | Mobile | Universal APK + AAB + per-ABI APKs | Built in CI on tags (arm64-v8a / armeabi-v7a / x86 / x86_64); debugging below |
+| iOS | Mobile | IPA | Not supported yet |
+
+Both desktop platforms share the same interface and interactions, differing only in package format and system integration. Mobile has its own layouts and navigation and does not reuse desktop components.
+
+## One codebase, many platforms
+
+```
+                  One server protocol / one config and data model
+                                  │
+                    Shared core (Rust, src-tauri/src)
+                commands / api / db / sync / config /
+                session / logger / secret / local_fs
+                                  │
+        ┌─────────────────────────┴─────────────────────────┐
+        │                                                   │
+  Windows / Linux (cfg desktop)                     Android (cfg mobile)
+  DesktopLayout + desktopNav.js                     MobileLayout + mobileNav.js
+  Tabs, tray, autostart, auto-update                Single back stack, host bar, notice bar
+  ScTable / ScFullscreenDialog                      ScSwipeRow / ScLoadMore / ScScanner
+  WebView2 / WebKitGTK                              Android media/contacts/SMS/storage bridges
+        │                                                   │
+   NSIS / deb / AppImage                            APK / AAB (per ABI)
+```
+
+- **Shared layer**: the Tauri commands, server protocol wrappers, SQLite schema and sync engine, three-language i18n messages, the `sc-*` component library, `api/` and `composables/`, and cross-platform page state (`views/common/`) are a single copy of the code. `pageKeys.js` is the only source of truth for page keys; the two navigation tables are independent, and `navigate.js` resolves a target per platform.
+- **Platform layer**: desktop and mobile each have their own `layouts/`, navigation tables and `views/{desktop,mobile}/`, with `cfg(desktop)` / `cfg(mobile)` for backend conditionals. Platform-specific features (desktop tabs and tray, mobile QR binding and permissions) live only in their own implementations.
+- **Config differences**: on desktop the data directory resolves as `--app-data` > `NAS_DATA_DIR` > `data` under the launch directory, with multi-instance support; mobile uses the app sandbox instead. Development / release mode comes from `runtime.js` reading the backend `runtime_info`, and can drive different UI and menu entries. Debug mode is a separate user toggle (tap the version five times) available in either mode.
 
 ## Features
 
 - **Device binding**: enter service address, device code and device password manually; on mobile you can scan a QR code (from a screenshot or an image file); a built-in demo account gives a one-click trial; terms of service and privacy policy must be accepted before binding and are readable offline.
-- **Remote spaces**: browse and operate on device, public and private spaces; restore or permanently delete from the recycle bin; search and per-column settings.
-- **Two-way sync**: map several remote directories to local folders, with a background scheduler, local filesystem watching, chunked transfers, retries, sync logs and whole-file checksum verification.
-- **Media and text**: images, audio and video stream straight from the server without downloading; text, image, audio, video, office and archive libraries are browsable by category; unknown types can be handed to the system default application.
-- **Notes**: stored locally and synced with the server, supporting plain text, rich text (HTML) and Markdown content types with an editor that follows the type — Markdown gets a formatting toolbar and read-only preview, rich text supports font size, colour, alignment and lists.
-- **Tasks (GTD)**: task lists and to-dos with priority, reminder time and completion state, synced with the server.
-- **Utilities**: contacts, SMS messages and TOTP authenticators managed locally and synced, with import and export.
-- **Tabs and tray**: pages open as tabs; minimize to the system tray, start on login, remember the window position.
-- **Interface**: light / dark / follow-system themes, and Simplified Chinese, Traditional Chinese and English.
-- **Auto-update**: the built-in updater checks and installs new versions from your own update source.
+- **Remote spaces**: browse device, public and private spaces, with the space name as the first breadcrumb; search, recycle bin restore / permanent delete, and per-column visibility and sorting.
+- **Two-way sync**: map several remote directories to local folders, with a background scheduler, local filesystem watching, chunked transfers, retries, sync logs and whole-file checksum verification. Mobile adds camera backup and a "WiFi only" gate.
+- **Media and text**: images, audio and video stream straight from the server without downloading; text, image, audio, video, office and archive libraries are browsable by category; unknown types can be handed to the system default application (desktop).
+- **Notes and tasks**: notes support plain text, rich text (HTML) and Markdown; GTD tasks support priority, reminder time and completion state, both synced with the server.
+- **Utilities**: contacts, SMS messages and TOTP authenticators managed locally and synced, with import and export (mobile reads through system bridges).
+- **Platform-specific**: desktop has tabs, a system tray, autostart, auto-update and developer tools; mobile has QR binding, the all-files access prompt, and camera / storage bridges.
+- **Interface**: light / dark / follow-system themes, Simplified Chinese, Traditional Chinese and English, with a unified `sc-*` component system across both platforms.
 
 ## Screenshots
 
-The shots below come from the Windows and Android clients; the full gallery lives in [screenshots](screenshots) (`wos-*` and `web-*` show the web client, for reference).
+The shots below come from the Windows and Android clients; Linux shares the desktop interface with Windows, so no separate gallery is listed. `wos-*` and `web-*` show the web client, for reference only. Full gallery: [screenshots](screenshots).
 
-### Windows
-
-| | | |
-| :---: | :---: | :---: |
-| <img src="screenshots/win-11-bind.png" width="300" alt="Device binding"><br>Device binding | <img src="screenshots/win-20-home.png" width="300" alt="Home"><br>Home and shortcuts | <img src="screenshots/win-30-sync.png" width="300" alt="Sync"><br>Sync manager |
-| <img src="screenshots/win-33-files.png" width="300" alt="Local files"><br>Local files | <img src="screenshots/win-41-devices.png" width="300" alt="Remote spaces"><br>Remote spaces | <img src="screenshots/win-44-trash.png" width="300" alt="Recycle bin"><br>Recycle bin |
-| <img src="screenshots/win-67-notes.png" width="300" alt="Notes"><br>Notes | <img src="screenshots/win-68-gtd.png" width="300" alt="Tasks"><br>Tasks (GTD) | <img src="screenshots/win-69-otp.png" width="300" alt="Authenticator"><br>Authenticator |
-| <img src="screenshots/win-72-image.png" width="300" alt="Image preview"><br>Image preview | <img src="screenshots/win-74-video.png" width="300" alt="Video playback"><br>Video playback | <img src="screenshots/win-51-config.png" width="300" alt="Settings"><br>Settings |
-
-### Android
+### Windows / Linux (desktop)
 
 | | | |
 | :---: | :---: | :---: |
-| <img src="screenshots/aos-12-bind.png" width="170" alt="Device binding"><br>Device binding | <img src="screenshots/aos-20-home.png" width="170" alt="Home"><br>Home | <img src="screenshots/aos-33-files.png" width="170" alt="Local files"><br>Local files |
-| <img src="screenshots/aos-40-remote.png" width="170" alt="Remote spaces"><br>Remote spaces | <img src="screenshots/aos-67-notes.png" width="170" alt="Notes"><br>Notes | <img src="screenshots/aos-68-gtd.png" width="170" alt="Tasks"><br>Tasks (GTD) |
-| <img src="screenshots/aos-72-image.png" width="170" alt="Image preview"><br>Image preview | <img src="screenshots/aos-74-video.png" width="170" alt="Video playback"><br>Video playback | <img src="screenshots/aos-52-about.png" width="170" alt="About"><br>About |
+| ![Device binding](screenshots/win-11-bind.png) | ![Home](screenshots/win-20-home.png) | ![Sync](screenshots/win-30-sync.png) |
+| ![Local files](screenshots/win-33-files.png) | ![Remote spaces](screenshots/win-41-devices.png) | ![Recycle bin](screenshots/win-44-trash.png) |
+| ![Notes](screenshots/win-67-notes.png) | ![Tasks](screenshots/win-68-gtd.png) | ![Authenticator](screenshots/win-69-otp.png) |
+
+### Android (mobile)
+
+| | | |
+| :---: | :---: | :---: |
+| ![Device binding](screenshots/aos-12-bind.png) | ![Home](screenshots/aos-20-home.png) | ![Local files](screenshots/aos-33-files.png) |
+| ![Remote spaces](screenshots/aos-40-remote.png) | ![Notes](screenshots/aos-67-notes.png) | ![Tasks](screenshots/aos-68-gtd.png) |
+| ![Image preview](screenshots/aos-72-image.png) | ![Video playback](screenshots/aos-74-video.png) | ![About](screenshots/aos-52-about.png) |
 
 ## Tech stack
 
-Tauri 2 + Rust (edition 2024) + Vue 3 (`<script setup>` + Composition API) + Vite, with SQLite (SeaORM) for local data.
-
-## Platform support
-
-| Platform | Package | Status |
-| --- | --- | --- |
-| Windows x86_64 | NSIS `*-setup.exe` + portable `*-portable.zip` | Released, built in CI |
-| Linux x86_64 | `.deb` + `.AppImage` + portable `*-portable.zip` | Built in CI |
-| Android | Universal APK + AAB + per-ABI APKs | Built in CI on tags (arm64-v8a / armeabi-v7a / x86 / x86_64); debugging below |
-| iOS | IPA | Not supported yet |
+- **Frontend**: Vue 3 (`<script setup>` + Composition API) + Vite, no third-party UI framework, a self-built `sc-*` component system.
+- **Backend**: Tauri 2 + Rust (edition 2024), SQLite + SeaORM, with a background per-directory sync engine.
+- **Cross-platform**: Tauri 2 `cfg(desktop)` / `cfg(mobile)` conditionals; WebView2 (Windows) / WebKitGTK (Linux) on desktop and Android WebView on mobile. Tauri cannot cross-compile — one platform needs one machine.
 
 ## Requirements
 
 - Node.js 20.19+ or 22.12+ (required by Vite 8)
 - Rust stable (for the `tauri` 2.12 toolchain)
 - Platform dependencies:
-  - Windows: Microsoft Visual C++ Build Tools, WebView2 runtime (preinstalled on Windows 11)
-  - Linux: `libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
-  - Android: Android SDK (with NDK) and a JDK (Android Studio's bundled JBR works)
+  - **Windows**: Microsoft Visual C++ Build Tools, WebView2 runtime (preinstalled on Windows 11)
+  - **Linux**: `libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
+  - **Android**: Android SDK (with NDK) and a JDK (Android Studio's bundled JBR works), plus the `aarch64-linux-android` / `x86_64-linux-android` Rust targets
 
 ## Quick start
+
+Desktop (Windows / Linux):
 
 ```powershell
 npm ci
@@ -79,23 +106,21 @@ cargo check
 cargo test --lib         # the only automated test entry point (unit tests live in #[cfg(test)] modules)
 ```
 
-There is no linter or frontend test runner, and `vite build` will not catch undefined variables (a missing `ref` import, for example). Verify view changes in `npm run tauri dev`.
+There is no linter or frontend test runner, and `vite build` will not catch undefined variables (a missing `ref` import, for example). Verify view changes in `npm run tauri dev`. See the next section for Android startup.
 
 ## Android debugging
 
-The Android project lives in `src-tauri/gen/android` and is built with a manual packaging script instead of the Tauri CLI:
+The Android project lives in `src-tauri/gen/android`. For day-to-day debugging use the Tauri CLI directly: it starts the frontend dev server from `devUrl`, builds a debug APK through Gradle, forwards the port with `adb reverse`, installs and launches — frontend changes hot-reload:
 
 ```powershell
-# terminal A: frontend dev server (the debug build loads devUrl, so skipping this leaves the app blank)
-npm run dev -- --host 127.0.0.1 --port 1420 --strictPort
+# with one device (physical or emulator) connected
+npm run tauri android dev
 
-# terminal B: physical device (arm64-v8a) or emulator (x86_64)
-powershell -ExecutionPolicy Bypass -File scripts\build-android-debug.ps1 -Abi arm64-v8a
+# with several devices, pass the adb device name as the first argument
+npm run tauri android dev emulator-5554
 ```
 
-The script compiles the Rust library into `jniLibs`, runs Gradle, then `adb reverse tcp:1420`, installs and launches the APK. Use `-Serial` to pick a device, `-SkipInstall` to build only, `-Strip` to strip debug symbols, and `-GradleInitScript` when Gradle dependency downloads are slow. Bind with an Android terminal code (types=50).
-
-This needs the Android SDK, NDK, a JDK, and the `aarch64-linux-android` / `x86_64-linux-android` Rust targets. `tauri.settings.gradle`, `app/tauri.properties` and `app/tauri.build.gradle.kts` are generated and gitignored; run `npm run tauri android init` once after a fresh clone.
+The CLI builds for the connected device's ABI and has no option to pick a target manually. Before the first run, set `ANDROID_HOME` and `JAVA_HOME`, install the Android SDK / NDK, and run `rustup target add aarch64-linux-android x86_64-linux-android` (covering physical devices and emulators). On a fresh clone, run `npm run tauri android init` once to generate the gitignored Gradle config files. Bind with an Android terminal code (types=50).
 
 On first launch the app opens the system settings page and asks for "All files access" (Android 11+; storage read/write on older versions). Syncing and the local folder picker require this permission.
 
@@ -103,7 +128,9 @@ Debugging:
 
 - **WebView / frontend**: debug builds enable WebView remote debugging — open `chrome://inspect/#devices` (or `edge://inspect`) on the desktop and inspect the `com.scm.nas` WebView. Frontend changes hot-reload through Vite.
 - **Rust logs**: `adb logcat -s RustStdoutStderr Tauri`; sync logs are also written inside the app sandbox and can be read with `adb shell run-as com.scm.nas cat files/logs/nas-YYYY-MM-DD.log`.
-- **Rust changes**: rerun the packaging script (rebuilds the `.so`, reinstalls and relaunches); restart the process after changing a Rust command.
+- **Rust changes**: the CLI watches Rust files and rebuilds / reinstalls automatically; restart the process manually if a changed command does not take effect.
+
+`scripts/build-android-debug.ps1` is a legacy optional packaging script that bypasses the Tauri CLI: it compiles the Rust library by hand, copies it into `jniLibs`, skips Gradle's `rustBuild` task and packages a single ABI (`arm64-v8a` / `x86_64`), with `-Strip` to shrink the APK, `-GradleInitScript` for a dependency mirror and `-SkipInstall` to build only. The CLI is the normal path; use this script only when you need precise control over the NDK toolchain or Gradle dependency downloads are restricted.
 
 ## Building and releasing
 
@@ -115,46 +142,49 @@ npm run build:release:linux    # Linux (deb + AppImage, needs a machine with Web
 
 `scripts/pack.ps1` is the packaging script shared by local builds and CI: it detects the host platform (Tauri cannot cross-compile, so passing another platform fails), picks the matching `tauri.*.release.conf.json`, collects platform-specific installers / updater bundles / `.sig` files, builds a portable `*-portable.zip` (extract and run, no installer, no auto-update), and emits a `.sha256` per release file plus a `*.manifest.json` inventory. Output defaults to `artifacts/`; use `-OutputDir` to override and `-SkipBuild` to repackage existing artifacts. See the bundled `readme.txt` for details on each package.
 
-A pull request against `master` triggers `.github/workflows/release.yml` for the frontend build and Rust unit tests (no packaging or publishing). Pushing a `vX.Y.Z` tag additionally builds Windows x86_64 and Linux x86_64 on two runners in parallel (Tauri cannot cross-compile, so one platform needs one machine), plus Android separately. `scripts/gen-latest-json.mjs` collects the desktop artifacts and their `.sig` files into `latest.json`, and all installers, portable bundles and checksums are attached to a GitHub Release.
+A pull request against `master` triggers `.github/workflows/release.yml` for the frontend build and Rust unit tests (no packaging or publishing). Pushing a `vX.Y.Z` tag additionally builds Windows x86_64 and Linux x86_64 on two runners in parallel (one platform per machine), plus Android universal APK / AAB and per-ABI APKs separately. `scripts/gen-latest-json.mjs` collects the desktop artifacts and their `.sig` files into `latest.json`, and all installers, portable bundles and checksums are attached to a GitHub Release.
 
-Android release builds are signed in CI: configure the repository secrets `ANDROID_KEY_BASE64` (base64 of the upload keystore), `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. For local release builds, generate a keystore as described in the Tauri docs, write `src-tauri/gen/android/keystore.properties`, then run `npm run tauri android build`; without that file the output is unsigned. Android does not take part in auto-updates, so APK/AAB files must be distributed manually.
+Android release builds are signed in CI: configure the repository secrets `ANDROID_KEY_BASE64` (base64 of the upload keystore), `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. For local release builds, generate a keystore as described in the Tauri docs, write `src-tauri/gen/android/keystore.properties`, then run `npm run tauri android build`; without that file the output is unsigned. **Android does not take part in auto-updates** — distribute the APK / AAB manually.
 
-Configure `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as repository secrets — one minisign key signs every platform, and its public key is embedded in `tauri.conf.json`. Set `TAURI_SIGNING_PRIVATE_KEY` to the complete `.key` file (both lines, including the `untrusted comment: …` line) or its base64; pasting only the second line makes the build fail with `Missing comment in secret key`. Leave the password secret empty if the key has none. The tag version must match `version` in `src-tauri/tauri.conf.json`.
+Desktop auto-update needs `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as repository secrets — one minisign key signs every platform, and its public key is embedded in `tauri.conf.json`. Set `TAURI_SIGNING_PRIVATE_KEY` to the complete `.key` file (both lines, including the `untrusted comment: …` line) or its base64; pasting only the second line makes the build fail with `Missing comment in secret key`. Leave the password secret empty if the key has none. The tag version must match `version` in `src-tauri/tauri.conf.json`.
 
-After a release you still need to upload `latest.json` and the installers to the update source at `http://www.c-nas.net/updates/` before clients see the new version.
+After a release you still need to upload `latest.json` and the installers to the update source at `http://www.c-nas.net/updates/` before desktop clients see the new version.
 
-## Data directory and multiple instances
+## Data directory and multiple instances (desktop)
 
-The data directory is resolved in this order: `--app-data <path>`, then the `NAS_DATA_DIR` environment variable, then `data` inside the directory you launched from. `nas.db`, `info.json`, `config.json` and `logs/` all live there, and `data/instance.lock` is held exclusively so only one instance can use a given directory. Launching from different directories therefore gives you independent accounts and sync states.
+The data directory is resolved in this order: `--app-data <path>`, then the `NAS_DATA_DIR` environment variable, then `data` inside the directory you launched from. `nas.db`, `info.json`, `config.json` and `logs/` all live there, and `data/instance.lock` is held exclusively so only one instance can use a given directory. Launching from different directories therefore gives you independent accounts and sync states. Mobile has no reliable working directory and uses the app sandbox instead.
 
 ```powershell
 Nas.Net.exe --app-data D:\nas-a
 Nas.Net.exe --app-data D:\nas-b
 ```
 
+Three environment variables affect startup: `NAS_ENV` (`development` / `production`, selecting the runtime mode and default log level), `NAS_LOG_LEVEL` (an explicit level that takes priority over the debug toggle), and `NAS_DATA_DIR` (see above). Debug mode is independent of runtime mode and can be enabled in either.
+
 ## Repository layout
 
 ```
-src/                    Vue 3 frontend
+src/                    Vue 3 frontend (shared base for desktop and mobile)
   api/                  Tauri invoke wrappers grouped by feature (index.js re-exports all)
-  views/desktop/        desktop tabs: home/ local/ remote/ viewer/ settings/ about/ login/ app/
-  views/mobile/         mobile pages: home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/
+  views/desktop/        desktop tabs: home/ local/ remote/ doc/ editor/ search/ viewer/ settings/ about/ login/ app/
+  views/mobile/         mobile pages: home/ local/ remote/ doc/ editor/ search/ viewer/ profiles/ settings/ about/ login/ app/
   views/common/         shared preview state, app detail, quick entries
-  components/           sc components (ScPage / ScTable / ScDialog / ScButton, etc.), ColumnSettings, MediaView, ScDemo
-  composables/          useTable, useRemoteExplorer, useColumnSettings, useTableExport, useToast, useSwipe
+  components/           sc components (ScPage / ScTable / ScSwipeRow / ScDialog, etc.)
+  composables/          useTable, useRemoteExplorer, useColumnSettings, useSwipe, useGlobalNotices, etc.
   layouts/              DesktopLayout (desktop), MobileLayout (mobile)
   i18n/messages/        flat zh-CN / zh-TW / en keys grouped by namespace
-  desktopNav.js         desktop menu and mobile-only page registry
   pageKeys.js           single source of truth for all page keys
-  navigate.js/mobileNav.js  desktop tabs and mobile back-stack navigation
+  desktopNav.js/mobileNav.js  independent page registries for the two platforms
+  navigate.js           resolves a target per platform: desktop tabs, mobile back stack
+  runtime.js/debug.js   runtime mode detection and config / independent debug toggle
   styles/main.css       theme variables, global controls, shared list-page skeleton
-src-tauri/src/          Rust backend
+src-tauri/src/          Rust backend (shared core for all platforms)
   commands/             #[tauri::command] functions grouped by feature
   api/                  Nas.Net HTTP protocol (envelope, tokens, endpoints) grouped by feature
   db/                   SeaORM entities, schema, versioned migrations
   sync/                 sync engine: scheduler, watcher, upload/download, chunks, paths, filters, logs
-  plugins/              Android media and storage bridges
-  startup.rs            data directory resolution and the single-instance lock
+  plugins/              Android media / contacts / SMS / storage / network bridges
+  startup.rs            environment detection, data directory resolution and single-instance lock
   state.rs/config.rs/session.rs/local_fs.rs/logger.rs/error.rs  infrastructure
 docs/spec/              per-phase requirements and task docs (p3 remote file ops ... p9 GTD sync)
 scripts/                release and Android build helpers
@@ -169,7 +199,7 @@ screenshots/            UI screenshots (win-* Windows, aos-* Android, wos-*/web-
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) before changing anything: directory conventions, keeping all three i18n files in sync, bumping `DB_VER` with a migration block when the schema or data semantics change, millisecond timestamps everywhere, path conversion only through `sync/paths`, and reusing the list-page skeleton in `main.css` instead of copying it into views. Before committing: `npm run build`, `cargo check`, and `cargo test --lib` whenever sync, paths, time or the database are involved.
+Read [AGENTS.md](AGENTS.md) before changing anything: directory conventions, keeping all three i18n files in sync, bumping `DB_VER` with a migration block when the schema changes, millisecond timestamps everywhere, path conversion only through `sync/paths`, and reusing the list-page skeleton in `main.css` instead of copying it into views. Register new pages on both desktop and mobile, and keep platform-specific features out of the other platform's components. Before committing: `npm run build`, `cargo check`, and `cargo test --lib` whenever sync, paths, time or the database are involved.
 
 ## License
 
