@@ -304,16 +304,20 @@ onBeforeUnmount(() => {
 
 .bind-scroll {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
 }
 
 .bind-inner {
   display: flex;
   flex-direction: column;
+  width: 100%;
   max-width: 360px;
-  margin: 0 auto;
-  /* 原生：marginTop 40dp（logo），左右 32dp */
-  padding: 40px 32px 24px;
+  /* 垂直方向弹性居中；内容超出一屏时 auto 外边距自动归零，仍可从头滚动 */
+  margin: auto;
+  /* 原生：左右 32dp；上下留最小 breathing room，避免贴边 */
+  padding: 24px 32px;
 }
 
 .bind-logo {
