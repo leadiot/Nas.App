@@ -87,6 +87,8 @@
   --accent-contrast: #ffffff;
   /* 与原生 Android 主题的 primary 对齐，移动端顶栏使用 */
   --brand: #1a68b8;
+  /* 品牌底前景兜底：palettes.js 会按色板覆盖；缺注入时不能回退继承近黑色文本 */
+  --brand-contrast: #ffffff;
   --brand-soft: #e0edf8;
   --bg-glow-1: #eaf1fe;
   --bg-glow-2: #eef3f9;
@@ -99,6 +101,7 @@
   --accent-strong: #7aa4f2;
   --accent-contrast: #1f2430;
   --brand: #1a68b8;
+  --brand-contrast: #ffffff;
   --brand-soft: #1c2f47;
   --bg-glow-1: rgba(43, 109, 229, 0.12);
   --bg-glow-2: rgba(43, 109, 229, 0.06);
