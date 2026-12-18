@@ -58,7 +58,7 @@ node scripts/mirror-gitee.mjs --dry-run
 
 ### 产物范围
 
-只上传白名单内的文件，与 `release.yml` 挂到 GitHub Release 的 glob 对齐：`.exe`、`.sig`、`.deb`、`.AppImage`、`.AppImage.tar.gz`、`.zip`、`.sha256`、`.manifest.json`、`.apk`、`.aab`、`latest.json`、`readme.txt`。Gitee 会自动为每个 Release 追加 `zip` / `tar.gz` 两个源码包，也占仓库附件配额。
+只上传白名单内的文件，与 `release.yml` 挂到 GitHub Release 的 glob 对齐：`.exe`、`.sig`、`.deb`、`.AppImage`、`.zip`、`.sha256`、`.manifest.json`、`.apk`、`.aab`、`latest.json`、`readme.txt`（Tauri 2 的 Linux 更新包就是 `.AppImage` 本体 + `.AppImage.sig`，不再有 tar.gz）。Gitee 会自动为每个 Release 追加 `zip` / `tar.gz` 两个源码包，也占仓库附件配额。
 
 ### 超限文件怎么处理
 
@@ -67,7 +67,7 @@ Gitee 限制：**单附件 ≤100MB**（GVP 200MB），**仓库附件总容量 �
 超限文件脚本**不会尝试上传**，而是在末尾按产物类型列出文件名、大小和处理建议：
 
 - `universal.apk` / `.aab`：含 4 份原生库，建议只传分 ABI 包（arm64-v8a / armeabi-v7a 等），universal 留外链。
-- `.AppImage` / `.AppImage.tar.gz`：自包含运行时，建议 7z 分卷（每卷 <95MB）+ 合并脚本，或只传 `.sig` 与外链。
+- `.AppImage`：自包含运行时（同时是更新包本体），建议 7z 分卷（每卷 <95MB）+ 合并脚本，或只传 `.sig` 与外链。
 - `.exe`：建议改用 `-portable.zip`，或分卷压缩。
 
 因此不建议一次性迁移全部历史版本——单版本产物累计就可能上百 MB，几个版本会撑爆仓库配额。用 `--limit` 控制批量范围。

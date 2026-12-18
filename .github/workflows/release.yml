@@ -23,10 +23,15 @@ env:
   # gitcode 作为旧值兼容，等价于 atomgit。
   MIRROR_PLATFORM: ${{ vars.MIRROR_PLATFORM || secrets.MIRROR_PLATFORM || 'gitee' }}
   # owner/repo 同时兼容 Variables 和 Secrets：
-  # sync-release-gitee Action 在 input 为空时会报「环境变量 gitee_owner 未设置」，
-  # 很多人把 owner/repo 设成了 Secret 而不是 Variable，这里用 || 兜底。
+  # 很多人把 owner/repo 设成了 Secret 而不是 Variable，这里用 || 兜底；
+  # 早先的 sync-release-gitee Action 在 input 为空时会报「环境变量 gitee_owner 未设置」。
   GITEE_OWNER: ${{ vars.GITEE_OWNER || secrets.GITEE_OWNER }}
   GITEE_REPO: ${{ vars.GITEE_REPO || secrets.GITEE_REPO }}
+  GITEE_BRANCH: ${{ vars.GITEE_BRANCH || secrets.GITEE_BRANCH || 'master' }}
+  # Gitee 旧版清理：保留最近 N 个正式版本（按 vX.Y.Z 语义版本，非版本 tag 不动）；
+  # 默认只删旧版附件、保留 Release 条目；设为 release 则连条目一起删。设为 0 关闭清理。
+  KEEP_RELEASES: ${{ vars.KEEP_RELEASES || secrets.KEEP_RELEASES || '3' }}
+  CLEANUP_MODE: ${{ vars.CLEANUP_MODE || secrets.CLEANUP_MODE || 'assets' }}
   # 优先读 ATOMGIT_*；未配置时回退旧名 GITCODE_*（账号与 token 两平台通用，无需重新生成）
   ATOMGIT_OWNER: ${{ vars.ATOMGIT_OWNER || secrets.ATOMGIT_OWNER || vars.GITCODE_OWNER || secrets.GITCODE_OWNER }}
   ATOMGIT_REPO: ${{ vars.ATOMGIT_REPO || secrets.ATOMGIT_REPO || vars.GITCODE_REPO || secrets.GITCODE_REPO }}
@@ -295,11 +300,11 @@ jobs:
             echo "| 平台 | 平台专用安装包 | 免安装通用包 | 自动更新包 |"
             echo "| --- | --- | --- | --- |"
             echo "| Windows x86_64 | \`*-setup.exe\`（NSIS） | \`*-portable.zip\` | \`*-setup.exe\` + \`.sig\` |"
-            echo "| Linux x86_64 | \`*.deb\` / \`*.AppImage\` | \`*-portable.zip\` | \`*.AppImage.tar.gz\` + \`.sig\` |"
+            echo "| Linux x86_64 | \`*.deb\` / \`*.AppImage\` | \`*-portable.zip\` | \`*.AppImage\` + \`.sig\` |"
             echo
             echo "- 每个发布文件均附带同名 \`.sha256\`；\`*.manifest.json\` 是机器可读的产物清单。"
             echo "- 免安装通用包解压即用，不写注册表、不装服务，但**不参与自动更新**；升级请重新下载覆盖。"
-            echo "- \`*.AppImage.tar.gz\` / \`*.sig\` 仅供程序内「检查更新」，普通用户无需下载。"
+            echo "- \`*.sig\` 是更新包签名，仅供程序内「检查更新」校验，普通用户无需下载。"
             echo "- 自动更新：把 \`latest.json\` 与各平台更新包及其 \`.sig\` 上传到 \`http://www.c-nas.net/updates/\` 后客户端才会收到新版本。"
             echo "- Android 由 CI 签名，APK/AAB 需手动分发，不参与自动更新。"
             echo
@@ -316,7 +321,6 @@ jobs:
             release/artifacts/**/*.sig
             release/artifacts/**/*.deb
             release/artifacts/**/*.AppImage
-            release/artifacts/**/*.AppImage.tar.gz
             release/artifacts/**/*.zip
             release/artifacts/**/*.sha256
             release/artifacts/**/*.manifest.json
@@ -327,18 +331,32 @@ jobs:
           body_path: ${{ runner.temp }}/body.md
 
       # 国内镜像：由 MIRROR_PLATFORM 决定推 Gitee、AtomGit 还是两边都推。
-      # Gitee：建公开仓库（含默认分支）；Secret GITEE_TOKEN（projects 权限）；Variables GITEE_OWNER / GITEE_REPO。
-      #       仓库附件总配额 1GB，旧版本需定期清理。
-      - name: 同步 Release 到 Gitee
+      # Gitee：建公开仓库（含默认分支）；Secret GITEE_TOKEN（projects 权限）；Variables GITEE_OWNER / GITEE_REPO，
+      #       可选 GITEE_BRANCH（默认 master，仅 tag 缺失时用于建 tag）。仓库附件总配额 1GB，旧版本需定期清理。
+      # 只上传本次构建的产物（当前 tag），不再用第三方 Action 全量遍历 GitHub 历史 Release。
+      - name: 上传产物到 Gitee Release
         if: env.MIRROR_PLATFORM == 'gitee' || env.MIRROR_PLATFORM == 'both'
-        uses: trustedinster/sync-release-gitee@v1.3
-        with:
-          gitee_owner: ${{ env.GITEE_OWNER }}
-          gitee_repo: ${{ env.GITEE_REPO }}
-          gitee_token: ${{ secrets.GITEE_TOKEN }}
-          github_owner: ${{ github.repository_owner }}
-          github_repo: ${{ github.event.repository.name }}
-          gitee_upload_retry_times: 3
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          python3 scripts/upload_gitee_release.py \
+            --owner "$GITEE_OWNER" --repo "$GITEE_REPO" \
+            --token "$GITEE_TOKEN" \
+            --tag "${{ github.ref_name }}" --name "${{ github.ref_name }}" \
+            --body "${{ github.ref_name }} 由 GitHub Actions 构建，完整说明见 GitHub Release。" \
+            --target-commitish "$GITEE_BRANCH" \
+            --files \
+              'release/artifacts/**/*.exe' \
+              'release/artifacts/**/*.sig' \
+              'release/artifacts/**/*.deb' \
+              'release/artifacts/**/*.AppImage' \
+              'release/artifacts/**/*.zip' \
+              'release/artifacts/**/*.sha256' \
+              'release/artifacts/**/*.manifest.json' \
+              'release/artifacts/**/*.apk' \
+              'release/artifacts/**/*.aab' \
+              'release/latest.json' \
+              'readme.txt'
 
       # AtomGit：Secret ATOMGIT_TOKEN（仓库写权限）；Variables ATOMGIT_OWNER / ATOMGIT_REPO。
       # AtomGit 与 GitCode 账号、token、仓库数据完全互通（同一平台双域名），无 Gitee 那种 1GB 附件总配额。
@@ -363,7 +381,6 @@ jobs:
               'release/artifacts/**/*.sig' \
               'release/artifacts/**/*.deb' \
               'release/artifacts/**/*.AppImage' \
-              'release/artifacts/**/*.AppImage.tar.gz' \
               'release/artifacts/**/*.zip' \
               'release/artifacts/**/*.sha256' \
               'release/artifacts/**/*.manifest.json' \
@@ -371,6 +388,26 @@ jobs:
               'release/artifacts/**/*.aab' \
               'release/latest.json' \
               'readme.txt'
+
+      # Gitee 社区版仓库附件总配额 1GB，发版后自动清理旧版本附件，避免几版就传满。
+      # 只处理 vX.Y.Z 命名的 Release，当前 tag 与最近 KEEP_RELEASES 个版本永不动。
+      # 默认模式 assets：只删旧版附件、保留 Release 条目与说明；release 模式连条目一起删。
+      # 放在两个上传步骤之后，清理失败不会拖累 AtomGit 上传。
+      - name: 清理 Gitee 旧版 Release
+        if: env.MIRROR_PLATFORM == 'gitee' || env.MIRROR_PLATFORM == 'both'
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          if [ "$KEEP_RELEASES" = "0" ]; then
+            echo "KEEP_RELEASES=0，跳过旧版清理" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 scripts/cleanup_old_releases.py \
+            --owner "$GITEE_OWNER" --repo "$GITEE_REPO" \
+            --token "$GITEE_TOKEN" \
+            --current-tag "${{ github.ref_name }}" \
+            --keep "$KEEP_RELEASES" --mode "$CLEANUP_MODE" --apply
+          echo "Gitee 旧版清理完成：保留最近 $KEEP_RELEASES 个版本，模式 $CLEANUP_MODE" >> "$GITHUB_STEP_SUMMARY"
 
       # c-nas.net 在境内且无上传通道：由服务器侧定时任务从上面任一镜像平台拉取更新文件，
       # 见 scripts/sync_from_gitee.py（--platform gitee|atomgit，gitcode 为旧值别名）。GitHub 侧不直接推送到站点。

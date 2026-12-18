@@ -11,9 +11,8 @@
     平台-架构：windows-x86_64 / linux-x86_64
     用途：
       -setup.exe            Windows NSIS 安装包（同时是自动更新包）
-      .AppImage.tar.gz      Linux 自动更新包（不是给用户手工安装的，请勿单独下载）
       .deb                  Linux Debian / Ubuntu 安装包
-      .AppImage             Linux 免安装单文件，chmod +x 后直接运行
+      .AppImage             Linux 免安装单文件，chmod +x 后直接运行（同时是自动更新包）
       -portable.zip         免安装通用包：解压即用，不写注册表、不装服务（见下节）
       .sig                  minisign 签名，仅供更新器校验，与同名更新包配对
       .sha256               SHA256 校验值
@@ -22,8 +21,7 @@
   Windows：*-setup.exe（安装到系统，支持自动更新）；不想安装就选 *-portable.zip。
   Linux  ：*.deb（包管理器安装）或 *.AppImage（免安装单文件）；
            也可选 *-portable.zip，但目标机需已装 WebKitGTK 4.1 运行库。
-  注意：*.AppImage.tar.gz / *.sig 是给程序内「检查更新」用的，
-        普通用户不要下载它们。
+  注意：*.sig 是更新包签名，给程序内「检查更新」校验用，普通用户不要下载。
 
 【免安装通用包（portable）怎么用】
   这是与平台专用安装包并列的「通用版本」：不含安装程序，不修改系统设置，
@@ -40,7 +38,7 @@
 
 【自动更新】
   安装版启动后会读取 http://www.c-nas.net/updates/latest.json 检查更新。
-  latest.json 由各平台的 -setup.exe / .AppImage.tar.gz 及其 .sig 汇总生成；
+  latest.json 由各平台的 -setup.exe / .AppImage 及其 .sig 汇总生成；
   发布后需连同安装包一起上传到更新源，客户端才会收到新版本。
   Android 与免安装通用包不参与自动更新。
 

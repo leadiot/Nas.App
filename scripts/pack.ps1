@@ -16,7 +16,9 @@
 
     产物命名：Nas.App_<版本>_<平台>-<架构>_<用途>.<后缀>
       windows-x86_64 : -setup.exe（NSIS，兼自动更新包）、-portable.zip
-      linux-x86_64   : .deb、.AppImage、.AppImage.tar.gz（自动更新包）、-portable.zip
+      linux-x86_64   : .deb、.AppImage、-portable.zip
+    Tauri 2（createUpdaterArtifacts: true）直接复用安装包本体作更新包：Windows 的
+    setup.exe、Linux 的 .AppImage，签名是同名 .sig，不再产出 tar.gz/zip。
     每个发布文件另有同名 .sha256；更新包的 .sig 由 Tauri 生成，原样一并复制。
     *-portable.zip 是不含安装程序的免安装通用包，解压即用，不参与自动更新。
 
@@ -214,13 +216,10 @@ switch ($Platform) {
         if ($f) { Copy-ReleaseFile $f.FullName "${prefix}.deb" 'installer' }
         else { Write-Warning 'deb 目录下未找到 *.deb' }
 
+        # Tauri 2 直接复用 AppImage 本体作为更新包，同名 .sig 由 Copy-ReleaseFile 一并复制。
         $f = Find-First (Join-Path $bundleDir 'appimage') '*.AppImage'
         if ($f) { Copy-ReleaseFile $f.FullName "${prefix}.AppImage" 'installer' }
         else { Write-Warning 'appimage 目录下未找到 *.AppImage' }
-
-        $f = Find-First (Join-Path $bundleDir 'appimage') '*.AppImage.tar.gz'
-        if ($f) { Copy-ReleaseFile $f.FullName "${prefix}.AppImage.tar.gz" 'updater' }
-        else { Write-Warning 'appimage 目录下未找到 *.AppImage.tar.gz' }
     }
 }
 

@@ -20,7 +20,7 @@ cargo test --lib       # 唯一自动化测试入口（单元测试在 #[cfg(tes
 
 - CI：向 `master` 提 PR 触发 `.github/workflows/release.yml` 的前端构建与 Rust 单元测试，不打包也不发布；推 `vX.Y.Z` 标签才额外打包。桌面端 2 台 runner 并行：`windows-latest`（x86_64）、`ubuntu-22.04`（x86_64），各自调用 `scripts/pack.ps1` 产出平台专用安装包 + 免安装通用包 + `.sha256` + `manifest.json`；Android 在 ubuntu-latest 单独打包通用 APK + AAB 与 arm64 专用 APK（`--split-per-abi` 会构建全部 4 个 ABI，但整理产物时只保留 arm64 与 universal，其余由客户端的 universal 回退兜底；需 `ANDROID_KEY_BASE64` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` 三个 secrets）。`scripts/gen-latest-json.mjs` 按产物文件名与 `.sig` 合成 `release/latest.json`。**Tauri 不能交叉编译，一个平台必须一台机器。** tag 版本号必须等于 `tauri.conf.json` 的 `version`，否则 workflow 第一步就失败。
 - 每个平台的 `bundle.targets` 写在各自的 release 配置里（`tauri.release.conf.json` / `tauri.linux.release.conf.json`），不要用 `all`（Linux 上会多打一份没人用的 rpm）。`scripts/pack.ps1` 按当前主机平台自动选配置，不要传其它平台（会直接报错）。新增桌面平台时同步四处：`release.yml` 的 matrix 加一项、`gen-latest-json.mjs` 的 `KINDS` 加一条后缀规则、`pack.ps1` 加一个 `$configByPlatform` 与产物收集分支、新建对应的 release 配置；Android 不走 matrix，也**不要**加进 `KINDS`（updater 不支持移动端，APK/AAB 只挂 Release）。
-- Actions 只把产物挂到 GitHub Release，`www.c-nas.net/updates/` 的分发仍是手工上传：需要上传 `latest.json` + 各平台的 `*-setup.exe` / `*.AppImage.tar.gz` 及其 `.sig`（`.deb`、`*-portable.zip` 与 Android APK/AAB 只给手工安装的用户，免安装通用包不参与自动更新）。
+- Actions 只把产物挂到 GitHub Release，`www.c-nas.net/updates/` 的分发仍是手工上传：需要上传 `latest.json` + 各平台的 `*-setup.exe` / `*.AppImage` 及其 `.sig`（Tauri 2 `createUpdaterArtifacts: true` 直接复用安装包本体作更新包，不再产出 tar.gz/zip；`.deb`、`*-portable.zip` 与 Android APK/AAB 只给手工安装的用户，免安装通用包不参与自动更新）。
 
 - 前端没有 lint / 单元测试脚本；`vite build` 只做打包，**不会**发现未定义变量（例如漏掉 `ref` 导入），改动视图后应在 `npm run tauri dev` 中实际验证。
 - 新增或修改 Rust command 后必须重启 `npm run tauri dev` 才生效。

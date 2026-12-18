@@ -29,11 +29,12 @@ const ARCH = [
   [/x86[_.-]?64|amd64|x64/, "x86_64"],
 ];
 
-// 这几个平台走 Tauri updater：NSIS 的 setup.exe 和 tar.gz 打包的 AppImage。
-// Android 不走 Tauri updater，但 APK 会在下面的 android 段单独输出给自研更新流程使用。
+// 这几个平台走 Tauri updater。Tauri 2 的 createUpdaterArtifacts: true 直接复用
+// 安装包本体作为更新包（Windows 的 setup.exe、Linux 的 AppImage），不再产出 tar.gz/zip；
+// 签名是同名 .sig。Android 不走 Tauri updater，APK 在下面的 android 段单独输出给自研更新流程。
 const KINDS = [
   { suffix: "-setup.exe", key: (arch) => `windows-${arch}` },
-  { suffix: ".AppImage.tar.gz", key: (arch) => `linux-${arch}` },
+  { suffix: ".AppImage", key: (arch) => `linux-${arch}` },
 ];
 
 // Android 不走 Tauri updater（插件不支持移动端），单独放在 android 段供客户端自研流程读取。
