@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Nas.App",
-  "mainBinaryName": "Nas.App",
-  "version": "2.0.20",
+  "productName": "Nas.Net",
+  "mainBinaryName": "Nas.Net",
+  "version": "2.0.19",
   "identifier": "com.scm.nas",
   "build": {
     "beforeDevCommand": "npm run dev",

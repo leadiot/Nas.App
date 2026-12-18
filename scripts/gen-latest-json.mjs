@@ -29,8 +29,8 @@ const ARCH = [
   [/x86[_.-]?64|amd64|x64/, "x86_64"],
 ];
 
-// 只有这几类产物能被 updater 安装：NSIS 的 setup.exe 和 tar.gz 打包的 AppImage。
-// Android 的 APK/AAB 不参与自动更新（Tauri updater 不支持移动端），只挂 Release 手动分发。
+// 这几个平台走 Tauri updater：NSIS 的 setup.exe 和 tar.gz 打包的 AppImage。
+// Android 不走 Tauri updater，但 APK 会在下面的 android 段单独输出给自研更新流程使用。
 const KINDS = [
   { suffix: "-setup.exe", key: (arch) => `windows-${arch}` },
   { suffix: ".AppImage.tar.gz", key: (arch) => `linux-${arch}` },

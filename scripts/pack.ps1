@@ -230,7 +230,7 @@ switch ($Platform) {
 Write-Host '[3/4] 生成免安装通用包 ...'
 if (Test-Path -LiteralPath $workDir) { [IO.Directory]::Delete($workDir, $true) }
 # 压缩包顶层为 Nas.App/，其下放主程序与 readme.txt；解压后不会散落一地。
-# 编译产物名由 mainBinaryName 决定仍是 Nas.Net(.exe)，这里只把发布包内的副本改名为 Nas.App*。
+# 主程序沿用 mainBinaryName 的编译产物名 Nas.Net(.exe)，不在打包时改名。
 $payloadName = 'Nas.App'
 $payload = Join-Path $workDir $payloadName
 New-Item -ItemType Directory -Force -Path $payload | Out-Null
@@ -243,7 +243,7 @@ switch ($Platform) {
             Where-Object { Test-Path -LiteralPath $_ } |
             Select-Object -First 1
         if (-not $bin) { throw "未找到主程序 exe：$releaseDir/Nas.Net.exe" }
-        Copy-Item -LiteralPath $bin -Destination (Join-Path $payload 'Nas.App.exe') -Force
+        Copy-Item -LiteralPath $bin -Destination (Join-Path $payload 'Nas.Net.exe') -Force
     }
     'linux' {
         $bin = @('Nas.Net', 'nas-net') |
@@ -251,7 +251,7 @@ switch ($Platform) {
             Where-Object { Test-Path -LiteralPath $_ } |
             Select-Object -First 1
         if (-not $bin) { throw "未找到主程序二进制：$releaseDir/Nas.Net" }
-        Copy-Item -LiteralPath $bin -Destination (Join-Path $payload 'Nas.App') -Force
+        Copy-Item -LiteralPath $bin -Destination (Join-Path $payload 'Nas.Net') -Force
     }
 }
 
@@ -272,7 +272,7 @@ $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.Zi
 try {
     foreach ($entry in $zip.Entries) {
         $n = $entry.FullName.Replace('\', '/')
-        $isExec = ($Platform -eq 'linux' -and $n -eq "$payloadName/Nas.App")
+        $isExec = ($Platform -eq 'linux' -and $n -eq "$payloadName/Nas.Net")
         if ($isExec) { $entry.ExternalAttributes = [int](0x81ED0000) }
     }
 } finally { $zip.Dispose() }
