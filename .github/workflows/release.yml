@@ -19,15 +19,17 @@ permissions:
 env:
   # 更新源与产物目录，latest.json 里的下载地址按它拼
   UPDATE_BASE_URL: http://www.c-nas.net/updates/
-  # 国内镜像目标：gitee / gitcode / both（Variables 或 Secrets 均可，默认 gitee）
+  # 国内镜像目标：gitee / atomgit / both（Variables 或 Secrets 均可，默认 gitee）
+  # gitcode 作为旧值兼容，等价于 atomgit。
   MIRROR_PLATFORM: ${{ vars.MIRROR_PLATFORM || secrets.MIRROR_PLATFORM || 'gitee' }}
-  # owner/repo/branch 同时兼容 Variables 和 Secrets：
+  # owner/repo 同时兼容 Variables 和 Secrets：
   # sync-release-gitee Action 在 input 为空时会报「环境变量 gitee_owner 未设置」，
   # 很多人把 owner/repo 设成了 Secret 而不是 Variable，这里用 || 兜底。
   GITEE_OWNER: ${{ vars.GITEE_OWNER || secrets.GITEE_OWNER }}
   GITEE_REPO: ${{ vars.GITEE_REPO || secrets.GITEE_REPO }}
-  GITCODE_OWNER: ${{ vars.GITCODE_OWNER || secrets.GITCODE_OWNER }}
-  GITCODE_REPO: ${{ vars.GITCODE_REPO || secrets.GITCODE_REPO }}
+  # 优先读 ATOMGIT_*；未配置时回退旧名 GITCODE_*（账号与 token 两平台通用，无需重新生成）
+  ATOMGIT_OWNER: ${{ vars.ATOMGIT_OWNER || secrets.ATOMGIT_OWNER || vars.GITCODE_OWNER || secrets.GITCODE_OWNER }}
+  ATOMGIT_REPO: ${{ vars.ATOMGIT_REPO || secrets.ATOMGIT_REPO || vars.GITCODE_REPO || secrets.GITCODE_REPO }}
 
 jobs:
   build:
@@ -242,26 +244,28 @@ jobs:
         shell: bash
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-          GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN || secrets.GITCODE_TOKEN }}
         run: |
-          need_gitee=false; need_gitcode=false
+          need_gitee=false; need_atomgit=false
           case "$MIRROR_PLATFORM" in
             gitee) need_gitee=true ;;
-            gitcode) need_gitcode=true ;;
-            both) need_gitee=true; need_gitcode=true ;;
-            *) echo "MIRROR_PLATFORM 只能是 gitee / gitcode / both，当前是：$MIRROR_PLATFORM" >&2; exit 1 ;;
+            atomgit|gitcode) need_atomgit=true ;;
+            both) need_gitee=true; need_atomgit=true ;;
+            *) echo "MIRROR_PLATFORM 只能是 gitee / atomgit / both（gitcode 为旧值别名），当前是：$MIRROR_PLATFORM" >&2; exit 1 ;;
           esac
           if [ "$need_gitee" = true ] && { [ -z "$GITEE_TOKEN" ] || [ -z "$GITEE_OWNER" ] || [ -z "$GITEE_REPO" ]; }; then
             echo "MIRROR_PLATFORM 包含 gitee：需要 Secret GITEE_TOKEN，且 GITEE_OWNER / GITEE_REPO 至少在 Variables 或 Secrets 中配好一处" >&2
             echo "当前读取到 GITEE_OWNER='${GITEE_OWNER}' GITEE_REPO='${GITEE_REPO}'（空值说明没配或配错位置）" >&2
             exit 1
           fi
-          if [ "$need_gitcode" = true ] && { [ -z "$GITCODE_TOKEN" ] || [ -z "$GITCODE_OWNER" ] || [ -z "$GITCODE_REPO" ]; }; then
-            echo "MIRROR_PLATFORM 包含 gitcode：需要 Secret GITCODE_TOKEN（仓库写权限），且 GITCODE_OWNER / GITCODE_REPO 至少在 Variables 或 Secrets 中配好一处" >&2
+          if [ "$need_atomgit" = true ] && { [ -z "$ATOMGIT_TOKEN" ] || [ -z "$ATOMGIT_OWNER" ] || [ -z "$ATOMGIT_REPO" ]; }; then
+            echo "MIRROR_PLATFORM 包含 atomgit：需要 Secret ATOMGIT_TOKEN（仓库写权限），且 ATOMGIT_OWNER / ATOMGIT_REPO 至少在 Variables 或 Secrets 中配好一处" >&2
+            echo "旧名 GITCODE_TOKEN / GITCODE_OWNER / GITCODE_REPO 仍可继续使用" >&2
             exit 1
           fi
           echo "镜像平台：$MIRROR_PLATFORM（配置校验通过）" >> "$GITHUB_STEP_SUMMARY"
           echo "GITEE_OWNER='${GITEE_OWNER}' GITEE_REPO='${GITEE_REPO}'" >> "$GITHUB_STEP_SUMMARY"
+          echo "ATOMGIT_OWNER='${ATOMGIT_OWNER}' ATOMGIT_REPO='${ATOMGIT_REPO}'" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/download-artifact@v8
         with:
@@ -318,7 +322,7 @@ jobs:
             readme.txt
           body_path: ${{ runner.temp }}/body.md
 
-      # 国内镜像：由 MIRROR_PLATFORM 决定推 Gitee、GitCode 还是两边都推。
+      # 国内镜像：由 MIRROR_PLATFORM 决定推 Gitee、AtomGit 还是两边都推。
       # Gitee：建公开仓库（含默认分支）；Secret GITEE_TOKEN（projects 权限）；Variables GITEE_OWNER / GITEE_REPO。
       #       仓库附件总配额 1GB，旧版本需定期清理。
       - name: 同步 Release 到 Gitee
@@ -332,34 +336,37 @@ jobs:
           github_repo: ${{ github.event.repository.name }}
           gitee_upload_retry_times: 3
 
-      # GitCode：建仓库（含默认分支）；Secret GITCODE_TOKEN；Variables GITCODE_OWNER / GITCODE_REPO。
-      # 无 Gitee 那种 1GB 附件总配额。直接从本 job 已下载的产物上传，不需要先从 GitHub 下载一遍。
-      # 不用 git push 同步 tag：GitCode 的 HTTPS push 不接受 oauth2 用户名（真实账号 + PAT 才行），
-      # 而 tag 不存在时 GitCode API 会用 target_commitish 自动建 tag，直接传 GitHub 的 commit SHA，
-      # 即可让 tag 精确指向本版本；GitCode 是完整仓库，这个 SHA 在上面必然存在。
-      - name: 上传产物到 GitCode Release
-        if: env.MIRROR_PLATFORM == 'gitcode' || env.MIRROR_PLATFORM == 'both'
-        uses: Zxilly/upload-gitcode-release@v1
-        with:
-          gitcode-token: ${{ secrets.GITCODE_TOKEN }}
-          target-repo: ${{ env.GITCODE_OWNER }}/${{ env.GITCODE_REPO }}
-          tag: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
-          body: ${{ github.ref_name }} 由 GitHub Actions 构建，完整说明见 GitHub Release。
-          target-commitish: ${{ github.sha }}
-          files: |
-            release/artifacts/**/*.exe
-            release/artifacts/**/*.sig
-            release/artifacts/**/*.deb
-            release/artifacts/**/*.AppImage
-            release/artifacts/**/*.AppImage.tar.gz
-            release/artifacts/**/*.zip
-            release/artifacts/**/*.sha256
-            release/artifacts/**/*.manifest.json
-            release/artifacts/**/*.apk
-            release/artifacts/**/*.aab
-            release/latest.json
-            readme.txt
+      # AtomGit：Secret ATOMGIT_TOKEN（仓库写权限）；Variables ATOMGIT_OWNER / ATOMGIT_REPO。
+      # AtomGit 与 GitCode 账号、token、仓库数据完全互通（同一平台双域名），无 Gitee 那种 1GB 附件总配额。
+      # 用自写脚本而非第三方 Action：后者把 api.gitcode.com 硬编码，无法切到 AtomGit 官方域名。
+      # 直接从本 job 已下载的产物上传，不需要先从 GitHub 下载一遍。
+      # 不用 git push 同步 tag：AtomGit 的 HTTPS push 不接受 oauth2 用户名（真实账号 + PAT 才行），
+      # 而 tag 不存在时 API 会用 target_commitish 自动建 tag，直接传 GitHub 的 commit SHA，
+      # 即可让 tag 精确指向本版本；仓库是完整的，这个 SHA 在上面必然存在。
+      - name: 上传产物到 AtomGit Release
+        if: env.MIRROR_PLATFORM == 'atomgit' || env.MIRROR_PLATFORM == 'gitcode' || env.MIRROR_PLATFORM == 'both'
+        env:
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN || secrets.GITCODE_TOKEN }}
+        run: |
+          python3 scripts/upload_atomgit_release.py \
+            --owner "$ATOMGIT_OWNER" --repo "$ATOMGIT_REPO" \
+            --token "$ATOMGIT_TOKEN" \
+            --tag "${{ github.ref_name }}" --name "${{ github.ref_name }}" \
+            --body "${{ github.ref_name }} 由 GitHub Actions 构建，完整说明见 GitHub Release。" \
+            --target-commitish "${{ github.sha }}" \
+            --files \
+              'release/artifacts/**/*.exe' \
+              'release/artifacts/**/*.sig' \
+              'release/artifacts/**/*.deb' \
+              'release/artifacts/**/*.AppImage' \
+              'release/artifacts/**/*.AppImage.tar.gz' \
+              'release/artifacts/**/*.zip' \
+              'release/artifacts/**/*.sha256' \
+              'release/artifacts/**/*.manifest.json' \
+              'release/artifacts/**/*.apk' \
+              'release/artifacts/**/*.aab' \
+              'release/latest.json' \
+              'readme.txt'
 
       # c-nas.net 在境内且无上传通道：由服务器侧定时任务从上面任一镜像平台拉取更新文件，
-      # 见 scripts/sync_from_gitee.py（--platform gitee|gitcode）。GitHub 侧不直接推送到站点。
+      # 见 scripts/sync_from_gitee.py（--platform gitee|atomgit，gitcode 为旧值别名）。GitHub 侧不直接推送到站点。

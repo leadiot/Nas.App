@@ -193,7 +193,7 @@ screenshots/            UI screenshots (win-* Windows, aos-* Android, wos-*/web-
 
 ## Links
 
-- Mirrors of this repository: GitHub `leadiot/Nas.App`, Gitee `leadiot/nas.app`, GitCode `LeadIOT/Nas.App`
+- Mirrors of this repository: GitHub `leadiot/Nas.App`, Gitee `leadiot/nas.app`, AtomGit `LeadIOT/Nas.App` (formerly GitCode, same platform)
 - Demo account: `http://demo.c-nas.net` / device code `T10000000010` / password `l8mm0pjmnctft7u2`
 - Discussion: QQ group 423358584
 

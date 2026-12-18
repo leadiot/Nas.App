@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""把本地产物上传到 AtomGit Release（仓库不存在 tag 时由 API 按 commit SHA 创建）。
+
+用 Python 3 标准库实现，不依赖第三方 Action。AtomGit 与 GitCode 的 API 完全等效
+（同一套账号与数据），但本脚本统一使用 AtomGit 官方域名 api.atomgit.com，
+避免未来 GitCode 域名下线导致发版链路失效。
+
+流程：创建 Release（409 视为已存在，幂等）→ 每个文件取 upload_url →
+按返回的预签名头和文件内容 PUT 到对象存储。附件走 OBS 预签名直传，
+不走 /attach_files（AtomGit 上该接口返回 404）。
+
+用法（在 release.yml 的 publish job 中调用）：
+    python3 scripts/upload_atomgit_release.py \
+        --token "$ATOMGIT_TOKEN" --owner "$ATOMGIT_OWNER" --repo "$ATOMGIT_REPO" \
+        --tag v2.0.22 --target-commitish <sha> \
+        --files-file <(printf '%s\n' release/artifacts/**/*.exe ...)
+
+环境变量（命令行优先）：
+    ATOMGIT_TOKEN / ATOMGIT_OWNER / ATOMGIT_REPO
+    GITCODE_TOKEN / GITCODE_OWNER / GITCODE_REPO  # 旧名兼容
+"""
+import argparse
+import glob
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+API_BASE = "https://api.atomgit.com/api/v5"
+UA = "nas-app-release-upload/1.0"
+RETRY_TIMES = 3
+
+
+class UploadError(RuntimeError):
+    def __init__(self, message, status=0, body=""):
+        super().__init__(message)
+        self.status = status
+        self.body = body
+
+
+def log(msg):
+    print("[%s] %s" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg), flush=True)
+
+
+def request_json(method, url, token, payload=None, extra_headers=None):
+    headers = {
+        "User-Agent": UA,
+        "Accept": "application/json",
+        "Authorization": "Bearer " + token,
+        "PRIVATE-TOKEN": token,
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+    body = None
+    if payload is not None:
+        body = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            raw = resp.read().decode("utf-8")
+            return resp.status, (json.loads(raw) if raw else None)
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read().decode("utf-8", errors="replace")
+
+
+def with_retry(label, fn):
+    last = None
+    for attempt in range(1, RETRY_TIMES + 1):
+        try:
+            return fn()
+        except UploadError as exc:
+            # 4xx 是配置/数据问题，重试无意义
+            if 400 <= exc.status < 500:
+                raise
+            last = exc
+            if attempt < RETRY_TIMES:
+                wait = attempt * 2
+                log("%s 失败（%d/%d），%ds 后重试：%s" % (label, attempt, RETRY_TIMES, wait, exc))
+                time.sleep(wait)
+    raise last
+
+
+def release_url(owner, repo):
+    return "%s/repos/%s/%s/releases" % (
+        API_BASE, urllib.parse.quote(owner, safe=""), urllib.parse.quote(repo, safe="")
+    )
+
+
+def ensure_release(owner, repo, tag, name, body, target_commitish, token):
+    payload = {
+        "tag_name": tag,
+        "name": name or tag,
+        "body": body or "",
+        "target_commitish": target_commitish or "main",
+    }
+    status, data = with_retry("创建 Release", lambda: request_json(
+        "POST", release_url(owner, repo), token, payload=payload
+    ))
+    if 200 <= status < 300:
+        log("已创建 Release %s" % tag)
+        return
+    # 已存在时直接上传附件（幂等）
+    code = data.get("error_code") if isinstance(data, dict) else None
+    if status == 409 or code == 409:
+        log("Release %s 已存在，继续上传附件" % tag)
+        return
+    raise UploadError("创建 Release 失败：HTTP %s %s" % (status, str(data)[:300]), status, str(data))
+
+
+def get_upload_url(owner, repo, tag, filename, token):
+    url = "%s/%s/upload_url?%s" % (
+        release_url(owner, repo),
+        urllib.parse.quote(tag, safe=""),
+        urllib.parse.urlencode({"file_name": filename, "access_token": token}),
+    )
+    status, data = with_retry("获取 %s 上传地址" % filename, lambda: request_json(
+        "GET", url, token
+    ))
+    if not (200 <= status < 300) or not isinstance(data, dict):
+        raise UploadError("获取上传地址失败：HTTP %s %s" % (status, str(data)[:300]), status, str(data))
+    if not data.get("url"):
+        raise UploadError("上传地址响应缺少 url 字段：%s" % str(data)[:300], status, str(data))
+    return data["url"], data.get("headers") or {}
+
+
+def put_binary(upload_url, headers, content):
+    req = urllib.request.Request(upload_url, data=content, headers=headers, method="PUT")
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            if not (200 <= resp.status < 300):
+                raise UploadError("上传失败：HTTP %s" % resp.status, resp.status)
+    except urllib.error.HTTPError as exc:
+        raise UploadError("上传失败：HTTP %s %s" % (exc.code, exc.read().decode("utf-8", errors="replace")[:300]),
+                          exc.code)
+
+
+def upload_one(owner, repo, tag, path, token):
+    filename = os.path.basename(path)
+    with open(path, "rb") as f:
+        content = f.read()
+    upload_url, headers = get_upload_url(owner, repo, tag, filename, token)
+    with_retry("上传 %s" % filename, lambda: put_binary(upload_url, headers, content))
+    log("已上传 %s（%d 字节）" % (filename, len(content)))
+
+
+def collect_files(patterns):
+    files = set()
+    for pattern in patterns:
+        pattern = pattern.strip()
+        if not pattern:
+            continue
+        for path in glob.glob(pattern, recursive=True):
+            if os.path.isfile(path):
+                files.add(path)
+    return sorted(files)
+
+
+def main():
+    p = argparse.ArgumentParser(description="上传产物到 AtomGit Release")
+    p.add_argument("--token", default=os.environ.get("ATOMGIT_TOKEN") or os.environ.get("GITCODE_TOKEN", ""))
+    p.add_argument("--owner", default=os.environ.get("ATOMGIT_OWNER") or os.environ.get("GITCODE_OWNER", ""))
+    p.add_argument("--repo", default=os.environ.get("ATOMGIT_REPO") or os.environ.get("GITCODE_REPO", ""))
+    p.add_argument("--tag", required=True)
+    p.add_argument("--name", default="")
+    p.add_argument("--body", default="")
+    p.add_argument("--target-commitish", default="main")
+    p.add_argument("--files-file", help="每行一个文件 glob 模式的文件")
+    p.add_argument("--files", nargs="*", default=[], help="文件 glob 模式（与 --files-file 合并）")
+    args = p.parse_args()
+
+    if not args.token or not args.owner or not args.repo:
+        p.error("需要 token / owner / repo：命令行或 ATOMGIT_TOKEN / ATOMGIT_OWNER / ATOMGIT_REPO 环境变量")
+
+    patterns = list(args.files)
+    if args.files_file:
+        with open(args.files_file, "r", encoding="utf-8") as f:
+            patterns += f.read().splitlines()
+    files = collect_files(patterns)
+    if not files:
+        p.error("没有匹配到任何文件，检查文件模式")
+
+    log("目标：%s/%s@%s，共 %d 个文件" % (args.owner, args.repo, args.tag, len(files)))
+    try:
+        ensure_release(args.owner, args.repo, args.tag, args.name, args.body,
+                       args.target_commitish, args.token)
+        for path in files:
+            upload_one(args.owner, args.repo, args.tag, path, args.token)
+        log("完成：%d 个文件已上传到 %s/%s@%s" % (len(files), args.owner, args.repo, args.tag))
+        return 0
+    except UploadError as exc:
+        log("失败：%s" % exc)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

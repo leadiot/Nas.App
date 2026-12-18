@@ -193,7 +193,7 @@ screenshots/            界面截图（win-* Windows、aos-* Android、wos-*/web
 
 ## 相关链接
 
-- 本仓库镜像：GitHub `leadiot/Nas.App`、Gitee `leadiot/nas.app`、GitCode `LeadIOT/Nas.App`
+- 本仓库镜像：GitHub `leadiot/Nas.App`、Gitee `leadiot/nas.app`、AtomGit `LeadIOT/Nas.App`（原 GitCode，同一平台）
 - 演示账户：`http://demo.c-nas.net` / 设备码 `T10000000010` / 口令 `l8mm0pjmnctft7u2`
 - 反馈交流：QQ 群 423358584
 
