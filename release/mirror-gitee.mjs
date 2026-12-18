@@ -1,6 +1,6 @@
 // 把 GitHub Release 及其产物批量镜像到 Gitee Release。
-// 用法：GITEE_TOKEN=xxx node scripts/mirror-gitee.mjs [--limit 3] [--tag v2.0.12] [--dry-run]
-//                                       [--retain 3]
+// 用法：GITEE_TOKEN=xxx node release/mirror-gitee.mjs [--limit 3] [--tag v2.0.12] [--dry-run]
+//                                       [--retain 3] [--save-dir DIR] [--no-save]
 //
 // 前提：代码与 tag 已单独 push 到 Gitee（git push gitee master && git push gitee --tags）；
 // 本脚本只负责创建 Release 页面与上传附件——push tag 不会自动生成 Gitee Release。
@@ -12,6 +12,13 @@
 //   默认 0 = 不清理（删除不可逆，需显式启用）；建议先 --dry-run --retain N 预览删除清单。
 //   本次同步的版本一定保留；Gitee 自动生成的源码包（/archive/refs/tags/）不会被删除。
 //
+// --save-dir DIR：下载产物保存到 <DIR>/<tag>/（DIR 默认当前工作目录 process.cwd()）。
+//   已存在 / 超限的附件也会下载并保存一份本地副本，便于手工分卷或外链；--dry-run 不下载也不保存。
+//   下载采用三层策略：本地副本大小 + SHA-256 命中则零下载；未完成的部分存 .part 并按 Range
+//   断点续传；拼完后再次校验，失败则清除断点重来。GitHub Release 资产支持 Range，
+//   API 的 digest 字段提供 sha256 校验；Gitee 上传是单次 multipart，不支持分片续传。
+// --no-save：关闭落盘，恢复旧行为（产物只在内存中转后上传，无断点续传）。
+//
 // Gitee 限制：单附件 ≤ 100MB（GVP 200MB），仓库附件总量 ≤ 1GB（推荐 5GB）。
 // 超限附件不会被上传，脚本会在末尾给出逐个文件的处理建议。
 import fs from "node:fs";
@@ -19,7 +26,7 @@ import path from "node:path";
 import process from "node:process";
 import crypto from "node:crypto";
 import https from "node:https";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -41,9 +48,16 @@ const cfg = {
   tag: arg("tag", ""),
   maxBytes: Number(arg("max-mb", "95")) * 1024 * 1024,
   dryRun: has("dry-run"),
+  saveDir: path.resolve(arg("save-dir", process.cwd())),
+  save: !has("no-save"),
   token: process.env.GITEE_TOKEN || "",
   ghToken: process.env.GITHUB_TOKEN || "",
 };
+
+// 目录名 / 文件名不允许带路径分隔符与控制字符，避免 tag 或 asset.name 穿透目标目录。
+function safeName(name) {
+  return String(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, "_");
+}
 
 // 与 release.yml 里 softprops/action-gh-release 的 files glob 对齐。
 // Gitee 会自动为 Release 追加 source zip/tar.gz，那两个不在 GitHub assets 里，无需处理。
@@ -101,6 +115,113 @@ async function fetchAsset(asset) {
   }
   prog.done();
   return Buffer.concat(chunks);
+}
+
+// GitHub API 的 digest 形如 "sha256:<hex>"，用它校验下载完整性（含断点拼接结果）。
+function assetSha256(asset) {
+  const d = String(asset?.digest || "");
+  return /^sha256:/i.test(d) ? d.slice(7).toLowerCase() : "";
+}
+
+async function bufSha256(buf) {
+  return crypto.createHash("sha256").update(buf).digest("hex");
+}
+
+async function exists(filePath) {
+  try {
+    await fs.promises.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 大小 + digest 双校验；没有 digest 时只能按大小兜底（汇总里会提示）。
+async function fileMatches(filePath, asset) {
+  try {
+    const stat = await fs.promises.stat(filePath);
+    if (stat.size !== asset.size) return false;
+    const expected = assetSha256(asset);
+    if (!expected) return true;
+    const hash = crypto.createHash("sha256");
+    for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
+    return hash.digest("hex") === expected;
+  } catch {
+    return false;
+  }
+}
+
+// 写 .part 文件。resumed > 0 时带 Range；若服务器忽略 Range 返回 200，则从头覆盖写。
+async function downloadToFile(asset, partPath, resumed) {
+  const headers = ghHeaders();
+  const wantAppend = resumed > 0;
+  if (wantAppend) headers.Range = `bytes=${resumed}-`;
+  const res = await fetch(asset.browser_download_url, { headers });
+  if (!res.ok || !res.body) throw new Error(`下载失败 ${asset.name}: ${res.status}`);
+  const append = wantAppend && res.status === 206;
+  if (!append) resumed = 0;
+  const prog = createProgress(append ? `续传 ${asset.name}` : `下载 ${asset.name}`, asset.size);
+  let received = resumed;
+  prog.tick(received);
+  const counter = new Transform({
+    transform(chunk, _enc, cb) {
+      received += chunk.length;
+      prog.tick(received);
+      cb(null, chunk);
+    },
+  });
+  try {
+    await pipeline(
+      Readable.fromWeb(res.body),
+      counter,
+      fs.createWriteStream(partPath, { flags: append ? "a" : "w" }),
+    );
+  } finally {
+    prog.done();
+  }
+  return { received, appended: append };
+}
+
+// 三层策略：本地完整副本复用 → .part 断点续传 → 全量下载；落盘后统一校验再转正。
+async function obtainAsset(asset, versionDir) {
+  const expected = assetSha256(asset);
+  if (!versionDir) {
+    const buf = await fetchAsset(asset);
+    if (expected && (await bufSha256(buf)) !== expected) {
+      throw new Error(`校验失败 ${asset.name}：SHA-256 与 GitHub 记录不符`);
+    }
+    return { buf, source: "download" };
+  }
+
+  const dest = path.join(versionDir, safeName(asset.name));
+  const part = `${dest}.part`;
+  if (await fileMatches(dest, asset)) {
+    console.log(`  复用本地副本    ${dest}`);
+    return { buf: await fs.promises.readFile(dest), source: "reuse", dest };
+  }
+  // 已存在但不完整，删掉重下（不拿它当断点，内容不可信）。
+  if (await exists(dest)) await fs.promises.unlink(dest);
+
+  let resumed = 0;
+  if (await exists(part)) {
+    const st = await fs.promises.stat(part);
+    if (st.size > 0 && st.size < asset.size) resumed = st.size;
+    else await fs.promises.unlink(part); // 空文件或已越界，丢弃重来
+  }
+  let appended = false;
+  try {
+    ({ appended } = await downloadToFile(asset, part, resumed));
+  } catch (e) {
+    console.log(`  下载中断，断点已保留：${part}`);
+    throw e;
+  }
+  if (!(await fileMatches(part, asset))) {
+    await fs.promises.unlink(part);
+    throw new Error(`校验失败 ${asset.name}：大小或 SHA-256 不符，断点已清除`);
+  }
+  await fs.promises.rename(part, dest);
+  console.log(`  已保存${appended ? "（断点续传）" : ""}    ${dest}`);
+  return { buf: await fs.promises.readFile(dest), source: appended ? "resume" : "download", dest };
 }
 
 // 流式 multipart 上传到 Gitee。原生 fetch 不报告上传进度，改用 https.request 逐段写入并统计已发字节。
@@ -257,6 +378,7 @@ async function main() {
   const byTag = new Map(existing.map((r) => [r.tag_name, r]));
 
   const report = [];
+  const saved = [];
   let uploaded = 0;
   let uploadedBytes = 0;
 
@@ -286,26 +408,50 @@ async function main() {
       : await api(gitee(query(`/releases/${gRel.id}/attach_files`)));
     const have = new Set(attached.map((a) => a.name));
 
+    // 落盘目录：当前工作目录（或 --save-dir）/ <tag>/，一个版本一个子目录。
+    const versionDir = cfg.save && !cfg.dryRun
+      ? path.join(cfg.saveDir, safeName(rel.tag_name))
+      : null;
+    if (versionDir) fs.mkdirSync(versionDir, { recursive: true });
+
     for (const asset of rel.assets) {
       if (!ALLOW.some((re) => re.test(asset.name))) {
         console.log(`  忽略（不在白名单）  ${asset.name}`);
         continue;
       }
-      if (have.has(asset.name)) {
-        console.log(`  跳过（已存在）    ${asset.name}`);
-        continue;
-      }
-      if (asset.size > cfg.maxBytes) {
+
+      const existed = have.has(asset.name);
+      const oversize = asset.size > cfg.maxBytes;
+      if (oversize) {
         report.push({ tag: rel.tag_name, name: asset.name, size: asset.size });
-        console.log(`  超限未传          ${asset.name}  ${mb(asset.size)}`);
+      }
+
+      if (cfg.dryRun) {
+        if (existed) console.log(`  跳过（已存在）    ${asset.name}`);
+        else if (oversize) console.log(`  超限未传          ${asset.name}  ${mb(asset.size)}`);
+        else console.log(`  预览上传          ${asset.name}  ${mb(asset.size)}`);
         continue;
       }
-      if (cfg.dryRun) {
-        console.log(`  预览上传          ${asset.name}  ${mb(asset.size)}`);
+      // 关闭落盘时保持原行为：已存在 / 超限的根本不下载。
+      if (!cfg.save && (existed || oversize)) {
+        if (existed) console.log(`  跳过（已存在）    ${asset.name}`);
+        else console.log(`  超限未传          ${asset.name}  ${mb(asset.size)}`);
         continue;
       }
 
-      const buf = await fetchAsset(asset);
+      const { buf, source, dest } = await obtainAsset(asset, versionDir);
+      if (dest) {
+        saved.push({ tag: rel.tag_name, name: asset.name, dest, size: buf.length, source });
+      }
+      if (existed) {
+        console.log(`  跳过（已存在）    ${asset.name}`);
+        continue;
+      }
+      if (oversize) {
+        console.log(`  超限未传          ${asset.name}  ${mb(asset.size)}（已保存本地副本）`);
+        continue;
+      }
+
       await uploadAsset(gRel.id, asset, buf);
       uploaded += 1;
       uploadedBytes += asset.size;
@@ -347,13 +493,27 @@ async function main() {
 
   console.log("\n=== 汇总 ===");
   console.log(`版本 ${picked.length} 个；上传附件 ${uploaded} 个，共 ${mb(uploadedBytes)}`);
+  if (saved.length) {
+    const bytes = saved.reduce((sum, s) => sum + s.size, 0);
+    const dirs = [...new Set(saved.map((s) => path.dirname(s.dest)))];
+    const reused = saved.filter((s) => s.source === "reuse").length;
+    const resumed = saved.filter((s) => s.source === "resume").length;
+    console.log(`本地保存：${saved.length} 个文件，共 ${mb(bytes)}，目录：${dirs.join(", ")}`);
+    if (reused || resumed) {
+      console.log(`  其中复用本地副本 ${reused} 个、断点续传 ${resumed} 个（省去 ${reused + resumed} 次完整下载）`);
+    }
+  }
+  const noDigest = picked.flatMap((r) => r.assets)
+    .filter((a) => ALLOW.some((re) => re.test(a.name)) && !assetSha256(a)).length;
+  if (noDigest) console.log(`注意：${noDigest} 个资产无 digest，仅按文件大小校验完整性。`);
   if (cfg.retain > 0) {
     console.log(`旧附件清理：${cleaned} 个，释放 ${mb(cleanedBytes)}${cfg.dryRun ? "（预览，未实际删除）" : ""}`);
   }
   if (report.length) {
     console.log(`超限 ${report.length} 个（未上传）：`);
     for (const r of report) {
-      console.log(`  ${r.tag}  ${r.name}  ${mb(r.size)}`);
+      const local = saved.find((s) => s.tag === r.tag && s.name === r.name);
+      console.log(`  ${r.tag}  ${r.name}  ${mb(r.size)}${local ? `  （已保存 ${local.dest}）` : ""}`);
       console.log(`    → ${advice(r.name)}`);
     }
   }
