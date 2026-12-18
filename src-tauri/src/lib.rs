@@ -247,6 +247,7 @@ pub fn run() {
             commands::mobile_download_apk,
             commands::mobile_can_install,
             commands::mobile_open_install_settings,
+            commands::mobile_verify_apk,
             commands::mobile_install_apk,
             commands::setting_get,
             commands::setting_set,

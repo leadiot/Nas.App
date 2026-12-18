@@ -129,7 +129,7 @@
 - `delete_gtd_headers(conn, ids) -> u64`：
   - 不存在跳过；`nas_id == 0` 物理删除，并级联物理删除 `nas_gtd_detail.header_id == id`。
   - `nas_id > 0` 逻辑删除：`row_delete=YES`、`sync_handle=TODO`、`sync_result=NONE`、`sync_message=""`、`modify_time/update_time=now`。
-- `toggle_gtd_handle(conn, id)`：1→2→3→1，其它值→1；同时重置同步标记与 `modify_time/update_time`。
+- `toggle_gtd_handle(conn, id)`：复选框二态切换，1/2→3、3→1，其它值→3；需要指定进行中等具体状态时走 `save_gtd_header`；同时重置同步标记与 `modify_time/update_time`。
 - `list_gtd_todo(conn)`：`sync_handle == TODO` 且 `row_status != DELETED`，按 `update_time asc`。
 - `mark_gtd_sync_failure(conn, id, message)`：`sync_result=FAILURE`、`sync_message=message`（不改 `sync_handle`）。
 - `mark_gtd_sync_done(conn, id, nas_id, sync_time, message)`：回写 `nas_id/sync_time`，`sync_handle=DONE`、`sync_result=SUCCESS`、`sync_message=message`。
@@ -207,7 +207,7 @@
 
 - 重写 `gtd_task_tests`：
   - 新增 3 条不同优先级的任务，验证按 `priority asc` 排序、按 handle 过滤、默认同步字段。
-  - `toggle_gtd_handle` 1→2→3→1。
+  - `toggle_gtd_handle` 1/2→3、3→1（复选框二态切换）。
   - 更新任务：trim、空备注转 NULL、越界 priority/handle 被收敛、同步标记重置为 TODO。
   - 空标题返回错误。
   - `nas_id == 0` 物理删除；`mark_gtd_sync_done` 后删除为逻辑删除（`row_delete=YES`、`sync_handle=TODO`，列表不再显示）。

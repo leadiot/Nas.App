@@ -44,8 +44,10 @@ const HANDLE_KEYS = {
   [GTD_HANDLE.DONE]: "app.gtd.handle.done",
 };
 
+// 复选框是二态开关：未完成（待处理/进行中）→ 已完成，已完成 → 待处理。
+// 需要指定进行中等具体状态时，在编辑对话框里选。
 const HANDLE_NEXT = {
-  [GTD_HANDLE.TODO]: GTD_HANDLE.DOING,
+  [GTD_HANDLE.TODO]: GTD_HANDLE.DONE,
   [GTD_HANDLE.DOING]: GTD_HANDLE.DONE,
   [GTD_HANDLE.DONE]: GTD_HANDLE.TODO,
 };
@@ -448,8 +450,9 @@ onMounted(() => load());
             :title="`${$t('app.gtd.priority')} ${priorityText(task.priority)}`"
             :aria-label="`${$t('app.gtd.priority')} ${priorityText(task.priority)}`" />
           <button type="button" class="gtd-status" :class="`h${task.handle}`"
-            :title="$t('app.gtd.toggleTitle', { status: statusText(HANDLE_NEXT[task.handle] ?? GTD_HANDLE.TODO) })"
-            :aria-label="statusText(task.handle)" @click="toggleStatus(task)">
+            :title="$t('app.gtd.toggleTitle', { status: statusText(HANDLE_NEXT[task.handle] ?? GTD_HANDLE.DONE) })"
+            :aria-label="$t('app.gtd.toggleTitle', { status: statusText(HANDLE_NEXT[task.handle] ?? GTD_HANDLE.DONE) })"
+            @click="toggleStatus(task)">
             <ScIcon :name="HANDLE_ICONS[task.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
           </button>
 

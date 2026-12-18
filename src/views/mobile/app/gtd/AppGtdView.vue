@@ -132,6 +132,11 @@ function handleText(value) {
   return t(FILTERS.find((item) => item.value === value)?.label ?? "app.gtd.handle.todo");
 }
 
+// 复选框是二态开关：未完成（待处理/进行中）→ 已完成，已完成 → 待处理。
+function toggleTarget(handle) {
+  return handle === GTD_HANDLE.DONE ? GTD_HANDLE.TODO : GTD_HANDLE.DONE;
+}
+
 function criticalityText(value) {
   const level = GTD_CRITICALITY_COLOR[value] ? value : GTD_CRITICALITY.LEVEL_3;
   return t(`app.gtd.criticality.level${level}`);
@@ -286,7 +291,9 @@ onDeactivated(() => {
     <div v-if="visible.length" class="gtd-list">
       <ScCard bare v-for="row in visible" :key="row.id" class="gtd-task" :class="{ done: row.handle === GTD_HANDLE.DONE }">
         <span class="cell-rail" :class="priorityRail(row.priority)"></span>
-        <button type="button" class="gtd-check" :class="`h${row.handle}`" :aria-label="handleText(row.handle)"
+        <button type="button" class="gtd-check" :class="`h${row.handle}`"
+          :title="$t('app.gtd.toggleTitle', { status: handleText(toggleTarget(row.handle)) })"
+          :aria-label="$t('app.gtd.toggleTitle', { status: handleText(toggleTarget(row.handle)) })"
           @click="toggle(row)">
           <ScIcon :name="HANDLE_ICONS[row.handle] ?? HANDLE_ICONS[GTD_HANDLE.TODO]" />
         </button>

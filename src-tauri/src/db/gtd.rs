@@ -194,7 +194,8 @@ pub async fn delete_gtd_headers(conn: &DatabaseConnection, ids: &[i64]) -> Resul
     Ok(affected)
 }
 
-/// 按旧版规则切换任务状态：待办 → 进行中 → 已完成 → 待办。
+/// 复选框语义：未完成（待处理/进行中）→ 已完成，已完成 → 待处理。
+/// 需要指定进行中等具体状态时，走编辑保存接口。
 pub async fn toggle_gtd_handle(
     conn: &DatabaseConnection,
     id: i64,
@@ -204,10 +205,10 @@ pub async fn toggle_gtd_handle(
         .await?
         .ok_or_else(|| DbErr::RecordNotFound(format!("任务 {id} 不存在")))?;
 
-    let next = match existing.handle {
-        gtd_handle::TODO => gtd_handle::DOING,
-        gtd_handle::DOING => gtd_handle::DONE,
-        _ => gtd_handle::TODO,
+    let next = if existing.handle == gtd_handle::DONE {
+        gtd_handle::TODO
+    } else {
+        gtd_handle::DONE
     };
 
     let time = now_millis();
@@ -575,11 +576,34 @@ mod gtd_task_tests {
             .expect("filter doing")
             .is_empty());
 
-        let toggled = toggle_gtd_handle(&conn, low.id).await.expect("toggle");
-        assert_eq!(toggled.handle, gtd_handle::DOING);
+        // 复选框：未完成 → 已完成 → 待处理（不再经过进行中）。
         let toggled = toggle_gtd_handle(&conn, low.id).await.expect("toggle");
         assert_eq!(toggled.handle, gtd_handle::DONE);
         let toggled = toggle_gtd_handle(&conn, low.id).await.expect("toggle");
+        assert_eq!(toggled.handle, gtd_handle::TODO);
+
+        // 进行中同样按“未完成”处理，一次点击直接完成；随后恢复待处理以免干扰后续断言。
+        let doing = save_gtd_header(
+            &conn,
+            GtdHeaderInput {
+                id: Some(low.id),
+                title: low.title.clone(),
+                remark: low.remark.clone(),
+                criticality: low.criticality,
+                priority: low.priority,
+                remind: low.remind,
+                notice: low.notice,
+                cron: low.cron.clone(),
+                last_time: low.last_time,
+                next_time: low.next_time,
+                handle: gtd_handle::DOING,
+            },
+        )
+        .await
+        .expect("set doing task");
+        let toggled = toggle_gtd_handle(&conn, doing.id).await.expect("toggle doing");
+        assert_eq!(toggled.handle, gtd_handle::DONE);
+        let toggled = toggle_gtd_handle(&conn, low.id).await.expect("toggle back");
         assert_eq!(toggled.handle, gtd_handle::TODO);
 
         let updated = save_gtd_header(

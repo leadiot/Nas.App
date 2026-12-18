@@ -46,6 +46,15 @@ struct PermissionResult {
     allowed: bool,
 }
 
+#[cfg(target_os = "android")]
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SignatureResult {
+    matches: bool,
+    #[allow(dead_code)]
+    reason: Option<String>,
+}
+
 /// 是否允许当前应用发起 APK 安装（Android 8+ 需用户授予「安装未知应用」）。
 #[cfg(target_os = "android")]
 pub async fn can_install(app: &tauri::AppHandle) -> AppResult<bool> {
@@ -72,6 +81,19 @@ pub async fn open_install_settings(app: &tauri::AppHandle) -> AppResult<()> {
     Ok(())
 }
 
+/// 校验待装 APK 与已安装应用是否同签名，避免系统安装器只报「未安装应用」。
+#[cfg(target_os = "android")]
+pub async fn verify_signature(app: &tauri::AppHandle, path: &str) -> AppResult<bool> {
+    let state = app
+        .try_state::<UpdaterState>()
+        .ok_or_else(|| AppError::Api("安装器插件初始化失败".to_string()))?;
+    let response: SignatureResult = state
+        .handle
+        .run_mobile_plugin("verifySignature", serde_json::json!({ "path": path }))
+        .map_err(|error| AppError::Api(error.to_string()))?;
+    Ok(response.matches)
+}
+
 /// 调起系统安装器；返回后只表示 Intent 已发出，用户仍需在系统界面确认。
 #[cfg(target_os = "android")]
 pub async fn install(app: &tauri::AppHandle, path: &str) -> AppResult<()> {
@@ -92,6 +114,11 @@ pub async fn can_install(_app: &tauri::AppHandle) -> AppResult<bool> {
 
 #[cfg(not(target_os = "android"))]
 pub async fn open_install_settings(_app: &tauri::AppHandle) -> AppResult<()> {
+    Err(AppError::Api("当前平台不支持应用内更新".to_string()))
+}
+
+#[cfg(not(target_os = "android"))]
+pub async fn verify_signature(_app: &tauri::AppHandle, _path: &str) -> AppResult<bool> {
     Err(AppError::Api("当前平台不支持应用内更新".to_string()))
 }
 

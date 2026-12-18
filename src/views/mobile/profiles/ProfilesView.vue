@@ -24,6 +24,7 @@ import {
   mobileInstallApk,
   mobileOpenInstallSettings,
   mobileUpdateCheck,
+  mobileVerifyApk,
 } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { usePageToast, toastError } from "@/composables/useToast";
@@ -112,6 +113,34 @@ const LANGUAGE_ITEMS = localeOptions.map((option) => ({
   label: option.label,
 }));
 
+// 发布说明常以版本号开头（如 "v2.0.20 移动端升级测试包"），展示时去掉这段重复信息。
+function stripVersionPrefix(notes, version) {
+  let text = String(notes ?? "").trim();
+  const v = String(version ?? "").trim();
+  if (!v) return text;
+  for (const prefix of [`v${v}`, v]) {
+    if (!text.toLowerCase().startsWith(prefix.toLowerCase())) continue;
+    const remainder = text.slice(prefix.length);
+    const rest = remainder.trim();
+    if (!rest || /^[\s:：,，。、\-—]/.test(remainder)) {
+      text = rest.replace(/^[\s:：,，。、\-—]+/, "");
+    }
+    break;
+  }
+  return text;
+}
+
+const updateNotes = computed(() =>
+  stripVersionPrefix(updateInfo.value?.notes, updateInfo.value?.version),
+);
+const updateMessage = computed(() => {
+  const info = updateInfo.value;
+  if (!info) return "";
+  return updateNotes.value
+    ? t("mine.updateAvailable", { version: info.version, notes: updateNotes.value })
+    : t("mine.updateAvailablePlain", { version: info.version });
+});
+
 onMounted(loadInfo);
 
 async function loadInfo() {
@@ -199,6 +228,12 @@ async function installUpdate() {
       fileName: info.fileName,
       channel,
     });
+    if (!(await mobileVerifyApk(path))) {
+      updateError.value = t("mine.updateSignatureMismatch");
+      updateState.value = "available";
+      return;
+    }
+
     updateState.value = "installing";
     await mobileInstallApk(path);
     updateOpen.value = false;
@@ -444,7 +479,7 @@ async function handleLogout() {
         {{ $t("mine.updateChecking") }}
       </p>
       <p v-else-if="updateState === 'available' && updateInfo" class="dialog-text">
-        {{ $t("mine.updateAvailable", { version: updateInfo.version, notes: updateInfo.notes }) }}
+        {{ updateMessage }}
       </p>
       <p v-else-if="updateState === 'downloading'" class="dialog-text">
         {{ $t("mine.updateDownloading", { percent: updateProgress }) }}

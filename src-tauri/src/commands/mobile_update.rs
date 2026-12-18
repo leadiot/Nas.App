@@ -256,6 +256,12 @@ pub async fn mobile_open_install_settings(app: AppHandle) -> AppResult<()> {
     crate::plugins::updater_plugin::open_install_settings(&app).await
 }
 
+/// 校验待装 APK 与当前应用签名是否一致。
+#[tauri::command]
+pub async fn mobile_verify_apk(app: AppHandle, path: String) -> AppResult<bool> {
+    crate::plugins::updater_plugin::verify_signature(&app, &path).await
+}
+
 /// 调起系统安装器，用户在系统界面确认安装。
 #[tauri::command]
 pub async fn mobile_install_apk(app: AppHandle, path: String) -> AppResult<()> {

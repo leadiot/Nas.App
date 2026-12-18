@@ -2,6 +2,9 @@ package com.scm.nas
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -12,6 +15,8 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
+import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * 应用内更新安装桥：把已下载的 APK 交给系统安装器。
@@ -42,6 +47,72 @@ class UpdaterPlugin(private val activity: Activity) : Plugin(activity) {
             activity.startActivity(intent)
         }
         invoke.resolve()
+    }
+
+    // 安装前校验：签名不一致时 Android 只会笼统报「未安装应用」，这里提前给出明确结论。
+    @Command
+    fun verifySignature(invoke: Invoke) {
+        val path = invoke.getArgs().getString("path", null)
+        if (path.isNullOrBlank()) {
+            invoke.reject("APK path is missing")
+            return
+        }
+        val file = File(path)
+        if (!file.exists()) {
+            invoke.reject("APK file not found")
+            return
+        }
+
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        val installed = try {
+            activity.packageManager.getPackageInfo(activity.packageName, flags)
+        } catch (error: Exception) {
+            invoke.reject("Unable to read installed signature: ${error.message}")
+            return
+        }
+        val candidate = activity.packageManager.getPackageArchiveInfo(file.absolutePath, flags)
+            ?: run {
+                invoke.reject("Unable to parse APK signature")
+                return
+            }
+
+        val result = JSObject()
+        if (candidate.packageName != activity.packageName) {
+            result.put("matches", false)
+            result.put("reason", "package")
+            invoke.resolveObject(result)
+            return
+        }
+        val installedDigests = signatureDigests(installed)
+        val candidateDigests = signatureDigests(candidate)
+        val matches = installedDigests.isNotEmpty() &&
+            candidateDigests.isNotEmpty() &&
+            installedDigests.any { candidateDigests.contains(it) }
+        result.put("matches", matches)
+        if (!matches) result.put("reason", "signature")
+        invoke.resolveObject(result)
+    }
+
+    private fun signatureDigests(info: PackageInfo): List<String> {
+        val signatures: List<Signature> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.signingCertificateHistory?.toList().orEmpty()
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures?.toList().orEmpty()
+        }
+        return signatures.mapNotNull { signature ->
+            try {
+                MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                    .joinToString("") { byte -> "%02x".format(Locale.ROOT, byte) }
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     @Command

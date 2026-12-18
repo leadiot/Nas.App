@@ -519,6 +519,10 @@ export function mobileDownloadApk({ url, sha256, fileName, channel }) {
   return invoke("mobile_download_apk", { url, sha256, fileName, onEvent: channel });
 }
 
+export function mobileVerifyApk(path) {
+  return invoke("mobile_verify_apk", { path });
+}
+
 export function mobileInstallApk(path) {
   return invoke("mobile_install_apk", { path });
 }
