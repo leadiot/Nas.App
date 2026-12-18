@@ -546,6 +546,33 @@ function handleClose() {
   min-height: 0;
   padding: 8px;
   overflow-y: auto;
+  /* 深色播放器里用细滚动条取代系统带箭头的样式，避免破坏弹层观感 */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.au-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.au-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.au-list::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  background-clip: padding-box;
+}
+
+.au-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+  background-clip: padding-box;
+}
+
+.au-list::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .au-track {
