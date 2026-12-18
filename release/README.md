@@ -4,22 +4,25 @@
 
 按 tag 建目录保存 AtomGit Release 产物，支持 HTTP Range 断点续传与 SHA256 校验。与 `download-release-github.mjs`（GitHub 源）互为镜像工具，产物默认落在 `release/downloads/<tag>/`。
 
-前置：AtomGit 附件下载接口强制要求访问令牌，设置环境变量 `ATOMGIT_TOKEN`（旧名 `GITCODE_TOKEN` 兼容）。只读的 `--list` / `--dry-run` 不需要 token。需要 Node.js 18+，仅用内置模块，无需 `npm install`。
+公开仓库的 Release 元数据与附件**均可匿名下载**（附件直链与 API 接口都支持 Range 断点续传），不需要 token。只有私有仓库或匿名 API 被限流时才需设置 `ATOMGIT_TOKEN`（旧名 `GITCODE_TOKEN` 兼容）。需要 Node.js 18+，仅用内置模块，无需 `npm install`。
 
 ```bash
-# 最新版全部产物 → release/downloads/<tag>/
-ATOMGIT_TOKEN=xxx node release/download-release-atomgit.mjs
+# 最新版全部产物 → release/downloads/<tag>/（匿名即可）
+node release/download-release-atomgit.mjs
 
 # 指定版本 / 只下 Windows 产物 / 只下安装包与签名
-ATOMGIT_TOKEN=xxx node release/download-release-atomgit.mjs --tag v2.0.26 --platform windows
-ATOMGIT_TOKEN=xxx node release/download-release-atomgit.mjs --include setup.exe .sig
+node release/download-release-atomgit.mjs --tag v2.0.26 --platform windows
+node release/download-release-atomgit.mjs --include setup.exe .sig
 
 # 只读预览
 node release/download-release-atomgit.mjs --list --limit 5
 node release/download-release-atomgit.mjs --dry-run
+
+# 私有仓库：加 token（只发给 api.atomgit.com，不会带到下载直链）
+ATOMGIT_TOKEN=xxx node release/download-release-atomgit.mjs --repo owner/private-repo
 ```
 
-PowerShell：
+PowerShell 私有仓库场景：
 
 ```powershell
 $env:ATOMGIT_TOKEN = "xxx"
@@ -34,6 +37,7 @@ node release/download-release-atomgit.mjs
 | `--out <dir>` | `release/downloads` | 输出根目录，实际保存到 `<out>/<tag>/` |
 | `--include/--exclude <片段...>` | 无 | 按文件名片段筛选，可多个 |
 | `--retries <n>` | `3` | 单文件重试次数 |
+| `--include-source` | 关 | 连 AtomGit 自动生成的源码归档（`type=source`）一起下载，默认跳过 |
 | `--no-verify` | 关 | 跳过 SHA256 校验 |
 | `--overwrite` | 关 | 已存在也重新下载（默认续传/跳过） |
 | `--dry-run` / `--list` | 关 | 只读预览，不写文件 |
@@ -42,7 +46,8 @@ node release/download-release-atomgit.mjs
 
 - 每个文件先写 `<文件名>.part`，传输中断保留已下载字节；重跑时带 `Range: bytes=N-` 续传。服务器不支持 Range（返回 200）或返回偏移不匹配时自动从头重下。
 - 目标文件已存在、或 `.part` 已完整（大小与 API 一致且 SHA256 匹配）时直接跳过 / 改名收尾，不再请求网络；`--overwrite` 强制重下。
-- 校验值取同版本 Release 里的 `.sha256` 与 `*.manifest.json`；没有校验值的文件在汇总中记为「无校验值（跳过）」。
+- 校验值优先取同版本 Release 里的 `.sha256` 与 `*.manifest.json`，其次用 AtomGit API 对每个附件返回的 `digest: sha256:...`（可覆盖 `latest.json` 这类没有伴生 `.sha256` 的文件）；两者都没有的才记为「无校验值（跳过）」。
+- 自动生成的源码归档（`v2.0.26.zip` 等）不带 size / digest，默认不下载，需要时用 `--include-source`。
 - 下载失败按 `--retries` 退避重试（1s / 2s …），全部候选下载地址（API 直链、按文件名、按附件 ID）依次尝试。
 
 输出示例：
@@ -58,6 +63,31 @@ Release  v2.0.26  (v2.0.26)
 保存位置：release/downloads/v2.0.26
 SHA256 校验：通过 25，无校验值（跳过）2，失败 0
 ```
+
+---
+
+## download-release-gitee.mjs — 从 Gitee 下载最新版本 Release
+
+与上面的 AtomGit 版用法一致，只是数据源换成 Gitee：按 tag 保存到 `<out>/<tag>/`，默认 `release/downloads/<tag>/`。参数（`--tag` / `--platform` / `--out` / `--include` / `--exclude` / `--retries` / `--overwrite` / `--no-verify` / `--dry-run` / `--list` / `--limit`）完全相同，这里只列差异。
+
+仓库默认 `leadiot/nas.app`，可用 `--repo owner/name` 或 `GITEE_OWNER` / `GITEE_REPO` 覆盖。`GITEE_TOKEN` 可选：公开仓库匿名可读可下；只有私有仓库或 API 限流时才需要（token 只发给 `gitee.com`，不会进下载直链）。
+
+```bash
+# 匿名下载最新版全部产物
+node release/download-release-gitee.mjs
+
+# 指定版本 / 只下 Windows 产物
+node release/download-release-gitee.mjs --tag v2.0.26 --platform windows
+
+# 私有仓库
+GITEE_TOKEN=xxx node release/download-release-gitee.mjs --repo owner/private-repo
+```
+
+与 AtomGit 版的差异：
+
+- Gitee 的 `release.assets` 不带文件大小，脚本改从 `/releases/{id}/attach_files` 读取完整附件清单（同时天然排除 Gitee 自动追加的源码归档）。
+- Gitee API 不返回附件的 `sha256 digest`，校验只能靠 Release 里的 `.sha256` / `*.manifest.json`；`latest.json` 这类没有伴生校验文件的会记为「无校验值（跳过）」。
+- **Gitee 的下载直链不支持 Range**：实测带 `Range` 头仍返回 200 全量，没有 `Accept-Ranges`。脚本保留 `.part` + Range 的续传逻辑并在服务端忽略 Range 时自动从头重下，因此在 Gitee 上中断后是重新下载整个文件，已完成的文件仍会跳过。需要真正的字节级续传请用 AtomGit 版。
 
 ---
 

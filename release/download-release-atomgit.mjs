@@ -11,11 +11,13 @@
 //   --no-verify               跳过 SHA256 校验（默认校验）
 //   --overwrite              已存在的文件也重新下载（默认续传/跳过）
 //   --retries <n>             单文件重试次数，默认 3
+//   --include-source         连 AtomGit 自动生成的源码归档（type=source）一起下载
 //   --dry-run                只列出将要下载的文件，不落盘
 //   --list                   列出最近的 Release 版本后退出
 //   --limit <n>              --list 时列出多少个版本，默认 5
 //
-// 环境变量：ATOMGIT_TOKEN 必填（兼容旧名 GITCODE_TOKEN）。AtomGit 附件下载接口必须带 token。
+// 环境变量：ATOMGIT_TOKEN 可选（兼容旧名 GITCODE_TOKEN）。公开仓库可完全匿名下载；
+//           只有私有仓库或 API 限流时才需要 token。
 // 断点续传：每个文件先写 <文件名>.part，重跑时带 Range 头续传；
 //           服务器忽略 Range（返回 200）或偏移不匹配时自动从头重下，下载完校验 SHA256 再改名。
 import fs from "node:fs";
@@ -61,6 +63,7 @@ const cfg = {
   verify: !has("no-verify"),
   overwrite: has("overwrite"),
   retries: Number(arg("retries", "3")),
+  includeSource: has("include-source"),
   dryRun: has("dry-run"),
   list: has("list"),
   limit: Number(arg("limit", "5")),
@@ -133,10 +136,6 @@ function checkArgs() {
   if (!cfg.repo.includes("/")) throw new Error(`--repo 格式应为 owner/name，收到 ${cfg.repo}`);
   if (!Number.isFinite(cfg.limit) || cfg.limit < 1) throw new Error("--limit 必须是正整数");
   if (!Number.isFinite(cfg.retries) || cfg.retries < 1) throw new Error("--retries 必须是正整数");
-  // --list / --dry-run 只读元数据，可以匿名；实际下载附件必须要 token。
-  if (!cfg.list && !cfg.dryRun && !cfg.token) {
-    throw new Error("AtomGit 附件下载需要 token：设置 ATOMGIT_TOKEN（或旧名 GITCODE_TOKEN）环境变量，或用 --token 指定");
-  }
 }
 
 function headers(extra = {}) {
@@ -154,13 +153,13 @@ function headers(extra = {}) {
 
 function withToken(url) {
   if (!cfg.token) return url;
-  try {
-    const u = new URL(url);
-    if (!u.searchParams.has("access_token")) u.searchParams.set("access_token", cfg.token);
-    return u.toString();
-  } catch {
-    return url + (url.includes("?") ? "&" : "?") + "access_token=" + encodeURIComponent(cfg.token);
-  }
+  let u;
+  try { u = new URL(url); } catch { return url; }
+  // 公开直链（atomgit.com / raw.atomgit.com）不需要 token，也不该把令牌带过去；
+  // 只有 API 域名需要，私有仓库靠它鉴权。
+  if (u.hostname !== "api.atomgit.com") return url;
+  if (!u.searchParams.has("access_token")) u.searchParams.set("access_token", cfg.token);
+  return u.toString();
 }
 
 async function api(url) {
@@ -206,6 +205,8 @@ async function listAssets(release) {
 
 function wanted(asset) {
   const name = asset.name || "";
+  // AtomGit 自动生成的源码归档不是 CI 打包产物，且没有 size / digest，默认跳过。
+  if (asset.type === "source" && !cfg.includeSource) return false;
   if (!ALLOW.some((re) => re.test(name))) return false;
   const p = platformOfName(name);
   if (cfg.platform !== "all" && p !== "shared" && p !== cfg.platform) return false;
@@ -224,6 +225,12 @@ function assetUrls(asset, tag) {
   if (asset.id != null) urls.push(`${base}/${encodeURIComponent(asset.id)}/download`);
   return [...new Set(urls)].map(withToken);
 }
+
+// AtomGit 给每个上传附件返回 digest: "sha256:<hex>"，可作为没有 .sha256 伴生文件时的校验值。
+const digestOf = (asset) => {
+  const m = /^sha256:([a-f0-9]{64})$/i.exec(asset.digest || "");
+  return m ? m[1].toLowerCase() : "";
+};
 
 function parseSha256(text) {
   const m = text.match(/\b([a-f0-9]{64})\b/i);
@@ -420,6 +427,7 @@ async function main() {
 
   outDir = path.join(cfg.out, tag);
   const totalBytes = assets.reduce((n, a) => n + (Number(a.size) || 0), 0);
+  console.log(cfg.token ? "已启用 token 鉴权" : "匿名模式：公开仓库可直接下载（私有仓库请设置 ATOMGIT_TOKEN）");
   console.log(`Release  ${release.name || tag}  (${tag})`);
   console.log(`平台筛选 ${cfg.platform}   输出目录 ${outDir}   待处理 ${assets.length} 个文件，共 ${mb(totalBytes)}`);
 
@@ -452,9 +460,9 @@ async function main() {
     }
   }
 
-  // 2. 下载本体（含 latest.json），每个文件独立续传。
+  // 2. 下载本体（含 latest.json），每个文件独立续传；没有 .sha256 的用 API 自带 digest 校验。
   for (const asset of payload) {
-    await downloadOne(asset, expected.get(asset.name), tag);
+    await downloadOne(asset, expected.get(asset.name) || digestOf(asset), tag);
   }
 
   // 3. 汇总校验结果。
@@ -463,7 +471,7 @@ async function main() {
   const failures = [];
   if (cfg.verify) {
     for (const asset of payload) {
-      const want = expected.get(asset.name);
+      const want = expected.get(asset.name) || digestOf(asset);
       if (!want) { unchecked++; continue; }
       const got = await sha256File(path.join(outDir, asset.name));
       if (got !== want) failures.push(`${asset.name}（期望 ${want.slice(0, 12)}…，实际 ${got.slice(0, 12)}…）`);

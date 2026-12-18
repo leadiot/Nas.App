@@ -6,12 +6,13 @@
 
 前置：对应镜像平台上已有同步好的 Release（由 release.yml 产出）。
 - Gitee：公开仓库可直接拉；私有仓库用 GITEE_TOKEN。
-- AtomGit：附件下载 API 必须带 ATOMGIT_TOKEN（个人访问令牌，read_api / read_repository）。
+- AtomGit：公开仓库的元数据与附件均可匿名读取/下载（附件接口支持 Range）；
+           只有私有仓库或匿名 API 被限流时才需要 ATOMGIT_TOKEN（个人访问令牌，read_api / read_repository）。
 
 用法：
     # Gitee（默认）
     python3 sync_from_gitee.py --platform gitee --owner xxx --repo yyy --dest /var/www/c-nas.net/updates
-    # AtomGit（gitcode 是兼容旧写法的别名，指向同一平台）
+    # AtomGit 公开仓库（gitcode 是兼容旧写法的别名，指向同一平台），同样无需 token
     python3 sync_from_gitee.py --platform atomgit --owner xxx --repo yyy --dest /var/www/c-nas.net/updates
     # 指定版本 / 只检查不写入
     python3 sync_from_gitee.py --platform atomgit --owner xxx --repo yyy --dest /path --tag v2.0.22 --dry-run
@@ -63,7 +64,7 @@ PLATFORMS = {
         "owner_env": "ATOMGIT_OWNER",
         "repo_env": "ATOMGIT_REPO",
         "token_env": "ATOMGIT_TOKEN",
-        "token_required": True,
+        "token_required": False,
     },
 }
 
@@ -125,11 +126,13 @@ def asset_url(owner, repo, tag, filename, token, cfg):
         if token:
             url += "?access_token=" + urllib.parse.quote(token)
         return url
-    # AtomGit 附件必须走 API，且必须带 token，返回的是文件字节
+    # AtomGit 附件走 API，公开仓库可匿名下载；私有仓库才需要带 token。
     url = "%s/%s/%s/releases/%s/attach_files/%s/download" % (
         cfg["api"], owner, repo, q_tag, q_file
     )
-    return url + "?access_token=" + urllib.parse.quote(token)
+    if token:
+        url += "?access_token=" + urllib.parse.quote(token)
+    return url
 
 
 def download(url, dest, timeout, retries):
@@ -179,7 +182,7 @@ def main():
     p.add_argument("--repo", default="", help="镜像平台的仓库路径")
     p.add_argument("--dest", default=os.environ.get("UPDATES_DIR", "updates"))
     p.add_argument("--tag", default="", help="指定版本 tag，默认拉最新正式版")
-    p.add_argument("--token", default="", help="平台访问令牌（私有仓库必填；AtomGit 必填）")
+    p.add_argument("--token", default="", help="平台访问令牌（仅私有仓库或匿名 API 限流时需要）")
     p.add_argument("--timeout", type=int, default=600, help="单文件下载超时秒数")
     p.add_argument("--retries", type=int, default=3, help="下载重试次数")
     p.add_argument("--dry-run", action="store_true", help="只检查并列出结果，不写入 updates")
