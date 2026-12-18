@@ -4,7 +4,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import { onMounted, reactive, ref } from "vue";
+import { nextTick, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScSegmented from "@/components/ScSegmented.vue";
@@ -86,6 +86,7 @@ const NOTICE_KEYS = {
 const tasks = ref([]);
 const quickTitle = ref("");
 const quickAdding = ref(false);
+const quickInputRef = ref(null);
 const filter = ref(null);
 const loading = ref(false);
 const syncing = ref(false);
@@ -284,6 +285,9 @@ async function quickAdd() {
     error.value = errorText(e);
   } finally {
     quickAdding.value = false;
+    // 添加期间输入框被 disabled 会丢焦点；解除禁用后把焦点还回去，方便连续录入。
+    await nextTick();
+    quickInputRef.value?.focus();
   }
 }
 
@@ -436,7 +440,7 @@ onMounted(() => load());
       </ScButton>
     </template>
 
-    <input v-model="quickTitle" class="input gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
+    <input ref="quickInputRef" v-model="quickTitle" class="input gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
       :disabled="quickAdding" @keyup.enter="quickAdd" />
 
     <ScSegmented v-model="filter" :items="FILTERS" :aria-label="$t('app.gtd.handle')" @change="onFilterChange" />

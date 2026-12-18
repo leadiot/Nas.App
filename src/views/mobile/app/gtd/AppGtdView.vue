@@ -7,7 +7,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -36,6 +36,7 @@ const HANDLE_ICONS = {
 const rows = ref([]);
 const filter = ref(null);
 const draft = ref("");
+const quickInputRef = ref(null);
 const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
@@ -97,6 +98,8 @@ function selectFilter(value) {
 }
 
 async function quickAdd() {
+  // 点「+」按钮会把焦点移到按钮上，先拉回输入框，避免软键盘收起打断连续录入。
+  quickInputRef.value?.focus();
   const title = draft.value.trim();
   if (!title) {
     return;
@@ -113,6 +116,10 @@ async function quickAdd() {
     await load();
   } catch (e) {
     error.value = errorText(e);
+  } finally {
+    // 列表刷新后输入框仍在，显式聚焦保证回车/点击两条路径都以可输入状态结束。
+    await nextTick();
+    quickInputRef.value?.focus();
   }
 }
 
@@ -272,7 +279,7 @@ onDeactivated(() => {
 
     <!-- 快速添加：MaterialCardView + EditText + 圆形主色按钮 -->
     <ScCard bare class="gtd-quick-add">
-      <input v-model="draft" class="gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
+      <input ref="quickInputRef" v-model="draft" class="gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
         @keyup.enter="quickAdd" />
       <button type="button" class="gtd-add-btn" :aria-label="$t('app.add')" @click="quickAdd">
         <ScIcon name="plus" />
