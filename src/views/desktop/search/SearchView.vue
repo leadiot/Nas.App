@@ -376,6 +376,7 @@ onActivated(() => {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
+  margin-bottom: 12px;
 }
 
 .search-form:focus-within {
@@ -413,12 +414,6 @@ onActivated(() => {
 
 .clear-button:hover {
   background: var(--panel-alt);
-}
-
-/* 面板外壳由 ScCard flush 承担，这里只保留与上方工具条的间距 */
-.history,
-.result-list {
-  margin-top: 12px;
 }
 
 .panel-head {

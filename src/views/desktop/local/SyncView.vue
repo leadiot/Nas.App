@@ -4,6 +4,8 @@ import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScInput from "@/components/ScInput.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScTable from "@/components/ScTable.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
@@ -26,6 +28,9 @@ const entries = ref([]);
 const loading = ref(false);
 const error = ref("");
 const detail = ref(null);
+// 搜索框输入值与实际提交的关键词分开，避免边输入边触发后端查询
+const keyword = ref("");
+const appliedKeyword = ref("");
 
 const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
 
@@ -83,7 +88,7 @@ async function load() {
   error.value = "";
 
   try {
-    const rows = (await syncFileList(folderId, dirId)) ?? [];
+    const rows = (await syncFileList(folderId, dirId, appliedKeyword.value)) ?? [];
     entries.value = rows.map((row) => ({
       ...row,
       isDir: Number(row.fileType) === 10,
@@ -97,7 +102,28 @@ async function load() {
   }
 }
 
+function applySearch() {
+  appliedKeyword.value = keyword.value.trim();
+  load();
+}
+
+function clearSearch() {
+  if (!keyword.value && !appliedKeyword.value) {
+    return;
+  }
+  keyword.value = "";
+  appliedKeyword.value = "";
+  load();
+}
+
+function resetSearch() {
+  keyword.value = "";
+  appliedKeyword.value = "";
+}
+
 function enter(entry) {
+  // 后端只检索当前目录，进入子目录时清除上一层的关键字，避免结果含义不清
+  resetSearch();
   stack.value = [...stack.value, { dirId: entry.id, name: entry.name }];
   load();
 }
@@ -111,12 +137,14 @@ const crumbItems = computed(() => stack.value.map((crumb, index) => ({
 
 function goToCrumb(index) {
   if (index >= stack.value.length - 1) return;
+  resetSearch();
   stack.value = stack.value.slice(0, index + 1);
   load();
 }
 
 function goUp() {
   // 上钻一层；目录栈清空后回到同步目录列表。
+  resetSearch();
   stack.value = stack.value.slice(0, -1);
   if (stack.value.length === 0) {
     goTo(PAGE_KEYS.folders);
@@ -152,6 +180,7 @@ function applyFolder() {
   }
   appliedToken = activeFolder.token;
   detail.value = null;
+  resetSearch();
   // 相册备份走 MediaStore，没有本地台账可查。
   if (!activeFolder.id || String(activeFolder.localPath ?? "").startsWith("media://")) {
     stack.value = [];
@@ -179,6 +208,15 @@ onActivated(() => {
         <ScButton @click="goUp">{{ $t("common.up") }}</ScButton>
         <ScButton :disabled="loading || !stack.length" @click="refresh">{{ $t("common.refresh") }}</ScButton>
       </div>
+      <div class="toolbar-group">
+        <ScInputGroup>
+          <input v-model="keyword" class="input" type="search" :placeholder="$t('files.table.searchPlaceholder')"
+            :disabled="!activeFolder.id" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+          <ScButton :disabled="loading || !activeFolder.id" @click="applySearch">
+            {{ $t("common.search") }}
+          </ScButton>
+        </ScInputGroup>
+      </div>
     </div>
 
     <div class="path-nav">
@@ -188,7 +226,8 @@ onActivated(() => {
     <div v-if="error" class="notice">{{ error }}</div>
 
     <ScTable class="table-body" row-key="path" :columns="columns" :rows="entries" :selectable="false" :loading="loading"
-      :clickable="true" :empty-text="$t('files.currentEmpty')" @row-dblclick="openEntry">
+      :clickable="true" :empty-text="appliedKeyword ? $t('files.table.emptyFiltered') : $t('files.currentEmpty')"
+      @row-dblclick="openEntry">
       <template #cell-name="{ row }">
         <span class="file-mark" :class="row.isDir ? 'dir' : 'doc'">
           <ScIcon :name="fileIconName(row)" />
