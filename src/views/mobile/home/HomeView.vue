@@ -13,7 +13,7 @@ import ScCard from "@/components/ScCard.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
-import ScTabs from "@/components/ScTabs.vue";
+import ScSegmented from "@/components/ScSegmented.vue";
 import {
   accessHistoryList,
   homeTicker,
@@ -44,7 +44,7 @@ const recent = ref([]);
 const folders = ref([]);
 const loading = ref(false);
 
-// 最近看过 / 最近更新：ScTabs 只管显示与选中，切换后的重新加载留在页面
+// 最近看过 / 最近更新：ScSegmented 只管显示与选中，切换后的重新加载留在页面
 const tabs = [
   { key: "viewed", labelKey: "home.tab.viewed" },
   { key: "saved", labelKey: "home.tab.saved" },
@@ -160,7 +160,7 @@ async function loadRecent() {
   }
 }
 
-// ScTabs 的 @change 仅在实际切换时触发（同 tab 不触发），此时 v-model 已更新 tab
+// ScSegmented 的 @change 仅在实际切换时触发（同项不触发），此时 v-model 已更新 tab
 function onTabChange() {
   recent.value = [];
   loadRecent();
@@ -222,13 +222,15 @@ onActivated(loadRecent);
       </div>
     </ScCard>
 
-    <ScTabs v-model="tab" :items="tabs" :aria-label="$t('home.section.recent')" @change="onTabChange" />
+    <ScSegmented v-model="tab" :items="tabs" :aria-label="$t('home.section.recent')" @change="onTabChange" />
 
     <ScCard v-if="recent.length" flush class="recent-card">
       <ScList :divided="false">
-        <ScListItem v-for="(row, index) in recent" :key="row.id || index"
-          :title="row.name" :subtitle="formatShortTime(row.time)" @click="openRecent(row)">
-          <template #icon><ScIcon :name="fileIconName(row)" /></template>
+        <ScListItem v-for="(row, index) in recent" :key="row.id || index" :title="row.name"
+          :subtitle="formatShortTime(row.time)" @click="openRecent(row)">
+          <template #icon>
+            <ScIcon :name="fileIconName(row)" />
+          </template>
         </ScListItem>
       </ScList>
     </ScCard>
@@ -271,7 +273,7 @@ onActivated(loadRecent);
   white-space: nowrap;
 }
 
- .ticker-panel {
+.ticker-panel {
   margin-bottom: 8px;
   padding: 8px;
 }
@@ -378,7 +380,7 @@ onActivated(loadRecent);
   background: var(--accent);
 }
 
- .quick-card {
+.quick-card {
   margin-bottom: 8px;
   padding: 8px;
 }
@@ -444,7 +446,8 @@ onActivated(loadRecent);
   }
 }
 
- .recent-card {
+.recent-card {
+  margin-top: 8px;
   padding: 8px;
 }
 </style>

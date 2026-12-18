@@ -122,6 +122,15 @@ function onKeydown(event, index) {
 <!-- 平台差异化：属性挂在祖先壳层上，scoped 选择器无法命中，故单独用全局块。
      移动端加高分段按钮，与迁移前 .mobile .seg-item 的 34px 一致。 -->
 <style>
+/* 移动端容器为普通块级流，inline-flex 默认贴左；改成块级 + 自适应宽度 + 自动外边距，
+   让胶囊条整体居中（与 ScTabs 移动端居中行为一致），不拉伸占满整行。 */
+[data-platform="mobile"] .sc-segmented {
+  display: flex;
+  width: fit-content;
+  align-self: center;
+  margin-inline: auto;
+}
+
 [data-platform="mobile"] .sc-segmented__item {
   /* height: 34px; */
 }

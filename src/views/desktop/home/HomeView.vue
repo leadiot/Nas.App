@@ -11,6 +11,7 @@ import tickerMedia from "@/assets/home/img_ticker_media.jpg";
 import tickerXibao from "@/assets/home/img_ticker_xibao.jpg";
 import ScIcon from "@/components/ScIcon.vue";
 import ScCard from "@/components/ScCard.vue";
+import ScSegmented from "@/components/ScSegmented.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import { accessHistoryList, homeTicker, syncLogList } from "@/api";
@@ -35,6 +36,11 @@ const ticker = ref([]);
 const activeDot = ref(0);
 const tickerTrack = ref(null);
 const tab = ref("viewed");
+// 最近看过 / 最近更新：ScSegmented 只管显示与选中，切换后的重新加载留在页面
+const recentTabs = [
+  { key: "viewed", labelKey: "home.tab.viewed" },
+  { key: "saved", labelKey: "home.tab.saved" },
+];
 const recent = ref([]);
 const folders = ref([]);
 const loading = ref(false);
@@ -171,11 +177,8 @@ async function loadRecent() {
   }
 }
 
-function switchTab(next) {
-  if (tab.value === next) {
-    return;
-  }
-  tab.value = next;
+// ScSegmented 的 @change 仅在实际切换时触发（同项不触发），此时 v-model 已更新 tab
+function onTabChange() {
   recent.value = [];
   loadRecent();
 }
@@ -261,16 +264,8 @@ onActivated(loadRecent);
             <h2>{{ $t("home.section.recent") }}</h2>
             <!-- <p>{{ $t("home.recent.hint") }}</p> -->
           </div>
-          <div class="recent-tabs" role="tablist">
-            <button type="button" role="tab" class="recent-tab" :class="{ active: tab === 'viewed' }"
-              :aria-selected="tab === 'viewed'" @click="switchTab('viewed')">
-              {{ $t("home.tab.viewed") }}
-            </button>
-            <button type="button" role="tab" class="recent-tab" :class="{ active: tab === 'saved' }"
-              :aria-selected="tab === 'saved'" @click="switchTab('saved')">
-              {{ $t("home.tab.saved") }}
-            </button>
-          </div>
+          <ScSegmented v-model="tab" :items="recentTabs" :aria-label="$t('home.section.recent')"
+            @change="onTabChange" />
         </header>
 
         <ScList :loading="loading" :empty="!recent.length" max-height="460px">
@@ -543,33 +538,6 @@ onActivated(loadRecent);
   font-size: 11px;
 }
 
-/* 最近文件 */
-.recent-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 6px;
-  background: var(--panel-alt);
-}
-
-.recent-tab {
-  padding: 5px 12px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-soft);
-  cursor: pointer;
-  font-size: 12px;
-  white-space: nowrap;
-  transition: background 150ms ease, color 150ms ease;
-}
-
-.recent-tab.active {
-  background: var(--panel);
-  color: var(--accent);
-  font-weight: 600;
-}
-
 /* 最近文件：行骨架 / 分隔 / 箭头 / 空态由 ScList + ScListItem 承担；
  * 这里只保留透传到默认槽的两行文案样式。 */
 .recent-name,
@@ -606,8 +574,7 @@ button:focus-visible {
 
   .ticker-arrow,
   .ticker-dot,
-  .quick-entry,
-  .recent-tab {
+  .quick-entry {
     transition: none;
   }
 
