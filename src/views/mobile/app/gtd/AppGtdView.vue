@@ -307,7 +307,7 @@ onDeactivated(() => {
         </button>
 
         <button type="button" class="gtd-task-main cell-body" @click="openEdit(row)">
-          <span class="cell-title">{{ row.title }}</span>
+          <span class="cell-title" :title="row.title">{{ row.title }}</span>
           <span class="cell-meta">
             <span class="cell-tag solid" :style="{ background: criticalityColor(row.criticality) }">
               {{ criticalityText(row.criticality) }}
@@ -536,10 +536,18 @@ onDeactivated(() => {
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  overflow: hidden;
   padding: 0 8px;
   border: 0;
   background: transparent;
   text-align: left;
+}
+
+/* 按钮内纵向 flex 的标题不保证按父级宽度收缩，显式锁宽保证省略号生效 */
+.gtd-task-main .cell-title {
+  display: block;
+  width: 100%;
+  min-width: 0;
 }
 
 .gtd-task.done .cell-title {
