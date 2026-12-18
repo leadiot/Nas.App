@@ -5,7 +5,7 @@
 import ScButton from "@/components/ScButton.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScSwitch from "@/components/ScSwitch.vue";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, shallowRef } from "vue";
 import ScPage from "@/components/ScPage.vue";
 import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
@@ -47,7 +47,8 @@ const themeError = ref("");
 const paletteError = ref("");
 
 const updateState = ref("idle");
-const available = ref(null);
+// Update 实例继承 Tauri Resource，私有字段用 WeakMap 保存，不能被 Vue 深层响应式代理。
+const available = shallowRef(null);
 const updateProgress = ref(0);
 let progressState = { downloaded: 0, total: 0 };
 

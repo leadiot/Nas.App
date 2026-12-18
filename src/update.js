@@ -1,4 +1,5 @@
 // 自动更新封装：更新源与签名公钥来自发布配置，浏览器预览时直接跳过。
+import { toRaw } from "vue";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { getUpdateConfig } from "@/api";
@@ -36,7 +37,10 @@ export async function installUpdate(update, onProgress) {
     return;
   }
 
-  await update.downloadAndInstall((event) => {
+  // Update 继承 Tauri Resource，私有字段放在 WeakMap 中；若被 Vue 代理过，
+  // 代理对象作为 this 读取私有字段会抛错，这里取回原始实例再调用。
+  const target = toRaw(update);
+  await target.downloadAndInstall((event) => {
     if (typeof onProgress === "function") {
       onProgress(event);
     }

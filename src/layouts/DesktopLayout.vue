@@ -1,7 +1,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import { getAppInfo } from "@/api";
 import ScToast from "@/components/ScToast.vue";
 import { t } from "@/i18n";
@@ -75,7 +75,8 @@ onBeforeUnmount(() => {
 
 // 启动后静默检查更新，发现新版本时弹应用内对话框，由用户确认后再下载安装。
 const updatePromptOpen = ref(false);
-const pendingUpdate = ref(null);
+// Update 实例继承 Tauri Resource，私有字段用 WeakMap 保存，不能被 Vue 深层响应式代理。
+const pendingUpdate = shallowRef(null);
 
 async function checkUpdateOnStartup() {
   try {

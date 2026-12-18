@@ -10,7 +10,7 @@
         "https://www.c-nas.net/updates/latest.json",
         "http://www.c-nas.net/updates/latest.json"
       ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJEMjFFN0U0MkNBOUZDRDgKUldUWS9La3M1T2NoTFJRSU5aa1VnYi93VGJRWExUS0VtZzhuNUNRMlFMejhMZFc0b0JRSmJMTXYK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEwMUM0OTQwQkNGQjg0NDAKUldSQWhQdThRRWtjRUZEUUZROVI1SHNTcnI2SSttM1ZweTBnT0xBazJRbXIxbVRVNmlMbGZHWkIK",
       "dangerousInsecureTransportProtocol": true,
       "windows": {
         "installMode": "passive"
