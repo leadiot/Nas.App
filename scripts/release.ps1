@@ -86,11 +86,24 @@ if (git tag --list $tag) {
 Write-Host "[2/6] 版本号：$current -> $newVersion"
 
 # 4. 写回 src/release.js 的版本号与发行日期，并同步各版本文件（Cargo.lock 一并更新，保持锁定文件一致）
-Set-VersionField $releaseJsPath '^(export\s+const\s+VERSION_CODE\s*=\s*")[^"]*(")' $newVersion
-Set-VersionField (Join-Path $root 'package.json') '("version"\s*:\s*")[^"]*(")' $newVersion
-Set-VersionField (Join-Path $root 'src-tauri/Cargo.toml') '^(version\s*=\s*")[^"]*(")' $newVersion
-Set-VersionField (Join-Path $root 'src-tauri/Cargo.lock') '(name = "nas-net"\r?\nversion = ")[^"]*(")' $newVersion
-Set-VersionField (Join-Path $root 'src-tauri/tauri.conf.json') '("version"\s*:\s*")[^"]*(")' $newVersion
+# 先预检所有替换目标，避免中途某个文件结构变化导致部分文件已改、部分未改。
+$versionFiles = @(
+    [pscustomobject]@{ Path = $releaseJsPath; Pattern = '^(export\s+const\s+VERSION_CODE\s*=\s*")[^"]*(")' }
+    [pscustomobject]@{ Path = (Join-Path $root 'package.json'); Pattern = '("version"\s*:\s*")[^"]*(")' }
+    [pscustomobject]@{ Path = (Join-Path $root 'src-tauri/Cargo.toml'); Pattern = '^(version\s*=\s*")[^"]*(")' }
+    # Cargo.lock 的包名与 Cargo.toml [package] name 一致（nas-app，不再是旧名 nas-net）。
+    [pscustomobject]@{ Path = (Join-Path $root 'src-tauri/Cargo.lock'); Pattern = '(name = "nas-app"\r?\nversion = ")[^"]*(")' }
+    [pscustomobject]@{ Path = (Join-Path $root 'src-tauri/tauri.conf.json'); Pattern = '("version"\s*:\s*")[^"]*(")' }
+)
+foreach ($target in $versionFiles) {
+    $text = [IO.File]::ReadAllText($target.Path, [Text.Encoding]::UTF8)
+    if (-not [regex]::IsMatch($text, $target.Pattern, [Text.RegularExpressions.RegexOptions]::Multiline)) {
+        throw "未在 $($target.Path) 中找到版本字段"
+    }
+}
+foreach ($target in $versionFiles) {
+    Set-VersionField $target.Path $target.Pattern $newVersion
+}
 # 发行日期：发布当天写入前端常量 src/release.js，「关于」页直接引用；
 # 与版本号同一次提交，确保 CI 分平台重建时读到的是同一发行日。
 $releaseDate = Get-Date -Format 'yyyy-MM-dd'
