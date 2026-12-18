@@ -271,6 +271,18 @@ jobs:
             readme.txt
           body_path: ${{ runner.temp }}/body.md
 
-      # 更新真正的分发在自建站点上，上传方式定了以后在这里补一步即可（需要站点凭据，别写进仓库）。
-      # - name: 上传到更新源
-      #   run: rsync -a --include='*/' --include='*.exe' --include='*.AppImage.tar.gz' --include='latest.json' --exclude='*' release/artifacts/ deploy@www.c-nas.net:updates/
+      # 把 GitHub Release 连同附件镜像到 Gitee，供国内用户下载，并作为 c-nas.net 的拉取源。
+      # 前置：Gitee 建同名公开仓库（含默认分支）；新增 Secret GITEE_TOKEN（projects 权限）；
+      # 新增 Variables GITEE_OWNER / GITEE_REPO。Gitee 仓库附件总配额 1GB，旧版本需定期清理。
+      - name: 同步 Release 到 Gitee
+        uses: trustedinster/sync-release-gitee@v1.3
+        with:
+          gitee_owner: ${{ vars.GITEE_OWNER }}
+          gitee_repo: ${{ vars.GITEE_REPO }}
+          gitee_token: ${{ secrets.GITEE_TOKEN }}
+          github_owner: ${{ github.repository_owner }}
+          github_repo: ${{ github.event.repository.name }}
+          gitee_upload_retry_times: 3
+
+      # c-nas.net 在境内且无上传通道：由服务器侧定时任务从 Gitee 拉取更新文件，
+      # 见 scripts/sync_from_gitee.py。GitHub 侧不再直接推送到站点。
