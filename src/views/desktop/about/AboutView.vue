@@ -15,15 +15,17 @@ import { usePageToast, toastError } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 
 const SITE_URL = "http://www.c-nas.net";
-const REPO_URL = "https://gitee.com/leadiot/nas.app";
+const ATOMGIT_URL = "https://atomgit.com/leadiot/nas.app";
+const GITEE_URL = "https://gitee.com/leadiot/nas.app";
 const GITHUB_URL = "https://github.com/leadiot/nas.app";
 
 // 相关链接：图标方块 + 标题 + 副标题 + 外链箭头的卡片网格
 const linkItems = computed(() => [
   { tone: "site", icon: "globe", titleKey: "about.site", subtitle: SITE_URL, url: SITE_URL },
-  { tone: "gitee", icon: "gitee", titleKey: "about.repoGitee", subtitle: REPO_URL, url: REPO_URL },
-  { tone: "github", icon: "github", titleKey: "about.repoGithub", subtitle: GITHUB_URL, url: GITHUB_URL },
   { tone: "contact", icon: "chat", titleKey: "about.contact", subtitleKey: "about.qqGroup", url: "https://qm.qq.com/cgi-bin/qm/qr?k=&group_code=423358584" },
+  { tone: "gitee", icon: "gitee", titleKey: "about.repoGitee", subtitle: GITEE_URL, url: GITEE_URL },
+  { tone: "atomgit", icon: "atomgit", titleKey: "about.repoAtomGit", subtitle: ATOMGIT_URL, url: ATOMGIT_URL },
+  { tone: "github", icon: "github", titleKey: "about.repoGithub", subtitle: GITHUB_URL, url: GITHUB_URL },
 ]);
 
 const info = ref(null);
@@ -267,6 +269,10 @@ async function onVersionTap() {
 
 .tone-site .link-card-icon {
   background: var(--brand);
+}
+
+.tone-atomgit .link-card-icon {
+  background: #d81e06;
 }
 
 .tone-gitee .link-card-icon {

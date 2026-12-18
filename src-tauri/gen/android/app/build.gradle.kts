@@ -26,6 +26,9 @@ val keystoreProperties = Properties().apply {
 
 android {
     compileSdk = 37
+    // API 37 在 SDK 仓库里按 37.0 发布；旧 DSL（android.newDsl=false）下 AGP 会把
+    // compileSdk = 37 解析成 android-37，找不到平台。显式声明 minor 后才会找 android-37.0。
+    compileSdkMinor = 0
     namespace = "com.scm.nas"
     defaultConfig {
         // 与 network_security_config.xml 保持一致：放行明文，供绑定的远端主机/IP 使用。

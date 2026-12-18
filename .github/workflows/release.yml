@@ -154,6 +154,10 @@ jobs:
           yes | sdkmanager --licenses > /dev/null
           # 与 app/build.gradle.kts 的 compileSdk = 37 对应（Android 17 起 SDK 包名带小版本号）
           sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.2.12479018"
+          # API 37 只以 android-37.0 发布，部分插件仍按 android-37 查找，补一个别名兜底。
+          if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
+          fi
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - uses: dtolnay/rust-toolchain@stable
