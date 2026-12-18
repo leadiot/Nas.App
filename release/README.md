@@ -1,4 +1,65 @@
-# scripts 辅助脚本
+# release 辅助脚本
+
+## download-release-atomgit.mjs — 从 AtomGit 下载最新版本 Release
+
+按 tag 建目录保存 AtomGit Release 产物，支持 HTTP Range 断点续传与 SHA256 校验。与 `download-release-github.mjs`（GitHub 源）互为镜像工具，产物默认落在 `release/downloads/<tag>/`。
+
+前置：AtomGit 附件下载接口强制要求访问令牌，设置环境变量 `ATOMGIT_TOKEN`（旧名 `GITCODE_TOKEN` 兼容）。只读的 `--list` / `--dry-run` 不需要 token。需要 Node.js 18+，仅用内置模块，无需 `npm install`。
+
+```bash
+# 最新版全部产物 → release/downloads/<tag>/
+ATOMGIT_TOKEN=xxx node release/download-release-atomgit.mjs
+
+# 指定版本 / 只下 Windows 产物 / 只下安装包与签名
+ATOMGIT_TOKEN=xxx node release/download-release-atomgit.mjs --tag v2.0.26 --platform windows
+ATOMGIT_TOKEN=xxx node release/download-release-atomgit.mjs --include setup.exe .sig
+
+# 只读预览
+node release/download-release-atomgit.mjs --list --limit 5
+node release/download-release-atomgit.mjs --dry-run
+```
+
+PowerShell：
+
+```powershell
+$env:ATOMGIT_TOKEN = "xxx"
+node release/download-release-atomgit.mjs
+```
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `--repo <owner/name>` | `ATOMGIT_OWNER/ATOMGIT_REPO`，否则 `leadiot/Nas.App` | AtomGit 仓库 |
+| `--tag <tag>` | 最新正式版 | 指定版本；也可以按 tag 下载历史 Release |
+| `--platform <name>` | `all` | `all` / `windows` / `linux` / `android` |
+| `--out <dir>` | `release/downloads` | 输出根目录，实际保存到 `<out>/<tag>/` |
+| `--include/--exclude <片段...>` | 无 | 按文件名片段筛选，可多个 |
+| `--retries <n>` | `3` | 单文件重试次数 |
+| `--no-verify` | 关 | 跳过 SHA256 校验 |
+| `--overwrite` | 关 | 已存在也重新下载（默认续传/跳过） |
+| `--dry-run` / `--list` | 关 | 只读预览，不写文件 |
+
+### 断点续传与校验
+
+- 每个文件先写 `<文件名>.part`，传输中断保留已下载字节；重跑时带 `Range: bytes=N-` 续传。服务器不支持 Range（返回 200）或返回偏移不匹配时自动从头重下。
+- 目标文件已存在、或 `.part` 已完整（大小与 API 一致且 SHA256 匹配）时直接跳过 / 改名收尾，不再请求网络；`--overwrite` 强制重下。
+- 校验值取同版本 Release 里的 `.sha256` 与 `*.manifest.json`；没有校验值的文件在汇总中记为「无校验值（跳过）」。
+- 下载失败按 `--retries` 退避重试（1s / 2s …），全部候选下载地址（API 直链、按文件名、按附件 ID）依次尝试。
+
+输出示例：
+
+```text
+Release  v2.0.26  (v2.0.26)
+平台筛选 all   输出目录 release/downloads/v2.0.26   待处理 27 个文件，共 179.8 MB
+  下载 Nas.App_2.0.26_windows-x86_64-setup.exe [======------] 55% 2.2MB/4.0MB ...
+  传输中断（1/3），保留已下载部分：Nas.App_2.0.26_windows-x86_64-setup.exe
+  下载 Nas.App_2.0.26_windows-x86_64-setup.exe [==========--] 88% 3.5MB/4.0MB ...
+
+完成：新下载 25，续传 2，跳过 0，共 27 个文件
+保存位置：release/downloads/v2.0.26
+SHA256 校验：通过 25，无校验值（跳过）2，失败 0
+```
+
+---
 
 ## mirror-gitee.mjs — 把 GitHub Release 批量镜像到 Gitee
 
