@@ -316,11 +316,11 @@ onBeforeUnmount(() => {
 <template>
   <ScPage :title="$t('app.notes.title')" :description="$t('app.notes.description')">
     <template #actions>
+      <ScButton :disabled="loading" @click="search">{{ $t("common.refresh") }}</ScButton>
       <ScButton type="primary" @click="createNote">{{ $t("app.notes.create") }}</ScButton>
       <ScButton :disabled="syncing || loading" @click="syncRemote">
         {{ syncing ? $t("app.notes.syncing") : $t("app.notes.sync") }}
       </ScButton>
-      <ScButton :disabled="loading" @click="search">{{ $t("common.refresh") }}</ScButton>
       <label class="note-toggle">
         <input v-model="showArchived" type="checkbox" />
         {{ $t("app.notes.showArchived") }}
