@@ -1,19 +1,30 @@
 #!/usr/bin/env python3
-"""从 Gitee Release 拉取更新文件到 c-nas.net 的 updates 目录。
+"""从 Gitee / GitCode Release 拉取更新文件到 c-nas.net 的 updates 目录。
 
 部署在 c-nas.net 服务器上，由定时任务调用。只依赖 Python 3 标准库。
+文件名沿用历史命名，实际已支持两个平台，用 --platform 切换。
 
-前置：Gitee 上已有同步好的 Release（由 release.yml 的 sync-release-gitee 步骤产出），
-仓库为公开；私有仓库可用 GITEE_TOKEN 环境变量。
+前置：对应镜像平台上已有同步好的 Release（由 release.yml 产出）。
+- Gitee：公开仓库可直接拉；私有仓库用 GITEE_TOKEN。
+- GitCode：附件下载 API 必须带 GITCODE_TOKEN（个人访问令牌，read_api / read_repository）。
 
 用法：
-    python3 sync_from_gitee.py --owner <gitee用户> --repo <gitee仓库> --dest /var/www/c-nas.net/updates
-    python3 sync_from_gitee.py --owner xxx --repo yyy --dest /path --tag v2.0.22 --dry-run
+    # Gitee（默认）
+    python3 sync_from_gitee.py --platform gitee --owner xxx --repo yyy --dest /var/www/c-nas.net/updates
+    # GitCode
+    python3 sync_from_gitee.py --platform gitcode --owner xxx --repo yyy --dest /var/www/c-nas.net/updates
+    # 指定版本 / 只检查不写入
+    python3 sync_from_gitee.py --platform gitcode --owner xxx --repo yyy --dest /path --tag v2.0.22 --dry-run
 
-也可用环境变量提供：GITEE_OWNER / GITEE_REPO / UPDATES_DIR / GITEE_TOKEN（命令行优先）。
+环境变量（命令行优先）：
+    SYNC_PLATFORM=gitee|gitcode
+    GITEE_OWNER / GITEE_REPO / GITEE_TOKEN
+    GITCODE_OWNER / GITCODE_REPO / GITCODE_TOKEN
+    UPDATES_DIR
+两平台的 owner/repo 也可统一用 MIRROR_OWNER / MIRROR_REPO（平台专属变量优先）。
 
 推荐 crontab（每天 03:10，日志追加；路径按实际改）：
-    10 3 * * * /usr/bin/python3 /opt/nas/sync_from_gitee.py --owner xxx --repo yyy --dest /var/www/c-nas.net/updates >> /opt/nas/sync_gitee.log 2>&1
+    10 3 * * * /usr/bin/python3 /opt/nas/sync_from_gitee.py --platform gitee --owner xxx --repo yyy --dest /var/www/c-nas.net/updates >> /opt/nas/sync_gitee.log 2>&1
 
 流程：解析最新 tag → 下载 latest.json → 从其中解析出更新包文件名 →
 下载到同目录临时子目录 → 用同名 .sha256 逐个校验 → 全部通过后 os.replace 落盘，
@@ -32,52 +43,92 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-API_ROOT = "https://gitee.com/api/v5/repos"
-DL_ROOT = "https://gitee.com"
-UA = "nas-app-release-sync/1.0"
+UA = "nas-app-release-sync/2.0"
+
+PLATFORMS = {
+    "gitee": {
+        "name": "gitee",
+        "label": "Gitee",
+        "api": "https://gitee.com/api/v5/repos",
+        "owner_env": "GITEE_OWNER",
+        "repo_env": "GITEE_REPO",
+        "token_env": "GITEE_TOKEN",
+        "token_required": False,
+    },
+    "gitcode": {
+        "name": "gitcode",
+        "label": "GitCode",
+        "api": "https://api.gitcode.com/api/v5/repos",
+        "owner_env": "GITCODE_OWNER",
+        "repo_env": "GITCODE_REPO",
+        "token_env": "GITCODE_TOKEN",
+        "token_required": True,
+    },
+}
 
 
 def log(msg):
     print("[%s] %s" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg), flush=True)
 
 
-def api_get(path, token):
-    url = "%s/%s" % (API_ROOT, path)
+def api_get(path, token, cfg):
+    url = "%s/%s" % (cfg["api"], path)
+    headers = {"User-Agent": UA, "Accept": "application/json"}
     if token:
-        url += "?access_token=" + urllib.parse.quote(token)
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+        if cfg["name"] == "gitcode":
+            headers["PRIVATE-TOKEN"] = token
+        url += ("&" if "?" in url else "?") + "access_token=" + urllib.parse.quote(token)
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def resolve_tag(owner, repo, tag, token):
+def resolve_tag(owner, repo, tag, token, cfg):
+    """Gitee 用 releases/latest；GitCode 用 Release 列表取最新非预发布版。"""
     if tag:
         return tag
-    data = api_get("%s/%s/releases/latest" % (owner, repo), token)
-    name = data.get("tag_name")
+    if cfg["name"] == "gitee":
+        data = api_get("%s/%s/releases/latest" % (owner, repo), token, cfg)
+        name = data.get("tag_name")
+    else:
+        data = api_get("%s/%s/releases?direction=desc&per_page=100" % (owner, repo), token, cfg)
+        if not isinstance(data, list):
+            raise RuntimeError("GitCode Release 列表返回格式异常：%s" % str(data)[:200])
+        name = None
+        for item in data:
+            if not item.get("prerelease"):
+                name = item.get("tag_name")
+                break
+        if not name and data:
+            name = data[0].get("tag_name")
     if not name:
-        raise RuntimeError("Gitee 最新 Release 没有 tag_name，请确认仓库已有正式版")
+        raise RuntimeError("%s 没有可拉取的正式版 Release（缺少 tag_name）" % cfg["label"])
     return name
 
 
-def release_url(owner, repo, tag, filename, token):
-    path = "/%s/%s/releases/download/%s/%s" % (
-        owner,
-        repo,
-        urllib.parse.quote(tag, safe=""),
-        urllib.parse.quote(filename, safe=""),
+def asset_url(owner, repo, tag, filename, token, cfg):
+    q_tag = urllib.parse.quote(tag, safe="")
+    q_file = urllib.parse.quote(filename, safe="")
+    if cfg["name"] == "gitee":
+        # 公开仓库的静态直链；私有仓库才需要 access_token
+        url = "%s/%s/%s/releases/download/%s/%s" % (
+            "https://gitee.com", owner, repo, q_tag, q_file
+        )
+        if token:
+            url += "?access_token=" + urllib.parse.quote(token)
+        return url
+    # GitCode 附件必须走 API，且必须带 token，返回的是文件字节
+    url = "%s/%s/%s/releases/%s/attach_files/%s/download" % (
+        cfg["api"], owner, repo, q_tag, q_file
     )
-    url = DL_ROOT + path
-    if token:
-        url += "?access_token=" + urllib.parse.quote(token)
-    return url
+    return url + "?access_token=" + urllib.parse.quote(token)
 
 
 def download(url, dest, timeout, retries):
     last = None
     for i in range(1, retries + 1):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
             with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest, "wb") as out:
                 shutil.copyfileobj(resp, out)
             return
@@ -113,32 +164,42 @@ def required_names(doc):
 
 
 def main():
-    p = argparse.ArgumentParser(description="从 Gitee Release 拉取更新文件到 updates 目录")
-    p.add_argument("--owner", default=os.environ.get("GITEE_OWNER", ""))
-    p.add_argument("--repo", default=os.environ.get("GITEE_REPO", ""))
+    p = argparse.ArgumentParser(description="从 Gitee / GitCode Release 拉取更新文件到 updates 目录")
+    p.add_argument("--platform", default=os.environ.get("SYNC_PLATFORM", "gitee"),
+                   choices=sorted(PLATFORMS), help="拉取源平台，默认 gitee")
+    p.add_argument("--owner", default="", help="镜像平台的用户/组织路径")
+    p.add_argument("--repo", default="", help="镜像平台的仓库路径")
     p.add_argument("--dest", default=os.environ.get("UPDATES_DIR", "updates"))
     p.add_argument("--tag", default="", help="指定版本 tag，默认拉最新正式版")
-    p.add_argument("--token", default=os.environ.get("GITEE_TOKEN", ""))
+    p.add_argument("--token", default="", help="平台访问令牌（私有仓库必填；GitCode 必填）")
     p.add_argument("--timeout", type=int, default=600, help="单文件下载超时秒数")
     p.add_argument("--retries", type=int, default=3, help="下载重试次数")
     p.add_argument("--dry-run", action="store_true", help="只检查并列出结果，不写入 updates")
     args = p.parse_args()
 
-    if not args.owner or not args.repo:
-        p.error("必须提供 --owner 与 --repo（或 GITEE_OWNER / GITEE_REPO 环境变量）")
+    cfg = PLATFORMS[args.platform]
+    owner = args.owner or os.environ.get(cfg["owner_env"], "") or os.environ.get("MIRROR_OWNER", "")
+    repo = args.repo or os.environ.get(cfg["repo_env"], "") or os.environ.get("MIRROR_REPO", "")
+    token = args.token or os.environ.get(cfg["token_env"], "")
+    if not owner or not repo:
+        p.error("必须提供 --owner 与 --repo（或 %s / %s 环境变量）" %
+                (cfg["owner_env"], cfg["repo_env"]))
+    if cfg["token_required"] and not token:
+        p.error("%s 附件下载需要 token：请提供 --token 或 %s 环境变量" %
+                (cfg["label"], cfg["token_env"]))
 
     work = None
     try:
-        tag = resolve_tag(args.owner, args.repo, args.tag, args.token)
-        log("版本 tag：%s" % tag)
+        tag = resolve_tag(owner, repo, args.tag, token, cfg)
+        log("源平台 %s，版本 tag：%s" % (cfg["label"], tag))
 
         dest = os.path.abspath(args.dest)
         os.makedirs(dest, exist_ok=True)
         # 临时目录建在 dest 内，保证最终 os.replace 是同一文件系统上的原子操作
-        work = tempfile.mkdtemp(prefix=".sync-gitee-", dir=dest)
+        work = tempfile.mkdtemp(prefix=".sync-release-", dir=dest)
 
         def fetch(name):
-            url = release_url(args.owner, args.repo, tag, name, args.token)
+            url = asset_url(owner, repo, tag, name, token, cfg)
             download(url, os.path.join(work, name), args.timeout, args.retries)
 
         fetch("latest.json")
@@ -168,7 +229,7 @@ def main():
                 present.add(name)
             except urllib.error.HTTPError as exc:
                 if exc.code == 404:
-                    log("跳过可选文件 %s（Gitee 上不存在）" % name)
+                    log("跳过可选文件 %s（%s 上不存在）" % (name, cfg["label"]))
                 else:
                     raise
 
@@ -199,7 +260,7 @@ def main():
             log("更新 %s" % name)
         os.replace(os.path.join(work, "latest.json"), os.path.join(dest, "latest.json"))
         log("更新 latest.json（最后写入）")
-        log("完成：%s" % dest)
+        log("完成：%s（源：%s）" % (dest, cfg["label"]))
         return 0
     except Exception as exc:
         log("失败：%s" % exc)
