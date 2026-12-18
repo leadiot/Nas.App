@@ -2584,7 +2584,7 @@ dependencies = [
 
 [[package]]
 name = "nas-app"
-version = "2.0.25"
+version = "2.0.26"
 dependencies = [
  "base64 0.22.1",
  "bytes",
