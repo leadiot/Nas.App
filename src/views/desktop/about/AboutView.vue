@@ -23,8 +23,8 @@ const GITHUB_URL = "https://github.com/leadiot/nas.app";
 const linkItems = computed(() => [
   { tone: "site", icon: "globe", titleKey: "about.site", subtitle: SITE_URL, url: SITE_URL },
   { tone: "contact", icon: "chat", titleKey: "about.contact", subtitleKey: "about.qqGroup", url: "https://qm.qq.com/cgi-bin/qm/qr?k=&group_code=423358584" },
-  { tone: "gitee", icon: "gitee", titleKey: "about.repoGitee", subtitle: GITEE_URL, url: GITEE_URL },
   { tone: "atomgit", icon: "atomgit", titleKey: "about.repoAtomGit", subtitle: ATOMGIT_URL, url: ATOMGIT_URL },
+  { tone: "gitee", icon: "gitee", titleKey: "about.repoGitee", subtitle: GITEE_URL, url: GITEE_URL },
   { tone: "github", icon: "github", titleKey: "about.repoGithub", subtitle: GITHUB_URL, url: GITHUB_URL },
 ]);
 
