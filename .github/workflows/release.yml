@@ -331,33 +331,9 @@ jobs:
           body_path: ${{ runner.temp }}/body.md
 
       # 国内镜像：由 MIRROR_PLATFORM 决定推 Gitee、AtomGit 还是两边都推。
-      # Gitee：建公开仓库（含默认分支）；Secret GITEE_TOKEN（projects 权限）；Variables GITEE_OWNER / GITEE_REPO，
-      #       可选 GITEE_BRANCH（默认 master，仅 tag 缺失时用于建 tag）。仓库附件总配额 1GB，旧版本需定期清理。
+      # 顺序：先 AtomGit，再 Gitee（Gitee 附件配额紧张，后续失败/清理不影响已完成的 AtomGit 发布）。
       # 只上传本次构建的产物（当前 tag），不再用第三方 Action 全量遍历 GitHub 历史 Release。
-      - name: 上传产物到 Gitee Release
-        if: env.MIRROR_PLATFORM == 'gitee' || env.MIRROR_PLATFORM == 'both'
-        env:
-          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-        run: |
-          python3 scripts/upload_gitee_release.py \
-            --owner "$GITEE_OWNER" --repo "$GITEE_REPO" \
-            --token "$GITEE_TOKEN" \
-            --tag "${{ github.ref_name }}" --name "${{ github.ref_name }}" \
-            --body "${{ github.ref_name }} 由 GitHub Actions 构建，完整说明见 GitHub Release。" \
-            --target-commitish "$GITEE_BRANCH" \
-            --files \
-              'release/artifacts/**/*.exe' \
-              'release/artifacts/**/*.sig' \
-              'release/artifacts/**/*.deb' \
-              'release/artifacts/**/*.AppImage' \
-              'release/artifacts/**/*.zip' \
-              'release/artifacts/**/*.sha256' \
-              'release/artifacts/**/*.manifest.json' \
-              'release/artifacts/**/*.apk' \
-              'release/artifacts/**/*.aab' \
-              'release/latest.json' \
-              'readme.txt'
-
+      #
       # AtomGit：Secret ATOMGIT_TOKEN（仓库写权限）；Variables ATOMGIT_OWNER / ATOMGIT_REPO。
       # AtomGit 与 GitCode 账号、token、仓库数据完全互通（同一平台双域名），无 Gitee 那种 1GB 附件总配额。
       # 用自写脚本而非第三方 Action：后者把 api.gitcode.com 硬编码，无法切到 AtomGit 官方域名。
@@ -389,10 +365,36 @@ jobs:
               'release/latest.json' \
               'readme.txt'
 
+      # Gitee：建公开仓库（含默认分支）；Secret GITEE_TOKEN（projects 权限）；Variables GITEE_OWNER / GITEE_REPO，
+      #       可选 GITEE_BRANCH（默认 master，仅 tag 缺失时用于建 tag）。仓库附件总配额 1GB，旧版本需定期清理。
+      - name: 上传产物到 Gitee Release
+        if: env.MIRROR_PLATFORM == 'gitee' || env.MIRROR_PLATFORM == 'both'
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          python3 scripts/upload_gitee_release.py \
+            --owner "$GITEE_OWNER" --repo "$GITEE_REPO" \
+            --token "$GITEE_TOKEN" \
+            --tag "${{ github.ref_name }}" --name "${{ github.ref_name }}" \
+            --body "${{ github.ref_name }} 由 GitHub Actions 构建，完整说明见 GitHub Release。" \
+            --target-commitish "$GITEE_BRANCH" \
+            --files \
+              'release/artifacts/**/*.exe' \
+              'release/artifacts/**/*.sig' \
+              'release/artifacts/**/*.deb' \
+              'release/artifacts/**/*.AppImage' \
+              'release/artifacts/**/*.zip' \
+              'release/artifacts/**/*.sha256' \
+              'release/artifacts/**/*.manifest.json' \
+              'release/artifacts/**/*.apk' \
+              'release/artifacts/**/*.aab' \
+              'release/latest.json' \
+              'readme.txt'
+
       # Gitee 社区版仓库附件总配额 1GB，发版后自动清理旧版本附件，避免几版就传满。
       # 只处理 vX.Y.Z 命名的 Release，当前 tag 与最近 KEEP_RELEASES 个版本永不动。
       # 默认模式 assets：只删旧版附件、保留 Release 条目与说明；release 模式连条目一起删。
-      # 放在两个上传步骤之后，清理失败不会拖累 AtomGit 上传。
+      # 放在两个上传步骤之后（最后一步），清理失败不影响任一镜像的上传结果。
       - name: 清理 Gitee 旧版 Release
         if: env.MIRROR_PLATFORM == 'gitee' || env.MIRROR_PLATFORM == 'both'
         env:
