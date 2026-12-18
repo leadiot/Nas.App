@@ -58,16 +58,9 @@ const menuItems = computed(() => [
   { key: "clear", labelKey: "app.gtd.clearDone" },
 ]);
 
-// 对齐原生：先按 handle 升序，同状态内按创建时间升序。
-const visible = computed(() =>
-  [...rows.value].sort((a, b) => {
-    const t = (a.handle ?? 0) - (b.handle ?? 0);
-    if (t !== 0) {
-      return t;
-    }
-    return (a.createTime ?? 0) - (b.createTime ?? 0);
-  }),
-);
+// 与桌面端一致：后端已按 handle / criticality / nextTime / id 排好序，
+// 前端不再按 createTime 二次重排，避免两端列表顺序不一致。
+const visible = computed(() => rows.value);
 
 // 空态文案随筛选切换（对齐原生 getEmptyText）。
 const emptyText = computed(() => {
