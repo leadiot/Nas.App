@@ -21,6 +21,14 @@ env:
   UPDATE_BASE_URL: http://www.c-nas.net/updates/
   # 国内镜像目标：gitee / gitcode / both（在仓库 Variables 里覆盖，默认 gitee）
   MIRROR_PLATFORM: ${{ vars.MIRROR_PLATFORM || 'gitee' }}
+  # owner/repo/branch 同时兼容 Variables 和 Secrets：
+  # sync-release-gitee Action 在 input 为空时会报「环境变量 gitee_owner 未设置」，
+  # 很多人把 owner/repo 设成了 Secret 而不是 Variable，这里用 || 兜底。
+  GITEE_OWNER: ${{ vars.GITEE_OWNER || secrets.GITEE_OWNER }}
+  GITEE_REPO: ${{ vars.GITEE_REPO || secrets.GITEE_REPO }}
+  GITCODE_OWNER: ${{ vars.GITCODE_OWNER || secrets.GITCODE_OWNER }}
+  GITCODE_REPO: ${{ vars.GITCODE_REPO || secrets.GITCODE_REPO }}
+  GITCODE_BRANCH: ${{ vars.GITCODE_BRANCH || secrets.GITCODE_BRANCH || 'main' }}
 
 jobs:
   build:
@@ -224,10 +232,6 @@ jobs:
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
-          GITEE_OWNER: ${{ vars.GITEE_OWNER }}
-          GITEE_REPO: ${{ vars.GITEE_REPO }}
-          GITCODE_OWNER: ${{ vars.GITCODE_OWNER }}
-          GITCODE_REPO: ${{ vars.GITCODE_REPO }}
         run: |
           need_gitee=false; need_gitcode=false
           case "$MIRROR_PLATFORM" in
@@ -237,14 +241,17 @@ jobs:
             *) echo "MIRROR_PLATFORM 只能是 gitee / gitcode / both，当前是：$MIRROR_PLATFORM" >&2; exit 1 ;;
           esac
           if [ "$need_gitee" = true ] && { [ -z "$GITEE_TOKEN" ] || [ -z "$GITEE_OWNER" ] || [ -z "$GITEE_REPO" ]; }; then
-            echo "MIRROR_PLATFORM 包含 gitee：需要 Secret GITEE_TOKEN 与 Variables GITEE_OWNER / GITEE_REPO" >&2
+            echo "MIRROR_PLATFORM 包含 gitee：需要 Secret GITEE_TOKEN，且 GITEE_OWNER / GITEE_REPO 至少在 Variables 或 Secrets 中配好一处" >&2
+            echo "当前读取到 GITEE_OWNER='${GITEE_OWNER}' GITEE_REPO='${GITEE_REPO}'（空值说明没配或配错位置）" >&2
             exit 1
           fi
           if [ "$need_gitcode" = true ] && { [ -z "$GITCODE_TOKEN" ] || [ -z "$GITCODE_OWNER" ] || [ -z "$GITCODE_REPO" ]; }; then
-            echo "MIRROR_PLATFORM 包含 gitcode：需要 Secret GITCODE_TOKEN 与 Variables GITCODE_OWNER / GITCODE_REPO" >&2
+            echo "MIRROR_PLATFORM 包含 gitcode：需要 Secret GITCODE_TOKEN，且 GITCODE_OWNER / GITCODE_REPO 至少在 Variables 或 Secrets 中配好一处" >&2
+            echo "注意：GITCODE_TOKEN 除创建 Release 外还要能推送 tag，请勾选仓库写权限（projects / write_repository）" >&2
             exit 1
           fi
           echo "镜像平台：$MIRROR_PLATFORM（配置校验通过）" >> "$GITHUB_STEP_SUMMARY"
+          echo "GITEE_OWNER='${GITEE_OWNER}' GITEE_REPO='${GITEE_REPO}'" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/download-artifact@v8
         with:
@@ -308,26 +315,49 @@ jobs:
         if: env.MIRROR_PLATFORM == 'gitee' || env.MIRROR_PLATFORM == 'both'
         uses: trustedinster/sync-release-gitee@v1.3
         with:
-          gitee_owner: ${{ vars.GITEE_OWNER }}
-          gitee_repo: ${{ vars.GITEE_REPO }}
+          gitee_owner: ${{ env.GITEE_OWNER }}
+          gitee_repo: ${{ env.GITEE_REPO }}
           gitee_token: ${{ secrets.GITEE_TOKEN }}
           github_owner: ${{ github.repository_owner }}
           github_repo: ${{ github.event.repository.name }}
           gitee_upload_retry_times: 3
 
+      # GitCode 是完整仓库、日常开发直接推它，但发版 tag 是在 GitHub 上打的。
+      # 先把本次发布的 tag 同步过去，确保 Release 绑定的是本版本 commit，
+      # 而不是让 GitCode API 用 target_commitish 在默认分支 HEAD 上另建 tag。
+      # GITCODE_TOKEN 需要仓库写权限（projects / write_repository）。
+      # GitCode 的 git 推送走 HTTP Basic：用户名任意 + token 作密码，直接内嵌在 URL 里，
+      # 不写进 .git/config；Bearer / PRIVATE-TOKEN 头对 git 传输无效。
+      - name: 推送 tag 到 GitCode
+        if: env.MIRROR_PLATFORM == 'gitcode' || env.MIRROR_PLATFORM == 'both'
+        shell: bash
+        env:
+          GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+        run: |
+          set -e
+          tag="${{ github.ref_name }}"
+          owner="${GITCODE_OWNER}"
+          repo="${GITCODE_REPO}"
+          # checkout 默认浅克隆，显式把该 tag 的 ref 拉到完整对象
+          git fetch --force origin "refs/tags/${tag}:refs/tags/${tag}"
+          # tag 以 GitHub 发版版本为准；GitCode 上若已有同名 tag 指向不同 commit，强制对齐
+          git push --force "https://oauth2:${GITCODE_TOKEN}@gitcode.com/${owner}/${repo}.git" \
+            "refs/tags/${tag}:refs/tags/${tag}"
+          echo "已推送 tag ${tag} 到 GitCode（与 GitHub 版本对齐）" >> "$GITHUB_STEP_SUMMARY"
+
       # GitCode：建仓库（含默认分支）；Secret GITCODE_TOKEN；Variables GITCODE_OWNER / GITCODE_REPO /
-      #         GITCODE_BRANCH（可选，默认 main，用于从分支创建 tag）。无 Gitee 那种 1GB 附件总配额。
+      #         GITCODE_BRANCH（可选，默认 main，仅作 tag 缺失时的兜底）。无 Gitee 那种 1GB 附件总配额。
       # 直接从本 job 已下载的产物上传，不需要先从 GitHub 下载一遍。
       - name: 上传产物到 GitCode Release
         if: env.MIRROR_PLATFORM == 'gitcode' || env.MIRROR_PLATFORM == 'both'
         uses: Zxilly/upload-gitcode-release@v1
         with:
           gitcode-token: ${{ secrets.GITCODE_TOKEN }}
-          target-repo: ${{ vars.GITCODE_OWNER }}/${{ vars.GITCODE_REPO }}
+          target-repo: ${{ env.GITCODE_OWNER }}/${{ env.GITCODE_REPO }}
           tag: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           body: ${{ github.ref_name }} 由 GitHub Actions 构建，完整说明见 GitHub Release。
-          target-commitish: ${{ vars.GITCODE_BRANCH || 'main' }}
+          target-commitish: ${{ env.GITCODE_BRANCH }}
           files: |
             release/artifacts/**/*.exe
             release/artifacts/**/*.sig
