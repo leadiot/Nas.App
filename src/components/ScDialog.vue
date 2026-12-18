@@ -5,7 +5,7 @@
  * 因此 ScDialog 不接管 Activity 栈、不渲染 appbar。
  *
  * 用法：v-model:open 控制显隐；默认槽放内容；#actions 放底部按钮；
- * close-on-mask 可关闭点遮罩关闭（默认 true）。
+ * close-on-mask 可关闭点遮罩关闭（默认 true）。标题固定单行，超长省略。
  -->
 <script setup>
 import { useBackHandler } from "@/composables/useBackHandler";
@@ -44,7 +44,7 @@ useBackHandler(() => open.value, requestClose);
     >
       <header v-if="title || $slots.header" class="sc-dialog__header">
         <slot name="header">
-          <h3 class="sc-dialog__title">{{ title }}</h3>
+          <h3 class="sc-dialog__title" :title="title || undefined">{{ title }}</h3>
         </slot>
       </header>
       <div class="sc-dialog__content"><slot /></div>
@@ -85,11 +85,15 @@ useBackHandler(() => open.value, requestClose);
 
 .sc-dialog__header {
   flex: none;
+  min-width: 0;
 }
 .sc-dialog__title {
   margin: 0;
+  overflow: hidden;
   font-size: var(--sc-font-lg);
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sc-dialog__content {
