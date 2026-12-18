@@ -1,4 +1,4 @@
-import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { Channel, invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { t } from "@/i18n";
 
 function invoke(command, args) {
@@ -496,4 +496,29 @@ export function autostartSet(enabled) {
 
 export function browserOpen(url) {
   return invoke("browser_open", { url });
+}
+
+// Android 应用内更新：复用桌面更新源里的 android 段，下载后交给系统安装器。
+export function createChannel() {
+  return new Channel();
+}
+
+export function mobileUpdateCheck() {
+  return invoke("mobile_update_check");
+}
+
+export function mobileCanInstall() {
+  return invoke("mobile_can_install");
+}
+
+export function mobileOpenInstallSettings() {
+  return invoke("mobile_open_install_settings");
+}
+
+export function mobileDownloadApk({ url, sha256, fileName, channel }) {
+  return invoke("mobile_download_apk", { url, sha256, fileName, onEvent: channel });
+}
+
+export function mobileInstallApk(path) {
+  return invoke("mobile_install_apk", { path });
 }

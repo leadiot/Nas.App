@@ -125,7 +125,9 @@ pub fn run() {
         // 文件访问权限桥：添加映射 / 恢复目录前预检 Android 存储权限。
         .plugin(plugins::storage_plugin::init())
         // 网络可用性桥：驱动「仅 WiFi 同步」闸门。
-        .plugin(plugins::network_plugin::init());
+        .plugin(plugins::network_plugin::init())
+        // Android 安装器桥：应用内更新下载完成后调起系统安装器。
+        .plugin(plugins::updater_plugin::init());
     #[cfg(desktop)]
     let builder = builder
         // 开机自启由系统拉起，工作目录不可预期，因此把本次的数据目录写进启动参数。
@@ -241,6 +243,11 @@ pub fn run() {
             commands::config_get,
             commands::config_set,
             commands::update_config,
+            commands::mobile_update_check,
+            commands::mobile_download_apk,
+            commands::mobile_can_install,
+            commands::mobile_open_install_settings,
+            commands::mobile_install_apk,
             commands::setting_get,
             commands::setting_set,
             commands::app_exit,

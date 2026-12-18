@@ -15,7 +15,16 @@ import ScDialog from "@/components/ScDialog.vue";
 import ScChoiceDialog from "@/components/ScChoiceDialog.vue";
 import ScPage from "@/components/ScPage.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
-import { getAppInfo, getConfig } from "@/api";
+import {
+  createChannel,
+  getAppInfo,
+  getConfig,
+  mobileCanInstall,
+  mobileDownloadApk,
+  mobileInstallApk,
+  mobileOpenInstallSettings,
+  mobileUpdateCheck,
+} from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { usePageToast, toastError } from "@/composables/useToast";
 import { noteDebugTap } from "@/debug";
@@ -53,13 +62,17 @@ const paletteSaving = ref(false);
 const paletteError = ref("");
 const languageOpen = ref(false);
 const updateOpen = ref(false);
+const updateState = ref("idle");
+const updateInfo = ref(null);
+const updateProgress = ref(0);
+const updateError = ref("");
 const syncOpen = ref(false);
 const syncSaving = ref(false);
 const syncError = ref("");
 
 useBackHandler(doc, () => { doc.value = null; });
 
-usePageToast({ themeError, paletteError, syncError, notice });
+usePageToast({ themeError, paletteError, syncError, updateError, notice });
 const syncForm = reactive({
   sync: { concurrency: 4, chunk_size_mb: 4, wifi_only: true },
   backup: { auto_clean: true, retain_days: 30 },
@@ -72,6 +85,9 @@ const displayName = computed(
 const terminalName = computed(() => session.info?.terminal_names || "");
 const terminalCodes = computed(() => session.info?.terminal_codes || "");
 const userCodes = computed(() => session.info?.user_codes || "");
+const updateBusy = computed(
+  () => ["checking", "downloading", "installing"].includes(updateState.value),
+);
 const themeLabel = computed(() => {
   const option = THEME_ITEMS.find((item) => item.key === themePreference.value);
   return t(option?.labelKey ?? "settings.followSystem");
@@ -115,10 +131,82 @@ function openDoc(key) {
   doc.value = DOCS[key];
 }
 
-// 移动端不支持应用内更新，引导到官网手动下载最新版
+// 应用内更新：检查 → 下载校验 → 调起系统安装器；官网入口保留作兜底。
 function openSite() {
   updateOpen.value = false;
   doc.value = { titleKey: "about.site", src: SITE_URL };
+}
+
+function openUpdate() {
+  updateError.value = "";
+  updateOpen.value = true;
+  checkUpdate();
+}
+
+async function checkUpdate() {
+  if (updateBusy.value) {
+    return;
+  }
+  updateError.value = "";
+  updateInfo.value = null;
+  updateProgress.value = 0;
+  updateState.value = "checking";
+
+  try {
+    const info = await mobileUpdateCheck();
+    updateInfo.value = info;
+    updateState.value = info ? "available" : "idle";
+    if (!info) {
+      notice.value = t("mine.updateLatest");
+    }
+  } catch (error) {
+    updateState.value = "idle";
+    updateError.value = errorText(error);
+  }
+}
+
+async function installUpdate() {
+  const info = updateInfo.value;
+  if (!info || updateBusy.value) {
+    return;
+  }
+
+  updateError.value = "";
+  try {
+    if (!(await mobileCanInstall())) {
+      updateError.value = t("mine.updatePermission");
+      await mobileOpenInstallSettings();
+      return;
+    }
+
+    updateState.value = "downloading";
+    updateProgress.value = 0;
+    const channel = createChannel();
+    channel.onmessage = (event) => {
+      if (event.event === "Progress" && event.total > 0) {
+        updateProgress.value = Math.min(
+          100,
+          Math.round((event.downloaded * 100) / event.total),
+        );
+      } else if (event.event === "Finished") {
+        updateProgress.value = 100;
+      }
+    };
+
+    const path = await mobileDownloadApk({
+      url: info.url,
+      sha256: info.sha256,
+      fileName: info.fileName,
+      channel,
+    });
+    updateState.value = "installing";
+    await mobileInstallApk(path);
+    updateOpen.value = false;
+    notice.value = t("mine.updateInstallStarted");
+  } catch (error) {
+    updateState.value = "available";
+    updateError.value = errorText(error);
+  }
 }
 
 function openPalette() {
@@ -313,7 +401,7 @@ async function handleLogout() {
           <ScListItem :title="$t('mine.help')" @click="openDoc('help')" />
           <ScListItem :title="$t('mine.terms')" @click="openDoc('terms')" />
           <ScListItem :title="$t('mine.privacy')" @click="openDoc('privacy')" />
-          <ScListItem :title="$t('mine.checkUpdate')" @click="updateOpen = true" />
+          <ScListItem :title="$t('mine.checkUpdate')" @click="openUpdate" />
           <ScListItem :title="$t('mine.version')" :arrow="false" @click="onVersionTap">
             <template #trailing>{{ version || "—" }}</template>
           </ScListItem>
@@ -347,17 +435,40 @@ async function handleLogout() {
     <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language')" :items="LANGUAGE_ITEMS"
       :value="localePreference" @select="chooseLanguage" />
 
-    <!-- 更新检查 -->
+    <!-- 更新检查：Android 直接下载 APK，其他平台保留官网入口 -->
     <ScDialog v-model:open="updateOpen" :title="$t('mine.checkUpdate')">
       <p class="dialog-text">
         {{ $t("mine.updateHint", { version: version || "—" }) }}
       </p>
+      <p v-if="updateState === 'checking'" class="dialog-text">
+        {{ $t("mine.updateChecking") }}
+      </p>
+      <p v-else-if="updateState === 'available' && updateInfo" class="dialog-text">
+        {{ $t("mine.updateAvailable", { version: updateInfo.version, notes: updateInfo.notes }) }}
+      </p>
+      <p v-else-if="updateState === 'downloading'" class="dialog-text">
+        {{ $t("mine.updateDownloading", { percent: updateProgress }) }}
+      </p>
+      <p v-else-if="updateState === 'installing'" class="dialog-text">
+        {{ $t("mine.updateInstalling") }}
+      </p>
+      <p v-if="updateError" class="dialog-error">{{ updateError }}</p>
       <template #actions>
-        <ScButton @click="updateOpen = false">
+        <ScButton :disabled="updateBusy" @click="updateOpen = false">
           {{ $t("common.cancel") }}
         </ScButton>
-        <ScButton type="primary" @click="openSite">
+        <ScButton @click="openSite">
           {{ $t("mine.openSite") }}
+        </ScButton>
+        <ScButton
+          v-if="updateState === 'available' && updateInfo"
+          type="primary"
+          @click="installUpdate"
+        >
+          {{ $t("mine.updateDownload") }}
+        </ScButton>
+        <ScButton v-else type="primary" :disabled="updateBusy" :loading="updateBusy" @click="checkUpdate">
+          {{ updateState === "checking" ? $t("mine.updateChecking") : $t("mine.checkUpdate") }}
         </ScButton>
       </template>
     </ScDialog>

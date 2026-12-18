@@ -864,6 +864,12 @@ button {
   color: var(--text-soft);
 }
 
+.dialog-error {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--danger);
+}
+
 .dialog-input {
   width: 100%;
   padding: 8px 10px;

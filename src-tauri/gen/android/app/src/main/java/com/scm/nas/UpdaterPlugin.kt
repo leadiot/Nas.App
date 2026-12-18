@@ -1,0 +1,76 @@
+package com.scm.nas
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import app.tauri.annotation.Command
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import java.io.File
+
+/**
+ * 应用内更新安装桥：把已下载的 APK 交给系统安装器。
+ *
+ * 普通应用不能静默安装，最终确认必然发生在系统安装界面；这里只负责
+ * 检查安装权限、打开授权页，以及用 FileProvider 生成合规的 content Uri。
+ */
+@TauriPlugin
+class UpdaterPlugin(private val activity: Activity) : Plugin(activity) {
+    @Command
+    fun canInstall(invoke: Invoke) {
+        val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            activity.packageManager.canRequestPackageInstalls()
+        } else {
+            true
+        }
+        val result = JSObject()
+        result.put("allowed", allowed)
+        invoke.resolveObject(result)
+    }
+
+    @Command
+    fun openInstallSettings(invoke: Invoke) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val uri = Uri.parse("package:${activity.packageName}")
+            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, uri)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.startActivity(intent)
+        }
+        invoke.resolve()
+    }
+
+    @Command
+    fun install(invoke: Invoke) {
+        val path = invoke.getArgs().getString("path", null)
+        if (path.isNullOrBlank()) {
+            invoke.reject("APK path is missing")
+            return
+        }
+        val file = File(path)
+        if (!file.exists()) {
+            invoke.reject("APK file not found")
+            return
+        }
+        val uri = FileProvider.getUriForFile(
+            activity,
+            "${activity.packageName}.fileprovider",
+            file,
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            activity.startActivity(intent)
+            invoke.resolve()
+        } catch (error: Exception) {
+            invoke.reject(error.message ?: "Unable to start installer")
+        }
+    }
+}

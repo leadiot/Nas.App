@@ -36,6 +36,25 @@ const KINDS = [
   { suffix: ".AppImage.tar.gz", key: (arch) => `linux-${arch}` },
 ];
 
+// Android 不走 Tauri updater（插件不支持移动端），单独放在 android 段供客户端自研流程读取。
+// 产物名由 release.yml 生成：Nas.App_<version>_android-<abi>.apk。
+function androidKey(name) {
+  const match = name.match(/android-(arm64|arm|x86_64|x86|universal)\.apk$/i);
+  return match ? match[1].toLowerCase() : null;
+}
+
+function readSha256(file) {
+  const sidecar = `${file}.sha256`;
+  if (!fs.existsSync(sidecar)) {
+    throw new Error(`缺少校验文件: ${path.basename(sidecar)}`);
+  }
+  const hash = fs.readFileSync(sidecar, "utf8").trim().split(/\s+/)[0];
+  if (!/^[0-9a-f]{64}$/i.test(hash)) {
+    throw new Error(`校验文件内容无效: ${path.basename(sidecar)}`);
+  }
+  return hash.toLowerCase();
+}
+
 function platformKey(name) {
   const kind = KINDS.find((item) => name.endsWith(item.suffix));
   if (!kind) return null;
@@ -55,9 +74,21 @@ function walk(dir) {
 }
 
 const platforms = {};
+const androidPackages = {};
 for (const file of walk(args.dir)) {
   const name = path.basename(file);
-  if (name.endsWith(".sig")) continue;
+  if (name.endsWith(".sig") || name.endsWith(".sha256")) continue;
+
+  const abi = androidKey(name);
+  if (abi) {
+    if (!name.includes(version)) throw new Error(`产物版本号与 ${version} 不一致: ${name}`);
+    if (androidPackages[abi]) throw new Error(`android-${abi} 有多个产物，请检查 ${args.dir}`);
+    androidPackages[abi] = {
+      sha256: readSha256(file),
+      url: `${baseUrl}${encodeURIComponent(name)}`,
+    };
+    continue;
+  }
 
   const key = platformKey(name);
   if (!key) continue;
@@ -74,15 +105,34 @@ for (const file of walk(args.dir)) {
 }
 
 const keys = Object.keys(platforms).sort();
-if (keys.length === 0) throw new Error(`${args.dir} 里没有可用的更新产物`);
+if (keys.length === 0 && Object.keys(androidPackages).length === 0) {
+  throw new Error(`${args.dir} 里没有可用的更新产物`);
+}
 
+const notes = args.notes || `${app.productName} ${version}`;
+const pubDate = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 const doc = {
   version,
-  notes: args.notes || `${app.productName} ${version}`,
-  pub_date: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+  notes,
+  pub_date: pubDate,
   platforms: Object.fromEntries(keys.map((key) => [key, platforms[key]])),
 };
 
+// 额外的 android 段不影响桌面 updater（它只按自己的 target 平台键取值）。
+if (Object.keys(androidPackages).length > 0) {
+  doc.android = {
+    version,
+    notes,
+    pub_date: pubDate,
+    packages: Object.fromEntries(
+      Object.keys(androidPackages)
+        .sort()
+        .map((abi) => [abi, androidPackages[abi]]),
+    ),
+  };
+}
+
 fs.mkdirSync(path.dirname(args.out), { recursive: true });
 fs.writeFileSync(args.out, `${JSON.stringify(doc, null, 2)}\n`);
-console.log(`latest.json -> ${path.relative(ROOT, args.out)} (${keys.join(", ")})`);
+const allKeys = [...keys, ...Object.keys(androidPackages).map((abi) => `android-${abi}`)].sort();
+console.log(`latest.json -> ${path.relative(ROOT, args.out)} (${allKeys.join(", ")})`);
