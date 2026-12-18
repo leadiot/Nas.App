@@ -182,10 +182,11 @@ jobs:
             echo "keyAlias=$ANDROID_KEY_ALIAS"
           } > src-tauri/gen/android/keystore.properties
 
-      - name: 打包（分 ABI APK + universal APK + universal AAB）
+      - name: 打包（universal APK + arm64 专用 APK + universal AAB）
         run: |
-          # 先出 universal APK 作为兜底，再出 4 个按 ABI 拆分的小 APK
-          # split-per-abi 会同时拆 AAB，所以 AAB 另做一次保留 universal 供商店按设备 ABI 分发
+          # universal APK 作为全架构兜底；split-per-abi 出的 4 个小包只保留 arm64，
+          # x86/x86_64 真机占比极低（模拟器用 universal 也能装），arm 老设备由 universal 兜底。
+          # split-per-abi 会同时拆 AAB，所以 AAB 另做一次保留 universal 供商店按设备 ABI 分发。
           npm run tauri -- android build --ci --apk
           npm run tauri -- android build --ci --apk --split-per-abi
           npm run tauri -- android build --ci --aab
@@ -194,10 +195,21 @@ jobs:
         run: |
           version=$(node -p "require('./src-tauri/tauri.conf.json').version")
           mkdir -p release/android
+          # 只收 universal 与 arm64，其余 ABI 不发布（客户端查不到对应包时自动回退 universal）
           for apk in src-tauri/gen/android/app/build/outputs/apk/*/release/*.apk; do
             [ -f "$apk" ] || continue
             abi=$(basename "$(dirname "$(dirname "$apk")")")
+            case "$abi" in
+              universal|arm64) ;;
+              *) continue ;;
+            esac
             cp "$apk" "release/android/Nas.App_${version}_android-${abi}.apk"
+          done
+          for abi in universal arm64; do
+            [ -f "release/android/Nas.App_${version}_android-${abi}.apk" ] || {
+              echo "缺少 ${abi} APK，请检查打包步骤" >&2
+              exit 1
+            }
           done
           cp src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab \
             "release/android/Nas.App_${version}_android-universal.aab"
@@ -270,7 +282,7 @@ jobs:
           {
             echo "## ${{ github.ref_name }}"
             echo
-            echo "桌面端 2 个平台专用版本，每个平台另附一个免安装通用包；Android 提供通用 APK / AAB 与按 ABI 拆分的专用 APK。"
+            echo "桌面端 2 个平台专用版本，每个平台另附一个免安装通用包；Android 提供通用 APK / AAB 与 arm64 专用 APK（其余 ABI 由通用包兜底）。"
             echo
             echo "| 平台 | 平台专用安装包 | 免安装通用包 | 自动更新包 |"
             echo "| --- | --- | --- | --- |"
