@@ -104,7 +104,7 @@ export default {
   "app.gtd.description": "任务清单，按状态、优先级与截止时间排列。",
   "app.gtd.add": "添加待办",
   "app.gtd.create": "新建任务",
-  "app.gtd.sync": "同步待办",
+  "app.gtd.sync": "同步",
   "app.gtd.syncing": "同步中…",
   "app.gtd.syncResult": "同步完成：上传 {uploaded}，下载 {downloaded}，失败 {failed}",
   "app.gtd.pendingSync": "未同步",

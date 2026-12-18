@@ -429,11 +429,11 @@ onMounted(() => load());
 <template>
   <ScPage :title="$t('app.gtd.title')" :description="$t('app.gtd.description')">
     <template #actions>
+      <ScButton :disabled="loading" @click="load()">{{ $t("common.refresh") }}</ScButton>
+      <ScButton type="primary" @click="openCreate">{{ $t("app.gtd.create") }}</ScButton>
       <ScButton :disabled="syncing" @click="syncTasks">
         {{ syncing ? $t("app.gtd.syncing") : $t("app.gtd.sync") }}
       </ScButton>
-      <ScButton type="primary" @click="openCreate">{{ $t("app.gtd.create") }}</ScButton>
-      <ScButton :disabled="loading" @click="load()">{{ $t("common.refresh") }}</ScButton>
     </template>
 
     <input v-model="quickTitle" class="input gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"

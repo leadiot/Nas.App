@@ -266,7 +266,7 @@ onDeactivated(() => {
   <ScPage :title="$t('menu.gtd')" :back="true" body-class="gtd-page">
     <template #actions>
       <template v-if="active">
-      <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
+        <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
       </template>
     </template>
 
@@ -289,7 +289,8 @@ onDeactivated(() => {
 
     <!-- 任务列表 -->
     <div v-if="visible.length" class="gtd-list">
-      <ScCard bare v-for="row in visible" :key="row.id" class="gtd-task" :class="{ done: row.handle === GTD_HANDLE.DONE }">
+      <ScCard bare v-for="row in visible" :key="row.id" class="gtd-task"
+        :class="{ done: row.handle === GTD_HANDLE.DONE }">
         <span class="cell-rail" :class="priorityRail(row.priority)"></span>
         <button type="button" class="gtd-check" :class="`h${row.handle}`"
           :title="$t('app.gtd.toggleTitle', { status: handleText(toggleTarget(row.handle)) })"
