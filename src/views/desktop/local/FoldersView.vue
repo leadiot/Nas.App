@@ -116,7 +116,8 @@ async function exportList(format) {
 }
 
 async function refresh() {
-  await refreshStatus();
+  // 状态接口失败不应挡住表格刷新；useTable 的 load 自己处理错误提示。
+  await refreshStatus().catch(() => {});
   await load();
 }
 
@@ -266,6 +267,9 @@ onDeactivated(stopStatusTimer);
   <ScPage fill :title="$t('menu.folders')" :description="$t('sync.folders.description')">
     <div class="toolbar">
       <div class="toolbar-group">
+        <ScButton :disabled="loading || busy" @click="refresh">
+          {{ $t("common.refresh") }}
+        </ScButton>
         <ScButton type="primary" :disabled="busy" @click="openCreate">
           {{ $t("sync.folders.create") }}
         </ScButton>
