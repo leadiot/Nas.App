@@ -288,7 +288,7 @@ export default {
   "update.installLater": "稍后安装",
   "update.installNow": "立即安装",
   "update.retry": "重试",
-  "update.versionButtonHint": "点击查看更新",
+  "update.versionButtonHint": "点击检查更新",
   "update.openDialog": "更新详情",
 
   "about.title": "关于",

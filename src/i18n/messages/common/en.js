@@ -288,7 +288,7 @@ export default {
   "update.installLater": "Install later",
   "update.installNow": "Install now",
   "update.retry": "Retry",
-  "update.versionButtonHint": "Click to view updates",
+  "update.versionButtonHint": "Click to check for updates",
   "update.openDialog": "Update details",
 
   "about.title": "About",

@@ -4,6 +4,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getAppInfo } from "@/api";
 import ScToast from "@/components/ScToast.vue";
 import { t } from "@/i18n";
+import { showToast } from "@/composables/useToast";
+import { updateConfigured } from "@/update";
 import { menuGroups, defaultMenu } from "@/desktopNav";
 import { logout, session } from "@/session";
 import { activeTab, activateTab, closeTab, openTab, tabStore } from "@/tabs";
@@ -53,7 +55,13 @@ function onShortcut(event) {
   }
 }
 
-const { check: checkUpdate, versionBadge, openDialog, setCurrentVersion } = useUpdate();
+const {
+  check: checkUpdate,
+  state: updateState,
+  versionBadge,
+  openDialog,
+  setCurrentVersion,
+} = useUpdate();
 
 onMounted(async () => {
   window.addEventListener("keydown", onShortcut);
@@ -76,9 +84,29 @@ onBeforeUnmount(() => {
   window.clearInterval(clockTimer);
 });
 
-// 启动后静默检查更新（跳过版本不弹窗，顶栏版本号仍可随时手动打开）。
+// 启动后静默检查更新（跳过版本不弹窗，顶栏版本号可随时手动检查）。
 async function checkUpdateOnStartup() {
   await checkUpdate({ silent: true });
+}
+
+// 顶栏版本号默认点击执行检测更新，结果与后续流程交给全局对话框。
+// 已有进行中 / 待处理的更新时改为打开对话框：check() 会清空已下载的包与
+// pending 更新实例，重复检测会丢掉下载结果。
+async function onVersionClick() {
+  if (["available", "downloading", "downloaded", "installing"].includes(updateState.status)) {
+    openDialog();
+    return;
+  }
+  if (updateState.status === "checking") return;
+
+  if (!(await updateConfigured())) {
+    showToast(t("settings.updateNotConfigured"), "error");
+    return;
+  }
+  const info = await checkUpdate({ silent: false });
+  if (!info && updateState.status !== "error") {
+    showToast(t("settings.updateLatest"), "success");
+  }
 }
 
 async function handleLogout() {
@@ -120,7 +148,7 @@ async function handleLogout() {
           variant="text"
           size="small"
           :title="$t('update.versionButtonHint')"
-          @click="openDialog"
+          @click="onVersionClick"
         >{{ versionBadge }}</ScButton>
         <span v-if="session.info" class="topbar-user">
           {{ session.info.user_names || session.info.terminal_names }}
