@@ -7,13 +7,13 @@ import {
   installDownloadedUpdate,
   isDesktop,
 } from "@/update";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   createChannel,
   desktopIsPortable,
   desktopUpdateCheck,
   desktopUpdateDownload,
   desktopUpdateInstall,
-  browserOpen,
 } from "@/api";
 
 // localStorage 键：记住用户「跳过」的版本，避免每次启动都打扰。
@@ -29,7 +29,7 @@ const state = reactive({
   notes: "",
   percent: 0,
   error: "",
-  downloadPage: "https://www.c-nas.net/",
+  downloadPage: "http://www.c-nas.net/",
 });
 
 const dialogOpen = ref(false);
@@ -256,8 +256,10 @@ function closeDialog() {
   dialogOpen.value = false;
 }
 
+// 下载页用系统默认浏览器打开：browser_open 在桌面端是内嵌浏览窗口（帮助中心等用它），
+// 这里需要跳出应用，走 opener 插件的 open_url（capabilities 已含 opener:default）。
 function openDownloadPage() {
-  browserOpen(state.downloadPage).catch(() => {});
+  openUrl(state.downloadPage).catch(() => {});
 }
 
 function reset() {
