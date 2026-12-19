@@ -8,6 +8,9 @@ import { applyTheme } from "@/theme";
 
 export const preferences = reactive({
   contextMenu: false,
+  // 移动端图片查看器的滑动切图方向：vertical（默认，上下）/ horizontal（水平）。
+  // 与后端 ui.image_swipe 对应，查看器直接读这一响应式状态。
+  imageSwipe: "vertical",
 });
 
 /**
@@ -35,6 +38,8 @@ export async function loadPreferences() {
     const config = await getConfig();
     const ui = config?.ui ?? {};
     preferences.contextMenu = Boolean(ui.context_menu);
+    // 只认两个合法值，未知值回退到默认「上下滑动」。
+    preferences.imageSwipe = ui.image_swipe === "horizontal" ? "horizontal" : "vertical";
     applyTheme(ui.theme);
     applyPalette(ui.palette);
   } catch {

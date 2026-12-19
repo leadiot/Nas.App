@@ -34,7 +34,7 @@ import { HELP_URL, SITE_URL } from "@/links";
 import { openMobilePage } from "@/mobileNav";
 import { logout, session } from "@/session";
 import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
-import { updateConfig } from "@/preferences";
+import { preferences, updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
 import { errorText } from "@/utils/format";
 import { useBackHandler } from "@/composables/useBackHandler";
@@ -52,6 +52,12 @@ const THEME_ITEMS = [
   { key: "dark", labelKey: "settings.themeDark" },
 ];
 
+// key 与后端 UiConfig.image_swipe 一致：默认上下，仅移动端图片查看器读取。
+const IMAGE_SWIPE_ITEMS = [
+  { key: "vertical", labelKey: "settings.imageSwipeVertical" },
+  { key: "horizontal", labelKey: "settings.imageSwipeHorizontal" },
+];
+
 const version = ref("");
 const notice = ref("");
 const doc = ref(null);
@@ -62,6 +68,9 @@ const paletteOpen = ref(false);
 const paletteSaving = ref(false);
 const paletteError = ref("");
 const languageOpen = ref(false);
+const imageSwipeOpen = ref(false);
+const imageSwipeSaving = ref(false);
+const imageSwipeError = ref("");
 const updateOpen = ref(false);
 const updateState = ref("idle");
 const updateInfo = ref(null);
@@ -73,7 +82,7 @@ const syncError = ref("");
 
 useBackHandler(doc, () => { doc.value = null; });
 
-usePageToast({ themeError, paletteError, syncError, updateError, notice });
+usePageToast({ themeError, paletteError, imageSwipeError, syncError, updateError, notice });
 const syncForm = reactive({
   sync: { concurrency: 4, chunk_size_mb: 4, wifi_only: true },
   backup: { auto_clean: true, retain_days: 30 },
@@ -100,6 +109,10 @@ const paletteLabel = computed(() => {
 const languageLabel = computed(() => {
   const option = localeOptions.find((item) => item.value === localePreference.value);
   return option ? (option.label ?? t(option.labelKey)) : t("settings.followSystem");
+});
+const imageSwipeLabel = computed(() => {
+  const item = IMAGE_SWIPE_ITEMS.find((option) => option.key === preferences.imageSwipe);
+  return t(item?.labelKey ?? "settings.imageSwipeVertical");
 });
 
 // 单选弹层的 items 用标准契约 { key, labelKey | label }，文案由 ScChoiceDialog 内 $t 展开
@@ -310,6 +323,37 @@ function chooseLanguage(value) {
   languageOpen.value = false;
 }
 
+// 图片查看器滑动方向：改响应式偏好立即生效，再持久化到系统配置；失败回滚。
+function openImageSwipe() {
+  imageSwipeError.value = "";
+  imageSwipeOpen.value = true;
+}
+
+async function chooseImageSwipe(value) {
+  if (imageSwipeSaving.value) {
+    return;
+  }
+  if (value === preferences.imageSwipe) {
+    imageSwipeOpen.value = false;
+    return;
+  }
+
+  const previous = preferences.imageSwipe;
+  imageSwipeError.value = "";
+  preferences.imageSwipe = value;
+  imageSwipeSaving.value = true;
+
+  try {
+    await updateConfig({ ui: { image_swipe: value } });
+    imageSwipeOpen.value = false;
+  } catch (error) {
+    preferences.imageSwipe = previous;
+    imageSwipeError.value = errorText(error);
+  } finally {
+    imageSwipeSaving.value = false;
+  }
+}
+
 // 同步参数：并发数与分片大小，先亮出弹窗再读取当前配置
 async function openSync() {
   syncError.value = "";
@@ -423,6 +467,9 @@ async function handleLogout() {
           <ScListItem :title="$t('settings.language')" @click="languageOpen = true">
             <template #trailing>{{ languageLabel }}</template>
           </ScListItem>
+          <ScListItem :title="$t('settings.imageSwipe')" @click="openImageSwipe">
+            <template #trailing>{{ imageSwipeLabel }}</template>
+          </ScListItem>
         </ScList>
       </ScCard>
     </section>
@@ -469,6 +516,10 @@ async function handleLogout() {
     <!-- 语言选择 -->
     <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language')" :items="LANGUAGE_ITEMS"
       :value="localePreference" @select="chooseLanguage" />
+
+    <!-- 图片查看器滑动切换方向 -->
+    <ScChoiceDialog v-model:open="imageSwipeOpen" :title="$t('settings.imageSwipe')" :items="IMAGE_SWIPE_ITEMS"
+      :value="preferences.imageSwipe" @select="chooseImageSwipe" />
 
     <!-- 更新检查：Android 直接下载 APK，其他平台保留官网入口 -->
     <ScDialog v-model:open="updateOpen" :title="$t('mine.checkUpdate')">

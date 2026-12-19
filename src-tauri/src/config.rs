@@ -66,6 +66,19 @@ pub struct UiConfig {
     /// 桌面端关闭窗口行为：ask（每次询问）/ hide（隐藏到托盘）/ quit（退出）。
     /// 移动端无窗口概念，该字段不生效。
     pub close_action: String,
+    /// 移动端图片查看器的滑动切换方向：vertical（默认，上下）/ horizontal（水平）。
+    /// 只影响移动端查看器，桌面端不生效。
+    pub image_swipe: String,
+}
+
+impl AppConfig {
+    /// 收敛非法取值，避免手工编辑 config.json 或旧前端写入未知值导致行为异常。
+    pub fn normalized(mut self) -> Self {
+        if self.ui.image_swipe != "horizontal" {
+            self.ui.image_swipe = "vertical".to_string();
+        }
+        self
+    }
 }
 
 impl Default for AppConfig {
@@ -122,6 +135,7 @@ impl Default for UiConfig {
             remember_window: true,
             context_menu: false,
             close_action: "ask".to_string(),
+            image_swipe: "vertical".to_string(),
         }
     }
 }
@@ -130,18 +144,42 @@ fn config_path(dir: &Path) -> PathBuf {
     dir.join(CONFIG_FILE)
 }
 
-/// 读取配置，文件不存在或格式错误时返回默认配置。
+/// 读取配置，文件不存在或格式错误时返回默认配置；旧配置缺少新字段时由 serde 补默认值。
 pub fn load(dir: &Path) -> AppConfig {
     fs::read_to_string(config_path(dir))
         .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
+        .and_then(|text| serde_json::from_str::<AppConfig>(&text).ok())
         .unwrap_or_default()
+        .normalized()
 }
 
 /// 写入配置到应用配置目录。
 pub fn save(dir: &Path, config: &AppConfig) -> AppResult<()> {
     fs::create_dir_all(dir)?;
-    let text = serde_json::to_string_pretty(config)?;
+    let text = serde_json::to_string_pretty(&config.clone().normalized())?;
     fs::write(config_path(dir), text)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn image_swipe_defaults_to_vertical() {
+        assert_eq!(UiConfig::default().image_swipe, "vertical");
+        // 旧 config.json 没有该字段时由 serde 补默认值。
+        let config: AppConfig = serde_json::from_str(r#"{"ui":{"theme":"dark"}}"#).unwrap();
+        assert_eq!(config.ui.image_swipe, "vertical");
+        assert_eq!(config.ui.theme, "dark");
+    }
+
+    #[test]
+    fn image_swipe_normalizes_unknown_values() {
+        let mut config = AppConfig::default();
+        config.ui.image_swipe = "horizontal".to_string();
+        assert_eq!(config.clone().normalized().ui.image_swipe, "horizontal");
+        config.ui.image_swipe = "diagonal".to_string();
+        assert_eq!(config.normalized().ui.image_swipe, "vertical");
+    }
 }

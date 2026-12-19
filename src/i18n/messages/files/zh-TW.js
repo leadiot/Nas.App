@@ -90,6 +90,7 @@ export default {
   "imageViewer.deleted": "已刪除",
   "imageViewer.shareUnsupported": "目前環境不支援分享圖片",
   "imageViewer.shareFailed": "分享失敗",
+  "imageViewer.loading": "正在載入圖片...",
   "imageViewer.loadFailed": "圖片載入失敗，請檢查網路後重試",
 
   "audioPlayer.unknownArtist": "未知藝術家",

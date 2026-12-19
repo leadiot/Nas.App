@@ -81,7 +81,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   - 图片用 `remoteMediaUrl(id)`（`Vf` → `/Api/NasFile/Vf/{id}`），音频 / 视频用 `remoteDownloadUrl(id)`（`Df` → `/Api/NasFile/Df/{id}`）；两者都是服务端直链、不需 `Authorization`，不要下载到本地或做本地代理。本地文件用 `convertFileSrc`。
   - 跨端共享的 `openFile.js`、移动端 `RemoteSpaceView` / 文档库 / 音乐详情已按上面分流；桌面 `PublicView.vue` 沿用单一 `Vf` 地址，不要改 desktop。
   - 文本用 `remoteText(id)` 取内容交给 `TextViewerView`；未知类型弹确认框，确认后 `remoteOpen(id, name)` 下载到临时目录并调用系统默认应用。
-  - 桌面 `ImageViewerView` 接 `images`（字符串或 `{ path, name }`）与 `default-index`；音频/视频查看器接 `src`/`name`，不传 `src` 时退回 `MediaView` 的目录浏览模式。移动端查看器在 `views/mobile/viewer/`，按 Nas.Android 独立实现，不复用桌面组件。
+  - 桌面 `ImageViewerView` 接 `images`（字符串或 `{ path, name }`）与 `default-index`；音频/视频查看器接 `src`/`name`，不传 `src` 时退回 `MediaView` 的目录浏览模式。移动端查看器在 `views/mobile/viewer/`，按 Nas.Android 独立实现，不复用桌面组件；移动端 `ImageViewerView` 在未放大时按系统配置 `ui.image_swipe`（`vertical` 默认上下 / `horizontal` 水平）选一个主轴滑动翻页（左滑或上滑下一张，首次超阈值锁定到配置主轴，另一方向不响应），放大后仍是拖拽平移，加载提示延迟 180ms 显示并带转圈、文件名与序号；配置在移动端「我的 → 一般设置 → 图片切换方式」用 `ScChoiceDialog` 选择，前端响应式状态在 `preferences.js` 的 `preferences.imageSwipe`，后端 `config.rs` 的 `AppConfig::normalized()` 收敛非法值。
 - 绑定页协议/条款：`public/terms.html`、`public/privacy.html` 是这两份文档的唯一来源，随 `dist` 打进安装包，绑定页用 `.dialog` + 同源 `iframe` 弹层展示（离线可读，不走 BrowserView）；网站部署也应从这里取。只有帮助中心走 `browserOpen`。
 - 绑定页扫码：二维码内容为 `服务地址;设备码;设备密码`（与网页端 `Scm.Vue` 设备页生成的格式一致），前端用 `jsqr` 在 canvas 上解码后只回填表单、不自动提交。服务端没有二维码下发与轮询接口，不要改成在线校验。
 - 文案：所有界面文案必须走 i18n，`messages/` 下按命名空间拆成扁平 key，支持 `{name}` 插值；新增 key 必须同时补 zh-CN / zh-TW / en 三份。后端返回的错误文案为中文，可直接展示。

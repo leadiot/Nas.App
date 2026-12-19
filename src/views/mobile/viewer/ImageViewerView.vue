@@ -1,7 +1,7 @@
 <!--
  * 移动端图片浏览器：对齐 Nas.Android ImageViewerActivity 的交互——
- * 全屏黑底、ViewPager 式左右翻页、顶部文件名与「n / total」、底部上一张/下一张/旋转/分享/删除，
- * 单击切换上下工具栏，双击与捏合缩放、放大后拖拽平移。
+ * 全屏黑底、按系统配置选择上下（默认）或左右滑动翻页、顶部文件名与「n / total」、底部上一张/下一张/旋转/分享/删除，
+ * 单击切换上下工具栏，双击与捏合缩放、放大后拖拽平移；加载中给出转圈、文件名与序号提示。
  * 同目录图片列表由 common/filePreview 单例提供，返回后列表页由 KeepAlive 保留目录层级。
 -->
 <script setup>
@@ -16,6 +16,7 @@ import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
+import { preferences } from "@/preferences";
 import { errorText } from "@/utils/format";
 import { previewFile, removePreviewEntry, setPreviewIndex } from "@/views/common/filePreview";
 import { useBackHandler } from "@/composables/useBackHandler";
@@ -27,7 +28,10 @@ const DOUBLE_TAP_MS = 300;
 
 const stage = ref(null);
 const pageEl = ref(null);
-const loading = ref(false);
+// 加载提示延迟显示：翻页时图片常命中缓存，立即闪一行文字反而像卡顿；
+// 180ms 后才出提示，重试时立即显示。
+const showLoading = ref(false);
+let loadingTimer = null;
 const failed = ref(false);
 // 点击重试时给图片地址追加时间戳，强制 WebView 重新请求（不改动当前路径本身）。
 const reloadToken = ref(0);
@@ -88,24 +92,44 @@ const src = computed(() => {
   }
 });
 
+function setLoading(value, immediate = false) {
+  if (loadingTimer) {
+    clearTimeout(loadingTimer);
+    loadingTimer = null;
+  }
+  if (!value) {
+    showLoading.value = false;
+    return;
+  }
+  // 重试时已经立即显示了，src 变化触发的 watch 不要再重启定时器造成空档。
+  if (immediate || showLoading.value) {
+    showLoading.value = true;
+    return;
+  }
+  loadingTimer = setTimeout(() => {
+    showLoading.value = true;
+    loadingTimer = null;
+  }, 180);
+}
+
 function onImageLoad() {
-  loading.value = false;
+  setLoading(false);
   failed.value = false;
 }
 
 function onImageError() {
-  loading.value = false;
+  setLoading(false);
   failed.value = true;
 }
 
 watch(src, (value) => {
-  loading.value = Boolean(value);
+  setLoading(Boolean(value));
   failed.value = false;
 }, { immediate: true });
 
 function retryLoad() {
   failed.value = false;
-  loading.value = Boolean(src.value);
+  setLoading(Boolean(src.value), true);
   reloadToken.value += 1;
 }
 
@@ -122,12 +146,13 @@ const scale = ref(1);
 const panX = ref(0);
 const panY = ref(0);
 const swipeDx = ref(0);
+const swipeDy = ref(0);
 const dragging = ref(false);
 const angles = ref({});
 const angle = computed(() => angles.value[current.value?.path] ?? 0);
 
 const imageStyle = computed(() => ({
-  transform: `translate3d(${panX.value + swipeDx.value}px, ${panY.value}px, 0) scale(${scale.value}) rotate(${angle.value}deg)`,
+  transform: `translate3d(${panX.value + swipeDx.value}px, ${panY.value + swipeDy.value}px, 0) scale(${scale.value}) rotate(${angle.value}deg)`,
 }));
 
 function clampPan() {
@@ -153,6 +178,7 @@ function resetTransform() {
   panX.value = 0;
   panY.value = 0;
   swipeDx.value = 0;
+  swipeDy.value = 0;
   dragging.value = false;
 }
 
@@ -244,7 +270,10 @@ function close() {
   }
 }
 
-// —— 手势：左右翻页 / 单击工具栏 / 双击缩放 / 捏合缩放 / 放大平移 ——
+// —— 手势：按配置主轴翻页 / 单击工具栏 / 双击缩放 / 捏合缩放 / 放大平移 ——
+// 系统配置 ui.image_swipe：vertical（默认，上下）/ horizontal（水平），
+// preferences.js 启动时载入，设置页改动后同一响应式状态立即生效。
+const swipeAxis = computed(() => (preferences.imageSwipe === "horizontal" ? "x" : "y"));
 let gesture = null;
 let pinch = null;
 let lastTap = 0;
@@ -271,6 +300,7 @@ function onTouchStart(event) {
       panX: panX.value,
       panY: panY.value,
       moved: false,
+      axis: null,
     };
     dragging.value = scale.value > MIN_SCALE;
   }
@@ -291,15 +321,22 @@ function onTouchMove(event) {
 
   const dx = touches[0].clientX - gesture.x;
   const dy = touches[0].clientY - gesture.y;
-  if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+  // 首次超过阈值时锁主轴：仅当手势主导方向与配置一致才算翻页，
+  // 否则记为 moved 但不产生位移（垂直/水平方向互不干扰，也不会误触发单击）。
+  if (!gesture.axis && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+    const dominant = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    gesture.axis = dominant === swipeAxis.value ? swipeAxis.value : "none";
     gesture.moved = true;
   }
   if (scale.value > MIN_SCALE) {
     panX.value = gesture.panX + dx;
     panY.value = gesture.panY + dy;
     clampPan();
-  } else if (gesture.moved && Math.abs(dx) > Math.abs(dy)) {
+  } else if (gesture.axis === "x") {
     swipeDx.value = dx;
+  } else if (gesture.axis === "y") {
+    // 上滑下一张、下滑上一张，给与水平翻页一致的跟手位移反馈。
+    swipeDy.value = dy;
   }
 }
 
@@ -323,14 +360,20 @@ function onTouchEnd(event) {
   }
 
   const moved = gesture.moved;
+  const axis = gesture.axis;
   gesture = null;
   dragging.value = false;
 
   if (moved) {
-    if (scale.value === MIN_SCALE && Math.abs(swipeDx.value) > SWIPE_THRESHOLD) {
-      step(swipeDx.value < 0 ? 1 : -1);
+    if (scale.value === MIN_SCALE && axis === swipeAxis.value) {
+      const delta = axis === "x" ? swipeDx.value : swipeDy.value;
+      // 左滑 / 上滑（delta < 0）切到下一张，右滑 / 下滑回到上一张。
+      if (Math.abs(delta) > SWIPE_THRESHOLD) {
+        step(delta < 0 ? 1 : -1);
+      }
     }
     swipeDx.value = 0;
+    swipeDy.value = 0;
     return;
   }
 
@@ -438,6 +481,10 @@ onBeforeUnmount(() => {
     clearTimeout(tapTimer);
     tapTimer = null;
   }
+  if (loadingTimer) {
+    clearTimeout(loadingTimer);
+    loadingTimer = null;
+  }
 });
 </script>
 
@@ -458,6 +505,7 @@ onBeforeUnmount(() => {
       <img
         v-if="src && !failed"
         class="image"
+        :class="{ 'image-loading': showLoading }"
         :src="src"
         :alt="current?.name || ''"
         :style="imageStyle"
@@ -465,10 +513,16 @@ onBeforeUnmount(() => {
         @load="onImageLoad"
         @error="onImageError"
       />
-      <div v-if="loading" class="state">{{ $t("common.loading") }}</div>
+      <div v-if="showLoading" class="state state-loading">
+        <span class="loading-spinner" aria-hidden="true"></span>
+        <span>{{ $t("imageViewer.loading") }}</span>
+        <span v-if="current?.name" class="state-name" :title="current.name">{{ current.name }}</span>
+        <span v-if="total > 1" class="state-index">{{ indexText }}</span>
+      </div>
       <div v-else-if="failed" class="state state-error">
         <ScIcon name="toast-alert" :size="40" color="var(--sc-on-surface-hint)" />
         <span>{{ $t("imageViewer.loadFailed") }}</span>
+        <span v-if="current?.name" class="state-name" :title="current.name">{{ current.name }}</span>
         <ScButton round class="retry-btn" @click="retryLoad">
           {{ $t("common.retry") }}
         </ScButton>
@@ -577,21 +631,58 @@ onBeforeUnmount(() => {
   user-select: none;
   transform-origin: center center;
   will-change: transform;
+  transition: opacity 0.18s ease;
+}
+
+/* 加载提示出现时压暗尚未替换的旧图，避免新旧图与提示叠在一起看不清 */
+.image-loading {
+  opacity: 0.32;
 }
 
 .state {
   position: absolute;
-  color: #b9c0cc;
-  font-size: 14px;
-}
-
-.state-error {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  max-width: 82%;
   padding: 0 24px;
+  color: #b9c0cc;
+  font-size: 14px;
   text-align: center;
+}
+
+.state-loading,
+.state-error {
+  gap: 12px;
+}
+
+.loading-spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: iv-spin 0.8s linear infinite;
+}
+
+@keyframes iv-spin {
+  to { transform: rotate(360deg); }
+}
+
+.state-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: #8f97a5;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state-index {
+  color: #8f97a5;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 
