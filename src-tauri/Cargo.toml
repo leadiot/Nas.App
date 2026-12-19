@@ -19,11 +19,11 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 name = "nas-app"
 path = "src/main.rs"
 
-# portable 免安装版自更新的替换器：下载解压后由主程序独立拉起，
+# portable 免安装版自更新的替换器：随包放在 upgrade/ 目录，下载解压后由主程序独立拉起，
 # 等待主程序退出 → 覆盖 exe → 重启。仅桌面端产物需要，打进 portable.zip。
 [[bin]]
-name = "nas-update-helper"
-path = "src/bin/nas-update-helper.rs"
+name = "upgrade"
+path = "src/bin/upgrade.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

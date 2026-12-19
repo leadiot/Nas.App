@@ -1,13 +1,14 @@
-//! portable 免安装版自更新的替换器（独立 exe）。
+//! portable 免安装版自更新的替换器（独立 exe，随包常驻 `upgrade/upgrade.exe`）。
 //!
 //! 由主程序在下载并解压新版本后以独立进程拉起。职责单一：
-//! 等待主程序释放对 exe 的占用 → 备份旧 exe → 覆盖为新 exe → 重启应用 → 自删除。
+//! 等待主程序释放对 exe 的占用 → 备份旧 exe → 覆盖为新 exe → 重启应用。
+//! 不解散自身：它是随包常驻资源，下载包与解压暂存由主程序重启后清理。
 //!
 //! Windows 上正在运行的 exe 无法被写打开/覆盖，因此用「目标 exe 可写」作为
 //! 主程序已退出的信号（纯 std，无需额外系统 API）；Unix 上运行的 exe 可被
 //! 原子替换（inode 语义），该检测会立即通过，符合预期。
 //!
-//! 用法：nas-update-helper <source_new_exe> <target_exe> <work_dir>
+//! 用法：upgrade <source_new_exe> <target_exe> <work_dir>
 //!   source_new_exe 解压出来的新版主程序
 //!   target_exe     当前正在运行（即将被替换）的主程序
 //!   work_dir       重启新程序时使用的工作目录（portable 的 data/ 相对它）
@@ -28,7 +29,7 @@ const WAIT_TIMEOUT: Duration = Duration::from_secs(60);
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.len() < 3 {
-        eprintln!("usage: nas-update-helper <source_new_exe> <target_exe> <work_dir>");
+        eprintln!("usage: upgrade <source_new_exe> <target_exe> <work_dir>");
         std::process::exit(1);
     }
     let source = PathBuf::from(&args[0]);
@@ -77,22 +78,6 @@ fn main() {
         eprintln!("启动新版本失败");
         std::process::exit(1);
     }
-
-    // 自删除：Windows 上 exe 运行中不能删自身，用独立 cmd 延迟删除；Unix 直接删。
-    #[cfg(windows)]
-    {
-        if let Ok(self_path) = env::current_exe() {
-            let quoted = self_path.to_string_lossy().replace('"', "");
-            let script = format!(
-                "cmd /V:ON /C \"ping 127.0.0.1 -n 2 >nul & del /q \"{quoted}\" >nul 2>&1\""
-            );
-            let _ = Command::new("cmd").args(["/C", &script]).spawn();
-        }
-    }
-    #[cfg(not(windows))]
-    {
-        if let Ok(self_path) = env::current_exe() {
-            let _ = std::fs::remove_file(self_path);
-        }
-    }
+    // 不自删：本程序随包常驻 upgrade/，下次更新还要复用；
+    // 下载包与解压暂存由主程序重启后的 cleanup_upgrade_dir 清理。
 }

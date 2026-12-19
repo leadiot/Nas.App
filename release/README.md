@@ -199,4 +199,4 @@ Gitee 限制：**单附件 ≤100MB**（GVP 200MB），**仓库附件总容量 �
 
 其它脚本：`pack.ps1`（一键打包，见根 README「打包与发布」）、`gen-latest-json.mjs`（生成自动更新用的 `latest.json`，CI 调用）、`build-android-debug.ps1`（Android 调试包）。
 
-`latest.json` 的 `platforms` 段给安装版 Tauri updater 用（带 `.sig` 签名）；`portable` 段给免安装版自研更新用（只有 `url + sha256`，校验靠 SHA256），`android` 段给移动端用。三个段共用同一份版本号与更新说明。`-portable.zip` 内已含 `nas-update-helper`，下载脚本按白名单同步该 zip 即可让 portable 用户获得应用内更新。安装版与便携版由主程序同目录的 `install.info` 标识文件区分（`tauri.release.conf.json` 的 `bundle.resources` 在打包时把 `nsis/install.info` 静态打进 NSIS 安装包，卸载由安装器清理）；`-portable.zip` 不含该文件，手动分发时不要往解压目录里放同名文件，否则会被判成安装版而走 Tauri updater。
+`latest.json` 的 `platforms` 段给安装版 Tauri updater 用（带 `.sig` 签名）；`portable` 段给免安装版自研更新用（只有 `url + sha256`，校验靠 SHA256），`android` 段给移动端用。三个段共用同一份版本号与更新说明。`-portable.zip` 内已含 `upgrade/upgrade.exe` 替换器，下载脚本按白名单同步该 zip 即可让 portable 用户获得应用内更新；更新时下载的 zip 与解压暂存也放在该 `upgrade/` 目录，重启后自动清理，只保留替换器（勿手动删除）。安装版与便携版由主程序同目录的 `install.info` 标识文件区分（`tauri.release.conf.json` 的 `bundle.resources` 在打包时把 `nsis/install.info` 静态打进 NSIS 安装包，卸载由安装器清理）；`-portable.zip` 不含该文件，手动分发时不要往解压目录里放同名文件，否则会被判成安装版而走 Tauri updater。

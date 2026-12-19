@@ -287,6 +287,11 @@ pub fn run() {
             #[cfg(desktop)]
             setup_tray(app)?;
 
+            // portable 更新残留（下载的 zip、.part、pending/ 暂存）在启动时清掉，
+            // 只保留随包常驻的 upgrade/upgrade.exe。
+            #[cfg(desktop)]
+            commands::cleanup_upgrade_dir(app.app_handle());
+
             // 关闭行为拦截放在最后：此时 AppState 与配置目录都已就绪。
             #[cfg(desktop)]
             setup_close_handler(app.app_handle(), &config_dir, close_decided);

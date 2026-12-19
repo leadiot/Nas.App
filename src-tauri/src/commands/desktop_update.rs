@@ -4,9 +4,13 @@
 //! 静态打进 NSIS 安装器（目标路径 `install.info`，与主程序同目录），继续走 tauri-plugin-updater；
 //! portable 解压目录不带该标记，走这里的自研流程：
 //! 读取 latest.json 的 portable 段，下载 zip 并校验 SHA256，
-//! 解压后拉起独立 helper 覆盖 exe 并重启。
+//! 解压后拉起 `upgrade/upgrade.exe` 覆盖 exe 并重启。
 //! 判断只看这一个标记文件，不依赖卸载器名称、安装路径等平台差异。
 //! 与移动端的 APK 更新共用同一份 latest.json，只是读取不同的段。
+//!
+//! 更新相关文件集中在应用目录的 `upgrade/`：随包常驻的替换器 `upgrade.exe`、
+//! 下载的 portable.zip（含 .part）、解压暂存 `pending/`。目录不可写时
+//! （Linux AppImage 等只读挂载）自动回退到系统缓存的同名目录。
 
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -47,6 +51,99 @@ fn endpoints(app: &AppHandle) -> Vec<String> {
 /// 安装版标记文件：打包时由 release 配置的 `bundle.resources` 映射到主程序同目录，
 /// portable 包不含此文件。名称需与 `nsis/install.info` 及配置里的目标路径保持一致。
 const INSTALL_MARKER: &str = "install.info";
+
+/// 更新工作目录名（主程序同目录），随包分发的替换器与下载文件都放这里。
+const UPGRADE_DIR: &str = "upgrade";
+
+/// 随包常驻的替换器文件名；与 Cargo `[[bin]] name = "upgrade"` 一致。
+fn helper_file_name() -> &'static str {
+    if cfg!(windows) { "upgrade.exe" } else { "upgrade" }
+}
+
+/// 主程序目录（exe 所在目录），取不到时返回 None。
+fn app_dir() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+}
+
+/// 定位随包常驻的替换器：优先 `upgrade/` 子目录（portable 布局），
+/// 回退到主程序同目录根（NSIS 安装版布局 —— bundler 把所有非主 bin 平铺到 `$INSTDIR`）。
+/// 只认确实存在的文件，便于单测；返回 None 时由调用方给出明确错误。
+fn find_helper_in(dir: &Path) -> Option<PathBuf> {
+    let nested = dir.join(UPGRADE_DIR).join(helper_file_name());
+    if nested.is_file() {
+        return Some(nested);
+    }
+    let flat = dir.join(helper_file_name());
+    if flat.is_file() {
+        return Some(flat);
+    }
+    None
+}
+
+/// 用探针文件确认目录可写（只读挂载、Program Files 等场景会失败）。
+fn writable(dir: &Path) -> bool {
+    let probe = dir.join(".writable");
+    match std::fs::write(&probe, b"") {
+        Ok(()) => {
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// 更新工作目录：优先主程序同级的 `upgrade/`，不可写时回退到系统缓存的 `upgrade/`。
+/// 下载包、.part、解压暂存都落在这里；返回前确保目录已创建且可写。
+fn upgrade_dir(app: &AppHandle) -> AppResult<PathBuf> {
+    if let Some(dir) = app_dir() {
+        let candidate = dir.join(UPGRADE_DIR);
+        if std::fs::create_dir_all(&candidate).is_ok() && writable(&candidate) {
+            return Ok(candidate);
+        }
+    }
+    let fallback = app
+        .path()
+        .cache_dir()
+        .map_err(|error| AppError::Io(error.to_string()))?
+        .join(UPGRADE_DIR);
+    std::fs::create_dir_all(&fallback).map_err(|e| AppError::Io(e.to_string()))?;
+    if !writable(&fallback) {
+        return Err(AppError::Io("更新目录不可写，且系统缓存同样不可写".to_string()));
+    }
+    Ok(fallback)
+}
+
+/// 纯清理：只保留随包常驻的替换器，其余（下载包、.part、pending/）全删。
+fn cleanup_in(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let keep = helper_file_name();
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy() == keep {
+            continue;
+        }
+        let path = entry.path();
+        if path.is_dir() {
+            let _ = std::fs::remove_dir_all(&path);
+        } else {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+/// 启动时清理更新工作目录。仅 portable 生效，安装版不走自研更新，
+/// 避免误删用户自己在安装目录里建的同名目录。
+pub fn cleanup_upgrade_dir(app: &AppHandle) {
+    if !desktop_is_portable() {
+        return;
+    }
+    if let Ok(dir) = upgrade_dir(app) {
+        cleanup_in(&dir);
+    }
+}
 
 /// 纯判断：给定目录里有 `install.info` 即视为安装版，否则 portable。
 fn is_portable_in(dir: &Path) -> bool {
@@ -204,12 +301,7 @@ pub async fn desktop_update_download(
         .and_then(|name| name.to_str())
         .ok_or_else(|| AppError::Api("无效的 portable 包文件名".to_string()))?;
 
-    let dir = app
-        .path()
-        .cache_dir()
-        .map_err(|error| AppError::Io(error.to_string()))?
-        .join("updates");
-    tokio::fs::create_dir_all(&dir).await?;
+    let dir = upgrade_dir(&app)?;
     let target = dir.join(safe_name);
     let partial = dir.join(format!("{safe_name}.part"));
 
@@ -286,12 +378,7 @@ pub async fn desktop_update_install(app: AppHandle, zip_path: String) -> AppResu
         return Err(AppError::Api("更新包不存在，请重新下载".to_string()));
     }
 
-    let cache = app
-        .path()
-        .cache_dir()
-        .map_err(|error| AppError::Io(error.to_string()))?
-        .join("updates");
-    let extract_dir = cache.join("pending");
+    let extract_dir = upgrade_dir(&app)?.join("pending");
     if extract_dir.exists() {
         tokio::fs::remove_dir_all(&extract_dir).await?;
     }
@@ -329,29 +416,32 @@ pub async fn desktop_update_install(app: AppHandle, zip_path: String) -> AppResu
         }
     }
 
-    // zip 顶层为 Nas.App/，新版主程序与 helper 都在其中。
+    // zip 顶层为 Nas.App/，新版主程序在根、替换器在 upgrade/ 子目录。
     let payload = extract_dir.join("Nas.App");
-    let new_exe = if cfg!(windows) {
-        payload.join("Nas.Net.exe")
-    } else {
-        payload.join("Nas.Net")
-    };
-    let helper = if cfg!(windows) {
-        payload.join("nas-update-helper.exe")
-    } else {
-        payload.join("nas-update-helper")
-    };
+    let new_exe = payload.join(if cfg!(windows) { "Nas.Net.exe" } else { "Nas.Net" });
+    let new_helper = payload.join(UPGRADE_DIR).join(helper_file_name());
     if !new_exe.is_file() {
         return Err(AppError::Api("更新包缺少主程序".to_string()));
     }
-    if !helper.is_file() {
-        return Err(AppError::Api("更新包缺少替换器".to_string()));
+
+    // 拉起随包常驻的替换器；若新包带了新版替换器，先用它覆盖常驻文件
+    // （此刻旧替换器并未运行，可安全覆盖），实现替换器自身随版本升级。
+    // 两种布局都认：portable 的 upgrade/ 子目录、NSIS 安装版平铺在 $INSTDIR 根。
+    let helper = app_dir()
+        .and_then(|dir| find_helper_in(&dir))
+        .ok_or_else(|| AppError::Api("更新替换器缺失，请重新下载完整安装包".to_string()))?;
+    if new_helper.is_file() {
+        if let Some(parent) = helper.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| AppError::Io(e.to_string()))?;
+        }
+        std::fs::copy(&new_helper, &helper)
+            .map_err(|e| AppError::Io(format!("更新替换器失败: {e}")))?;
     }
 
     let current_exe = std::env::current_exe().map_err(|e| AppError::Io(e.to_string()))?;
     let work_dir = std::env::current_dir().map_err(|e| AppError::Io(e.to_string()))?;
 
-    // 独立进程拉起 helper：它会在主程序退出后完成覆盖与重启。
+    // 独立进程拉起替换器：它会在主程序退出后完成覆盖与重启。
     std::process::Command::new(&helper)
         .args([&new_exe, &current_exe, &work_dir])
         .spawn()
@@ -376,7 +466,10 @@ pub async fn desktop_update_install(app: AppHandle, zip_path: String) -> AppResu
 
 #[cfg(test)]
 mod tests {
-    use super::{is_portable_in, version_gt, INSTALL_MARKER};
+    use super::{
+        cleanup_in, find_helper_in, helper_file_name, is_portable_in, version_gt, INSTALL_MARKER,
+        UPGRADE_DIR,
+    };
     use std::path::PathBuf;
 
     fn temp_case(name: &str) -> PathBuf {
@@ -406,6 +499,45 @@ mod tests {
         assert!(!is_portable_in(&dir), "有 install.info 应判为安装版");
         std::fs::remove_file(dir.join(INSTALL_MARKER)).unwrap();
         assert!(is_portable_in(&dir), "标记删除后重新判为 portable");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cleanup_keeps_only_helper() {
+        let dir = temp_case("cleanup");
+        let zip = dir.join("Nas.App_2.0.30_windows-x86_64-portable.zip");
+        let part = dir.join("Nas.App_2.0.30_windows-x86_64-portable.zip.part");
+        let pending = dir.join("pending");
+        std::fs::write(dir.join(helper_file_name()), "helper").unwrap();
+        std::fs::write(&zip, "zip").unwrap();
+        std::fs::write(&part, "partial").unwrap();
+        std::fs::create_dir_all(pending.join("Nas.App")).unwrap();
+        std::fs::write(pending.join("Nas.App/Nas.Net.exe"), "new").unwrap();
+
+        cleanup_in(&dir);
+
+        assert!(dir.join(helper_file_name()).is_file(), "随包替换器必须保留");
+        assert!(!zip.exists(), "下载的 zip 应被清理");
+        assert!(!part.exists(), ".part 应被清理");
+        assert!(!pending.exists(), "解压暂存目录应被清理");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn find_helper_handles_both_install_layouts() {
+        let dir = temp_case("helper");
+        assert!(find_helper_in(&dir).is_none(), "无替换器时应返回 None");
+
+        // NSIS 安装版：bundler 把非主 bin 平铺到 $INSTDIR 根，没有 upgrade/ 子目录。
+        let flat = dir.join(helper_file_name());
+        std::fs::write(&flat, "helper").unwrap();
+        assert_eq!(find_helper_in(&dir), Some(flat));
+
+        // portable：优先 upgrade/ 子目录里的随包替换器。
+        let nested = dir.join(UPGRADE_DIR).join(helper_file_name());
+        std::fs::create_dir_all(dir.join(UPGRADE_DIR)).unwrap();
+        std::fs::write(&nested, "helper").unwrap();
+        assert_eq!(find_helper_in(&dir), Some(nested));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
