@@ -14,6 +14,17 @@ edition = "2024"
 name = "nas_net_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+# 主程序入口（Tauri 应用）。
+[[bin]]
+name = "nas-app"
+path = "src/main.rs"
+
+# portable 免安装版自更新的替换器：下载解压后由主程序独立拉起，
+# 等待主程序退出 → 覆盖 exe → 重启。仅桌面端产物需要，打进 portable.zip。
+[[bin]]
+name = "nas-update-helper"
+path = "src/bin/nas-update-helper.rs"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -46,6 +57,9 @@ tauri-plugin-autostart = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 tauri-plugin-dialog = "2"
+# portable 免安装版自更新解压 zip 用；只启用 deflate（portable.zip 的标准压缩），
+# 关闭 default 以免额外带入 aes/bzip2/lzma/zstd 等用不到的压缩算法。
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # DPAPI 令牌落盘加密与启动提示，版本与 tauri 依赖保持一致以免重复编译一份
 [target.'cfg(windows)'.dependencies]

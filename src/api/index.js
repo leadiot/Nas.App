@@ -531,3 +531,21 @@ export function mobileVerifyApk(path) {
 export function mobileInstallApk(path) {
   return invoke("mobile_install_apk", { path });
 }
+
+// 桌面端 portable 免安装版自更新：安装版走 tauri-plugin-updater，
+// portable 走下面这组命令（读 latest.json 的 portable 段 + 独立 helper 覆盖）。
+export function desktopIsPortable() {
+  return invoke("desktop_is_portable");
+}
+
+export function desktopUpdateCheck() {
+  return invoke("desktop_update_check");
+}
+
+export function desktopUpdateDownload({ url, sha256, fileName, channel }) {
+  return invoke("desktop_update_download", { url, sha256, fileName, onEvent: channel });
+}
+
+export function desktopUpdateInstall(zipPath) {
+  return invoke("desktop_update_install", { zipPath });
+}

@@ -1,14 +1,14 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
-import ScDialog from "@/components/ScDialog.vue";
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getAppInfo } from "@/api";
 import ScToast from "@/components/ScToast.vue";
 import { t } from "@/i18n";
 import { menuGroups, defaultMenu } from "@/desktopNav";
 import { logout, session } from "@/session";
 import { activeTab, activateTab, closeTab, openTab, tabStore } from "@/tabs";
-import { checkForUpdate, installUpdate } from "@/update";
+import UpdateDialog from "@/components/UpdateDialog.vue";
+import { useUpdate } from "@/composables/useUpdate";
 import { statusBar } from "@/statusBar";
 import { openSearch } from "@/views/common/docSearch";
 
@@ -53,6 +53,8 @@ function onShortcut(event) {
   }
 }
 
+const { check: checkUpdate, versionBadge, openDialog, setCurrentVersion } = useUpdate();
+
 onMounted(async () => {
   window.addEventListener("keydown", onShortcut);
   clockTimer = window.setInterval(() => {
@@ -61,6 +63,7 @@ onMounted(async () => {
 
   try {
     info.value = await getAppInfo();
+    setCurrentVersion(info.value.version);
   } catch {
     offline.value = true;
   }
@@ -73,39 +76,9 @@ onBeforeUnmount(() => {
   window.clearInterval(clockTimer);
 });
 
-// 启动后静默检查更新，发现新版本时弹应用内对话框，由用户确认后再下载安装。
-const updatePromptOpen = ref(false);
-// Update 实例继承 Tauri Resource，私有字段用 WeakMap 保存，不能被 Vue 深层响应式代理。
-const pendingUpdate = shallowRef(null);
-
+// 启动后静默检查更新（跳过版本不弹窗，顶栏版本号仍可随时手动打开）。
 async function checkUpdateOnStartup() {
-  try {
-    const update = await checkForUpdate();
-    if (!update) {
-      return;
-    }
-
-    pendingUpdate.value = update;
-    updatePromptOpen.value = true;
-  } catch {
-    // 启动检查失败不打扰用户，可在配置页手动重试
-  }
-}
-
-// 确认安装：先关弹窗再下载，安装由 update 封装接管（下载完成后重启应用）。
-async function confirmInstallUpdate() {
-  const update = pendingUpdate.value;
-  updatePromptOpen.value = false;
-  pendingUpdate.value = null;
-  if (!update) {
-    return;
-  }
-
-  try {
-    await installUpdate(update);
-  } catch {
-    // 安装失败不打断主界面，可在配置页手动重试
-  }
+  await checkUpdate({ silent: true });
 }
 
 async function handleLogout() {
@@ -141,7 +114,14 @@ async function handleLogout() {
       <div class="topbar-info">
         <span v-if="offline" class="danger">{{ $t("layout.offline") }}</span>
         <span v-else-if="!info">{{ $t("layout.initializing") }}</span>
-        <span v-if="info" class="topbar-version">v{{ info.version }}</span>
+        <ScButton
+          v-if="info"
+          class="topbar-version"
+          variant="text"
+          size="small"
+          :title="$t('update.versionButtonHint')"
+          @click="openDialog"
+        >{{ versionBadge }}</ScButton>
         <span v-if="session.info" class="topbar-user">
           {{ session.info.user_names || session.info.terminal_names }}
         </span>
@@ -216,24 +196,7 @@ async function handleLogout() {
       <span class="status-item status-clock">{{ clockText }}</span>
     </footer>
 
-    <ScDialog
-      :open="updatePromptOpen"
-      :title="$t('update.availableTitle')"
-      width="420px"
-      @close="updatePromptOpen = false"
-    >
-      <p class="dialog-text">
-        {{ $t("update.availablePrompt", {
-          version: pendingUpdate?.version,
-          current: pendingUpdate?.currentVersion,
-        }) }}
-      </p>
-      <template #actions>
-        <ScButton @click="updatePromptOpen = false">{{ $t("common.cancel") }}</ScButton>
-        <ScButton type="primary" @click="confirmInstallUpdate">{{ $t("settings.installUpdate") }}</ScButton>
-      </template>
-    </ScDialog>
-
+    <UpdateDialog />
     <ScToast />
   </div>
 </template>
@@ -344,11 +307,22 @@ async function handleLogout() {
   color: rgba(255, 255, 255, 0.9);
 }
 
+/* 版本号是可点击徽章：顶栏品牌色底，覆盖成白色半透明胶囊。 */
 .topbar-version {
+  height: auto;
   padding: 1px 8px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.16);
   border: 1px solid rgba(255, 255, 255, 0.24);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.topbar-version:not(:disabled):hover,
+.topbar-version:not(:disabled):active {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
 }
 
 .topbar-user {

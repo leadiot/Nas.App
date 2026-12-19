@@ -314,6 +314,14 @@ pub fn run() {
             commands::config_get,
             commands::config_set,
             commands::update_config,
+            #[cfg(desktop)]
+            commands::desktop_is_portable,
+            #[cfg(desktop)]
+            commands::desktop_update_check,
+            #[cfg(desktop)]
+            commands::desktop_update_download,
+            #[cfg(desktop)]
+            commands::desktop_update_install,
             commands::mobile_update_check,
             commands::mobile_download_apk,
             commands::mobile_can_install,

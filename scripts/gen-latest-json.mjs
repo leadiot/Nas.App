@@ -37,6 +37,17 @@ const KINDS = [
   { suffix: ".AppImage", key: (arch) => `linux-${arch}` },
 ];
 
+// portable 免安装版不走 Tauri updater，单独放在 portable 段供桌面自研流程读取。
+// 产物名由 pack.ps1 生成：Nas.App_<version>_<rid>-portable.zip（rid 含平台与架构）。
+function portableKey(name) {
+  if (!name.endsWith("-portable.zip")) return null;
+  if (/windows/.test(name)) {
+    return /aarch64|arm64/.test(name) ? "windows-aarch64" : "windows-x86_64";
+  }
+  if (/linux/.test(name)) return "linux-x86_64";
+  return null;
+}
+
 // Android 不走 Tauri updater（插件不支持移动端），单独放在 android 段供客户端自研流程读取。
 // 产物名由 release.yml 生成：Nas.App_<version>_android-<abi>.apk。
 function androidKey(name) {
@@ -76,9 +87,21 @@ function walk(dir) {
 
 const platforms = {};
 const androidPackages = {};
+const portablePackages = {};
 for (const file of walk(args.dir)) {
   const name = path.basename(file);
   if (name.endsWith(".sig") || name.endsWith(".sha256")) continue;
+
+  const pkey = portableKey(name);
+  if (pkey) {
+    if (!name.includes(version)) throw new Error(`产物版本号与 ${version} 不一致: ${name}`);
+    if (portablePackages[pkey]) throw new Error(`portable-${pkey} 有多个产物，请检查 ${args.dir}`);
+    portablePackages[pkey] = {
+      sha256: readSha256(file),
+      url: `${baseUrl}${encodeURIComponent(name)}`,
+    };
+    continue;
+  }
 
   const abi = androidKey(name);
   if (abi) {
@@ -106,7 +129,8 @@ for (const file of walk(args.dir)) {
 }
 
 const keys = Object.keys(platforms).sort();
-if (keys.length === 0 && Object.keys(androidPackages).length === 0) {
+const portableKeys = Object.keys(portablePackages).sort();
+if (keys.length === 0 && Object.keys(androidPackages).length === 0 && portableKeys.length === 0) {
   throw new Error(`${args.dir} 里没有可用的更新产物`);
 }
 
@@ -118,6 +142,16 @@ const doc = {
   pub_date: pubDate,
   platforms: Object.fromEntries(keys.map((key) => [key, platforms[key]])),
 };
+
+// portable 段供桌面免安装版自研更新读取（安装版 updater 忽略此段）。
+if (portableKeys.length > 0) {
+  doc.portable = {
+    version,
+    notes,
+    pub_date: pubDate,
+    packages: Object.fromEntries(portableKeys.map((key) => [key, portablePackages[key]])),
+  };
+}
 
 // 额外的 android 段不影响桌面 updater（它只按自己的 target 平台键取值）。
 if (Object.keys(androidPackages).length > 0) {
@@ -135,5 +169,9 @@ if (Object.keys(androidPackages).length > 0) {
 
 fs.mkdirSync(path.dirname(args.out), { recursive: true });
 fs.writeFileSync(args.out, `${JSON.stringify(doc, null, 2)}\n`);
-const allKeys = [...keys, ...Object.keys(androidPackages).map((abi) => `android-${abi}`)].sort();
+const allKeys = [
+  ...keys,
+  ...portableKeys.map((key) => `portable-${key}`),
+  ...Object.keys(androidPackages).map((abi) => `android-${abi}`),
+].sort();
 console.log(`latest.json -> ${path.relative(ROOT, args.out)} (${allKeys.join(", ")})`);

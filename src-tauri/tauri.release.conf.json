@@ -2,7 +2,8 @@
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
     "createUpdaterArtifacts": true,
-    "targets": ["nsis"]
+    "targets": ["nsis"],
+    "resources": { "nsis/install.info": "install.info" }
   },
   "plugins": {
     "updater": {

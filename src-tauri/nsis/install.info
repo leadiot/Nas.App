@@ -1,0 +1,7 @@
+Nas.Net installed-build marker.
+
+This file is bundled into NSIS installers only (tauri.release.conf.json ->
+bundle.resources). Portable packages assembled by scripts/pack.ps1 must NOT
+contain it. The app checks for this file next to the executable:
+  present -> installed build, uses tauri-plugin-updater
+  absent  -> portable build, uses the self-update flow in commands/desktop_update.rs

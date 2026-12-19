@@ -7,7 +7,7 @@
       1. 读取 src-tauri/tauri.conf.json 的版本号（或由 -Version 显式指定）；
       2. 识别当前主机平台与架构，按平台选用对应的 release 配置执行 Tauri 构建；
       3. 整理平台专用安装包 / 更新包及其 .sig 签名，统一命名；
-      4. 生成免安装通用包（-portable.zip）：解压后为 Nas.App/ 目录，内含主程序与 readme.txt，Unix 可执行文件补 0755 权限；
+      4. 生成免安装通用包（-portable.zip）：解压后为 Nas.App/ 目录，内含主程序、更新替换器（nas-update-helper）与 readme.txt，不含安装版标记 install.info，Unix 可执行文件补 0755 权限；
       5. 为每个发布文件生成 .sha256 校验文件，并输出 manifest.json 产物清单。
 
     重要约束（与项目 AGENTS.md 一致）：Tauri 不能交叉编译，一个平台必须一台机器。
@@ -20,7 +20,9 @@
     Tauri 2（createUpdaterArtifacts: true）直接复用安装包本体作更新包：Windows 的
     setup.exe、Linux 的 .AppImage，签名是同名 .sig，不再产出 tar.gz/zip。
     每个发布文件另有同名 .sha256；更新包的 .sig 由 Tauri 生成，原样一并复制。
-    *-portable.zip 是不含安装程序的免安装通用包，解压即用，不参与自动更新。
+    *-portable.zip 是不含安装程序的免安装通用包，解压即用；它走自研更新：
+    下载同版本 portable.zip → 校验 SHA256 → 用内置 nas-update-helper 覆盖主程序并重启，
+    不参与 tauri-plugin-updater（该插件只处理安装版）。
 
 .PARAMETER Platform
     目标平台：auto（默认，取当前主机）/ windows / linux。
@@ -154,6 +156,15 @@ Write-Host ""
 if ($SkipBuild) {
     Write-Host '[1/4] 跳过构建（-SkipBuild），直接整理已有产物。'
 } else {
+    # Cargo.toml 里声明了两个 [[bin]]，tauri-bundler 会把它们都打进安装包，
+    # 因此 helper 必须先于 tauri build 编译出来，否则打包阶段因找不到产物而失败。
+    Write-Host '[1/4] 构建 portable 更新替换器 ...'
+    Push-Location (Join-Path $root 'src-tauri')
+    try {
+        Invoke-Checked 'cargo' @('build', '--release', '--bin', 'nas-update-helper')
+    } finally {
+        Pop-Location
+    }
     Write-Host '[1/4] 执行 Tauri 发布构建 ...'
     Invoke-Checked 'npm' @('run', 'tauri', '--', 'build', '--config', $config)
 }
@@ -230,6 +241,8 @@ Write-Host '[3/4] 生成免安装通用包 ...'
 if (Test-Path -LiteralPath $workDir) { [IO.Directory]::Delete($workDir, $true) }
 # 压缩包顶层为 Nas.App/，其下放主程序与 readme.txt；解压后不会散落一地。
 # 主程序沿用 mainBinaryName 的编译产物名 Nas.Net(.exe)，不在打包时改名。
+# 注意：payload 不能包含 install.info —— 该文件是安装版专属标记，由 release 配置的
+# bundle.resources 静态打进 NSIS 安装包；portable 缺少它才会走自研更新（见 desktop_update.rs）。
 $payloadName = 'Nas.App'
 $payload = Join-Path $workDir $payloadName
 New-Item -ItemType Directory -Force -Path $payload | Out-Null
@@ -243,6 +256,13 @@ switch ($Platform) {
             Select-Object -First 1
         if (-not $bin) { throw "未找到主程序 exe：$releaseDir/Nas.Net.exe" }
         Copy-Item -LiteralPath $bin -Destination (Join-Path $payload 'Nas.Net.exe') -Force
+        # 自更新替换器：下载解压后由主程序独立拉起，完成 exe 覆盖与重启。
+        $helper = @('nas-update-helper.exe') |
+            ForEach-Object { Join-Path $releaseDir $_ } |
+            Where-Object { Test-Path -LiteralPath $_ } |
+            Select-Object -First 1
+        if (-not $helper) { throw "未找到更新替换器：$releaseDir/nas-update-helper.exe" }
+        Copy-Item -LiteralPath $helper -Destination (Join-Path $payload 'nas-update-helper.exe') -Force
     }
     'linux' {
         $bin = @('Nas.Net', 'nas-net') |
@@ -251,6 +271,12 @@ switch ($Platform) {
             Select-Object -First 1
         if (-not $bin) { throw "未找到主程序二进制：$releaseDir/Nas.Net" }
         Copy-Item -LiteralPath $bin -Destination (Join-Path $payload 'Nas.Net') -Force
+        $helper = @('nas-update-helper') |
+            ForEach-Object { Join-Path $releaseDir $_ } |
+            Where-Object { Test-Path -LiteralPath $_ } |
+            Select-Object -First 1
+        if (-not $helper) { throw "未找到更新替换器：$releaseDir/nas-update-helper" }
+        Copy-Item -LiteralPath $helper -Destination (Join-Path $payload 'nas-update-helper') -Force
     }
 }
 
@@ -271,7 +297,8 @@ $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.Zi
 try {
     foreach ($entry in $zip.Entries) {
         $n = $entry.FullName.Replace('\', '/')
-        $isExec = ($Platform -eq 'linux' -and $n -eq "$payloadName/Nas.Net")
+        $isExec = ($Platform -eq 'linux' -and (
+            $n -eq "$payloadName/Nas.Net" -or $n -eq "$payloadName/nas-update-helper"))
         if ($isExec) { $entry.ExternalAttributes = [int](0x81ED0000) }
     }
 } finally { $zip.Dispose() }

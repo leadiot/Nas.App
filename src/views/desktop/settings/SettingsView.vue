@@ -6,7 +6,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScSwitch from "@/components/ScSwitch.vue";
 import ScSegmented from "@/components/ScSegmented.vue";
-import { computed, onMounted, reactive, ref, shallowRef } from "vue";
+import { onMounted, reactive, ref } from "vue";
 import ScPage from "@/components/ScPage.vue";
 import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
@@ -15,14 +15,9 @@ import { errorText } from "@/utils/format";
 import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
 import { loadPreferences, updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
-import { showToast, toastError, toastSuccess } from "@/composables/useToast";
-import {
-  checkForUpdate,
-  installUpdate,
-  isDesktop,
-  progressPercent,
-  updateConfigured,
-} from "@/update";
+import { showToast } from "@/composables/useToast";
+import { isDesktop, updateConfigured } from "@/update";
+import { useUpdate } from "@/composables/useUpdate";
 
 const form = reactive({
   sync: { concurrency: 4, chunk_size_mb: 4 },
@@ -55,15 +50,12 @@ const autostartError = ref("");
 const themeError = ref("");
 const paletteError = ref("");
 
-const updateState = ref("idle");
-// Update 实例继承 Tauri Resource，私有字段用 WeakMap 保存，不能被 Vue 深层响应式代理。
-const available = shallowRef(null);
-const updateProgress = ref(0);
-let progressState = { downloaded: 0, total: 0 };
-
-const updateBusy = computed(
-  () => updateState.value === "checking" || updateState.value === "downloading",
-);
+const {
+  check: checkUpdate,
+  state: updateState,
+  hasUpdate,
+  openDialog: openUpdateDialog,
+} = useUpdate();
 
 onMounted(async () => {
   try {
@@ -133,8 +125,8 @@ async function changePalette(event) {
   }
 }
 
-async function checkUpdate() {
-  if (updateBusy.value) {
+async function onCheckUpdate() {
+  if (["checking", "downloading", "installing"].includes(updateState.status)) {
     return;
   }
 
@@ -148,52 +140,10 @@ async function checkUpdate() {
     return;
   }
 
-  updateState.value = "checking";
-  available.value = null;
-
-  try {
-    const update = await checkForUpdate();
-    if (!update) {
-      updateState.value = "idle";
-      showToast(t("settings.updateLatest"), "success");
-      return;
-    }
-
-    available.value = update;
-    updateState.value = "available";
-    showToast(
-      t("settings.updateAvailable", {
-        version: update.version,
-        current: update.currentVersion,
-      }),
-    );
-  } catch (e) {
-    updateState.value = "idle";
-    toastError(errorText(e));
-  }
-}
-
-async function installAvailable() {
-  if (!available.value || updateBusy.value) {
-    return;
-  }
-
-  updateState.value = "downloading";
-  updateProgress.value = 0;
-  progressState = { downloaded: 0, total: 0 };
-
-  try {
-    await installUpdate(available.value, (event) => {
-      const percent = progressPercent(progressState, event);
-      if (percent !== null) {
-        updateProgress.value = percent;
-      }
-    });
-    updateState.value = "idle";
-    toastSuccess(t("settings.updateRestarting"));
-  } catch (e) {
-    updateState.value = "available";
-    toastError(errorText(e));
+  // 检查与后续下载/安装统一交给全局对话框处理；这里只提示"已是最新"。
+  const info = await checkUpdate({ silent: false });
+  if (!info && updateState.status !== "error") {
+    showToast(t("settings.updateLatest"), "success");
   }
 }
 
@@ -413,16 +363,15 @@ async function save() {
               <span class="setting-desc">{{ $t("settings.updateHint") }}</span>
             </div>
             <div class="setting-control">
-              <ScButton :disabled="updateBusy" :loading="updateBusy" :aria-busy="updateBusy" @click="checkUpdate">
-                {{ updateState === "checking" ? $t("settings.checkingUpdate") : $t("settings.checkUpdate") }}
+              <ScButton
+                :disabled="['checking', 'downloading', 'installing'].includes(updateState.status)"
+                :loading="updateState.status === 'checking'"
+                :aria-busy="updateState.status === 'checking'"
+                @click="onCheckUpdate"
+              >
+                {{ updateState.status === "checking" ? $t("settings.checkingUpdate") : $t("settings.checkUpdate") }}
               </ScButton>
-              <ScButton type="primary" v-if="available" :disabled="updateBusy" :loading="updateBusy" :aria-busy="updateBusy" @click="installAvailable">
-                {{
-                  updateState === "downloading"
-                    ? $t("settings.updateDownloading", { percent: updateProgress })
-                    : $t("settings.installUpdate")
-                }}
-              </ScButton>
+              <ScButton v-if="hasUpdate" @click="openUpdateDialog">{{ $t("update.openDialog") }}</ScButton>
             </div>
           </div>
         </ScCard>
