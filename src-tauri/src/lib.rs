@@ -77,6 +77,13 @@ fn setup_close_handler(app: &tauri::AppHandle, config_dir: &std::path::Path, dec
         let tauri::WindowEvent::CloseRequested { api, .. } = event else {
             return;
         };
+        // 闸门为 true：这是程序主动触发的关闭（前端确认退出 / 托盘菜单退出），
+        // 一律放行、走窗口正常销毁流程，不受 close_action 配置影响（含 hide 模式）。
+        // 这样 WebView 会被正常销毁，而不是被 app.exit(0) 强杀触发窗口类注销错误。
+        if decided.swap(false, Ordering::SeqCst) {
+            return;
+        }
+        // 以下处理用户点窗口关闭按钮的关闭请求（非主动退出）。
         let action = config::load(&config_dir).ui.close_action;
         match action.as_str() {
             // 隐藏到托盘：阻止关闭并把窗口藏起来，同步引擎继续在后台运行。
@@ -88,12 +95,7 @@ fn setup_close_handler(app: &tauri::AppHandle, config_dir: &std::path::Path, dec
             }
             // 询问：阻止关闭并通知前端弹确认框，等前端决策。
             "ask" => {
-                // 闸门为 true 表示前端已确认退出并主动触发本次关闭，放行走正常关闭流程；
-                // 这样 WebView 会被正常销毁，而不是被 app.exit 强杀。
-                if decided.swap(false, Ordering::SeqCst) {
-                    return;
-                }
-                // 否则阻止关闭、弹确认框，并一直等待用户选择（不设超时）。
+                // 阻止关闭、弹确认框，并一直等待用户选择（不设超时）。
                 api.prevent_close();
                 let _ = app_for_event.emit("close-requested", ());
             }
@@ -119,7 +121,19 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         .tooltip("松果（Nas.Net）")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
-            "quit" => app.exit(0),
+            // 托盘退出是明确的用户意图，不弹确认框：置闸门放行关闭拦截，
+            // 再走窗口正常销毁流程，避免 app.exit(0) 强杀导致窗口类注销错误。
+            "quit" => {
+                use std::sync::atomic::Ordering;
+                if let Some(state) = app.try_state::<AppState>() {
+                    state.close_decided.store(true, Ordering::SeqCst);
+                }
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.close();
+                } else {
+                    app.exit(0);
+                }
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

@@ -259,6 +259,7 @@ pub mod remote_node {
 /// 待办任务状态，见 ScmGtdHandleEnum。
 pub mod gtd_handle {
     pub const TODO: i32 = 1;
+    #[allow(dead_code)]
     pub const DOING: i32 = 2;
     pub const DONE: i32 = 3;
 }

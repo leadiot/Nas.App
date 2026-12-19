@@ -291,10 +291,24 @@ pub async fn setting_set(
     Ok(())
 }
 
-/// 请求 App 整体退出（桌面端退出进程，移动端退出当前 Activity 栈）。
+/// 请求 App 整体退出（桌面端走窗口正常销毁，移动端退出当前 Activity 栈）。
 /// 供前端"不同意隐私政策"等强制退出场景使用。
 #[tauri::command]
 pub fn app_exit(app: AppHandle) {
+    #[cfg(desktop)]
+    {
+        // 桌面端避免 app.exit(0) 强杀带 WebView 的窗口导致窗口类注销错误（Error 1412）。
+        // 置闸门后主动关闭主窗口，CloseRequested 会放行，走正常销毁流程。
+        use std::sync::atomic::Ordering;
+        if let Some(state) = app.try_state::<AppState>() {
+            state.close_decided.store(true, Ordering::SeqCst);
+        }
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.close();
+            return;
+        }
+    }
+    // 移动端，或桌面端无主窗口时兜底。
     app.exit(0);
 }
 
