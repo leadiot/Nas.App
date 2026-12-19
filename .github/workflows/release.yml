@@ -17,7 +17,9 @@ permissions:
   contents: read
 
 env:
-  # 更新源与产物目录，latest.json 里的下载地址按它拼
+  # 客户端更新端点（固定地址）：latest.json 始终托管在 c-nas.net/updates/。
+  # 当产物镜像到 AtomGit 时，清单内的更新包 URL 改指 AtomGit 带 tag 附件直链
+  # （见 publish 的「生成 latest.json」步骤），c-nas.net 只需同步这一份清单。
   UPDATE_BASE_URL: http://www.c-nas.net/updates/
   # 国内镜像目标：gitee / atomgit / both（Variables 或 Secrets 均可，默认 gitee）
   # gitcode 作为旧值兼容，等价于 atomgit。
@@ -285,9 +287,22 @@ jobs:
 
       - name: 生成 latest.json
         run: |
+          # 清单本身由服务器定时同步到 c-nas.net（客户端端点固定）；
+          # 但清单内的更新包 URL 优先指向 AtomGit 附件直链：匿名可下、支持 Range、
+          # 国内速度优于 GitHub，让大文件下载不再压在自有服务器上。
+          # 仅当本次没有镜像到 AtomGit（MIRROR_PLATFORM=gitee）时，才回退到 c-nas.net 地址。
+          case "$MIRROR_PLATFORM" in
+            atomgit|gitcode|both)
+              PKG_BASE_URL="https://atomgit.com/${ATOMGIT_OWNER}/${ATOMGIT_REPO}/releases/download/${{ github.ref_name }}/"
+              ;;
+            *)
+              PKG_BASE_URL="$UPDATE_BASE_URL"
+              ;;
+          esac
+          echo "更新包基址：$PKG_BASE_URL" >> "$GITHUB_STEP_SUMMARY"
           node scripts/gen-latest-json.mjs \
             --dir release/artifacts \
-            --base-url "$UPDATE_BASE_URL" \
+            --base-url "$PKG_BASE_URL" \
             --notes "${{ github.ref_name }} 由 GitHub Actions 构建。"
 
       - name: 生成 Release Notes
@@ -306,7 +321,7 @@ jobs:
             echo "- 每个发布文件均附带同名 \`.sha256\`；\`*.manifest.json\` 是机器可读的产物清单。"
             echo "- 免安装通用包解压即用，不写注册表、不装服务，但**不参与自动更新**；升级请重新下载覆盖。"
             echo "- \`*.sig\` 是更新包签名，仅供程序内「检查更新」校验，普通用户无需下载。"
-            echo "- 自动更新：把 \`latest.json\` 与各平台更新包及其 \`.sig\` 上传到 \`http://www.c-nas.net/updates/\` 后客户端才会收到新版本。"
+            echo "- 自动更新：把 \`latest.json\` 同步到 \`http://www.c-nas.net/updates/\` 后客户端才会收到新版本；清单内的更新包地址已指向 AtomGit 附件直链（签名内嵌在清单里，安装包无需再上传到 c-nas.net）。"
             echo "- Android 由 CI 签名，APK/AAB 需手动分发，不参与自动更新。"
             echo
             echo "### 产物清单"
@@ -413,4 +428,6 @@ jobs:
           echo "Gitee 旧版清理完成：保留最近 $KEEP_RELEASES 个版本，模式 $CLEANUP_MODE" >> "$GITHUB_STEP_SUMMARY"
 
       # c-nas.net 在境内且无上传通道：由服务器侧定时任务从上面任一镜像平台拉取更新文件，
-      # 见 scripts/sync_from_gitee.py（--platform gitee|atomgit，gitcode 为旧值别名）。GitHub 侧不直接推送到站点。
+      # 见 release/download_from_git.py（--platform gitee|atomgit，gitcode 为旧值别名）。GitHub 侧不直接推送到站点。
+      # 客户端固定读 c-nas.net 的 latest.json，但清单内更新包 URL 已指向 AtomGit 直链；
+      # 服务器脚本仍会拉一份安装包到 c-nas.net，仅作手动下载备份，不影响自动更新。

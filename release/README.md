@@ -95,7 +95,7 @@ GITEE_TOKEN=xxx node release/download-release-gitee.mjs --repo owner/private-rep
 
 GitHub 与 Gitee 的 Release 是两套独立系统：`git push gitee --tags` 只同步代码和 tag，**不会**在 Gitee 生成 Release 页面。本脚本读取 GitHub Release 及其产物，通过 Gitee Open API 创建对应 Release 并上传附件，用于国内用户手动下载加速。
 
-> 自动更新走 `www.c-nas.net/updates/` 的 `latest.json`，与本脚本无关；镜像到 Gitee 不会让客户端从 Gitee 收到更新。
+> 客户端固定从 `www.c-nas.net/updates/latest.json` 读清单，与本脚本无关。但清单里的更新包 URL 已按 CI 的镜像目标生成：同步到 AtomGit 时指向 AtomGit 附件直链（新版本默认），纯 Gitee 配置才回退到 c-nas.net；详见 `scripts/gen-latest-json.mjs` 与 `release.yml`。镜像本身仍需按下方步骤手动执行。
 
 ### 前置准备
 

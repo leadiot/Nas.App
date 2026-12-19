@@ -38,8 +38,9 @@
 
 【自动更新】
   安装版启动后会读取 http://www.c-nas.net/updates/latest.json 检查更新。
-  latest.json 由各平台的 -setup.exe / .AppImage 及其 .sig 汇总生成；
-  发布后需连同安装包一起上传到更新源，客户端才会收到新版本。
+  latest.json 由各平台的 -setup.exe / .AppImage 及其 .sig 汇总生成，
+  发布后同步到该地址即可；清单里的安装包地址已指向 AtomGit 附件直链
+  （国内速度快、支持断点续传），安装包本身不必再上传到 c-nas.net。
   Android 与免安装通用包不参与自动更新。
 
 【校验下载文件】

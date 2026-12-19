@@ -148,7 +148,7 @@ Android 发布包在 CI 中签名，需在仓库 Secrets 配置 `ANDROID_KEY_BAS
 
 桌面自动更新需在仓库 Secrets 中配置 `TAURI_SIGNING_PRIVATE_KEY` 与 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`（minisign 私钥，全平台共用一把，公钥写在 `tauri.conf.json`）。`TAURI_SIGNING_PRIVATE_KEY` 填 `.key` 文件的完整内容（两行，含 `untrusted comment: …` 行）或整份文件内容的 base64，只填第二行会导致打包报 `Missing comment in secret key`；密钥没有密码时密码留空。tag 的版本号必须与 `src-tauri/tauri.conf.json` 的 `version` 一致。
 
-发布后仍需把 `latest.json` 与各平台安装包上传到更新源 `http://www.c-nas.net/updates/`，桌面客户端才会收到更新。
+客户端固定从 `http://www.c-nas.net/updates/latest.json` 检查更新，所以发布后仍需把这一份清单同步到该地址。清单里的更新包地址（`platforms.*.url` 与 `android.packages.*.url`）由 CI 按镜像目标生成：产物同步到 AtomGit（默认）时直接指向 AtomGit 带 tag 的附件直链（匿名可下、支持断点续传、国内速度快），只有纯 Gitee 配置才回退到 `c-nas.net/updates/`。因此 `c-nas.net` 上主要托管清单，安装包可选保留作手动下载备份；签名公钥不变，换下载地址不影响校验。
 
 ## 数据目录与多实例（桌面）
 
