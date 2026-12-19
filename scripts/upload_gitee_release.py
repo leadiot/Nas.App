@@ -77,6 +77,8 @@ def api_request(method, url, token, payload=None, extra_headers=None):
             return resp.status, (json.loads(raw) if raw else None)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read().decode("utf-8", errors="replace")
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise UploadError("网络请求失败：%s" % exc, 0)
 
 
 def with_retry(label, fn):
@@ -88,10 +90,13 @@ def with_retry(label, fn):
             if 400 <= exc.status < 500:
                 raise
             last = exc
-            if attempt < RETRY_TIMES:
-                wait = attempt * 2
-                log("%s 失败（%d/%d），%ds 后重试：%s" % (label, attempt, RETRY_TIMES, wait, exc))
-                time.sleep(wait)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            # socket 写超时最终抛 URLError(TimeoutError)，必须纳入重试
+            last = UploadError("网络错误：%s" % exc, 0)
+        if attempt < RETRY_TIMES:
+            wait = min(attempt * 3, 15)
+            log("%s 失败（%d/%d），%ds 后重试：%s" % (label, attempt, RETRY_TIMES, wait, last))
+            time.sleep(wait)
     raise last
 
 

@@ -31,7 +31,8 @@ import urllib.request
 
 API_BASE = "https://api.atomgit.com/api/v5"
 UA = "nas-app-release-upload/1.0"
-RETRY_TIMES = 3
+RETRY_TIMES = 5
+UPLOAD_TIMEOUT = 600
 
 
 class UploadError(RuntimeError):
@@ -65,6 +66,9 @@ def request_json(method, url, token, payload=None, extra_headers=None):
             return resp.status, (json.loads(raw) if raw else None)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read().decode("utf-8", errors="replace")
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        # 网络层故障（DNS/连接/读超时等）包装成可重试错误
+        raise UploadError("网络请求失败：%s" % exc, 0)
 
 
 def with_retry(label, fn):
@@ -77,10 +81,13 @@ def with_retry(label, fn):
             if 400 <= exc.status < 500:
                 raise
             last = exc
-            if attempt < RETRY_TIMES:
-                wait = attempt * 2
-                log("%s 失败（%d/%d），%ds 后重试：%s" % (label, attempt, RETRY_TIMES, wait, exc))
-                time.sleep(wait)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            # socket 写超时最终抛 URLError(TimeoutError)，必须纳入重试
+            last = UploadError("网络错误：%s" % exc, 0)
+        if attempt < RETRY_TIMES:
+            wait = min(attempt * 3, 15)
+            log("%s 失败（%d/%d），%ds 后重试：%s" % (label, attempt, RETRY_TIMES, wait, last))
+            time.sleep(wait)
     raise last
 
 
@@ -117,9 +124,7 @@ def get_upload_url(owner, repo, tag, filename, token):
         urllib.parse.quote(tag, safe=""),
         urllib.parse.urlencode({"file_name": filename, "access_token": token}),
     )
-    status, data = with_retry("获取 %s 上传地址" % filename, lambda: request_json(
-        "GET", url, token
-    ))
+    status, data = request_json("GET", url, token)
     if not (200 <= status < 300) or not isinstance(data, dict):
         raise UploadError("获取上传地址失败：HTTP %s %s" % (status, str(data)[:300]), status, str(data))
     if not data.get("url"):
@@ -130,20 +135,27 @@ def get_upload_url(owner, repo, tag, filename, token):
 def put_binary(upload_url, headers, content):
     req = urllib.request.Request(upload_url, data=content, headers=headers, method="PUT")
     try:
-        with urllib.request.urlopen(req, timeout=300) as resp:
+        with urllib.request.urlopen(req, timeout=UPLOAD_TIMEOUT) as resp:
             if not (200 <= resp.status < 300):
                 raise UploadError("上传失败：HTTP %s" % resp.status, resp.status)
     except urllib.error.HTTPError as exc:
         raise UploadError("上传失败：HTTP %s %s" % (exc.code, exc.read().decode("utf-8", errors="replace")[:300]),
                           exc.code)
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise UploadError("上传连接中断：%s" % exc, 0)
 
 
 def upload_one(owner, repo, tag, path, token):
     filename = os.path.basename(path)
     with open(path, "rb") as f:
         content = f.read()
-    upload_url, headers = get_upload_url(owner, repo, tag, filename, token)
-    with_retry("上传 %s" % filename, lambda: put_binary(upload_url, headers, content))
+
+    def attempt():
+        # 每次重试都重新申请上传地址：预签名 URL 有有效期，且超时后旧地址可能已失效。
+        upload_url, headers = get_upload_url(owner, repo, tag, filename, token)
+        put_binary(upload_url, headers, content)
+
+    with_retry("上传 %s" % filename, attempt)
     log("已上传 %s（%d 字节）" % (filename, len(content)))
 
 
