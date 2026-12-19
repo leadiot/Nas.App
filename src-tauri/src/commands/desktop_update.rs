@@ -525,15 +525,34 @@ mod tests {
 
     #[test]
     fn find_helper_handles_both_install_layouts() {
-        let dir = temp_case("helper");
-        assert!(find_helper_in(&dir).is_none(), "无替换器时应返回 None");
-
+        // 两种布局各用独立临时目录构造：Linux 下 helper_file_name() 与 UPGRADE_DIR
+        // 同为 "upgrade"，文件与目录不能同名共存；原写法在同一目录里先写文件再建目录，
+        // 在 Linux CI 上 create_dir_all 报 AlreadyExists（os error 17）。
         // NSIS 安装版：bundler 把非主 bin 平铺到 $INSTDIR 根，没有 upgrade/ 子目录。
-        let flat = dir.join(helper_file_name());
+        let flat_dir = temp_case("helper-flat");
+        assert!(find_helper_in(&flat_dir).is_none(), "无替换器时应返回 None");
+        let flat = flat_dir.join(helper_file_name());
         std::fs::write(&flat, "helper").unwrap();
-        assert_eq!(find_helper_in(&dir), Some(flat));
+        assert_eq!(find_helper_in(&flat_dir), Some(flat));
+        let _ = std::fs::remove_dir_all(&flat_dir);
 
         // portable：优先 upgrade/ 子目录里的随包替换器。
+        let nested_dir = temp_case("helper-nested");
+        let nested = nested_dir.join(UPGRADE_DIR).join(helper_file_name());
+        std::fs::create_dir_all(nested_dir.join(UPGRADE_DIR)).unwrap();
+        std::fs::write(&nested, "helper").unwrap();
+        assert_eq!(find_helper_in(&nested_dir), Some(nested));
+        let _ = std::fs::remove_dir_all(&nested_dir);
+    }
+
+    // 两种布局共存时应优先 upgrade/ 子目录。只有 Windows 上 helper 名（upgrade.exe）
+    // 与目录名（upgrade）不同，才能在同一目录里同时构造它们。
+    #[cfg(windows)]
+    #[test]
+    fn find_helper_prefers_nested_layout() {
+        let dir = temp_case("helper-priority");
+        let flat = dir.join(helper_file_name());
+        std::fs::write(&flat, "helper").unwrap();
         let nested = dir.join(UPGRADE_DIR).join(helper_file_name());
         std::fs::create_dir_all(dir.join(UPGRADE_DIR)).unwrap();
         std::fs::write(&nested, "helper").unwrap();
