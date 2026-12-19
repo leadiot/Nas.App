@@ -300,8 +300,8 @@ pub fn app_exit(app: AppHandle) {
 
 /// 关闭确认对话框的决策入口（仅桌面端）。
 ///
-/// 由前端在用户点「隐藏 / 退出」后调用：先置闸门通知超时兜底不用再介入，
-/// 再按 action 执行；remember 为真时把选择写入配置，下次关闭不再询问。
+/// 由前端在用户点「隐藏 / 退出 / 取消」后调用；remember 为真时把选择写入配置，
+/// 下次关闭不再询问。退出走窗口正常关闭（而非 app.exit 强杀），让 WebView 正常销毁。
 #[cfg(desktop)]
 #[tauri::command]
 pub fn close_decide(
@@ -312,9 +312,6 @@ pub fn close_decide(
 ) -> AppResult<()> {
     use std::sync::atomic::Ordering;
 
-    // 闸门置位：无论后续动作成功与否，超时兜底都不应再强制退出。
-    state.close_decided.store(true, Ordering::SeqCst);
-
     if remember {
         let mut config = config::load(&state.config_dir);
         config.ui.close_action = action.clone();
@@ -322,14 +319,22 @@ pub fn close_decide(
     }
 
     match action.as_str() {
-        // 取消：只置闸门让超时兜底作废，窗口保持打开。
+        // 取消：窗口保持打开，不做任何动作。
         "cancel" => {}
         "hide" => {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.hide();
             }
         }
-        _ => app.exit(0),
+        // 退出：置闸门后主动触发窗口关闭，CloseRequested 放行走正常销毁流程。
+        _ => {
+            state.close_decided.store(true, Ordering::SeqCst);
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.close();
+            } else {
+                app.exit(0);
+            }
+        }
     }
     Ok(())
 }

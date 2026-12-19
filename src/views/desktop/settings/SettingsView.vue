@@ -269,30 +269,6 @@ async function save() {
               </select>
             </div>
           </div>
-
-          <div v-if="!mobile" class="setting-row">
-            <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.rememberWindow") }}</span>
-              <span class="setting-desc">{{ $t("settings.rememberWindowHint") }}</span>
-            </div>
-            <div class="setting-control">
-              <ScSwitch v-model="form.ui.remember_window" :aria-label="$t('settings.rememberWindow')" />
-            </div>
-          </div>
-
-          <div v-if="!mobile" class="setting-row">
-            <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.closeAction") }}</span>
-              <span class="setting-desc">{{ $t("settings.closeActionHint") }}</span>
-            </div>
-            <div class="setting-control">
-              <ScSegmented
-                v-model="form.ui.close_action"
-                :items="closeActionOptions"
-                :aria-label="$t('settings.closeAction')"
-              />
-            </div>
-          </div>
         </ScCard>
       </section>
 
@@ -392,6 +368,7 @@ async function save() {
       <section class="settings-section">
         <h2 class="section-title">{{ $t("settings.section.system") }}</h2>
         <ScCard flush>
+          <!-- 自动启动 -->
           <div v-if="!mobile" class="setting-row">
             <div class="setting-text">
               <span class="setting-label">{{ $t("settings.autostart") }}</span>
@@ -403,6 +380,33 @@ async function save() {
             </div>
           </div>
 
+          <!-- 记住窗口 -->
+          <div v-if="!mobile" class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.rememberWindow") }}</span>
+              <span class="setting-desc">{{ $t("settings.rememberWindowHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <ScSwitch v-model="form.ui.remember_window" :aria-label="$t('settings.rememberWindow')" />
+            </div>
+          </div>
+
+          <!-- 关闭操作 -->
+          <div v-if="!mobile" class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.closeAction") }}</span>
+              <span class="setting-desc">{{ $t("settings.closeActionHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <ScSegmented
+                v-model="form.ui.close_action"
+                :items="closeActionOptions"
+                :aria-label="$t('settings.closeAction')"
+              />
+            </div>
+          </div>
+
+          <!-- 检测更新 -->
           <div class="setting-row">
             <div class="setting-text">
               <span class="setting-label">{{ $t("settings.updateSection") }}</span>

@@ -59,11 +59,12 @@ pub(crate) fn build_tray_menu(
 ///
 /// Tauri 的 CloseRequested 回调是同步的，无法等待前端异步对话框，
 /// 因此 ask 模式下先 prevent_close 阻止关闭，再 emit 事件交给前端决策；
-/// 前端崩溃或监听未就绪时，用超时兜底执行退出，避免窗口既关不掉也退不出。
+/// 对话框会一直等待用户选择，不设超时，避免无人操作时被强制退出。
+/// 用户确认退出时由前端置闸门并触发窗口正常关闭，让 WebView 正常销毁，
+/// 避免 app.exit(0) 强杀导致窗口类注销失败（Chrome_WidgetWin_0 / Error 1412）。
 #[cfg(desktop)]
 fn setup_close_handler(app: &tauri::AppHandle, config_dir: &std::path::Path, decided: std::sync::Arc<std::sync::atomic::AtomicBool>) {
     use std::sync::atomic::Ordering;
-    use std::time::Duration;
     use tauri::Emitter;
 
     let Some(window) = app.get_webview_window("main") else {
@@ -87,20 +88,14 @@ fn setup_close_handler(app: &tauri::AppHandle, config_dir: &std::path::Path, dec
             }
             // 询问：阻止关闭并通知前端弹确认框，等前端决策。
             "ask" => {
-                // 开始一次新询问：闸门置 false，等待前端决策或超时兜底。
-                decided.store(false, Ordering::SeqCst);
+                // 闸门为 true 表示前端已确认退出并主动触发本次关闭，放行走正常关闭流程；
+                // 这样 WebView 会被正常销毁，而不是被 app.exit 强杀。
+                if decided.swap(false, Ordering::SeqCst) {
+                    return;
+                }
+                // 否则阻止关闭、弹确认框，并一直等待用户选择（不设超时）。
                 api.prevent_close();
                 let _ = app_for_event.emit("close-requested", ());
-
-                // 超时兜底：前端在 30 秒内没有决策，则按退出处理，避免窗口卡死。
-                let app_timeout = app_for_event.clone();
-                let decided_timeout = decided.clone();
-                tauri::async_runtime::spawn(async move {
-                    tokio::time::sleep(Duration::from_secs(30)).await;
-                    if !decided_timeout.swap(true, Ordering::SeqCst) {
-                        app_timeout.exit(0);
-                    }
-                });
             }
             // quit 及其它未知值：不拦截，走默认关闭（唯一窗口关闭即进程退出）。
             _ => {}

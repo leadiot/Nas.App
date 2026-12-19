@@ -14,7 +14,7 @@ pub struct AppState {
     pub db_path: PathBuf,
     pub db: DatabaseConnection,
     pub http: reqwest::Client,
-    /// 关闭确认的闸门：ask 模式下由前端决策或超时兜底置位，防止重复动作。
+    /// 关闭确认的闸门：用户确认退出时置位，使随后主动触发的 CloseRequested 放行。
     #[cfg(desktop)]
     pub close_decided: Arc<AtomicBool>,
 }

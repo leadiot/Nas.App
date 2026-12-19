@@ -78,7 +78,7 @@ function onKeydown(event) {
   }
 }
 
-/** 关闭确认对话框决策：把结果交给 Rust 执行隐藏/退出，取消只作废超时兜底。 */
+/** 关闭确认对话框决策：把结果交给 Rust 执行隐藏/退出，取消则保持窗口打开。 */
 async function onCloseDecide({ action, remember }) {
   try {
     await closeDecide(action, remember);
