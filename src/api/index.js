@@ -127,6 +127,11 @@ export function appExit() {
   return invoke("app_exit");
 }
 
+/** 关闭确认对话框决策：action 为 hide / quit，remember 表示记住偏好。 */
+export function closeDecide(action, remember) {
+  return invoke("close_decide", { action, remember });
+}
+
 export function terminalStatus() {
   return invoke("terminal_status");
 }

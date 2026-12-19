@@ -3,8 +3,9 @@ import { defineAsyncComponent, onMounted, onUnmounted, ref } from "vue";
 import DesktopLayout from "@/layouts/DesktopLayout.vue";
 import MobileLayout from "@/layouts/MobileLayout.vue";
 import PrivacyConsentDialog from "@/components/PrivacyConsentDialog.vue";
+import CloseConfirmDialog from "@/components/CloseConfirmDialog.vue";
 import ScToast from "@/components/ScToast.vue";
-import { openAppDir } from "@/api";
+import { closeDecide, openAppDir } from "@/api";
 import { isMobile } from "@/platform";
 import { loadPreferences } from "@/preferences";
 import { debugMode, loadDebugMode } from "@/debug";
@@ -18,6 +19,8 @@ const MobileBindView = defineAsyncComponent(() => import("@/views/mobile/login/B
 
 const mobile = isMobile();
 const showPrivacy = ref(false);
+const showCloseConfirm = ref(false);
+let unlistenClose = null;
 
 /** 浏览器/WebView 自带快捷键（刷新、打印、查看源码、缩放、开发者工具等）。 */
 const BROWSER_KEYS = new Set(["f5", "f7", "f11", "f12"]);
@@ -75,6 +78,36 @@ function onKeydown(event) {
   }
 }
 
+/** 关闭确认对话框决策：把结果交给 Rust 执行隐藏/退出，取消只作废超时兜底。 */
+async function onCloseDecide({ action, remember }) {
+  try {
+    await closeDecide(action, remember);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+async function onCloseCancel() {
+  try {
+    await closeDecide("cancel", false);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+/** 桌面端监听 Rust 的关闭请求，弹出确认对话框。 */
+async function setupCloseListener() {
+  if (mobile || !window.__TAURI_INTERNALS__) return;
+  try {
+    const { listen } = await import("@tauri-apps/api/event");
+    unlistenClose = await listen("close-requested", () => {
+      showCloseConfirm.value = true;
+    });
+  } catch (error) {
+    console.error(error);
+  }
+}
+
 async function onPrivacyAgree() {
   try {
     await markAgreed();
@@ -91,6 +124,9 @@ async function onPrivacyDisagree() {
 }
 
 onMounted(async () => {
+  // 关闭确认监听与隐私流程无关，先注册，避免桌面端分支提前 return 时漏掉。
+  setupCloseListener();
+
   // 隐私同意仅在移动端拦截（应用商店合规要求），桌面端直接启动主流程
   if (mobile) {
     try {
@@ -117,10 +153,20 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener("keydown", onKeydown);
+  if (unlistenClose) {
+    unlistenClose();
+    unlistenClose = null;
+  }
 });
 </script>
 
 <template>
+  <CloseConfirmDialog
+    v-model:open="showCloseConfirm"
+    @decide="onCloseDecide"
+    @cancel="onCloseCancel"
+  />
+
   <PrivacyConsentDialog v-if="showPrivacy" @agree="onPrivacyAgree" @disagree="onPrivacyDisagree" />
 
   <template v-else>

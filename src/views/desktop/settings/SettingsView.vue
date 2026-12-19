@@ -5,6 +5,7 @@
 import ScButton from "@/components/ScButton.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScSwitch from "@/components/ScSwitch.vue";
+import ScSegmented from "@/components/ScSegmented.vue";
 import { computed, onMounted, reactive, ref, shallowRef } from "vue";
 import ScPage from "@/components/ScPage.vue";
 import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
@@ -32,8 +33,16 @@ const form = reactive({
     palette: "china",
     remember_window: true,
     context_menu: false,
+    close_action: "ask",
   },
 });
+
+// 关闭行为的三个选项，key 与后端 UiConfig.close_action 一致。
+const closeActionOptions = [
+  { key: "ask", labelKey: "settings.closeActionAsk" },
+  { key: "hide", labelKey: "settings.closeActionHide" },
+  { key: "quit", labelKey: "settings.closeActionQuit" },
+];
 
 // 移动端没有窗口与开机自启概念，相关设置项直接隐藏
 const mobile = isMobile();
@@ -268,6 +277,20 @@ async function save() {
             </div>
             <div class="setting-control">
               <ScSwitch v-model="form.ui.remember_window" :aria-label="$t('settings.rememberWindow')" />
+            </div>
+          </div>
+
+          <div v-if="!mobile" class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.closeAction") }}</span>
+              <span class="setting-desc">{{ $t("settings.closeActionHint") }}</span>
+            </div>
+            <div class="setting-control">
+              <ScSegmented
+                v-model="form.ui.close_action"
+                :items="closeActionOptions"
+                :aria-label="$t('settings.closeAction')"
+              />
             </div>
           </div>
         </ScCard>

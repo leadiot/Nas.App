@@ -55,6 +55,59 @@ pub(crate) fn build_tray_menu(
     Menu::with_items(app, &[&show, &quit])
 }
 
+/// 安装主窗口关闭拦截器：按 ui.close_action 决定退出 / 隐藏 / 询问。
+///
+/// Tauri 的 CloseRequested 回调是同步的，无法等待前端异步对话框，
+/// 因此 ask 模式下先 prevent_close 阻止关闭，再 emit 事件交给前端决策；
+/// 前端崩溃或监听未就绪时，用超时兜底执行退出，避免窗口既关不掉也退不出。
+#[cfg(desktop)]
+fn setup_close_handler(app: &tauri::AppHandle, config_dir: &std::path::Path, decided: std::sync::Arc<std::sync::atomic::AtomicBool>) {
+    use std::sync::atomic::Ordering;
+    use std::time::Duration;
+    use tauri::Emitter;
+
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let config_dir = config_dir.to_path_buf();
+    let app_for_event = app.clone();
+
+    window.on_window_event(move |event| {
+        let tauri::WindowEvent::CloseRequested { api, .. } = event else {
+            return;
+        };
+        let action = config::load(&config_dir).ui.close_action;
+        match action.as_str() {
+            // 隐藏到托盘：阻止关闭并把窗口藏起来，同步引擎继续在后台运行。
+            "hide" => {
+                api.prevent_close();
+                if let Some(window) = app_for_event.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+            }
+            // 询问：阻止关闭并通知前端弹确认框，等前端决策。
+            "ask" => {
+                // 开始一次新询问：闸门置 false，等待前端决策或超时兜底。
+                decided.store(false, Ordering::SeqCst);
+                api.prevent_close();
+                let _ = app_for_event.emit("close-requested", ());
+
+                // 超时兜底：前端在 30 秒内没有决策，则按退出处理，避免窗口卡死。
+                let app_timeout = app_for_event.clone();
+                let decided_timeout = decided.clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(Duration::from_secs(30)).await;
+                    if !decided_timeout.swap(true, Ordering::SeqCst) {
+                        app_timeout.exit(0);
+                    }
+                });
+            }
+            // quit 及其它未知值：不拦截，走默认关闭（唯一窗口关闭即进程退出）。
+            _ => {}
+        }
+    });
+}
+
 /// 创建系统托盘图标与菜单。
 #[cfg(desktop)]
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
@@ -181,13 +234,18 @@ pub fn run() {
             let backup = app_config.backup;
             let trash = app_config.trash;
 
+            #[cfg(desktop)]
+            let close_decided = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+
             app.manage(AppState {
                 environment,
                 data_dir: data_dir.clone(),
-                config_dir,
+                config_dir: config_dir.clone(),
                 db_path: db_path.clone(),
                 db: db.clone(),
                 http: http.clone(),
+                #[cfg(desktop)]
+                close_decided: close_decided.clone(),
             });
 
             // 同步引擎在后台常驻，未被手动停止的启用目录会自动进入调度。
@@ -219,6 +277,10 @@ pub fn run() {
 
             #[cfg(desktop)]
             setup_tray(app)?;
+
+            // 关闭行为拦截放在最后：此时 AppState 与配置目录都已就绪。
+            #[cfg(desktop)]
+            setup_close_handler(app.app_handle(), &config_dir, close_decided);
 
             Ok(())
         })
@@ -252,6 +314,8 @@ pub fn run() {
             commands::setting_get,
             commands::setting_set,
             commands::app_exit,
+            #[cfg(desktop)]
+            commands::close_decide,
             commands::terminal_status,
             commands::terminal_bind,
             commands::terminal_refresh,

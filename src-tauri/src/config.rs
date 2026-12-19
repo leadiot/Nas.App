@@ -63,6 +63,9 @@ pub struct UiConfig {
     pub remember_window: bool,
     /// 是否启用 WebView 默认右键菜单。
     pub context_menu: bool,
+    /// 桌面端关闭窗口行为：ask（每次询问）/ hide（隐藏到托盘）/ quit（退出）。
+    /// 移动端无窗口概念，该字段不生效。
+    pub close_action: String,
 }
 
 impl Default for AppConfig {
@@ -118,6 +121,7 @@ impl Default for UiConfig {
             palette: "china".to_string(),
             remember_window: true,
             context_menu: false,
+            close_action: "ask".to_string(),
         }
     }
 }

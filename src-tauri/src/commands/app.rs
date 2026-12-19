@@ -298,6 +298,42 @@ pub fn app_exit(app: AppHandle) {
     app.exit(0);
 }
 
+/// 关闭确认对话框的决策入口（仅桌面端）。
+///
+/// 由前端在用户点「隐藏 / 退出」后调用：先置闸门通知超时兜底不用再介入，
+/// 再按 action 执行；remember 为真时把选择写入配置，下次关闭不再询问。
+#[cfg(desktop)]
+#[tauri::command]
+pub fn close_decide(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    action: String,
+    remember: bool,
+) -> AppResult<()> {
+    use std::sync::atomic::Ordering;
+
+    // 闸门置位：无论后续动作成功与否，超时兜底都不应再强制退出。
+    state.close_decided.store(true, Ordering::SeqCst);
+
+    if remember {
+        let mut config = config::load(&state.config_dir);
+        config.ui.close_action = action.clone();
+        config::save(&state.config_dir, &config)?;
+    }
+
+    match action.as_str() {
+        // 取消：只置闸门让超时兜底作废，窗口保持打开。
+        "cancel" => {}
+        "hide" => {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.hide();
+            }
+        }
+        _ => app.exit(0),
+    }
+    Ok(())
+}
+
 /// 按界面语言重建托盘菜单；移动端没有托盘，直接忽略。
 #[cfg(desktop)]
 #[tauri::command]
