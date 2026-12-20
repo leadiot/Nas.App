@@ -14,6 +14,15 @@ export function ping() {
   return invoke("ping");
 }
 
+// 局域网服务发现与服务器地址切换
+export function lanScan(port = 9999) {
+  return invoke("lan_scan", { port });
+}
+
+export function serverSwitchHost(host) {
+  return invoke("server_switch_host", { host });
+}
+
 export function getAppInfo() {
   return invoke("app_info");
 }

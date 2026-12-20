@@ -391,4 +391,17 @@ export default {
   "scan.preparing": "正在启动相机...",
   "scan.busy": "正在识别...",
   "scan.unsupported": "当前环境不支持扫码",
+
+  // 局域网服务发现与服务器地址切换
+  "server.scanLan": "扫描局域网",
+  "server.scanTitle": "扫描局域网服务",
+  "server.scanHint": "扫描同一局域网内的 Nas.Net 服务端，点选结果即可填入地址。",
+  "server.port": "端口",
+  "server.scan": "扫描",
+  "server.scanning": "扫描中...",
+  "server.scanEmpty": "未发现服务端，请确认设备在同一局域网且端口正确。",
+  "server.changeHost": "服务器地址",
+  "server.changeHostAction": "修改服务器地址",
+  "server.switchSuccess": "服务器地址已更新",
+  "server.switchVerifyFailed": "地址已更新，但未能验证服务器，若凭证失效请重新绑定",
 };

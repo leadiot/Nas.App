@@ -1,6 +1,7 @@
 import { reactive } from "vue";
 import {
   folderConfigSync,
+  serverSwitchHost,
   terminalBind,
   terminalLogout,
   terminalRefresh,
@@ -114,4 +115,12 @@ export async function logout() {
     session.info = null;
     session.phase = "bind";
   }
+}
+
+/// 切换服务器地址：成功后更新会话信息，返回 { verifyWarning } 供调用方提示。
+/// 失败时原样抛出，由调用方按 errorCode 分支（serverMismatch / unauthorized）。
+export async function switchServer(host) {
+  const result = await serverSwitchHost(host);
+  session.info = result.info;
+  return { verifyWarning: Boolean(result.verifyWarning) };
 }

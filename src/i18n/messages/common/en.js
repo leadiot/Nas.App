@@ -391,4 +391,17 @@ export default {
   "scan.preparing": "Opening camera...",
   "scan.busy": "Reading...",
   "scan.unsupported": "Scanning is not available in this environment",
+
+  // LAN service discovery and server address switching
+  "server.scanLan": "Scan LAN",
+  "server.scanTitle": "Scan LAN services",
+  "server.scanHint": "Scan for Nas.Net servers on the same LAN, then pick one to fill in the address.",
+  "server.port": "Port",
+  "server.scan": "Scan",
+  "server.scanning": "Scanning...",
+  "server.scanEmpty": "No server found. Make sure the device is on the same LAN and the port is correct.",
+  "server.changeHost": "Server address",
+  "server.changeHostAction": "Change server address",
+  "server.switchSuccess": "Server address updated",
+  "server.switchVerifyFailed": "Address updated but could not be verified. Re-bind if the credentials become invalid",
 };

@@ -391,4 +391,17 @@ export default {
   "scan.preparing": "正在啟動相機...",
   "scan.busy": "正在辨識...",
   "scan.unsupported": "目前環境不支援掃碼",
+
+  // 區域網路服務發現與伺服器位址切換
+  "server.scanLan": "掃描區域網路",
+  "server.scanTitle": "掃描區域網路服務",
+  "server.scanHint": "掃描同一區域網路內的 Nas.Net 服務端，點選結果即可填入位址。",
+  "server.port": "連線埠",
+  "server.scan": "掃描",
+  "server.scanning": "掃描中...",
+  "server.scanEmpty": "未發現服務端，請確認裝置在同一區域網路且連線埠正確。",
+  "server.changeHost": "伺服器位址",
+  "server.changeHostAction": "修改伺服器位址",
+  "server.switchSuccess": "伺服器位址已更新",
+  "server.switchVerifyFailed": "位址已更新，但未能驗證伺服器，若憑證失效請重新綁定",
 };
