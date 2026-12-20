@@ -302,6 +302,8 @@ pub fn run() {
             commands::ping,
             commands::runtime_info,
             commands::app_info,
+            commands::lan_scan,
+            commands::server_switch_host,
             commands::home_ticker,
             commands::local_search,
             commands::access_history_add,

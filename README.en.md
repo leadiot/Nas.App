@@ -43,7 +43,8 @@ Both desktop platforms share the same interface and interactions, differing only
 
 ## Features
 
-- **Device binding**: enter service address, device code and device password manually; on mobile you can scan a QR code (from a screenshot or an image file); a built-in demo account gives a one-click trial; terms of service and privacy policy must be accepted before binding and are readable offline.
+- **Device binding**: enter service address, device code and device password manually; scan the LAN to discover the server address (port 9999 by default, configurable); on mobile you can scan a QR code (from a screenshot or an image file); a built-in demo account gives a one-click trial; terms of service and privacy policy must be accepted before binding and are readable offline.
+- **Server address change**: after login you can scan the LAN or switch the server address in settings (mobile "Mine"); keeping the same server across an IP change preserves the login credentials, while switching to a different server prompts a re-bind.
 - **Remote spaces**: browse device, public and private spaces, with the space name as the first breadcrumb; search, recycle bin restore / permanent delete, and per-column visibility and sorting.
 - **Two-way sync**: map several remote directories to local folders, with a background scheduler, local filesystem watching, chunked transfers, retries, sync logs and whole-file checksum verification. Mobile adds camera backup and a "WiFi only" gate.
 - **Media and text**: images, audio and video stream straight from the server without downloading; text, image, audio, video, office and archive libraries are browsable by category; unknown types can be handed to the system default application (desktop).

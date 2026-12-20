@@ -35,6 +35,9 @@ pub struct BindResult {
     pub refresh_token: String,
     #[serde(deserialize_with = "super::de::i64_or_string")]
     pub expires: i64,
+    /// 服务端稳定标识；旧服务端不返回该字段，按空串兼容。
+    #[serde(default)]
+    pub server_id: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -183,6 +186,10 @@ pub async fn refresh(http: &reqwest::Client, info: &TerminalInfo) -> AppResult<T
     next.refresh_token = result.refresh_token;
     next.apply_expires(result.expires);
     next.mark_verified();
+    // 存量客户端补写 serverId：本地为空且服务端返回时写入，非空时不覆盖。
+    if next.server_id.is_empty() && !result.server_id.is_empty() {
+        next.server_id = result.server_id;
+    }
 
     Ok(next)
 }

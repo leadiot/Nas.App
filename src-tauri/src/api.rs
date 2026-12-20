@@ -5,6 +5,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 mod contacts;
+mod discovery;
 mod files;
 mod gtd;
 mod notes;
@@ -15,6 +16,10 @@ mod sync;
 mod transfer;
 
 pub use contacts::*;
+// ServerIdentity 仅命令层测试直接构造，生产代码通过 identity() 返回推断，故按需允许未用。
+#[allow(unused_imports)]
+pub use discovery::ServerIdentity;
+pub use discovery::{identity, protocol_supported, server_id_of};
 pub use files::*;
 pub use gtd::*;
 pub use notes::*;

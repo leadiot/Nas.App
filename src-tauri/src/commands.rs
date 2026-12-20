@@ -5,6 +5,7 @@ use std::future::Future;
 
 mod app;
 mod contacts;
+mod discovery;
 #[cfg(desktop)]
 mod desktop_update;
 mod gtd;
@@ -20,6 +21,7 @@ mod ticker;
 
 pub use app::*;
 pub use contacts::*;
+pub use discovery::*;
 #[cfg(desktop)]
 pub use desktop_update::*;
 pub use gtd::*;

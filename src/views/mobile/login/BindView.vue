@@ -5,8 +5,10 @@
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ServerScanDialog from "@/views/common/ServerScanDialog.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import { browserOpen, getAppInfo } from "@/api";
 import { bind, session } from "@/session";
@@ -23,6 +25,7 @@ const submitting = ref(false);
 const agree = ref(false);
 const version = ref("");
 const doc = ref(null);
+const serverScanOpen = ref(false);
 
 // 从主流程回到绑定页时（如离线宽限期已过需联网验证）提示原因；正常未绑定/凭证失效不提示。
 onMounted(() => {
@@ -230,8 +233,13 @@ onBeforeUnmount(() => {
         <h1 class="bind-app-name">{{ $t("app.name", $t("bind.title")) }}</h1>
 
         <label class="bind-field">
-          <input v-model="form.host" class="bind-input" :placeholder="$t('bind.hostPlaceholder')" maxlength="64"
-            autocapitalize="none" autocomplete="off" />
+          <ScInputGroup class="host-group">
+            <input v-model="form.host" class="bind-input" :placeholder="$t('bind.hostPlaceholder')" maxlength="64"
+              autocapitalize="none" autocomplete="off" />
+            <ScButton :title="$t('server.scanLan')" :disabled="submitting" @click="serverScanOpen = true">
+              {{ $t("server.scan") }}
+            </ScButton>
+          </ScInputGroup>
         </label>
         <label class="bind-field">
           <input v-model="form.codes" class="bind-input" :placeholder="$t('bind.codesPlaceholder')" maxlength="12"
@@ -289,6 +297,8 @@ onBeforeUnmount(() => {
     </div>
 
     <MobileDocViewer v-if="doc" :title="doc.title" :src="doc.src" @close="doc = null" />
+
+    <ServerScanDialog v-model:open="serverScanOpen" @select="(host) => (form.host = host)" />
   </div>
 </template>
 
@@ -357,6 +367,20 @@ onBeforeUnmount(() => {
 .bind-input:focus {
   border-color: var(--brand);
   outline: none;
+}
+
+.host-group {
+  width: 100%;
+}
+
+.host-group > .bind-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.host-group > .sc-button {
+  flex: none;
+  height: 48px;
 }
 
 /* 协议勾选：自定义方形，居中对齐第一行文字 */

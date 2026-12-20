@@ -17,6 +17,8 @@ pub enum AppError {
     Startup(String),
     /// 调度侧主动结束目录循环（配置删除、禁用等），不是用户可见故障。
     Stopped,
+    /// 切换到的是另一台服务端（serverId 不一致），需重新绑定。
+    ServerMismatch(String),
 }
 
 impl fmt::Display for AppError {
@@ -31,6 +33,7 @@ impl fmt::Display for AppError {
             AppError::Io(msg) => write!(f, "IO 错误: {msg}"),
             AppError::Startup(msg) => write!(f, "{msg}"),
             AppError::Stopped => write!(f, "同步已停止"),
+            AppError::ServerMismatch(msg) => write!(f, "{msg}"),
         }
     }
 }
@@ -51,6 +54,7 @@ impl AppError {
             AppError::Io(_) => "io",
             AppError::Startup(_) => "startup",
             AppError::Stopped => "stopped",
+            AppError::ServerMismatch(_) => "serverMismatch",
         }
     }
 

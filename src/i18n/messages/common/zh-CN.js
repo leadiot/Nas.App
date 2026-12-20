@@ -404,4 +404,6 @@ export default {
   "server.changeHostAction": "修改服务器地址",
   "server.switchSuccess": "服务器地址已更新",
   "server.switchVerifyFailed": "地址已更新，但未能验证服务器，若凭证失效请重新绑定",
+  "server.currentAddress": "当前地址",
+  "server.addressPlaceholder": "例如：192.168.1.10:9999；公网 HTTPS 请显式写 https://",
 };

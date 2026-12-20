@@ -4,6 +4,8 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
+import ServerScanDialog from "@/views/common/ServerScanDialog.vue";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
@@ -30,6 +32,7 @@ const error = ref("");
 const agree = ref(false);
 const info = ref(null);
 const scan = reactive({ visible: false, busy: false, error: "" });
+const serverScanOpen = ref(false);
 const doc = reactive({ visible: false, key: TERMS_DOC.key, src: TERMS_DOC.src });
 
 const canSubmit = computed(
@@ -195,15 +198,22 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
           <h1>{{ $t("bind.title") }}</h1>
           <p>{{ $t("bind.subtitle") }}</p>
         </div>
-        <ScButton v-if="isMobile" class="bind-scan" @click="scan.visible = true">
-          {{ $t("bind.scan") }}
-        </ScButton>
+        <div v-if="isMobile" class="bind-head-actions">
+          <ScButton @click="scan.visible = true">
+            {{ $t("bind.scan") }}
+          </ScButton>
+        </div>
       </div>
 
       <div class="bind-form">
         <label class="bind-field">
           <span>{{ $t("bind.host") }}</span>
-          <input v-model="form.host" class="input" :placeholder="$t('bind.hostPlaceholder')" autocomplete="off" />
+          <ScInputGroup class="host-group">
+            <input v-model="form.host" class="input" :placeholder="$t('bind.hostPlaceholder')" autocomplete="off" />
+            <ScButton :title="$t('server.scanLan')" @click="serverScanOpen = true">
+              {{ $t("server.scan") }}
+            </ScButton>
+          </ScInputGroup>
         </label>
 
         <label class="bind-field">
@@ -261,6 +271,8 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
         </ScButton>
       </template>
     </ScDialog>
+
+    <ServerScanDialog v-model:open="serverScanOpen" @select="(host) => (form.host = host)" />
 
     <ScDialog :open="doc.visible" :title='$t(doc.key)' width="620px" @close="doc.visible = false">
       <iframe class="bind-doc" :src="doc.src" :title="$t(doc.key)" />
@@ -320,9 +332,11 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
   color: var(--muted);
 }
 
-.bind-scan {
-  margin-left: auto;
+.bind-head-actions {
+  display: flex;
   flex: none;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .bind-form {
@@ -340,6 +354,20 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
 }
 
 .bind-field .input {
+  height: 36px;
+}
+
+.host-group {
+  width: 100%;
+}
+
+.host-group > .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.host-group > .sc-button {
+  flex: none;
   height: 36px;
 }
 

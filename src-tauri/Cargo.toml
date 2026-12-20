@@ -51,6 +51,8 @@ mac_address = "1.2"
 sha2 = "0.10"
 hex = "0.4"
 notify = "8"
+# 局域网服务发现：枚举本机网卡 IP 与子网掩码。
+if-addrs = "0.13"
 # 桌面打开内嵌浏览窗口、移动端打开系统浏览器，两端都要用。
 tauri-plugin-opener = "2"
 

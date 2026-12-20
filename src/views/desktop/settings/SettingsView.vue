@@ -4,6 +4,8 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScCard from "@/components/ScCard.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ServerAddressDialog from "@/views/common/ServerAddressDialog.vue";
 import ScSwitch from "@/components/ScSwitch.vue";
 import ScSegmented from "@/components/ScSegmented.vue";
 import { onMounted, reactive, ref } from "vue";
@@ -11,14 +13,14 @@ import ScPage from "@/components/ScPage.vue";
 import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { isMobile } from "@/platform";
-import { errorText } from "@/utils/format";
+import { errorCode, errorText } from "@/utils/format";
 import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
 import { loadPreferences, updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
 import { showToast } from "@/composables/useToast";
 import { isDesktop, updateConfigured } from "@/update";
 import { useUpdate } from "@/composables/useUpdate";
-import { session } from "@/session";
+import { session, switchServer } from "@/session";
 
 const form = reactive({
   sync: { concurrency: 4, chunk_size_mb: 4 },
@@ -50,6 +52,31 @@ const autostart = ref(false);
 const autostartError = ref("");
 const themeError = ref("");
 const paletteError = ref("");
+const addressDialogOpen = ref(false);
+const switchingHost = ref(false);
+
+async function onServerSelected(host) {
+  switchingHost.value = true;
+  try {
+    const { verifyWarning } = await switchServer(host);
+    if (verifyWarning) {
+      showToast(t("server.switchVerifyFailed"));
+    } else {
+      showToast(t("server.switchSuccess"));
+    }
+  } catch (e) {
+    const code = errorCode(e);
+    if (code === "serverMismatch" || code === "unauthorized") {
+      // 换成了另一台服务端：回绑定页，预填新地址由用户输入 codes/pass。
+      session.error = errorText(e);
+      session.phase = "bind";
+    } else {
+      showToast(errorText(e), "error");
+    }
+  } finally {
+    switchingHost.value = false;
+  }
+}
 
 const {
   check: checkUpdate,
@@ -197,8 +224,13 @@ async function save() {
             <div class="setting-text">
               <span class="setting-label">{{ $t("bind.host") }}</span>
             </div>
-            <div class="setting-control">
+            <div class="setting-control setting-control--host">
               <span class="setting-value">{{ session.info?.host || "—" }}</span>
+              <ScButton icon variant="text" :title="$t('server.changeHostAction')"
+                :aria-label="$t('server.changeHostAction')" :disabled="switchingHost"
+                @click="addressDialogOpen = true">
+                <ScIcon name="edit" />
+              </ScButton>
             </div>
           </div>
         </ScCard>
@@ -416,6 +448,9 @@ async function save() {
       </div>
     </div>
   </ScPage>
+
+  <ServerAddressDialog v-model:open="addressDialogOpen" :host="session.info?.host || ''"
+    @confirm="onServerSelected" />
 </template>
 
 <style scoped>
@@ -487,6 +522,16 @@ async function save() {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.setting-control--host {
+  min-width: 0;
+  flex: 1;
+}
+
+.setting-control--host .setting-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .setting-control .select {

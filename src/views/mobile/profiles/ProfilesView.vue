@@ -7,6 +7,7 @@
 import ScButton from "@/components/ScButton.vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ServerAddressDialog from "@/views/common/ServerAddressDialog.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
@@ -32,11 +33,11 @@ import { noteDebugTap } from "@/debug";
 import { runtimeConfig } from "@/runtime";
 import { HELP_URL, SITE_URL } from "@/links";
 import { openMobilePage } from "@/mobileNav";
-import { logout, session } from "@/session";
+import { logout, session, switchServer } from "@/session";
 import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
 import { preferences, updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
-import { errorText } from "@/utils/format";
+import { errorCode, errorText } from "@/utils/format";
 import { useBackHandler } from "@/composables/useBackHandler";
 
 // 协议与隐私随应用打包（public/），帮助页只有线上地址。
@@ -79,10 +80,35 @@ const updateError = ref("");
 const syncOpen = ref(false);
 const syncSaving = ref(false);
 const syncError = ref("");
+const addressDialogOpen = ref(false);
+const switchingHost = ref(false);
+const hostError = ref("");
 
 useBackHandler(doc, () => { doc.value = null; });
 
-usePageToast({ themeError, paletteError, imageSwipeError, syncError, updateError, notice });
+usePageToast({ themeError, paletteError, imageSwipeError, syncError, updateError, hostError, notice });
+
+async function onServerSelected(host) {
+  switchingHost.value = true;
+  hostError.value = "";
+  try {
+    const { verifyWarning } = await switchServer(host);
+    notice.value = verifyWarning ? t("server.switchVerifyFailed") : t("server.switchSuccess");
+  } catch (e) {
+    const code = errorCode(e);
+    if (code === "serverMismatch" || code === "unauthorized") {
+      // 换成了另一台服务端：回绑定页，预填新地址由用户输入 codes/pass。
+      hostError.value = errorText(e);
+      session.error = hostError.value;
+      session.phase = "bind";
+    } else {
+      hostError.value = errorText(e);
+      toastError(hostError.value);
+    }
+  } finally {
+    switchingHost.value = false;
+  }
+}
 const syncForm = reactive({
   sync: { concurrency: 4, chunk_size_mb: 4, wifi_only: true },
   backup: { auto_clean: true, retain_days: 30 },
@@ -439,7 +465,7 @@ async function handleLogout() {
           <ScListItem :title="$t('mine.terminalCodes')" :arrow="false">
             <template #trailing>{{ terminalCodes || "—" }}</template>
           </ScListItem>
-          <ScListItem :title="$t('bind.host')" :arrow="false">
+          <ScListItem :title="$t('bind.host')" :disabled="switchingHost" @click="addressDialogOpen = true">
             <template #trailing>{{ session.info?.host || "—" }}</template>
           </ScListItem>
         </ScList>
@@ -644,6 +670,9 @@ async function handleLogout() {
 
     <MobileDocViewer v-if="doc" :title="$t(doc.titleKey)" :src="doc.src" @close="doc = null" />
   </ScPage>
+
+  <ServerAddressDialog v-model:open="addressDialogOpen" :host="session.info?.host || ''"
+    @confirm="onServerSelected" />
 </template>
 
 <style scoped>

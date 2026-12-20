@@ -404,4 +404,6 @@ export default {
   "server.changeHostAction": "Change server address",
   "server.switchSuccess": "Server address updated",
   "server.switchVerifyFailed": "Address updated but could not be verified. Re-bind if the credentials become invalid",
+  "server.currentAddress": "Current address",
+  "server.addressPlaceholder": "e.g. 192.168.1.10:9999; write https:// explicitly for public HTTPS",
 };

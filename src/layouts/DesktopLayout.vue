@@ -9,7 +9,7 @@ import { updateConfigured } from "@/update";
 import { menuGroups, defaultMenu } from "@/desktopNav";
 import { logout, session } from "@/session";
 import { activeTab, activateTab, closeTab, openTab, tabStore } from "@/tabs";
-import UpdateDialog from "@/components/UpdateDialog.vue";
+import UpdateDialog from "@/views/common/UpdateDialog.vue";
 import { useUpdate } from "@/composables/useUpdate";
 import { statusBar } from "@/statusBar";
 import { openSearch } from "@/views/common/docSearch";

@@ -71,6 +71,8 @@ pub struct TerminalInfo {
     pub expired_time: i64,
     /// 最近一次联网验证（绑定/刷新成功）的 Unix 秒。0 表示尚未验证过（旧文件升级而来）。
     pub last_verified: i64,
+    /// 服务端稳定标识，用于地址切换时判定是否同一台服务端。空串表示存量客户端尚未获取。
+    pub server_id: String,
 }
 
 /// 返回给前端的终端信息视图。
@@ -180,6 +182,7 @@ impl TerminalInfo {
             terminal_names: result.terminal_names,
             access_token: result.access_token,
             refresh_token: result.refresh_token,
+            server_id: result.server_id,
             ..Default::default()
         };
         info.apply_expires(result.expires);
