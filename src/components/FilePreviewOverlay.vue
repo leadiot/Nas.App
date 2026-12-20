@@ -35,7 +35,7 @@ const emit = defineEmits(["close", "delete"]);
       </div>
       <AudioPlayerView v-else-if="viewer.kind === 'audio'" class="viewer-player" :src="viewerSrc"
         :name="viewer.rows[viewer.index]?.name" :tracks="viewerAudios" :default-index="viewer.index"
-        @close="emit('close')" />
+        :deletable="deletable" @close="emit('close')" @delete="emit('delete', $event)" />
       <VideoPlayerView v-else class="viewer-player" :src="viewerSrc" :name="viewer.rows[viewer.index]?.name"
         @close="emit('close')" />
     </div>

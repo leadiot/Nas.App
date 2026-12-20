@@ -10,14 +10,17 @@
 import ScButton from "@/components/ScButton.vue";
 import { computed, nextTick, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScSlider from "@/components/ScSlider.vue";
+import { localDelete, remoteDelete, trashClear } from "@/api";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { previewFile } from "@/views/common/filePreview";
 import { activeTab, closeTab } from "@/tabs";
 import { t } from "@/i18n";
-import { toastSuccess } from "@/composables/useToast";
+import { toastError, toastSuccess } from "@/composables/useToast";
+import { errorText } from "@/utils/format";
 
 const props = defineProps({
   // 音频地址：本地路径或 http/data/blob/file URL（单曲模式）
@@ -39,9 +42,14 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  // 回收站等场景只移除播放列表，不提供源文件删除
+  deletable: {
+    type: Boolean,
+    default: true,
+  },
 });
 
-const emit = defineEmits(["close"]);
+const emit = defineEmits(["close", "delete"]);
 
 const EXTERNAL = /^(https?:|data:|blob:|file:)/i;
 const MODES = ["order", "repeat-one", "shuffle"];
@@ -69,13 +77,27 @@ const pageTracks = computed(() => {
   if (previewFile.kind !== "audio") {
     return [];
   }
-  if (previewFile.entries.length) {
-    return previewFile.entries.map((item) => ({ name: item.name, path: item.path }));
-  }
-  return previewFile.path ? [{ name: previewFile.name, path: previewFile.path }] : [];
+  const entries = previewFile.entries.length
+    ? previewFile.entries
+    : previewFile.path
+      ? [previewFile]
+      : [];
+  return entries.map((item) => {
+    const local = item.local !== undefined ? Boolean(item.local) : !previewFile.resId;
+    return {
+      name: item.name,
+      path: item.path,
+      resId: local ? "" : String(item.resId ?? previewFile.resId ?? ""),
+      local,
+      deletePath: local ? String(item.realPath || item.path || previewFile.path || "") : "",
+    };
+  });
 });
 
-const playlist = computed(() => {
+// 移除只作用于当前播放器实例，不回写 props / 全局预览列表。
+const removedKeys = ref(new Set());
+
+const allTracks = computed(() => {
   const raw = props.tracks.length
     ? props.tracks
     : props.src
@@ -84,10 +106,23 @@ const playlist = computed(() => {
   return raw
     .map((item) => {
       const path = item?.path || item?.src || "";
-      return { name: item?.name || baseName(path), path, src: toPlayable(path) };
+      const resId = String(item?.resId || "");
+      const local = item?.local !== undefined ? Boolean(item.local) : !resId && !EXTERNAL.test(path);
+      return {
+        name: item?.name || baseName(path),
+        path,
+        src: toPlayable(path),
+        resId,
+        local,
+        deletePath: String(item?.deletePath || (local ? path : "")),
+      };
     })
     .filter((item) => item.src);
 });
+
+const playlist = computed(() =>
+  allTracks.value.filter((item) => !removedKeys.value.has(trackKey(item))),
+);
 
 const audioEl = ref(null);
 const index = ref(0);
@@ -97,6 +132,8 @@ const duration = ref(0);
 const volume = ref(0.8);
 const muted = ref(false);
 const mode = ref("order");
+const deleteOpen = ref(false);
+const deleting = ref(false);
 
 const current = computed(() => playlist.value[index.value] || null);
 const currentSrc = computed(() => current.value?.src || "");
@@ -133,15 +170,31 @@ function trackKey(track) {
 
 const isFavorite = computed(() => Boolean(current.value && favorites.value.has(trackKey(current.value))));
 
+const canDeleteCurrent = computed(
+  () =>
+    props.deletable &&
+    Boolean(current.value && (current.value.resId || current.value.deletePath)),
+);
+
 const volumePercent = computed(() => Math.round((muted.value ? 0 : volume.value) * 100));
 
 watch(
-  () => [playlist.value.length, props.defaultIndex],
+  () => [allTracks.value.length, props.defaultIndex],
   () => {
-    const total = playlist.value.length;
+    const total = allTracks.value.length;
     index.value = total ? Math.min(total - 1, Math.max(0, props.defaultIndex)) : 0;
   },
   { immediate: true },
+);
+
+// 移除曲目后保持当前位置：原本的下一首顶上来；删到末尾才回退到新末位。
+watch(
+  () => playlist.value.length,
+  (total) => {
+    if (index.value >= total) {
+      index.value = Math.max(0, total - 1);
+    }
+  },
 );
 
 watch(currentSrc, async () => {
@@ -257,6 +310,66 @@ function toggleFavorite() {
     // 存储不可用时仅当前会话生效
   }
   toastSuccess(added ? t("viewer.favorited") : t("viewer.unfavorited"));
+}
+
+function removeFromPlaylist(at, silent = false) {
+  const track = playlist.value[at];
+  if (!track) {
+    return;
+  }
+  const wasCurrent = at === index.value;
+  const nextKeys = new Set(removedKeys.value);
+  nextKeys.add(trackKey(track));
+  removedKeys.value = nextKeys;
+
+  if (at < index.value) {
+    index.value -= 1;
+  } else if (at === index.value && index.value >= playlist.value.length) {
+    index.value = Math.max(0, playlist.value.length - 1);
+  }
+  if (!playlist.value.length) {
+    audioEl.value?.pause();
+  } else if (wasCurrent) {
+    nextTick(() => audioEl.value?.play().catch(() => {}));
+  }
+  if (!silent) {
+    toastSuccess(t("viewer.removedFromPlaylist"));
+  }
+}
+
+function askDeleteCurrent() {
+  if (!canDeleteCurrent.value || deleting.value) {
+    return;
+  }
+  deleteOpen.value = true;
+}
+
+async function deleteCurrent() {
+  const track = current.value;
+  const at = index.value;
+  if (!track || deleting.value || (!track.resId && !track.deletePath)) {
+    return;
+  }
+
+  deleting.value = true;
+  audioEl.value?.pause();
+  try {
+    if (track.resId) {
+      // 服务端普通删除是软删除；远端彻底删除需要「移入回收站 → 清空对应条目」两步。
+      await remoteDelete([track.resId]);
+      await trashClear([track.resId]);
+    } else {
+      await localDelete(track.deletePath);
+    }
+    removeFromPlaylist(at, true);
+    deleteOpen.value = false;
+    emit("delete", { item: track, index: at });
+    toastSuccess(t("viewer.deleted"));
+  } catch (e) {
+    toastError(errorText(e));
+  } finally {
+    deleting.value = false;
+  }
 }
 
 function onSeek(event) {
@@ -377,20 +490,30 @@ function handleClose() {
     </div>
 
     <div class="au-list">
-      <button
-        v-for="(track, at) in playlist"
-        :key="`${track.path}-${at}`"
-        type="button"
-        class="au-track"
-        :class="{ active: at === index }"
-        :title="track.name"
-        @click="selectTrack(at)"
-      >
-        <span class="au-track-index">{{ at + 1 }}</span>
-        <span class="au-track-name">{{ track.name }}</span>
-        <ScIcon v-if="at === index" :name="playing ? 'pause' : 'play'" :size="16"
-          color="var(--accent)" />
-      </button>
+      <div v-for="(track, at) in playlist" :key="`${track.path}-${at}`" class="au-track-row">
+        <button
+          type="button"
+          class="au-track"
+          :class="{ active: at === index }"
+          :title="track.name"
+          @click="selectTrack(at)"
+        >
+          <span class="au-track-index">{{ at + 1 }}</span>
+          <span class="au-track-name">{{ track.name }}</span>
+          <ScIcon v-if="at === index" :name="playing ? 'pause' : 'play'" :size="16"
+            color="var(--accent)" />
+        </button>
+        <ScButton
+          icon
+          variant="text"
+          class="au-track-remove"
+          :title="$t('viewer.removeFromPlaylist')"
+          :aria-label="$t('viewer.removeFromPlaylist')"
+          @click="removeFromPlaylist(at)"
+        >
+          <ScIcon name="close" :size="14" />
+        </ScButton>
+      </div>
     </div>
 
     <div class="au-bottom">
@@ -402,6 +525,18 @@ function handleClose() {
             {{ playing ? $t("viewer.nowPlaying") : $t("viewer.paused") }}
           </span>
         </span>
+        <ScButton
+          v-if="canDeleteCurrent"
+          icon
+          variant="text"
+          class="au-delete"
+          :title="$t('viewer.deleteTrack')"
+          :aria-label="$t('viewer.deleteTrack')"
+          :disabled="deleting"
+          @click="askDeleteCurrent"
+        >
+          <ScIcon name="trash" />
+        </ScButton>
       </div>
 
       <div class="au-progress">
@@ -472,6 +607,16 @@ function handleClose() {
       ></audio>
     </div>
   </div>
+
+  <ScDialog v-model:open="deleteOpen" :title="$t('viewer.deleteTrack')" width="380px">
+    <p class="delete-tip">{{ $t("viewer.deleteTrackConfirm", { name: title }) }}</p>
+    <template #actions>
+      <ScButton variant="text" @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
+      <ScButton type="danger" :loading="deleting" @click="deleteCurrent">
+        {{ $t("common.delete") }}
+      </ScButton>
+    </template>
+  </ScDialog>
 </template>
 
 <style scoped>
@@ -575,9 +720,17 @@ function handleClose() {
   background: transparent;
 }
 
-.au-track {
+.au-track-row {
   display: flex;
   flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.au-track {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 10px;
   padding: 9px 10px;
@@ -613,6 +766,22 @@ function handleClose() {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.au-track-remove {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: #8d94a1;
+}
+
+.au-track-remove:hover {
+  color: #ef5b76;
+}
+
+.au-track-remove :deep(svg) {
+  width: 14px;
+  height: 14px;
 }
 
 .au-bottom {
@@ -651,6 +820,7 @@ function handleClose() {
 
 .au-meta {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -667,6 +837,25 @@ function handleClose() {
 .au-sub {
   font-size: 12px;
   color: #8d94a1;
+}
+
+/* 双重类提高特异性，压过 ScButton 的 text/icon 变体配色，让物理删除入口始终醒目 */
+.au-delete.au-delete {
+  flex: none;
+  color: var(--sc-error);
+}
+
+.au-delete.au-delete:not(:disabled):hover {
+  color: var(--sc-error);
+  background: var(--sc-error-soft);
+}
+
+.delete-tip {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sc-on-surface-variant);
+  word-break: break-word;
 }
 
 .au-progress {

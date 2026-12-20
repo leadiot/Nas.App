@@ -430,7 +430,7 @@ onBeforeUnmount(clearTimer);
           <span class="song-name">{{ item.name }}</span>
           <button type="button" class="song-remove" :aria-label="$t('audioPlayer.removeFromList')"
             @click.stop="removeAt(at)">
-            <ScIcon name="close" />
+            <ScIcon name="close" :size="14" />
           </button>
         </div>
       </div>

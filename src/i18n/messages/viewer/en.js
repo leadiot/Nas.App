@@ -41,4 +41,9 @@ export default {
   "viewer.volume": "Volume",
   "viewer.nowPlaying": "Now playing",
   "viewer.paused": "Paused",
+  "viewer.deleteTrack": "Delete current track",
+  "viewer.deleteTrackConfirm": "Permanently delete “{name}”? This cannot be undone.",
+  "viewer.removeFromPlaylist": "Remove from playlist",
+  "viewer.deleted": "Deleted",
+  "viewer.removedFromPlaylist": "Removed from playlist",
 };

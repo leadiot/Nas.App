@@ -93,6 +93,8 @@ const viewerAudios = computed(() => {
   return viewerState.value.rows.map((row) => ({
     name: row.name,
     path: mediaUrls.get(row.id) || "",
+    resId: String(row.id ?? ""),
+    local: false,
   }));
 });
 
@@ -250,6 +252,7 @@ watch(key, () => {
           :tracks="viewerAudios"
           :default-index="viewerState.index"
           @close="onPlayerClose"
+          @delete="load"
         />
         <VideoPlayerView
           v-else

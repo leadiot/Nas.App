@@ -41,4 +41,9 @@ export default {
   "viewer.volume": "音量",
   "viewer.nowPlaying": "正在播放",
   "viewer.paused": "已暂停",
+  "viewer.deleteTrack": "删除当前歌曲",
+  "viewer.deleteTrackConfirm": "确定要物理删除《{name}》吗？此操作不可恢复。",
+  "viewer.removeFromPlaylist": "从播放列表移除",
+  "viewer.deleted": "已删除",
+  "viewer.removedFromPlaylist": "已从播放列表移除",
 };

@@ -122,15 +122,21 @@ export function useFilePreview(options = {}) {
     });
   });
 
-  // 音频歌单：与图片一致，透传同层全部音频项，供播放器展示歌曲列表。
+  // 音频歌单：透传同层全部音频项，并带上删除所需的本地真实路径 / 远端资源 id。
   const viewerAudios = computed(() => {
     if (viewer.value?.kind !== "audio") {
       return [];
     }
-    return viewer.value.rows.map((row) => ({
-      name: row.name,
-      path: mediaUrls.get(`${rowKey(row)}:audio`) || "",
-    }));
+    return viewer.value.rows.map((row) => {
+      const remote = isRemote(row);
+      return {
+        name: row.name,
+        path: mediaUrls.get(`${rowKey(row)}:audio`) || "",
+        resId: remote ? String(row.resId ?? row.id ?? "") : "",
+        local: !remote,
+        deletePath: remote ? "" : String(row.realPath || row.path || ""),
+      };
+    });
   });
 
   const viewerSrc = computed(() => {
