@@ -113,6 +113,7 @@ export default {
   "mine.title": "Account",
   "mine.version": "Version",
   "mine.group.general": "General",
+  "mine.group.terminal": "Terminal",
   "mine.appearance": "Appearance",
   "mine.terminalName": "Terminal name",
   "mine.terminalCodes": "Terminal code",

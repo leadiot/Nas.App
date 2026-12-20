@@ -113,6 +113,7 @@ export default {
   "mine.title": "账户",
   "mine.version": "版本",
   "mine.group.general": "常规",
+  "mine.group.terminal": "终端",
   "mine.appearance": "颜色模式",
   "mine.terminalName": "终端名称",
   "mine.terminalCodes": "终端代码",

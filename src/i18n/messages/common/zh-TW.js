@@ -113,6 +113,7 @@ export default {
   "mine.title": "帳戶",
   "mine.version": "版本",
   "mine.group.general": "一般",
+  "mine.group.terminal": "終端",
   "mine.appearance": "顏色模式",
   "mine.terminalName": "終端名稱",
   "mine.terminalCodes": "終端代碼",

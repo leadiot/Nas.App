@@ -429,19 +429,22 @@ async function handleLogout() {
     </ScCard>
 
     <!-- 终端信息 -->
-    <ScCard flush>
-      <ScList :divided="false">
-        <ScListItem :title="$t('mine.terminalName')" :arrow="false">
-          <template #trailing>{{ terminalName || "—" }}</template>
-        </ScListItem>
-        <ScListItem :title="$t('mine.terminalCodes')" :arrow="false">
-          <template #trailing>{{ terminalCodes || "—" }}</template>
-        </ScListItem>
-        <ScListItem :title="$t('bind.host')" :arrow="false">
-          <template #trailing>{{ session.info?.host || "—" }}</template>
-        </ScListItem>
-      </ScList>
-    </ScCard>
+    <section class="group">
+      <h2 class="group-title">{{ $t("mine.group.terminal") }}</h2>
+      <ScCard flush>
+        <ScList :divided="false">
+          <ScListItem :title="$t('mine.terminalName')" :arrow="false">
+            <template #trailing>{{ terminalName || "—" }}</template>
+          </ScListItem>
+          <ScListItem :title="$t('mine.terminalCodes')" :arrow="false">
+            <template #trailing>{{ terminalCodes || "—" }}</template>
+          </ScListItem>
+          <ScListItem :title="$t('bind.host')" :arrow="false">
+            <template #trailing>{{ session.info?.host || "—" }}</template>
+          </ScListItem>
+        </ScList>
+      </ScCard>
+    </section>
 
     <!-- 同步参数 -->
     <section class="group">
