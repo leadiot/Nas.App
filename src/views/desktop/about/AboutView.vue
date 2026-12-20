@@ -3,10 +3,14 @@
 * 版本号支持连击 5 次切换调试模式（与移动端我的页一致，复用 @/debug）。
 */
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
+import ScButton from "@/components/ScButton.vue";
 import ScCard from "@/components/ScCard.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScInput from "@/components/ScInput.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScSegmented from "@/components/ScSegmented.vue";
 import { browserOpen, getAppInfo } from "@/api";
 import { noteDebugTap } from "@/debug";
 import { RELEASE_DATE } from "@/release";
@@ -16,6 +20,8 @@ import { errorText } from "@/utils/format";
 
 const SITE_URL = "http://www.c-nas.net";
 const ATOMGIT_URL = "https://atomgit.com/leadiot/nas.app";
+const ISSUES_URL = "https://atomgit.com/LeadIOT/Nas.App/issues";
+const NEW_ISSUE_URL = `${ISSUES_URL}/new`;
 const GITEE_URL = "https://gitee.com/leadiot/nas.app";
 const GITHUB_URL = "https://github.com/leadiot/nas.app";
 
@@ -23,10 +29,17 @@ const GITHUB_URL = "https://github.com/leadiot/nas.app";
 const linkItems = computed(() => [
   { tone: "site", icon: "globe", titleKey: "about.site", subtitle: SITE_URL, url: SITE_URL },
   { tone: "contact", icon: "chat", titleKey: "about.contact", subtitleKey: "about.qqGroup", url: "https://qm.qq.com/cgi-bin/qm/qr?k=&group_code=423358584" },
+  { tone: "issue", icon: "bug", titleKey: "about.issue", subtitleKey: "about.issue.subtitle", action: "issue" },
   { tone: "atomgit", icon: "atomgit", titleKey: "about.repoAtomGit", subtitle: ATOMGIT_URL, url: ATOMGIT_URL },
   { tone: "gitee", icon: "gitee", titleKey: "about.repoGitee", subtitle: GITEE_URL, url: GITEE_URL },
   { tone: "github", icon: "github", titleKey: "about.repoGithub", subtitle: GITHUB_URL, url: GITHUB_URL },
 ]);
+
+const ISSUE_TYPES = [
+  { key: "bug", labelKey: "about.issue.type.bug" },
+  { key: "feature", labelKey: "about.issue.type.feature" },
+  { key: "other", labelKey: "about.issue.type.other" },
+];
 
 const info = ref(null);
 const error = ref("");
@@ -46,6 +59,26 @@ const platformText = computed(() => {
   const osLabel = os ? os.charAt(0).toUpperCase() + os.slice(1) : "";
   return [osLabel, arch].filter(Boolean).join(" · ");
 });
+
+// Issue 提交表单：正文模板会带上客户端自动采集的环境信息，避免用户手工抄写。
+const issueOpen = ref(false);
+const issueForm = reactive({ type: "bug", title: "", details: "" });
+
+const issueTypeLabel = computed(() => {
+  const item = ISSUE_TYPES.find((entry) => entry.key === issueForm.type);
+  return item ? t(item.labelKey) : "";
+});
+
+const issueBody = computed(() =>
+  t("about.issue.report", {
+    type: issueTypeLabel.value,
+    details: issueForm.details.trim() || "—",
+    version: versionText.value,
+    date: RELEASE_DATE || "—",
+    platform: platformText.value || "—",
+    tauri: info.value?.tauriVersion || "—",
+  }),
+);
 
 onMounted(loadInfo);
 
@@ -71,6 +104,46 @@ async function copy(text) {
   try {
     await navigator.clipboard.writeText(text);
     notice.value = t("about.copied");
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+function onLinkClick(item) {
+  if (item.action === "issue") {
+    error.value = "";
+    issueOpen.value = true;
+    return;
+  }
+  if (item.url) {
+    open(item.url);
+  }
+}
+
+async function copyIssueBody() {
+  await copy(issueBody.value);
+  if (!error.value) {
+    notice.value = t("about.issue.copied");
+  }
+}
+
+async function submitIssue() {
+  error.value = "";
+  const title = issueForm.title.trim();
+  if (!title) {
+    error.value = t("about.issue.titleRequired");
+    return;
+  }
+  if (!issueForm.details.trim()) {
+    error.value = t("about.issue.detailsRequired");
+    return;
+  }
+
+  const url = `${NEW_ISSUE_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(issueBody.value)}`;
+  try {
+    await browserOpen(url);
+    issueOpen.value = false;
+    notice.value = t("about.issue.opened");
   } catch (e) {
     error.value = errorText(e);
   }
@@ -142,8 +215,8 @@ async function onVersionTap() {
             type="button"
             class="link-card"
             :class="`tone-${item.tone}`"
-            :disabled="!item.url"
-            @click="item.url && open(item.url)"
+            :disabled="!item.url && !item.action"
+            @click="onLinkClick(item)"
           >
             <span class="link-card-icon"><ScIcon :name="item.icon" /></span>
             <span class="link-card-body">
@@ -155,6 +228,54 @@ async function onVersionTap() {
         </div>
       </ScCard>
     </div>
+
+    <!-- Issue 提交：在客户端整理好标题与报告正文，再由浏览器打开 AtomGit 新建页 -->
+    <ScDialog v-model:open="issueOpen" :title="$t('about.issue')" width="620px">
+      <div class="issue-form">
+        <p class="issue-hint">{{ $t("about.issue.hint") }}</p>
+        <label class="issue-field">
+          <span>{{ $t("about.issue.type") }}</span>
+          <ScSegmented
+            v-model="issueForm.type"
+            :items="ISSUE_TYPES"
+            :aria-label="$t('about.issue.type')"
+          />
+        </label>
+        <label class="issue-field">
+          <span>{{ $t("about.issue.title") }}</span>
+          <ScInput
+            v-model="issueForm.title"
+            :placeholder="$t('about.issue.titlePlaceholder')"
+            maxlength="100"
+            clearable
+          />
+        </label>
+        <label class="issue-field">
+          <span>{{ $t("about.issue.details") }}</span>
+          <textarea
+            v-model="issueForm.details"
+            class="input issue-textarea"
+            rows="7"
+            :placeholder="$t('about.issue.detailsPlaceholder')"
+          ></textarea>
+        </label>
+        <div class="issue-field">
+          <span>{{ $t("about.issue.preview") }}</span>
+          <pre class="issue-preview">{{ issueBody }}</pre>
+        </div>
+        <p class="issue-login-hint">
+          {{ $t("about.issue.loginHint") }}
+          <button type="button" class="link-btn" @click="open(ISSUES_URL)">
+            {{ $t("about.issue.list") }}
+          </button>
+        </p>
+      </div>
+      <template #actions>
+        <ScButton variant="text" @click="issueOpen = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton variant="plain" @click="copyIssueBody">{{ $t("about.issue.copy") }}</ScButton>
+        <ScButton type="primary" @click="submitIssue">{{ $t("about.issue.open") }}</ScButton>
+      </template>
+    </ScDialog>
   </ScPage>
 </template>
 
@@ -287,6 +408,10 @@ async function onVersionTap() {
   background: var(--accent);
 }
 
+.tone-issue .link-card-icon {
+  background: var(--sc-error);
+}
+
 .link-card-body {
   display: flex;
   flex-direction: column;
@@ -309,6 +434,49 @@ async function onVersionTap() {
   white-space: nowrap;
 }
 
+.issue-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.issue-hint,
+.issue-login-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.issue-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.issue-textarea {
+  width: 100%;
+  height: auto;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.issue-preview {
+  max-height: 180px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 
 @media (max-width: 640px) {
   .about-grid,
