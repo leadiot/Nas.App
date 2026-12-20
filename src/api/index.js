@@ -19,6 +19,10 @@ export function lanScan(port = 9999) {
   return invoke("lan_scan", { port });
 }
 
+export function localIpv4Addresses() {
+  return invoke("local_ipv4_addresses");
+}
+
 export function serverSwitchHost(host) {
   return invoke("server_switch_host", { host });
 }

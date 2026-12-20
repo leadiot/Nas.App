@@ -21,6 +21,10 @@ const CONCURRENCY: usize = 64;
 /// 网段掩码上限：小于该前缀（如 /8）的网段地址过多，跳过。
 const MIN_PREFIX: u8 = 20;
 
+fn subnet_scannable(prefix: u8) -> bool {
+    prefix >= MIN_PREFIX
+}
+
 /// 扫描候选服务端。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,6 +34,16 @@ pub struct DiscoveredService {
     pub server_id: String,
     pub version: String,
     pub latency_ms: u64,
+}
+
+/// 本机 IPv4 网卡信息，供扫描对话框展示与排查。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalIpv4 {
+    pub ip: String,
+    pub prefix: u8,
+    /// 是否纳入本次扫描（前缀小于 MIN_PREFIX 的网段会跳过）。
+    pub scanned: bool,
 }
 
 /// 切换结果。verify_warning 为存量客户端切换后未能验证令牌（地址已落盘）。
@@ -46,7 +60,7 @@ pub async fn lan_scan(port: u16) -> AppResult<Vec<DiscoveredService>> {
     let subnets = local_subnets();
     let mut targets = Vec::new();
     for (ip, prefix) in subnets {
-        if prefix < MIN_PREFIX {
+        if !subnet_scannable(prefix) {
             continue;
         }
         for host_ip in subnet_hosts(ip, prefix) {
@@ -93,6 +107,27 @@ pub async fn lan_scan(port: u16) -> AppResult<Vec<DiscoveredService>> {
     let mut services: Vec<DiscoveredService> = best.into_values().collect();
     services.sort_by_key(|item| item.latency_ms);
     Ok(services)
+}
+
+/// 枚举本机非 loopback 的 IPv4 地址，供扫描对话框展示。
+#[tauri::command]
+pub fn local_ipv4_addresses() -> Vec<LocalIpv4> {
+    let mut result: Vec<LocalIpv4> = local_subnets()
+        .into_iter()
+        .map(|(ip, prefix)| LocalIpv4 {
+            ip: ip.to_string(),
+            prefix,
+            scanned: subnet_scannable(prefix),
+        })
+        .collect();
+    result.sort_by(|a, b| {
+        b.scanned
+            .cmp(&a.scanned)
+            .then_with(|| a.ip.cmp(&b.ip))
+            .then_with(|| a.prefix.cmp(&b.prefix))
+    });
+    result.dedup_by(|a, b| a.ip == b.ip && a.prefix == b.prefix);
+    result
 }
 
 /// 切换服务器地址。校验身份成功后只改 host，令牌保留。
@@ -243,6 +278,13 @@ mod tests {
         assert_eq!(netmask_prefix(Ipv4Addr::new(255, 255, 255, 0)), 24);
         assert_eq!(netmask_prefix(Ipv4Addr::new(255, 255, 0, 0)), 16);
         assert_eq!(netmask_prefix(Ipv4Addr::new(255, 255, 255, 240)), 28);
+    }
+
+    #[test]
+    fn subnet_scannable_uses_min_prefix() {
+        assert!(!subnet_scannable(16));
+        assert!(subnet_scannable(20));
+        assert!(subnet_scannable(24));
     }
 
     #[test]

@@ -46,7 +46,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $tauriDir = Join-Path $repoRoot 'src-tauri'
 $androidDir = Join-Path $tauriDir 'gen\android'
-$libName = 'libnas_desktop_lib.so'
+$libName = 'libnas_net_lib.so'
 $packageId = 'com.scm.nas'
 
 # flavor 名来自 RustPlugin.kt 的 archList，target 名与 ABI 不总是一致（arm64 ↔ aarch64）
@@ -157,7 +157,9 @@ if (-not (Test-Path $builtSo)) {
 $jniDir = Join-Path $androidDir "app\src\main\jniLibs\$Abi"
 New-Item -ItemType Directory -Path $jniDir -Force | Out-Null
 $destSo = Join-Path $jniDir $libName
-Copy-Item $builtSo $destSo -Force
+# 目标可能是 Tauri CLI 生成的符号链接，Copy-Item 会拒绝遍历；先移除旧链接再复制实体文件。
+Remove-Item -LiteralPath $destSo -Force -ErrorAction SilentlyContinue
+Copy-Item -LiteralPath $builtSo -Destination $destSo -Force
 
 if ($Strip) {
   & $llvmStrip --strip-unneeded $destSo

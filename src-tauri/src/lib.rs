@@ -303,6 +303,7 @@ pub fn run() {
             commands::runtime_info,
             commands::app_info,
             commands::lan_scan,
+            commands::local_ipv4_addresses,
             commands::server_switch_host,
             commands::home_ticker,
             commands::local_search,

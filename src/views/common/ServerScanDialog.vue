@@ -7,7 +7,7 @@
 import { ref, watch } from "vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import { lanScan } from "@/api";
+import { lanScan, localIpv4Addresses } from "@/api";
 import { errorText } from "@/utils/format";
 
 const open = defineModel("open", { type: Boolean, default: false });
@@ -18,14 +18,28 @@ const scanning = ref(false);
 const scanned = ref(false);
 const services = ref([]);
 const error = ref("");
+const localIps = ref([]);
+const localIpError = ref("");
 
 watch(open, (value) => {
   if (value) {
     error.value = "";
     scanned.value = false;
     services.value = [];
+    loadLocalIps();
   }
 });
+
+async function loadLocalIps() {
+  localIpError.value = "";
+  try {
+    const list = await localIpv4Addresses();
+    localIps.value = Array.isArray(list) ? list : [];
+  } catch (e) {
+    localIps.value = [];
+    localIpError.value = errorText(e);
+  }
+}
 
 async function scan() {
   const value = Number(port.value);
@@ -57,6 +71,18 @@ function pick(item) {
   <ScDialog v-model:open="open" :title="$t('server.scanTitle')" width="440px">
     <div class="scan-body">
       <p class="scan-hint">{{ $t("server.scanHint") }}</p>
+
+      <div class="scan-local">
+        <span class="scan-local__label">{{ $t("server.localIp") }}</span>
+        <div v-if="localIps.length" class="scan-local__list">
+          <span v-for="item in localIps" :key="`${item.ip}/${item.prefix}`" class="scan-local__item"
+            :class="{ 'is-skipped': !item.scanned }">
+            {{ item.ip }}/{{ item.prefix }}
+            <span v-if="!item.scanned" class="scan-local__tag">{{ $t("server.localIpSkipped") }}</span>
+          </span>
+        </div>
+        <span v-else class="scan-local__empty">{{ localIpError || $t("server.localIpEmpty") }}</span>
+      </div>
 
       <div class="scan-port">
         <label for="scan-port-input">{{ $t("server.port") }}</label>
@@ -97,6 +123,49 @@ function pick(item) {
   color: var(--sc-text-soft, var(--muted));
   font-size: 13px;
   line-height: 1.5;
+}
+
+.scan-local {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--sc-border, var(--border));
+  border-radius: 6px;
+}
+
+.scan-local__label {
+  color: var(--sc-text-soft, var(--muted));
+  font-size: 12px;
+}
+
+.scan-local__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scan-local__item {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--sc-hover, var(--panel));
+  color: var(--sc-text, var(--text));
+  font-size: 12px;
+}
+
+.scan-local__item.is-skipped {
+  color: var(--sc-text-soft, var(--muted));
+}
+
+.scan-local__tag {
+  margin-left: 4px;
+  color: var(--sc-warning, var(--muted));
+  font-size: 11px;
+}
+
+.scan-local__empty {
+  color: var(--sc-text-soft, var(--muted));
+  font-size: 12px;
 }
 
 .scan-port {
