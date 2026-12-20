@@ -7,11 +7,11 @@ mod app;
 mod contacts;
 mod discovery;
 #[cfg(desktop)]
-mod desktop_update;
+mod desktop;
 mod gtd;
 mod home;
 mod local;
-mod mobile_update;
+mod mobile;
 mod notes;
 mod otp;
 mod remote;
@@ -23,11 +23,11 @@ pub use app::*;
 pub use contacts::*;
 pub use discovery::*;
 #[cfg(desktop)]
-pub use desktop_update::*;
+pub use desktop::*;
 pub use gtd::*;
 pub use home::*;
 pub use local::*;
-pub use mobile_update::*;
+pub use mobile::*;
 pub use notes::*;
 pub use otp::*;
 pub use remote::*;
