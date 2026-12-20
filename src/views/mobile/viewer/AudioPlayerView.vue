@@ -6,11 +6,15 @@
 <script setup>
 import { computed, nextTick, onActivated, onBeforeUnmount, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScSlider from "@/components/ScSlider.vue";
+import { localDelete, remoteDelete, trashClear } from "@/api";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
+import { errorText } from "@/utils/format";
 import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
@@ -50,6 +54,8 @@ const playlistVisible = ref(false);
 const timerMode = ref(""); // "" 无定时 / current 播完当前 / "30" "60" "90" 分钟
 const timerRemaining = ref(0);
 const autoPlayNext = ref(true);
+const deleteOpen = ref(false);
+const deleting = ref(false);
 
 // 系统返回键：定时菜单由 ScPopupMenu 内部接管，这里只处理播放列表
 useBackHandler(playlistVisible, () => { playlistVisible.value = false; });
@@ -62,6 +68,9 @@ const entries = computed(() => queue.value);
 const total = computed(() => queue.value.length);
 const index = ref(0);
 const current = computed(() => queue.value[index.value] ?? null);
+const canDeleteCurrent = computed(
+  () => Boolean(current.value && (current.value.resId || current.value.deletePath)),
+);
 const mode = computed(() => PLAY_MODES[playMode.value]);
 const timerText = computed(() => {
   if (timerMode.value === "current") {
@@ -78,12 +87,24 @@ function clampedIndex(at) {
   return Math.min(value, Math.max(queue.value.length - 1, 0));
 }
 
+// 为队列项补齐删除凭证；本地删除要真实路径，远端删除要资源 id。
+function withDeleteMeta(item, request) {
+  const local = item.local !== undefined ? Boolean(item.local) : !request.resId;
+  const resId = local ? "" : String(item.resId ?? request.resId ?? "");
+  return {
+    ...item,
+    resId,
+    local,
+    deletePath: local ? String(item.realPath || item.path || request.path || "") : "",
+  };
+}
+
 // 仅在播放器激活时调用：把全局预览请求复制到本地队列，避免失活后被其它查看器污染。
 function syncQueue(request) {
   queue.value = request.entries.length
-    ? request.entries.map((item) => ({ ...item }))
+    ? request.entries.map((item) => withDeleteMeta(item, request))
     : request.path
-      ? [{ path: request.path, name: request.name }]
+      ? [withDeleteMeta({ path: request.path, name: request.name }, request)]
       : [];
   index.value = clampedIndex(request.index);
 }
@@ -285,11 +306,11 @@ function onPanelTouchEnd(event) {
   }
 }
 
-function removeAt(at) {
+function removeAt(at, resume = null) {
   if (!queue.value.length) {
     return;
   }
-  const wasPlaying = !audioEl.value?.paused;
+  const wasPlaying = resume === null ? !audioEl.value?.paused : resume;
   queue.value.splice(at, 1);
   if (!queue.value.length) {
     audioEl.value?.pause();
@@ -300,6 +321,41 @@ function removeAt(at) {
     autoPlayNext.value = wasPlaying;
   } else if (at < index.value) {
     index.value -= 1;
+  }
+}
+
+function askDeleteCurrent() {
+  if (!canDeleteCurrent.value || deleting.value) {
+    return;
+  }
+  deleteOpen.value = true;
+}
+
+async function deleteCurrent() {
+  const track = current.value;
+  const at = index.value;
+  if (!track || deleting.value || (!track.resId && !track.deletePath)) {
+    return;
+  }
+
+  const wasPlaying = !audioEl.value?.paused;
+  deleting.value = true;
+  audioEl.value?.pause();
+  try {
+    if (track.resId) {
+      // 服务端普通删除是软删除；远端彻底删除需要「移入回收站 → 清空对应条目」两步。
+      await remoteDelete([track.resId]);
+      await trashClear([track.resId]);
+    } else {
+      await localDelete(track.deletePath);
+    }
+    removeAt(at, wasPlaying);
+    deleteOpen.value = false;
+    showToast(t("audioPlayer.deleted"));
+  } catch (e) {
+    showToast(errorText(e));
+  } finally {
+    deleting.value = false;
   }
 }
 
@@ -374,8 +430,24 @@ onBeforeUnmount(clearTimer);
             :style="{ '--peak': bar.peak, '--dur': bar.duration, '--delay': bar.delay }" />
         </div>
       </div>
-      <p class="song-title" :title="current?.name || ''">{{ current?.name || "" }}</p>
-      <p class="song-artist">{{ $t("audioPlayer.unknownArtist") }}</p>
+      <div class="song-meta">
+        <div class="song-meta-text">
+          <p class="song-title" :title="current?.name || ''">{{ current?.name || "" }}</p>
+          <p class="song-artist">{{ $t("audioPlayer.unknownArtist") }}</p>
+        </div>
+        <ScButton
+          v-if="canDeleteCurrent"
+          icon
+          variant="text"
+          class="song-delete"
+          :title="$t('audioPlayer.deleteTrack')"
+          :aria-label="$t('audioPlayer.deleteTrack')"
+          :disabled="deleting"
+          @click="askDeleteCurrent"
+        >
+          <ScIcon name="trash" />
+        </ScButton>
+      </div>
 
       <div class="seek-row">
         <span class="seek-time">{{ formatTime(currentTime) }}</span>
@@ -436,6 +508,16 @@ onBeforeUnmount(clearTimer);
       </div>
     </div>
   </div>
+
+  <ScDialog v-model:open="deleteOpen" :title="$t('audioPlayer.deleteTrack')">
+    <p class="delete-tip">{{ $t("audioPlayer.deleteTrackConfirm", { name: current?.name || "" }) }}</p>
+    <template #actions>
+      <ScButton variant="text" @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
+      <ScButton type="danger" :loading="deleting" @click="deleteCurrent">
+        {{ $t("common.delete") }}
+      </ScButton>
+    </template>
+  </ScDialog>
 </template>
 
 <style scoped>
@@ -590,21 +672,60 @@ onBeforeUnmount(clearTimer);
   }
 }
 
+.song-meta {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  margin-bottom: 20px;
+}
+
+.song-meta-text {
+  max-width: calc(100% - 48px);
+  margin: 0;
+}
+
 .song-title {
   margin: 0;
   max-width: 100%;
   overflow: hidden;
   font-size: 20px;
   font-weight: 600;
-  text-align: center;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .song-artist {
-  margin: 6px 0 20px;
+  margin: 6px 0 0;
   color: var(--sc-on-surface-variant);
   font-size: 14px;
+  text-align: left;
+}
+
+/* 双重类提高特异性，压过 ScButton 的 icon/text 变体，保持 44px 触控区与红色危险色 */
+.song-delete.song-delete {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  color: var(--sc-error);
+  transform: translateY(-50%);
+}
+
+.song-delete.song-delete:not(:disabled):hover {
+  color: var(--sc-error);
+  background: var(--sc-error-soft);
+}
+
+.delete-tip {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sc-on-surface-variant);
+  word-break: break-word;
 }
 
 .seek-row {
