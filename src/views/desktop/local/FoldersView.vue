@@ -1,7 +1,7 @@
 /**
- * 同步目录视图（桌面端）：表格 + 分页 + 列设置 + 导出。
- * 移动端入口已抽至 src/views/mobile/local/FoldersView.vue，经 mobileNav.js 独立注册。
- */
+* 同步目录视图（桌面端）：表格 + 分页 + 列设置 + 导出。
+* 移动端入口已抽至 src/views/mobile/local/FoldersView.vue，经 mobileNav.js 独立注册。
+*/
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
@@ -74,20 +74,27 @@ const editorStatus = computed(() => (editorItem.value ? statusOf(editorItem.valu
 
 const FOLDER_COLUMNS = [
   { key: "name", label: "common.name", width: 180, value: (row) => row.name },
-  { key: "localPath", label: "sync.folders.localDir", width: 200, class: "cell-path",
-    value: (row) => localPathText(row.localPath) },
-  { key: "remotePath", label: "sync.folders.remoteDir", width: 220, class: "cell-path",
-    value: (row) => `${nodeLabel(row.remoteNode)} ${row.remotePath}` },
+  { key: "status", label: "sync.col.status", width: 190, class: "col-status", value: (row) => statusText(row) },
+  { key: "pending", label: "sync.col.pending", width: 110, class: "col-count", value: (row) => pendingText(row) },
+  {
+    key: "localPath", label: "sync.folders.localDir", width: 200, class: "cell-path",
+    value: (row) => localPathText(row.localPath)
+  },
+  {
+    key: "remotePath", label: "sync.folders.remoteDir", width: 220, class: "cell-path",
+    value: (row) => `${nodeLabel(row.remoteNode)} ${row.remotePath}`
+  },
   { key: "sync", label: "sync.col.direction", width: 100, class: "col-type", value: (row) => syncModeText(row.sync) },
   { key: "inc", label: "sync.col.policy", width: 90, class: "col-type", value: (row) => syncPolicyText(row) },
   { key: "feq", label: "sync.col.frequency", width: 110, class: "col-type", value: (row) => syncFrequencyText(row) },
-  { key: "status", label: "sync.col.status", width: 190, class: "col-status", value: (row) => statusText(row) },
-  { key: "pending", label: "sync.col.pending", width: 110, class: "col-count",
-    value: (row) => pendingText(row) },
-  { key: "lastTime", label: "sync.tasks.lastSync", width: 150, class: "col-time",
-    value: (row) => formatTime(task(row).lastTime) },
-  { key: "error", label: "sync.tasks.error", width: 0, minWidth: 120, class: "cell-error",
-    value: (row) => task(row).error || "—" },
+  {
+    key: "lastTime", label: "sync.tasks.lastSync", width: 150, class: "col-time",
+    value: (row) => formatTime(task(row).lastTime)
+  },
+  {
+    key: "error", label: "sync.tasks.error", width: 0, minWidth: 120, class: "cell-error",
+    value: (row) => task(row).error || "—"
+  },
   { key: "actions", label: "common.actions", width: 260, class: "col-actions" },
 ];
 
@@ -117,7 +124,7 @@ async function exportList(format) {
 
 async function refresh() {
   // 状态接口失败不应挡住表格刷新；useTable 的 load 自己处理错误提示。
-  await refreshStatus().catch(() => {});
+  await refreshStatus().catch(() => { });
   await load();
 }
 
@@ -256,7 +263,7 @@ let activated = false;
 
 onActivated(() => {
   startStatusTimer();
-  if (activated) refreshStatus().catch(() => {});
+  if (activated) refreshStatus().catch(() => { });
   activated = true;
 });
 
@@ -281,10 +288,11 @@ onDeactivated(stopStatusTimer);
 
     <div v-if="gateBanner" class="notice sync-gate-banner">{{ gateBanner }}</div>
 
-    <ScTable class="table-body" :columns="visibleColumns" :rows="items"
-      :selectable="false" :loading="loading" :empty-text="$t('sync.folders.empty')">
+    <ScTable class="table-body" :columns="visibleColumns" :rows="items" :selectable="false" :loading="loading"
+      :empty-text="$t('sync.folders.empty')">
       <template #cell-name="{ row }">
-        <button type="button" class="folder-link" :title="$t('sync.folders.openFolder')" @click="openFolderSync(row)">{{ row.name }}</button>
+        <button type="button" class="folder-link" :title="$t('sync.folders.openFolder')" @click="openFolderSync(row)">{{
+          row.name }}</button>
       </template>
       <template #cell-localPath="{ row }">
         <span :title="row.localPath">{{ localPathText(row.localPath) }}</span>
@@ -297,42 +305,34 @@ onDeactivated(stopStatusTimer);
       <template #cell-inc="{ row }">{{ syncPolicyText(row) }}</template>
       <template #cell-feq="{ row }">{{ syncFrequencyText(row) }}</template>
       <template #cell-pending="{ row }">
-        <button type="button" class="pending-link" :title="pendingTitle" @click="openFolderLogs(row)">{{ pendingText(row) }}</button>
+        <button type="button" class="pending-link" :title="pendingTitle" @click="openFolderLogs(row)">{{
+          pendingText(row) }}</button>
       </template>
       <template #cell-lastTime="{ row }">{{ formatTime(task(row).lastTime) }}</template>
       <template #cell-error="{ row }"><span :title="task(row).error">{{ task(row).error || "—" }}</span></template>
       <template #cell-status="{ row }">
         <div class="task-status">
           <span class="state" :class="{ on: isRunning(row) }">{{ statusText(row) }}</span>
-          <ScButton icon
-            v-if="isRunning(row)"
-            class="stop"
-            :title="$t('sync.tasks.stop')"
-            :aria-label="$t('sync.tasks.stop')"
-            :disabled="busy"
-            @click="run(row, 'stop')"
-          ><ScIcon name="stop" /></ScButton>
-          <ScButton icon
-            v-else
-            class="start"
-            :title="$t('sync.tasks.start')"
-            :aria-label="$t('sync.tasks.start')"
-            :disabled="busy"
-            @click="run(row, 'start')"
-          ><ScIcon name="play" /></ScButton>
+          <ScButton icon v-if="isRunning(row)" class="stop" :title="$t('sync.tasks.stop')"
+            :aria-label="$t('sync.tasks.stop')" :disabled="busy" @click="run(row, 'stop')">
+            <ScIcon name="stop" />
+          </ScButton>
+          <ScButton icon v-else class="start" :title="$t('sync.tasks.start')" :aria-label="$t('sync.tasks.start')"
+            :disabled="busy" @click="run(row, 'start')">
+            <ScIcon name="play" />
+          </ScButton>
         </div>
       </template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <ScButton :disabled="busy || isRunning(row) || isManual(row)" @click="openEdit(row)">{{ $t("common.edit") }}</ScButton>
-          <ScButton :loading="task(row).manual === MANUAL.SCAN"
-            :aria-busy="task(row).manual === MANUAL.SCAN"
-            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED"
-            @click="run(row, 'scan')">{{ actionLabel(row, MANUAL.SCAN) }}</ScButton>
-          <ScButton :loading="task(row).manual === MANUAL.RUN"
-            :aria-busy="task(row).manual === MANUAL.RUN"
-            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED"
-            @click="run(row, 'sync')">{{ actionLabel(row, MANUAL.RUN) }}</ScButton>
+          <ScButton :disabled="busy || isRunning(row) || isManual(row)" @click="openEdit(row)">{{ $t("common.edit") }}
+          </ScButton>
+          <ScButton :loading="task(row).manual === MANUAL.SCAN" :aria-busy="task(row).manual === MANUAL.SCAN"
+            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click="run(row, 'scan')">{{
+              actionLabel(row, MANUAL.SCAN) }}</ScButton>
+          <ScButton :loading="task(row).manual === MANUAL.RUN" :aria-busy="task(row).manual === MANUAL.RUN"
+            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click="run(row, 'sync')">{{
+              actionLabel(row, MANUAL.RUN) }}</ScButton>
         </div>
       </template>
     </ScTable>
@@ -348,40 +348,36 @@ onDeactivated(stopStatusTimer);
       </div>
       <div class="footer-tools">
         <div class="tool-menu">
-          <ScButton icon :title="$t('files.table.export')"
-            :aria-label="$t('files.table.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
+          <ScButton icon :title="$t('files.table.export')" :aria-label="$t('files.table.export')"
+            :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
             <ScIcon name="download" />
           </ScButton>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
-            <button type="button" class="menu-item" @click="pickExport('csv')">{{ $t("files.table.exportCsv") }}</button>
-            <button type="button" class="menu-item" @click="pickExport('json')">{{ $t("files.table.exportJson") }}</button>
+            <button type="button" class="menu-item" @click="pickExport('csv')">{{ $t("files.table.exportCsv")
+            }}</button>
+            <button type="button" class="menu-item" @click="pickExport('json')">{{ $t("files.table.exportJson")
+            }}</button>
           </div>
         </div>
-        <ColumnSettings v-model:open="columnPanelOpen" :columns="columns"
-          :visible-count="visibleColumns.length" :title="$t('files.table.columns')"
-          :auto-label="$t('files.table.columnAuto')" :reset-label="$t('files.table.columnReset')"
-          @toggle="toggleColumn" @move="moveColumn" @width="setColumnWidth" @reset="resetColumns" />
+        <ColumnSettings v-model:open="columnPanelOpen" :columns="columns" :visible-count="visibleColumns.length"
+          :title="$t('files.table.columns')" :auto-label="$t('files.table.columnAuto')"
+          :reset-label="$t('files.table.columnReset')" @toggle="toggleColumn" @move="moveColumn" @width="setColumnWidth"
+          @reset="resetColumns" />
       </div>
     </div>
   </ScPage>
 
   <ScDialog v-if="editorOpen" v-model:open="editorDialogOpen"
-    :title="editorItem?.id ? $t('sync.folders.editTitle') : $t('sync.folders.createTitle')"
-    width="620px" @close="requestCloseEditor">
-    <SyncFolderEditor ref="editorRef"
-      :folder="editorItem"
-      :status="editorStatus"
-      :terminal-codes="terminalCodes"
-      @close="editorOpen = false"
-      @saved="onEditorSaved"
-    />
+    :title="editorItem?.id ? $t('sync.folders.editTitle') : $t('sync.folders.createTitle')" width="620px"
+    @close="requestCloseEditor">
+    <SyncFolderEditor ref="editorRef" :folder="editorItem" :status="editorStatus" :terminal-codes="terminalCodes"
+      @close="editorOpen = false" @saved="onEditorSaved" />
     <template #actions>
       <ScButton :disabled="editorBusy" @click="requestCloseEditor">
         {{ $t("common.cancel") }}
       </ScButton>
-      <ScButton type="primary" :disabled="editorBusy || editorRunning"
-        :loading="editorBusy || editorRunning" :aria-busy="editorBusy || editorRunning"
-        @click="editorRef?.save()">
+      <ScButton type="primary" :disabled="editorBusy || editorRunning" :loading="editorBusy || editorRunning"
+        :aria-busy="editorBusy || editorRunning" @click="editorRef?.save()">
         {{ $t("common.save") }}
       </ScButton>
     </template>
@@ -389,16 +385,72 @@ onDeactivated(stopStatusTimer);
 </template>
 
 <style scoped>
-.sync-gate-banner { margin: 0; }
-.folder-link { padding: 0; border: 0; background: transparent; color: var(--brand); font-weight: 600; text-align: left; cursor: pointer; }
-.folder-link:hover { text-decoration: underline; }
-.pending-link { padding: 0; border: 0; background: transparent; color: var(--brand); cursor: pointer; font-variant-numeric: tabular-nums; }
-.pending-link:hover { text-decoration: underline; }
-.tag { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: 12px; }
-.task-status { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.task-status .state { min-width: 42px; }
-.task-status .start { color: var(--brand); }
-.task-status .stop { color: var(--danger); }
-.state { color: var(--muted); font-size: 12px; }
-.state.on { color: var(--success); }
+.sync-gate-banner {
+  margin: 0;
+}
+
+.folder-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.folder-link:hover {
+  text-decoration: underline;
+}
+
+.pending-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.pending-link:hover {
+  text-decoration: underline;
+}
+
+.tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.task-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.task-status .state {
+  min-width: 42px;
+}
+
+.task-status .start {
+  color: var(--brand);
+}
+
+.task-status .stop {
+  color: var(--danger);
+}
+
+.state {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.state.on {
+  color: var(--success);
+}
 </style>
