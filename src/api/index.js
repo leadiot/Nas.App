@@ -173,8 +173,9 @@ export function remoteRename(space, id, name) {
   return invoke("remote_rename", { space, id, name });
 }
 
-export function remoteDelete(space, ids) {
-  return invoke("remote_delete", { space, ids });
+// 服务端删除是统一接口（软删除进回收站），不按空间分路由，无需传 space。
+export function remoteDelete(ids) {
+  return invoke("remote_delete", { ids });
 }
 
 export function remoteMediaUrl(id) {

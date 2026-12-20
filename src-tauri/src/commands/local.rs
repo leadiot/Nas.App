@@ -50,15 +50,12 @@ fn list_blocking(path: String) -> AppResult<LocalList> {
 }
 
 /// 删除指定的本机文件（仅文件，不递归删除目录）。
+/// 文件已不存在时幂等返回成功，避免前端重复删除时报异常；统一走 local_fs::delete_file。
 #[tauri::command]
 pub async fn local_delete(path: String) -> AppResult<()> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let target = local_fs::checked_path(&path, true)?;
-        std::fs::remove_file(target)?;
-        Ok(())
-    })
-    .await
-    .map_err(|error| AppError::Api(format!("删除本地文件失败：{error}")))?
+    tauri::async_runtime::spawn_blocking(move || local_fs::delete_file(&path))
+        .await
+        .map_err(|error| AppError::Api(format!("删除本地文件失败：{error}")))?
 }
 
 // =================== Text Editor ===================

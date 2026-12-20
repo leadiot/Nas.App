@@ -121,6 +121,24 @@ pub fn checked_path(raw: &str, must_exist: bool) -> AppResult<PathBuf> {
     Ok(resolved)
 }
 
+/// 删除本机单个文件的统一入口：先过 checked_path 白名单校验，
+/// 文件不存在时视为已删除（幂等），不抛异常；只接受普通文件，不递归删目录。
+/// 前端 local_delete 命令与后续所有"删除本机文件"的功能都应走这里。
+pub fn delete_file(raw: &str) -> AppResult<()> {
+    let target = checked_path(raw, false)?;
+    match fs::symlink_metadata(&target) {
+        Ok(metadata) if metadata.is_file() => match fs::remove_file(&target) {
+            Ok(()) => Ok(()),
+            // 校验与删除之间被其它进程删掉：同样按成功处理。
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(AppError::Io(format!("{}: {error}", target.display()))),
+        },
+        Ok(_) => Err(AppError::Api("只能删除文件，不支持删除目录".to_string())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(AppError::Io(format!("{}: {error}", target.display()))),
+    }
+}
+
 /// 找到最接近目标且已经存在的祖先，返回其路径与需要补回的尾部名称。
 fn nearest_existing_ancestor(path: &Path) -> AppResult<(PathBuf, Vec<OsString>)> {
     let mut current = path;
@@ -413,7 +431,7 @@ fn display_parent(root: &str) -> String {
 #[cfg(test)]
 mod command_path_tests {
     use super::{
-        checked_path, display_parent, display_path, join_display, list_with_display,
+        checked_path, delete_file, display_parent, display_path, join_display, list_with_display,
         strip_verbatim_prefix,
     };
 
@@ -433,6 +451,24 @@ mod command_path_tests {
         assert!(checked.ends_with("nas_app_checked_path_test.txt"));
         assert!(checked.is_file());
         std::fs::remove_file(checked).expect("清理临时文件失败");
+    }
+
+    #[test]
+    fn delete_file_is_idempotent_and_file_only() {
+        let dir = std::env::temp_dir().join("nas_app_delete_file_test");
+        std::fs::create_dir_all(&dir).expect("创建临时目录失败");
+        let file = dir.join("a.txt");
+        std::fs::write(&file, b"ok").expect("写临时文件失败");
+        let raw = file.to_string_lossy().to_string();
+
+        delete_file(&raw).expect("删除存在的文件");
+        assert!(!file.exists());
+        delete_file(&raw).expect("文件不存在时应幂等成功");
+
+        assert!(delete_file(&dir.to_string_lossy()).is_err(), "目录不允许删除");
+        assert!(delete_file("notes.txt").is_err(), "相对路径仍须拒绝");
+
+        std::fs::remove_dir(&dir).expect("清理临时目录失败");
     }
 
     #[test]

@@ -86,7 +86,7 @@ export default {
   "imageViewer.next": "Next",
   "imageViewer.rotate": "Rotate",
   "imageViewer.share": "Share",
-  "imageViewer.deleteConfirm": "Delete \"{name}\"? This cannot be undone.",
+  "imageViewer.deleteConfirm": "Delete \"{name}\"? The file will be moved to the trash.",
   "imageViewer.deleted": "Deleted",
   "imageViewer.shareUnsupported": "Sharing images is not supported here",
   "imageViewer.shareFailed": "Failed to share",

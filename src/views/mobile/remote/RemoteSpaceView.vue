@@ -85,16 +85,20 @@ function scrollToTop() {
 }
 
 // 私密空间解锁后才挂载本组件，此时页面已激活，不会再收到首次 onActivated，挂载时自行加载
+let skipFirstActivate = false;
 onMounted(() => {
   active.value = true;
+  skipFirstActivate = true;
   load();
 });
 
 onActivated(() => {
-  if (active.value) {
+  active.value = true;
+  // 从查看器返回时文件可能已在查看器里删除，重新激活都刷新一次列表
+  if (skipFirstActivate) {
+    skipFirstActivate = false;
     return;
   }
-  active.value = true;
   load();
 });
 

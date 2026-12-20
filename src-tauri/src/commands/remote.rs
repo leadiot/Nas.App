@@ -140,14 +140,9 @@ pub async fn remote_rename(
 #[tauri::command]
 pub async fn remote_delete(
     state: tauri::State<'_, AppState>,
-    space: String,
     ids: Vec<String>,
 ) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
-    let space = api::Space::from_key(&space)?;
-    if matches!(space, api::Space::Trash) {
-        return Err(AppError::Api("回收站不支持该操作".to_string()));
-    }
 
     let mut ids: Vec<String> = ids
         .iter()
@@ -164,7 +159,7 @@ pub async fn remote_delete(
         parse_i64(id, "文件编号")?;
     }
 
-    api::delete_items(&state.http, &info, space, &ids).await
+    api::delete_items(&state.http, &info, &ids).await
 }
 
 /// 返回远端文件的预览地址（Vf），用于图片显示，不落地缓存。

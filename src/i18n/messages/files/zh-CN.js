@@ -86,7 +86,7 @@ export default {
   "imageViewer.next": "下一张",
   "imageViewer.rotate": "旋转",
   "imageViewer.share": "分享",
-  "imageViewer.deleteConfirm": "确定删除“{name}”吗？此操作不可恢复。",
+  "imageViewer.deleteConfirm": "确定删除“{name}”吗？文件将移入回收站。",
   "imageViewer.deleted": "已删除",
   "imageViewer.shareUnsupported": "当前环境不支持分享图片",
   "imageViewer.shareFailed": "分享失败",

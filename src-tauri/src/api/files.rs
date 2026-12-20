@@ -163,14 +163,19 @@ pub async fn rename_item(
     put_json_ok(http, &url, &model, info).await
 }
 
-/// 批量删除远端记录。
+/// 服务端统一删除路径。空间 Service 已不再继承 `NasResFileService`，
+/// 旧 `/Api/NasRes{Space}` 的 DELETE 动作已失效。
+const DELETE_PATH: &str = "/NasResFile";
+
+/// 批量删除（软删除，移入回收站）。
+///
+/// 服务端 `NasResFileService.DeleteAsync` 只按 user_id + ids 过滤，不按空间分路由。
 pub async fn delete_items(
     http: &reqwest::Client,
     info: &TerminalInfo,
-    space: Space,
     ids: &[String],
 ) -> AppResult<()> {
-    let url = api_url(&info.host, space.base_path());
+    let url = api_url(&info.host, DELETE_PATH);
     log_request("DELETE", &url, Some(info), &format!("ids={}", ids.join(",")));
     let response = http
         .delete(url)
@@ -242,4 +247,19 @@ pub async fn trash_clear(
 ) -> AppResult<()> {
     let url = api_url(&info.host, "/NasResTrash/Clear");
     post_json_ok(http, &url, &serde_json::json!({ "ids": ids }), info).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 删除走统一接口而非按空间路由，避免空间 Service 不再继承 NasResFileService 后 404。
+    #[test]
+    fn delete_uses_unified_path_without_space() {
+        assert_eq!(DELETE_PATH, "/NasResFile");
+        assert_eq!(
+            api_url("nas.example.com", DELETE_PATH),
+            "http://nas.example.com/Api/NasResFile"
+        );
+    }
 }

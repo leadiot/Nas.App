@@ -10,7 +10,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
-import { localDelete } from "@/api";
+import { localDelete, remoteDelete } from "@/api";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
@@ -61,13 +61,21 @@ function clampedIndex() {
   return Math.min(at, Math.max(images.value.length - 1, 0));
 }
 
-// 远端预览地址是 http(s) 直链，可直接交给 <img> 加载；仅用于隐藏本地删除按钮。
+// 远端预览地址是 http(s) 直链，可直接交给 <img> 加载。
 function isRemotePath(path) {
   const value = String(path ?? "");
   return /^https?:\/\//i.test(value) || /^\/?(?:Api\/)?NasFile\/(?:Vf|Df)\/\d+/i.test(value);
 }
 
 const isRemote = computed(() => isRemotePath(current.value?.path));
+
+// 服务端删除是统一软删除接口（DELETE /Api/NasResFile?ids=...），只需 resId、不按空间分路由。
+// 相册等没有 resId 的远端条目仍不显示删除按钮。
+const canDeleteRemote = computed(() => {
+  const item = current.value;
+  return Boolean(item && !item.local && item.resId);
+});
+const canDelete = computed(() => canDeleteRemote.value || Boolean(current.value && !isRemote.value && current.value.path));
 
 const src = computed(() => {
   const path = current.value?.path;
@@ -436,14 +444,19 @@ async function share() {
 }
 
 async function removeCurrent() {
-  // 远端图片由服务端管理，本地删除命令不适用（按钮也已隐藏）。
-  if (!current.value || busy.value || isRemote.value) {
+  if (!current.value || busy.value || !canDelete.value) {
     return;
   }
   busy.value = true;
-  const path = current.value.path;
+  const item = current.value;
+  const path = item.path;
   try {
-    await localDelete(path);
+    if (canDeleteRemote.value) {
+      // 远端走服务端删除（物理删除，不可恢复），本地走 checked_path 白名单删除。
+      await remoteDelete([String(item.resId)]);
+    } else {
+      await localDelete(path);
+    }
     confirmOpen.value = false;
     showToast(t("imageViewer.deleted"));
 
@@ -572,10 +585,11 @@ onBeforeUnmount(() => {
         <ScIcon name="share" />
       </button>
       <button
-        v-if="!isRemote"
+        v-if="canDelete"
         type="button"
         class="bar-btn danger"
         :aria-label="$t('common.delete')"
+        :disabled="busy"
         @click="confirmOpen = true"
       >
         <ScIcon name="trash" />

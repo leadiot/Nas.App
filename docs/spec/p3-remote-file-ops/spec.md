@@ -24,6 +24,7 @@
 2. 新建目录只支持目录：`AddAsync` 强制 `type = Dir`，校验父目录存在且类型为目录，重名报错。
 3. 重命名/移动共用 `UpdateAsync`：`dao = model.Adapt(dao)` 会用请求体覆盖整行，因此必须“先 GET Edit 拿完整 DTO，再改 `name`，最后 PUT Update”，避免 `type/kind/size/hash/ver` 被清零。
 4. 删除是物理删除（`DeleteRecord` 执行 `DELETE`），删除前服务端会写操作日志；参数为逗号分隔的 `ids`。
+   > **后续变更（2026-12）**：服务端 `NasResFileService.DeleteAsync` 已改为软删除（移入回收站、级联子孙），三个空间 Service 不再继承它，删除统一走 `DELETE /Api/NasResFile?ids=...`，不再按空间分路由；客户端 `remote_delete` / `delete_items` 已同步去掉 `space` 参数。下表与下方签名记录的是 p3 阶段原始实现，仅作历史参照。
 5. 文件传输接口前缀是 `/Api/Nas/`（`NasEnv.FileUploadUrl` 等），下载地址为 `/Api/Nas/Df/{id}`，需要携带 `Authorization` 头。
 6. 原 WPF 客户端的远端右键菜单（新建目录/新建文档/删除）方法体为空，属于未实现功能，本次为新增实现，无历史行为需要兼容。
 7. 上传需要先 `POST /Api/Nas/File` 落临时文件，再通过同步接口 `PostSync(opt=Create, src=临时文件名)` 落到目标目录；该链路依赖 P4 同步引擎与目录映射，本阶段不做。

@@ -201,9 +201,11 @@ export function useRemoteExplorer(options = {}) {
         const item = selectedItems.value[0];
         await remoteRename(space, item.id, dialogValue.value);
         notice.value = t("files.remote.renameSuccess");
-      } else {
-        await remoteDelete(space, [...table.selectedIds.value]);
+      } else if (mode === "delete") {
+        await remoteDelete([...table.selectedIds.value]);
         notice.value = t("files.remote.deleteSuccess");
+      } else {
+        return;
       }
 
       dialog.value = null;
