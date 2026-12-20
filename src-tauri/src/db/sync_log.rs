@@ -68,9 +68,15 @@ pub async fn list_sync_logs(
 }
 
 /// 终态记录即 handle = DONE（处理成功或重试耗尽后的最终失败）。
-/// 删除与重新同步都只针对终态行，待处理 / 退避重排 / 进行中的行不参与。
+/// 重新同步只针对终态行，待处理 / 退避重排 / 进行中的行不参与。
 fn done_condition() -> Condition {
     Condition::all().add(nas_log_file::Column::Handle.eq(handle::DONE))
+}
+
+/// 可清理条件：除「同步中」（handle = RUNNING）外都可删除，
+/// 待处理 / 暂停中 / 已完成及其它的历史状态一并允许清理。
+fn not_running_condition() -> Condition {
+    Condition::all().add(nas_log_file::Column::Handle.ne(handle::RUNNING))
 }
 
 pub async fn delete_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, DbErr> {
@@ -80,7 +86,7 @@ pub async fn delete_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<
 
     let result = nas_log_file::Entity::delete_many()
         .filter(nas_log_file::Column::Id.is_in(ids.to_vec()))
-        .filter(done_condition())
+        .filter(not_running_condition())
         .exec(conn)
         .await?;
 
@@ -88,12 +94,13 @@ pub async fn delete_sync_logs(conn: &DatabaseConnection, ids: &[i64]) -> Result<
 }
 
 /// 清理同步日志：keep_days 为空时清空全部，否则清理指定天数之前的记录。
-/// 按时间清理，不限制处理状态。
+/// 同步中（handle = RUNNING）的记录始终保留，其余状态按时间清理。
 pub async fn clear_sync_logs(
     conn: &DatabaseConnection,
     keep_days: Option<i32>,
 ) -> Result<u64, DbErr> {
-    let mut query = nas_log_file::Entity::delete_many();
+    let mut query = nas_log_file::Entity::delete_many()
+        .filter(not_running_condition());
 
     if let Some(days) = keep_days {
         let days = days.clamp(1, 3650) as i64;
@@ -1137,7 +1144,7 @@ mod log_tests {
     }
 
     #[tokio::test]
-    async fn log_maintenance_only_touches_finished_rows() {
+    async fn log_maintenance_deletes_every_status_except_running() {
         let path = std::env::temp_dir().join(format!("nas-log-terminal-{}.db", next_id()));
         let conn = init(&path).await.expect("open temp database");
         let running = insert_log_file(&conn, new_log(direction::UPLOAD))
@@ -1161,6 +1168,20 @@ mod log_tests {
         })
         .await
         .expect("insert failed log");
+        let paused = insert_log_file(&conn, NewLogFile {
+            res_id: 6,
+            ..new_log(direction::UPLOAD)
+        })
+        .await
+        .expect("insert paused log");
+        let paused_row = nas_log_file::Entity::find_by_id(paused.id)
+            .one(&conn)
+            .await
+            .expect("query paused log")
+            .expect("paused log exists");
+        let mut paused_model: nas_log_file::ActiveModel = paused_row.into();
+        paused_model.handle = Set(handle::PAUSED);
+        paused_model.update(&conn).await.expect("pause log");
         assert!(mark_log_doing(&conn, running.id).await.expect("claim"));
         success_log_file(&conn, done.id).await.expect("done");
         failure_log_file(&conn, failed.id, "上传", "参数错误", FailureKind::Normal)
@@ -1168,11 +1189,11 @@ mod log_tests {
             .expect("failed");
 
         assert_eq!(
-            delete_sync_logs(&conn, &[running.id, pending.id, done.id, failed.id])
+            delete_sync_logs(&conn, &[running.id, pending.id, done.id, failed.id, paused.id])
                 .await
-                .expect("delete finished logs"),
-            2,
-            "只有终态（handle = DONE）的日志允许删除"
+                .expect("delete non-running logs"),
+            4,
+            "除同步中外，待处理 / 暂停中 / 已完成（含失败）都允许删除"
         );
         assert_eq!(
             retry_sync_logs(&conn, &[running.id, pending.id])
@@ -1209,6 +1230,76 @@ mod log_tests {
             .await
             .expect_err("缺失日志必须报错而非静默成功");
         assert!(matches!(missing, DbErr::RecordNotFound(_)));
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn clear_logs_keeps_running_rows() {
+        let path = std::env::temp_dir().join(format!("nas-log-clear-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+        let running = insert_log_file(&conn, new_log(direction::UPLOAD))
+            .await
+            .expect("insert running log");
+        assert!(mark_log_doing(&conn, running.id).await.expect("claim"));
+        let pending = insert_log_file(&conn, NewLogFile {
+            res_id: 7,
+            ..new_log(direction::UPLOAD)
+        })
+        .await
+        .expect("insert pending log");
+
+        assert_eq!(
+            clear_sync_logs(&conn, None).await.expect("clear all logs"),
+            1,
+            "清空全部时只跳过同步中的记录"
+        );
+        assert!(
+            nas_log_file::Entity::find_by_id(running.id)
+                .one(&conn).await.expect("query running log").is_some(),
+            "同步中的记录必须保留"
+        );
+        assert!(
+            nas_log_file::Entity::find_by_id(pending.id)
+                .one(&conn).await.expect("query pending log").is_none(),
+            "待处理记录应被清理"
+        );
+
+        // 按天数清理同样跳过同步中，且只删过期记录。
+        let old = insert_log_file(&conn, NewLogFile {
+            res_id: 8,
+            ..new_log(direction::UPLOAD)
+        })
+        .await
+        .expect("insert old log");
+        let old_row = nas_log_file::Entity::find_by_id(old.id)
+            .one(&conn).await.expect("query old log").expect("old log exists");
+        let mut old_model: nas_log_file::ActiveModel = old_row.into();
+        old_model.create_time = Set(now_millis() - 40 * 86_400_000);
+        old_model.update(&conn).await.expect("age old log");
+        let recent = insert_log_file(&conn, NewLogFile {
+            res_id: 9,
+            ..new_log(direction::UPLOAD)
+        })
+        .await
+        .expect("insert recent log");
+
+        assert_eq!(
+            clear_sync_logs(&conn, Some(30)).await.expect("clear old logs"),
+            1,
+            "按天数清理只删除过期且非同步中的记录"
+        );
+        assert!(
+            nas_log_file::Entity::find_by_id(running.id)
+                .one(&conn).await.expect("query running log").is_some(),
+            "同步中的记录仍须保留"
+        );
+        assert!(
+            nas_log_file::Entity::find_by_id(recent.id)
+                .one(&conn).await.expect("query recent log").is_some(),
+            "未过期的记录不应清理"
+        );
 
         conn.close().await.ok();
         remove_test_database(&path);
