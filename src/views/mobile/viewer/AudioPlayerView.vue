@@ -11,7 +11,7 @@ import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScSlider from "@/components/ScSlider.vue";
-import { localDelete, remoteDelete, trashClear } from "@/api";
+import { localDelete, remoteDelete } from "@/api";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
@@ -343,9 +343,8 @@ async function deleteCurrent() {
   audioEl.value?.pause();
   try {
     if (track.resId) {
-      // 服务端普通删除是软删除；远端彻底删除需要「移入回收站 → 清空对应条目」两步。
+      // 服务端统一删除接口为软删除，移入回收站；彻底删除只在回收站管理页执行。
       await remoteDelete([track.resId]);
-      await trashClear([track.resId]);
     } else {
       await localDelete(track.deletePath);
     }
