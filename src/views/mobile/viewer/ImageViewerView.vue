@@ -452,7 +452,7 @@ async function removeCurrent() {
   const path = item.path;
   try {
     if (canDeleteRemote.value) {
-      // 远端走服务端删除（物理删除，不可恢复），本地走 checked_path 白名单删除。
+      // 远端走统一软删除接口（移入回收站），本地走 checked_path 白名单删除。
       await remoteDelete([String(item.resId)]);
     } else {
       await localDelete(path);
@@ -469,6 +469,7 @@ async function removeCurrent() {
       close();
       return;
     }
+    // 保持当前索引不动，让原本的下一张顶上来继续展示；删到末尾没有后续才回退到新末位。
     index.value = Math.min(at, images.value.length - 1);
     resetTransform();
   } catch (error) {

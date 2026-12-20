@@ -288,7 +288,7 @@ onActivated(loadRecent);
 
     <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios"
       :viewer-src="viewerSrc" :text-content="textContent" :text-name="textName" :text-loading="textLoading"
-      @close="closeViewer" />
+      @close="closeViewer" @delete="loadRecent" />
   </div>
 </template>
 

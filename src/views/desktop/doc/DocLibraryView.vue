@@ -84,6 +84,7 @@ const viewerImages = computed(() => {
     name: row.name,
     url: mediaUrls.get(row.id) || "",
     id: String(row.id ?? ""),
+    resId: String(row.id ?? ""),
   }));
 });
 
@@ -235,6 +236,7 @@ watch(key, () => {
           :images="viewerImages"
           :default-index="viewerState.index"
           @close="onPlayerClose"
+          @delete="load"
         />
         <div v-else-if="viewerState.kind === 'text'" class="viewer-player text-stage">
           <p v-if="textLoading" class="viewer-loading">{{ t("common.loading") }}</p>
