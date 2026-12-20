@@ -34,7 +34,7 @@ const HANDLE_ICONS = {
 };
 
 const rows = ref([]);
-const filter = ref(null);
+const filter = ref(GTD_HANDLE.TODO);
 const draft = ref("");
 const quickInputRef = ref(null);
 const error = ref("");
