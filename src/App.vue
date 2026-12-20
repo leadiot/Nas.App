@@ -2,8 +2,8 @@
 import { defineAsyncComponent, onMounted, onUnmounted, ref } from "vue";
 import DesktopLayout from "@/layouts/DesktopLayout.vue";
 import MobileLayout from "@/layouts/MobileLayout.vue";
-import PrivacyConsentDialog from "@/components/PrivacyConsentDialog.vue";
-import CloseConfirmDialog from "@/components/CloseConfirmDialog.vue";
+import PrivacyConsentDialog from "@/views/mobile/PrivacyConsentDialog.vue";
+import CloseConfirmDialog from "@/views/desktop/CloseConfirmDialog.vue";
 import ScToast from "@/components/ScToast.vue";
 import { closeDecide, openAppDir } from "@/api";
 import { isMobile } from "@/platform";
@@ -24,24 +24,7 @@ let unlistenClose = null;
 
 /** 浏览器/WebView 自带快捷键（刷新、打印、查看源码、缩放、开发者工具等）。 */
 const BROWSER_KEYS = new Set(["f5", "f7", "f11", "f12"]);
-const BROWSER_CTRL_KEYS = new Set([
-  "r",
-  "p",
-  "u",
-  "j",
-  "h",
-  "o",
-  "s",
-  "f",
-  "g",
-  "t",
-  "n",
-  "w",
-  "+",
-  "-",
-  "=",
-  "0",
-]);
+const BROWSER_CTRL_KEYS = new Set(["r", "p", "u", "j", "h", "o", "s", "f", "g", "t", "n", "w", "+", "-", "=", "0",]);
 const BROWSER_CTRL_SHIFT_KEYS = new Set(["i", "j", "c", "n", "w"]);
 
 function isBrowserShortcut(event) {
@@ -161,11 +144,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <CloseConfirmDialog
-    v-model:open="showCloseConfirm"
-    @decide="onCloseDecide"
-    @cancel="onCloseCancel"
-  />
+  <CloseConfirmDialog v-model:open="showCloseConfirm" @decide="onCloseDecide" @cancel="onCloseCancel" />
 
   <PrivacyConsentDialog v-if="showPrivacy" @agree="onPrivacyAgree" @disagree="onPrivacyDisagree" />
 
@@ -173,7 +152,7 @@ onUnmounted(() => {
     <ScToast v-if="mobile && session.phase === 'bind'" />
 
     <div v-if="session.phase === 'loading'" class="boot">
-      <span class="boot-mark">N</span>
+      <img class="boot-mark" src="/logo.png" alt="" />
       <p class="boot-text">{{ $t("boot.loading") }}</p>
       <p v-if="session.error" class="boot-error">{{ session.error }}</p>
     </div>
@@ -199,16 +178,10 @@ onUnmounted(() => {
 }
 
 .boot-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 46px;
   height: 46px;
   border-radius: 12px;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-size: 20px;
-  font-weight: 700;
+  object-fit: contain;
   animation: pulse 1.4s ease-in-out infinite;
 }
 
