@@ -18,6 +18,7 @@ import { applyTheme, themePreference } from "@/theme";
 import { showToast } from "@/composables/useToast";
 import { isDesktop, updateConfigured } from "@/update";
 import { useUpdate } from "@/composables/useUpdate";
+import { session } from "@/session";
 
 const form = reactive({
   sync: { concurrency: 4, chunk_size_mb: 4 },
@@ -173,6 +174,36 @@ async function save() {
 <template>
   <ScPage :title="$t('settings.title')" :description="$t('settings.description')">
     <div class="settings">
+      <section class="settings-section">
+        <h2 class="section-title">{{ $t("mine.group.terminal") }}</h2>
+        <ScCard flush>
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("mine.terminalName") }}</span>
+            </div>
+            <div class="setting-control">
+              <span class="setting-value">{{ session.info?.terminal_names || "—" }}</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("mine.terminalCodes") }}</span>
+            </div>
+            <div class="setting-control">
+              <span class="setting-value">{{ session.info?.terminal_codes || "—" }}</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("bind.host") }}</span>
+            </div>
+            <div class="setting-control">
+              <span class="setting-value">{{ session.info?.host || "—" }}</span>
+            </div>
+          </div>
+        </ScCard>
+      </section>
+
       <section class="settings-section">
         <h2 class="section-title">{{ $t("settings.section.general") }}</h2>
         <ScCard flush>
@@ -464,6 +495,12 @@ async function save() {
 
 .setting-control .input {
   width: 120px;
+}
+
+.setting-value {
+  font-size: 13px;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
 }
 
 .settings-actions {
