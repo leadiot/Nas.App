@@ -21,7 +21,7 @@ import { errorText, formatDateTime } from "@/utils/format";
 import "../app.css";
 
 const FILTERS = [
-  { value: null, label: "common.all" },
+  { value: 0, label: "common.all" },
   { value: GTD_HANDLE.TODO, label: "app.gtd.handle.todo" },
   { value: GTD_HANDLE.DOING, label: "app.gtd.handle.doing" },
   { value: GTD_HANDLE.DONE, label: "app.gtd.handle.done" },

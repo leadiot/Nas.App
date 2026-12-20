@@ -32,7 +32,7 @@ import { errorText, formatDateTime } from "@/utils/format";
 
 // ScSegmented 的 items 契约：key 为选中值（null 表示「全部」），labelKey 走 $t。
 const FILTERS = [
-  { key: null, labelKey: "common.all" },
+  { key: 0, labelKey: "common.all" },
   { key: GTD_HANDLE.TODO, labelKey: "app.gtd.handle.todo" },
   { key: GTD_HANDLE.DOING, labelKey: "app.gtd.handle.doing" },
   { key: GTD_HANDLE.DONE, labelKey: "app.gtd.handle.done" },
