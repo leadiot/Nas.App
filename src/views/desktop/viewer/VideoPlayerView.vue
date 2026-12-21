@@ -71,13 +71,13 @@ function handleClose() {
 <template>
   <div v-if="!source" class="viewer-empty-page">
     <p>{{ $t("files.preview.noFile") }}</p>
-    <ScButton @click="goTo(PAGE_KEYS.folders)">{{ $t("menu.folders") }}</ScButton>
+    <ScButton @click="goTo(PAGE_KEYS.folders)">{{ $t("menu.space.folders") }}</ScButton>
   </div>
 
   <div v-else class="video-player">
     <div class="vp-top">
       <span class="vp-name" :title="displayName">{{ displayName }}</span>
-      <button type="button" class="vp-close" :aria-label="$t('common.close')" @click="handleClose">
+      <button type="button" class="vp-close" :aria-label="$t('common.action.close')" @click="handleClose">
         <ScIcon name="close" />
       </button>
     </div>

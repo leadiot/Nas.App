@@ -147,21 +147,21 @@ function applyLogFilter() {
 const LOG_COLUMNS = [
   {
     key: "type",
-    label: "common.type",
+    label: "common.field.type",
     width: 60,
     class: "col-mark",
-    value: (row) => (row.type === FILE_TYPE.DIR ? t("files.folder") : t("files.file")),
+    value: (row) => (row.type === FILE_TYPE.DIR ? t("common.resource.folder") : t("common.resource.file")),
   },
   {
     key: "dir",
-    label: "sync.col.direction",
+    label: "sync.folders.syncDirection",
     width: 60,
     class: "col-mark",
     value: (row) => dirText(row.dir),
   },
   {
     key: "opt",
-    label: "common.actions",
+    label: "common.field.actions",
     width: 80,
     class: "col-opt",
     value: (row) => optText(row.opt),
@@ -204,7 +204,7 @@ const LOG_COLUMNS = [
   },
   {
     key: "createTime",
-    label: "sync.logs.createdAt",
+    label: "common.field.created",
     width: 160,
     class: "col-time",
     value: (row) => formatTime(row.createTime),
@@ -338,7 +338,7 @@ function openDelete() {
   dialog.value = {
     mode: "delete",
     titleKey: "sync.logs.deleteTitle",
-    confirmKey: "common.delete",
+    confirmKey: "common.action.delete",
   };
 }
 
@@ -418,13 +418,13 @@ onBeforeUnmount(() => {
 <template>
   <ScPage
     fill
-    :title="$t('menu.logs')"
+    :title="$t('menu.system.logs')"
     :description="$t('sync.logs.description')"
   >
     <div class="toolbar">
       <div class="toolbar-group">
         <ScButton :disabled="loading" @click="load">
-          {{ $t("common.refresh") }}
+          {{ $t("common.action.refresh") }}
         </ScButton>
         <ScButton
           :disabled="busy || selectedIds.length === 0"
@@ -436,7 +436,7 @@ onBeforeUnmount(() => {
           :disabled="busy || selectedIds.length === 0"
           @click="openDelete"
         >
-          {{ $t("common.delete") }}
+          {{ $t("common.action.delete") }}
         </ScButton>
         <ScButton type="danger" :disabled="busy" @click="openClear">
           {{ $t("sync.logs.clear") }}
@@ -452,7 +452,7 @@ onBeforeUnmount(() => {
             @keyup.enter="search"
           />
           <ScButton :disabled="loading" @click="search">
-            {{ $t("common.search") }}
+            {{ $t("common.action.search") }}
           </ScButton>
         </ScInputGroup>
         <ScButton @click="advancedOpen = true">
@@ -467,7 +467,7 @@ onBeforeUnmount(() => {
     <div v-if="filters.folderId" class="folder-filter">
       <span>{{ $t("sync.logs.folderFilter", { name: folderName(filters.folderId) }) }}</span>
       <button type="button" class="link-btn" @click="clearFolderFilter">
-        {{ $t("common.all") }}
+        {{ $t("common.option.all") }}
       </button>
     </div>
 
@@ -514,20 +514,20 @@ onBeforeUnmount(() => {
         </span>
         <div class="pager">
           <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">
-            {{ $t("files.prevPage") }}
+            {{ $t("files.list.prevPage") }}
           </ScButton>
           <span class="pager-text">
             {{ $t("files.table.pageInfo", { page, pages: totalPages }) }}
           </span>
           <ScButton :disabled="!canNext || loading" @click="changePage(1)">
-            {{ $t("files.nextPage") }}
+            {{ $t("files.list.nextPage") }}
           </ScButton>
         </div>
       </div>
       <div class="footer-tools">
         <div class="tool-menu">
-          <ScButton icon :title="$t('common.export')"
-            :aria-label="$t('common.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
+          <ScButton icon :title="$t('common.action.export')"
+            :aria-label="$t('common.action.export')" :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
             <ScIcon name="download" />
           </ScButton>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
@@ -561,7 +561,7 @@ onBeforeUnmount(() => {
       </label>
       <template #actions>
         <ScButton :disabled="busy" @click="closeDialog">
-          {{ $t("common.cancel") }}
+          {{ $t("common.action.cancel") }}
         </ScButton>
         <ScButton type="danger" :disabled="busy" @click="confirmDialog">
           {{ $t(dialog.confirmKey) }}
@@ -571,34 +571,34 @@ onBeforeUnmount(() => {
 
     <ScDialog :open="!!detail" :title="detail?.name ?? ''" @close="detail = null">
       <dl class="detail-list">
-        <dt>{{ $t("sync.logs.detail.folder") }}</dt>
+        <dt>{{ $t("sync.logs.detailFolder") }}</dt>
         <dd>{{ detail.folderName || detail.folderId || "—" }}</dd>
-        <dt>{{ $t("common.path") }}</dt>
+        <dt>{{ $t("common.field.path") }}</dt>
         <dd>{{ detail.path || "—" }}</dd>
-        <dt>{{ $t("sync.logs.detail.source") }}</dt>
+        <dt>{{ $t("common.field.source") }}</dt>
         <dd>{{ detail.src || "—" }}</dd>
-        <dt>{{ $t("common.size") }}</dt>
+        <dt>{{ $t("common.field.size") }}</dt>
         <dd>{{ formatSize(detail.size) }}</dd>
-        <dt>{{ $t("sync.logs.detail.digest") }}</dt>
+        <dt>{{ $t("sync.logs.detailDigest") }}</dt>
         <dd>{{ detail.hash || "—" }}</dd>
-        <dt>{{ $t("sync.logs.detail.operationDirection") }}</dt>
+        <dt>{{ $t("sync.logs.detailOperationDirection") }}</dt>
         <dd>{{ dirText(detail.dir) }} · {{ optText(detail.opt) }}</dd>
-        <dt>{{ $t("sync.logs.detail.statusResult") }}</dt>
+        <dt>{{ $t("sync.logs.detailStatusResult") }}</dt>
         <dd>{{ handleText(detail.handle) }} · {{ resultText(detail.result) }}</dd>
-        <dt>{{ $t("sync.logs.detail.retryCount") }}</dt>
+        <dt>{{ $t("sync.logs.detailRetryCount") }}</dt>
         <dd>{{ detail.retryQty }}</dd>
-        <dt>{{ $t("sync.logs.detail.message") }}</dt>
+        <dt>{{ $t("sync.logs.detailMessage") }}</dt>
         <dd>{{ detail.message || "—" }}</dd>
-        <dt>{{ $t("sync.logs.detail.modifyTime") }}</dt>
+        <dt>{{ $t("common.field.modified") }}</dt>
         <dd>{{ formatTime(detail.modifyTime) }}</dd>
         <dt>{{ $t("sync.logs.updatedAt") }}</dt>
         <dd>{{ formatTime(detail.updateTime) }}</dd>
-        <dt>{{ $t("sync.logs.createdAt") }}</dt>
+        <dt>{{ $t("common.field.created") }}</dt>
         <dd>{{ formatTime(detail.createTime) }}</dd>
       </dl>
       <template #actions>
         <ScButton @click="detail = null">
-          {{ $t("common.close") }}
+          {{ $t("common.action.close") }}
         </ScButton>
       </template>
     </ScDialog>
@@ -606,7 +606,7 @@ onBeforeUnmount(() => {
       <label class="field">
         <span>{{ $t("sync.logs.folder") }}</span>
         <select v-model="filters.folderId" class="select" @change="search">
-          <option value="">{{ $t("common.all") }}</option>
+          <option value="">{{ $t("common.option.all") }}</option>
           <option v-for="folder in folders" :key="folder.id" :value="folder.id">
             {{ folder.name }}
           </option>
@@ -615,7 +615,7 @@ onBeforeUnmount(() => {
       <label class="field">
         <span>{{ $t("sync.folders.syncDirection") }}</span>
         <select v-model="filters.dir" class="select" @change="search">
-          <option value="">{{ $t("common.all") }}</option>
+          <option value="">{{ $t("common.option.all") }}</option>
           <option v-for="item in dirOptions" :key="item.value" :value="item.value">
             {{ $t(item.label) }}
           </option>
@@ -624,7 +624,7 @@ onBeforeUnmount(() => {
       <label class="field">
         <span>{{ $t("sync.logs.syncOperation") }}</span>
         <select v-model="filters.opt" class="select" @change="search">
-          <option value="">{{ $t("common.all") }}</option>
+          <option value="">{{ $t("common.option.all") }}</option>
           <option v-for="item in optOptions" :key="item.value" :value="item.value">
             {{ $t(item.label) }}
           </option>
@@ -633,7 +633,7 @@ onBeforeUnmount(() => {
       <label class="field">
         <span>{{ $t("sync.logs.syncStatus") }}</span>
         <select v-model="filters.handle" class="select" @change="search">
-          <option value="">{{ $t("common.all") }}</option>
+          <option value="">{{ $t("common.option.all") }}</option>
           <option v-for="item in handleOptions" :key="item.value" :value="item.value">
             {{ $t(item.label) }}
           </option>
@@ -642,7 +642,7 @@ onBeforeUnmount(() => {
       <label class="field">
         <span>{{ $t("sync.logs.syncResult") }}</span>
         <select v-model="filters.result" class="select" @change="search">
-          <option value="">{{ $t("common.all") }}</option>
+          <option value="">{{ $t("common.option.all") }}</option>
           <option v-for="item in resultOptions" :key="item.value" :value="item.value">
             {{ $t(item.label) }}
           </option>
@@ -654,7 +654,7 @@ onBeforeUnmount(() => {
           {{ $t("sync.logs.reset") }}
         </ScButton>
         <ScButton @click="advancedOpen = false">
-          {{ $t("common.close") }}
+          {{ $t("common.action.close") }}
         </ScButton>
       </template>
     </ScDrawer>

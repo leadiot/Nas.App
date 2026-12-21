@@ -189,13 +189,13 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
   <ScPage layout="flush">
     <template #actions>
       <template v-if="active && canManage()">
-      <button type="button" class="appbar-btn" :aria-label="$t('app.photo.addImage')" @click="openPicker">
+      <button type="button" class="appbar-btn" :aria-label="$t('common.action.addFromFile')" @click="openPicker">
         <ScIcon name="plus" />
       </button>
       </template>
     </template>
 
-    <p v-if="loading && !rows.length" class="ap-empty">{{ $t("common.loading") }}</p>
+    <p v-if="loading && !rows.length" class="ap-empty">{{ $t("common.state.loading") }}</p>
     <p v-else-if="!rows.length" class="ap-empty">{{ $t("app.photo.imageEmpty") }}</p>
     <div v-else class="ap-grid">
       <button
@@ -215,12 +215,12 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
     </div>
     <p v-if="canManage()" class="ap-hint">{{ $t("app.photo.imageDeleteHint") }}</p>
     <div class="mobile-more">
-      <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.loading") }}</ScButton>
-      <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
+      <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.state.loading") }}</ScButton>
+      <span v-else-if="rows.length">{{ $t("common.state.noMore") }}</span>
     </div>
 
     <ScDialog :open="!!dialog"
-      :title="dialog === 'picker' ? $t('app.photo.addImage') : $t('common.delete')"
+      :title="dialog === 'picker' ? $t('common.action.addFromFile') : $t('common.action.delete')"
       @close="dialog = null">
       <template v-if="dialog === 'picker'">
         <ScList :empty="!candidates.length" :divided="false">
@@ -231,12 +231,12 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
           </ScListItem>
         </ScList>
       </template>
-      <p v-else class="ap-hint">{{ $t("app.photo.deleteConfirm", { name: nameOf(dialog) }) }}</p>
+      <p v-else class="ap-hint">{{ $t("common.message.deleteConfirm", { name: nameOf(dialog) }) }}</p>
       <template #actions>
-        <ScButton v-if="dialog === 'picker'" @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+        <ScButton v-if="dialog === 'picker'" @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
         <template v-else>
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.action.delete") }}</ScButton>
         </template>
       </template>
     </ScDialog>

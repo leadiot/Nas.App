@@ -48,8 +48,8 @@ const emit = defineEmits(["close", "saved", "deleted"]);
 // ScSegmented 的 items 契约（key / labelKey），与 TABS 一致。
 const NODES = [
   { key: REMOTE_NODE.DEVICE, labelKey: "sync.node.devices" },
-  { key: REMOTE_NODE.PUBLIC, labelKey: "sync.node.public" },
-  { key: REMOTE_NODE.SECRET, labelKey: "sync.node.secret" },
+  { key: REMOTE_NODE.PUBLIC, labelKey: "common.space.public" },
+  { key: REMOTE_NODE.SECRET, labelKey: "common.space.secret" },
 ];
 
 const SPACES = {
@@ -98,8 +98,8 @@ const FEQ_UNITS = [
 
 const CATS = [
   { value: FILE_KIND.IMAGE, label: "sync.cat.image" },
-  { value: FILE_KIND.AUDIO, label: "sync.cat.audio" },
-  { value: FILE_KIND.VIDEO, label: "sync.cat.video" },
+  { value: FILE_KIND.AUDIO, label: "common.type.audio" },
+  { value: FILE_KIND.VIDEO, label: "common.type.video" },
   { value: FILE_KIND.OFFICE, label: "sync.cat.office" },
   { value: FILE_KIND.ARCHIVE, label: "sync.cat.archive" },
 ];
@@ -113,7 +113,7 @@ const SIZE_UNITS = [
 
 const TABS = [
   { key: "basic", labelKey: "sync.tab.basic" },
-  { key: "policy", labelKey: "sync.tab.policy" },
+  { key: "policy", labelKey: "sync.folders.syncPolicy" },
   { key: "include", labelKey: "sync.tab.include" },
   { key: "exclude", labelKey: "sync.tab.exclude" },
 ];
@@ -198,7 +198,7 @@ const remoteStack = ref([{ id: "", name: "", path: "" }]);
 
 // 目录选择弹窗保留完整层级、不折叠（任意一级均可点击回跳）
 const remoteCrumbItems = computed(() => remoteStack.value.map((node, index) => ({
-  label: index === 0 ? t("sync.folders.rootDir") : node.name,
+  label: index === 0 ? t("common.space.root") : node.name,
   index,
   current: index === remoteStack.value.length - 1,
 })));
@@ -460,13 +460,13 @@ function toggleCat(field, value) {
 function validate() {
   const current = form.value;
   if (!current.localPath.trim()) {
-    return t("sync.folders.validation.localDir");
+    return t("sync.folders.validationLocalDir");
   }
   if (!(current.sync >= SYNC_MODE.UPLOAD && current.sync <= SYNC_MODE.BOTH)) {
-    return t("sync.folders.validation.direction");
+    return t("sync.folders.validationDirection");
   }
   if (!(current.inc >= BOOLEAN.NO && current.inc <= BOOLEAN.YES)) {
-    return t("sync.folders.validation.policy");
+    return t("sync.folders.validationPolicy");
   }
   if (mediaSource.value && current.sync !== SYNC_MODE.UPLOAD) {
     return t("sync.folders.albumUploadOnly");
@@ -475,13 +475,13 @@ function validate() {
     (current.sync === SYNC_MODE.DOWNLOAD || current.sync === SYNC_MODE.BOTH) &&
     !(current.dss >= DELETE_STRATEGY.SKIP && current.dss <= DELETE_STRATEGY.PHYSICAL)
   ) {
-    return t("sync.folders.validation.deletePolicy");
+    return t("sync.folders.validationDeletePolicy");
   }
   if (
     (current.sync === SYNC_MODE.DOWNLOAD || current.sync === SYNC_MODE.BOTH) &&
     !(current.css >= CONFLICT.TIME_FIRST && current.css <= CONFLICT.SMART)
   ) {
-    return t("sync.folders.validation.conflictPolicy");
+    return t("sync.folders.validationConflictPolicy");
   }
   if (
     (current.feq === FREQUENCY.INTERVAL || current.feq === FREQUENCY.AT) &&
@@ -489,7 +489,7 @@ function validate() {
       !(current.feqUom >= FREQUENCY_UNIT.SECOND &&
         current.feqUom <= FREQUENCY_UNIT.DAY))
   ) {
-    return t("sync.folders.validation.interval");
+    return t("sync.folders.validationInterval");
   }
   if (
     !current.includeAll &&
@@ -498,7 +498,7 @@ function validate() {
     splitList(current.includeDocsText).length === 0 &&
     splitList(current.includeDirsText).length === 0
   ) {
-    return t("sync.folders.validation.includeType");
+    return t("sync.folders.validationIncludeType");
   }
 
   return "";
@@ -677,7 +677,7 @@ function chooseRemotePath() {
 
       <template v-if="activeTab === 'basic'">
         <div class="form-row">
-          <label>{{ $t("common.name") }}</label>
+          <label>{{ $t("common.field.name") }}</label>
           <input v-model="form.name" class="input" :placeholder="$t('sync.folders.namePlaceholder')" />
         </div>
 
@@ -894,10 +894,10 @@ function chooseRemotePath() {
     </p>
     <template #actions>
       <ScButton :disabled="busy" @click="deleting = null">
-        {{ $t("common.cancel") }}
+        {{ $t("common.action.cancel") }}
       </ScButton>
       <ScButton type="danger" :disabled="busy" @click="remove">
-        {{ $t("common.delete") }}
+        {{ $t("common.action.delete") }}
       </ScButton>
     </template>
   </ScDialog>
@@ -917,11 +917,11 @@ function chooseRemotePath() {
     <div class="picker-pathbar">
       <p class="path" :title="pickerPath">{{ pickerPath || "—" }}</p>
       <button type="button" class="chip picker-up" :disabled="!canGoUp" @click="goUp">
-        {{ $t("common.up") }}
+        {{ $t("common.action.up") }}
       </button>
     </div>
     <div class="picker-list">
-      <p v-if="pickerLoading" class="picker-empty">{{ $t("common.loading") }}</p>
+      <p v-if="pickerLoading" class="picker-empty">{{ $t("common.state.loading") }}</p>
       <p v-else-if="pickerDirs.length === 0" class="picker-empty">
         {{ $t("sync.folders.noSubdirs") }}
       </p>
@@ -933,7 +933,7 @@ function chooseRemotePath() {
     </div>
     <template #actions>
       <ScButton @click="pickerOpen = false">
-        {{ $t("common.cancel") }}
+        {{ $t("common.action.cancel") }}
       </ScButton>
       <ScButton type="primary" :disabled="!pickerPath" @click="chooseDir">
         {{ $t("sync.folders.chooseThis") }}
@@ -948,7 +948,7 @@ function chooseRemotePath() {
 
     <p class="path" :title="remoteCurrentPath">{{ remoteCurrentPath || "/" }}</p>
     <div class="picker-list">
-      <p v-if="remoteLoading" class="picker-empty">{{ $t("common.loading") }}</p>
+      <p v-if="remoteLoading" class="picker-empty">{{ $t("common.state.loading") }}</p>
       <p v-else-if="remoteItems.length === 0" class="picker-empty">
         {{ $t("sync.folders.noSubdirs") }}
       </p>
@@ -961,7 +961,7 @@ function chooseRemotePath() {
     </div>
     <template #actions>
       <ScButton @click="remoteOpen = false">
-        {{ $t("common.cancel") }}
+        {{ $t("common.action.cancel") }}
       </ScButton>
       <ScButton type="primary" :disabled="!remoteSelected && !remoteCurrentPath" @click="chooseRemotePath">
         {{ $t("sync.folders.chooseThis") }}

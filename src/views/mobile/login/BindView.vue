@@ -17,8 +17,8 @@ import { t } from "@/i18n";
 import { DEMO_ANDROID, HELP_URL } from "@/links";
 import { errorText } from "@/utils/format";
 
-const TERMS_DOC = { key: "bind.termsTitle", src: "/terms.html" };
-const PRIVACY_DOC = { key: "bind.privacyTitle", src: "/privacy.html" };
+const TERMS_DOC = { key: "bind.agreement.termsTitle", src: "/terms.html" };
+const PRIVACY_DOC = { key: "bind.agreement.privacyTitle", src: "/privacy.html" };
 
 const form = reactive({ host: "", codes: "", pass: "" });
 const submitting = ref(false);
@@ -168,13 +168,13 @@ async function openScan() {
     return;
   }
   scan.visible = true;
-  scan.preparing = true;
+  common.state.scanPreparing = true;
   scan.error = "";
   try {
     await ensureDecoder();
     if (!navigator.mediaDevices?.getUserMedia) {
-      scan.error = t("bind.scanUnsupported");
-      scan.preparing = false;
+      scan.error = t("bind.scan.unsupported");
+      common.state.scanPreparing = false;
       return;
     }
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -187,8 +187,8 @@ async function openScan() {
     videoEl = document.getElementById("bind-scan-video");
     if (!videoEl) {
       cleanupScan();
-      scan.error = t("bind.scanBusy");
-      scan.preparing = false;
+      scan.error = t("bind.scan.busy");
+      common.state.scanPreparing = false;
       return;
     }
     videoEl.srcObject = stream;
@@ -199,7 +199,7 @@ async function openScan() {
     cleanupScan();
     scan.error = errorText(e);
   } finally {
-    scan.preparing = false;
+    common.state.scanPreparing = false;
   }
 }
 
@@ -229,55 +229,55 @@ onBeforeUnmount(() => {
   <div class="bind-page">
     <div class="bind-scroll">
       <div class="bind-inner">
-        <img class="bind-logo" src="/logo.png" :alt="$t('app.name', $t('bind.title'))" />
-        <h1 class="bind-app-name">{{ $t("app.name", $t("bind.title")) }}</h1>
+        <img class="bind-logo" src="/logo.png" :alt="$t('app.base.name', $t('bind.base.title'))" />
+        <h1 class="bind-app-name">{{ $t("app.base.name", $t("bind.base.title")) }}</h1>
 
         <label class="bind-field">
           <ScInputGroup class="host-group">
-            <input v-model="form.host" class="bind-input" :placeholder="$t('bind.hostPlaceholder')" maxlength="64"
+            <input v-model="form.host" class="bind-input" :placeholder="$t('bind.form.hostPlaceholder')" maxlength="64"
               autocapitalize="none" autocomplete="off" />
-            <ScButton :title="$t('server.scanLan')" :disabled="submitting" @click="serverScanOpen = true">
-              {{ $t("server.scan") }}
+            <ScButton :title="$t('server.scan.lan')" :disabled="submitting" @click="serverScanOpen = true">
+              {{ $t("server.scan.action") }}
             </ScButton>
           </ScInputGroup>
         </label>
         <label class="bind-field">
-          <input v-model="form.codes" class="bind-input" :placeholder="$t('bind.codesPlaceholder')" maxlength="12"
+          <input v-model="form.codes" class="bind-input" :placeholder="$t('bind.form.codesPlaceholder')" maxlength="12"
             autocapitalize="characters" autocomplete="off" />
         </label>
         <label class="bind-field">
-          <input v-model="form.pass" class="bind-input" type="password" :placeholder="$t('bind.passPlaceholder')"
+          <input v-model="form.pass" class="bind-input" type="password" :placeholder="$t('bind.form.passPlaceholder')"
             maxlength="16" autocomplete="off" @keyup.enter="submit" />
         </label>
 
         <label class="bind-agree">
           <input v-model="agree" type="checkbox" class="bind-agree-box" />
           <span class="bind-agree-text">
-            <span>{{ $t("bind.agree") }}</span>
-            <button type="button" class="bind-inline" @click="openDoc(TERMS_DOC)">{{ $t("bind.terms") }}</button>
-            <span>{{ $t("bind.and") }}</span>
-            <button type="button" class="bind-inline" @click="openDoc(PRIVACY_DOC)">{{ $t("bind.privacy") }}</button>
+            <span>{{ $t("bind.agreement.agree") }}</span>
+            <button type="button" class="bind-inline" @click="openDoc(TERMS_DOC)">{{ $t("common.link.terms") }}</button>
+            <span>{{ $t("bind.agreement.and") }}</span>
+            <button type="button" class="bind-inline" @click="openDoc(PRIVACY_DOC)">{{ $t("bind.agreement.privacy") }}</button>
           </span>
         </label>
 
         <ScButton type="primary" block class="bind-btn" :disabled="!canSubmit()" :loading="submitting" :aria-busy="submitting" @click="submit">
-          {{ submitting ? $t("bind.submitting") : $t("bind.submit") }}
+          {{ submitting ? $t("bind.form.submitting") : $t("bind.form.submit") }}
         </ScButton>
 
         <div class="bind-actions">
           <button type="button" class="bind-scan" :disabled="submitting" @click="openScan">
             <ScIcon name="scan" :size="16" />
-            <span>{{ $t("bind.scan") }}</span>
+            <span>{{ $t("bind.scan.scan") }}</span>
           </button>
           <button type="button" class="bind-demo" :disabled="submitting" @click="useDemo">
-            {{ $t("bind.demo") }}
+            {{ $t("bind.agreement.demo") }}
           </button>
         </div>
       </div>
     </div>
 
     <div class="bind-bottom">
-      <button type="button" class="bind-help" @click="openHelp">{{ $t("bind.help") }}</button>
+      <button type="button" class="bind-help" @click="openHelp">{{ $t("common.action.help") }}</button>
       <div class="bind-divider"></div>
       <span v-if="version" class="bind-version">{{ version }}</span>
     </div>
@@ -289,10 +289,10 @@ onBeforeUnmount(() => {
         <div class="scan-corner">
           <span class="scan-frame"></span>
         </div>
-        <p class="scan-hint">{{ $t("bind.scanHint") }}</p>
+        <p class="scan-hint">{{ $t("bind.scan.hint") }}</p>
         <p v-if="scan.error" class="scan-error">{{ scan.error }}</p>
-        <button type="button" class="scan-close" @click="closeScan">{{ $t("bind.close") }}</button>
-        <p v-if="scan.preparing" class="scan-prepare">{{ $t("bind.scanPreparing") }}</p>
+        <button type="button" class="scan-close" @click="closeScan">{{ $t("common.action.close") }}</button>
+        <p v-if="common.state.scanPreparing" class="scan-prepare">{{ $t("common.state.scanPreparing") }}</p>
       </div>
     </div>
 

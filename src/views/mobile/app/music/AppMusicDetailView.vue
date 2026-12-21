@@ -21,7 +21,7 @@ import { errorText } from "@/utils/format";
 import { asArray, pageOf } from "../shared";
 import "../app.css";
 
-const SWIPE_ACTIONS = [{ key: "delete", label: t("common.delete") }];
+const SWIPE_ACTIONS = [{ key: "delete", label: t("common.action.delete") }];
 
 const rows = ref([]);
 const page = ref(1);
@@ -87,7 +87,7 @@ async function addSong(row) {
       },
     });
     dialog.value = null;
-    notice.value = t("app.saved");
+    notice.value = t("common.state.saved");
     await load(true);
   } catch (e) {
     error.value = errorText(e);
@@ -164,7 +164,7 @@ onDeactivated(() => {
   <ScPage layout="flush">
     <template #actions>
       <template v-if="active">
-      <button type="button" class="appbar-btn" :aria-label="$t('app.music.addSong')" @click="openPicker">
+      <button type="button" class="appbar-btn" :aria-label="$t('common.action.addFromFile')" @click="openPicker">
         <ScIcon name="plus" />
       </button>
       </template>
@@ -181,12 +181,12 @@ onDeactivated(() => {
       <template #empty><p>{{ $t("app.music.songEmpty") }}</p></template>
     </ScList>
     <div class="mobile-more">
-      <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.loading") }}</ScButton>
-      <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
+      <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.state.loading") }}</ScButton>
+      <span v-else-if="rows.length">{{ $t("common.state.noMore") }}</span>
     </div>
 
     <ScDialog :open="!!dialog"
-      :title="dialog === 'picker' ? $t('app.music.addSong') : $t('common.delete')"
+      :title="dialog === 'picker' ? $t('common.action.addFromFile') : $t('common.action.delete')"
       @close="dialog = null">
       <template v-if="dialog === 'picker'">
         <ScList :empty="!candidates.length" :divided="false">
@@ -197,12 +197,12 @@ onDeactivated(() => {
           </ScListItem>
         </ScList>
       </template>
-      <p v-else class="ap-hint">{{ $t("app.music.deleteConfirm", { name: dialog.namec }) }}</p>
+      <p v-else class="ap-hint">{{ $t("common.message.deleteConfirm", { name: dialog.namec }) }}</p>
       <template #actions>
-        <ScButton v-if="dialog === 'picker'" @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
+        <ScButton v-if="dialog === 'picker'" @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
         <template v-else>
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.action.delete") }}</ScButton>
         </template>
       </template>
     </ScDialog>

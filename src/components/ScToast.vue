@@ -20,7 +20,7 @@ import { dismissToast, toasts } from "@/composables/useToast";
         <button
           type="button"
           class="sc-toast__close"
-          :aria-label="$t('common.close')"
+          :aria-label="$t('common.action.close')"
           @click="dismissToast(item.id)"
         >
           ×

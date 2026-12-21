@@ -59,7 +59,7 @@ useBackHandler(() => open.value, requestClose);
         <slot name="header">
           <h3 class="sc-drawer__title">{{ title }}</h3>
         </slot>
-        <ScButton icon :aria-label="$t('common.close')" @click="requestClose">
+        <ScButton icon :aria-label="$t('common.action.close')" @click="requestClose">
           <ScIcon name="close" />
         </ScButton>
       </header>

@@ -109,9 +109,9 @@ onDeactivated(() => {
 
 // 「详情 / 重命名 / 删除」三项操作，总宽 240px
 const SWIPE_ACTIONS = computed(() => [
-  { key: "detail", label: t("files.remote.detail"), variant: "muted" },
-  { key: "rename", label: t("common.rename") },
-  { key: "delete", label: t("common.delete") },
+  { key: "detail", label: t("common.action.details"), variant: "muted" },
+  { key: "rename", label: t("common.action.rename") },
+  { key: "delete", label: t("common.action.delete") },
 ]);
 
 function onSwipeAction(row, key) {
@@ -171,12 +171,12 @@ function onGoUp() {
 }
 
 // 底部左侧数量提示，与本地同步文件页一致
-const countText = computed(() => t("files.itemCount", { count: items.value.length }));
+const countText = computed(() => t("files.list.itemCount", { count: items.value.length }));
 
 // 完整层级映射为路径导航项：首级显示当前空间名，其余为目录名；中间折叠由 ScBreadcrumb 负责。
 // 根目录（仅一级）也显示空间名，既标识当前所处空间，也作为进入子目录后的回根锚点。
 const crumbItems = computed(() => crumbs.value.map((node) => ({
-  label: node.index === 0 ? t(SPACE_LABEL_KEY[props.space] ?? "files.rootDir") : node.name,
+  label: node.index === 0 ? t(SPACE_LABEL_KEY[props.space] ?? "common.space.root") : node.name,
   index: node.index,
   current: node.current,
 })));
@@ -291,12 +291,12 @@ function onRowClick(row) {
           :title="$t('files.private.lock')" :aria-label="$t('files.private.lock')" @click="$emit('lock')">
           <ScIcon name="lock" />
         </button>
-        <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.refresh')"
-          :aria-label="$t('common.refresh')" @click="load">
+        <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.action.refresh')"
+          :aria-label="$t('common.action.refresh')" @click="load">
           <ScIcon name="refresh" />
         </button>
-        <button type="button" class="appbar-btn" :disabled="busy" :title="$t('files.newFolder')"
-          :aria-label="$t('files.newFolder')" @click="onCreate">
+        <button type="button" class="appbar-btn" :disabled="busy" :title="$t('files.action.newFolder')"
+          :aria-label="$t('files.action.newFolder')" @click="onCreate">
           <ScIcon name="plus" />
         </button>
       </template>
@@ -310,19 +310,19 @@ function onRowClick(row) {
             <ScInput v-model="keyword" type="search" :placeholder="$t('files.table.searchPlaceholder')"
               @keyup.enter="submitSearch" @keyup.esc="resetSearch" />
             <ScButton :disabled="loading" @click="submitSearch">
-              {{ $t("common.search") }}
+              {{ $t("common.action.search") }}
             </ScButton>
           </ScInputGroup>
         </div>
 
         <div class="path-nav sc-margin">
-          <ScBreadcrumb :items="crumbItems" :aria-label="$t('common.path')" @select="onCrumb" />
+          <ScBreadcrumb :items="crumbItems" :aria-label="$t('common.field.path')" @select="onCrumb" />
         </div>
       </template>
 
       <ScList :loading="loading && items.length === 0" :empty="!loading && items.length === 0" :divided="false">
         <template #empty>
-          <p>{{ key ? $t("files.table.emptyFiltered") : $t("files.currentEmpty") }}</p>
+          <p>{{ key ? $t("files.table.emptyFiltered") : $t("files.list.empty") }}</p>
         </template>
         <ScSwipeRow v-for="row in items" :key="row.id" :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)"
           @click="onRowClick(row)">
@@ -344,7 +344,7 @@ function onRowClick(row) {
           <span class="mr-summary">{{ countText }}</span>
           <ScButton type="primary" :disabled="!canGoUp || loading" @click="onGoUp">
             <ScIcon name="go-up" />
-            <span>{{ $t("common.up") }}</span>
+            <span>{{ $t("common.action.up") }}</span>
           </ScButton>
         </div>
       </template>
@@ -355,11 +355,11 @@ function onRowClick(row) {
         {{ $t("files.remote.deleteConfirm", { count: selectedIds.length }) }}
       </p>
       <input v-else v-model="dialogValue" class="dialog-input" :placeholder="dialog.mode === 'create'
-        ? $t('files.folderNamePlaceholder')
-        : $t('files.newNamePlaceholder')" @keyup.enter="confirmDialog" />
+        ? $t('files.field.folderNamePlaceholder')
+        : $t('files.field.newNamePlaceholder')" @keyup.enter="confirmDialog" />
       <template #actions>
         <ScButton :disabled="busy" @click="closeDialog">
-          {{ $t("common.cancel") }}
+          {{ $t("common.action.cancel") }}
         </ScButton>
         <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="confirmDialog">
           {{ dialog.confirmText }}
@@ -367,22 +367,22 @@ function onRowClick(row) {
       </template>
     </ScDialog>
 
-    <ScDialog :open="!!infoRow" :title='$t("files.remote.detail")' @close="infoRow = null">
+    <ScDialog :open="!!infoRow" :title='$t("common.action.details")' @close="infoRow = null">
       <dl class="mr-info">
-        <dt>{{ $t("common.name") }}</dt>
+        <dt>{{ $t("common.field.name") }}</dt>
         <dd>{{ infoRow.name }}</dd>
-        <dt>{{ $t("common.type") }}</dt>
-        <dd>{{ infoRow.type === FILE_TYPE.DIR ? $t("files.folder") : $t("files.file") }}</dd>
-        <dt>{{ $t("common.size") }}</dt>
+        <dt>{{ $t("common.field.type") }}</dt>
+        <dd>{{ infoRow.type === FILE_TYPE.DIR ? $t("common.resource.folder") : $t("common.resource.file") }}</dd>
+        <dt>{{ $t("common.field.size") }}</dt>
         <dd>{{ infoRow.type === FILE_TYPE.DIR ? "—" : formatSize(infoRow.size) }}</dd>
-        <dt>{{ $t("common.modified") }}</dt>
+        <dt>{{ $t("common.field.modified") }}</dt>
         <dd>{{ formatTime(infoRow) }}</dd>
-        <dt>{{ $t("common.path") }}</dt>
+        <dt>{{ $t("common.field.path") }}</dt>
         <dd>{{ infoPath }}</dd>
       </dl>
       <template #actions>
         <ScButton @click="infoRow = null">
-          {{ $t("common.close") }}
+          {{ $t("common.action.close") }}
         </ScButton>
       </template>
     </ScDialog>
@@ -392,7 +392,7 @@ function onRowClick(row) {
       <p class="dialog-text">{{ $t("files.remote.unsupported") }}</p>
       <template #actions>
         <ScButton type="primary" @click="unknownRow = null">
-          {{ $t("common.confirm") }}
+          {{ $t("common.action.confirm") }}
         </ScButton>
       </template>
     </ScDialog>

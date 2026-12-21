@@ -46,32 +46,32 @@ useBackHandler(selectMode, exitSelect);
 const menuItems = computed(() => {
   if (selectMode.value) {
     return [
-      { key: "sync", labelKey: "common.sync" },
-      { key: "selectAll", labelKey: "common.selectAll" },
-      { key: "invert", labelKey: "common.invertSelection" },
-      { key: "exit", labelKey: "common.exitSelect" },
+      { key: "sync", labelKey: "common.action.sync" },
+      { key: "selectAll", labelKey: "common.action.selectAll" },
+      { key: "invert", labelKey: "common.action.invertSelection" },
+      { key: "exit", labelKey: "common.action.exitSelect" },
       { key: "exportSystem", labelKey: "app.contacts.exportSystem" },
-      { key: "exportFile", labelKey: "common.exportFile" },
+      { key: "exportFile", labelKey: "common.action.exportFile" },
     ];
   }
   return [
-    { key: "sync", labelKey: "common.sync" },
+    { key: "sync", labelKey: "common.action.sync" },
     { key: "importSystem", labelKey: "app.contacts.importSystem" },
-    { key: "importFile", labelKey: "common.importFile" },
-    { key: "select", labelKey: "common.select" },
+    { key: "importFile", labelKey: "common.action.importFile" },
+    { key: "select", labelKey: "common.action.select" },
   ];
 });
 
 // 三种阻断式确认框共用一个 ScDialog，按 dialog 值切标题 / 提示 / 操作。
 const dialogTitle = computed(() => {
-  if (dialog.value === "delete") return t("common.delete");
+  if (dialog.value === "delete") return t("common.action.delete");
   if (dialog.value === "systemImport") return t("app.contacts.importSystem");
   return "";
 });
 const dialogHint = computed(() => {
   const keys = {
     delete: "app.contacts.deleteConfirm",
-    discard: "app.unsavedConfirm",
+    discard: "app.base.unsavedConfirm",
     systemImport: "app.contacts.importSystemConfirm",
   };
   return keys[dialog.value] ? t(keys[dialog.value]) : "";
@@ -264,7 +264,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('quick.contacts')" :back="true" layout="fill">
+  <ScPage :title="$t('menu.app.contacts')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && !editor && !detail">
         <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
@@ -357,8 +357,8 @@ onDeactivated(() => {
       </template>
       <template #footer>
         <div class="ap-bottom-actions">
-          <ScButton type="primary" block @click="openEdit(detail)">{{ $t("common.edit") }}</ScButton>
-          <ScButton type="danger" block @click="requestDelete(detail)">{{ $t("common.delete") }}</ScButton>
+          <ScButton type="primary" block @click="openEdit(detail)">{{ $t("common.action.edit") }}</ScButton>
+          <ScButton type="danger" block @click="requestDelete(detail)">{{ $t("common.action.delete") }}</ScButton>
         </div>
       </template>
     </ScFullscreenDialog>
@@ -367,7 +367,7 @@ onDeactivated(() => {
     <ScFullscreenDialog :open="editor" :title='form.id ? $t("app.contacts.edit") : $t("app.contacts.add")'
       :back="requestCloseEditor" body-class="contacts-edit-body">
       <template #actions>
-        <button type="button" :aria-label="$t('common.save')" @click="save">
+        <button type="button" :aria-label="$t('common.action.save')" @click="save">
           <ScIcon name="check" />
         </button>
       </template>
@@ -390,7 +390,7 @@ onDeactivated(() => {
                 <option v-for="[value, label] in group.types" :key="value" :value="value">{{ $t(label) }}</option>
               </select>
               <input v-model="item.value" :placeholder="$t(group.label)" />
-              <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.delete')"
+              <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.action.delete')"
                 @click="removeField(group, index)">
                 <ScIcon name="trash" />
               </button>
@@ -429,7 +429,7 @@ onDeactivated(() => {
                   <option v-for="[value, label] in group.types" :key="value" :value="value">{{ $t(label) }}</option>
                 </select>
                 <input v-model="item.value" :placeholder="$t(group.label)" />
-                <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.delete')"
+                <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.action.delete')"
                   @click="removeField(group, index)">
                   <ScIcon name="trash" />
                 </button>
@@ -469,17 +469,17 @@ onDeactivated(() => {
       <p class="contacts-dialog-hint">{{ dialogHint }}</p>
       <template #actions>
         <template v-if="dialog === 'delete'">
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.action.delete") }}</ScButton>
         </template>
         <template v-else-if="dialog === 'discard'">
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</ScButton>
-          <ScButton @click="dialog = null; save()">{{ $t("common.save") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.base.discard") }}</ScButton>
+          <ScButton @click="dialog = null; save()">{{ $t("common.action.save") }}</ScButton>
         </template>
         <template v-else>
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="primary" @click="confirmSystemImport">{{ $t("common.action.confirm") }}</ScButton>
         </template>
       </template>
     </ScDialog>

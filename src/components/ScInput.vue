@@ -58,7 +58,7 @@ function clear() {
       v-if="clearable && hasValue && !disabled && !readonly"
       type="button"
       class="sc-input__clear"
-      :aria-label="$t('common.clear')"
+      :aria-label="$t('common.action.clear')"
       @click="clear"
     >
       <ScIcon name="close" />

@@ -21,10 +21,10 @@ import { errorText, formatDateTime } from "@/utils/format";
 import "../app.css";
 
 const FILTERS = [
-  { value: 0, label: "common.all" },
-  { value: GTD_HANDLE.TODO, label: "app.gtd.handle.todo" },
-  { value: GTD_HANDLE.DOING, label: "app.gtd.handle.doing" },
-  { value: GTD_HANDLE.DONE, label: "app.gtd.handle.done" },
+  { value: 0, label: "common.option.all" },
+  { value: GTD_HANDLE.TODO, label: "app.gtd.handleTodo" },
+  { value: GTD_HANDLE.DOING, label: "app.gtd.handleDoing" },
+  { value: GTD_HANDLE.DONE, label: "common.state.done" },
 ];
 
 const HANDLE_ICONS = {
@@ -54,7 +54,7 @@ usePageToast({ error, notice });
 
 
 const menuItems = computed(() => [
-  { key: "sync", labelKey: "common.sync" },
+  { key: "sync", labelKey: "common.action.sync" },
   { key: "clear", labelKey: "app.gtd.clearDone" },
 ]);
 
@@ -129,7 +129,7 @@ function openCreate() {
 }
 
 function handleText(value) {
-  return t(FILTERS.find((item) => item.value === value)?.label ?? "app.gtd.handle.todo");
+  return t(FILTERS.find((item) => item.value === value)?.label ?? "app.gtd.handleTodo");
 }
 
 // 复选框是二态开关：未完成（待处理/进行中）→ 已完成，已完成 → 待处理。
@@ -139,7 +139,7 @@ function toggleTarget(handle) {
 
 function criticalityText(value) {
   const level = GTD_CRITICALITY_COLOR[value] ? value : GTD_CRITICALITY.LEVEL_3;
-  return t(`app.gtd.criticality.level${level}`);
+  return t(`app.gtd.criticalityLevel${level}`);
 }
 
 function criticalityColor(value) {
@@ -184,7 +184,7 @@ async function save() {
     });
     editor.value = false;
     draft.value = "";
-    notice.value = t("app.saved");
+    notice.value = t("common.state.saved");
     await load();
   } catch (e) {
     error.value = errorText(e);
@@ -231,7 +231,7 @@ async function clearDone() {
 async function sync() {
   try {
     await gtdTaskSync();
-    notice.value = t("common.syncDone");
+    notice.value = t("common.state.syncDone");
     await load();
   } catch (e) {
     error.value = errorText(e);
@@ -263,7 +263,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('menu.gtd')" :back="true" body-class="gtd-page">
+  <ScPage :title="$t('menu.app.gtd')" :back="true" body-class="gtd-page">
     <template #actions>
       <template v-if="active">
         <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
@@ -274,7 +274,7 @@ onDeactivated(() => {
     <ScCard bare class="gtd-quick-add">
       <input ref="quickInputRef" v-model="draft" class="gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
         @keyup.enter="quickAdd" />
-      <button type="button" class="gtd-add-btn" :aria-label="$t('app.add')" @click="quickAdd">
+      <button type="button" class="gtd-add-btn" :aria-label="$t('common.action.add')" @click="quickAdd">
         <ScIcon name="plus" />
       </button>
     </ScCard>
@@ -309,7 +309,7 @@ onDeactivated(() => {
           </span>
         </button>
 
-        <button type="button" class="gtd-del" :aria-label="$t('common.delete')" @click="requestDelete(row)">
+        <button type="button" class="gtd-del" :aria-label="$t('common.action.delete')" @click="requestDelete(row)">
           <ScIcon name="delete" />
         </button>
       </ScCard>
@@ -324,10 +324,10 @@ onDeactivated(() => {
     </div>
 
     <!-- 新增 / 编辑任务：全屏对话框，返回与保存放在 appbar -->
-    <ScFullscreenDialog :open="editor" :title='form.id ? $t("common.edit") : $t("app.gtd.add")'
+    <ScFullscreenDialog :open="editor" :title='form.id ? $t("common.action.edit") : $t("app.gtd.add")'
       :back="() => (editor = false)" body-class="gtd-edit-body">
       <template #actions>
-        <button type="button" :aria-label="$t('common.save')" @click="save">
+        <button type="button" :aria-label="$t('common.action.save')" @click="save">
           <ScIcon name="check" />
         </button>
       </template>
@@ -339,21 +339,21 @@ onDeactivated(() => {
         <label class="gtd-field">
           <span>{{ $t("app.gtd.criticality") }}</span>
           <select v-model.number="form.criticality" class="ap-select">
-            <option v-for="n in 4" :key="n" :value="n">{{ $t(`app.gtd.criticality.level${n}`) }}</option>
+            <option v-for="n in 4" :key="n" :value="n">{{ $t(`app.gtd.criticalityLevel${n}`) }}</option>
           </select>
         </label>
         <label class="gtd-field">
-          <span>{{ $t("app.gtd.priority") }}</span>
+          <span>{{ $t("common.field.priority") }}</span>
           <select v-model.number="form.priority" class="ap-select">
-            <option v-for="n in 3" :key="n" :value="n">{{ $t(`app.gtd.priority.level${n}`) }}</option>
+            <option v-for="n in 3" :key="n" :value="n">{{ $t(`app.gtd.priorityLevel${n}`) }}</option>
           </select>
         </label>
         <label class="gtd-field">
-          <span>{{ $t("app.gtd.handle") }}</span>
+          <span>{{ $t("common.field.status") }}</span>
           <select v-model.number="form.handle" class="ap-select">
-            <option :value="GTD_HANDLE.TODO">{{ $t("app.gtd.handle.todo") }}</option>
-            <option :value="GTD_HANDLE.DOING">{{ $t("app.gtd.handle.doing") }}</option>
-            <option :value="GTD_HANDLE.DONE">{{ $t("app.gtd.handle.done") }}</option>
+            <option :value="GTD_HANDLE.TODO">{{ $t("app.gtd.handleTodo") }}</option>
+            <option :value="GTD_HANDLE.DOING">{{ $t("app.gtd.handleDoing") }}</option>
+            <option :value="GTD_HANDLE.DONE">{{ $t("common.state.done") }}</option>
           </select>
         </label>
       </ScCard>
@@ -367,11 +367,11 @@ onDeactivated(() => {
     </ScFullscreenDialog>
 
     <!-- 删除确认保持居中对话框，层级高于全屏编辑页 -->
-    <ScDialog :open="dialog === 'delete'" :title="$t('common.delete')" @close="dialog = null">
-      <p class="ap-hint">{{ $t("app.gtd.deleteConfirm", { name: form.title }) }}</p>
+    <ScDialog :open="dialog === 'delete'" :title="$t('common.action.delete')" @close="dialog = null">
+      <p class="ap-hint">{{ $t("common.message.deleteConfirmIrreversible", { name: form.title }) }}</p>
       <template #actions>
-        <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-        <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+        <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="danger" @click="confirmDelete">{{ $t("common.action.delete") }}</ScButton>
       </template>
     </ScDialog>
   </ScPage>

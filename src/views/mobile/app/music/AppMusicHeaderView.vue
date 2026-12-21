@@ -20,8 +20,8 @@ import { pageOf } from "../shared";
 import "../app.css";
 
 const SWIPE_ACTIONS = [
-  { key: "edit", label: t("common.edit") },
-  { key: "delete", label: t("common.delete") },
+  { key: "edit", label: t("common.action.edit") },
+  { key: "delete", label: t("common.action.delete") },
 ];
 
 const rows = ref([]);
@@ -90,7 +90,7 @@ async function save() {
       await appRequest("POST", "/NasAppMusicHeader", { body: { namec: name } });
     }
     dialog.value = null;
-    notice.value = t("app.saved");
+    notice.value = t("common.state.saved");
     await load(true);
   } catch (e) {
     error.value = errorText(e);
@@ -146,7 +146,7 @@ onDeactivated(() => {
   <ScPage layout="flush">
     <template #actions>
       <template v-if="active">
-      <button type="button" class="appbar-btn" :aria-label="$t('app.add')" @click="openCreate">
+      <button type="button" class="appbar-btn" :aria-label="$t('common.action.add')" @click="openCreate">
         <ScIcon name="plus" />
       </button>
       </template>
@@ -164,23 +164,23 @@ onDeactivated(() => {
       <template #empty><p>{{ $t("app.music.empty") }}</p></template>
     </ScList>
     <div class="mobile-more">
-      <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.loading") }}</ScButton>
-      <span v-else-if="rows.length">{{ $t("common.noMore") }}</span>
+      <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.state.loading") }}</ScButton>
+      <span v-else-if="rows.length">{{ $t("common.state.noMore") }}</span>
     </div>
 
     <ScDialog :open="!!dialog"
-      :title="dialog === 'edit' ? (form.id ? $t('app.music.rename') : $t('app.music.add')) : $t('common.delete')"
+      :title="dialog === 'edit' ? (form.id ? $t('app.music.rename') : $t('app.music.add')) : $t('common.action.delete')"
       @close="dialog = null">
       <label v-if="dialog === 'edit'" class="ap-field"><span>{{ $t("app.music.name") }}</span><input v-model="form.namec" class="ap-input" /></label>
-      <p v-else class="ap-hint">{{ $t("app.music.deleteConfirm", { name: form.namec }) }}</p>
+      <p v-else class="ap-hint">{{ $t("common.message.deleteConfirm", { name: form.namec }) }}</p>
       <template #actions>
         <template v-if="dialog === 'edit'">
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="primary" @click="save">{{ $t("common.save") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="primary" @click="save">{{ $t("common.action.save") }}</ScButton>
         </template>
         <template v-else>
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.action.delete") }}</ScButton>
         </template>
       </template>
     </ScDialog>

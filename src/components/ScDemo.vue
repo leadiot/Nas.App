@@ -86,9 +86,9 @@ const demoMenuItems = [
 ];
 
 const demoChoiceItems = [
-  { key: "local", labelKey: "settings.followSystem" },
+  { key: "local", labelKey: "settings.language.followSystem" },
   { key: "remote", label: "远端文件（直接文案）" },
-  { key: "cloud", labelKey: "sync.node.public" },
+  { key: "cloud", labelKey: "common.space.public" },
   { key: "soon", label: "稍后开放", disabled: true },
 ];
 
@@ -108,9 +108,9 @@ function chooseTheme(value) {
 }
 
 const columns = [
-  { key: "name", label: "common.name", minWidth: 160 },
-  { key: "size", label: "common.size", width: 110 },
-  { key: "type", label: "common.type", width: 100 },
+  { key: "name", label: "common.field.name", minWidth: 160 },
+  { key: "size", label: "common.field.size", width: 110 },
+  { key: "type", label: "common.field.type", width: 100 },
 ];
 const rows = [
   { id: 1, name: " photographs.zip", size: "12.4 MB", type: "ZIP" },
@@ -182,7 +182,7 @@ const ICON_SAMPLES = [
               <button type="button" class="appbar-btn" aria-label="刷新"><ScIcon name="refresh" /></button>
             </template>
           </ScAppBar>
-          <ScNoticeBar :items="[{ id: 'demo', level: 'warning', messageKey: 'layout.offlineModeHint' }]" />
+          <ScNoticeBar :items="[{ id: 'demo', level: 'warning', messageKey: 'layout.state.offlineModeHint' }]" />
         </template>
         <ScPage
           :platform="platform"

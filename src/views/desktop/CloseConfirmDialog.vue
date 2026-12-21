@@ -35,19 +35,19 @@ function cancel() {
 <template>
   <ScDialog
     :open="open"
-    :title="$t('closeConfirm.title')"
+    :title="$t('closeConfirm.dialog.title')"
     :close-on-mask="false"
     @close="cancel"
   >
-    <p class="close-confirm__desc">{{ $t("closeConfirm.description") }}</p>
+    <p class="close-confirm__desc">{{ $t("closeConfirm.dialog.description") }}</p>
     <label class="close-confirm__remember">
-      <span>{{ $t("closeConfirm.remember") }}</span>
-      <ScSwitch v-model="remember" :aria-label="$t('closeConfirm.remember')" />
+      <span>{{ $t("closeConfirm.dialog.remember") }}</span>
+      <ScSwitch v-model="remember" :aria-label="$t('closeConfirm.dialog.remember')" />
     </label>
     <template #actions>
-      <ScButton @click="cancel">{{ $t("common.cancel") }}</ScButton>
-      <ScButton @click="decide('hide')">{{ $t("closeConfirm.hide") }}</ScButton>
-      <ScButton type="primary" @click="decide('quit')">{{ $t("closeConfirm.quit") }}</ScButton>
+      <ScButton @click="cancel">{{ $t("common.action.cancel") }}</ScButton>
+      <ScButton @click="decide('hide')">{{ $t("common.action.hideToTray") }}</ScButton>
+      <ScButton type="primary" @click="decide('quit')">{{ $t("closeConfirm.dialog.quit") }}</ScButton>
     </template>
   </ScDialog>
 </template>

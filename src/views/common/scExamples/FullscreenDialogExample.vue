@@ -59,7 +59,7 @@ const propsInfo = [
 
     <ScFullscreenDialog v-model:open="open" title="编辑资料" body-class="fsd-demo-body">
       <template #actions>
-        <button type="button" :aria-label="$t('common.save')" @click="saved = true; open = false">
+        <button type="button" :aria-label="$t('common.action.save')" @click="saved = true; open = false">
           <ScIcon name="check" />
         </button>
       </template>

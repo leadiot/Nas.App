@@ -111,8 +111,8 @@ async function refresh() {
 
 // 侦听开关与桌面端同语义：只做启动 / 停止，未启用的目录由后端直接拒绝，不隐式启用。
 const WATCH_ACTIONS = {
-  start: { run: syncStart, messageKey: "sync.tasks.notice.started" },
-  stop: { run: syncStop, messageKey: "sync.tasks.notice.stopped" },
+  start: { run: syncStart, messageKey: "sync.tasks.noticeStarted" },
+  stop: { run: syncStop, messageKey: "sync.tasks.noticeStopped" },
 };
 
 async function toggleWatch(row) {
@@ -123,7 +123,7 @@ async function toggleWatch(row) {
   try {
     const action = WATCH_ACTIONS[isRunning(row) ? "stop" : "start"];
     await action.run(row.id);
-    notice.value = t("sync.taskNotice", {
+    notice.value = t("sync.task.notice", {
       name: row.name || row.id,
       message: t(action.messageKey),
     });
@@ -283,8 +283,8 @@ onDeactivated(() => {
 });
 // 「详情 / 编辑」两项操作，总宽 160px，与原生 CfgFolderSwipeCallback 对齐
 const SWIPE_ACTIONS = computed(() => [
-  { key: "detail", label: t("sync.folders.detail"), variant: "muted" },
-  { key: "edit", label: t("common.edit") },
+  { key: "detail", label: t("common.action.details"), variant: "muted" },
+  { key: "edit", label: t("common.action.edit") },
 ]);
 
 const openRowId = ref(null);
@@ -358,7 +358,7 @@ function rowMeta(row) {
 }
 
 function rowAriaLabel(row) {
-  return `${t("common.open")} ${row.name} ${t("menu.syncFiles")}`;
+  return `${t("common.action.open")} ${row.name} ${t("menu.space.syncFiles")}`;
 }
 
 function onCreate() {
@@ -477,7 +477,7 @@ function onRowKeydown(event, row) {
 <template>
   <!-- #actions 经 pageMeta 注册给宿主 ScAppBar；ownerKey 保证只有激活页会被渲染，
        因此不再需要 Teleport 时代的 active 守卫。 -->
-  <ScPage :title="$t('menu.local')" layout="fill">
+  <ScPage :title="$t('menu.space.local')" layout="fill">
     <template #actions>
       <button
         type="button"
@@ -493,7 +493,7 @@ function onRowKeydown(event, row) {
         :items="MENU_ITEMS"
         align="end"
         :disabled="busy"
-        :aria-label="$t('sync.folders.more')"
+        :aria-label="$t('common.action.more')"
         @select="onMenu"
       />
     </template>
@@ -599,7 +599,7 @@ function onRowKeydown(event, row) {
     :back="requestCloseEditor" @close="editorOpen = false">
     <template #actions>
       <button v-if="editorItem?.id" type="button"
-        :disabled="editorStatus?.watch === WATCH.RUNNING" :aria-label="$t('common.delete')"
+        :disabled="editorStatus?.watch === WATCH.RUNNING" :aria-label="$t('common.action.delete')"
         @click="editorRef?.askDelete()">
         <ScIcon name="trash" />
       </button>
@@ -617,7 +617,7 @@ function onRowKeydown(event, row) {
         <ScButton type="primary" block :disabled="editorBusy || editorRunning"
           :loading="editorBusy || editorRunning" :aria-busy="editorBusy || editorRunning"
           @click="editorRef?.save()">
-          {{ $t("common.save") }}
+          {{ $t("common.action.save") }}
         </ScButton>
       </div>
     </template>
@@ -657,10 +657,10 @@ function onRowKeydown(event, row) {
     </ScList>
     <template #actions>
       <ScButton @click="commonOpen = false">
-        {{ $t("common.cancel") }}
+        {{ $t("common.action.cancel") }}
       </ScButton>
       <ScButton type="primary" :disabled="selectedItems.length === 0 || busy" @click="confirmCommon">
-        {{ $t("common.confirm") }}
+        {{ $t("common.action.confirm") }}
       </ScButton>
     </template>
   </ScDialog>

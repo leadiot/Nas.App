@@ -46,7 +46,7 @@ const root = ref(null);
 
 // 完整层级映射为路径导航项；首层统一显示「根目录」，中间折叠由 ScBreadcrumb 负责
 const crumbItems = computed(() => crumbs.value.length > 1 ? crumbs.value.map((node) => ({
-  label: node.index === 0 ? t("files.rootDir") : node.name,
+  label: node.index === 0 ? t("common.space.root") : node.name,
   index: node.index,
   current: node.current,
 })) : []);
@@ -97,17 +97,17 @@ onDeactivated(() => {
 <template>
   <ScPage ref="root" :title="title" :back="back" layout="flush" fill>
     <template #actions>
-      <button type="button" class="appbar-btn" :aria-label="$t('common.search')" @click="openSearch">
+      <button type="button" class="appbar-btn" :aria-label="$t('common.action.search')" @click="openSearch">
         <ScIcon name="search" />
       </button>
-      <button type="button" class="appbar-btn" :aria-label="$t('common.refresh')" @click="load">
+      <button type="button" class="appbar-btn" :aria-label="$t('common.action.refresh')" @click="load">
         <ScIcon name="refresh" />
       </button>
     </template>
 
     <ScPanel surface>
       <template #header>
-        <ScBreadcrumb class="dl-crumbs" :items="crumbItems" :aria-label="$t('common.path')" @select="onCrumb" />
+        <ScBreadcrumb class="dl-crumbs" :items="crumbItems" :aria-label="$t('common.field.path')" @select="onCrumb" />
       </template>
 
       <ScList
@@ -116,7 +116,7 @@ onDeactivated(() => {
         :divided="false"
       >
         <template #empty>
-          <p>{{ $t("common.noMore") }}</p>
+          <p>{{ $t("common.state.noMore") }}</p>
         </template>
         <ScListItem v-for="row in items" :key="row.id"
           class="dl-row" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'"

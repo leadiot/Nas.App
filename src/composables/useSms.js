@@ -109,7 +109,7 @@ export function useSms() {
     busy.value = true;
     try {
       const result = await smsSync();
-      if (Number(result?.failed || 0) > 0) error.value = t("app.sms.syncFailed"); else notice.value = t("common.syncDone");
+      if (Number(result?.failed || 0) > 0) error.value = t("app.sms.syncFailed"); else notice.value = t("common.state.syncDone");
       await load();
     } catch (e) { error.value = errorText(e); } finally { busy.value = false; }
   }
@@ -118,7 +118,7 @@ export function useSms() {
     const body = text(form.body).trim();
     if (!address) { error.value = t("app.sms.addressRequired"); return false; }
     if (!body) { error.value = t("app.sms.bodyRequired"); return false; }
-    try { const saved = await smsSave({ ...smsPayload(form), address, body }); notice.value = t("app.saved"); await load(); return saved ?? true; }
+    try { const saved = await smsSave({ ...smsPayload(form), address, body }); notice.value = t("common.state.saved"); await load(); return saved ?? true; }
     catch (e) { error.value = errorText(e); return false; }
   }
   async function remove(ids) {

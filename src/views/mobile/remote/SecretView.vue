@@ -100,7 +100,7 @@ function lock() {
         <ScIcon name="lock" />
       </span>
       <h2 class="secret-title">
-        {{ !checking && needSetup ? $t("files.private.setupTitle") : $t("files.private.title") }}
+        {{ !checking && needSetup ? $t("files.private.setupTitle") : $t("common.space.secret") }}
       </h2>
       <p v-if="checking" class="secret-desc">{{ $t("files.private.checking") }}</p>
       <p v-else-if="statusError" class="secret-desc danger">{{ statusError }}</p>
@@ -110,7 +110,7 @@ function lock() {
     </div>
 
     <ScButton type="primary" block v-if="statusError" class="secret-submit" @click="loadStatus">
-      {{ $t("common.retry") }}
+      {{ $t("common.action.retry") }}
     </ScButton>
 
     <form v-else-if="!checking" class="secret-form" @submit.prevent="unlock">

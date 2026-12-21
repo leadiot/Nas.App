@@ -5,5 +5,5 @@ import { FILE_KIND } from "@/enums";
 </script>
 
 <template>
-  <DocLibraryView :kind="FILE_KIND.OFFICE" viewer="unsupported" :title="$t('doc.office')" :back="true" />
+  <DocLibraryView :kind="FILE_KIND.OFFICE" viewer="unsupported" :title="$t('common.type.office')" :back="true" />
 </template>

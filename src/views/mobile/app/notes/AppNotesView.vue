@@ -108,17 +108,17 @@ const menuItems = computed(() => {
   // 与原生端一致：同步在正常模式和选择模式下都可用。
   if (selectMode.value) {
     return [
-      { key: "sync", labelKey: "common.sync" },
-      { key: "selectAll", labelKey: "common.selectAll" },
-      { key: "invert", labelKey: "common.invertSelection" },
-      { key: "exit", labelKey: "common.exitSelect" },
-      { key: "exportFile", labelKey: "common.exportFile" },
+      { key: "sync", labelKey: "common.action.sync" },
+      { key: "selectAll", labelKey: "common.action.selectAll" },
+      { key: "invert", labelKey: "common.action.invertSelection" },
+      { key: "exit", labelKey: "common.action.exitSelect" },
+      { key: "exportFile", labelKey: "common.action.exportFile" },
     ];
   }
   return [
-    { key: "sync", labelKey: "common.sync" },
-    { key: "importFile", labelKey: "common.importFile" },
-    { key: "select", labelKey: "common.select" },
+    { key: "sync", labelKey: "common.action.sync" },
+    { key: "importFile", labelKey: "common.action.importFile" },
+    { key: "select", labelKey: "common.action.select" },
   ];
 });
 
@@ -193,7 +193,7 @@ async function save() {
     };
     // 原生编辑页保存后停留在当前页，更新基线后再返回就不再提示未保存。
     original.value = JSON.stringify(form.value);
-    notice.value = t("app.saved");
+    notice.value = t("common.state.saved");
     await load();
   } catch (e) {
     error.value = errorText(e);
@@ -231,7 +231,7 @@ async function sync() {
   syncing.value = true;
   try {
     await noteSync();
-    notice.value = t("common.syncDone");
+    notice.value = t("common.state.syncDone");
     await load();
   } catch (e) {
     error.value = errorText(e);
@@ -308,20 +308,20 @@ function exportJsonNote(row) {
 function exportMarkdown(row) {
   let body = row.title ? `# ${row.title}\n\n` : "";
   body += "---\n";
-  body += `**${t("app.notes.created")}:** ${exportDate(row.dateCreated)}\n\n`;
-  body += `**${t("app.notes.modified")}:** ${exportDate(row.dateModified)}\n\n`;
+  body += `**${t("common.field.created")}:** ${exportDate(row.dateCreated)}\n\n`;
+  body += `**${t("common.field.modified")}:** ${exportDate(row.dateModified)}\n\n`;
   if (row.folder) {
-    body += `**${t("app.notes.folder")}:** ${row.folder}\n\n`;
+    body += `**${t("common.resource.folder")}:** ${row.folder}\n\n`;
   }
   if (Number(row.priority) > 0) {
     const label = t(Number(row.priority) === 1 ? "app.notes.priorityImportant" : "app.notes.priorityUrgent");
-    body += `**${t("app.notes.priority")}:** ${label}\n\n`;
+    body += `**${t("common.field.priority")}:** ${label}\n\n`;
   }
   if (row.pinned) {
     body += `**${t("app.notes.pinned")}:** ${t("app.notes.yes")}\n\n`;
   }
   if (row.source) {
-    body += `**${t("app.notes.source")}:** ${row.source}\n\n`;
+    body += `**${t("common.field.source")}:** ${row.source}\n\n`;
   }
   return `${body}---\n\n${row.content || ""}`;
 }
@@ -329,10 +329,10 @@ function exportMarkdown(row) {
 function exportPlainText(row) {
   let body = row.title ? `${row.title}\n\n` : "";
   body += "================\n";
-  body += `${t("app.notes.created")}: ${exportDate(row.dateCreated)}\n`;
-  body += `${t("app.notes.modified")}: ${exportDate(row.dateModified)}\n`;
+  body += `${t("common.field.created")}: ${exportDate(row.dateCreated)}\n`;
+  body += `${t("common.field.modified")}: ${exportDate(row.dateModified)}\n`;
   if (row.folder) {
-    body += `${t("app.notes.folder")}: ${row.folder}\n`;
+    body += `${t("common.resource.folder")}: ${row.folder}\n`;
   }
   return `${body}================\n\n${row.content || ""}`;
 }
@@ -441,7 +441,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('app.notes.title')" :back="true" layout="fill">
+  <ScPage :title="$t('menu.app.notes')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && !editor">
       <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
@@ -491,7 +491,7 @@ onDeactivated(() => {
 
     <ScFullscreenDialog v-else :open="true" :title='form.id ? $t("app.notes.edit") : $t("app.notes.new")' :back="requestCloseEditor" body-class="notes-editor-body">
       <template #actions>
-        <button type="button" style="width: auto; padding: 0 12px" @click="save">{{ $t("common.save") }}</button>
+        <button type="button" style="width: auto; padding: 0 12px" @click="save">{{ $t("common.action.save") }}</button>
       </template>
         <ScCard bare style="padding: 4px 16px">
           <input v-model="form.title" class="ap-input" style="border: 0; background: transparent; min-height: 48px" :placeholder="$t('app.notes.titleLabel')" />
@@ -499,8 +499,8 @@ onDeactivated(() => {
         <ScCard bare class="notes-content" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 16px; ">
           <div class="ap-md-toolbar">
             <button type="button" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
-            <button type="button" :title="$t('app.notes.mdItalic')" @click="wrapInline('*', '*')"><em>I</em></button>
-            <button type="button" :title="$t('app.notes.mdStrike')" @click="wrapInline('~~', '~~')"><del>S</del></button>
+            <button type="button" :title="$t('common.format.italic')" @click="wrapInline('*', '*')"><em>I</em></button>
+            <button type="button" :title="$t('common.format.strikethrough')" @click="wrapInline('~~', '~~')"><del>S</del></button>
             <button type="button" :title="$t('app.notes.mdHeading')" @click="prefixLine('# ')">H</button>
             <button type="button" :title="$t('app.notes.mdList')" @click="prefixLine('- ')">•</button>
             <button type="button" :title="$t('app.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
@@ -509,7 +509,7 @@ onDeactivated(() => {
             <button type="button" :title="$t('app.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
             <span class="ap-md-spacer"></span>
             <button type="button" class="ap-md-toggle" @click="previewMode = !previewMode">
-              {{ previewMode ? $t("app.notes.mdEdit") : $t("app.notes.mdPreview") }}
+              {{ previewMode ? $t("common.action.edit") : $t("app.notes.mdPreview") }}
             </button>
           </div>
           <textarea
@@ -525,21 +525,21 @@ onDeactivated(() => {
     </ScFullscreenDialog>
 
     <ScDialog :open="!!dialog"
-      :title="dialog === 'delete' ? $t('common.delete') : dialog === 'export' ? $t('app.exportFormat') : ''"
+      :title="dialog === 'delete' ? $t('common.action.delete') : dialog === 'export' ? $t('app.base.exportFormat') : ''"
       @close="dialog = null">
       <p v-if="dialog === 'delete'" class="ap-hint">
-        {{ $t("app.notes.deleteConfirm", { name: form.title || $t("app.notes.untitled") }) }}
+        {{ $t("common.message.deleteConfirmIrreversible", { name: form.title || $t("app.notes.untitled") }) }}
       </p>
-      <p v-else-if="dialog === 'discard'" class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
+      <p v-else-if="dialog === 'discard'" class="ap-hint">{{ $t("app.base.unsavedConfirm") }}</p>
       <template #actions>
         <template v-if="dialog === 'delete'">
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.action.delete") }}</ScButton>
         </template>
         <template v-else-if="dialog === 'discard'">
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</ScButton>
-          <ScButton @click="dialog = null; save()">{{ $t("common.save") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.base.discard") }}</ScButton>
+          <ScButton @click="dialog = null; save()">{{ $t("common.action.save") }}</ScButton>
         </template>
         <template v-else>
           <ScButton @click="exportRows('json')">JSON</ScButton>

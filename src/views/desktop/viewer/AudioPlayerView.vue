@@ -117,7 +117,7 @@ function onRemove(at) {
 <template>
   <div v-if="!hasQueue" class="viewer-empty-page">
     <p>{{ $t("files.preview.noFile") }}</p>
-    <ScButton @click="goTo(PAGE_KEYS.folders)">{{ $t("menu.folders") }}</ScButton>
+    <ScButton @click="goTo(PAGE_KEYS.folders)">{{ $t("menu.space.folders") }}</ScButton>
   </div>
 
   <div v-else class="audio-player">
@@ -131,7 +131,7 @@ function onRemove(at) {
       <button type="button" class="au-btn" :title="$t('app.audioPlayer.miniMode')" @click="setForm('mini')">
         <ScIcon name="chevron-right" :size="16" class="mini-chevron" />
       </button>
-      <button type="button" class="au-close" :aria-label="$t('common.close')" @click="handleClose">
+      <button type="button" class="au-close" :aria-label="$t('common.action.close')" @click="handleClose">
         <ScIcon name="close" />
       </button>
     </div>
@@ -169,7 +169,7 @@ function onRemove(at) {
         <span class="au-meta">
           <span class="au-name" :title="title">{{ title }}</span>
           <span class="au-sub">
-            {{ playing ? $t("app.audioPlayer.nowPlaying") : $t("app.audioPlayer.paused") }}
+            {{ playing ? $t("app.audioPlayer.nowPlaying") : $t("common.state.paused") }}
           </span>
         </span>
         <ScButton
@@ -209,7 +209,7 @@ function onRemove(at) {
         <button
           type="button"
           class="au-btn au-btn-main"
-          :title="playing ? $t('app.audioPlayer.pause') : $t('app.audioPlayer.play')"
+          :title="playing ? $t('common.action.pause') : $t('common.action.play')"
           @click="togglePlay"
         >
           <ScIcon :name="playing ? 'pause' : 'play'" />
@@ -245,9 +245,9 @@ function onRemove(at) {
   <ScDialog v-model:open="deleteOpen" :title="$t('app.audioPlayer.deleteTrack')" width="380px">
     <p class="delete-tip">{{ $t("app.audioPlayer.deleteTrackConfirm", { name: title }) }}</p>
     <template #actions>
-      <ScButton variant="text" @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
+      <ScButton variant="text" @click="deleteOpen = false">{{ $t("common.action.cancel") }}</ScButton>
       <ScButton type="danger" :loading="deleting" @click="confirmDelete">
-        {{ $t("common.delete") }}
+        {{ $t("common.action.delete") }}
       </ScButton>
     </template>
   </ScDialog>

@@ -84,7 +84,7 @@ const propsInfo = [
             </button>
           </template>
         </ScAppBar>
-        <ScNoticeBar :items="[{ id: 'demo', level: 'warning', messageKey: 'layout.offlineModeHint' }]" />
+        <ScNoticeBar :items="[{ id: 'demo', level: 'warning', messageKey: 'layout.state.offlineModeHint' }]" />
       </template>
       <ScPage
         :platform="platform"

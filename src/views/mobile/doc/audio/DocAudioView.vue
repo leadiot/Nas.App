@@ -5,5 +5,5 @@ import { FILE_KIND } from "@/enums";
 </script>
 
 <template>
-  <DocLibraryView :kind="FILE_KIND.AUDIO" viewer="audio" :title="$t('doc.audio')" :back="true" />
+  <DocLibraryView :kind="FILE_KIND.AUDIO" viewer="audio" :title="$t('common.type.audio')" :back="true" />
 </template>

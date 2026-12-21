@@ -40,19 +40,19 @@ function confirm() {
 </script>
 
 <template>
-  <ScDialog v-model:open="open" :title="$t('server.changeHostAction')" width="460px">
+  <ScDialog v-model:open="open" :title="$t('server.address.changeHostAction')" width="460px">
     <div class="address-body">
       <div class="address-current">
-        <span class="address-current-label">{{ $t("server.currentAddress") }}</span>
+        <span class="address-current-label">{{ $t("server.address.current") }}</span>
         <span class="address-current-value">{{ host || "—" }}</span>
       </div>
 
       <label class="address-field">
-        <span>{{ $t("bind.host") }}</span>
+        <span>{{ $t("bind.form.host") }}</span>
         <div class="address-input-row">
-          <input v-model="host" class="input" :placeholder="$t('server.addressPlaceholder')"
+          <input v-model="host" class="input" :placeholder="$t('server.address.placeholder')"
             autocomplete="off" @keyup.enter="confirm" />
-          <ScButton icon :title="$t('server.scanLan')" :aria-label="$t('server.scanLan')"
+          <ScButton icon :title="$t('server.scan.lan')" :aria-label="$t('server.scan.lan')"
             @click="scanOpen = true">
             <ScIcon name="search" />
           </ScButton>
@@ -63,8 +63,8 @@ function confirm() {
     </div>
 
     <template #actions>
-      <ScButton @click="open = false">{{ $t("common.cancel") }}</ScButton>
-      <ScButton type="primary" @click="confirm">{{ $t("common.confirm") }}</ScButton>
+      <ScButton @click="open = false">{{ $t("common.action.cancel") }}</ScButton>
+      <ScButton type="primary" @click="confirm">{{ $t("common.action.confirm") }}</ScButton>
     </template>
 
     <ServerScanDialog v-model:open="scanOpen" @select="(value) => (host = value)" />

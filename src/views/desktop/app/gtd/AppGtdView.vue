@@ -32,16 +32,16 @@ import { errorText, formatDateTime } from "@/utils/format";
 
 // ScSegmented 的 items 契约：key 为选中值（null 表示「全部」），labelKey 走 $t。
 const FILTERS = [
-  { key: 0, labelKey: "common.all" },
-  { key: GTD_HANDLE.TODO, labelKey: "app.gtd.handle.todo" },
-  { key: GTD_HANDLE.DOING, labelKey: "app.gtd.handle.doing" },
-  { key: GTD_HANDLE.DONE, labelKey: "app.gtd.handle.done" },
+  { key: 0, labelKey: "common.option.all" },
+  { key: GTD_HANDLE.TODO, labelKey: "app.gtd.handleTodo" },
+  { key: GTD_HANDLE.DOING, labelKey: "app.gtd.handleDoing" },
+  { key: GTD_HANDLE.DONE, labelKey: "common.state.done" },
 ];
 
 const HANDLE_KEYS = {
-  [GTD_HANDLE.TODO]: "app.gtd.handle.todo",
-  [GTD_HANDLE.DOING]: "app.gtd.handle.doing",
-  [GTD_HANDLE.DONE]: "app.gtd.handle.done",
+  [GTD_HANDLE.TODO]: "app.gtd.handleTodo",
+  [GTD_HANDLE.DOING]: "app.gtd.handleDoing",
+  [GTD_HANDLE.DONE]: "common.state.done",
 };
 
 // 复选框是二态开关：未完成（待处理/进行中）→ 已完成，已完成 → 待处理。
@@ -59,28 +59,28 @@ const HANDLE_ICONS = {
 };
 
 const CRITICALITY_KEYS = {
-  [GTD_CRITICALITY.LEVEL_1]: "app.gtd.criticality.level1",
-  [GTD_CRITICALITY.LEVEL_2]: "app.gtd.criticality.level2",
-  [GTD_CRITICALITY.LEVEL_3]: "app.gtd.criticality.level3",
-  [GTD_CRITICALITY.LEVEL_4]: "app.gtd.criticality.level4",
+  [GTD_CRITICALITY.LEVEL_1]: "app.gtd.criticalityLevel1",
+  [GTD_CRITICALITY.LEVEL_2]: "app.gtd.criticalityLevel2",
+  [GTD_CRITICALITY.LEVEL_3]: "app.gtd.criticalityLevel3",
+  [GTD_CRITICALITY.LEVEL_4]: "app.gtd.criticalityLevel4",
 };
 
 const PRIORITY_KEYS = {
-  [GTD_PRIORITY.LOW]: "app.gtd.priority.level1",
-  [GTD_PRIORITY.MEDIUM]: "app.gtd.priority.level2",
-  [GTD_PRIORITY.HIGH]: "app.gtd.priority.level3",
+  [GTD_PRIORITY.LOW]: "app.gtd.priorityLevel1",
+  [GTD_PRIORITY.MEDIUM]: "app.gtd.priorityLevel2",
+  [GTD_PRIORITY.HIGH]: "app.gtd.priorityLevel3",
 };
 
 const REMIND_KEYS = {
-  [GTD_REMIND.CLOSE]: "app.gtd.remind.close",
-  [GTD_REMIND.OPEN]: "app.gtd.remind.open",
+  [GTD_REMIND.CLOSE]: "app.gtd.remindClose",
+  [GTD_REMIND.OPEN]: "app.gtd.remindOpen",
 };
 
 const NOTICE_KEYS = {
-  [GTD_NOTICE.NONE]: "app.gtd.notice.none",
-  [GTD_NOTICE.SMS]: "app.gtd.notice.sms",
-  [GTD_NOTICE.EMAIL]: "app.gtd.notice.email",
-  [GTD_NOTICE.ALERT]: "app.gtd.notice.alert",
+  [GTD_NOTICE.NONE]: "app.gtd.noticeNone",
+  [GTD_NOTICE.SMS]: "menu.app.sms",
+  [GTD_NOTICE.EMAIL]: "app.gtd.noticeEmail",
+  [GTD_NOTICE.ALERT]: "app.gtd.noticeAlert",
 };
 
 const tasks = ref([]);
@@ -151,7 +151,7 @@ function isOverdue(task) {
 }
 
 function statusText(value) {
-  return t(HANDLE_KEYS[value] ?? "common.unknown");
+  return t(HANDLE_KEYS[value] ?? "common.state.unknown");
 }
 
 function criticalityText(value) {
@@ -338,7 +338,7 @@ async function syncTasks() {
   notice.value = "";
   try {
     const result = await gtdTaskSync();
-    notice.value = t("common.syncResult", {
+    notice.value = t("common.message.syncResult", {
       upload: result?.uploaded ?? 0,
       download: result?.downloaded ?? 0,
       failed: result?.failed ?? 0,
@@ -433,26 +433,26 @@ onMounted(() => load());
 <template>
   <ScPage :title="$t('app.gtd.title')" :description="$t('app.gtd.description')">
     <template #actions>
-      <ScButton :disabled="loading" @click="load()">{{ $t("common.refresh") }}</ScButton>
+      <ScButton :disabled="loading" @click="load()">{{ $t("common.action.refresh") }}</ScButton>
       <ScButton type="primary" @click="openCreate">{{ $t("app.gtd.create") }}</ScButton>
       <ScButton :disabled="syncing" @click="syncTasks">
-        {{ syncing ? $t("common.syncing") : $t("common.sync") }}
+        {{ syncing ? $t("common.state.syncing") : $t("common.action.sync") }}
       </ScButton>
     </template>
 
     <input ref="quickInputRef" v-model="quickTitle" class="input gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
       :disabled="quickAdding" @keyup.enter="quickAdd" />
 
-    <ScSegmented v-model="filter" :items="FILTERS" :aria-label="$t('app.gtd.handle')" @change="onFilterChange" />
+    <ScSegmented v-model="filter" :items="FILTERS" :aria-label="$t('common.field.status')" @change="onFilterChange" />
 
     <div class="gtd-list">
-      <p v-if="loading" class="gtd-empty">{{ $t("common.loading") }}</p>
+      <p v-if="loading" class="gtd-empty">{{ $t("common.state.loading") }}</p>
       <p v-else-if="tasks.length === 0" class="gtd-empty">{{ $t("app.gtd.empty") }}</p>
       <template v-else>
         <article v-for="task in tasks" :key="task.id" class="gtd-item">
           <span class="cell-rail" :class="priorityRail(task.priority)"
-            :title="`${$t('app.gtd.priority')} ${priorityText(task.priority)}`"
-            :aria-label="`${$t('app.gtd.priority')} ${priorityText(task.priority)}`" />
+            :title="`${$t('common.field.priority')} ${priorityText(task.priority)}`"
+            :aria-label="`${$t('common.field.priority')} ${priorityText(task.priority)}`" />
           <button type="button" class="gtd-status" :class="`h${task.handle}`"
             :title="$t('app.gtd.toggleTitle', { status: statusText(HANDLE_NEXT[task.handle] ?? GTD_HANDLE.DONE) })"
             :aria-label="$t('app.gtd.toggleTitle', { status: statusText(HANDLE_NEXT[task.handle] ?? GTD_HANDLE.DONE) })"
@@ -482,12 +482,12 @@ onMounted(() => load());
           </div>
 
           <div class="gtd-actions">
-            <button type="button" class="gtd-action" :title="$t('common.edit')" :aria-label="$t('common.edit')"
+            <button type="button" class="gtd-action" :title="$t('common.action.edit')" :aria-label="$t('common.action.edit')"
               @click="openEdit(task)">
               <ScIcon name="edit" />
             </button>
-            <button type="button" class="gtd-action danger" :title="$t('common.delete')"
-              :aria-label="$t('common.delete')" @click="requestDelete(task)">
+            <button type="button" class="gtd-action danger" :title="$t('common.action.delete')"
+              :aria-label="$t('common.action.delete')" @click="requestDelete(task)">
               <ScIcon name="delete" />
             </button>
           </div>
@@ -495,7 +495,7 @@ onMounted(() => load());
       </template>
     </div>
 
-    <ScDialog :open="dialogOpen" :title='$t(editing ? "app.gtd.editTitle" : "app.gtd.createTitle")' @close="closeDialog">
+    <ScDialog :open="dialogOpen" :title='$t(editing ? "app.gtd.editTitle" : "app.gtd.create")' @close="closeDialog">
 
       <div class="form-row">
         <label>{{ $t("app.gtd.formTitle") }}</label>
@@ -510,7 +510,7 @@ onMounted(() => load());
 
       <div class="form-grid">
         <div class="form-row">
-          <label>{{ $t("common.status") }}</label>
+          <label>{{ $t("common.field.status") }}</label>
           <select v-model.number="form.handle" class="select">
             <option v-for="(key, value) in HANDLE_KEYS" :key="value" :value="Number(value)">
               {{ $t(key) }}
@@ -528,7 +528,7 @@ onMounted(() => load());
         </div>
 
         <div class="form-row">
-          <label>{{ $t("app.gtd.priority") }}</label>
+          <label>{{ $t("common.field.priority") }}</label>
           <select v-model.number="form.priority" class="select">
             <option v-for="(key, value) in PRIORITY_KEYS" :key="value" :value="Number(value)">
               {{ $t(key) }}
@@ -563,16 +563,16 @@ onMounted(() => load());
 
       <p v-if="formError" class="form-status error">{{ formError }}</p>
       <template #actions>
-        <ScButton @click="closeDialog">{{ $t("common.cancel") }}</ScButton>
-        <ScButton type="primary" @click="saveTask">{{ $t("common.save") }}</ScButton>
+        <ScButton @click="closeDialog">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="primary" @click="saveTask">{{ $t("common.action.save") }}</ScButton>
       </template>
     </ScDialog>
 
     <ScDialog :open="!!pendingDelete" :title='$t("app.gtd.deleteTitle")' @close="pendingDelete = null">
-      <p class="dialog-text">{{ $t("app.gtd.deleteConfirm", { name: pendingDelete.title }) }}</p>
+      <p class="dialog-text">{{ $t("common.message.deleteConfirmIrreversible", { name: pendingDelete.title }) }}</p>
       <template #actions>
-        <ScButton @click="pendingDelete = null">{{ $t("common.cancel") }}</ScButton>
-        <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+        <ScButton @click="pendingDelete = null">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="danger" @click="confirmDelete">{{ $t("common.action.delete") }}</ScButton>
       </template>
     </ScDialog>
   </ScPage>

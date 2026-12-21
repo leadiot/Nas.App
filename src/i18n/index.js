@@ -9,7 +9,7 @@ const SYSTEM_LOCALE = "system";
 const SUPPORTED_LOCALES = new Set(["zh-CN", "zh-TW", "en"]);
 
 export const localeOptions = [
-  { value: SYSTEM_LOCALE, labelKey: "settings.followSystem" },
+  { value: SYSTEM_LOCALE, labelKey: "settings.language.followSystem" },
   { value: "zh-CN", label: "简体中文" },
   { value: "zh-TW", label: "繁體中文" },
   { value: "en", label: "English" },

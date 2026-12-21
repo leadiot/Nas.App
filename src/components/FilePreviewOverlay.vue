@@ -55,7 +55,7 @@ watch(
         :default-index="viewer.index" :deletable="deletable" @close="emit('close')"
         @delete="emit('delete', $event)" />
       <div v-else-if="viewer.kind === 'text'" class="viewer-player text-stage">
-        <p v-if="textLoading" class="viewer-loading">{{ $t("common.loading") }}</p>
+        <p v-if="textLoading" class="viewer-loading">{{ $t("common.state.loading") }}</p>
         <TextViewerView v-else :text="textContent" :name="textName" @close="emit('close')" />
       </div>
       <VideoPlayerView v-else-if="viewer.kind === 'video'" class="viewer-player" :src="viewerSrc"

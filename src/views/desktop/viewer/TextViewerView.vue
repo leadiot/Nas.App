@@ -232,17 +232,17 @@ watch(
 
 <template>
   <component :is="embedded ? 'div' : ScPage"
-    :title="embedded ? undefined : previewing ? previewName || $t('menu.filePreview') : $t('app.textviewer.title')"
+    :title="embedded ? undefined : previewing ? previewName || $t('menu.system.filePreview') : $t('app.textviewer.title')"
     :description="embedded || previewing ? undefined : $t('app.textviewer.description')" :fill="!embedded"
     :class="embedded ? 'text-viewer' : 'text-viewer-page'">
     <div v-if="!embedded && !previewing" class="path-row">
       <input v-model="pathInput" class="input path-input" :placeholder="$t('app.textviewer.pathPlaceholder')"
         @keyup.enter="openPath" />
       <ScButton :disabled="loading" @click="openPath">
-        {{ $t("common.open") }}
+        {{ $t("common.action.open") }}
       </ScButton>
       <ScButton :disabled="loading || !canReload" @click="reload">
-        {{ $t("common.refresh") }}
+        {{ $t("common.action.refresh") }}
       </ScButton>
     </div>
 
@@ -251,7 +251,7 @@ watch(
         <span class="viewer-name" :title="title">{{ title }}</span>
         <div class="viewer-actions">
           <ScButton icon variant="text" class="viewer-icon" :class="{ active: wrap }"
-            :title="$t('app.textviewer.wrap')" :aria-label="$t('app.textviewer.wrap')"
+            :title="$t('common.option.wordWrap')" :aria-label="$t('common.option.wordWrap')"
             :aria-pressed="wrap" @click="wrap = !wrap">
             <ScIcon name="wrap-text" />
           </ScButton>
@@ -270,7 +270,7 @@ watch(
             @click="copyAll">
             <ScIcon name="copy" />
           </ScButton>
-          <ScButton icon variant="text" class="viewer-icon" :title="$t('common.close')" :aria-label="$t('common.close')"
+          <ScButton icon variant="text" class="viewer-icon" :title="$t('common.action.close')" :aria-label="$t('common.action.close')"
             @click="handleClose">
             <ScIcon name="close" />
           </ScButton>
@@ -288,7 +288,7 @@ watch(
 
       <div class="viewer-status">
         <span>{{ $t("app.textviewer.stats", stats) }}</span>
-        <span v-if="loading">{{ $t("common.loading") }}</span>
+        <span v-if="loading">{{ $t("common.state.loading") }}</span>
       </div>
     </div>
   </component>

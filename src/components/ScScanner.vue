@@ -8,7 +8,7 @@
  *   - 返回 null / undefined 视为成功，组件自动关闭；
  *   - 返回字符串视为失败，组件显示该文案并延时恢复扫描（可继续扫码）。
  * labels 可覆盖默认通用文案（如令牌页把「二维码」改成「令牌二维码」）。
- * 真机才有 getUserMedia；不支持时走 scan.unsupported，不抛异常给使用方。
+ * 真机才有 getUserMedia；不支持时走 scan.camera.unsupported，不抛异常给使用方。
 -->
 <script setup>
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
@@ -121,7 +121,7 @@ async function start() {
       decoder = jsQR;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
-      error.value = props.labels.unsupported || t("scan.unsupported");
+      error.value = props.labels.unsupported || t("scan.camera.unsupported");
       return;
     }
 
@@ -160,11 +160,11 @@ onBeforeUnmount(cleanup);
     <video ref="video" class="sc-scanner__video" playsinline muted autoplay></video>
     <div class="sc-scanner__overlay">
       <div class="sc-scanner__frame"></div>
-      <p class="sc-scanner__hint">{{ labels.hint || $t("scan.hint") }}</p>
+      <p class="sc-scanner__hint">{{ labels.hint || $t("scan.camera.hint") }}</p>
       <p v-if="error" class="sc-scanner__error">{{ error }}</p>
-      <p v-else-if="preparing" class="sc-scanner__status">{{ labels.preparing || $t("scan.preparing") }}</p>
-      <p v-else-if="busy" class="sc-scanner__status">{{ labels.busy || $t("scan.busy") }}</p>
-      <button type="button" class="sc-scanner__close" :aria-label="$t('common.close')" @click="close">
+      <p v-else-if="preparing" class="sc-scanner__status">{{ labels.preparing || $t("common.state.scanPreparing") }}</p>
+      <p v-else-if="busy" class="sc-scanner__status">{{ labels.busy || $t("scan.camera.busy") }}</p>
+      <button type="button" class="sc-scanner__close" :aria-label="$t('common.action.close')" @click="close">
         <ScIcon name="close" />
       </button>
     </div>

@@ -24,7 +24,7 @@ const props = defineProps({
     default: "start",
     validator: (v) => ["start", "end"].includes(v),
   },
-  /** 内置触发按钮的无障碍名称，默认取 $t('common.actions') */
+  /** 内置触发按钮的无障碍名称，默认取 $t('common.field.actions') */
   ariaLabel: { type: String, default: "" },
   /** 禁用触发按钮（同时透传给 #trigger 的 bind） */
   disabled: { type: Boolean, default: false },
@@ -81,7 +81,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="sc-popup-menu__trigger"
-        :aria-label="ariaLabel || $t('common.actions')"
+        :aria-label="ariaLabel || $t('common.field.actions')"
         aria-haspopup="menu"
         :aria-expanded="open"
         :disabled="disabled"

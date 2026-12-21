@@ -172,12 +172,12 @@ onBeforeUnmount(() => {
 
     <ScToast />
 
-    <ScDialog v-model:open="exitConfirm" :title="$t('common.exit')">
-      <p class="ap-hint">{{ $t("common.exitMessage") }}</p>
+    <ScDialog v-model:open="exitConfirm" :title="$t('common.action.exit')">
+      <p class="ap-hint">{{ $t("common.message.exit") }}</p>
       <template #actions>
-        <ScButton @click="exitConfirm = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton @click="exitConfirm = false">{{ $t("common.action.cancel") }}</ScButton>
         <ScButton type="primary" :loading="exiting" :aria-busy="exiting" @click="confirmExit">
-          {{ $t("common.confirm") }}
+          {{ $t("common.action.confirm") }}
         </ScButton>
       </template>
     </ScDialog>

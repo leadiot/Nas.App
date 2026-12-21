@@ -21,16 +21,16 @@ import {
 
 // 远端空间首级路径导航的文案 key，与菜单 / 移动端标题一致（设备 / 公共 / 私密）
 export const SPACE_LABEL_KEY = {
-  devices: "menu.devices",
-  public: "menu.public",
-  secret: "menu.secret",
+  devices: "menu.space.devices",
+  public: "common.space.public",
+  secret: "common.space.secret",
 };
 
 const COLUMN_DEFAULTS = [
-  { key: "name", label: "common.name", width: 0, class: "cell-name" },
-  { key: "type", label: "common.type", width: 100 },
-  { key: "size", label: "common.size", width: 100 },
-  { key: "modified", label: "common.modified", width: 180 },
+  { key: "name", label: "common.field.name", width: 0, class: "cell-name" },
+  { key: "type", label: "common.field.type", width: 100 },
+  { key: "size", label: "common.field.size", width: 100 },
+  { key: "modified", label: "common.field.modified", width: 180 },
 ];
 
 /**
@@ -145,8 +145,8 @@ export function useRemoteExplorer(options = {}) {
   function openCreate() {
     dialog.value = {
       mode: "create",
-      title: t("files.newFolder"),
-      confirmText: t("files.create"),
+      title: t("files.action.newFolder"),
+      confirmText: t("common.action.create"),
     };
     dialogValue.value = "";
   }
@@ -159,8 +159,8 @@ export function useRemoteExplorer(options = {}) {
 
     dialog.value = {
       mode: "rename",
-      title: t("common.rename"),
-      confirmText: t("common.save"),
+      title: t("common.action.rename"),
+      confirmText: t("common.action.save"),
     };
     dialogValue.value = item.name;
   }
@@ -172,8 +172,8 @@ export function useRemoteExplorer(options = {}) {
 
     dialog.value = {
       mode: "delete",
-      title: t("common.delete"),
-      confirmText: t("common.delete"),
+      title: t("common.action.delete"),
+      confirmText: t("common.action.delete"),
     };
   }
 

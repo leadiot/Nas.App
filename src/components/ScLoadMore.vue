@@ -2,7 +2,7 @@
  * ScLoadMore —— 移动端上滑加载更多（平台专属，与 ScTable 桌面专属对称）。
  * 交互骨架归组件、业务请求留页面：内部自持哨兵并调用 composables/useLoadMore，
  * 命中且可加载时 emit("load")，由页面在 loadMore() 里发请求；三态文案走
- * common.loading / common.noMore。ScList 保持不变，本组件只渲染列表尾部一小块。
+ * common.state.loading / common.state.noMore。ScList 保持不变，本组件只渲染列表尾部一小块。
 -->
 <script setup>
 import { useLoadMore } from "@/composables/useLoadMore";
@@ -28,8 +28,8 @@ const sentinel = useLoadMore(
 
 <template>
   <div ref="sentinel" class="sc-load-more">
-    <span v-if="count > 0 && loading">{{ $t("common.loading") }}</span>
-    <span v-else-if="count > 0 && !hasMore">{{ $t("common.noMore") }}</span>
+    <span v-if="count > 0 && loading">{{ $t("common.state.loading") }}</span>
+    <span v-else-if="count > 0 && !hasMore">{{ $t("common.state.noMore") }}</span>
     <slot v-else />
   </div>
 </template>

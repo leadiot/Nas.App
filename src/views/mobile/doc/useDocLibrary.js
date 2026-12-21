@@ -98,7 +98,7 @@ export function useDocLibrary({ kind, viewer }) {
       return;
     }
     if (viewer === "unsupported") {
-      notice.value = t("doc.unsupported");
+      notice.value = t("doc.base.unsupported");
       return;
     }
     if (opening.value) {
@@ -145,7 +145,7 @@ export function useDocLibrary({ kind, viewer }) {
       setMobileTitle(row.name);
       goTo(VIEWER_PAGE_KEYS[viewer]);
     } catch {
-      notice.value = t("doc.openFailed");
+      notice.value = t("doc.base.openFailed");
     } finally {
       opening.value = false;
     }

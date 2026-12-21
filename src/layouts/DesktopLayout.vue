@@ -26,7 +26,7 @@ const searchText = ref("");
 const searchInput = ref(null);
 
 // 状态栏信息区：业务组件通过 setStatusMessage 写入，为空时展示默认文案
-const statusMessage = computed(() => statusBar.message || t("layout.ready"));
+const statusMessage = computed(() => statusBar.message || t("layout.state.ready"));
 
 // 状态栏时钟：每秒刷新一次当前时间
 const now = ref(new Date());
@@ -109,12 +109,12 @@ async function onVersionClick() {
   if (updateState.status === "checking") return;
 
   if (!(await updateConfigured())) {
-    showToast(t("settings.updateNotConfigured"), "error");
+    showToast(t("settings.update.notConfigured"), "error");
     return;
   }
   const info = await checkUpdate({ silent: false });
   if (!info && updateState.status !== "error") {
-    showToast(t("settings.updateLatest"), "success");
+    showToast(t("settings.update.latest"), "success");
   }
 }
 
@@ -141,8 +141,8 @@ async function handleLogout() {
           v-model="searchText"
           class="topbar-search-input"
           type="search"
-          :placeholder="$t('home.searchHint')"
-          :aria-label="$t('home.searchHint')"
+          :placeholder="$t('home.search.hint')"
+          :aria-label="$t('home.search.hint')"
           @keyup.enter="submitSearch"
         />
         <kbd class="topbar-search-kbd">Ctrl K</kbd>
@@ -154,21 +154,21 @@ async function handleLogout() {
       <AudioTopbarPlayer v-if="audio.state.form === 'topbar'" />
 
       <div class="topbar-info">
-        <span v-if="offline" class="danger">{{ $t("layout.offline") }}</span>
-        <span v-else-if="!info">{{ $t("layout.initializing") }}</span>
+        <span v-if="offline" class="danger">{{ $t("layout.state.offline") }}</span>
+        <span v-else-if="!info">{{ $t("layout.state.initializing") }}</span>
         <ScButton
           v-if="info"
           class="topbar-version"
           variant="text"
           size="small"
-          :title="$t('update.versionButtonHint')"
+          :title="$t('settings.update.versionButtonHint')"
           @click="onVersionClick"
         >{{ versionBadge }}</ScButton>
         <span v-if="session.info" class="topbar-user">
           {{ session.info.user_names || session.info.terminal_names }}
         </span>
         <ScButton size="small" class="topbar-logout" @click="handleLogout">
-          {{ $t("layout.logout") }}
+          {{ $t("layout.base.logout") }}
         </ScButton>
       </div>
     </header>
@@ -206,7 +206,7 @@ async function handleLogout() {
             <span
               v-if="tab.closable"
               class="tab-close"
-              :title="$t('layout.closeTab')"
+              :title="$t('common.action.close')"
               @click.stop="closeTab(tab.id)"
             >
               ×
@@ -218,7 +218,7 @@ async function handleLogout() {
           <!-- 关闭的页签不会从 KeepAlive 缓存里移除，限制数量避免页面实例、定时器与媒体元素无限驻留 -->
           <KeepAlive :max="12">
             <component :is="activeTab.component" v-if="activeTab" :key="activeTab.id" />
-            <div v-else class="empty">{{ $t("layout.selectFeature") }}</div>
+            <div v-else class="empty">{{ $t("layout.base.selectFeature") }}</div>
           </KeepAlive>
         </div>
       </main>
@@ -236,12 +236,12 @@ async function handleLogout() {
       <span class="status-item status-message" :title="statusMessage">{{ statusMessage }}</span>
       <!-- 服务地址展示暂隐藏，待确认使用方式后再启用
       <span v-if="session.info" class="status-item">
-        {{ $t("layout.service", { host: session.info.host }) }}
+        {{ $t("layout.state.service", { host: session.info.host }) }}
       </span>
       -->
       <span class="status-spacer" />
-      <span v-if="session.offline" class="status-item offline-badge" :title="$t('layout.offlineModeHint')">
-        <span class="offline-dot" />{{ $t("layout.offlineMode") }}
+      <span v-if="session.offline" class="status-item offline-badge" :title="$t('layout.state.offlineModeHint')">
+        <span class="offline-dot" />{{ $t("layout.state.offlineMode") }}
       </span>
       <span class="status-item status-clock">{{ clockText }}</span>
     </footer>

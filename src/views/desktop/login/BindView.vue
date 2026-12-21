@@ -16,8 +16,8 @@ import { DEMO_WINDOWS, HELP_URL } from "@/links";
 import { errorText } from "@/utils/format";
 
 // 协议与条款随应用打包（public/），绑定前离线可读，也不依赖站点是否可达。
-const TERMS_DOC = { key: "bind.termsTitle", src: "/terms.html" };
-const PRIVACY_DOC = { key: "bind.privacyTitle", src: "/privacy.html" };
+const TERMS_DOC = { key: "bind.agreement.termsTitle", src: "/terms.html" };
+const PRIVACY_DOC = { key: "bind.agreement.privacyTitle", src: "/privacy.html" };
 
 const IMAGE_FILTERS = [{ name: "Image", extensions: ["png", "jpg", "jpeg", "webp", "bmp"] }];
 
@@ -131,7 +131,7 @@ async function readQr(source) {
 }
 
 async function scanImage(source) {
-  scan.busy = true;
+  scan.camera.busy = true;
   scan.error = "";
   try {
     const text = await readQr(source);
@@ -146,7 +146,7 @@ async function scanImage(source) {
   } catch (e) {
     scan.error = errorText(e);
   } finally {
-    scan.busy = false;
+    scan.camera.busy = false;
   }
 }
 
@@ -166,7 +166,7 @@ async function pickImage() {
 }
 
 function onPaste(event) {
-  if (!scan.visible || scan.busy) return;
+  if (!scan.visible || scan.camera.busy) return;
 
   const file = Array.from(event.clipboardData?.files ?? []).find((item) => item.type.startsWith("image/"));
   if (!file) return;
@@ -195,37 +195,37 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
       <div class="bind-head">
         <img class="bind-mark" src="/logo.png" alt="" />
         <div>
-          <h1>{{ $t("bind.title") }}</h1>
-          <p>{{ $t("bind.subtitle") }}</p>
+          <h1>{{ $t("bind.base.title") }}</h1>
+          <p>{{ $t("bind.base.subtitle") }}</p>
         </div>
         <div v-if="isMobile" class="bind-head-actions">
           <ScButton @click="scan.visible = true">
-            {{ $t("bind.scan") }}
+            {{ $t("bind.scan.scan") }}
           </ScButton>
         </div>
       </div>
 
       <div class="bind-form">
         <label class="bind-field">
-          <span>{{ $t("bind.host") }}</span>
+          <span>{{ $t("bind.form.host") }}</span>
           <ScInputGroup class="host-group">
-            <input v-model="form.host" class="input" :placeholder="$t('bind.hostPlaceholder')" autocomplete="off" />
-            <ScButton :title="$t('server.scanLan')" @click="serverScanOpen = true">
-              {{ $t("server.scan") }}
+            <input v-model="form.host" class="input" :placeholder="$t('bind.form.hostPlaceholder')" autocomplete="off" />
+            <ScButton :title="$t('server.scan.lan')" @click="serverScanOpen = true">
+              {{ $t("server.scan.action") }}
             </ScButton>
           </ScInputGroup>
         </label>
 
         <label class="bind-field">
-          <span>{{ $t("bind.codes") }}</span>
-          <input v-model="form.codes" class="input" maxlength="12" :placeholder="$t('bind.codesPlaceholder')"
+          <span>{{ $t("common.field.terminalCodes") }}</span>
+          <input v-model="form.codes" class="input" maxlength="12" :placeholder="$t('bind.form.codesPlaceholder')"
             autocomplete="off" />
         </label>
 
         <label class="bind-field">
-          <span>{{ $t("bind.pass") }}</span>
+          <span>{{ $t("bind.form.pass") }}</span>
           <input v-model="form.pass" class="input" type="password" maxlength="16"
-            :placeholder="$t('bind.passPlaceholder')" autocomplete="off" @keyup.enter="submit" />
+            :placeholder="$t('bind.form.passPlaceholder')" autocomplete="off" @keyup.enter="submit" />
         </label>
 
         <div v-if="error || session.error" class="bind-error">
@@ -235,39 +235,39 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
         <div class="bind-agree">
           <input id="bind-agree" v-model="agree" type="checkbox" />
           <label for="bind-agree" class="bind-agree-text">
-            <span>{{ $t("bind.agree") }}</span>
-            <button type="button" class="link-btn" @click="openDoc(TERMS_DOC)">{{ $t("bind.terms") }}</button>
-            <span>{{ $t("bind.and") }}</span>
-            <button type="button" class="link-btn" @click="openDoc(PRIVACY_DOC)">{{ $t("bind.privacy") }}</button>
+            <span>{{ $t("bind.agreement.agree") }}</span>
+            <button type="button" class="link-btn" @click="openDoc(TERMS_DOC)">{{ $t("common.link.terms") }}</button>
+            <span>{{ $t("bind.agreement.and") }}</span>
+            <button type="button" class="link-btn" @click="openDoc(PRIVACY_DOC)">{{ $t("bind.agreement.privacy") }}</button>
           </label>
         </div>
 
         <ScButton type="primary" class="bind-submit" :disabled="!canSubmit" :loading="submitting" :aria-busy="submitting" @click="submit">
-          {{ submitting ? $t("bind.submitting") : $t("bind.submit") }}
+          {{ submitting ? $t("bind.form.submitting") : $t("bind.form.submit") }}
         </ScButton>
 
         <div class="bind-foot">
           <button type="button" class="link-btn" :disabled="submitting" @click="useDemo">
-            {{ $t("bind.demo") }}
+            {{ $t("bind.agreement.demo") }}
           </button>
           <span class="bind-split">|</span>
-          <button type="button" class="link-btn" @click="openLink(HELP_URL)">{{ $t("bind.help") }}</button>
+          <button type="button" class="link-btn" @click="openLink(HELP_URL)">{{ $t("common.action.help") }}</button>
         </div>
       </div>
 
       <p v-if="version" class="bind-hint">{{ version }}</p>
     </div>
 
-    <ScDialog :open="scan.visible" :title='$t("bind.scanTitle")' width="320px" @close="scan.visible = false">
-      <p class="dialog-text">{{ $t("bind.scanHint") }}</p>
+    <ScDialog :open="scan.visible" :title='$t("bind.scan.title")' width="320px" @close="scan.visible = false">
+      <p class="dialog-text">{{ $t("bind.scan.hint") }}</p>
 
       <div v-if="scan.error" class="bind-error">{{ scan.error }}</div>
       <template #actions>
-        <ScButton :disabled="scan.busy" @click="scan.visible = false">
-          {{ $t("bind.close") }}
+        <ScButton :disabled="scan.camera.busy" @click="scan.visible = false">
+          {{ $t("common.action.close") }}
         </ScButton>
-        <ScButton type="primary" :disabled="scan.busy" @click="pickImage">
-          {{ scan.busy ? $t("bind.scanBusy") : $t("bind.scanPick") }}
+        <ScButton type="primary" :disabled="scan.camera.busy" @click="pickImage">
+          {{ scan.camera.busy ? $t("bind.scan.busy") : $t("bind.scan.pick") }}
         </ScButton>
       </template>
     </ScDialog>
@@ -278,7 +278,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
       <iframe class="bind-doc" :src="doc.src" :title="$t(doc.key)" />
       <template #actions>
         <ScButton type="primary" @click="doc.visible = false">
-          {{ $t("bind.close") }}
+          {{ $t("common.action.close") }}
         </ScButton>
       </template>
     </ScDialog>

@@ -10,10 +10,10 @@ import { formatSize } from "@/utils/format";
 
 // 文档库固定四列，不提供列设置（精简），与桌面端远端文件页保持一致的信息结构。
 const COLUMN_DEFAULTS = [
-  { key: "name", label: "common.name", width: 0, class: "cell-name" },
-  { key: "type", label: "common.type", width: 100 },
-  { key: "size", label: "common.size", width: 100 },
-  { key: "modified", label: "common.modified", width: 180 },
+  { key: "name", label: "common.field.name", width: 0, class: "cell-name" },
+  { key: "type", label: "common.field.type", width: 100 },
+  { key: "size", label: "common.field.size", width: 100 },
+  { key: "modified", label: "common.field.modified", width: 180 },
 ];
 
 export function useDocExplorer({ kind }) {

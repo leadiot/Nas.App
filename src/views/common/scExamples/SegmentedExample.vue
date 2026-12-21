@@ -6,10 +6,10 @@ import ScSegmented from "@/components/ScSegmented.vue";
 // 复刻桌面待办界面的状态筛选：key 为 null 表示「全部」，labelKey 走 $t。
 const filter = ref(null);
 const filters = [
-  { key: null, labelKey: "common.all" },
-  { key: 1, labelKey: "app.gtd.handle.todo" },
-  { key: 2, labelKey: "app.gtd.handle.doing" },
-  { key: 3, labelKey: "app.gtd.handle.done" },
+  { key: null, labelKey: "common.option.all" },
+  { key: 1, labelKey: "app.gtd.handleTodo" },
+  { key: 2, labelKey: "app.gtd.handleDoing" },
+  { key: 3, labelKey: "common.state.done" },
 ];
 
 const size = ref("m");
@@ -26,10 +26,10 @@ import ScSegmented from "@/components/ScSegmented.vue";
 
 const filter = ref(null);
 const filters = [
-  { key: null, labelKey: "common.all" },
-  { key: 1, labelKey: "app.gtd.handle.todo" },
-  { key: 2, labelKey: "app.gtd.handle.doing" },
-  { key: 3, labelKey: "app.gtd.handle.done" },
+  { key: null, labelKey: "common.option.all" },
+  { key: 1, labelKey: "app.gtd.handleTodo" },
+  { key: 2, labelKey: "app.gtd.handleDoing" },
+  { key: 3, labelKey: "common.state.done" },
 ];
 
 // v-model 只更新状态，重新请求等业务副作用留在 change

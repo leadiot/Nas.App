@@ -64,7 +64,7 @@ function openQuick(entry) {
     goTo(entry.page);
     return;
   }
-  error.value = t("home.quickUnsupported");
+  error.value = t("home.search.quickUnsupported");
 }
 
 function onTickerScroll(event) {
@@ -187,7 +187,7 @@ onActivated(loadRecent);
   <div class="home-page">
     <button type="button" class="search-bar" @click="openSearch">
       <ScIcon name="search" :size="24" />
-      <span class="search-hint">{{ $t("home.searchHint") }}</span>
+      <span class="search-hint">{{ $t("home.search.hint") }}</span>
     </button>
 
     <ScCard flush class="ticker-panel">

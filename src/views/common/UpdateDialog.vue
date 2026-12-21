@@ -25,17 +25,17 @@ const closeOnMask = computed(
 const title = computed(() => {
   switch (state.status) {
     case "available":
-      return t("update.availableTitle");
+      return t("settings.update.availableTitle");
     case "downloading":
-      return t("update.downloadingTitle");
+      return t("settings.update.downloadingTitle");
     case "downloaded":
-      return t("update.downloadedTitle");
+      return t("settings.update.downloadedTitle");
     case "installing":
-      return t("update.installingTitle");
+      return t("settings.update.installingTitle");
     case "error":
-      return t("update.errorTitle");
+      return t("settings.update.errorTitle");
     default:
-      return t("update.availableTitle");
+      return t("settings.update.availableTitle");
   }
 });
 
@@ -59,19 +59,19 @@ function onStartBackground() {
     <!-- 发现新版本：四个选择 -->
     <template v-if="state.status === 'available'">
       <p class="update-text">
-        {{ $t("update.availablePrompt", { version: state.version, current: state.currentVersion }) }}
+        {{ $t("settings.update.availablePrompt", { version: state.version, current: state.currentVersion }) }}
       </p>
       <p v-if="state.notes" class="update-notes">{{ state.notes }}</p>
       <p class="update-portable-hint" v-if="state.portable">
-        {{ $t("update.portableHint") }}
+        {{ $t("settings.update.portableHint") }}
       </p>
     </template>
 
     <!-- 下载中：实时进度 -->
     <template v-else-if="state.status === 'downloading'">
       <p class="update-text">
-        {{ $t("update.downloadingPrompt", { version: state.version }) }}
-        <span v-if="state.mode === 'background'">（{{ $t("update.backgroundMode") }}）</span>
+        {{ $t("settings.update.downloadingPrompt", { version: state.version }) }}
+        <span v-if="state.mode === 'background'">（{{ $t("settings.update.backgroundMode") }}）</span>
       </p>
       <ScProgress :value="state.percent" :max="100" />
       <p class="update-progress-text">{{ state.percent }}%</p>
@@ -79,15 +79,15 @@ function onStartBackground() {
 
     <!-- 已下载：确认安装 -->
     <template v-else-if="state.status === 'downloaded'">
-      <p class="update-text">{{ $t("update.downloadedPrompt", { version: state.version }) }}</p>
+      <p class="update-text">{{ $t("settings.update.downloadedPrompt", { version: state.version }) }}</p>
       <p class="update-portable-hint" v-if="state.portable">
-        {{ $t("update.installRestartHint") }}
+        {{ $t("settings.update.installRestartHint") }}
       </p>
     </template>
 
     <!-- 安装中 -->
     <template v-else-if="state.status === 'installing'">
-      <p class="update-text">{{ $t("update.installingPrompt") }}</p>
+      <p class="update-text">{{ $t("settings.update.installingPrompt") }}</p>
     </template>
 
     <!-- 错误 -->
@@ -98,21 +98,21 @@ function onStartBackground() {
     <template #actions>
       <!-- 发现新版本 -->
       <template v-if="state.status === 'available'">
-        <ScButton @click="openDownloadPage">{{ $t("update.openDownloadPage") }}</ScButton>
-        <ScButton @click="skip">{{ $t("update.skipVersion") }}</ScButton>
-        <ScButton @click="onStartBackground">{{ $t("update.downloadBackground") }}</ScButton>
-        <ScButton type="primary" @click="onStartForeground">{{ $t("update.downloadNow") }}</ScButton>
+        <ScButton @click="openDownloadPage">{{ $t("settings.update.openDownloadPage") }}</ScButton>
+        <ScButton @click="skip">{{ $t("settings.update.skipVersion") }}</ScButton>
+        <ScButton @click="onStartBackground">{{ $t("settings.update.downloadBackground") }}</ScButton>
+        <ScButton type="primary" @click="onStartForeground">{{ $t("settings.update.downloadNow") }}</ScButton>
       </template>
 
       <!-- 下载中 -->
       <template v-else-if="state.status === 'downloading'">
-        <ScButton @click="closeDialog">{{ $t("common.cancel") }}</ScButton>
+        <ScButton @click="closeDialog">{{ $t("common.action.cancel") }}</ScButton>
       </template>
 
       <!-- 已下载 -->
       <template v-else-if="state.status === 'downloaded'">
-        <ScButton @click="closeDialog">{{ $t("update.installLater") }}</ScButton>
-        <ScButton type="primary" @click="install">{{ $t("update.installNow") }}</ScButton>
+        <ScButton @click="closeDialog">{{ $t("settings.update.installLater") }}</ScButton>
+        <ScButton type="primary" @click="install">{{ $t("settings.update.installNow") }}</ScButton>
       </template>
 
       <!-- 安装中：无按钮，等待进程退出 -->
@@ -122,8 +122,8 @@ function onStartBackground() {
 
       <!-- 错误 -->
       <template v-else-if="state.status === 'error'">
-        <ScButton @click="closeDialog">{{ $t("common.close") }}</ScButton>
-        <ScButton type="primary" @click="check()">{{ $t("update.retry") }}</ScButton>
+        <ScButton @click="closeDialog">{{ $t("common.action.close") }}</ScButton>
+        <ScButton type="primary" @click="check()">{{ $t("common.action.retry") }}</ScButton>
       </template>
     </template>
   </ScDialog>

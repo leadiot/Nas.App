@@ -134,13 +134,13 @@ defineExpose({ focus: focusEditor });
       <button type="button" class="md-btn" :title="$t('app.notes.rtBold')" @mousedown.prevent="exec('bold')">
         <ScIcon name="format-bold" />
       </button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtItalic')" @mousedown.prevent="exec('italic')">
+      <button type="button" class="md-btn" :title="$t('common.format.italic')" @mousedown.prevent="exec('italic')">
         <ScIcon name="format-italic" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.rtUnderline')" @mousedown.prevent="exec('underline')">
         <ScIcon name="format-underline" />
       </button>
-      <button type="button" class="md-btn" :title="$t('app.notes.rtStrike')" @mousedown.prevent="exec('strikeThrough')">
+      <button type="button" class="md-btn" :title="$t('common.format.strikethrough')" @mousedown.prevent="exec('strikeThrough')">
         <ScIcon name="format-strike-through" />
       </button>
       <span class="note-toolbar-sep"></span>

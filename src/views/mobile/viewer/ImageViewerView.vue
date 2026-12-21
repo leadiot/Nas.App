@@ -432,13 +432,13 @@ async function share() {
       type: blob.type || mimeOf(current.value.name),
     });
     if (!navigator.canShare?.({ files: [file] })) {
-      showToast(t("imageViewer.shareUnsupported"));
+      showToast(t("viewer.image.shareUnsupported"));
       return;
     }
     await navigator.share({ files: [file], title: current.value.name });
   } catch (error) {
     if (error?.name !== "AbortError") {
-      showToast(t("imageViewer.shareFailed"));
+      showToast(t("viewer.image.shareFailed"));
     }
   }
 }
@@ -458,7 +458,7 @@ async function removeCurrent() {
       await localDelete(path);
     }
     confirmOpen.value = false;
-    showToast(t("imageViewer.deleted"));
+    showToast(t("viewer.image.deleted"));
 
     const at = index.value;
     const hasMore = removePreviewEntry(at);
@@ -529,23 +529,23 @@ onBeforeUnmount(() => {
       />
       <div v-if="showLoading" class="state state-loading">
         <span class="loading-spinner" aria-hidden="true"></span>
-        <span>{{ $t("imageViewer.loading") }}</span>
+        <span>{{ $t("viewer.image.loading") }}</span>
         <span v-if="current?.name" class="state-name" :title="current.name">{{ current.name }}</span>
         <span v-if="total > 1" class="state-index">{{ indexText }}</span>
       </div>
       <div v-else-if="failed" class="state state-error">
         <ScIcon name="toast-alert" :size="40" color="var(--sc-on-surface-hint)" />
-        <span>{{ $t("imageViewer.loadFailed") }}</span>
+        <span>{{ $t("viewer.image.loadFailed") }}</span>
         <span v-if="current?.name" class="state-name" :title="current.name">{{ current.name }}</span>
         <ScButton round class="retry-btn" @click="retryLoad">
-          {{ $t("common.retry") }}
+          {{ $t("common.action.retry") }}
         </ScButton>
       </div>
       <div v-else-if="!src" class="state">{{ $t("files.preview.noFile") }}</div>
     </div>
 
     <div class="top-bar">
-      <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
+      <button type="button" class="bar-btn" :aria-label="$t('common.action.back')" @click="close">
         <ScIcon name="arrow-back" />
       </button>
       <span class="iv-name" :title="current?.name || ''">{{ current?.name || "" }}</span>
@@ -556,7 +556,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="bar-btn"
-        :aria-label="$t('imageViewer.prev')"
+        :aria-label="$t('common.action.prev')"
         :disabled="index <= 0"
         @click="step(-1)"
       >
@@ -565,31 +565,31 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="bar-btn"
-        :aria-label="$t('imageViewer.next')"
+        :aria-label="$t('common.action.next')"
         :disabled="index >= total - 1"
         @click="step(1)"
       >
         <ScIcon name="skip-next" />
       </button>
-      <button type="button" class="bar-btn" :aria-label="$t('imageViewer.rotate')" @click="rotate">
+      <button type="button" class="bar-btn" :aria-label="$t('viewer.image.rotate')" @click="rotate">
         <ScIcon name="rotate" />
       </button>
       <button
         type="button"
         class="bar-btn"
-        :aria-label="fullscreen ? $t('viewer.exitFullscreen') : $t('viewer.fullscreen')"
+        :aria-label="fullscreen ? $t('viewer.image.exitFullscreen') : $t('common.action.fullscreen')"
         @click="toggleFullscreen"
       >
         <ScIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
       </button>
-      <button type="button" class="bar-btn" :aria-label="$t('imageViewer.share')" @click="share">
+      <button type="button" class="bar-btn" :aria-label="$t('common.action.share')" @click="share">
         <ScIcon name="share" />
       </button>
       <button
         v-if="canDelete"
         type="button"
         class="bar-btn danger"
-        :aria-label="$t('common.delete')"
+        :aria-label="$t('common.action.delete')"
         :disabled="busy"
         @click="confirmOpen = true"
       >
@@ -597,16 +597,16 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <ScDialog v-model:open="confirmOpen" :title="$t('common.delete')">
+    <ScDialog v-model:open="confirmOpen" :title="$t('common.action.delete')">
       <p class="iv-confirm-text">
-        {{ $t("imageViewer.deleteConfirm", { name: current?.name || "" }) }}
+        {{ $t("viewer.image.deleteConfirm", { name: current?.name || "" }) }}
       </p>
       <template #actions>
         <ScButton @click="confirmOpen = false">
-          {{ $t("common.cancel") }}
+          {{ $t("common.action.cancel") }}
         </ScButton>
         <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="removeCurrent">
-          {{ $t("common.delete") }}
+          {{ $t("common.action.delete") }}
         </ScButton>
       </template>
     </ScDialog>
@@ -622,7 +622,7 @@ onBeforeUnmount(() => {
   background: #000000;
 }
 
-.image-viewer.fullscreen {
+.image-common.action.fullscreen {
   position: fixed;
   inset: 0;
   z-index: 90;

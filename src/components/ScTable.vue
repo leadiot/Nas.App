@@ -89,7 +89,7 @@ function cellClass(column, row) {
       <tbody>
         <tr v-if="loading">
           <td :colspan="columns.length + (selectable ? 1 : 0)" class="sc-table__empty">
-            {{ $t("common.loading") }}
+            {{ $t("common.state.loading") }}
           </td>
         </tr>
         <tr v-else-if="rows.length === 0">

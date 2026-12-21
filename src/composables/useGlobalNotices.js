@@ -28,7 +28,7 @@ export function dismissNotice(id) {
 
 export const globalNotices = computed(() => [
   ...(session.offline
-    ? [{ id: "offline", level: "warning", messageKey: "layout.offlineModeHint" }]
+    ? [{ id: "offline", level: "warning", messageKey: "layout.state.offlineModeHint" }]
     : []),
   ...custom,
 ]);

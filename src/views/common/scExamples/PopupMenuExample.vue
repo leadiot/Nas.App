@@ -6,10 +6,10 @@ import ScPopupMenu from "@/components/ScPopupMenu.vue";
 
 const last = ref("");
 const items = [
-  { key: "sync", labelKey: "common.sync" },
-  { key: "selectAll", labelKey: "common.selectAll" },
-  { key: "exportFile", labelKey: "common.exportFile" },
-  { key: "soon", labelKey: "common.import", disabled: true },
+  { key: "sync", labelKey: "common.action.sync" },
+  { key: "selectAll", labelKey: "common.action.selectAll" },
+  { key: "exportFile", labelKey: "common.action.exportFile" },
+  { key: "soon", labelKey: "common.action.import", disabled: true },
 ];
 
 const code = `<script setup>
@@ -18,10 +18,10 @@ import ScButton from "@/components/ScButton.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 
 const items = [
-  { key: "sync", labelKey: "common.sync" },
-  { key: "selectAll", labelKey: "common.selectAll" },
-  { key: "exportFile", labelKey: "common.exportFile" },
-  { key: "soon", labelKey: "common.import", disabled: true },
+  { key: "sync", labelKey: "common.action.sync" },
+  { key: "selectAll", labelKey: "common.action.selectAll" },
+  { key: "exportFile", labelKey: "common.action.exportFile" },
+  { key: "soon", labelKey: "common.action.import", disabled: true },
 ];
 <\/script>
 
@@ -33,7 +33,7 @@ const items = [
   <ScPopupMenu :items="items" @select="onSelect">
     <template #trigger="{ bind }">
       <ScButton v-bind="bind">
-        {{ $t("common.export") }}<span class="sc-popup-menu__caret" />
+        {{ $t("common.action.export") }}<span class="sc-popup-menu__caret" />
       </ScButton>
     </template>
   </ScPopupMenu>
@@ -42,7 +42,7 @@ const items = [
 const propsInfo = [
   { name: "items", type: "Array", default: "[]", desc: "[{ key, labelKey | label, disabled? }]，labelKey 走 $t" },
   { name: "align", type: "start | end", default: '"start"', desc: "弹出层左 / 右贴边；appbar 右侧菜单传 end" },
-  { name: "ariaLabel", type: "string", default: '""', desc: "内置触发按钮的无障碍名称，默认 $t('common.actions')" },
+  { name: "ariaLabel", type: "string", default: '""', desc: "内置触发按钮的无障碍名称，默认 $t('common.field.actions')" },
   { name: "disabled", type: "boolean", default: "false", desc: "禁用触发按钮，同时透传给 #trigger 的 bind" },
   { name: "#trigger", type: "slot", default: "内置 more 图标", desc: "作用域 { open, toggle, bind }，bind 含 aria-haspopup / aria-expanded / disabled / onClick" },
   { name: "select", type: "event", default: "—", desc: "选中菜单项时触发，参数为 item.key" },
@@ -62,7 +62,7 @@ const propsInfo = [
       <div style="display: flex; gap: 12px; align-items: flex-start">
         <ScPopupMenu :items="items" @select="last = $event">
           <template #trigger="{ bind }">
-            <ScButton v-bind="bind">{{ $t("common.export") }}<span class="sc-popup-menu__caret" /></ScButton>
+            <ScButton v-bind="bind">{{ $t("common.action.export") }}<span class="sc-popup-menu__caret" /></ScButton>
           </template>
         </ScPopupMenu>
       </div>

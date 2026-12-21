@@ -64,17 +64,17 @@ const editorBusy = computed(() => !!editorRef.value?.busy);
 const editorRunning = computed(() => !!editorRef.value?.running);
 
 const ACTIONS = {
-  start: { run: syncStart, messageKey: "sync.tasks.notice.started" },
-  stop: { run: syncStop, messageKey: "sync.tasks.notice.stopped" },
-  scan: { run: syncScan, messageKey: "sync.tasks.notice.scan" },
-  sync: { run: syncRun, messageKey: "sync.tasks.notice.run" },
+  start: { run: syncStart, messageKey: "sync.tasks.noticeStarted" },
+  stop: { run: syncStop, messageKey: "sync.tasks.noticeStopped" },
+  scan: { run: syncScan, messageKey: "sync.tasks.noticeScan" },
+  sync: { run: syncRun, messageKey: "sync.tasks.noticeRun" },
 };
 
 const editorStatus = computed(() => (editorItem.value ? statusOf(editorItem.value.id) : null));
 
 const FOLDER_COLUMNS = [
-  { key: "name", label: "common.name", width: 180, value: (row) => row.name },
-  { key: "status", label: "sync.col.status", width: 190, class: "col-status", value: (row) => statusText(row) },
+  { key: "name", label: "common.field.name", width: 180, value: (row) => row.name },
+  { key: "status", label: "sync.logs.syncStatus", width: 190, class: "col-status", value: (row) => statusText(row) },
   { key: "pending", label: "sync.col.pending", width: 110, class: "col-count", value: (row) => pendingText(row) },
   {
     key: "localPath", label: "sync.folders.localDir", width: 200, class: "cell-path",
@@ -84,8 +84,8 @@ const FOLDER_COLUMNS = [
     key: "remotePath", label: "sync.folders.remoteDir", width: 220, class: "cell-path",
     value: (row) => `${nodeLabel(row.remoteNode)} ${row.remotePath}`
   },
-  { key: "sync", label: "sync.col.direction", width: 100, class: "col-type", value: (row) => syncModeText(row.sync) },
-  { key: "inc", label: "sync.col.policy", width: 90, class: "col-type", value: (row) => syncPolicyText(row) },
+  { key: "sync", label: "sync.folders.syncDirection", width: 100, class: "col-type", value: (row) => syncModeText(row.sync) },
+  { key: "inc", label: "sync.folders.syncPolicy", width: 90, class: "col-type", value: (row) => syncPolicyText(row) },
   { key: "feq", label: "sync.col.frequency", width: 110, class: "col-type", value: (row) => syncFrequencyText(row) },
   {
     key: "lastTime", label: "sync.tasks.lastSync", width: 150, class: "col-time",
@@ -95,7 +95,7 @@ const FOLDER_COLUMNS = [
     key: "error", label: "sync.tasks.error", width: 0, minWidth: 120, class: "cell-error",
     value: (row) => task(row).error || "—"
   },
-  { key: "actions", label: "common.actions", width: 260, class: "col-actions" },
+  { key: "actions", label: "common.field.actions", width: 260, class: "col-actions" },
 ];
 
 const { columns, visibleColumns, load: loadColumns, toggle: toggleColumn, move: moveColumn,
@@ -181,8 +181,8 @@ const pendingTitle = computed(() =>
 
 // 手动任务提交后在后台运行：按钮本身显示进行中文案并转圈，同时挡住重复点击。
 const MANUAL_LABEL = {
-  [MANUAL.SCAN]: { idle: "sync.tasks.scan", busy: "sync.tasks.state.scanning" },
-  [MANUAL.RUN]: { idle: "sync.tasks.run", busy: "sync.tasks.state.syncing" },
+  [MANUAL.SCAN]: { idle: "sync.tasks.scan", busy: "sync.tasks.stateScanning" },
+  [MANUAL.RUN]: { idle: "sync.tasks.run", busy: "sync.tasks.stateSyncing" },
 };
 
 function actionLabel(row, kind) {
@@ -202,7 +202,7 @@ async function run(row, kind) {
   notice.value = "";
   try {
     await action.run(row.id);
-    notice.value = t("sync.taskNotice", {
+    notice.value = t("sync.task.notice", {
       name: row.name || row.id,
       message: t(action.messageKey),
     });
@@ -227,8 +227,8 @@ function openFolderLogs(row) {
 function nodeLabel(node) {
   const nodes = [
     { value: REMOTE_NODE.DEVICE, label: "sync.node.devices" },
-    { value: REMOTE_NODE.PUBLIC, label: "sync.node.public" },
-    { value: REMOTE_NODE.SECRET, label: "sync.node.secret" },
+    { value: REMOTE_NODE.PUBLIC, label: "common.space.public" },
+    { value: REMOTE_NODE.SECRET, label: "common.space.secret" },
   ];
   const item = nodes.find((e) => e.value === node);
   return item ? t(item.label) : t("sync.node.unknown", { node });
@@ -271,11 +271,11 @@ onDeactivated(stopStatusTimer);
 </script>
 
 <template>
-  <ScPage fill :title="$t('menu.folders')" :description="$t('sync.folders.description')">
+  <ScPage fill :title="$t('menu.space.folders')" :description="$t('sync.folders.description')">
     <div class="toolbar">
       <div class="toolbar-group">
         <ScButton :disabled="loading || busy" @click="refresh">
-          {{ $t("common.refresh") }}
+          {{ $t("common.action.refresh") }}
         </ScButton>
         <ScButton type="primary" :disabled="busy" @click="openCreate">
           {{ $t("sync.folders.create") }}
@@ -325,7 +325,7 @@ onDeactivated(stopStatusTimer);
       </template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <ScButton :disabled="busy || isRunning(row) || isManual(row)" @click="openEdit(row)">{{ $t("common.edit") }}
+          <ScButton :disabled="busy || isRunning(row) || isManual(row)" @click="openEdit(row)">{{ $t("common.action.edit") }}
           </ScButton>
           <ScButton :loading="task(row).manual === MANUAL.SCAN" :aria-busy="task(row).manual === MANUAL.SCAN"
             :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click="run(row, 'scan')">{{
@@ -341,14 +341,14 @@ onDeactivated(stopStatusTimer);
       <div class="toolbar-group">
         <span class="toolbar-text">{{ $t("sync.folders.total", { count: total }) }}</span>
         <div class="pager">
-          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.prevPage") }}</ScButton>
+          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.list.prevPage") }}</ScButton>
           <span class="pager-text">{{ $t("files.table.pageInfo", { page, pages: totalPages }) }}</span>
-          <ScButton :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.nextPage") }}</ScButton>
+          <ScButton :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.list.nextPage") }}</ScButton>
         </div>
       </div>
       <div class="footer-tools">
         <div class="tool-menu">
-          <ScButton icon :title="$t('common.export')" :aria-label="$t('common.export')"
+          <ScButton icon :title="$t('common.action.export')" :aria-label="$t('common.action.export')"
             :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
             <ScIcon name="download" />
           </ScButton>
@@ -374,11 +374,11 @@ onDeactivated(stopStatusTimer);
       @close="editorOpen = false" @saved="onEditorSaved" />
     <template #actions>
       <ScButton :disabled="editorBusy" @click="requestCloseEditor">
-        {{ $t("common.cancel") }}
+        {{ $t("common.action.cancel") }}
       </ScButton>
       <ScButton type="primary" :disabled="editorBusy || editorRunning" :loading="editorBusy || editorRunning"
         :aria-busy="editorBusy || editorRunning" @click="editorRef?.save()">
-        {{ $t("common.save") }}
+        {{ $t("common.action.save") }}
       </ScButton>
     </template>
   </ScDialog>

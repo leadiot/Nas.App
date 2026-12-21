@@ -32,7 +32,7 @@ const detail = ref(null);
 const keyword = ref("");
 const appliedKeyword = ref("");
 
-const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
+const folderName = computed(() => activeFolder.name || t("menu.space.syncFiles"));
 
 /** 台账里存的是虚拟路径（nas:/ 开头），预览与详情需要同步根下的真实路径。 */
 function realPathOf(row) {
@@ -69,11 +69,11 @@ const {
 });
 
 const columns = [
-  { key: "name", label: "common.name", width: 0 },
-  { key: "type", label: "common.type", width: 100, class: "col-type" },
-  { key: "size", label: "common.size", width: 110, class: "col-size" },
-  { key: "modified", label: "common.modified", width: 170, class: "col-time" },
-  { key: "actions", label: "common.actions", width: 150, class: "col-actions" },
+  { key: "name", label: "common.field.name", width: 0 },
+  { key: "type", label: "common.field.type", width: 100, class: "col-type" },
+  { key: "size", label: "common.field.size", width: 110, class: "col-size" },
+  { key: "modified", label: "common.field.modified", width: 170, class: "col-time" },
+  { key: "actions", label: "common.field.actions", width: 150, class: "col-actions" },
 ];
 
 async function load() {
@@ -205,15 +205,15 @@ onActivated(() => {
   <ScPage fill :title="folderName" :description="$t('sync.files.description')">
     <div class="toolbar">
       <div class="toolbar-group">
-        <ScButton @click="goUp">{{ $t("common.up") }}</ScButton>
-        <ScButton :disabled="loading || !stack.length" @click="refresh">{{ $t("common.refresh") }}</ScButton>
+        <ScButton @click="goUp">{{ $t("common.action.up") }}</ScButton>
+        <ScButton :disabled="loading || !stack.length" @click="refresh">{{ $t("common.action.refresh") }}</ScButton>
       </div>
       <div class="toolbar-group">
         <ScInputGroup>
           <input v-model="keyword" class="input" type="search" :placeholder="$t('files.table.searchPlaceholder')"
             :disabled="!activeFolder.id" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
           <ScButton :disabled="loading || !activeFolder.id" @click="applySearch">
-            {{ $t("common.search") }}
+            {{ $t("common.action.search") }}
           </ScButton>
         </ScInputGroup>
       </div>
@@ -226,7 +226,7 @@ onActivated(() => {
     <div v-if="error" class="notice">{{ error }}</div>
 
     <ScTable class="table-body" row-key="path" :columns="columns" :rows="entries" :selectable="false" :loading="loading"
-      :clickable="true" :empty-text="appliedKeyword ? $t('files.table.emptyFiltered') : $t('files.currentEmpty')"
+      :clickable="true" :empty-text="appliedKeyword ? $t('files.table.emptyFiltered') : $t('files.list.empty')"
       @row-dblclick="openEntry">
       <template #cell-name="{ row }">
         <span class="file-mark" :class="row.isDir ? 'dir' : 'doc'">
@@ -234,40 +234,40 @@ onActivated(() => {
         </span>
         <span class="file-name" :title="row.name">{{ row.name }}</span>
       </template>
-      <template #cell-type="{ row }">{{ row.isDir ? $t("files.folder") : $t("files.file") }}</template>
+      <template #cell-type="{ row }">{{ row.isDir ? $t("common.resource.folder") : $t("common.resource.file") }}</template>
       <template #cell-size="{ row }">{{ row.isDir ? "—" : formatSize(row.size) }}</template>
       <template #cell-modified="{ row }">{{ formatTime(row.modifyTime) }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <ScButton @click.stop="openEntry(row)">{{ $t("common.open") }}</ScButton>
-          <ScButton v-if="!row.isDir" @click.stop="detail = row">{{ $t("files.remote.detail") }}</ScButton>
+          <ScButton @click.stop="openEntry(row)">{{ $t("common.action.open") }}</ScButton>
+          <ScButton v-if="!row.isDir" @click.stop="detail = row">{{ $t("common.action.details") }}</ScButton>
         </div>
       </template>
     </ScTable>
 
     <div class="toolbar table-footer">
       <div class="toolbar-group">
-        <span class="toolbar-text">{{ $t("files.itemCount", { count: entries.length }) }}</span>
+        <span class="toolbar-text">{{ $t("files.list.itemCount", { count: entries.length }) }}</span>
       </div>
     </div>
 
-    <ScDialog :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
+    <ScDialog :open="!!detail" :title="$t('common.action.details')" @close="detail = null">
       <dl class="detail-list">
-        <dt>{{ $t("common.name") }}</dt>
+        <dt>{{ $t("common.field.name") }}</dt>
         <dd>{{ detail.name }}</dd>
-        <dt>{{ $t("common.type") }}</dt>
-        <dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
-        <dt>{{ $t("files.virtualPath") }}</dt>
+        <dt>{{ $t("common.field.type") }}</dt>
+        <dd>{{ detail.isDir ? $t("common.resource.folder") : $t("common.resource.file") }}</dd>
+        <dt>{{ $t("files.field.virtualPath") }}</dt>
         <dd>{{ detail.path }}</dd>
-        <dt>{{ $t("files.localPath") }}</dt>
+        <dt>{{ $t("files.field.localPath") }}</dt>
         <dd>{{ detail.realPath }}</dd>
-        <dt>{{ $t("common.size") }}</dt>
+        <dt>{{ $t("common.field.size") }}</dt>
         <dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
-        <dt>{{ $t("common.modified") }}</dt>
+        <dt>{{ $t("common.field.modified") }}</dt>
         <dd>{{ formatTime(detail.modifyTime) }}</dd>
       </dl>
       <template #actions>
-        <ScButton @click="detail = null">{{ $t("common.close") }}</ScButton>
+        <ScButton @click="detail = null">{{ $t("common.action.close") }}</ScButton>
       </template>
     </ScDialog>
 

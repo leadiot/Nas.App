@@ -51,9 +51,9 @@ let longPressTimer = null;
 let suppressClick = false;
 let legacyTried = false;
 
-const menuItems = computed(() => [{ key: "sync", labelKey: "common.sync" }]);
+const menuItems = computed(() => [{ key: "sync", labelKey: "common.action.sync" }]);
 
-const barTitle = computed(() => displayTitle(current.value) || t("app.totp.title"));
+const barTitle = computed(() => displayTitle(current.value) || t("menu.app.totp"));
 const remaining = computed(() => remainingSeconds(current.value, now.value));
 const progress = computed(() => {
   const period = Number(current.value?.period || 30);
@@ -457,7 +457,7 @@ async function sync() {
   syncing.value = true;
   try {
     await otpSync();
-    notice.value = t("common.syncDone");
+    notice.value = t("common.state.syncDone");
     await load();
   } catch (e) {
     // 未绑定设备时给原生同款提示，其余错误保留服务端原文便于排查。
@@ -498,7 +498,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('quick.totp')" :back="true" layout="fill">
+  <ScPage :title="$t('menu.app.totp')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && view === 'list'">
       <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
@@ -531,7 +531,7 @@ onBeforeUnmount(() => {
     <!-- 详情：对应 activity_app_totp_info -->
     <ScFullscreenDialog v-else-if="view === 'info'" :open="true" :title="barTitle" :back="backToList" body-class="totp-info-body">
       <template #actions>
-        <button type="button" :aria-label="$t('common.edit')" @click="openEditor(current)">
+        <button type="button" :aria-label="$t('common.action.edit')" @click="openEditor(current)">
           <ScIcon name="edit" />
         </button>
       </template>
@@ -547,7 +547,7 @@ onBeforeUnmount(() => {
       <template #footer>
         <div class="ap-bottom-actions">
           <ScButton type="primary" block @click="copyCode">{{ $t("app.totp.copy") }}</ScButton>
-          <ScButton type="danger" block @click="requestDelete(current)">{{ $t("common.delete") }}</ScButton>
+          <ScButton type="danger" block @click="requestDelete(current)">{{ $t("common.action.delete") }}</ScButton>
         </div>
       </template>
     </ScFullscreenDialog>
@@ -595,7 +595,7 @@ onBeforeUnmount(() => {
           <input v-model="form.period" class="totp-input" type="number" inputmode="numeric" min="1" max="999"
             maxlength="3" :placeholder="$t('app.totp.periodHint')" />
         </label>
-        <ScButton type="primary" block class="totp-save" @click="save">{{ $t("common.save") }}</ScButton>
+        <ScButton type="primary" block class="totp-save" @click="save">{{ $t("common.action.save") }}</ScButton>
       </div>
     </ScFullscreenDialog>
 
@@ -615,16 +615,16 @@ onBeforeUnmount(() => {
       </div>
       <template #actions>
         <ScButton type="primary" block class="totp-save" @click="addFromUri">
-          {{ $t("app.totp.add") }}
+          {{ $t("common.action.add") }}
         </ScButton>
       </template>
     </ScDialog>
 
-    <ScDialog :open="dialog === 'delete'" :title="$t('common.delete')" @close="dialog = null">
+    <ScDialog :open="dialog === 'delete'" :title="$t('common.action.delete')" @close="dialog = null">
       <p class="ap-hint">{{ $t("app.totp.deleteConfirm", { title: displayTitle(current) }) }}</p>
       <template #actions>
-        <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-        <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+        <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="danger" @click="confirmDelete">{{ $t("common.action.delete") }}</ScButton>
       </template>
     </ScDialog>
   </ScPage>

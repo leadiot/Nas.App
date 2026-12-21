@@ -91,7 +91,7 @@ function onKeydown(event, index) {
     </div>
     <template #actions>
       <slot name="actions">
-        <ScButton @click="requestClose">{{ $t("common.cancel") }}</ScButton>
+        <ScButton @click="requestClose">{{ $t("common.action.cancel") }}</ScButton>
       </slot>
     </template>
   </ScDialog>

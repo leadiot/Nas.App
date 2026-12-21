@@ -164,8 +164,8 @@ async function confirmClear() {
   <ScPage ref="root" layout="flush" fill>
     <template #actions>
       <template v-if="active">
-        <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.refresh')"
-          :aria-label="$t('common.refresh')" @click="load">
+        <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.action.refresh')"
+          :aria-label="$t('common.action.refresh')" @click="load">
           <ScIcon name="refresh" />
         </button>
         <button type="button" class="appbar-btn" :disabled="busy || items.length === 0" :title="$t('files.trash.clear')"
@@ -180,10 +180,10 @@ async function confirmClear() {
         <!-- 搜索入口临时隐藏：待产品确认后移除 v-if 即可恢复，相关状态与逻辑保留 -->
         <div class="mt-search" v-if="false">
           <ScInputGroup>
-            <ScInput v-model="keyword" type="search" :placeholder="$t('files.trash.searchPlaceholder')"
+            <ScInput v-model="keyword" type="search" :placeholder="$t('files.table.searchPlaceholder')"
               @keyup.enter="applySearch" @keyup.esc="clearSearch" />
             <ScButton :disabled="loading" @click="applySearch">
-              {{ $t("common.search") }}
+              {{ $t("common.action.search") }}
             </ScButton>
           </ScInputGroup>
         </div>
@@ -191,7 +191,7 @@ async function confirmClear() {
 
       <ScList :loading="loading && items.length === 0" :empty="!loading && items.length === 0" :divided="false">
         <template #empty>
-          <p>{{ key ? $t("files.trash.emptyFiltered") : $t("files.trash.empty") }}</p>
+          <p>{{ key ? $t("files.table.emptyFiltered") : $t("files.trash.empty") }}</p>
         </template>
         <ScListItem v-for="row in items" :key="row.id" class="mt-row" :class="{ selected: isSelected(row) }"
           :arrow="false" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" :aria-label="row.name"
@@ -233,7 +233,7 @@ async function confirmClear() {
       </p>
       <template #actions>
         <ScButton :disabled="busy" @click="confirmOpen = false">
-          {{ $t("common.cancel") }}
+          {{ $t("common.action.cancel") }}
         </ScButton>
         <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="confirmClear">
           {{ $t("files.trash.clear") }}

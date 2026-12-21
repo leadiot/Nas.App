@@ -82,7 +82,7 @@ async function playVideo(silent = false) {
   } catch {
     // 打开媒体后的自动播放可能被 WebView 策略拒绝，静默降级为手动点击，不打扰用户
     if (!silent) {
-      showToast(t("videoPlayer.error"));
+      showToast(t("viewer.video.error"));
     }
   }
 }
@@ -253,7 +253,7 @@ function onTouchStart(event) {
   holding = false;
   holdTimer = setTimeout(() => {
     holding = true;
-    hint.value = side < 0 ? t("videoPlayer.seekBack") : t("videoPlayer.seekForward");
+    hint.value = side < 0 ? t("viewer.video.seekBack") : t("viewer.video.seekForward");
     const jump = () => {
       if (!videoEl.value) {
         return;
@@ -420,7 +420,7 @@ onBeforeUnmount(() => {
       @play="playing = true; requestWakeLock(); showControls()"
       @pause="playing = false; releaseWakeLock(); showControls()"
       @ended="playing = false; controlsVisible = true; releaseWakeLock()"
-      @error="showToast($t('videoPlayer.error'))"
+      @error="showToast($t('viewer.video.error'))"
       @touchstart="onTouchStart"
       @touchmove="onTouchMove"
       @touchend="onTouchEnd"
@@ -430,7 +430,7 @@ onBeforeUnmount(() => {
     <div v-if="!src" class="empty">{{ $t("files.preview.noFile") }}</div>
 
     <div class="top-bar" :class="{ hidden: fullscreen && !controlsVisible }">
-      <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
+      <button type="button" class="bar-btn" :aria-label="$t('common.action.back')" @click="close">
         <ScIcon name="arrow-back" />
       </button>
       <span class="top-title" :title="sourceName">{{ sourceName }}</span>
@@ -440,7 +440,7 @@ onBeforeUnmount(() => {
       v-if="!playing && src"
       type="button"
       class="play-overlay"
-      :aria-label="$t('videoPlayer.play')"
+      :aria-label="$t('common.action.play')"
       @click="togglePlay"
     >
       <ScIcon name="play" />
@@ -456,7 +456,7 @@ onBeforeUnmount(() => {
         variant="dark"
         :max="duration || 0"
         :disabled="!duration"
-        :aria-label="$t('videoPlayer.play')"
+        :aria-label="$t('common.action.play')"
         @input="onSeekInput"
         @change="onSeekChange"
       />
@@ -464,7 +464,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="bar-btn"
-        :aria-label="playing ? $t('videoPlayer.pause') : $t('videoPlayer.play')"
+        :aria-label="playing ? $t('common.action.pause') : $t('common.action.play')"
         @click="togglePlay"
       >
         <ScIcon :name="playing ? 'pause' : 'play'" />
@@ -472,7 +472,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="bar-btn"
-        :aria-label="fullscreen ? $t('videoPlayer.exitFullscreen') : $t('videoPlayer.fullscreen')"
+        :aria-label="fullscreen ? $t('viewer.video.exitFullscreen') : $t('common.action.fullscreen')"
         @click="toggleFullscreen"
       >
         <ScIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />

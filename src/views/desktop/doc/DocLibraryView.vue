@@ -25,14 +25,14 @@ const props = defineProps({
 // 六类文档页共用本视图，页头标题用 doc.*Title（传达"同一类型文档集合"概念），
 // 与 desktopNav.js 的 titleKey 保持一致；移动端顶栏由 mobileNav 覆盖为简短 doc.*。
 const TITLE_KEYS = {
-  [FILE_KIND.TEXT]: "doc.textTitle",
-  [FILE_KIND.IMAGE]: "doc.imageTitle",
-  [FILE_KIND.AUDIO]: "doc.audioTitle",
-  [FILE_KIND.VIDEO]: "doc.videoTitle",
-  [FILE_KIND.OFFICE]: "doc.officeTitle",
-  [FILE_KIND.ARCHIVE]: "doc.archiveTitle",
+  [FILE_KIND.TEXT]: "doc.text.title",
+  [FILE_KIND.IMAGE]: "doc.image.title",
+  [FILE_KIND.AUDIO]: "doc.audio.title",
+  [FILE_KIND.VIDEO]: "doc.video.title",
+  [FILE_KIND.OFFICE]: "doc.office.title",
+  [FILE_KIND.ARCHIVE]: "doc.archive.title",
 };
-const titleKey = computed(() => TITLE_KEYS[props.kind] ?? "doc.textTitle");
+const titleKey = computed(() => TITLE_KEYS[props.kind] ?? "doc.text.title");
 const title = computed(() => t(titleKey.value));
 const description = computed(() => t(titleKey.value.replace("Title", "Description")));
 
@@ -158,7 +158,7 @@ function onRowDblClick(row) {
   if (props.viewer === "text") {
     openText(row);
   } else if (props.viewer === "unsupported") {
-    showNotice(t("doc.unsupported"));
+    showNotice(t("doc.base.unsupported"));
   } else if (props.viewer === "image" || props.viewer === "audio" || props.viewer === "video") {
     openMedia(row, props.viewer);
   }
@@ -197,7 +197,7 @@ watch(
           @keyup.esc="clearSearch"
         />
         <ScButton @click="applySearch">
-          {{ t("common.search") }}
+          {{ t("common.action.search") }}
         </ScButton>
       </ScInputGroup>
     </div>
@@ -212,7 +212,7 @@ watch(
       :selectable="false"
       :loading="loading"
       :clickable="true"
-      :empty-text="key ? t('files.table.emptyFiltered') : t('files.currentEmpty')"
+      :empty-text="key ? t('files.table.emptyFiltered') : t('files.list.empty')"
       @row-dblclick="onRowDblClick"
     >
       <template #cell-name="{ row }">
@@ -222,7 +222,7 @@ watch(
         <span class="file-name">{{ row.name }}</span>
       </template>
       <template #cell-type="{ row }">
-        {{ row.type === FILE_TYPE.DIR ? t("files.folder") : t("files.file") }}
+        {{ row.type === FILE_TYPE.DIR ? t("common.resource.folder") : t("common.resource.file") }}
       </template>
       <template #cell-size="{ row }">
         {{ row.type === FILE_TYPE.DIR ? "—" : formatSize(row.size) }}
@@ -235,11 +235,11 @@ watch(
         <span class="toolbar-text">{{ t("files.table.summary", { total, selected: 0 }) }}</span>
         <div class="pager">
           <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">
-            {{ t("files.prevPage") }}
+            {{ t("files.list.prevPage") }}
           </ScButton>
           <span class="pager-text">{{ t("files.table.pageInfo", { page, pages: totalPages || 1 }) }}</span>
           <ScButton :disabled="!canNext || loading" @click="changePage(1)">
-            {{ t("files.nextPage") }}
+            {{ t("files.list.nextPage") }}
           </ScButton>
         </div>
       </div>
@@ -256,7 +256,7 @@ watch(
           @delete="load"
         />
         <div v-else-if="viewerState.kind === 'text'" class="viewer-player text-stage">
-          <p v-if="textLoading" class="viewer-loading">{{ t("common.loading") }}</p>
+          <p v-if="textLoading" class="viewer-loading">{{ t("common.state.loading") }}</p>
           <TextViewerView v-else :text="textContent" :name="textName" @close="onPlayerClose" />
         </div>
         <VideoPlayerView

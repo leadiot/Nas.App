@@ -43,8 +43,8 @@ const searched = ref(false);
 const activeIndex = ref(-1);
 // 本地 / 远端切换：ScTabs 只管显示与选中，重搜副作用留在页面
 const tabs = [
-  { key: "local", labelKey: "search.local" },
-  { key: "remote", labelKey: "search.remote" },
+  { key: "local", labelKey: "search.result.local" },
+  { key: "remote", labelKey: "common.space.remote" },
 ];
 
 // 文件预览弹层：复用公共 composable；兄弟列表取当前搜索结果中的同类项，打开后写入访问历史
@@ -72,7 +72,7 @@ const {
 const kind = computed(() => docSearch.kind);
 const kindTitle = computed(() => {
   const key = Object.entries(FILE_KIND).find(([, value]) => value === kind.value)?.[0];
-  return key && key !== "NONE" ? t(`doc.${key.toLowerCase()}`) : "";
+  return key && key !== "NONE" ? t(`common.type.${key.toLowerCase()}`) : "";
 });
 
 usePageToast({ error });
@@ -278,7 +278,7 @@ onActivated(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('search.title')">
+  <ScPage :title="$t('common.action.search')">
     <div class="search-page">
       <form class="search-form" @submit.prevent="performSearch()">
         <ScIcon name="search" :size="18" color="var(--muted)" />
@@ -286,29 +286,29 @@ onActivated(() => {
           v-model="keyword"
           type="text"
           class="search-input"
-          :placeholder="$t('home.searchHint')"
-          :aria-label="$t('home.searchHint')"
+          :placeholder="$t('home.search.hint')"
+          :aria-label="$t('home.search.hint')"
         />
         <button
           v-if="keyword"
           type="button"
           class="clear-button"
-          :aria-label="$t('common.clear')"
+          :aria-label="$t('common.action.clear')"
           @click="keyword = ''; searched = false; results = []; activeIndex = -1"
         >
           <ScIcon name="close" />
         </button>
-        <ScButton type="primary" native-type="submit" class="search-button">{{ $t("common.search") }}</ScButton>
+        <ScButton type="primary" native-type="submit" class="search-button">{{ $t("common.action.search") }}</ScButton>
       </form>
 
-      <p v-if="kindTitle" class="kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>
+      <p v-if="kindTitle" class="kind-hint">{{ $t("search.result.inCategory", { name: kindTitle }) }}</p>
 
       <template v-if="!searched">
         <ScCard v-if="history.length" flush class="history">
           <div class="panel-head">
-            <span>{{ $t("search.history") }}</span>
+            <span>{{ $t("search.base.history") }}</span>
             <button type="button" class="text-button" @click="clearHistory">
-              {{ $t("common.clear") }}
+              {{ $t("common.action.clear") }}
             </button>
           </div>
           <div class="history-chips">
@@ -323,14 +323,14 @@ onActivated(() => {
             </button>
           </div>
         </ScCard>
-        <p class="search-tip">{{ $t("search.tip") }}</p>
+        <p class="search-tip">{{ $t("search.base.tip") }}</p>
       </template>
 
       <template v-else>
-        <ScTabs v-model="tab" :items="tabs" :aria-label="$t('search.title')" @change="onTabChange" />
+        <ScTabs v-model="tab" :items="tabs" :aria-label="$t('common.action.search')" @change="onTabChange" />
 
-        <p v-if="loading" class="search-tip">{{ $t("common.loading") }}</p>
-        <p v-else-if="!results.length" class="search-tip">{{ $t("search.empty") }}</p>
+        <p v-if="loading" class="search-tip">{{ $t("common.state.loading") }}</p>
+        <p v-else-if="!results.length" class="search-tip">{{ $t("search.result.empty") }}</p>
         <ScCard v-else flush class="result-list">
           <ScList :divided="false">
             <ScListItem
@@ -343,7 +343,7 @@ onActivated(() => {
               <template #icon><ScIcon :name="fileIconName(row)" /></template>
               <span class="result-name">{{ row.name }}</span>
               <span class="result-meta">
-                {{ row.meta || $t("files.file") }} · {{ formatShortTime(row.time) }}
+                {{ row.meta || $t("common.resource.file") }} · {{ formatShortTime(row.time) }}
               </span>
             </ScListItem>
           </ScList>

@@ -40,15 +40,15 @@ const error = ref("");
 const searched = ref(false);
 // 本地 / 远端切换：ScTabs 只管显示与选中，重搜副作用留在页面
 const tabs = [
-  { key: "local", labelKey: "search.local" },
-  { key: "remote", labelKey: "search.remote" },
+  { key: "local", labelKey: "search.result.local" },
+  { key: "remote", labelKey: "common.space.remote" },
 ];
 
 // 从文档分类页进入时按该分类过滤（原生 SearchActivity 接收 kind 参数）
 const kind = computed(() => docSearch.kind);
 const kindTitle = computed(() => {
   const key = Object.entries(FILE_KIND).find(([, value]) => value === kind.value)?.[0];
-  return key && key !== "NONE" ? t(`doc.${key.toLowerCase()}`) : "";
+  return key && key !== "NONE" ? t(`common.type.${key.toLowerCase()}`) : "";
 });
 
 usePageToast({ error });
@@ -223,24 +223,24 @@ onActivated(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('search.title')">
+  <ScPage :title="$t('common.action.search')">
     <form class="sv-search-form" @submit.prevent="performSearch()">
       <ScInputGroup class="sv-search-group">
         <ScInput v-model="keyword" clearable size="large" type="search"
-          :placeholder="$t('home.searchHint')" :aria-label="$t('home.searchHint')" @clear="onClear">
+          :placeholder="$t('home.search.hint')" :aria-label="$t('home.search.hint')" @clear="onClear">
           <template #prefix><ScIcon name="search" /></template>
         </ScInput>
-        <ScButton type="primary" size="large" native-type="submit">{{ $t("common.search") }}</ScButton>
+        <ScButton type="primary" size="large" native-type="submit">{{ $t("common.action.search") }}</ScButton>
       </ScInputGroup>
     </form>
 
-    <p v-if="kindTitle" class="sv-kind-hint">{{ $t("search.inCategory", { name: kindTitle }) }}</p>
+    <p v-if="kindTitle" class="sv-kind-hint">{{ $t("search.result.inCategory", { name: kindTitle }) }}</p>
 
     <template v-if="!searched">
       <ScCard v-if="history.length" flush>
         <div class="sv-panel-head">
-          <span>{{ $t("search.history") }}</span>
-          <ScButton variant="text" size="small" @click="clearHistory">{{ $t("common.clear") }}</ScButton>
+          <span>{{ $t("search.base.history") }}</span>
+          <ScButton variant="text" size="small" @click="clearHistory">{{ $t("common.action.clear") }}</ScButton>
         </div>
         <div class="sv-history-chips">
           <ScButton v-for="item in history" :key="item.id" variant="plain" round class="sv-history-chip"
@@ -249,20 +249,20 @@ onActivated(() => {
           </ScButton>
         </div>
       </ScCard>
-      <p class="sv-tip">{{ $t("search.tip") }}</p>
+      <p class="sv-tip">{{ $t("search.base.tip") }}</p>
     </template>
 
     <template v-else>
-      <ScTabs v-model="tab" :items="tabs" :aria-label="$t('search.title')" @change="onTabChange" />
+      <ScTabs v-model="tab" :items="tabs" :aria-label="$t('common.action.search')" @change="onTabChange" />
 
       <ScCard flush>
         <ScList :loading="loading" :empty="!loading && !results.length" empty-icon="search">
-          <template #empty><p>{{ $t("search.empty") }}</p></template>
+          <template #empty><p>{{ $t("search.result.empty") }}</p></template>
           <ScListItem v-for="row in results" :key="row.key"
             :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" @click="openResult(row)">
             <template #icon><ScIcon :name="fileIconName(row)" /></template>
             <span class="cell-title">{{ row.name }}</span>
-            <span class="cell-sub">{{ row.meta || $t("files.file") }}</span>
+            <span class="cell-sub">{{ row.meta || $t("common.resource.file") }}</span>
             <span class="cell-meta">{{ formatShortTime(row.time) }}</span>
           </ScListItem>
         </ScList>

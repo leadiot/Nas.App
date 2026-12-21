@@ -37,19 +37,19 @@ useBackHandler(selectMode, exitSelect);
 const menuItems = computed(() => {
   if (selectMode.value) {
     return [
-      { key: "sync", labelKey: "common.sync" },
-      { key: "selectAll", labelKey: "common.selectAll" },
-      { key: "invert", labelKey: "common.invertSelection" },
-      { key: "exit", labelKey: "common.exitSelect" },
+      { key: "sync", labelKey: "common.action.sync" },
+      { key: "selectAll", labelKey: "common.action.selectAll" },
+      { key: "invert", labelKey: "common.action.invertSelection" },
+      { key: "exit", labelKey: "common.action.exitSelect" },
       { key: "exportSystem", labelKey: "app.sms.exportSystem" },
-      { key: "exportFile", labelKey: "common.exportFile" },
+      { key: "exportFile", labelKey: "common.action.exportFile" },
     ];
   }
   return [
-    { key: "sync", labelKey: "common.sync" },
+    { key: "sync", labelKey: "common.action.sync" },
     { key: "importSystem", labelKey: "app.sms.importSystem" },
-    { key: "importFile", labelKey: "common.importFile" },
-    { key: "select", labelKey: "common.select" },
+    { key: "importFile", labelKey: "common.action.importFile" },
+    { key: "select", labelKey: "common.action.select" },
   ];
 });
 
@@ -198,7 +198,7 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('quick.sms')" :back="true" layout="fill">
+  <ScPage :title="$t('menu.app.sms')" :back="true" layout="fill">
     <template #actions>
       <template v-if="active && !editor && !detail">
         <ScPopupMenu :items="menuItems" align="end" @select="onMenu" />
@@ -268,8 +268,8 @@ onDeactivated(() => {
       </ScCard>
       <template #footer>
         <div class="ap-bottom-actions">
-          <ScButton type="primary" block @click="openEdit(detail)">{{ $t("common.edit") }}</ScButton>
-          <ScButton type="danger" block @click="requestDelete(detail)">{{ $t("common.delete") }}</ScButton>
+          <ScButton type="primary" block @click="openEdit(detail)">{{ $t("common.action.edit") }}</ScButton>
+          <ScButton type="danger" block @click="requestDelete(detail)">{{ $t("common.action.delete") }}</ScButton>
         </div>
       </template>
     </ScFullscreenDialog>
@@ -277,7 +277,7 @@ onDeactivated(() => {
     <ScFullscreenDialog :open="editor" :title='form.id ? $t("app.sms.edit") : $t("app.sms.add")'
       :back="requestCloseEditor" body-class="sms-edit-body">
       <template #actions>
-        <button type="button" :aria-label="$t('common.save')" @click="save">
+        <button type="button" :aria-label="$t('common.action.save')" @click="save">
           <ScIcon name="check" />
         </button>
       </template>
@@ -308,24 +308,24 @@ onDeactivated(() => {
     </ScFullscreenDialog>
 
     <ScDialog :open="!!dialog"
-      :title="dialog === 'delete' ? $t('common.delete') : dialog === 'systemImport' ? $t('app.sms.importSystem') : dialog === 'export' ? $t('app.exportFormat') : ''"
+      :title="dialog === 'delete' ? $t('common.action.delete') : dialog === 'systemImport' ? $t('app.sms.importSystem') : dialog === 'export' ? $t('app.base.exportFormat') : ''"
       @close="dialog = null">
       <p v-if="dialog === 'delete'" class="ap-hint">{{ $t("app.sms.deleteConfirm") }}</p>
-      <p v-else-if="dialog === 'discard'" class="ap-hint">{{ $t("app.unsavedConfirm") }}</p>
+      <p v-else-if="dialog === 'discard'" class="ap-hint">{{ $t("app.base.unsavedConfirm") }}</p>
       <p v-else-if="dialog === 'systemImport'" class="ap-hint">{{ $t("app.sms.importSystemConfirm") }}</p>
       <template #actions>
         <template v-if="dialog === 'delete'">
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="danger" @click="confirmDelete">{{ $t("common.action.delete") }}</ScButton>
         </template>
         <template v-else-if="dialog === 'discard'">
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.discard") }}</ScButton>
-          <ScButton @click="dialog = null; save()">{{ $t("common.save") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.base.discard") }}</ScButton>
+          <ScButton @click="dialog = null; save()">{{ $t("common.action.save") }}</ScButton>
         </template>
         <template v-else-if="dialog === 'systemImport'">
-          <ScButton @click="dialog = null">{{ $t("common.cancel") }}</ScButton>
-          <ScButton type="primary" @click="confirmSystemImport">{{ $t("common.confirm") }}</ScButton>
+          <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="primary" @click="confirmSystemImport">{{ $t("common.action.confirm") }}</ScButton>
         </template>
         <template v-else>
           <ScButton @click="exportFile('json')">JSON</ScButton>
@@ -343,7 +343,7 @@ onDeactivated(() => {
         </button>
       </div>
       <template #actions>
-        <ScButton @click="typePicking = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton @click="typePicking = false">{{ $t("common.action.cancel") }}</ScButton>
       </template>
     </ScDialog>
   </ScPage>

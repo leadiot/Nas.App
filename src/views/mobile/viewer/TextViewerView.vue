@@ -36,8 +36,8 @@ const source = ref({ kind: "", path: "", name: "", resId: "", local: false, toke
 // 原生用 currentPath 区分本地/远端；这里由打开方显式给出，避免远端 path 非空时误判可编辑。
 const isLocal = computed(() => source.value.local && Boolean(source.value.path));
 const title = computed(() => {
-  const name = source.value.name || t("menu.textviewer");
-  return editing.value ? `${t("viewer.editMode")} - ${name}` : name;
+  const name = source.value.name || t("menu.app.textviewer");
+  return editing.value ? `${t("viewer.text.editMode")} - ${name}` : name;
 });
 
 const statText = computed(() => (editing.value ? draft.value : text.value));
@@ -45,7 +45,7 @@ const bodyText = computed(() => {
   if (editing.value) {
     return draft.value;
   }
-  return loading.value && !statText.value ? t("viewer.loading") : statText.value;
+  return loading.value && !statText.value ? t("viewer.base.loading") : statText.value;
 });
 const charCount = computed(() => statText.value.length);
 const lineCount = computed(() => {
@@ -54,8 +54,8 @@ const lineCount = computed(() => {
 });
 const summary = computed(() =>
   isLocal.value
-    ? t("viewer.summaryLines", { lines: lineCount.value, chars: charCount.value })
-    : t("viewer.summaryChars", { chars: charCount.value }),
+    ? t("viewer.text.summaryLines", { lines: lineCount.value, chars: charCount.value })
+    : t("viewer.text.summaryChars", { chars: charCount.value }),
 );
 
 function applyContent(value) {
@@ -76,7 +76,7 @@ async function load() {
   const resId = String(current.resId ?? "");
   if (!localFile && !resId) {
     applyContent("");
-    error.value = t("viewer.pathEmpty");
+    error.value = t("viewer.text.pathEmpty");
     return;
   }
 
@@ -101,7 +101,7 @@ async function load() {
       return;
     }
     applyContent("");
-    error.value = `${t("viewer.readFailed", { path: current.name || current.path || resId })}（${errorText(e)}）`;
+    error.value = `${t("viewer.text.readFailed", { path: current.name || current.path || resId })}（${errorText(e)}）`;
   } finally {
     if (source.value.token === current.token) {
       loading.value = false;
@@ -114,11 +114,11 @@ async function startEdit() {
     return;
   }
   if (!source.value.local) {
-    error.value = t("viewer.remoteNotEditable");
+    error.value = t("viewer.text.remoteNotEditable");
     return;
   }
   if (!source.value.path) {
-    error.value = t("viewer.fileReadonly");
+    error.value = t("viewer.text.fileReadonly");
     return;
   }
   draft.value = text.value;
@@ -134,7 +134,7 @@ function cancelEdit() {
   }
   draft.value = original.value;
   editing.value = false;
-  notice.value = t("viewer.editCancelled");
+  notice.value = t("viewer.text.editCancelled");
 }
 
 async function saveEdit() {
@@ -148,9 +148,9 @@ async function saveEdit() {
     text.value = next;
     original.value = next;
     editing.value = false;
-    notice.value = t("viewer.saveSuccess");
+    notice.value = t("viewer.text.saveSuccess");
   } catch (e) {
-    error.value = `${t("viewer.saveFailed")}：${errorText(e)}`;
+    error.value = `${t("viewer.text.saveFailed")}：${errorText(e)}`;
   } finally {
     busy.value = false;
   }
@@ -196,7 +196,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
 <template>
   <div class="tv-page">
     <header class="tv-bar">
-      <button type="button" class="tv-back" :aria-label="$t('common.back')" @click="onBack">
+      <button type="button" class="tv-back" :aria-label="$t('common.action.back')" @click="onBack">
         <ScIcon name="arrow-back" />
       </button>
       <span class="tv-title" :title="title">{{ title }}</span>
@@ -204,16 +204,16 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
         <template v-if="editing">
           <button type="button" class="tv-action" :disabled="busy" @click="saveEdit">
             <ScIcon name="check" />
-            <span>{{ $t("common.save") }}</span>
+            <span>{{ $t("common.action.save") }}</span>
           </button>
           <button type="button" class="tv-action" @click="cancelEdit">
             <ScIcon name="close" />
-            <span>{{ $t("common.cancel") }}</span>
+            <span>{{ $t("common.action.cancel") }}</span>
           </button>
         </template>
         <button v-else-if="isLocal" type="button" class="tv-action" @click="startEdit">
           <ScIcon name="edit" />
-          <span>{{ $t("common.edit") }}</span>
+          <span>{{ $t("common.action.edit") }}</span>
         </button>
       </div>
     </header>

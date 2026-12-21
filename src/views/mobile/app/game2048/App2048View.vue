@@ -180,7 +180,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <template>
-  <ScPage :title="$t('app.game2048')" layout="flush">
+  <ScPage :title="$t('menu.app.game2048')" layout="flush">
     <div class="game-page">
       <!-- 分数卡：两张均分整行，数值等宽居中 -->
       <div class="game-scores">
@@ -221,7 +221,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
             {{ $t("app.game.keepPlaying") }}
           </ScButton>
           <ScButton v-else-if="dialog === 'over'" @click="dialog = null">
-            {{ $t("common.close") }}
+            {{ $t("common.action.close") }}
           </ScButton>
           <ScButton type="primary" @click="newGame">{{ $t("app.game.new") }}</ScButton>
         </template>

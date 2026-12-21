@@ -37,9 +37,9 @@ const form = reactive({
 
 // 关闭行为的三个选项，key 与后端 UiConfig.close_action 一致。
 const closeActionOptions = [
-  { key: "ask", labelKey: "settings.closeActionAsk" },
-  { key: "hide", labelKey: "settings.closeActionHide" },
-  { key: "quit", labelKey: "settings.closeActionQuit" },
+  { key: "ask", labelKey: "settings.window.closeActionAsk" },
+  { key: "hide", labelKey: "common.action.hideToTray" },
+  { key: "quit", labelKey: "settings.window.closeActionQuit" },
 ];
 
 // 移动端没有窗口与开机自启概念，相关设置项直接隐藏
@@ -60,9 +60,9 @@ async function onServerSelected(host) {
   try {
     const { verifyWarning } = await switchServer(host);
     if (verifyWarning) {
-      showToast(t("server.switchVerifyFailed"));
+      showToast(t("server.address.switchVerifyFailed"));
     } else {
-      showToast(t("server.switchSuccess"));
+      showToast(t("server.address.switchSuccess"));
     }
   } catch (e) {
     const code = errorCode(e);
@@ -159,19 +159,19 @@ async function onCheckUpdate() {
   }
 
   if (!isDesktop()) {
-    showToast(t("settings.updatePreviewOnly"), "error");
+    showToast(t("settings.update.previewOnly"), "error");
     return;
   }
 
   if (!(await updateConfigured())) {
-    showToast(t("settings.updateNotConfigured"), "error");
+    showToast(t("settings.update.notConfigured"), "error");
     return;
   }
 
   // 检查与后续下载/安装统一交给全局对话框处理；这里只提示"已是最新"。
   const info = await checkUpdate({ silent: false });
   if (!info && updateState.status !== "error") {
-    showToast(t("settings.updateLatest"), "success");
+    showToast(t("settings.update.latest"), "success");
   }
 }
 
@@ -187,7 +187,7 @@ async function save() {
       ui: { ...form.ui, theme: themePreference.value, palette: palettePreference.value },
     });
     await loadPreferences();
-    status.value = t("settings.saved");
+    status.value = t("settings.base.saved");
     failed.value = false;
   } catch (e) {
     status.value = errorText(e);
@@ -199,14 +199,14 @@ async function save() {
 </script>
 
 <template>
-  <ScPage :title="$t('settings.title')" :description="$t('settings.description')">
+  <ScPage :title="$t('menu.system.settings')" :description="$t('settings.base.description')">
     <div class="settings">
       <section class="settings-section">
         <h2 class="section-title">{{ $t("mine.group.terminal") }}</h2>
         <ScCard flush>
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("mine.terminalName") }}</span>
+              <span class="setting-label">{{ $t("mine.terminal.name") }}</span>
             </div>
             <div class="setting-control">
               <span class="setting-value">{{ session.info?.terminal_names || "—" }}</span>
@@ -214,7 +214,7 @@ async function save() {
           </div>
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("mine.terminalCodes") }}</span>
+              <span class="setting-label">{{ $t("common.field.terminalCodes") }}</span>
             </div>
             <div class="setting-control">
               <span class="setting-value">{{ session.info?.terminal_codes || "—" }}</span>
@@ -222,12 +222,12 @@ async function save() {
           </div>
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("bind.host") }}</span>
+              <span class="setting-label">{{ $t("bind.form.host") }}</span>
             </div>
             <div class="setting-control setting-control--host">
               <span class="setting-value">{{ session.info?.host || "—" }}</span>
-              <ScButton icon variant="text" :title="$t('server.changeHostAction')"
-                :aria-label="$t('server.changeHostAction')" :disabled="switchingHost"
+              <ScButton icon variant="text" :title="$t('server.address.changeHostAction')"
+                :aria-label="$t('server.address.changeHostAction')" :disabled="switchingHost"
                 @click="addressDialogOpen = true">
                 <ScIcon name="edit" />
               </ScButton>
@@ -237,27 +237,27 @@ async function save() {
       </section>
 
       <section class="settings-section">
-        <h2 class="section-title">{{ $t("settings.section.general") }}</h2>
+        <h2 class="section-title">{{ $t("common.option.general") }}</h2>
         <ScCard flush>
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.appearance") }}</span>
-              <span class="setting-desc">{{ $t("settings.appearanceHint") }}</span>
+              <span class="setting-label">{{ $t("settings.appearance.mode") }}</span>
+              <span class="setting-desc">{{ $t("settings.appearance.hint") }}</span>
               <span v-if="themeError" class="setting-message error">{{ themeError }}</span>
             </div>
             <div class="setting-control">
               <select class="select" :value="themePreference" @change="changeTheme">
-                <option value="system">{{ $t("settings.followSystem") }}</option>
-                <option value="light">{{ $t("settings.themeLight") }}</option>
-                <option value="dark">{{ $t("settings.themeDark") }}</option>
+                <option value="system">{{ $t("settings.language.followSystem") }}</option>
+                <option value="light">{{ $t("settings.appearance.themeLight") }}</option>
+                <option value="dark">{{ $t("settings.appearance.themeDark") }}</option>
               </select>
             </div>
           </div>
 
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.accentColor") }}</span>
-              <span class="setting-desc">{{ $t("settings.accentColorHint") }}</span>
+              <span class="setting-label">{{ $t("settings.appearance.accentColor") }}</span>
+              <span class="setting-desc">{{ $t("settings.appearance.accentColorHint") }}</span>
               <span v-if="paletteError" class="setting-message error">{{ paletteError }}</span>
             </div>
             <div class="setting-control">
@@ -271,8 +271,8 @@ async function save() {
 
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.language") }}</span>
-              <span class="setting-desc">{{ $t("settings.languageHint") }}</span>
+              <span class="setting-label">{{ $t("settings.language.language") }}</span>
+              <span class="setting-desc">{{ $t("settings.language.hint") }}</span>
             </div>
             <div class="setting-control">
               <select class="select" :value="localePreference" @change="changeLocale">
@@ -286,12 +286,12 @@ async function save() {
       </section>
 
       <section class="settings-section">
-        <h2 class="section-title">{{ $t("settings.section.sync") }}</h2>
+        <h2 class="section-title">{{ $t("common.action.sync") }}</h2>
         <ScCard flush>
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.syncConcurrency") }}</span>
-              <span class="setting-desc">{{ $t("settings.syncConcurrencyHint") }}</span>
+              <span class="setting-label">{{ $t("settings.sync.concurrency") }}</span>
+              <span class="setting-desc">{{ $t("settings.sync.concurrencyHint") }}</span>
             </div>
             <div class="setting-control">
               <input
@@ -299,15 +299,15 @@ async function save() {
                 class="input"
                 type="number"
                 min="1"
-                :aria-label="$t('settings.syncConcurrency')"
+                :aria-label="$t('settings.sync.concurrency')"
               />
             </div>
           </div>
 
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.chunkSize") }}</span>
-              <span class="setting-desc">{{ $t("settings.chunkSizeHint") }}</span>
+              <span class="setting-label">{{ $t("settings.sync.chunkSize") }}</span>
+              <span class="setting-desc">{{ $t("settings.sync.chunkSizeHint") }}</span>
             </div>
             <div class="setting-control">
               <input
@@ -315,25 +315,25 @@ async function save() {
                 class="input"
                 type="number"
                 min="1"
-                :aria-label="$t('settings.chunkSize')"
+                :aria-label="$t('settings.sync.chunkSize')"
               />
             </div>
           </div>
 
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.backupAutoClean") }}</span>
-              <span class="setting-desc">{{ $t("settings.backupAutoCleanHint") }}</span>
+              <span class="setting-label">{{ $t("settings.backup.autoClean") }}</span>
+              <span class="setting-desc">{{ $t("settings.backup.autoCleanHint") }}</span>
             </div>
             <div class="setting-control">
-              <ScSwitch v-model="form.backup.auto_clean" :aria-label="$t('settings.backupAutoClean')" />
+              <ScSwitch v-model="form.backup.auto_clean" :aria-label="$t('settings.backup.autoClean')" />
             </div>
           </div>
 
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.backupRetainDays") }}</span>
-              <span class="setting-desc">{{ $t("settings.backupRetainDaysHint") }}</span>
+              <span class="setting-label">{{ $t("settings.backup.retainDays") }}</span>
+              <span class="setting-desc">{{ $t("settings.backup.retainDaysHint") }}</span>
             </div>
             <div class="setting-control">
               <input
@@ -343,25 +343,25 @@ async function save() {
                 min="1"
                 max="365"
                 :disabled="!form.backup.auto_clean"
-                :aria-label="$t('settings.backupRetainDays')"
+                :aria-label="$t('settings.backup.retainDays')"
               />
             </div>
           </div>
 
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.trashAutoClean") }}</span>
-              <span class="setting-desc">{{ $t("settings.trashAutoCleanHint") }}</span>
+              <span class="setting-label">{{ $t("settings.trash.autoClean") }}</span>
+              <span class="setting-desc">{{ $t("settings.trash.autoCleanHint") }}</span>
             </div>
             <div class="setting-control">
-              <ScSwitch v-model="form.trash.auto_clean" :aria-label="$t('settings.trashAutoClean')" />
+              <ScSwitch v-model="form.trash.auto_clean" :aria-label="$t('settings.trash.autoClean')" />
             </div>
           </div>
 
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.trashRetainDays") }}</span>
-              <span class="setting-desc">{{ $t("settings.trashRetainDaysHint") }}</span>
+              <span class="setting-label">{{ $t("settings.trash.retainDays") }}</span>
+              <span class="setting-desc">{{ $t("settings.trash.retainDaysHint") }}</span>
             </div>
             <div class="setting-control">
               <input
@@ -371,7 +371,7 @@ async function save() {
                 min="1"
                 max="365"
                 :disabled="!form.trash.auto_clean"
-                :aria-label="$t('settings.trashRetainDays')"
+                :aria-label="$t('settings.trash.retainDays')"
               />
             </div>
           </div>
@@ -379,42 +379,42 @@ async function save() {
       </section>
 
       <section class="settings-section">
-        <h2 class="section-title">{{ $t("settings.section.system") }}</h2>
+        <h2 class="section-title">{{ $t("common.option.system") }}</h2>
         <ScCard flush>
           <!-- 自动启动 -->
           <div v-if="!mobile" class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.autostart") }}</span>
-              <span class="setting-desc">{{ $t("settings.autostartHint") }}</span>
+              <span class="setting-label">{{ $t("settings.general.autostart") }}</span>
+              <span class="setting-desc">{{ $t("settings.general.autostartHint") }}</span>
               <span v-if="autostartError" class="setting-message error">{{ autostartError }}</span>
             </div>
             <div class="setting-control">
-              <ScSwitch v-model="autostart" :aria-label="$t('settings.autostart')" @change="toggleAutostart" />
+              <ScSwitch v-model="autostart" :aria-label="$t('settings.general.autostart')" @change="toggleAutostart" />
             </div>
           </div>
 
           <!-- 记住窗口 -->
           <div v-if="!mobile" class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.rememberWindow") }}</span>
-              <span class="setting-desc">{{ $t("settings.rememberWindowHint") }}</span>
+              <span class="setting-label">{{ $t("settings.window.remember") }}</span>
+              <span class="setting-desc">{{ $t("settings.window.rememberHint") }}</span>
             </div>
             <div class="setting-control">
-              <ScSwitch v-model="form.ui.remember_window" :aria-label="$t('settings.rememberWindow')" />
+              <ScSwitch v-model="form.ui.remember_window" :aria-label="$t('settings.window.remember')" />
             </div>
           </div>
 
           <!-- 关闭操作 -->
           <div v-if="!mobile" class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.closeAction") }}</span>
-              <span class="setting-desc">{{ $t("settings.closeActionHint") }}</span>
+              <span class="setting-label">{{ $t("settings.window.closeAction") }}</span>
+              <span class="setting-desc">{{ $t("settings.window.closeActionHint") }}</span>
             </div>
             <div class="setting-control">
               <ScSegmented
                 v-model="form.ui.close_action"
                 :items="closeActionOptions"
-                :aria-label="$t('settings.closeAction')"
+                :aria-label="$t('settings.window.closeAction')"
               />
             </div>
           </div>
@@ -422,8 +422,8 @@ async function save() {
           <!-- 检测更新 -->
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-label">{{ $t("settings.updateSection") }}</span>
-              <span class="setting-desc">{{ $t("settings.updateHint") }}</span>
+              <span class="setting-label">{{ $t("settings.update.section") }}</span>
+              <span class="setting-desc">{{ $t("settings.update.hint") }}</span>
             </div>
             <div class="setting-control">
               <ScButton
@@ -432,9 +432,9 @@ async function save() {
                 :aria-busy="updateState.status === 'checking'"
                 @click="onCheckUpdate"
               >
-                {{ updateState.status === "checking" ? $t("settings.checkingUpdate") : $t("settings.checkUpdate") }}
+                {{ updateState.status === "checking" ? $t("settings.update.checking") : $t("settings.update.check") }}
               </ScButton>
-              <ScButton v-if="hasUpdate" @click="openUpdateDialog">{{ $t("update.openDialog") }}</ScButton>
+              <ScButton v-if="hasUpdate" @click="openUpdateDialog">{{ $t("settings.update.openDialog") }}</ScButton>
             </div>
           </div>
         </ScCard>
@@ -442,7 +442,7 @@ async function save() {
 
       <div class="settings-actions">
         <ScButton type="primary" :disabled="saving" :loading="saving" :aria-busy="saving" @click="save">
-          {{ saving ? $t("settings.saving") : $t("settings.saveButton") }}
+          {{ saving ? $t("common.state.saving") : $t("settings.base.saveButton") }}
         </ScButton>
         <span class="form-status" :class="{ error: failed }">{{ status }}</span>
       </div>

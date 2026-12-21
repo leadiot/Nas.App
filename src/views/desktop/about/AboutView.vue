@@ -27,18 +27,18 @@ const GITHUB_URL = "https://github.com/leadiot/nas.app";
 
 // 相关链接：图标方块 + 标题 + 副标题 + 外链箭头的卡片网格
 const linkItems = computed(() => [
-  { tone: "site", icon: "globe", titleKey: "about.site", subtitle: SITE_URL, url: SITE_URL },
-  { tone: "contact", icon: "chat", titleKey: "about.contact", subtitleKey: "about.qqGroup", url: "https://qm.qq.com/cgi-bin/qm/qr?k=&group_code=423358584" },
-  { tone: "issue", icon: "bug", titleKey: "about.issue", subtitleKey: "about.issue.subtitle", action: "issue" },
-  { tone: "atomgit", icon: "atomgit", titleKey: "about.repoAtomGit", subtitle: ATOMGIT_URL, url: ATOMGIT_URL },
-  { tone: "gitee", icon: "gitee", titleKey: "about.repoGitee", subtitle: GITEE_URL, url: GITEE_URL },
-  { tone: "github", icon: "github", titleKey: "about.repoGithub", subtitle: GITHUB_URL, url: GITHUB_URL },
+  { tone: "site", icon: "globe", titleKey: "about.link.site", subtitle: SITE_URL, url: SITE_URL },
+  { tone: "contact", icon: "chat", titleKey: "about.info.contact", subtitleKey: "about.info.qqGroup", url: "https://qm.qq.com/cgi-bin/qm/qr?k=&group_code=423358584" },
+  { tone: "issue", icon: "bug", titleKey: "about.issue.entry", subtitleKey: "about.issue.subtitle", action: "issue" },
+  { tone: "atomgit", icon: "atomgit", titleKey: "about.link.repoAtomGit", subtitle: ATOMGIT_URL, url: ATOMGIT_URL },
+  { tone: "gitee", icon: "gitee", titleKey: "about.link.repoGitee", subtitle: GITEE_URL, url: GITEE_URL },
+  { tone: "github", icon: "github", titleKey: "about.link.repoGithub", subtitle: GITHUB_URL, url: GITHUB_URL },
 ]);
 
 const ISSUE_TYPES = [
-  { key: "bug", labelKey: "about.issue.type.bug" },
-  { key: "feature", labelKey: "about.issue.type.feature" },
-  { key: "other", labelKey: "about.issue.type.other" },
+  { key: "bug", labelKey: "about.issue.typeBug" },
+  { key: "feature", labelKey: "about.issue.typeFeature" },
+  { key: "other", labelKey: "common.option.other" },
 ];
 
 const info = ref(null);
@@ -103,7 +103,7 @@ async function copy(text) {
   error.value = "";
   try {
     await navigator.clipboard.writeText(text);
-    notice.value = t("about.copied");
+    notice.value = t("common.state.copied");
   } catch (e) {
     error.value = errorText(e);
   }
@@ -156,7 +156,7 @@ async function onVersionTap() {
     if (enabled === null) {
       return;
     }
-    notice.value = t(enabled ? "mine.debugOn" : "mine.debugOff");
+    notice.value = t(enabled ? "mine.debug.on" : "mine.debug.off");
   } catch (e) {
     toastError(errorText(e));
   }
@@ -164,36 +164,36 @@ async function onVersionTap() {
 </script>
 
 <template>
-  <ScPage :title="$t('about.title')" :description="$t('about.description')">
+  <ScPage :title="$t('menu.system.about')" :description="$t('about.base.description')">
     <div class="about">
       <!-- 应用信息 -->
       <ScCard>
-        <h3 class="about-card-title">{{ $t("about.infoTitle") }}</h3>
+        <h3 class="about-card-title">{{ $t("about.info.title") }}</h3>
         <dl class="about-grid">
           <div class="about-cell">
-            <dt>{{ $t("about.version") }}</dt>
+            <dt>{{ $t("about.info.version") }}</dt>
             <dd @click="onVersionTap">
               {{ versionText }}
             </dd>
           </div>
           <div class="about-cell">
-            <dt>{{ $t("about.releaseDate") }}</dt>
+            <dt>{{ $t("about.info.releaseDate") }}</dt>
             <dd>{{ RELEASE_DATE || "—" }}</dd>
           </div>
           <div class="about-cell">
-            <dt>{{ $t("about.platform") }}</dt>
+            <dt>{{ $t("about.info.platform") }}</dt>
             <dd>{{ platformText || "—" }}</dd>
           </div>
           <div class="about-cell">
-            <dt>{{ $t("about.tauri") }}</dt>
+            <dt>{{ $t("about.info.tauri") }}</dt>
             <dd>{{ info?.tauriVersion || "—" }}</dd>
           </div>
           <div class="about-cell about-cell-wide">
-            <dt>{{ $t("about.dataDir") }}</dt>
+            <dt>{{ $t("about.info.dataDir") }}</dt>
             <dd class="about-cell-path">
               <span class="about-path">{{ info?.dataDir || "—" }}</span>
               <button v-if="info?.dataDir" type="button" class="link-btn" @click="copy(info.dataDir)">
-                {{ $t("about.copy") }}
+                {{ $t("common.action.copy") }}
               </button>
             </dd>
           </div>
@@ -201,13 +201,13 @@ async function onVersionTap() {
       </ScCard>
 
       <ScCard>
-        <h3 class="about-card-title">{{ $t("about.introTitle") }}</h3>
-        <p class="about-intro">{{ $t("about.intro") }}</p>
+        <h3 class="about-card-title">{{ $t("about.info.introTitle") }}</h3>
+        <p class="about-intro">{{ $t("about.base.intro") }}</p>
       </ScCard>
 
       <!-- 相关链接 -->
       <ScCard>
-        <h3 class="about-card-title">{{ $t("about.linksTitle") }}</h3>
+        <h3 class="about-card-title">{{ $t("about.link.title") }}</h3>
         <div class="about-links-grid">
           <button
             v-for="item in linkItems"
@@ -230,7 +230,7 @@ async function onVersionTap() {
     </div>
 
     <!-- Issue 提交：在客户端整理好标题与报告正文，再由浏览器打开 AtomGit 新建页 -->
-    <ScDialog v-model:open="issueOpen" :title="$t('about.issue')" width="620px">
+    <ScDialog v-model:open="issueOpen" :title="$t('about.issue.entry')" width="620px">
       <div class="issue-form">
         <p class="issue-hint">{{ $t("about.issue.hint") }}</p>
         <label class="issue-field">
@@ -271,7 +271,7 @@ async function onVersionTap() {
         </p>
       </div>
       <template #actions>
-        <ScButton variant="text" @click="issueOpen = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton variant="text" @click="issueOpen = false">{{ $t("common.action.cancel") }}</ScButton>
         <ScButton variant="plain" @click="copyIssueBody">{{ $t("about.issue.copy") }}</ScButton>
         <ScButton type="primary" @click="submitIssue">{{ $t("about.issue.open") }}</ScButton>
       </template>

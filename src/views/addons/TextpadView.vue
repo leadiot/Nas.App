@@ -75,13 +75,13 @@ async function saveFile() {
 
   busy.value = true;
   error.value = "";
-  status.value = "addons.textpad.saving";
+  status.value = "common.state.saving";
 
   try {
     const file = await textWrite(target, content.value);
     path.value = file.path;
     size.value = file.size;
-    status.value = "addons.textpad.saved";
+    status.value = "common.state.saved";
   } catch (e) {
     status.value = "";
     error.value = errorText(e);
@@ -92,10 +92,10 @@ async function saveFile() {
 </script>
 
 <template>
-  <ScPage :title="$t('addons.textpad.title')" :description="$t('addons.textpad.description')">
+  <ScPage :title="$t('menu.app.textpad')" :description="$t('addons.textpad.description')">
     <template #actions>
-      <ScButton type="primary" :disabled="busy" :loading="busy" :aria-busy="busy" @click="saveFile">{{ $t("common.save") }}</ScButton>
-      <ScButton :disabled="busy" @click="openFile">{{ $t("common.open") }}</ScButton>
+      <ScButton type="primary" :disabled="busy" :loading="busy" :aria-busy="busy" @click="saveFile">{{ $t("common.action.save") }}</ScButton>
+      <ScButton :disabled="busy" @click="openFile">{{ $t("common.action.open") }}</ScButton>
     </template>
 
     <div class="path-row">
@@ -123,7 +123,7 @@ async function saveFile() {
         <span class="editor-status-right">
           <label class="checkbox">
             <input v-model="wrap" type="checkbox" />
-            {{ $t("addons.textpad.wrap") }}
+            {{ $t("common.option.wordWrap") }}
           </label>
           <span v-if="status" class="editor-state">{{ $t(status) }}</span>
           <span class="editor-hint">{{ $t("addons.textpad.shortcuts") }}</span>

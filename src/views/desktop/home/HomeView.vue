@@ -75,7 +75,7 @@ function openQuick(entry) {
     goTo(entry.page);
     return;
   }
-  error.value = t("home.quickUnsupported");
+  error.value = t("home.search.quickUnsupported");
 }
 
 function scrollTicker(index) {
@@ -222,7 +222,7 @@ onActivated(loadRecent);
         </div>
       </div>
       <div v-if="cards.length > 1" class="ticker-controls">
-        <button type="button" class="ticker-arrow" :aria-label="$t('home.ticker.prev')"
+        <button type="button" class="ticker-arrow" :aria-label="$t('common.action.prev')"
           @click="scrollTicker(activeDot - 1)">
           <ScIcon name="chevron-left" :size="16" />
         </button>
@@ -231,7 +231,7 @@ onActivated(loadRecent);
             :class="{ active: index === activeDot }" :aria-label="$t('home.ticker.go', { index: index + 1 })"
             @click="scrollTicker(index)" />
         </div>
-        <button type="button" class="ticker-arrow" :aria-label="$t('home.ticker.next')"
+        <button type="button" class="ticker-arrow" :aria-label="$t('common.action.next')"
           @click="scrollTicker(activeDot + 1)">
           <ScIcon name="chevron-right" :size="16" />
         </button>
@@ -242,7 +242,7 @@ onActivated(loadRecent);
       <ScCard flush class="quick-panel">
         <header class="panel-head">
           <h2>{{ $t("home.section.quick") }}</h2>
-          <!-- <p>{{ $t("home.section.quick.hint") }}</p> -->
+          <!-- <p>{{ $t("home.section.quickHint") }}</p> -->
         </header>
         <div class="quick-grid">
           <button v-for="entry in QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"

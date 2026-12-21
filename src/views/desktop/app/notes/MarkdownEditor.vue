@@ -58,10 +58,10 @@ function onInput(event) {
       <button type="button" class="md-btn" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')">
         <ScIcon name="format-bold" />
       </button>
-      <button type="button" class="md-btn" :title="$t('app.notes.mdItalic')" @click="wrapInline('*', '*')">
+      <button type="button" class="md-btn" :title="$t('common.format.italic')" @click="wrapInline('*', '*')">
         <ScIcon name="format-italic" />
       </button>
-      <button type="button" class="md-btn" :title="$t('app.notes.mdStrike')" @click="wrapInline('~~', '~~')">
+      <button type="button" class="md-btn" :title="$t('common.format.strikethrough')" @click="wrapInline('~~', '~~')">
         <ScIcon name="format-strike-through" />
       </button>
       <span class="note-toolbar-sep"></span>
@@ -87,7 +87,7 @@ function onInput(event) {
       </button>
       <span class="md-spacer"></span>
       <button type="button" class="md-btn md-toggle" @click="previewMode = !previewMode">
-        {{ previewMode ? $t("app.notes.mdEdit") : $t("app.notes.mdPreview") }}
+        {{ previewMode ? $t("common.action.edit") : $t("app.notes.mdPreview") }}
       </button>
     </div>
     <textarea

@@ -21,11 +21,11 @@ import { previewRequest, removePreviewEntry } from "@/views/common/filePreview";
 import { useBackHandler } from "@/composables/useBackHandler";
 
 const TIMER_OPTIONS = [
-  { value: "", key: "app.audioPlayer.timer.cancel" },
-  { value: "current", key: "app.audioPlayer.timer.finishCurrent" },
-  { value: "30", key: "app.audioPlayer.timer.minutes", count: 30 },
-  { value: "60", key: "app.audioPlayer.timer.minutes", count: 60 },
-  { value: "90", key: "app.audioPlayer.timer.minutes", count: 90 },
+  { value: "", key: "app.audioPlayer.timerCancel" },
+  { value: "current", key: "app.audioPlayer.timerFinishCurrent" },
+  { value: "30", key: "app.audioPlayer.timerMinutes", count: 30 },
+  { value: "60", key: "app.audioPlayer.timerMinutes", count: 60 },
+  { value: "90", key: "app.audioPlayer.timerMinutes", count: 90 },
 ];
 
 // 封面底部的装饰性均衡器：不读取音频数据，按固定参数错峰动画，随播放状态起伏。
@@ -107,7 +107,7 @@ function cycleMode() {
 }
 
 const timerText = computed(() => {
-  if (state.timerMode === "current") return t("app.audioPlayer.timer.finishCurrent");
+  if (state.timerMode === "current") return t("app.audioPlayer.timerFinishCurrent");
   if (state.timerMode === "minutes") return formatTime(state.timerRemaining);
   return "";
 });
@@ -195,11 +195,11 @@ onActivated(() => {
 <template>
   <div class="audio-viewer">
     <header class="top-bar">
-      <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
+      <button type="button" class="bar-btn" :aria-label="$t('common.action.back')" @click="close">
         <ScIcon name="arrow-back" />
       </button>
       <span class="top-title">{{ $t("app.audioPlayer.title") }}</span>
-      <span v-if="timerText" class="timer-left">{{ $t("app.audioPlayer.timer.active", { time: timerText }) }}</span>
+      <span v-if="timerText" class="timer-left">{{ $t("app.audioPlayer.timerActive", { time: timerText }) }}</span>
       <ScPopupMenu :items="timerItems" align="end" :aria-label="$t('app.audioPlayer.timer')" @select="setTimer">
         <template #trigger="{ bind }">
           <button type="button" class="bar-btn" v-bind="bind" :aria-label="$t('app.audioPlayer.timer')">
@@ -244,7 +244,7 @@ onActivated(() => {
           class="seek"
           :max="duration || 0"
           :disabled="!duration"
-          :aria-label="$t('videoPlayer.play')"
+          :aria-label="$t('common.action.play')"
           @input="onSeekInput"
           @change="onSeekChange"
         />
@@ -255,14 +255,14 @@ onActivated(() => {
         <button type="button" class="bar-btn" :aria-label="$t(mode)" @click="cycleMode">
           <ScIcon :name="modeIcon" />
         </button>
-        <button type="button" class="bar-btn" :aria-label="$t('imageViewer.prev')" @click="prev">
+        <button type="button" class="bar-btn" :aria-label="$t('common.action.prev')" @click="prev">
           <ScIcon name="skip-previous" />
         </button>
-        <button type="button" class="play-btn" :aria-label="playing ? $t('videoPlayer.pause') : $t('videoPlayer.play')"
+        <button type="button" class="play-btn" :aria-label="playing ? $t('common.action.pause') : $t('common.action.play')"
           @click="togglePlay">
           <ScIcon :name="playing ? 'pause' : 'play'" />
         </button>
-        <button type="button" class="bar-btn" :aria-label="$t('imageViewer.next')" @click="next">
+        <button type="button" class="bar-btn" :aria-label="$t('common.action.next')" @click="next">
           <ScIcon name="skip-next" />
         </button>
         <button type="button" class="bar-btn" :aria-label="$t('app.audioPlayer.playlist')"
@@ -300,9 +300,9 @@ onActivated(() => {
   <ScDialog v-model:open="deleteOpen" :title="$t('app.audioPlayer.deleteTrack')">
     <p class="delete-tip">{{ $t("app.audioPlayer.deleteTrackConfirm", { name: current?.name || "" }) }}</p>
     <template #actions>
-      <ScButton variant="text" @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
+      <ScButton variant="text" @click="deleteOpen = false">{{ $t("common.action.cancel") }}</ScButton>
       <ScButton type="danger" :loading="deleting" @click="deleteCurrent">
-        {{ $t("common.delete") }}
+        {{ $t("common.action.delete") }}
       </ScButton>
     </template>
   </ScDialog>

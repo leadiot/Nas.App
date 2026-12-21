@@ -77,7 +77,7 @@ const columnPanelOpen = ref(false);
 
 // 桌面宽屏保留完整层级、不折叠（任意一级均可点击回跳）；首级显示空间名
 const crumbItems = computed(() => stack.value.map((node, index) => ({
-  label: index === 0 ? t(SPACE_LABEL_KEY[space] ?? "files.rootDir") : node.name,
+  label: index === 0 ? t(SPACE_LABEL_KEY[space] ?? "common.space.root") : node.name,
   index,
   current: index === stack.value.length - 1,
 })));
@@ -170,7 +170,7 @@ function lock() {
 </script>
 
 <template>
-  <ScPage fill :title="$t('files.private.title')" :description="$t('files.private.description')">
+  <ScPage fill :title="$t('common.space.secret')" :description="$t('files.private.description')">
     <template #actions>
       <ScButton v-if="!locked" @click="lock">
         {{ $t("files.private.lock") }}
@@ -183,20 +183,20 @@ function lock() {
       <div class="toolbar">
         <div class="toolbar-group">
           <ScButton :disabled="!canGoUp || loading" @click="goUp">
-            {{ $t("common.up") }}
+            {{ $t("common.action.up") }}
           </ScButton>
           <ScButton :disabled="loading" @click="load">
-            {{ $t("common.refresh") }}
+            {{ $t("common.action.refresh") }}
           </ScButton>
           <ScButton type="primary" :disabled="busy" @click="openCreate">
-            {{ $t("files.newFolder") }}
+            {{ $t("files.action.newFolder") }}
           </ScButton>
           <!-- 重命名/删除入口临时隐藏：待产品确认后移除 v-if 即可恢复，对话框逻辑保留 -->
           <ScButton :disabled="busy || selectedIds.length !== 1" @click="openRename" v-if="false">
-            {{ $t("common.rename") }}
+            {{ $t("common.action.rename") }}
           </ScButton>
           <ScButton type="danger" :disabled="busy || selectedIds.length === 0" @click="openDelete" v-if="false">
-            {{ $t("common.delete") }}
+            {{ $t("common.action.delete") }}
           </ScButton>
         </div>
         <div class="toolbar-group">
@@ -204,7 +204,7 @@ function lock() {
             <input v-model="keyword" class="input" type="search"
               :placeholder="$t('files.table.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
             <ScButton @click="applySearch">
-              {{ $t("common.search") }}
+              {{ $t("common.action.search") }}
             </ScButton>
           </ScInputGroup>
         </div>
@@ -218,7 +218,7 @@ function lock() {
       <div v-else-if="notice" class="notice">{{ notice }}</div>
 
       <ScTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items" :loading="loading"
-        :row-class="rowClass" :empty-text="key ? $t('files.table.emptyFiltered') : $t('files.currentEmpty')"
+        :row-class="rowClass" :empty-text="key ? $t('files.table.emptyFiltered') : $t('files.list.empty')"
         @row-click="toggle" @row-dblclick="onRowDblclick">
         <template #cell-name="{ row }">
           <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
@@ -227,7 +227,7 @@ function lock() {
           <span class="file-name">{{ row.name }}</span>
         </template>
         <template #cell-type="{ row }">
-          {{ row.type === FILE_TYPE.DIR ? $t("files.folder") : $t("files.file") }}
+          {{ row.type === FILE_TYPE.DIR ? $t("common.resource.folder") : $t("common.resource.file") }}
         </template>
         <template #cell-size="{ row }">
           {{ row.type === FILE_TYPE.DIR ? "—" : formatSize(row.size) }}
@@ -242,13 +242,13 @@ function lock() {
           </span>
           <div class="pager">
             <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">
-              {{ $t("files.prevPage") }}
+              {{ $t("files.list.prevPage") }}
             </ScButton>
             <span class="pager-text">
               {{ $t("files.table.pageInfo", { page, pages: totalPages }) }}
             </span>
             <ScButton :disabled="!canNext || loading" @click="changePage(1)">
-              {{ $t("files.nextPage") }}
+              {{ $t("files.list.nextPage") }}
             </ScButton>
           </div>
         </div>
@@ -265,12 +265,12 @@ function lock() {
           {{ $t("files.remote.deleteConfirm", { count: selectedIds.length }) }}
         </p>
         <input v-else v-model="dialogValue" class="dialog-input" :placeholder="dialog.mode === 'create'
-          ? $t('files.folderNamePlaceholder')
-          : $t('files.newNamePlaceholder')
+          ? $t('files.field.folderNamePlaceholder')
+          : $t('files.field.newNamePlaceholder')
           " @keyup.enter="confirmDialog" />
         <template #actions>
           <ScButton :disabled="busy" @click="closeDialog">
-            {{ $t("common.cancel") }}
+            {{ $t("common.action.cancel") }}
           </ScButton>
           <ScButton type="danger" :disabled="busy" @click="confirmDialog">
             {{ dialog.confirmText }}
@@ -282,7 +282,7 @@ function lock() {
         <p class="dialog-text">{{ $t("files.remote.unknownMessage", { name: unknown.row.name }) }}</p>
         <template #actions>
           <ScButton :disabled="unknownBusy" @click="closeUnknown">
-            {{ $t("common.cancel") }}
+            {{ $t("common.action.cancel") }}
           </ScButton>
           <ScButton type="primary" :disabled="unknownBusy" @click="openWithSystem">
             {{ unknownBusy ? $t("files.remote.opening") : $t("files.remote.openWithSystem") }}

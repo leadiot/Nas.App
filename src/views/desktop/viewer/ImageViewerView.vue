@@ -378,13 +378,13 @@ async function setWallpaper() {
     } else {
       const id = c.resId || c.id;
       if (!id) {
-        throw new Error(t("viewer.setWallpaperFailed"));
+        throw new Error(t("viewer.image.setWallpaperFailed"));
       }
       await apiSetWallpaper(id, c.name || "");
     }
-    toastSuccess(t("viewer.setWallpaperSuccess"));
+    toastSuccess(t("viewer.image.setWallpaperSuccess"));
   } catch (e) {
-    toastError(errorText(e) || t("viewer.setWallpaperFailed"));
+    toastError(errorText(e) || t("viewer.image.setWallpaperFailed"));
   }
 }
 
@@ -401,7 +401,7 @@ async function removeCurrent() {
       await localDelete(item.path);
     }
     deleteOpen.value = false;
-    toastSuccess(t("imageViewer.deleted"));
+    toastSuccess(t("viewer.image.deleted"));
 
     // 本地隐藏 + 向上抛事件；页签页面模式再同步全局预览状态。
     const at = index.value;
@@ -447,14 +447,14 @@ defineExpose({ step, resetTransform });
 <template>
   <div v-if="!hasImages" class="viewer-empty-page">
     <p>{{ $t("files.preview.noFile") }}</p>
-    <ScButton @click="goTo(PAGE_KEYS.folders)">{{ $t("menu.folders") }}</ScButton>
+    <ScButton @click="goTo(PAGE_KEYS.folders)">{{ $t("menu.space.folders") }}</ScButton>
   </div>
 
   <div v-else class="image-player" :class="{ fullscreen }" tabindex="0" @keydown="onKeydown">
     <div class="ip-top">
       <span class="ip-counter">（{{ index + 1 }} / {{ list.length }}）</span>
       <span class="ip-name" :title="current?.name">{{ current?.name }}</span>
-      <button type="button" class="ip-close" :aria-label="$t('common.close')" @click="handleClose">
+      <button type="button" class="ip-close" :aria-label="$t('common.action.close')" @click="handleClose">
         <ScIcon name="close" />
       </button>
     </div>
@@ -464,7 +464,7 @@ defineExpose({ step, resetTransform });
         type="button"
         class="ip-nav ip-nav-prev"
         :disabled="list.length < 2"
-        :title="$t('viewer.prev')"
+        :title="$t('common.action.prev')"
         @click="step(-1)"
       >
         <ScIcon name="chevron-right" style="transform: scaleX(-1)" />
@@ -495,26 +495,26 @@ defineExpose({ step, resetTransform });
         />
         <div v-if="showLoading" class="ip-state ip-state-loading">
           <span class="loading-spinner" aria-hidden="true"></span>
-          <span>{{ $t("imageViewer.loading") }}</span>
+          <span>{{ $t("viewer.image.loading") }}</span>
           <span v-if="current?.name" class="ip-state-name" :title="current.name">{{ current.name }}</span>
           <span v-if="list.length > 1" class="ip-state-index">{{ index + 1 }} / {{ list.length }}</span>
         </div>
         <div v-else-if="failed" class="ip-state ip-state-error">
           <ScIcon name="toast-alert" :size="40" color="var(--sc-on-surface-hint)" />
-          <span>{{ $t("imageViewer.loadFailed") }}</span>
+          <span>{{ $t("viewer.image.loadFailed") }}</span>
           <span v-if="current?.name" class="ip-state-name" :title="current.name">{{ current.name }}</span>
           <ScButton round class="retry-btn" @click="retryLoad">
-            {{ $t("common.retry") }}
+            {{ $t("common.action.retry") }}
           </ScButton>
         </div>
-        <p v-else-if="!currentSrc" class="stage-empty">{{ $t("viewer.imageEmpty") }}</p>
+        <p v-else-if="!currentSrc" class="stage-empty">{{ $t("viewer.image.empty") }}</p>
       </div>
 
       <button
         type="button"
         class="ip-nav ip-nav-next"
         :disabled="list.length < 2"
-        :title="$t('viewer.next')"
+        :title="$t('common.action.next')"
         @click="step(1)"
       >
         <ScIcon name="chevron-right" />
@@ -528,7 +528,7 @@ defineExpose({ step, resetTransform });
             type="button"
             class="ip-tool"
             :disabled="scale <= MIN_SCALE"
-            :title="$t('viewer.zoomOut')"
+            :title="$t('viewer.image.zoomOut')"
             @click="zoom(1 / 1.2)"
           >
             <ScIcon name="zoom-out" />
@@ -536,7 +536,7 @@ defineExpose({ step, resetTransform });
           <button
             type="button"
             class="ip-zoom-level"
-            :title="$t('viewer.reset')"
+            :title="$t('viewer.image.reset')"
             @click="resetTransform"
           >
             {{ zoomPercent }}
@@ -545,7 +545,7 @@ defineExpose({ step, resetTransform });
             type="button"
             class="ip-tool"
             :disabled="scale >= MAX_SCALE"
-            :title="$t('viewer.zoomIn')"
+            :title="$t('viewer.image.zoomIn')"
             @click="zoom(1.2)"
           >
             <ScIcon name="zoom-in" />
@@ -553,7 +553,7 @@ defineExpose({ step, resetTransform });
           <button
             type="button"
             class="ip-tool"
-            :title="fullscreen ? $t('viewer.exitFullscreen') : $t('viewer.fullscreen')"
+            :title="fullscreen ? $t('viewer.image.exitFullscreen') : $t('common.action.fullscreen')"
             @click="toggleFullscreen"
           >
             <ScIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
@@ -562,7 +562,7 @@ defineExpose({ step, resetTransform });
           <button
             type="button"
             class="ip-tool"
-            :title="$t('viewer.rotateLeft')"
+            :title="$t('viewer.image.rotateLeft')"
             @click="rotateLeft"
           >
             <ScIcon name="rotate" style="transform: scaleX(-1)" />
@@ -570,7 +570,7 @@ defineExpose({ step, resetTransform });
           <button
             type="button"
             class="ip-tool"
-            :title="$t('viewer.rotateRight')"
+            :title="$t('viewer.image.rotateRight')"
             @click="rotateRight"
           >
             <ScIcon name="rotate" />
@@ -579,7 +579,7 @@ defineExpose({ step, resetTransform });
           <button
             type="button"
             class="ip-tool"
-            :title="$t('viewer.setWallpaper')"
+            :title="$t('viewer.image.setWallpaper')"
             @click="setWallpaper"
           >
             <ScIcon name="wallpaper" />
@@ -589,7 +589,7 @@ defineExpose({ step, resetTransform });
             <button
               type="button"
               class="ip-tool ip-tool-danger"
-              :title="$t('common.delete')"
+              :title="$t('common.action.delete')"
               :disabled="deleting"
               @click="deleteOpen = true"
             >
@@ -600,14 +600,14 @@ defineExpose({ step, resetTransform });
       </div>
     </transition>
 
-    <ScDialog v-model:open="deleteOpen" :title="$t('common.delete')">
+    <ScDialog v-model:open="deleteOpen" :title="$t('common.action.delete')">
       <p class="ip-delete-text">
-        {{ $t("imageViewer.deleteConfirm", { name: current?.name || "" }) }}
+        {{ $t("viewer.image.deleteConfirm", { name: current?.name || "" }) }}
       </p>
       <template #actions>
-        <ScButton @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
+        <ScButton @click="deleteOpen = false">{{ $t("common.action.cancel") }}</ScButton>
         <ScButton type="danger" :disabled="deleting" :loading="deleting" @click="removeCurrent">
-          {{ $t("common.delete") }}
+          {{ $t("common.action.delete") }}
         </ScButton>
       </template>
     </ScDialog>

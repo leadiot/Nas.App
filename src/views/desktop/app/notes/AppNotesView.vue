@@ -16,9 +16,9 @@ import PlainTextEditor from "./PlainTextEditor.vue";
 import RichTextEditor from "./RichTextEditor.vue";
 
 const SAVE_STATE = {
-  saved: "app.notes.saved",
+  saved: "common.state.saved",
   unsaved: "app.notes.unsaved",
-  saving: "app.notes.saving",
+  saving: "common.state.saving",
 };
 
 const notes = ref([]);
@@ -274,7 +274,7 @@ async function syncRemote() {
 
   try {
     const result = await noteSync();
-    notice.value = t("common.syncResult", {
+    notice.value = t("common.message.syncResult", {
       upload: result.uploaded,
       download: result.downloaded,
       failed: result.failed,
@@ -314,12 +314,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('app.notes.title')" :description="$t('app.notes.description')">
+  <ScPage :title="$t('menu.app.notes')" :description="$t('app.notes.description')">
     <template #actions>
-      <ScButton :disabled="loading" @click="search">{{ $t("common.refresh") }}</ScButton>
+      <ScButton :disabled="loading" @click="search">{{ $t("common.action.refresh") }}</ScButton>
       <ScButton type="primary" @click="createNote">{{ $t("app.notes.create") }}</ScButton>
       <ScButton :disabled="syncing || loading" @click="syncRemote">
-        {{ syncing ? $t("common.syncing") : $t("common.sync") }}
+        {{ syncing ? $t("common.state.syncing") : $t("common.action.sync") }}
       </ScButton>
       <label class="note-toggle">
         <input v-model="showArchived" type="checkbox" />
@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="note-items">
-          <p v-if="loading" class="note-empty">{{ $t("common.loading") }}</p>
+          <p v-if="loading" class="note-empty">{{ $t("common.state.loading") }}</p>
           <p v-else-if="visibleNotes.length === 0" class="note-empty">{{ $t("app.notes.empty") }}</p>
           <template v-else>
             <button
@@ -361,7 +361,7 @@ onBeforeUnmount(() => {
                 <span v-if="note.syncHandle === 1" class="note-tag unsynced">{{ $t("app.notes.unsynced") }}</span>
                 <span class="note-item-preview">{{ note.preview || $t("app.notes.emptySummary") }}</span>
               </span>
-              <span class="note-item-delete" :title="$t('common.delete')" @click.stop="requestDelete(note)">×</span>
+              <span class="note-item-delete" :title="$t('common.action.delete')" @click.stop="requestDelete(note)">×</span>
             </button>
           </template>
         </div>
@@ -379,7 +379,7 @@ onBeforeUnmount(() => {
           <input
             v-model="folder"
             class="input note-folder"
-            :placeholder="$t('app.notes.folderPlaceholder')"
+            :placeholder="$t('common.resource.folder')"
             @input="markDirty"
           />
           <select v-model.number="priority" class="input note-priority" @change="markDirty">
@@ -432,10 +432,10 @@ onBeforeUnmount(() => {
     </div>
 
     <ScDialog :open="!!pendingDelete" :title="$t('app.notes.deleteTitle')" @close="pendingDelete = null">
-      <p class="dialog-text">{{ $t("app.notes.deleteConfirm", { name: displayTitle(pendingDelete) }) }}</p>
+      <p class="dialog-text">{{ $t("common.message.deleteConfirmIrreversible", { name: displayTitle(pendingDelete) }) }}</p>
       <template #actions>
-        <ScButton @click="pendingDelete = null">{{ $t("common.cancel") }}</ScButton>
-        <ScButton type="danger" @click="confirmDelete">{{ $t("common.delete") }}</ScButton>
+        <ScButton @click="pendingDelete = null">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="danger" @click="confirmDelete">{{ $t("common.action.delete") }}</ScButton>
       </template>
     </ScDialog>
   </ScPage>

@@ -8,11 +8,11 @@ const open = ref(false);
 const value = ref("system");
 const last = ref("");
 const items = [
-  { key: "system", labelKey: "settings.followSystem" },
-  { key: "light", labelKey: "settings.themeLight" },
-  { key: "dark", labelKey: "settings.themeDark" },
+  { key: "system", labelKey: "settings.language.followSystem" },
+  { key: "light", labelKey: "settings.appearance.themeLight" },
+  { key: "dark", labelKey: "settings.appearance.themeDark" },
   { key: "custom", label: "自定义（直接文案）" },
-  { key: "soon", labelKey: "common.import", disabled: true },
+  { key: "soon", labelKey: "common.action.import", disabled: true },
 ];
 
 // 页面掌控值与显隐：真实场景这里是写配置成功后再关窗，失败要回滚 + 报错。
@@ -30,11 +30,11 @@ import ScChoiceDialog from "@/components/ScChoiceDialog.vue";
 const open = ref(false);
 const value = ref("system");
 const items = [
-  { key: "system", labelKey: "settings.followSystem" },
-  { key: "light", labelKey: "settings.themeLight" },
-  { key: "dark", labelKey: "settings.themeDark" },
+  { key: "system", labelKey: "settings.language.followSystem" },
+  { key: "light", labelKey: "settings.appearance.themeLight" },
+  { key: "dark", labelKey: "settings.appearance.themeDark" },
   { key: "custom", label: "自定义（直接文案）" },
-  { key: "soon", labelKey: "common.import", disabled: true },
+  { key: "soon", labelKey: "common.action.import", disabled: true },
 ];
 
 // 组件只发 select，不改值、不自动关窗
@@ -49,7 +49,7 @@ async function onSelect(key) {
   <ScButton type="primary" @click="open = true">打开选择弹层</ScButton>
   <ScChoiceDialog
     v-model:open="open"
-    :title="$t('mine.appearance')"
+    :title="$t('settings.appearance.mode')"
     :items="items"
     :value="value"
     @select="onSelect"
@@ -62,7 +62,7 @@ const propsInfo = [
   { name: "items", type: "Array", default: "[]", desc: "[{ key, labelKey | label, disabled? }]，labelKey 走 $t；与 ScSegmented / ScTabs / ScPopupMenu 同构" },
   { name: "value", type: "string | number", default: "null", desc: "当前选中项 key，只读展示（选中项显示 check 图标）；组件不提供 v-model" },
   { name: "ariaLabel", type: "string", default: '""', desc: "radiogroup 无障碍名称，默认取 title" },
-  { name: "#actions", type: "slot", default: "内置取消按钮", desc: "底部操作区，默认 $t('common.cancel') 并触发关闭" },
+  { name: "#actions", type: "slot", default: "内置取消按钮", desc: "底部操作区，默认 $t('common.action.cancel') 并触发关闭" },
   { name: "@select", type: "event", default: "—", desc: "点击 / 键盘选中项时触发，参数为 item.key；点击当前项同样触发" },
   { name: "@close", type: "event", default: "—", desc: "请求关闭时触发（遮罩 / 取消 / 返回键），v-model:open 已同步置 false" },
   { name: "键盘", type: "—", default: "—", desc: "role=radiogroup/radio + aria-checked，←/→/Home/End 移动焦点并选中，跳过禁用项" },
@@ -84,7 +84,7 @@ const propsInfo = [
     </div>
     <ScChoiceDialog
       v-model:open="open"
-      :title="$t('mine.appearance')"
+      :title="$t('settings.appearance.mode')"
       :items="items"
       :value="value"
       @select="onSelect"

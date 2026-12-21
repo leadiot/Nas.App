@@ -38,7 +38,7 @@ defineProps({
         v-if="item.dismissible"
         type="button"
         class="sc-notice-bar__close"
-        :aria-label="$t('common.close')"
+        :aria-label="$t('common.action.close')"
         @click="dismissNotice(item.id)"
       >
         ×

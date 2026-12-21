@@ -26,10 +26,10 @@ const fileInput = ref(null);
 usePageToast({ error, notice });
 
 const menuItems = computed(() => [
-  { key: "selectAll", labelKey: "common.selectAll" },
-  { key: "sync", labelKey: "common.sync" },
-  { key: "import", labelKey: "common.import" },
-  { key: "export", labelKey: "common.export" },
+  { key: "selectAll", labelKey: "common.action.selectAll" },
+  { key: "sync", labelKey: "common.action.sync" },
+  { key: "import", labelKey: "common.action.import" },
+  { key: "export", labelKey: "common.action.export" },
 ]);
 
 const visible = computed(() =>
@@ -117,14 +117,14 @@ function exportRows(format) {
     downloadText(`call_log_${stamp}.${format}`, head + body, format === "csv" ? "text/csv" : "text/plain");
   }
   dialog.value = null;
-  notice.value = t("common.export") + ` ${chosen.length}`;
+  notice.value = t("common.action.export") + ` ${chosen.length}`;
 }
 
 function onMenu(key) {
   if (key === "selectAll") selectAll();
   else if (key === "import") fileInput.value?.click();
   else if (key === "export") dialog.value = "export";
-  else if (key === "sync") notice.value = t("app.nativeOnly");
+  else if (key === "sync") notice.value = t("app.base.nativeOnly");
 }
 
 onMounted(() => {
@@ -170,11 +170,11 @@ onDeactivated(() => {
           </span>
         </template>
       </ScListItem>
-      <template #empty><p>{{ $t("common.empty") }}</p></template>
+      <template #empty><p>{{ $t("common.state.empty") }}</p></template>
     </ScList>
     <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importJson" />
 
-    <ScDialog :open="!!dialog" :title="$t('app.exportFormat')" @close="dialog = null">
+    <ScDialog :open="!!dialog" :title="$t('app.base.exportFormat')" @close="dialog = null">
       <template #actions>
         <ScButton @click="exportRows('json')">JSON</ScButton>
         <ScButton @click="exportRows('csv')">CSV</ScButton>

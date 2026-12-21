@@ -27,7 +27,7 @@ const progress = computed(() => {
     <span
       class="tp-ctrl"
       role="button"
-      :aria-label="state.playing ? $t('app.audioPlayer.pause') : $t('app.audioPlayer.play')"
+      :aria-label="state.playing ? $t('common.action.pause') : $t('common.action.play')"
       @click.stop="togglePlay"
     >
       <ScIcon :name="state.playing ? 'pause' : 'play'" :size="13" color="#fff" />

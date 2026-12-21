@@ -87,7 +87,7 @@ defineExpose({
       type="button"
       class="sc-fab"
       :class="{ 'sc-fab--open': open }"
-      :aria-label="$attrs['aria-label'] || $t('common.actions')"
+      :aria-label="$attrs['aria-label'] || $t('common.field.actions')"
       aria-haspopup="menu"
       :aria-expanded="open"
       @click="toggle"

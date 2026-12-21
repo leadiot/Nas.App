@@ -1,6 +1,6 @@
 <!--
  * ScList —— sc 体系列表容器。负责滚动、行间分隔，以及内建的加载态 / 空态。
- * 加载 / 空态文案默认取 common.loading / common.empty，可用 #loading / #empty 插槽覆盖。
+ * 加载 / 空态文案默认取 common.state.loading / common.state.empty，可用 #loading / #empty 插槽覆盖。
  * 只做展示骨架，行内容由 ScListItem（variant=rows）或 ScCard（variant=cards）提供；
  * 业务（图标、打开逻辑、文案）留在页面。cards 形态只负责容器透明与卡片间隙，
  * 圆角 / 描边 / 阴影仍归 ScCard，避免把 ScListItem 改造成卡片。
@@ -35,12 +35,12 @@ defineProps({
     :style="maxHeight ? { maxHeight, overflowY: 'auto' } : undefined"
   >
     <div v-if="loading" class="sc-list__state">
-      <slot name="loading">{{ $t("common.loading") }}</slot>
+      <slot name="loading">{{ $t("common.state.loading") }}</slot>
     </div>
     <div v-else-if="empty" class="sc-list__state sc-list__state--empty">
       <slot name="empty">
         <ScIcon v-if="emptyIcon" :name="emptyIcon" :size="32" color="var(--sc-on-surface-hint)" />
-        <p>{{ $t("common.empty") }}</p>
+        <p>{{ $t("common.state.empty") }}</p>
       </slot>
     </div>
     <slot v-else />

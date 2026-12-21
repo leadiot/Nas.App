@@ -35,7 +35,7 @@ import { joinLocalPath, recordAccess } from "@/views/common/openFile";
 import { useBackHandler } from "@/composables/useBackHandler";
 
 // 仅文件项可左滑，露出一个「详情」按钮（对齐 ResLocalFileAdapter：目录项不参与滑动）
-const SWIPE_ACTIONS = computed(() => [{ key: "detail", label: t("files.remote.detail") }]);
+const SWIPE_ACTIONS = computed(() => [{ key: "detail", label: t("common.action.details") }]);
 
 const root = ref(null);
 // 目录栈：根层不带 dirId，由后端解析成根记录编号；进入子目录时按记录 id 下钻。
@@ -53,14 +53,14 @@ const detail = ref(null); // 左滑「详情」弹窗的条目
 // 系统返回键：目录下钻时回上一级，根目录交由布局退页面（详情弹层由 ScDialog 接管）
 useBackHandler(() => stack.value.length > 1, () => goToCrumb(stack.value.length - 2));
 
-const folderName = computed(() => activeFolder.name || t("menu.syncFiles"));
+const folderName = computed(() => activeFolder.name || t("menu.space.syncFiles"));
 // 目录栈直接映射为路径导航项：末级为当前层，其余可点击回跳
 const crumbItems = computed(() => stack.value.map((crumb, index) => ({
   label: crumb.name,
   index,
   current: index === stack.value.length - 1,
 })));
-const countText = computed(() => t("files.itemCount", { count: entries.value.length }));
+const countText = computed(() => t("files.list.itemCount", { count: entries.value.length }));
 
 /** 台账里存的是虚拟路径（nas:/ 开头），预览与详情需要同步根下的真实路径。 */
 function realPathOf(row) {
@@ -69,16 +69,16 @@ function realPathOf(row) {
 
 function entryDesc(entry) {
   if (entry.isDir) {
-    return t("files.folder");
+    return t("common.resource.folder");
   }
 
   const size = formatSize(entry.size, "");
   const time = formatShortTime(entry.modifyTime, "");
-  return [size, time].filter(Boolean).join(" · ") || t("files.file");
+  return [size, time].filter(Boolean).join(" · ") || t("common.resource.file");
 }
 
 function rowAriaLabel(entry) {
-  return `${t("common.open")} ${entry.name}`;
+  return `${t("common.action.open")} ${entry.name}`;
 }
 
 async function loadDir() {
@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
   <ScPage ref="root" layout="flush" fill>
     <template #actions>
       <template v-if="active">
-        <button type="button" class="appbar-btn" :aria-label="$t('common.refresh')" :disabled="loading"
+        <button type="button" class="appbar-btn" :aria-label="$t('common.action.refresh')" :disabled="loading"
           @click="refresh">
           <ScIcon name="refresh" />
         </button>
@@ -269,7 +269,7 @@ onBeforeUnmount(() => {
             <span class="mobile-empty-icon" aria-hidden="true">
               <ScIcon name="folder" />
             </span>
-            <p class="mobile-empty-text">{{ $t("files.currentEmpty") }}</p>
+            <p class="mobile-empty-text">{{ $t("files.list.empty") }}</p>
           </div>
         </template>
         <ScSwipeRow v-for="entry in entries" :key="entry.path" :actions="entry.isDir ? [] : SWIPE_ACTIONS" :width="88"
@@ -293,31 +293,31 @@ onBeforeUnmount(() => {
           <span class="ms-summary">{{ countText }}</span>
           <ScButton type="primary" :disabled="stack.length <= 1" @click="goUp">
             <ScIcon name="go-up" />
-            <span>{{ $t("common.up") }}</span>
+            <span>{{ $t("common.action.up") }}</span>
           </ScButton>
         </div>
       </template>
     </ScPanel>
 
     <!-- 左滑「详情」：只读展示文件属性（原生另一项「删除」涉及物理删除，本工程暂不提供） -->
-    <ScDialog :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
+    <ScDialog :open="!!detail" :title="$t('common.action.details')" @close="detail = null">
       <dl class="ms-detail">
-        <dt>{{ $t("common.name") }}</dt>
+        <dt>{{ $t("common.field.name") }}</dt>
         <dd>{{ detail.name }}</dd>
-        <dt>{{ $t("common.type") }}</dt>
-        <dd>{{ detail.isDir ? $t("files.folder") : $t("files.file") }}</dd>
-        <dt>{{ $t("files.virtualPath") }}</dt>
+        <dt>{{ $t("common.field.type") }}</dt>
+        <dd>{{ detail.isDir ? $t("common.resource.folder") : $t("common.resource.file") }}</dd>
+        <dt>{{ $t("files.field.virtualPath") }}</dt>
         <dd>{{ detail.path }}</dd>
-        <dt>{{ $t("files.localPath") }}</dt>
+        <dt>{{ $t("files.field.localPath") }}</dt>
         <dd>{{ detail.realPath }}</dd>
-        <dt>{{ $t("common.size") }}</dt>
+        <dt>{{ $t("common.field.size") }}</dt>
         <dd>{{ detail.isDir ? "—" : formatSize(detail.size, "0 B") }}</dd>
-        <dt>{{ $t("common.modified") }}</dt>
+        <dt>{{ $t("common.field.modified") }}</dt>
         <dd>{{ formatTime(detail.modifyTime) }}</dd>
       </dl>
       <template #actions>
         <ScButton @click="detail = null">
-          {{ $t("common.close") }}
+          {{ $t("common.action.close") }}
         </ScButton>
       </template>
     </ScDialog>

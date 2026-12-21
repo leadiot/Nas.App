@@ -55,7 +55,7 @@ useBackHandler(() => open.value, onBack);
         v-if="showBack"
         type="button"
         class="sc-fullscreen-dialog__back"
-        :aria-label="$t('common.back')"
+        :aria-label="$t('common.action.back')"
         @click="onBack"
       >
         <ScIcon name="arrow-back" />

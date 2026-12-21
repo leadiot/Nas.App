@@ -28,7 +28,7 @@ watch(
       <button
         type="button"
         class="doc-back"
-        :aria-label="$t('common.back')"
+        :aria-label="$t('common.action.back')"
         @click="$emit('close')"
       >
         <ScIcon name="arrow-back" />
@@ -44,7 +44,7 @@ watch(
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
         @load="loading = false"
       />
-      <p v-if="loading" class="doc-loading">{{ $t("common.loading") }}</p>
+      <p v-if="loading" class="doc-loading">{{ $t("common.state.loading") }}</p>
     </div>
   </div>
 </template>

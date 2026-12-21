@@ -9,10 +9,10 @@ import { t } from "@/i18n";
 import { WATCH } from "@/enums";
 
 const WATCH_TEXT = {
-  [WATCH.IDLE]: "sync.tasks.state.pending",
-  [WATCH.RUNNING]: "sync.tasks.state.running",
-  [WATCH.PAUSED]: "sync.tasks.state.paused",
-  [WATCH.STOPPED]: "sync.tasks.state.stopped",
+  [WATCH.IDLE]: "sync.tasks.statePending",
+  [WATCH.RUNNING]: "sync.tasks.stateRunning",
+  [WATCH.PAUSED]: "common.state.paused",
+  [WATCH.STOPPED]: "sync.tasks.stateStopped",
 };
 
 const GATE_BANNER_TEXT = {
@@ -24,7 +24,7 @@ const GATE_BANNER_TEXT = {
 /** 状态文案：供直接持有 status 对象的列表行使用。 */
 export function watchStatusText(status) {
   const key = WATCH_TEXT[status?.watch];
-  return key ? t(key) : t("sync.tasks.state.pending");
+  return key ? t(key) : t("sync.tasks.statePending");
 }
 
 /** 闸门暂停提示文案：未暂停或原因未知时返回空串。 */

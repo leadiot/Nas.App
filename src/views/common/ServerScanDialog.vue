@@ -68,35 +68,35 @@ function pick(item) {
 </script>
 
 <template>
-  <ScDialog v-model:open="open" :title="$t('server.scanTitle')" width="440px">
+  <ScDialog v-model:open="open" :title="$t('server.scan.title')" width="440px">
     <div class="scan-body">
-      <p class="scan-hint">{{ $t("server.scanHint") }}</p>
+      <p class="scan-hint">{{ $t("server.scan.hint") }}</p>
 
       <div class="scan-local">
-        <span class="scan-local__label">{{ $t("server.localIp") }}</span>
+        <span class="scan-local__label">{{ $t("server.address.localIp") }}</span>
         <div v-if="localIps.length" class="scan-local__list">
           <span v-for="item in localIps" :key="`${item.ip}/${item.prefix}`" class="scan-local__item"
             :class="{ 'is-skipped': !item.scanned }">
             {{ item.ip }}/{{ item.prefix }}
-            <span v-if="!item.scanned" class="scan-local__tag">{{ $t("server.localIpSkipped") }}</span>
+            <span v-if="!item.scanned" class="scan-local__tag">{{ $t("server.address.localIpSkipped") }}</span>
           </span>
         </div>
-        <span v-else class="scan-local__empty">{{ localIpError || $t("server.localIpEmpty") }}</span>
+        <span v-else class="scan-local__empty">{{ localIpError || $t("server.address.localIpEmpty") }}</span>
       </div>
 
       <div class="scan-port">
-        <label for="scan-port-input">{{ $t("server.port") }}</label>
+        <label for="scan-port-input">{{ $t("server.address.port") }}</label>
         <input id="scan-port-input" v-model="port" class="input" type="number" min="1" max="65535"
           inputmode="numeric" />
         <ScButton :disabled="scanning" :loading="scanning" @click="scan" type="primary">
-          {{ scanning ? $t("server.scanning") : $t("server.scan") }}
+          {{ scanning ? $t("server.scan.scanning") : $t("server.scan.action") }}
         </ScButton>
       </div>
 
       <div v-if="error" class="scan-error">{{ error }}</div>
 
       <div v-if="scanned && !services.length" class="scan-empty">
-        {{ $t("server.scanEmpty") }}
+        {{ $t("server.scan.empty") }}
       </div>
 
       <ul v-if="services.length" class="scan-list">

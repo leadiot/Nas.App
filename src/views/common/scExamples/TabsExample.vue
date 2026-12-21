@@ -5,8 +5,8 @@ import ScTabs from "@/components/ScTabs.vue";
 
 const tab = ref("local");
 const items = [
-  { key: "local", labelKey: "search.local" },
-  { key: "remote", labelKey: "search.remote" },
+  { key: "local", labelKey: "search.result.local" },
+  { key: "remote", labelKey: "common.space.remote" },
 ];
 
 const plainTab = ref("all");
@@ -22,8 +22,8 @@ import ScTabs from "@/components/ScTabs.vue";
 
 const tab = ref("local");
 const items = [
-  { key: "local", labelKey: "search.local" },
-  { key: "remote", labelKey: "search.remote" },
+  { key: "local", labelKey: "search.result.local" },
+  { key: "remote", labelKey: "common.space.remote" },
 ];
 
 // 切换后的业务副作用（如重新请求）留在页面

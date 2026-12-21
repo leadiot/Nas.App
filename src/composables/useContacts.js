@@ -23,23 +23,23 @@ const MIGRATION_KEY = "app.contacts.db_migrated";
 export const CONTACT_FIELD_GROUPS = [
   {
     key: "phones", valueKey: "phone", label: "app.contacts.phone", icon: "phone", prefix: "tel:", defaultType: "MOBILE",
-    types: [["MOBILE", "app.contacts.type.mobile"], ["WORK", "app.contacts.type.work"], ["HOME", "app.contacts.type.home"], ["WORK_FAX", "app.contacts.type.workFax"], ["HOME_FAX", "app.contacts.type.homeFax"], ["OTHER", "app.contacts.type.other"]],
+    types: [["MOBILE", "app.contacts.typeMobile"], ["WORK", "app.contacts.typeWork"], ["HOME", "app.contacts.typeHome"], ["WORK_FAX", "app.contacts.typeWorkFax"], ["HOME_FAX", "app.contacts.typeHomeFax"], ["OTHER", "common.option.other"]],
   },
   {
     key: "emails", valueKey: "email", label: "app.contacts.email", icon: "mail", prefix: "mailto:", defaultType: "HOME",
-    types: [["HOME", "app.contacts.type.personal"], ["WORK", "app.contacts.type.work"], ["OTHER", "app.contacts.type.other"]],
+    types: [["HOME", "app.contacts.typePersonal"], ["WORK", "app.contacts.typeWork"], ["OTHER", "common.option.other"]],
   },
   {
     key: "addresses", valueKey: "address", label: "app.contacts.address", icon: "location", prefix: "geo:0,0?q=", defaultType: "HOME",
-    types: [["HOME", "app.contacts.type.home"], ["WORK", "app.contacts.type.work"], ["OTHER", "app.contacts.type.other"]],
+    types: [["HOME", "app.contacts.typeHome"], ["WORK", "app.contacts.typeWork"], ["OTHER", "common.option.other"]],
   },
   {
     key: "imAddresses", valueKey: "imaddress", label: "app.contacts.social", icon: "chat", defaultType: "WECHAT",
-    types: [["WECHAT", "app.contacts.type.wechat"], ["QQ", "app.contacts.type.qq"], ["WEIBO", "app.contacts.type.weibo"], ["OTHER", "app.contacts.type.other"]],
+    types: [["WECHAT", "app.contacts.typeWechat"], ["QQ", "app.contacts.typeQq"], ["WEIBO", "app.contacts.typeWeibo"], ["OTHER", "common.option.other"]],
   },
   {
     key: "dates", valueKey: "date", label: "app.contacts.dates", icon: "calendar", defaultType: "BIRTHDAY",
-    types: [["BIRTHDAY", "app.contacts.type.birthday"], ["LUNAR_BIRTHDAY", "app.contacts.type.lunarBirthday"], ["ANNIVERSARY", "app.contacts.type.anniversary"]],
+    types: [["BIRTHDAY", "app.contacts.typeBirthday"], ["LUNAR_BIRTHDAY", "app.contacts.typeLunarBirthday"], ["ANNIVERSARY", "app.contacts.typeAnniversary"]],
   },
 ];
 const TEXT_FIELDS = ["name", "firstName", "middleName", "lastName", "namePrefix", "nameSuffix", "nickname", "company", "title", "department", "website", "note", "photoUri", "photoThumbUri", "resId", "source"];
@@ -271,7 +271,7 @@ export function useContacts() {
     try {
       const result = await contactSync();
       if (Number(result?.failed || 0) > 0) error.value = t("app.contacts.syncFailed");
-      else notice.value = t("common.syncDone");
+      else notice.value = t("common.state.syncDone");
       await load();
     } catch (e) { error.value = errorText(e); } finally { busy.value = false; }
   }
@@ -284,7 +284,7 @@ export function useContacts() {
     }
     try {
       const saved = await contactSave({ ...contactPayload(form), name });
-      notice.value = t("app.saved");
+      notice.value = t("common.state.saved");
       await load();
       return { saved, editing: Boolean(form.id) };
     } catch (e) { error.value = errorText(e); return null; }

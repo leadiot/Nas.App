@@ -61,7 +61,7 @@ function onVolumeInput(event) {
           <button
             type="button"
             class="ib main"
-            :title="state.playing ? $t('app.audioPlayer.pause') : $t('app.audioPlayer.play')"
+            :title="state.playing ? $t('common.action.pause') : $t('common.action.play')"
             @click="togglePlay"
           >
             <ScIcon :name="state.playing ? 'pause' : 'play'" :size="18" color="#fff" />

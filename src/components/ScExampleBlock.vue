@@ -63,7 +63,7 @@ async function copyCode() {
 
     <!-- 实时演示 -->
     <section class="sc-example__section">
-      <h3 class="sc-example__label">{{ $t("scdemo.demo") }}</h3>
+      <h3 class="sc-example__label">{{ $t("scdemo.base.demo") }}</h3>
       <div class="sc-example__stage">
         <slot />
       </div>
@@ -72,10 +72,10 @@ async function copyCode() {
     <!-- 使用代码 -->
     <section v-if="code" class="sc-example__section">
       <h3 class="sc-example__label">
-        {{ $t("scdemo.usage") }}
+        {{ $t("scdemo.base.usage") }}
         <button type="button" class="sc-example__copy" @click="copyCode">
           <ScIcon :name="copied ? 'check' : 'file'" />
-          {{ copied ? $t("scdemo.copied") : $t("scdemo.copy") }}
+          {{ copied ? $t("common.state.copied") : $t("scdemo.base.copy") }}
         </button>
       </h3>
       <pre class="sc-example__code"><code>{{ code }}</code></pre>
@@ -83,15 +83,15 @@ async function copyCode() {
 
     <!-- Props 表 -->
     <section v-if="propsInfo.length" class="sc-example__section">
-      <h3 class="sc-example__label">{{ $t("scdemo.props") }}</h3>
+      <h3 class="sc-example__label">{{ $t("scdemo.props.props") }}</h3>
       <div class="sc-example__table-wrap">
         <table class="sc-example__table">
           <thead>
             <tr>
-              <th>{{ $t("scdemo.propName") }}</th>
-              <th>{{ $t("scdemo.propType") }}</th>
-              <th>{{ $t("scdemo.propDefault") }}</th>
-              <th>{{ $t("scdemo.propDesc") }}</th>
+              <th>{{ $t("scdemo.props.name") }}</th>
+              <th>{{ $t("common.field.type") }}</th>
+              <th>{{ $t("scdemo.props.default") }}</th>
+              <th>{{ $t("scdemo.props.desc") }}</th>
             </tr>
           </thead>
           <tbody>

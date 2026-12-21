@@ -113,7 +113,7 @@ export async function openHomeFile(item, folders = []) {
   }
 
   if (!viewer) {
-    showToast(t("doc.unsupported"));
+    showToast(t("doc.base.unsupported"));
     return;
   }
 

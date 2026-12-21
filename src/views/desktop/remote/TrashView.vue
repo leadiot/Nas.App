@@ -128,21 +128,21 @@ async function openWithSystem() {
 const COLUMN_DEFAULTS = [
   {
     key: "name",
-    label: "common.name",
+    label: "common.field.name",
     width: 0,
     class: "cell-name",
     value: (row) => row.name,
   },
   {
     key: "type",
-    label: "common.type",
+    label: "common.field.type",
     width: 110,
     value: (row) =>
-      row.type === FILE_TYPE.DIR ? t("files.folder") : t("files.file"),
+      row.type === FILE_TYPE.DIR ? t("common.resource.folder") : t("common.resource.file"),
   },
   {
     key: "size",
-    label: "common.size",
+    label: "common.field.size",
     width: 110,
     value: (row) => (row.type === FILE_TYPE.DIR ? "" : formatSize(row.size)),
   },
@@ -152,7 +152,7 @@ const COLUMN_DEFAULTS = [
     width: 180,
     value: (row) => formatTime(row),
   },
-  { key: "actions", label: "common.actions", width: 100, class: "col-actions" },
+  { key: "actions", label: "common.field.actions", width: 100, class: "col-actions" },
 ];
 
 const {
@@ -260,7 +260,7 @@ async function exportList(format) {
   try {
     const path = await runExport(format);
     if (path) {
-      notice.value = t("files.trash.exported", { path });
+      notice.value = t("files.table.exported", { path });
     }
   } catch (e) {
     error.value = errorText(e);
@@ -283,7 +283,7 @@ onBeforeUnmount(() => {
     <div class="toolbar">
       <div class="toolbar-group">
         <ScButton :disabled="loading" @click="load">
-          {{ $t("common.refresh") }}
+          {{ $t("common.action.refresh") }}
         </ScButton>
         <ScButton type="primary" :disabled="loading" @click="restore">
           {{ $t("files.trash.restoreSelected") }}
@@ -295,9 +295,9 @@ onBeforeUnmount(() => {
       <div class="toolbar-group">
         <ScInputGroup>
           <input v-model="keyword" class="input" type="search"
-            :placeholder="$t('files.trash.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+            :placeholder="$t('files.table.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
           <ScButton @click="applySearch">
-            {{ $t("common.search") }}
+            {{ $t("common.action.search") }}
           </ScButton>
         </ScInputGroup>
       </div>
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
     <div v-else-if="notice" class="notice">{{ notice }}</div>
 
     <ScTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items"
-      :loading="loading" :empty-text="key ? $t('files.trash.emptyFiltered') : $t('files.trash.empty')
+      :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('files.trash.empty')
         " @row-dblclick="onRowDblclick">
       <template #cell-name="{ row }">
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
@@ -316,7 +316,7 @@ onBeforeUnmount(() => {
         <span class="file-name">{{ row.name }}</span>
       </template>
       <template #cell-type="{ row }">
-        {{ row.type === FILE_TYPE.DIR ? $t("files.folder") : $t("files.file") }}
+        {{ row.type === FILE_TYPE.DIR ? $t("common.resource.folder") : $t("common.resource.file") }}
       </template>
       <template #cell-size="{ row }">
         {{ row.type === FILE_TYPE.DIR ? "—" : formatSize(row.size) }}
@@ -325,7 +325,7 @@ onBeforeUnmount(() => {
       <template #cell-actions="{ row }">
         <div class="row-actions">
           <ScButton @click.stop="detail = row">
-            {{ $t("files.remote.detail") }}
+            {{ $t("common.action.details") }}
           </ScButton>
         </div>
       </template>
@@ -335,7 +335,7 @@ onBeforeUnmount(() => {
       <div class="toolbar-group">
         <span class="toolbar-text">
           {{
-            $t("files.trash.summary", {
+            $t("files.table.summary", {
               total,
               selected: selectedIds.length,
             })
@@ -343,35 +343,35 @@ onBeforeUnmount(() => {
         </span>
         <div class="pager">
           <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">
-            {{ $t("files.prevPage") }}
+            {{ $t("files.list.prevPage") }}
           </ScButton>
           <span class="pager-text">
-            {{ $t("files.trash.pageInfo", { page, pages: totalPages }) }}
+            {{ $t("files.table.pageInfo", { page, pages: totalPages }) }}
           </span>
           <ScButton :disabled="!canNext || loading" @click="changePage(1)">
-            {{ $t("files.nextPage") }}
+            {{ $t("files.list.nextPage") }}
           </ScButton>
         </div>
       </div>
       <div class="footer-tools">
         <div class="tool-menu">
-          <ScButton icon :title="$t('common.export')"
-            :aria-label="$t('common.export')" :disabled="items.length === 0 || exporting"
+          <ScButton icon :title="$t('common.action.export')"
+            :aria-label="$t('common.action.export')" :disabled="items.length === 0 || exporting"
             @click="toggleExportMenu">
             <ScIcon name="download" />
           </ScButton>
           <div v-if="exportMenuOpen" class="tool-popover export-menu">
             <button type="button" class="menu-item" @click="pickExport('csv')">
-              {{ $t("files.trash.exportCsv") }}
+              {{ $t("files.table.exportCsv") }}
             </button>
             <button type="button" class="menu-item" @click="pickExport('json')">
-              {{ $t("files.trash.exportJson") }}
+              {{ $t("files.table.exportJson") }}
             </button>
           </div>
         </div>
         <ColumnSettings v-model:open="columnPanelOpen" :columns="columns" :visible-count="visibleColumns.length"
-          :title="$t('files.trash.columns')" :auto-label="$t('files.trash.columnAuto')"
-          :reset-label="$t('files.trash.columnReset')" @toggle="toggleColumn" @move="moveColumn"
+          :title="$t('files.trash.columns')" :auto-label="$t('files.table.columnAuto')"
+          :reset-label="$t('files.table.columnReset')" @toggle="toggleColumn" @move="moveColumn"
           @width="setColumnWidth" @reset="resetColumns" />
       </div>
     </div>
@@ -380,7 +380,7 @@ onBeforeUnmount(() => {
       <p class="dialog-text">{{ $t("files.remote.unknownMessage", { name: unknown.row.name }) }}</p>
       <template #actions>
         <ScButton :disabled="unknownBusy" @click="closeUnknown">
-          {{ $t("common.cancel") }}
+          {{ $t("common.action.cancel") }}
         </ScButton>
         <ScButton type="primary" :disabled="unknownBusy" @click="openWithSystem">
           {{ unknownBusy ? $t("files.remote.opening") : $t("files.remote.openWithSystem") }}
@@ -392,7 +392,7 @@ onBeforeUnmount(() => {
       <p class="dialog-text">{{ clearTip }}</p>
       <template #actions>
         <ScButton :disabled="clearing" @click="clearOpen = false">
-          {{ $t("common.cancel") }}
+          {{ $t("common.action.cancel") }}
         </ScButton>
         <ScButton type="danger" :disabled="clearing" @click="clear">
           {{ $t("files.trash.clear") }}
@@ -400,22 +400,22 @@ onBeforeUnmount(() => {
       </template>
     </ScDialog>
 
-    <ScDialog :open="!!detail" :title="$t('files.remote.detail')" @close="detail = null">
+    <ScDialog :open="!!detail" :title="$t('common.action.details')" @close="detail = null">
       <dl class="detail-list">
-        <dt>{{ $t("common.name") }}</dt>
+        <dt>{{ $t("common.field.name") }}</dt>
         <dd>{{ detail?.name || "—" }}</dd>
-        <dt>{{ $t("common.path") }}</dt>
+        <dt>{{ $t("common.field.path") }}</dt>
         <dd>{{ detail?.path || "—" }}</dd>
-        <dt>{{ $t("common.type") }}</dt>
-        <dd>{{ detail?.type === FILE_TYPE.DIR ? $t("files.folder") : $t("files.file") }}</dd>
-        <dt>{{ $t("common.size") }}</dt>
+        <dt>{{ $t("common.field.type") }}</dt>
+        <dd>{{ detail?.type === FILE_TYPE.DIR ? $t("common.resource.folder") : $t("common.resource.file") }}</dd>
+        <dt>{{ $t("common.field.size") }}</dt>
         <dd>{{ detail?.type === FILE_TYPE.DIR ? "—" : formatSize(detail?.size) }}</dd>
         <dt>{{ $t("files.trash.deletedAt") }}</dt>
         <dd>{{ detail ? formatTime(detail) : "—" }}</dd>
       </dl>
       <template #actions>
         <ScButton @click="detail = null">
-          {{ $t("common.close") }}
+          {{ $t("common.action.close") }}
         </ScButton>
       </template>
     </ScDialog>

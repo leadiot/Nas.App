@@ -5,41 +5,41 @@
 import { DIRECTION, HANDLE, OPT, RESULT } from "@/enums";
 
 export const dirOptions = [
-  { value: DIRECTION.UPLOAD, label: "common.upload" },
-  { value: DIRECTION.DOWNLOAD, label: "common.download" },
+  { value: DIRECTION.UPLOAD, label: "common.action.upload" },
+  { value: DIRECTION.DOWNLOAD, label: "common.action.download" },
 ];
 
 export const optOptions = [
-  { value: OPT.DELETE, label: "common.delete" },
-  { value: OPT.RESTORE, label: "sync.logs.opt.restore" },
-  { value: OPT.CREATE, label: "sync.logs.opt.create" },
-  { value: OPT.CHANGE, label: "sync.logs.opt.modify" },
-  { value: OPT.RENAME, label: "sync.logs.opt.rename" },
-  { value: OPT.MOVE, label: "sync.logs.opt.move" },
-  { value: OPT.COPY, label: "sync.logs.opt.copy" },
-  { value: OPT.COMPRESS, label: "sync.logs.opt.compress" },
-  { value: OPT.EXTRACT, label: "sync.logs.opt.extract" },
-  { value: OPT.SHARE, label: "sync.logs.opt.share" },
-  { value: OPT.UNSHARE, label: "sync.logs.opt.unshare" },
-  { value: OPT.PRIVATE, label: "sync.logs.opt.private" },
-  { value: OPT.UNPRIVATE, label: "sync.logs.opt.unprivate" },
+  { value: OPT.DELETE, label: "common.action.delete" },
+  { value: OPT.RESTORE, label: "sync.logs.optRestore" },
+  { value: OPT.CREATE, label: "common.action.create" },
+  { value: OPT.CHANGE, label: "sync.logs.optModify" },
+  { value: OPT.RENAME, label: "common.action.rename" },
+  { value: OPT.MOVE, label: "sync.logs.optMove" },
+  { value: OPT.COPY, label: "common.action.copy" },
+  { value: OPT.COMPRESS, label: "sync.logs.optCompress" },
+  { value: OPT.EXTRACT, label: "sync.logs.optExtract" },
+  { value: OPT.SHARE, label: "common.action.share" },
+  { value: OPT.UNSHARE, label: "sync.logs.optUnshare" },
+  { value: OPT.PRIVATE, label: "sync.logs.optPrivate" },
+  { value: OPT.UNPRIVATE, label: "sync.logs.optUnprivate" },
 ];
 
 export const handleOptions = [
-  { value: HANDLE.PENDING, label: "sync.logs.handle.pending" },
-  { value: HANDLE.PAUSED, label: "sync.logs.handle.paused" },
-  { value: HANDLE.RUNNING, label: "sync.logs.handle.running" },
-  { value: HANDLE.DONE, label: "sync.logs.handle.done" },
+  { value: HANDLE.PENDING, label: "sync.logs.handlePending" },
+  { value: HANDLE.PAUSED, label: "sync.logs.handlePaused" },
+  { value: HANDLE.RUNNING, label: "sync.logs.handleRunning" },
+  { value: HANDLE.DONE, label: "common.state.done" },
 ];
 
 export const resultOptions = [
-  { value: RESULT.FAILURE, label: "sync.logs.result.failed" },
-  { value: RESULT.SUCCESS, label: "sync.logs.result.success" },
+  { value: RESULT.FAILURE, label: "sync.logs.resultFailed" },
+  { value: RESULT.SUCCESS, label: "sync.logs.resultSuccess" },
 ];
 
 export const DIR_TEXT = {
-  [DIRECTION.UPLOAD]: "common.upload",
-  [DIRECTION.DOWNLOAD]: "common.download",
+  [DIRECTION.UPLOAD]: "common.action.upload",
+  [DIRECTION.DOWNLOAD]: "common.action.download",
 };
 
 export const OPT_TEXT = Object.fromEntries(
@@ -51,7 +51,7 @@ export const HANDLE_TEXT = Object.fromEntries(
 );
 
 export const RESULT_TEXT = {
-  [RESULT.NONE]: "sync.logs.result.default",
-  [RESULT.FAILURE]: "sync.logs.result.failed",
-  [RESULT.SUCCESS]: "sync.logs.result.success",
+  [RESULT.NONE]: "sync.logs.resultDefault",
+  [RESULT.FAILURE]: "sync.logs.resultFailed",
+  [RESULT.SUCCESS]: "sync.logs.resultSuccess",
 };

@@ -23,9 +23,9 @@ function escapeHtml(text) {
 }
 
 const messageHtml = computed(() => {
-  const text = t("privacy.consent");
-  const termsLabel = t("privacy.termsLabel");
-  const privacyLabel = t("privacy.privacyLabel");
+  const text = t("privacy.consent.text");
+  const termsLabel = t("common.link.terms");
+  const privacyLabel = t("privacy.consent.privacyLabel");
   let html = escapeHtml(text).replace(/\n/g, "<br/>");
   html = html.split(termsLabel).join(`<a class="privacy-link" data-url="${TERMS_PAGE_URL}">${escapeHtml(termsLabel)}</a>`);
   html = html.split(privacyLabel).join(`<a class="privacy-link" data-url="${PRIVACY_PAGE_URL}">${escapeHtml(privacyLabel)}</a>`);
@@ -44,7 +44,7 @@ function onBodyClick(event) {
 <template>
   <div class="privacy-mask">
     <div class="privacy-dialog">
-      <h3 class="privacy-title">{{ $t("privacy.title") }}</h3>
+      <h3 class="privacy-title">{{ $t("privacy.consent.title") }}</h3>
 
       <div class="privacy-scroll" @click="onBodyClick">
         <p class="privacy-text" v-html="messageHtml"></p>
@@ -52,10 +52,10 @@ function onBodyClick(event) {
 
       <div class="privacy-actions">
         <ScButton @click="emit('disagree')">
-          {{ $t("privacy.disagree") }}
+          {{ $t("privacy.consent.disagree") }}
         </ScButton>
         <ScButton type="primary" @click="emit('agree')">
-          {{ $t("privacy.agree") }}
+          {{ $t("privacy.consent.agree") }}
         </ScButton>
       </div>
     </div>

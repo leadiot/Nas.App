@@ -9,7 +9,7 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
 </script>
 
 <template>
-  <ScPage :title="$t('app.list')">
+  <ScPage :title="$t('menu.app.list')">
       <ScList variant="cards" :empty="!ALL_APP_ENTRIES.length">
         <ScCard v-for="entry in ALL_APP_ENTRIES" :key="entry.code" flush>
           <button type="button" class="app-item" @click="goTo(entry.page)">

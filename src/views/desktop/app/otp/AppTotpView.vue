@@ -40,7 +40,7 @@ const columns = [
   { key: "account", label: "app.totp.account", width: 210 },
   { key: "code", label: "app.totp.copy", width: 170 },
   { key: "remaining", label: "app.totp.period", width: 120 },
-  { key: "actions", label: "common.actions", width: 126 },
+  { key: "actions", label: "common.field.actions", width: 126 },
 ];
 const filteredRows = computed(() => {
   const search = key.value.toLowerCase();
@@ -90,7 +90,7 @@ function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
 async function sync() {
   if (syncing.value) return;
   syncing.value = true;
-  try { await otpSync(); notice.value = t("common.syncDone"); await load(); }
+  try { await otpSync(); notice.value = t("common.state.syncDone"); await load(); }
   catch (e) { const message = errorText(e); error.value = /未绑定|绑定设备/.test(message) ? t("app.totp.syncUnbound") : message; }
   finally { syncing.value = false; }
 }
@@ -142,20 +142,20 @@ onBeforeUnmount(stopTimer);
 </script>
 
 <template>
-  <ScPage fill :title="$t('quick.totp')" :description="$t('app.totp.description')">
+  <ScPage fill :title="$t('menu.app.totp')" :description="$t('app.totp.description')">
     <template #actions>
-      <ScButton :disabled="syncing" @click="sync">{{ $t("common.sync") }}</ScButton>
+      <ScButton :disabled="syncing" @click="sync">{{ $t("common.action.sync") }}</ScButton>
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
         <ScButton type="primary" @click="openCreate">{{ $t("app.totp.manual") }}</ScButton>
         <ScButton @click="openUri">{{ $t("app.totp.uri") }}</ScButton>
-        <ScButton type="danger" :disabled="!selected.length" @click="deleteOpen = true">{{ $t("common.delete") }}</ScButton>
+        <ScButton type="danger" :disabled="!selected.length" @click="deleteOpen = true">{{ $t("common.action.delete") }}</ScButton>
       </div>
       <div class="toolbar-group">
         <ScInputGroup>
-          <input v-model="keyword" class="input" type="search" :placeholder="$t('common.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <ScButton @click="applySearch">{{ $t("common.search") }}</ScButton>
+          <input v-model="keyword" class="input" type="search" :placeholder="$t('common.placeholder.search')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+          <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
         </ScInputGroup>
       </div>
     </div>
@@ -164,15 +164,15 @@ onBeforeUnmount(stopTimer);
       <template #cell-account="{ row }">{{ row.account || "—" }}</template>
       <template #cell-code="{ row }"><button type="button" class="code" :title="$t('app.totp.copy')" @click.stop="copyCode(row)">{{ formatCode(codes[String(row.id)] || "") || "—" }}</button></template>
       <template #cell-remaining="{ row }">{{ $t("app.totp.remaining", { count: remainingSeconds(row, now) }) }}</template>
-      <template #cell-actions="{ row }"><div class="row-actions"><ScButton @click.stop="openEdit(row)">{{ $t("common.edit") }}</ScButton><ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.delete") }}</ScButton></div></template>
+      <template #cell-actions="{ row }"><div class="row-actions"><ScButton @click.stop="openEdit(row)">{{ $t("common.action.edit") }}</ScButton><ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.action.delete") }}</ScButton></div></template>
     </ScTable>
     <div class="toolbar table-footer">
       <div class="toolbar-group">
         <span class="toolbar-text">{{ $t("files.table.summary", { total: filteredRows.length, selected: selected.length }) }}</span>
         <div class="pager">
-          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.prevPage") }}</ScButton>
+          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">{{ $t("files.list.prevPage") }}</ScButton>
           <span class="pager-text">{{ $t("files.table.pageInfo", { page, pages: totalPages || 1 }) }}</span>
-          <ScButton :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.nextPage") }}</ScButton>
+          <ScButton :disabled="!canNext || loading" @click="changePage(1)">{{ $t("files.list.nextPage") }}</ScButton>
         </div>
       </div>
     </div>
@@ -191,8 +191,8 @@ onBeforeUnmount(stopTimer);
         <button type="submit" hidden></button>
       </form>
       <template #actions>
-        <ScButton @click="editorOpen = false">{{ $t("common.cancel") }}</ScButton>
-        <ScButton type="primary" native-type="submit" form="otp-editor-form">{{ $t("common.save") }}</ScButton>
+        <ScButton @click="editorOpen = false">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="primary" native-type="submit" form="otp-editor-form">{{ $t("common.action.save") }}</ScButton>
       </template>
     </ScDialog>
     <ScDialog v-model:open="uriOpen" :title='$t("app.totp.uri")' width="600px">
@@ -201,15 +201,15 @@ onBeforeUnmount(stopTimer);
         <button type="submit" hidden></button>
       </form>
       <template #actions>
-        <ScButton @click="uriOpen = false">{{ $t("common.cancel") }}</ScButton>
-        <ScButton type="primary" native-type="submit" form="otp-uri-form">{{ $t("app.totp.add") }}</ScButton>
+        <ScButton @click="uriOpen = false">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="primary" native-type="submit" form="otp-uri-form">{{ $t("common.action.add") }}</ScButton>
       </template>
     </ScDialog>
-    <ScDialog v-model:open="deleteOpen" :title='$t("common.delete")'>
+    <ScDialog v-model:open="deleteOpen" :title='$t("common.action.delete")'>
       <p class="dialog-text">{{ selected.length === 1 ? $t("app.totp.deleteConfirm", { title: displayTitle(rows.find((row) => row.id === selected[0])) }) : $t("app.contacts.deleteConfirm") }}</p>
       <template #actions>
-        <ScButton @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
-        <ScButton type="danger" @click="removeSelected">{{ $t("common.delete") }}</ScButton>
+        <ScButton @click="deleteOpen = false">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="danger" @click="removeSelected">{{ $t("common.action.delete") }}</ScButton>
       </template>
     </ScDialog>
   </ScPage>

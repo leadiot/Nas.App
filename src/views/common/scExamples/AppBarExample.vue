@@ -10,7 +10,7 @@ const showBack = ref(true);
 const showNotice = ref(true);
 const notices = computed(() =>
   showNotice.value
-    ? [{ id: "offline", level: "warning", messageKey: "layout.offlineModeHint" }]
+    ? [{ id: "offline", level: "warning", messageKey: "layout.state.offlineModeHint" }]
     : [],
 );
 

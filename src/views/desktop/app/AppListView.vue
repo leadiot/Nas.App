@@ -10,7 +10,7 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
 </script>
 
 <template>
-  <ScPage :title="$t('app.list')">
+  <ScPage :title="$t('menu.app.list')">
     <div v-if="ALL_APP_ENTRIES.length" class="app-grid">
       <button
         v-for="entry in ALL_APP_ENTRIES"
@@ -24,7 +24,7 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
         <ScIcon name="chevron-right" :size="16" color="var(--sc-on-surface-hint)" />
       </button>
     </div>
-    <p v-else class="app-empty">{{ $t("common.empty") }}</p>
+    <p v-else class="app-empty">{{ $t("common.state.empty") }}</p>
   </ScPage>
 </template>
 

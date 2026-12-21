@@ -42,21 +42,21 @@ import { useBackHandler } from "@/composables/useBackHandler";
 
 // 协议与隐私随应用打包（public/），帮助页只有线上地址。
 const DOCS = {
-  help: { titleKey: "mine.help", src: HELP_URL },
-  terms: { titleKey: "mine.terms", src: "/terms.html" },
-  privacy: { titleKey: "mine.privacy", src: "/privacy.html" },
+  help: { titleKey: "common.action.help", src: HELP_URL },
+  terms: { titleKey: "mine.link.terms", src: "/terms.html" },
+  privacy: { titleKey: "mine.link.privacy", src: "/privacy.html" },
 };
 
 const THEME_ITEMS = [
-  { key: "system", labelKey: "settings.followSystem" },
-  { key: "light", labelKey: "settings.themeLight" },
-  { key: "dark", labelKey: "settings.themeDark" },
+  { key: "system", labelKey: "settings.language.followSystem" },
+  { key: "light", labelKey: "settings.appearance.themeLight" },
+  { key: "dark", labelKey: "settings.appearance.themeDark" },
 ];
 
 // key 与后端 UiConfig.image_swipe 一致：默认上下，仅移动端图片查看器读取。
 const IMAGE_SWIPE_ITEMS = [
-  { key: "vertical", labelKey: "settings.imageSwipeVertical" },
-  { key: "horizontal", labelKey: "settings.imageSwipeHorizontal" },
+  { key: "vertical", labelKey: "settings.viewer.imageSwipeVertical" },
+  { key: "horizontal", labelKey: "settings.viewer.imageSwipeHorizontal" },
 ];
 
 const version = ref("");
@@ -93,7 +93,7 @@ async function onServerSelected(host) {
   hostError.value = "";
   try {
     const { verifyWarning } = await switchServer(host);
-    notice.value = verifyWarning ? t("server.switchVerifyFailed") : t("server.switchSuccess");
+    notice.value = verifyWarning ? t("server.address.switchVerifyFailed") : t("server.address.switchSuccess");
   } catch (e) {
     const code = errorCode(e);
     if (code === "serverMismatch" || code === "unauthorized") {
@@ -126,19 +126,19 @@ const updateBusy = computed(
 );
 const themeLabel = computed(() => {
   const option = THEME_ITEMS.find((item) => item.key === themePreference.value);
-  return t(option?.labelKey ?? "settings.followSystem");
+  return t(option?.labelKey ?? "settings.language.followSystem");
 });
 const paletteLabel = computed(() => {
   const option = paletteOptions.find((item) => item.value === palettePreference.value);
-  return t(option?.labelKey ?? "settings.accentColorChinaBlue");
+  return t(option?.labelKey ?? "settings.appearance.accentColorChinaBlue");
 });
 const languageLabel = computed(() => {
   const option = localeOptions.find((item) => item.value === localePreference.value);
-  return option ? (option.label ?? t(option.labelKey)) : t("settings.followSystem");
+  return option ? (option.label ?? t(option.labelKey)) : t("settings.language.followSystem");
 });
 const imageSwipeLabel = computed(() => {
   const item = IMAGE_SWIPE_ITEMS.find((option) => option.key === preferences.imageSwipe);
-  return t(item?.labelKey ?? "settings.imageSwipeVertical");
+  return t(item?.labelKey ?? "settings.viewer.imageSwipeVertical");
 });
 
 // 单选弹层的 items 用标准契约 { key, labelKey | label }，文案由 ScChoiceDialog 内 $t 展开
@@ -176,8 +176,8 @@ const updateMessage = computed(() => {
   const info = updateInfo.value;
   if (!info) return "";
   return updateNotes.value
-    ? t("mine.updateAvailable", { version: info.version, notes: updateNotes.value })
-    : t("mine.updateAvailablePlain", { version: info.version });
+    ? t("mine.update.available", { version: info.version, notes: updateNotes.value })
+    : t("mine.update.availablePlain", { version: info.version });
 });
 
 onMounted(loadInfo);
@@ -202,7 +202,7 @@ function openDoc(key) {
 // 应用内更新：检查 → 下载校验 → 调起系统安装器；官网入口保留作兜底。
 function openSite() {
   updateOpen.value = false;
-  doc.value = { titleKey: "about.site", src: SITE_URL };
+  doc.value = { titleKey: "about.link.site", src: SITE_URL };
 }
 
 function openUpdate() {
@@ -225,7 +225,7 @@ async function checkUpdate() {
     updateInfo.value = info;
     updateState.value = info ? "available" : "idle";
     if (!info) {
-      notice.value = t("mine.updateLatest");
+      notice.value = t("settings.update.latest");
     }
   } catch (error) {
     updateState.value = "idle";
@@ -242,7 +242,7 @@ async function installUpdate() {
   updateError.value = "";
   try {
     if (!(await mobileCanInstall())) {
-      updateError.value = t("mine.updatePermission");
+      updateError.value = t("mine.update.permission");
       await mobileOpenInstallSettings();
       return;
     }
@@ -268,7 +268,7 @@ async function installUpdate() {
       channel,
     });
     if (!(await mobileVerifyApk(path))) {
-      updateError.value = t("mine.updateSignatureMismatch");
+      updateError.value = t("mine.update.signatureMismatch");
       updateState.value = "available";
       return;
     }
@@ -276,7 +276,7 @@ async function installUpdate() {
     updateState.value = "installing";
     await mobileInstallApk(path);
     updateOpen.value = false;
-    notice.value = t("mine.updateInstallStarted");
+    notice.value = t("mine.update.installStarted");
   } catch (error) {
     updateState.value = "available";
     updateError.value = errorText(error);
@@ -424,7 +424,7 @@ async function onVersionTap() {
     if (enabled === null) {
       return;
     }
-    notice.value = t(enabled ? "mine.debugOn" : "mine.debugOff");
+    notice.value = t(enabled ? "mine.debug.on" : "mine.debug.off");
   } catch (error) {
     toastError(errorText(error));
   }
@@ -459,13 +459,13 @@ async function handleLogout() {
       <h2 class="group-title">{{ $t("mine.group.terminal") }}</h2>
       <ScCard flush>
         <ScList :divided="false">
-          <ScListItem :title="$t('mine.terminalName')" :arrow="false">
+          <ScListItem :title="$t('mine.terminal.name')" :arrow="false">
             <template #trailing>{{ terminalName || "—" }}</template>
           </ScListItem>
-          <ScListItem :title="$t('mine.terminalCodes')" :arrow="false">
+          <ScListItem :title="$t('common.field.terminalCodes')" :arrow="false">
             <template #trailing>{{ terminalCodes || "—" }}</template>
           </ScListItem>
-          <ScListItem :title="$t('bind.host')" :disabled="switchingHost" @click="addressDialogOpen = true">
+          <ScListItem :title="$t('bind.form.host')" :disabled="switchingHost" @click="addressDialogOpen = true">
             <template #trailing>{{ session.info?.host || "—" }}</template>
           </ScListItem>
         </ScList>
@@ -474,7 +474,7 @@ async function handleLogout() {
 
     <!-- 同步参数 -->
     <section class="group">
-      <h2 class="group-title">{{ $t("menu.group.sync") }}</h2>
+      <h2 class="group-title">{{ $t("common.action.sync") }}</h2>
       <ScCard flush>
         <ScList :divided="false">
           <ScListItem :title="$t('sync.config.title')" @click="openSync" />
@@ -484,19 +484,19 @@ async function handleLogout() {
 
     <!-- 一般设置 -->
     <section class="group">
-      <h2 class="group-title">{{ $t("mine.group.general") }}</h2>
+      <h2 class="group-title">{{ $t("common.option.general") }}</h2>
       <ScCard flush>
         <ScList :divided="false">
-          <ScListItem :title="$t('mine.appearance')" @click="openTheme">
+          <ScListItem :title="$t('settings.appearance.mode')" @click="openTheme">
             <template #trailing>{{ themeLabel }}</template>
           </ScListItem>
-          <ScListItem :title="$t('settings.accentColor')" @click="openPalette">
+          <ScListItem :title="$t('settings.appearance.accentColor')" @click="openPalette">
             <template #trailing>{{ paletteLabel }}</template>
           </ScListItem>
-          <ScListItem :title="$t('settings.language')" @click="languageOpen = true">
+          <ScListItem :title="$t('settings.language.language')" @click="languageOpen = true">
             <template #trailing>{{ languageLabel }}</template>
           </ScListItem>
-          <ScListItem :title="$t('settings.imageSwipe')" @click="openImageSwipe">
+          <ScListItem :title="$t('settings.viewer.imageSwipe')" @click="openImageSwipe">
             <template #trailing>{{ imageSwipeLabel }}</template>
           </ScListItem>
         </ScList>
@@ -505,15 +505,15 @@ async function handleLogout() {
 
     <!-- 关于 -->
     <section class="group">
-      <h2 class="group-title">{{ $t("menu.about") }}</h2>
+      <h2 class="group-title">{{ $t("menu.system.about") }}</h2>
       <ScCard flush>
         <ScList :divided="false">
-          <ScListItem :title="$t('menu.about')" @click="openPage('about')" />
-          <ScListItem :title="$t('mine.help')" @click="openDoc('help')" />
-          <ScListItem :title="$t('mine.terms')" @click="openDoc('terms')" />
-          <ScListItem :title="$t('mine.privacy')" @click="openDoc('privacy')" />
-          <ScListItem :title="$t('mine.checkUpdate')" @click="openUpdate" />
-          <ScListItem :title="$t('mine.version')" :arrow="false" @click="onVersionTap">
+          <ScListItem :title="$t('menu.system.about')" @click="openPage('about')" />
+          <ScListItem :title="$t('common.action.help')" @click="openDoc('help')" />
+          <ScListItem :title="$t('mine.link.terms')" @click="openDoc('terms')" />
+          <ScListItem :title="$t('mine.link.privacy')" @click="openDoc('privacy')" />
+          <ScListItem :title="$t('mine.update.check')" @click="openUpdate" />
+          <ScListItem :title="$t('mine.base.version')" :arrow="false" @click="onVersionTap">
             <template #trailing>{{ version || "—" }}</template>
           </ScListItem>
         </ScList>
@@ -525,65 +525,65 @@ async function handleLogout() {
       <h2 class="group-title">{{ $t("menu.group.dev") }}</h2>
       <ScCard flush>
         <ScList :divided="false">
-          <ScListItem :title="$t('menu.scGallery')" @click="openPage('scGallery')" />
+          <ScListItem :title="$t('menu.system.scGallery')" @click="openPage('scGallery')" />
         </ScList>
       </ScCard>
     </section>
 
     <ScButton type="primary" block class="logout" @click="handleLogout">
-      {{ $t("layout.logout") }}
+      {{ $t("layout.base.logout") }}
     </ScButton>
 
     <!-- 主题选择 -->
-    <ScChoiceDialog v-model:open="themeOpen" :title="$t('mine.appearance')" :items="THEME_ITEMS"
+    <ScChoiceDialog v-model:open="themeOpen" :title="$t('settings.appearance.mode')" :items="THEME_ITEMS"
       :value="themePreference" @select="chooseTheme" />
 
     <!-- 颜色选择 -->
-    <ScChoiceDialog v-model:open="paletteOpen" :title="$t('settings.accentColor')" :items="PALETTE_ITEMS"
+    <ScChoiceDialog v-model:open="paletteOpen" :title="$t('settings.appearance.accentColor')" :items="PALETTE_ITEMS"
       :value="palettePreference" @select="choosePalette" />
 
     <!-- 语言选择 -->
-    <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language')" :items="LANGUAGE_ITEMS"
+    <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language.language')" :items="LANGUAGE_ITEMS"
       :value="localePreference" @select="chooseLanguage" />
 
     <!-- 图片查看器滑动切换方向 -->
-    <ScChoiceDialog v-model:open="imageSwipeOpen" :title="$t('settings.imageSwipe')" :items="IMAGE_SWIPE_ITEMS"
+    <ScChoiceDialog v-model:open="imageSwipeOpen" :title="$t('settings.viewer.imageSwipe')" :items="IMAGE_SWIPE_ITEMS"
       :value="preferences.imageSwipe" @select="chooseImageSwipe" />
 
     <!-- 更新检查：Android 直接下载 APK，其他平台保留官网入口 -->
-    <ScDialog v-model:open="updateOpen" :title="$t('mine.checkUpdate')">
+    <ScDialog v-model:open="updateOpen" :title="$t('mine.update.check')">
       <p class="dialog-text">
-        {{ $t("mine.updateHint", { version: version || "—" }) }}
+        {{ $t("mine.update.hint", { version: version || "—" }) }}
       </p>
       <p v-if="updateState === 'checking'" class="dialog-text">
-        {{ $t("mine.updateChecking") }}
+        {{ $t("mine.update.checking") }}
       </p>
       <p v-else-if="updateState === 'available' && updateInfo" class="dialog-text">
         {{ updateMessage }}
       </p>
       <p v-else-if="updateState === 'downloading'" class="dialog-text">
-        {{ $t("mine.updateDownloading", { percent: updateProgress }) }}
+        {{ $t("settings.update.downloading", { percent: updateProgress }) }}
       </p>
       <p v-else-if="updateState === 'installing'" class="dialog-text">
-        {{ $t("mine.updateInstalling") }}
+        {{ $t("mine.update.installing") }}
       </p>
       <p v-if="updateError" class="dialog-error">{{ updateError }}</p>
       <template #actions>
         <ScButton :disabled="updateBusy" @click="updateOpen = false">
-          {{ $t("common.cancel") }}
+          {{ $t("common.action.cancel") }}
         </ScButton>
         <ScButton @click="openSite">
-          {{ $t("mine.openSite") }}
+          {{ $t("mine.link.site") }}
         </ScButton>
         <ScButton
           v-if="updateState === 'available' && updateInfo"
           type="primary"
           @click="installUpdate"
         >
-          {{ $t("mine.updateDownload") }}
+          {{ $t("settings.update.downloadAndInstall") }}
         </ScButton>
         <ScButton v-else type="primary" :disabled="updateBusy" :loading="updateBusy" @click="checkUpdate">
-          {{ updateState === "checking" ? $t("mine.updateChecking") : $t("mine.checkUpdate") }}
+          {{ updateState === "checking" ? $t("mine.update.checking") : $t("mine.update.check") }}
         </ScButton>
       </template>
     </ScDialog>
@@ -592,43 +592,43 @@ async function handleLogout() {
     <ScDialog :open="syncOpen" :title="$t('sync.config.title')" @close="syncOpen = false">
       <div class="sync-body">
         <section class="config-section">
-          <h4 class="section-title">{{ $t("sync.config.section.transfer") }}</h4>
+          <h4 class="section-title">{{ $t("sync.config.sectionTransfer") }}</h4>
           <div class="config-row">
             <div class="row-main">
-              <span class="config-label">{{ $t("settings.syncConcurrency") }}</span>
-              <span class="config-hint">{{ $t("settings.syncConcurrencyHint") }}</span>
+              <span class="config-label">{{ $t("settings.sync.concurrency") }}</span>
+              <span class="config-hint">{{ $t("settings.sync.concurrencyHint") }}</span>
             </div>
             <input v-model.number="syncForm.sync.concurrency" class="config-number" type="number" min="1"
-              inputmode="numeric" :aria-label="$t('settings.syncConcurrency')" />
+              inputmode="numeric" :aria-label="$t('settings.sync.concurrency')" />
           </div>
           <div class="config-row">
             <div class="row-main">
-              <span class="config-label">{{ $t("settings.chunkSize") }}</span>
-              <span class="config-hint">{{ $t("settings.chunkSizeHint") }}</span>
+              <span class="config-label">{{ $t("settings.sync.chunkSize") }}</span>
+              <span class="config-hint">{{ $t("settings.sync.chunkSizeHint") }}</span>
             </div>
             <input v-model.number="syncForm.sync.chunk_size_mb" class="config-number" type="number" min="1"
-              inputmode="numeric" :aria-label="$t('settings.chunkSize')" />
+              inputmode="numeric" :aria-label="$t('settings.sync.chunkSize')" />
           </div>
           <div class="config-row">
             <div class="row-main">
-              <span class="config-label">{{ $t("settings.wifiOnly") }}</span>
-              <span class="config-hint">{{ $t("settings.wifiOnlyHint") }}</span>
+              <span class="config-label">{{ $t("settings.sync.wifiOnly") }}</span>
+              <span class="config-hint">{{ $t("settings.sync.wifiOnlyHint") }}</span>
             </div>
-            <ScSwitch v-model="syncForm.sync.wifi_only" :aria-label="$t('settings.wifiOnly')" />
+            <ScSwitch v-model="syncForm.sync.wifi_only" :aria-label="$t('settings.sync.wifiOnly')" />
           </div>
         </section>
 
         <section class="config-section">
-          <h4 class="section-title">{{ $t("sync.config.section.backup") }}</h4>
+          <h4 class="section-title">{{ $t("sync.config.sectionBackup") }}</h4>
           <div class="config-row">
             <div class="row-main">
-              <span class="config-label">{{ $t("settings.backupAutoClean") }}</span>
+              <span class="config-label">{{ $t("settings.backup.autoClean") }}</span>
             </div>
-            <ScSwitch v-model="syncForm.backup.auto_clean" :aria-label="$t('settings.backupAutoClean')" />
+            <ScSwitch v-model="syncForm.backup.auto_clean" :aria-label="$t('settings.backup.autoClean')" />
           </div>
           <div class="config-row" :class="{ off: !syncForm.backup.auto_clean }">
             <div class="row-main">
-              <span class="config-label">{{ $t("settings.backupRetainDays") }}</span>
+              <span class="config-label">{{ $t("settings.backup.retainDays") }}</span>
             </div>
             <span class="unit-field">
               <input v-model.number="syncForm.backup.retain_days" class="config-number" type="number" min="1" max="365"
@@ -639,16 +639,16 @@ async function handleLogout() {
         </section>
 
         <section class="config-section">
-          <h4 class="section-title">{{ $t("sync.config.section.trash") }}</h4>
+          <h4 class="section-title">{{ $t("sync.config.sectionTrash") }}</h4>
           <div class="config-row">
             <div class="row-main">
-              <span class="config-label">{{ $t("settings.trashAutoClean") }}</span>
+              <span class="config-label">{{ $t("settings.trash.autoClean") }}</span>
             </div>
-            <ScSwitch v-model="syncForm.trash.auto_clean" :aria-label="$t('settings.trashAutoClean')" />
+            <ScSwitch v-model="syncForm.trash.auto_clean" :aria-label="$t('settings.trash.autoClean')" />
           </div>
           <div class="config-row" :class="{ off: !syncForm.trash.auto_clean }">
             <div class="row-main">
-              <span class="config-label">{{ $t("settings.trashRetainDays") }}</span>
+              <span class="config-label">{{ $t("settings.trash.retainDays") }}</span>
             </div>
             <span class="unit-field">
               <input v-model.number="syncForm.trash.retain_days" class="config-number" type="number" min="1" max="365"
@@ -660,10 +660,10 @@ async function handleLogout() {
       </div>
       <template #actions>
         <ScButton :disabled="syncSaving" @click="syncOpen = false">
-          {{ $t("common.cancel") }}
+          {{ $t("common.action.cancel") }}
         </ScButton>
         <ScButton type="primary" :disabled="syncSaving" :loading="syncSaving" :aria-busy="syncSaving" @click="saveSync">
-          {{ syncSaving ? $t("settings.saving") : $t("common.save") }}
+          {{ syncSaving ? $t("common.state.saving") : $t("common.action.save") }}
         </ScButton>
       </template>
     </ScDialog>

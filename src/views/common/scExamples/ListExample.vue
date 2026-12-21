@@ -27,8 +27,8 @@ import ScIcon from "@/components/ScIcon.vue";
 <template>
   <!-- rows（默认）：连续行 + 分隔线，行用 ScListItem -->
   <ScList :loading="loading" :empty="!rows.length" max-height="460px">
-    <template #loading>{{ $t("common.loading") }}</template>
-    <template #empty>{{ $t("common.empty") }}</template>
+    <template #loading>{{ $t("common.state.loading") }}</template>
+    <template #empty>{{ $t("common.state.empty") }}</template>
 
     <ScListItem v-for="row in rows" :key="row.id" @click="open(row)">
       <template #icon><ScIcon :name="fileIconName(row)" /></template>
