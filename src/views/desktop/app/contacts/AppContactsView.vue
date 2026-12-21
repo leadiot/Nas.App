@@ -40,11 +40,11 @@ const CONTACT_TABS = [
 ];
 const activeGroup = computed(() => CONTACT_FIELD_GROUPS.find((group) => group.key === activeTab.value));
 const importItems = [
-  { key: "file", labelKey: "app.importFile" },
+  { key: "file", labelKey: "common.importFile" },
   { key: "system", labelKey: "app.contacts.importSystem", disabled: true },
 ];
 const exportItems = [
-  { key: "file", labelKey: "app.exportFile" },
+  { key: "file", labelKey: "common.exportFile" },
   { key: "system", labelKey: "app.contacts.exportSystem", disabled: true },
 ];
 
@@ -142,7 +142,7 @@ function chooseFile(event) {
 <template>
   <ScPage fill :title="$t('quick.contacts')" :description="$t('app.contacts.description')">
     <template #actions>
-      <ScButton :disabled="busy" @click="sync">{{ $t("app.sync") }}</ScButton>
+      <ScButton :disabled="busy" @click="sync">{{ $t("common.sync") }}</ScButton>
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
@@ -151,12 +151,12 @@ function chooseFile(event) {
         </ScButton>
         <ScPopupMenu :items="importItems" :disabled="busy" @select="fileInput?.click()">
           <template #trigger="{ bind }">
-            <ScButton v-bind="bind">{{ $t("app.import") }}<span class="sc-popup-menu__caret" /></ScButton>
+            <ScButton v-bind="bind">{{ $t("common.import") }}<span class="sc-popup-menu__caret" /></ScButton>
           </template>
         </ScPopupMenu>
         <ScPopupMenu :items="exportItems" :disabled="busy" @select="exportFile()">
           <template #trigger="{ bind }">
-            <ScButton v-bind="bind">{{ $t("app.export") }}<span class="sc-popup-menu__caret" /></ScButton>
+            <ScButton v-bind="bind">{{ $t("common.export") }}<span class="sc-popup-menu__caret" /></ScButton>
           </template>
         </ScPopupMenu>
         <ScButton type="danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.delete") }}</ScButton>

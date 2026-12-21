@@ -348,7 +348,7 @@ onDeactivated(stopStatusTimer);
       </div>
       <div class="footer-tools">
         <div class="tool-menu">
-          <ScButton icon :title="$t('files.table.export')" :aria-label="$t('files.table.export')"
+          <ScButton icon :title="$t('common.export')" :aria-label="$t('common.export')"
             :disabled="items.length === 0 || exporting" @click="toggleExportMenu">
             <ScIcon name="download" />
           </ScButton>

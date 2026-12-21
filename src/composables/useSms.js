@@ -109,7 +109,7 @@ export function useSms() {
     busy.value = true;
     try {
       const result = await smsSync();
-      if (Number(result?.failed || 0) > 0) error.value = t("app.sms.syncFailed"); else notice.value = t("app.syncDone");
+      if (Number(result?.failed || 0) > 0) error.value = t("app.sms.syncFailed"); else notice.value = t("common.syncDone");
       await load();
     } catch (e) { error.value = errorText(e); } finally { busy.value = false; }
   }

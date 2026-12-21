@@ -274,7 +274,7 @@ async function syncRemote() {
 
   try {
     const result = await noteSync();
-    notice.value = t("app.notes.syncDone", {
+    notice.value = t("common.syncResult", {
       upload: result.uploaded,
       download: result.downloaded,
       failed: result.failed,
@@ -319,7 +319,7 @@ onBeforeUnmount(() => {
       <ScButton :disabled="loading" @click="search">{{ $t("common.refresh") }}</ScButton>
       <ScButton type="primary" @click="createNote">{{ $t("app.notes.create") }}</ScButton>
       <ScButton :disabled="syncing || loading" @click="syncRemote">
-        {{ syncing ? $t("app.notes.syncing") : $t("app.notes.sync") }}
+        {{ syncing ? $t("common.syncing") : $t("common.sync") }}
       </ScButton>
       <label class="note-toggle">
         <input v-model="showArchived" type="checkbox" />

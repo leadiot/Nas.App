@@ -51,7 +51,7 @@ let longPressTimer = null;
 let suppressClick = false;
 let legacyTried = false;
 
-const menuItems = computed(() => [{ key: "sync", labelKey: "app.totp.sync" }]);
+const menuItems = computed(() => [{ key: "sync", labelKey: "common.sync" }]);
 
 const barTitle = computed(() => displayTitle(current.value) || t("app.totp.title"));
 const remaining = computed(() => remainingSeconds(current.value, now.value));
@@ -457,7 +457,7 @@ async function sync() {
   syncing.value = true;
   try {
     await otpSync();
-    notice.value = t("app.syncDone");
+    notice.value = t("common.syncDone");
     await load();
   } catch (e) {
     // 未绑定设备时给原生同款提示，其余错误保留服务端原文便于排查。

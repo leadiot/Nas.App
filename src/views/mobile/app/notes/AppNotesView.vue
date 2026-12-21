@@ -108,16 +108,16 @@ const menuItems = computed(() => {
   // 与原生端一致：同步在正常模式和选择模式下都可用。
   if (selectMode.value) {
     return [
-      { key: "sync", labelKey: "app.sync" },
+      { key: "sync", labelKey: "common.sync" },
       { key: "selectAll", labelKey: "common.selectAll" },
       { key: "invert", labelKey: "common.invertSelection" },
       { key: "exit", labelKey: "common.exitSelect" },
-      { key: "exportFile", labelKey: "app.exportFile" },
+      { key: "exportFile", labelKey: "common.exportFile" },
     ];
   }
   return [
-    { key: "sync", labelKey: "app.sync" },
-    { key: "importFile", labelKey: "app.importFile" },
+    { key: "sync", labelKey: "common.sync" },
+    { key: "importFile", labelKey: "common.importFile" },
     { key: "select", labelKey: "common.select" },
   ];
 });
@@ -231,7 +231,7 @@ async function sync() {
   syncing.value = true;
   try {
     await noteSync();
-    notice.value = t("app.syncDone");
+    notice.value = t("common.syncDone");
     await load();
   } catch (e) {
     error.value = errorText(e);

@@ -6,10 +6,10 @@ import ScPopupMenu from "@/components/ScPopupMenu.vue";
 
 const last = ref("");
 const items = [
-  { key: "sync", labelKey: "app.sync" },
+  { key: "sync", labelKey: "common.sync" },
   { key: "selectAll", labelKey: "common.selectAll" },
-  { key: "exportFile", labelKey: "app.exportFile" },
-  { key: "soon", labelKey: "app.import", disabled: true },
+  { key: "exportFile", labelKey: "common.exportFile" },
+  { key: "soon", labelKey: "common.import", disabled: true },
 ];
 
 const code = `<script setup>
@@ -18,10 +18,10 @@ import ScButton from "@/components/ScButton.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 
 const items = [
-  { key: "sync", labelKey: "app.sync" },
+  { key: "sync", labelKey: "common.sync" },
   { key: "selectAll", labelKey: "common.selectAll" },
-  { key: "exportFile", labelKey: "app.exportFile" },
-  { key: "soon", labelKey: "app.import", disabled: true },
+  { key: "exportFile", labelKey: "common.exportFile" },
+  { key: "soon", labelKey: "common.import", disabled: true },
 ];
 <\/script>
 
@@ -33,7 +33,7 @@ const items = [
   <ScPopupMenu :items="items" @select="onSelect">
     <template #trigger="{ bind }">
       <ScButton v-bind="bind">
-        {{ $t("app.export") }}<span class="sc-popup-menu__caret" />
+        {{ $t("common.export") }}<span class="sc-popup-menu__caret" />
       </ScButton>
     </template>
   </ScPopupMenu>
@@ -62,7 +62,7 @@ const propsInfo = [
       <div style="display: flex; gap: 12px; align-items: flex-start">
         <ScPopupMenu :items="items" @select="last = $event">
           <template #trigger="{ bind }">
-            <ScButton v-bind="bind">{{ $t("app.export") }}<span class="sc-popup-menu__caret" /></ScButton>
+            <ScButton v-bind="bind">{{ $t("common.export") }}<span class="sc-popup-menu__caret" /></ScButton>
           </template>
         </ScPopupMenu>
       </div>

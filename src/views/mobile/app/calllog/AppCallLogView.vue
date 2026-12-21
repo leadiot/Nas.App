@@ -27,9 +27,9 @@ usePageToast({ error, notice });
 
 const menuItems = computed(() => [
   { key: "selectAll", labelKey: "common.selectAll" },
-  { key: "sync", labelKey: "app.sync" },
-  { key: "import", labelKey: "app.import" },
-  { key: "export", labelKey: "app.export" },
+  { key: "sync", labelKey: "common.sync" },
+  { key: "import", labelKey: "common.import" },
+  { key: "export", labelKey: "common.export" },
 ]);
 
 const visible = computed(() =>
@@ -117,7 +117,7 @@ function exportRows(format) {
     downloadText(`call_log_${stamp}.${format}`, head + body, format === "csv" ? "text/csv" : "text/plain");
   }
   dialog.value = null;
-  notice.value = t("app.export") + ` ${chosen.length}`;
+  notice.value = t("common.export") + ` ${chosen.length}`;
 }
 
 function onMenu(key) {

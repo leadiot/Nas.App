@@ -54,7 +54,7 @@ usePageToast({ error, notice });
 
 
 const menuItems = computed(() => [
-  { key: "sync", labelKey: "app.gtd.sync" },
+  { key: "sync", labelKey: "common.sync" },
   { key: "clear", labelKey: "app.gtd.clearDone" },
 ]);
 
@@ -231,7 +231,7 @@ async function clearDone() {
 async function sync() {
   try {
     await gtdTaskSync();
-    notice.value = t("app.syncDone");
+    notice.value = t("common.syncDone");
     await load();
   } catch (e) {
     error.value = errorText(e);

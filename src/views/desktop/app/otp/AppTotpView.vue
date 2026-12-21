@@ -90,7 +90,7 @@ function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
 async function sync() {
   if (syncing.value) return;
   syncing.value = true;
-  try { await otpSync(); notice.value = t("app.syncDone"); await load(); }
+  try { await otpSync(); notice.value = t("common.syncDone"); await load(); }
   catch (e) { const message = errorText(e); error.value = /未绑定|绑定设备/.test(message) ? t("app.totp.syncUnbound") : message; }
   finally { syncing.value = false; }
 }
@@ -144,7 +144,7 @@ onBeforeUnmount(stopTimer);
 <template>
   <ScPage fill :title="$t('quick.totp')" :description="$t('app.totp.description')">
     <template #actions>
-      <ScButton :disabled="syncing" @click="sync">{{ $t("app.totp.sync") }}</ScButton>
+      <ScButton :disabled="syncing" @click="sync">{{ $t("common.sync") }}</ScButton>
     </template>
     <div class="toolbar">
       <div class="toolbar-group">

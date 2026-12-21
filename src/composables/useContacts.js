@@ -271,7 +271,7 @@ export function useContacts() {
     try {
       const result = await contactSync();
       if (Number(result?.failed || 0) > 0) error.value = t("app.contacts.syncFailed");
-      else notice.value = t("app.syncDone");
+      else notice.value = t("common.syncDone");
       await load();
     } catch (e) { error.value = errorText(e); } finally { busy.value = false; }
   }

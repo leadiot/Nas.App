@@ -338,9 +338,9 @@ async function syncTasks() {
   notice.value = "";
   try {
     const result = await gtdTaskSync();
-    notice.value = t("app.gtd.syncResult", {
-      uploaded: result?.uploaded ?? 0,
-      downloaded: result?.downloaded ?? 0,
+    notice.value = t("common.syncResult", {
+      upload: result?.uploaded ?? 0,
+      download: result?.downloaded ?? 0,
       failed: result?.failed ?? 0,
     });
     await load(true);
@@ -436,7 +436,7 @@ onMounted(() => load());
       <ScButton :disabled="loading" @click="load()">{{ $t("common.refresh") }}</ScButton>
       <ScButton type="primary" @click="openCreate">{{ $t("app.gtd.create") }}</ScButton>
       <ScButton :disabled="syncing" @click="syncTasks">
-        {{ syncing ? $t("app.gtd.syncing") : $t("app.gtd.sync") }}
+        {{ syncing ? $t("common.syncing") : $t("common.sync") }}
       </ScButton>
     </template>
 

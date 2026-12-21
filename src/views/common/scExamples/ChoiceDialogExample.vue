@@ -12,7 +12,7 @@ const items = [
   { key: "light", labelKey: "settings.themeLight" },
   { key: "dark", labelKey: "settings.themeDark" },
   { key: "custom", label: "自定义（直接文案）" },
-  { key: "soon", labelKey: "app.import", disabled: true },
+  { key: "soon", labelKey: "common.import", disabled: true },
 ];
 
 // 页面掌控值与显隐：真实场景这里是写配置成功后再关窗，失败要回滚 + 报错。
@@ -34,7 +34,7 @@ const items = [
   { key: "light", labelKey: "settings.themeLight" },
   { key: "dark", labelKey: "settings.themeDark" },
   { key: "custom", label: "自定义（直接文案）" },
-  { key: "soon", labelKey: "app.import", disabled: true },
+  { key: "soon", labelKey: "common.import", disabled: true },
 ];
 
 // 组件只发 select，不改值、不自动关窗
