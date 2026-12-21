@@ -6,6 +6,7 @@ pub mod media;
 pub mod model;
 pub mod paths;
 pub mod remote;
+pub mod rules;
 pub mod scheduler;
 pub mod transfer;
 pub mod upload;

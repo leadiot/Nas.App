@@ -726,6 +726,8 @@ mod tests {
             exclude_dirs: None,
             min_size: 0,
             max_size: 0,
+            rules_version: 0,
+            rules_backup_version: 0,
             watch: watch::RUNNING,
             res_id: 0,
             log_id: 0,

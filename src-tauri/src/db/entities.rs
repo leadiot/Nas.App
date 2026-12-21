@@ -99,6 +99,10 @@ pub mod nas_cfg_folder {
         pub exclude_dirs: Option<String>,
         pub min_size: i64,
         pub max_size: i64,
+        /// 本地规则版本，nas_sync_rule 每次变更递增。
+        pub rules_version: i64,
+        /// 最近一次成功备份到服务端的规则版本。
+        pub rules_backup_version: i64,
         /// 监控状态，见 NasWatchEnums。
         pub watch: i32,
         pub res_id: i64,
@@ -108,6 +112,31 @@ pub mod nas_cfg_folder {
         pub error_message: Option<String>,
         /// 数据状态，见 ScmRowStatusEnum。
         pub row_status: i32,
+        pub update_time: i64,
+        pub create_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod nas_sync_rule {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 同步目录的过滤规则，一行一条；按 sort_order 决定后匹配覆盖先匹配。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_sync_rule")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        pub folder_id: i64,
+        #[sea_orm(column_type = "Text")]
+        pub pattern: String,
+        pub sort_order: i32,
+        pub enabled: i32,
         pub update_time: i64,
         pub create_time: i64,
     }

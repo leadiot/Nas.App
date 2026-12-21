@@ -9,7 +9,7 @@ use super::entities::scm_config::Entity;
 use super::entities::{
     nas_access_history, nas_app_contacts, nas_app_notes, nas_app_otp, nas_app_sms, nas_cfg_config,
     nas_cfg_folder, nas_gtd_detail, nas_gtd_header, nas_log_file, nas_media_cursor, nas_media_item,
-    nas_res_file, nas_search_history,
+    nas_res_file, nas_search_history, nas_sync_rule,
 };
 use super::next_id;
 
@@ -155,7 +155,7 @@ where
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 21;
+const DB_VER: i64 = 22;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
 const DB_VER_DATE: &str = "2026-12-07";
 
@@ -598,13 +598,38 @@ where
         .await?;
     }
 
+    if from < 22 {
+        // 过滤规则从目录表的定长字段迁移为有序规则表，旧库直接补表补列。
+        if !has_table(conn, "nas_sync_rule").await? {
+            let backend = conn.get_database_backend();
+            let schema = Schema::new(backend);
+            let stmt = schema.create_table_from_entity(nas_sync_rule::Entity);
+            conn.execute(backend.build(&stmt)).await?;
+        }
+        if !has_column(conn, "nas_cfg_folder", "rules_version").await? {
+            add_column(conn, "nas_cfg_folder", "rules_version", "bigint DEFAULT 0").await?;
+        }
+        if !has_column(conn, "nas_cfg_folder", "rules_backup_version").await? {
+            add_column(
+                conn,
+                "nas_cfg_folder",
+                "rules_backup_version",
+                "bigint DEFAULT 0",
+            )
+            .await?;
+        }
+        // 旧 include/exclude 字段一次性展开为规则表，并清空旧字段。
+        super::migrate_legacy_rules(conn).await?;
+    }
+
     Ok(())
 }
 
 /// 同步查询与副本清理用到的索引：多数以 folder_id 开头走同步热路径，
 /// 末尾几条按 nas_id / 删除台账形态建立，供回收站清理使用。
 /// 全部由 ensure_indexes 幂等创建，新增索引不需要递增 DB_VER。
-const INDEX_SQL: [&str; 18] = [
+const INDEX_SQL: [&str; 19] = [
+    "CREATE INDEX IF NOT EXISTS IDX_nas_sync_rule_folder_order ON nas_sync_rule (folder_id, sort_order)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_path ON nas_res_file (folder_id, path)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_dir_name \
      ON nas_res_file (folder_id, dir_id, name)",
@@ -799,6 +824,7 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     let search_history_stmt = schema.create_table_from_entity(nas_search_history::Entity);
     let media_cursor_stmt = schema.create_table_from_entity(nas_media_cursor::Entity);
     let media_item_stmt = schema.create_table_from_entity(nas_media_item::Entity);
+    let sync_rule_stmt = schema.create_table_from_entity(nas_sync_rule::Entity);
 
     // 早期版本建的表与旧库字段不一致，检测到后直接重建（仅本地配置）。
     if let Ok(columns) = table_columns(conn, "nas_cfg_config").await {
@@ -839,6 +865,10 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     // 相册备份为纯本地新增表，旧库在这里直接补齐，无需递增版本做整库迁移。
     conn.execute(backend.build(&media_cursor_stmt)).await.ok();
     conn.execute(backend.build(&media_item_stmt)).await.ok();
+    conn.execute(backend.build(&sync_rule_stmt)).await.ok();
+
+    // 已经到 22 但尚未迁移过旧字段的库（开发版本）在这里补齐，保持幂等。
+    super::migrate_legacy_rules(conn).await?;
 
     // 早期版本把处理状态写成 10/20/30，按原客户端枚举迁移为 1/3/4。
     for (from, to) in [

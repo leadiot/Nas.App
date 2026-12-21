@@ -435,7 +435,8 @@ pub async fn clean_local_files(
     }
 
     let scan_root = root.to_path_buf();
-    let filter = Filter::from_folder(folder);
+    let rules_text = crate::db::rules_text(conn, folder.id).await.unwrap_or_default();
+    let filter = Filter::from_folder(folder, &rules_text);
     let (snapshot, unreadable) = match tokio::task::spawn_blocking(move || {
         local::build_snapshot(&scan_root, &filter, None)
     })
@@ -1112,7 +1113,8 @@ async fn restore_subtree(
         return Ok(());
     }
 
-    let filter = Filter::from_folder(folder);
+    let rules_text = crate::db::rules_text(conn, folder.id).await.unwrap_or_default();
+    let filter = Filter::from_folder(folder, &rules_text);
     let visited = remote::scan_subtree(conn, http, info, folder, &filter, model).await?;
     logger::info(
         TAG,
@@ -1617,6 +1619,8 @@ mod tests {
             exclude_dirs: None,
             min_size: 0,
             max_size: 0,
+            rules_version: 0,
+            rules_backup_version: 0,
             watch: watch::IDLE,
             res_id: 0,
             log_id: 0,
@@ -1746,7 +1750,7 @@ mod tests {
         // 切成双向同步（inc 强制为否）：清理过的文件不得变成删除候选。
         folder.sync = sync_mode::BOTH;
         folder.inc = boolean::NO;
-        let filter = Filter::from_folder(&folder);
+        let filter = Filter::from_folder(&folder, "");
         local::full_scan(&conn, &folder, &root, &filter)
             .await
             .expect("全量扫描");

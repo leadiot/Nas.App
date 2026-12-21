@@ -46,7 +46,7 @@ Both desktop platforms share the same interface and interactions, differing only
 - **Device binding**: enter service address, device code and device password manually; scan the LAN to discover the server address (port 9999 by default, configurable); on mobile you can scan a QR code (from a screenshot or an image file); a built-in demo account gives a one-click trial; terms of service and privacy policy must be accepted before binding and are readable offline.
 - **Server address change**: after login you can scan the LAN or switch the server address in settings (mobile "Mine"); keeping the same server across an IP change preserves the login credentials, while switching to a different server prompts a re-bind.
 - **Remote spaces**: browse device, public and private spaces, with the space name as the first breadcrumb; search, recycle bin restore / permanent delete, and per-column visibility and sorting.
-- **Two-way sync**: map several remote directories to local folders, with a background scheduler, local filesystem watching, chunked transfers, retries, sync logs and whole-file checksum verification. Mobile adds camera backup and a "WiFi only" gate.
+- **Two-way sync**: map several remote directories to local folders, with a background scheduler, local filesystem watching, chunked transfers, retries, sync logs and whole-file checksum verification. Each folder keeps an ordered Git-ignore-style rule list that takes effect immediately and is backed up to the server for restore on another device. Mobile adds camera backup and a "WiFi only" gate.
 - **Media and text**: images, audio and video stream straight from the server without downloading; text, image, audio, video, office and archive libraries are browsable by category; unknown types can be handed to the system default application (desktop).
 - **Notes and tasks**: notes support plain text, rich text (HTML) and Markdown; GTD tasks support priority, reminder time and completion state, both synced with the server.
 - **Utilities**: contacts, SMS messages and TOTP authenticators managed locally and synced, with import and export (mobile reads through system bridges).
@@ -187,7 +187,7 @@ src-tauri/src/          Rust backend (shared core for all platforms)
   plugins/              Android media / contacts / SMS / storage / network bridges
   startup.rs            environment detection, data directory resolution and single-instance lock
   state.rs/config.rs/session.rs/local_fs.rs/logger.rs/error.rs  infrastructure
-docs/spec/              per-phase requirements and task docs (p3 remote file ops ... p9 GTD sync)
+docs/spec/              per-phase requirements and task docs (p3 remote file ops ... p9 GTD sync, sync-rules filtering)
 scripts/                release and Android build helpers
 screenshots/            UI screenshots (win-* Windows, aos-* Android, wos-*/web-* web client)
 ```

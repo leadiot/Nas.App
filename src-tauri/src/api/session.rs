@@ -4,7 +4,7 @@ use super::{
 };
 use crate::platform;
 use crate::session::TerminalInfo;
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 #[derive(Debug, Serialize)]
 pub struct BindRequest {
@@ -134,6 +134,11 @@ pub struct SyncFolderConfig {
     pub sync: i64,
     #[serde(default, deserialize_with = "super::de::i64_or_string")]
     pub inc: i64,
+    /// 服务端仅作备份的规则文本，旧服务端返回空串。
+    #[serde(default)]
+    pub rules: String,
+    #[serde(default, alias = "rulesVersion")]
+    pub rules_version: i64,
 }
 
 /// 查询当前终端已登记的同步目录：GET /NasFolder/Folder
@@ -168,6 +173,56 @@ pub async fn save_sync_folder_config(
     let value: serde_json::Value = post_json(http, &url, body, Some(info)).await?;
     serde_json::from_value(value)
         .map_err(|e| AppError::Api(format!("同步目录保存结果解析失败: {e}")))
+}
+
+fn decode_json_list<T: DeserializeOwned>(text: &Option<String>) -> Vec<T> {
+    text.as_deref()
+        .and_then(|value| serde_json::from_str::<Vec<T>>(value).ok())
+        .unwrap_or_default()
+}
+
+/// 备份单个目录的规则文本；复用目录配置接口，服务端新增 rules / rulesVersion 字段即可接收。
+pub async fn save_sync_rules(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    folder: &crate::db::nas_cfg_folder::Model,
+    rules_text: &str,
+    version: i64,
+) -> AppResult<()> {
+    let payload = serde_json::json!({
+        "id": folder.id,
+        "res_id": folder.res_id,
+        "name": folder.name,
+        "local_path": folder.local_path,
+        "remote_node": folder.remote_node,
+        "remote_path": folder.remote_path,
+        "sync": folder.sync,
+        "inc": folder.inc,
+        "css": folder.css,
+        "dss": folder.dss,
+        "feq_type": folder.feq,
+        "feq_qty": folder.feq_qty,
+        "feqUnit": folder.feq_uom,
+        "include_all": folder.include_all,
+        "include_cats": decode_json_list::<i32>(&folder.include_cats),
+        "include_exts": decode_json_list::<String>(&folder.include_exts),
+        "include_docs": decode_json_list::<String>(&folder.include_docs),
+        "include_dirs": decode_json_list::<String>(&folder.include_dirs),
+        "exclude_cats": decode_json_list::<i32>(&folder.exclude_cats),
+        "exclude_exts": decode_json_list::<String>(&folder.exclude_exts),
+        "exclude_docs": decode_json_list::<String>(&folder.exclude_docs),
+        "exclude_dirs": decode_json_list::<String>(&folder.exclude_dirs),
+        "min_size": folder.min_size,
+        "max_size": folder.max_size,
+        "rules": rules_text,
+        "rulesVersion": version,
+        "row_status": crate::sync::model::row_status::ENABLED,
+    });
+    let saved = save_sync_folder_config(http, info, &payload).await?;
+    if saved.id <= 0 {
+        return Err(AppError::Api("服务端未返回目录编号".to_string()));
+    }
+    Ok(())
 }
 
 /// 刷新令牌：POST /Terminal/Refresh

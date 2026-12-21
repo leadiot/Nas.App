@@ -71,6 +71,12 @@ export default {
   "sync.folders.enable": "Enable",
   "sync.folders.excludeDirs": "Excluded folders",
   "sync.folders.excludeDirsPlaceholder": "e.g. node_modules;.git;__pycache__",
+  "sync.folders.rulesLabel": "Filter rules",
+  "sync.folders.rulesImport": "Import from file",
+  "sync.folders.rulesPlaceholder": "One pattern per line, e.g. **/*.tmp, !keep.tmp",
+  "sync.folders.rulesHint": "Supports *, ?, [0-9], **, ! negation, trailing / for folders and leading / for root anchoring. Legacy include/exclude rules apply when this list is empty.",
+  "sync.folders.rulesSaved": "Rules saved and backed up",
+  "sync.folders.rulesSavedPending": "Rules saved locally, waiting for backup",
   "sync.folders.excludeExts": "Excluded extensions",
   "sync.folders.excludeExtsPlaceholder": "e.g. tmp;log;bak",
   "sync.folders.excludeNames": "Excluded file names",
@@ -192,6 +198,7 @@ export default {
   "sync.tab.basic": "Basic",
   "sync.tab.exclude": "Exclude rules",
   "sync.tab.include": "Include rules",
+  "sync.tab.rules": "Rule list",
 
   // sync.task
   "sync.task.notice": "{name}: {message}",

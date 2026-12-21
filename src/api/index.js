@@ -246,6 +246,21 @@ export function syncFolderSave(input) {
   return invoke("sync_folder_save", { input });
 }
 
+/** 同步目录规则：从本地规则表读取多行文本。 */
+export function syncRuleList(folderId) {
+  return invoke("sync_rule_list", { folderId });
+}
+
+/** 替换目录规则，返回 { version, backedUp }。 */
+export function syncRuleSave(folderId, text) {
+  return invoke("sync_rule_save", { folderId, text });
+}
+
+/** 从本地文本文件导入规则内容，仅返回文本。 */
+export function syncRuleImport(path) {
+  return invoke("sync_rule_import", { path });
+}
+
 /** 可一键添加的常用目录（设备上存在且尚未配置同步）。 */
 export function syncCommonFolderCandidates() {
   return invoke("sync_common_folder_candidates");

@@ -360,6 +360,9 @@ where
     if paths::is_nas_text(&path) {
         return Ok(None);
     }
+    if kind_type == file_type::DIR && !filter.accepts_path(&path, true, 0) {
+        return Ok(None);
+    }
     if kind_type == file_type::DOC
         && !filter.is_accept(&relative_dir(&path), &name, item.size)
     {
@@ -708,6 +711,8 @@ mod tests {
             exclude_dirs: None,
             min_size: 0,
             max_size: 0,
+            rules_version: 0,
+            rules_backup_version: 0,
             watch: watch::IDLE,
             res_id: 0,
             log_id: 0,
@@ -816,7 +821,7 @@ mod tests {
         let root_res = test_root(&conn, &folder).await;
         let time = 1_000_000_000_000i64;
         let doc = insert_doc(&conn, &folder, root_res.id, "a.txt", 3, time, 9001).await;
-        let filter = Filter::from_folder(&folder);
+        let filter = Filter::from_folder(&folder, "");
         let mut map = path_map(&conn, folder.id).await;
         let mut pending = pending_sets();
         let item = entry(9001, "a.txt", 3, time);
@@ -860,7 +865,7 @@ mod tests {
         let root_res = test_root(&conn, &folder).await;
         let time = 1_000_000_000_000i64;
         let doc = insert_doc(&conn, &folder, root_res.id, "a.txt", 3, time, 0).await;
-        let filter = Filter::from_folder(&folder);
+        let filter = Filter::from_folder(&folder, "");
         let mut map = path_map(&conn, folder.id).await;
         let mut pending = pending_sets();
         let item = entry(9001, "a.txt", 3, time);
@@ -911,7 +916,7 @@ mod tests {
         let folder = test_folder(&base);
         let root_res = test_root(&conn, &folder).await;
         let time = 1_000_000_000_000i64;
-        let filter = Filter::from_folder(&folder);
+        let filter = Filter::from_folder(&folder, "");
         let mut map = path_map(&conn, folder.id).await;
         let mut pending = pending_sets();
 

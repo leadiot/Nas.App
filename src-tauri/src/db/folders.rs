@@ -157,6 +157,8 @@ pub async fn save_sync_folder(
         exclude_dirs: Set(input.exclude_dirs),
         min_size: Set(input.min_size),
         max_size: Set(input.max_size),
+        rules_version: Set(0),
+        rules_backup_version: Set(0),
         // 监控状态为运行时状态，新建时置为未运行。
         watch: Set(watch::IDLE),
         log_id: Set(0),

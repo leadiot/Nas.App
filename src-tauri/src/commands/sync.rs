@@ -5,6 +5,7 @@ use crate::sync::model::{
     boolean, direction, dss, feq, feq_uom, handle, kind, opt, remote_node, result, row_status,
     sync_mode, MAX_FEQ_QTY,
 };
+use crate::sync::rules::{LegacyRules, RuleSet};
 use serde::{Deserialize, Serialize};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use std::path::Path;
@@ -40,6 +41,8 @@ pub struct SyncFolder {
     pub exclude_dirs: Vec<String>,
     pub min_size: i64,
     pub max_size: i64,
+    pub rules: String,
+    pub rules_version: i64,
     pub enabled: bool,
 }
 
@@ -116,6 +119,8 @@ impl From<crate::db::nas_cfg_folder::Model> for SyncFolder {
             exclude_dirs: decode_json_list(&model.exclude_dirs),
             min_size: model.min_size,
             max_size: model.max_size,
+            rules: String::new(),
+            rules_version: model.rules_version,
             // 与旧库一致：row_status 1 为启用，2 为禁用。
             enabled: model.row_status == row_status::ENABLED,
         }
@@ -309,10 +314,17 @@ pub async fn sync_folder_list(
     let info = require_terminal(state.inner())?;
     let rows = crate::db::list_sync_folders(&state.db, info.terminal_id).await?;
     let total = rows.len() as i64;
-    let items = page_slice(rows, page, limit)
+    let mut items: Vec<SyncFolder> = page_slice(rows, page, limit)
         .into_iter()
         .map(SyncFolder::from)
         .collect();
+    for item in &mut items {
+        if let Ok(id) = item.id.parse::<i64>() {
+            item.rules = crate::db::rules_text(&state.db, id)
+                .await
+                .unwrap_or_default();
+        }
+    }
 
     Ok(SyncFolderPage { items, total })
 }
@@ -727,8 +739,15 @@ pub async fn sync_folder_restore(
             continue;
         }
 
-        // 先算节点：下面的字面量会按字段移动 config，不能再整体借用。
+        // 先算节点与规则：下面的字面量会按字段移动 config，不能再整体借用。
         let remote_node = restore_node(&config);
+        let rules = config
+            .rules
+            .lines()
+            .map(|line| line.to_string())
+            .collect::<Vec<_>>();
+        let rules_version = config.rules_version;
+        let restored_id = config.id;
         crate::db::save_sync_folder(
             &state.db,
             info.terminal_id,
@@ -767,6 +786,9 @@ pub async fn sync_folder_restore(
             },
         )
         .await?;
+        if !rules.is_empty() || rules_version > 0 {
+            crate::db::restore_rules(&state.db, restored_id, rules, rules_version).await?;
+        }
         // 恢复的目录不自动启动：置为已停止，待用户确认同步方向后手动启动。
         crate::db::set_folder_watch(
             &state.db,
@@ -1073,6 +1095,87 @@ pub async fn sync_stop(
     folder_id: String,
 ) -> AppResult<()> {
     engine.stop(parse_id(&folder_id)?).await
+}
+
+const MAX_RULE_TEXT: usize = 256 * 1024;
+const MAX_RULE_LINES: usize = 10000;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncRuleSaveResult {
+    pub version: i64,
+    pub backed_up: bool,
+}
+
+fn validate_rules(text: &str) -> AppResult<Vec<String>> {
+    if text.len() > MAX_RULE_TEXT {
+        return Err(AppError::Api("规则文本不能超过 256 KB".to_string()));
+    }
+    let lines: Vec<String> = text.lines().map(|line| line.to_string()).collect();
+    if lines.len() > MAX_RULE_LINES {
+        return Err(AppError::Api("规则条数不能超过 10000 行".to_string()));
+    }
+    RuleSet::parse(text).map_err(AppError::Api)?;
+    Ok(lines)
+}
+
+/// 规则备份复用目录配置接口；服务端新增 rules / rulesVersion 字段后即可接收。
+async fn backup_rules(
+    state: &AppState,
+    folder: &crate::db::nas_cfg_folder::Model,
+    rules_text: &str,
+    version: i64,
+) -> AppResult<()> {
+    let info = require_terminal(state)?;
+    api::save_sync_rules(&state.http, &info, folder, rules_text, version).await?;
+    crate::db::set_backup_version(&state.db, folder.id, version).await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn sync_rule_list(
+    state: tauri::State<'_, AppState>,
+    folder_id: String,
+) -> AppResult<String> {
+    let id = parse_id(&folder_id)?;
+    crate::db::rules_text(&state.db, id).await.map_err(Into::into)
+}
+
+/// 替换某目录的规则：本地立即生效，随后尝试备份到服务端。
+#[tauri::command]
+pub async fn sync_rule_save(
+    state: tauri::State<'_, AppState>,
+    engine: tauri::State<'_, crate::sync::SyncEngine>,
+    folder_id: String,
+    text: String,
+) -> AppResult<SyncRuleSaveResult> {
+    let id = parse_id(&folder_id)?;
+    let lines = validate_rules(&text)?;
+    let version = crate::db::replace_rules(&state.db, id, lines).await?;
+    let _ = engine.submit_scan(id).await;
+
+    let rules_text = crate::db::rules_text(&state.db, id).await.unwrap_or_default();
+    let backed_up = match crate::db::get_sync_folder(&state.db, id).await? {
+        Some(folder) => match backup_rules(&state, &folder, &rules_text, version).await {
+            Ok(()) => true,
+            Err(error) => {
+                crate::logger::warn("同步规则", format!("规则备份失败，待联网重试：{error}"));
+                false
+            }
+        },
+        None => false,
+    };
+
+    Ok(SyncRuleSaveResult { version, backed_up })
+}
+
+/// 从用户选择的本地文本文件中读取规则内容，仅作为导入入口，不参与运行时读取。
+#[tauri::command]
+pub async fn sync_rule_import(path: String) -> AppResult<String> {
+    let checked = crate::local_fs::checked_path(&path, true)?;
+    let file = crate::local_fs::read_text(&checked.to_string_lossy())?;
+    validate_rules(&file.content)?;
+    Ok(file.content)
 }
 
 /// 立即对指定目录执行一次扫描（只把变化写入队列，不处理上传/下载）。

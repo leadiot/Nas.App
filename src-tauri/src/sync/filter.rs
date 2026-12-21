@@ -1,6 +1,7 @@
 use crate::db::nas_cfg_folder;
 use crate::sync::model::{boolean, kind};
 use crate::sync::paths::is_nas_path;
+use crate::sync::rules::RuleSet;
 use std::path::Path;
 
 /// 目录配置的包含/排除规则。
@@ -16,21 +17,25 @@ pub struct Filter {
     pub exclude_dirs: Vec<String>,
     pub min_size: i64,
     pub max_size: i64,
+    /// 规则表编译结果；为空时使用旧 include/exclude 字段。
+    rules: Option<RuleSet>,
 }
 
 impl Filter {
-    pub fn from_folder(folder: &nas_cfg_folder::Model) -> Self {
+    pub fn from_folder(folder: &nas_cfg_folder::Model, rules_text: &str) -> Self {
+        let rules = RuleSet::parse(rules_text).ok().filter(|set| !set.is_empty());
         Self {
             include_all: folder.include_all == boolean::YES,
-            include_cats: split_cats(folder.include_cats.as_deref()),
-            include_exts: split_list(folder.include_exts.as_deref()),
-            include_docs: split_list(folder.include_docs.as_deref()),
-            include_dirs: split_list(folder.include_dirs.as_deref()),
-            exclude_exts: split_list(folder.exclude_exts.as_deref()),
-            exclude_docs: split_list(folder.exclude_docs.as_deref()),
-            exclude_dirs: split_list(folder.exclude_dirs.as_deref()),
+            include_cats: decode_cats(folder.include_cats.as_deref()),
+            include_exts: decode_exts(folder.include_exts.as_deref()),
+            include_docs: decode_list(folder.include_docs.as_deref()),
+            include_dirs: decode_list(folder.include_dirs.as_deref()),
+            exclude_exts: decode_exts(folder.exclude_exts.as_deref()),
+            exclude_docs: decode_list(folder.exclude_docs.as_deref()),
+            exclude_dirs: decode_list(folder.exclude_dirs.as_deref()),
             min_size: folder.min_size,
             max_size: folder.max_size,
+            rules,
         }
     }
 
@@ -40,6 +45,14 @@ impl Filter {
             return false;
         }
         if self.max_size > 0 && size > self.max_size {
+            return false;
+        }
+        let relative = join_relative(relative_dir, name);
+        if self
+            .rules
+            .as_ref()
+            .is_some_and(|set| set.is_ignored(&relative, false))
+        {
             return false;
         }
         if self.is_exclude(relative_dir, name) {
@@ -100,14 +113,41 @@ impl Filter {
     }
 
     pub fn accepts_dir(&self, relative_dir: &str) -> bool {
-        if self.exclude_dirs.is_empty() {
+        if relative_dir.is_empty() {
             return true;
         }
-
+        if self
+            .rules
+            .as_ref()
+            .is_some_and(|set| set.is_ignored(relative_dir, true))
+        {
+            return false;
+        }
         !self
             .exclude_dirs
             .iter()
             .any(|item| dir_match(relative_dir, item))
+    }
+
+    /// 按完整虚拟路径判断台账项是否仍参与同步，供删除判定使用。
+    pub fn accepts_path(&self, virtual_path: &str, is_dir: bool, size: i64) -> bool {
+        let relative = virtual_path
+            .trim_start_matches("nas:/")
+            .trim_start_matches('/')
+            .replace('\\', "/");
+        if relative.is_empty() {
+            return true;
+        }
+        let name = relative.rsplit('/').next().unwrap_or(&relative);
+        let parent = match relative.rfind('/') {
+            Some(index) => &relative[..index],
+            None => "",
+        };
+        if is_dir {
+            self.accepts_dir(&relative)
+        } else {
+            self.is_accept(parent, name, size)
+        }
     }
 }
 
@@ -168,43 +208,45 @@ fn system_attributes(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// 分类对应的扩展名，迁移旧分类规则时与 `kind_of` 共用同一份定义。
+pub(crate) fn extensions_for_kind(cat: i32) -> &'static [&'static str] {
+    match cat {
+        kind::IMAGE => &[
+            "jpg", "jpeg", "png", "gif", "bmp", "webp", "tif", "tiff", "heic", "svg", "ico",
+            "raw",
+        ],
+        kind::AUDIO => &["mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "ape", "amr"],
+        kind::VIDEO => &[
+            "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "ts", "m4v", "mpg", "mpeg",
+        ],
+        kind::OFFICE => &[
+            "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pdf", "txt", "md", "rtf", "csv",
+            "odt", "ods", "odp", "epub",
+        ],
+        kind::ARCHIVE => &["zip", "rar", "7z", "tar", "gz", "bz2", "xz", "iso", "cab"],
+        _ => &[],
+    }
+}
+
 /// 按扩展名归类。
 pub fn kind_of(name: &str) -> i32 {
     let ext = extension(name);
     if ext.is_empty() {
         return kind::NONE;
     }
-    if matches!(
-        ext.as_str(),
-        "jpg" | "jpeg" | "png" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "heic" | "svg"
-            | "ico" | "raw"
-    ) {
-        return kind::IMAGE;
-    }
-    if matches!(
-        ext.as_str(),
-        "mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" | "wma" | "ape" | "amr"
-    ) {
-        return kind::AUDIO;
-    }
-    if matches!(
-        ext.as_str(),
-        "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "ts" | "m4v" | "mpg" | "mpeg"
-    ) {
-        return kind::VIDEO;
-    }
-    if matches!(
-        ext.as_str(),
-        "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "pdf" | "txt" | "md" | "rtf"
-            | "csv" | "odt" | "ods" | "odp" | "epub"
-    ) {
-        return kind::OFFICE;
-    }
-    if matches!(
-        ext.as_str(),
-        "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" | "iso" | "cab"
-    ) {
-        return kind::ARCHIVE;
+    for cat in [
+        kind::IMAGE,
+        kind::AUDIO,
+        kind::VIDEO,
+        kind::OFFICE,
+        kind::ARCHIVE,
+    ] {
+        if extensions_for_kind(cat)
+            .iter()
+            .any(|item| item.eq_ignore_ascii_case(&ext))
+        {
+            return cat;
+        }
     }
 
     kind::NONE
@@ -231,6 +273,52 @@ fn split_cats(text: Option<&str>) -> Vec<i32> {
         .split([';', ',', '|', '\n'])
         .filter_map(|item| item.trim().parse::<i32>().ok())
         .collect()
+}
+
+/// 保存端把规则写成 JSON 数组，旧库仍可能是分号明文；两种格式都接受。
+pub(crate) fn decode_list(text: Option<&str>) -> Vec<String> {
+    let Some(text) = text else {
+        return Vec::new();
+    };
+    let text = text.trim();
+    if text.is_empty() {
+        return Vec::new();
+    }
+    if let Ok(items) = serde_json::from_str::<Vec<String>>(text) {
+        return items
+            .into_iter()
+            .map(|item| item.trim().trim_matches(['\\', '/']).to_string())
+            .filter(|item| !item.is_empty())
+            .collect();
+    }
+    split_list(Some(text))
+}
+
+pub(crate) fn decode_exts(text: Option<&str>) -> Vec<String> {
+    decode_list(text)
+        .into_iter()
+        .map(|item| item.trim_start_matches('.').to_string())
+        .filter(|item| !item.is_empty())
+        .collect()
+}
+
+pub(crate) fn decode_cats(text: Option<&str>) -> Vec<i32> {
+    let Some(text) = text else {
+        return Vec::new();
+    };
+    let text = text.trim();
+    if let Ok(items) = serde_json::from_str::<Vec<i32>>(text) {
+        return items;
+    }
+    split_cats(Some(text))
+}
+
+fn join_relative(relative_dir: &str, name: &str) -> String {
+    if relative_dir.is_empty() {
+        name.to_string()
+    } else {
+        format!("{}/{}", relative_dir.replace('\\', "/"), name)
+    }
 }
 
 fn dir_match(relative_dir: &str, pattern: &str) -> bool {
@@ -366,6 +454,7 @@ mod tests {
             exclude_dirs: vec![],
             min_size: 0,
             max_size: 0,
+            rules: None,
         };
         assert!(!filter.is_accept("", "Thumbs.db", 10));
         assert!(!filter.is_accept("", "desktop.ini", 10));
@@ -373,6 +462,63 @@ mod tests {
         assert!(!filter.is_accept("", "~$report.docx", 10));
         assert!(!filter.is_accept("", "a.zip.part", 10));
         assert!(filter.is_accept("", "report.docx", 10));
+    }
+
+    #[test]
+    fn loads_saved_json_lists() {
+        // 保存端写入 JSON 数组，过滤器必须能直接消费。
+        assert_eq!(
+            decode_list(Some(r#"["*.tmp","thumbs.db"]"#)),
+            vec!["*.tmp", "thumbs.db"]
+        );
+        assert_eq!(
+            decode_exts(Some(r#"[" .tmp",".log"]"#)),
+            vec!["tmp", "log"]
+        );
+        assert_eq!(decode_cats(Some("[1,2]")), vec![1, 2]);
+        // 旧库分号明文继续兼容。
+        assert_eq!(
+            decode_list(Some("*.tmp;thumbs.db")),
+            vec!["*.tmp", "thumbs.db"]
+        );
+
+        let filter = Filter {
+            include_all: true,
+            include_cats: vec![],
+            include_exts: vec![],
+            include_docs: vec![],
+            include_dirs: vec![],
+            exclude_exts: vec![],
+            exclude_docs: decode_list(Some(r#"["thumbs.db","*.part"]"#)),
+            exclude_dirs: vec![],
+            min_size: 0,
+            max_size: 0,
+            rules: None,
+        };
+        assert!(!filter.is_accept("", "Thumbs.db", 10));
+        assert!(!filter.is_accept("", "a.zip.part", 10));
+        assert!(filter.is_accept("", "report.docx", 10));
+    }
+
+    #[test]
+    fn rule_excludes_ledger_path_without_delete() {
+        let filter = Filter {
+            include_all: true,
+            include_cats: vec![],
+            include_exts: vec![],
+            include_docs: vec![],
+            include_dirs: vec![],
+            exclude_exts: vec![],
+            exclude_docs: vec![],
+            exclude_dirs: vec![],
+            min_size: 0,
+            max_size: 0,
+            rules: RuleSet::parse("*.log\nbuild/").ok(),
+        };
+        assert!(!filter.accepts_path("nas:/logs/a.log", false, 10));
+        assert!(filter.accepts_path("nas:/logs/a.txt", false, 10));
+        assert!(!filter.accepts_path("nas:/build", true, 0));
+        assert!(!filter.accepts_path("nas:/build/x.txt", false, 10));
     }
 
     #[test]

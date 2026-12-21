@@ -23,6 +23,8 @@ use tauri::{AppHandle, Emitter};
 const BATCH: u64 = DEFAULT_BATCH as u64;
 /// 后台巡检间隔（秒）。
 const BOOT_CHECK_SECS: u64 = 5;
+/// 规则备份重试间隔（秒）。
+const RULE_BACKUP_RETRY_SECS: u64 = 60;
 /// 调度循环间隔（秒）。
 const TICK_SECS: u64 = 1;
 /// 异常后的重试间隔（秒）。
@@ -320,13 +322,43 @@ impl SyncEngine {
     #[cfg(not(target_os = "android"))]
     fn start_network_watcher(&self) {}
 
+    /// 重试本地规则版本高于备份版本的目录；失败时保持脏状态，下轮再试。
+    async fn retry_rule_backups(&self) {
+        let Ok(info) = self.fresh_info().await else {
+            return;
+        };
+        let Ok(folder_ids) = db::has_pending_backup(&self.inner.db).await else {
+            return;
+        };
+        for folder_id in folder_ids {
+            let Ok(Some(folder)) = db::get_sync_folder(&self.inner.db, folder_id).await else {
+                continue;
+            };
+            let rules_text = db::rules_text(&self.inner.db, folder_id)
+                .await
+                .unwrap_or_default();
+            let version = folder.rules_version;
+            if api::save_sync_rules(&self.inner.http, &info, &folder, &rules_text, version)
+                .await
+                .is_ok()
+            {
+                let _ = db::set_backup_version(&self.inner.db, folder_id, version).await;
+            }
+        }
+    }
+
     /// 启动后台巡检：未手动停止的启用目录会自动进入调度。
     pub fn bootstrap(&self) {
         logger::info("引擎", "启动后台同步巡检");
         self.start_network_watcher();
         let engine = self.clone();
         tauri::async_runtime::spawn(async move {
+            let mut next_rule_retry = 0i64;
             loop {
+                if db::now() >= next_rule_retry {
+                    engine.retry_rule_backups().await;
+                    next_rule_retry = db::now() + RULE_BACKUP_RETRY_SECS as i64 * 1000;
+                }
                 // 未绑定或令牌彻底失效时什么都不做，恢复后自动继续巡检。
                 if let Ok(info) = engine.fresh_info().await {
                     if let Ok(folders) =
@@ -548,7 +580,8 @@ impl SyncEngine {
             let _ = self.inner.app.emit("sync://status", self.status().await);
             return Ok(());
         }
-        let filter = Filter::from_folder(&folder);
+        let rules_text = db::rules_text(&self.inner.db, folder.id).await.unwrap_or_default();
+        let filter = Filter::from_folder(&folder, &rules_text);
 
         local::full_scan(&self.inner.db, &folder, &root, &filter).await?;
         if allows_download(folder.sync) {
@@ -854,7 +887,8 @@ impl SyncEngine {
             return self.tick_media(&folder, &root, &info, now).await;
         }
 
-        let filter = Filter::from_folder(&folder);
+        let rules_text = db::rules_text(&self.inner.db, folder.id).await.unwrap_or_default();
+        let filter = Filter::from_folder(&folder, &rules_text);
         let day = now / MILLIS_PER_DAY;
         let watch_root = paths::native_root(&folder.local_path);
         // 实时上传目录使用事件监听；其他频次和下载目录保持原有定时扫描。

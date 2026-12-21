@@ -304,6 +304,12 @@ pub async fn full_scan(
                 && !snapshot.contains_key(&model.path)
                 && !paths::is_nas_text(&model.path)
                 && !in_failed(&model.path)
+                // 被规则排除的台账项只是退出候选集，不是用户删除，不能生成删除日志。
+                && filter.accepts_path(
+                    &model.path,
+                    model.file_type == file_type::DIR,
+                    model.size,
+                )
         })
         .collect();
     // 删除比例熔断：目录被临时卸载、权限异常或过滤规则改错时，read_dir 可能
@@ -466,6 +472,7 @@ async fn reconcile_snapshot(
     root: &Path,
     root_res: &nas_res_file::Model,
     snapshot: &Snapshot,
+    filter: &Filter,
     failed: &[String],
     too_many_deletes: bool,
 ) -> AppResult<()> {
@@ -485,6 +492,13 @@ async fn reconcile_snapshot(
         .keys()
         .filter(|path| !snapshot.contains_key(path.as_str()))
         .filter(|path| !failed_top.iter().any(|dir| covers(dir, path)))
+        .filter(|path| {
+            path_map
+                .get(path.as_str())
+                .is_some_and(|model| {
+                    filter.accepts_path(path, model.file_type == file_type::DIR, model.size)
+                })
+        })
         .cloned()
         .collect();
 
@@ -1344,6 +1358,8 @@ mod tests {
             exclude_dirs: None,
             min_size: 0,
             max_size: 0,
+            rules_version: 0,
+            rules_backup_version: 0,
             watch: watch::IDLE,
             res_id: 0,
             log_id: 0,
@@ -1398,10 +1414,10 @@ mod tests {
 
         // 台账遍历已过该目录，但快照构建时新文件已落盘。
         std::fs::write(root.join("new.txt"), b"created").expect("write new file");
-        let filter = Filter::from_folder(&folder);
+        let filter = Filter::from_folder(&folder, "");
         let (snapshot, failed) = build_snapshot(&root, &filter, None);
 
-        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &failed, false)
+        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &filter, &failed, false)
             .await
             .expect("reconcile");
 
@@ -1454,11 +1470,11 @@ mod tests {
         .await
         .expect("insert deleted file ledger");
 
-        let filter = Filter::from_folder(&folder);
+        let filter = Filter::from_folder(&folder, "");
         let (snapshot, failed) = build_snapshot(&root, &filter, None);
         assert!(!snapshot.contains_key("nas:/gone.txt"));
 
-        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &failed, false)
+        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &filter, &failed, false)
             .await
             .expect("reconcile");
 
@@ -1528,25 +1544,25 @@ mod tests {
         .await
         .expect("insert unreadable dir ledger");
 
-        let filter = Filter::from_folder(&folder);
+        let filter = Filter::from_folder(&folder, "");
         let (snapshot, _) = build_snapshot(&root, &filter, None);
         let failed = vec!["nas:/broken".to_string()];
 
         // 增量策略：不生成删除日志。
-        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &failed, false)
+        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &filter, &failed, false)
             .await
             .expect("reconcile incremental policy");
         assert!(upload_logs(&conn, folder.id).await.is_empty());
 
         // 全量扫描已熔断：即使切换为完整同步也不再补删除。
         folder.inc = boolean::NO;
-        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &failed, true)
+        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &filter, &failed, true)
             .await
             .expect("reconcile fuse");
         assert!(upload_logs(&conn, folder.id).await.is_empty());
 
         // 正常情况只删 gone.txt，读取失败的目录保留台账。
-        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &failed, false)
+        reconcile_snapshot(&conn, &folder, &root, &root_res, &snapshot, &filter, &failed, false)
             .await
             .expect("reconcile normal");
         let logs = upload_logs(&conn, folder.id).await;
@@ -1568,7 +1584,7 @@ mod tests {
         std::fs::create_dir_all(root.join("sub")).expect("create sub dir");
         std::fs::write(root.join("sub").join("a.txt"), b"abc").expect("write file");
 
-        let filter = Filter::from_folder(&folder);
+        let filter = Filter::from_folder(&folder, "");
         let snapshot = full_scan(&conn, &folder, &root_res, &filter)
             .await
             .expect("首次全量扫描");
@@ -1654,7 +1670,7 @@ mod tests {
         .await
         .expect("insert ledger");
 
-        let filter = Filter::from_folder(&folder);
+        let filter = Filter::from_folder(&folder, "");
         full_scan(&conn, &folder, &root_res, &filter)
             .await
             .expect("增量策略扫描");

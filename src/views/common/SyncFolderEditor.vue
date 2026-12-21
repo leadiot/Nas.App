@@ -4,6 +4,7 @@
  * 各自包装，标题、返回、appbar 工具按钮与关闭语义归包装方。
  -->
 <script setup>
+import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -17,6 +18,9 @@ import {
   remoteList,
   syncFolderDelete,
   syncFolderSave,
+  syncRuleImport,
+  syncRuleList,
+  syncRuleSave,
 } from "@/api";
 import { useLocalBrowser } from "@/composables/useLocalBrowser";
 import { t } from "@/i18n";
@@ -33,7 +37,7 @@ import {
   SYNC_MODE,
   WATCH,
 } from "@/enums";
-import { usePageToast } from "@/composables/useToast";
+import { showToast, usePageToast } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 import { DEFAULT_EXCLUDE_DOCS, DEFAULT_EXCLUDE_EXTS } from "@/views/common/syncDefaults";
 
@@ -116,6 +120,7 @@ const TABS = [
   { key: "policy", labelKey: "sync.folders.syncPolicy" },
   { key: "include", labelKey: "sync.tab.include" },
   { key: "exclude", labelKey: "sync.tab.exclude" },
+  { key: "rules", labelKey: "sync.tab.rules" },
 ];
 
 /** 相册数据源标识，与 Rust 侧 media::MEDIA_SCHEME 保持一致。 */
@@ -246,6 +251,13 @@ const albumHint = computed(() => {
 });
 
 onMounted(async () => {
+  if (props.folder?.id) {
+    try {
+      form.value.rules = await syncRuleList(String(props.folder.id));
+    } catch {
+      form.value.rules = "";
+    }
+  }
   if (!mediaSource.value) {
     return;
   }
@@ -294,6 +306,21 @@ function splitList(text) {
     .split(/[;；,，\n]/)
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+async function importRules() {
+  const path = await openFileDialog({
+    multiple: false,
+    filters: [{ name: "规则文本", extensions: ["txt", "ignore", "md"] }],
+  });
+  if (typeof path !== "string" || !path) {
+    return;
+  }
+  try {
+    form.value.rules = await syncRuleImport(path);
+  } catch (e) {
+    editorError.value = errorText(e);
+  }
 }
 
 function folderName(path) {
@@ -359,6 +386,8 @@ function emptyEditor() {
     maxSizeEnabled: false,
     maxSizeValue: 0,
     maxSizeUnit: 1048576,
+    rules: "",
+    rulesVersion: 0,
   };
 }
 
@@ -396,6 +425,8 @@ function folderToForm(item) {
     maxSizeEnabled: Number(item.maxSize) > 0,
     maxSizeValue: max.value,
     maxSizeUnit: max.unit,
+    rules: "",
+    rulesVersion: Number(item.rulesVersion ?? 0),
   };
 }
 
@@ -525,7 +556,7 @@ async function save() {
   editorError.value = "";
 
   try {
-    await syncFolderSave({
+    const savedId = await syncFolderSave({
       id: current.id,
       name: current.name,
       localPath: current.localPath.trim(),
@@ -554,6 +585,17 @@ async function save() {
       minSize: bytesOf(current.minSizeEnabled, current.minSizeValue, current.minSizeUnit),
       maxSize: bytesOf(current.maxSizeEnabled, current.maxSizeValue, current.maxSizeUnit),
     });
+    const ruleFolderId = current.id ?? savedId;
+    if (ruleFolderId) {
+      const result = await syncRuleSave(String(ruleFolderId), current.rules || "");
+      current.rulesVersion = result.version;
+      showToast(
+        result.backedUp
+          ? t("sync.folders.rulesSaved")
+          : t("sync.folders.rulesSavedPending"),
+        result.backedUp ? "success" : "warning",
+      );
+    }
     emit("saved");
   } catch (e) {
     editorError.value = errorText(e);
@@ -831,7 +873,7 @@ function chooseRemotePath() {
         </div>
       </template>
 
-      <template v-else>
+      <template v-else-if="activeTab === 'exclude'">
         <div class="form-row">
           <label>{{ $t("sync.folders.excludeExts") }}</label>
           <input v-model="form.excludeExtsText" class="input"
@@ -883,6 +925,20 @@ function chooseRemotePath() {
               </option>
             </select>
           </div>
+        </div>
+      </template>
+
+      <template v-else-if="activeTab === 'rules'">
+        <div class="form-row">
+          <label>{{ $t("sync.folders.rulesLabel") }}</label>
+          <div class="rules-toolbar">
+            <ScButton :disabled="busy" @click="importRules">
+              {{ $t("sync.folders.rulesImport") }}
+            </ScButton>
+          </div>
+          <textarea v-model="form.rules" class="input rules-textarea"
+            :placeholder="$t('sync.folders.rulesPlaceholder')"></textarea>
+          <span class="hint">{{ $t("sync.folders.rulesHint") }}</span>
         </div>
       </template>
     </div>
@@ -994,6 +1050,20 @@ function chooseRemotePath() {
 .hint {
   font-size: 12px;
   color: var(--muted);
+}
+
+.rules-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.rules-textarea {
+  width: 100%;
+  min-height: 220px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  line-height: 1.5;
 }
 
 .album-row {

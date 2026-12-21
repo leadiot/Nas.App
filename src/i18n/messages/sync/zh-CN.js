@@ -71,6 +71,12 @@ export default {
   "sync.folders.enable": "启用",
   "sync.folders.excludeDirs": "排除的目录",
   "sync.folders.excludeDirsPlaceholder": "如：node_modules;.git;__pycache__",
+  "sync.folders.rulesLabel": "过滤规则",
+  "sync.folders.rulesImport": "从文件导入",
+  "sync.folders.rulesPlaceholder": "每行一条，如 **/*.tmp、!keep.tmp",
+  "sync.folders.rulesHint": "支持 *、?、[0-9]、**、! 取反、目录规则 / 与根锚定 /。规则表为空时回退到包含/排除规则。",
+  "sync.folders.rulesSaved": "规则已保存并备份",
+  "sync.folders.rulesSavedPending": "规则已保存到本机，待联网后备份",
   "sync.folders.excludeExts": "排除的扩展名",
   "sync.folders.excludeExtsPlaceholder": "如：tmp;log;bak",
   "sync.folders.excludeNames": "排除的文件名",
@@ -192,6 +198,7 @@ export default {
   "sync.tab.basic": "基础设置",
   "sync.tab.exclude": "排除规则",
   "sync.tab.include": "包含规则",
+  "sync.tab.rules": "规则表",
 
   // sync.task
   "sync.task.notice": "{name}：{message}",
