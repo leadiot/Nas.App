@@ -153,7 +153,7 @@ After a release you still need to upload `latest.json` and the installers to the
 
 ## Data directory and multiple instances (desktop)
 
-The data directory is resolved in this order: `--app-data <path>`, then the `NAS_DATA_DIR` environment variable, then `data` inside the directory you launched from. `nas.db`, `info.json`, `config.json` and `logs/` all live there, and `data/instance.lock` is held exclusively so only one instance can use a given directory. Launching from different directories therefore gives you independent accounts and sync states. Mobile has no reliable working directory and uses the app sandbox instead.
+The data directory is resolved in this order: `--app-data <path>`, then the `NAS_DATA_DIR` environment variable, then `data` inside the directory you launched from. `nas.db`, `info.json`, `config.json`, `logs/` and `backup/` (database migration backups) all live there, and `data/instance.lock` is held exclusively so only one instance can use a given directory. Launching from different directories therefore gives you independent accounts and sync states. Mobile has no reliable working directory and uses the app sandbox instead.
 
 ```powershell
 Nas.Net.exe --app-data D:\nas-a

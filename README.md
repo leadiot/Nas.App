@@ -153,7 +153,7 @@ Android 发布包在 CI 中签名，需在仓库 Secrets 配置 `ANDROID_KEY_BAS
 
 ## 数据目录与多实例（桌面）
 
-数据目录按 `--app-data <path>` > 环境变量 `NAS_DATA_DIR` > 启动目录下 `data` 的优先级解析，`nas.db`、`info.json`、`config.json`、`logs/` 都在其中；`data/instance.lock` 独占句柄保证同一目录只跑一个实例。因此从不同目录启动，就是互相独立的一套账号与同步状态。移动端没有可靠的工作目录，改用应用沙箱内的数据目录。
+数据目录按 `--app-data <path>` > 环境变量 `NAS_DATA_DIR` > 启动目录下 `data` 的优先级解析，`nas.db`、`info.json`、`config.json`、`logs/`、`backup/`（数据库迁移备份）都在其中；`data/instance.lock` 独占句柄保证同一目录只跑一个实例。因此从不同目录启动，就是互相独立的一套账号与同步状态。移动端没有可靠的工作目录，改用应用沙箱内的数据目录。
 
 ```powershell
 Nas.Net.exe --app-data D:\nas-a

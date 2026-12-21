@@ -645,35 +645,44 @@ where
     Ok(())
 }
 
-/// 迁移前复制库文件与 WAL 侧文件，返回备份路径；库文件尚未落盘时返回空路径。
+/// 数据库迁移备份统一放在库文件同级的 `backup/` 目录。
+fn backup_dir(db_path: &Path) -> Option<PathBuf> {
+    db_path.parent().map(|parent| parent.join("backup"))
+}
+
+/// 迁移前复制库文件与 WAL 侧文件到 `backup/`，返回备份路径；库文件尚未落盘时返回空路径。
 fn backup_database(db_path: &Path, from: i64) -> Result<PathBuf, DbErr> {
     if !db_path.is_file() {
         return Ok(PathBuf::new());
     }
-    let Some(parent) = db_path.parent() else {
+    let Some(dir) = backup_dir(db_path) else {
         return Ok(PathBuf::new());
     };
-    let (Some(name), Some(stem)) = (db_path.file_name(), db_path.file_stem()) else {
+    let Some(name) = db_path.file_name() else {
         return Ok(PathBuf::new());
     };
+    let Some(stem) = db_path.file_stem() else {
+        return Ok(PathBuf::new());
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| DbErr::Custom(format!("创建备份目录失败: {e}")))?;
     let suffix = format!("{}.bak-{}-{}", stem.to_string_lossy(), from, DB_VER);
-    let backup = parent.join(format!("{suffix}.db"));
+    let backup = dir.join(format!("{suffix}.db"));
 
     // 上一次会话异常退出时数据可能仍留在 -wal 里，一起复制才能还原成完整备份。
     let wal = db_path.with_file_name(format!("{}-wal", name.to_string_lossy()));
     std::fs::copy(db_path, &backup).map_err(|e| DbErr::Custom(format!("迁移前备份失败: {e}")))?;
     if wal.is_file() {
-        std::fs::copy(&wal, parent.join(format!("{suffix}.db-wal")))
+        std::fs::copy(&wal, dir.join(format!("{suffix}.db-wal")))
             .map_err(|e| DbErr::Custom(format!("迁移前备份失败: {e}")))?;
     }
 
     Ok(backup)
 }
 
-/// 删除超过保留天数的数据库迁移备份（`{stem}.bak-*`，含配对的 `-wal`）。
+/// 删除 `backup/` 下超过保留天数的数据库迁移备份（`{stem}.bak-*`，含配对的 `-wal`）。
 /// 按文件修改时间判定，返回删除数量；目录或元数据读取失败时跳过，避免误删。
 pub fn clean_backup_files(db_path: &Path, retain_days: u32) -> usize {
-    let Some(parent) = db_path.parent() else {
+    let Some(dir) = backup_dir(db_path) else {
         return 0;
     };
     let Some(stem) = db_path.file_stem() else {
@@ -682,7 +691,7 @@ pub fn clean_backup_files(db_path: &Path, retain_days: u32) -> usize {
     let prefix = format!("{}.bak-", stem.to_string_lossy());
     let retain = std::time::Duration::from_secs(u64::from(retain_days) * 86_400);
     let now = std::time::SystemTime::now();
-    let Ok(entries) = std::fs::read_dir(parent) else {
+    let Ok(entries) = std::fs::read_dir(dir) else {
         return 0;
     };
     let mut removed = 0;
@@ -718,6 +727,15 @@ pub(crate) fn remove_test_database(path: &Path) {
     };
     let stem = stem.to_string_lossy().to_string();
     let entries = std::fs::read_dir(parent).ok().into_iter().flatten();
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy().starts_with(&stem) {
+            std::fs::remove_file(entry.path()).ok();
+        }
+    }
+    let Some(dir) = backup_dir(path) else {
+        return;
+    };
+    let entries = std::fs::read_dir(dir).ok().into_iter().flatten();
     for entry in entries.flatten() {
         if entry.file_name().to_string_lossy().starts_with(&stem) {
             std::fs::remove_file(entry.path()).ok();
@@ -980,7 +998,7 @@ mod version_tests {
                 .any(|name| name == "IDX_nas_res_file_folder_path")
         );
 
-        let backup = path.with_file_name(format!(
+        let backup = path.parent().expect("parent").join("backup").join(format!(
             "{}.bak-14-{}.db",
             path.file_stem().expect("file stem").to_string_lossy(),
             DB_VER
@@ -1183,16 +1201,17 @@ mod version_tests {
         remove_test_database(&path);
     }
 
-    /// 只删除本库匹配 `{stem}.bak-` 前缀且超期的文件，其他文件与未超期备份保留。
+    /// 只删除 `backup/` 下本库匹配 `{stem}.bak-` 前缀且超期的文件，其他文件与未超期备份保留。
     #[test]
     fn cleans_only_expired_database_backup_files() {
         let root = std::env::temp_dir().join(format!("nas-bak-clean-{}", std::process::id()));
-        std::fs::create_dir_all(&root).expect("create dir");
+        let dir = root.join("backup");
+        std::fs::create_dir_all(&dir).expect("create dir");
         let db_path = root.join("nas.db");
-        let backup = root.join("nas.bak-15-16.db");
-        let backup_wal = root.join("nas.bak-15-16.db-wal");
-        let keep = root.join("nas.bak-16-17.db");
-        let other = root.join("other.bak-15-16.db");
+        let backup = dir.join("nas.bak-15-16.db");
+        let backup_wal = dir.join("nas.bak-15-16.db-wal");
+        let keep = dir.join("nas.bak-16-17.db");
+        let other = dir.join("other.bak-15-16.db");
         for path in [&backup, &backup_wal, &keep, &other] {
             std::fs::write(path, b"x").expect("write file");
         }
