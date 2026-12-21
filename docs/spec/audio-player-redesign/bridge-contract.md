@@ -2,12 +2,12 @@
 
 桌面端与移动端共用一套前端 audio store，播放引擎按平台分派：
 
-- 桌面 / 浏览器：store 直接持有单例 `<audio>`，三态形态（顶栏极简 / 底部迷你 / 完整浮层）只是同一引擎的视图壳。
+- 桌面 / 浏览器：store 直接持有单例 `<audio>`，三态形态（顶部极简 / 底部迷你 / 完整浮层）只是同一引擎的视图壳。
 - Android：播放引擎落在原生前台服务（`AudioPlaybackService` + MediaSession + ExoPlayer），WebView 里的播放器页退化成纯 UI 控制器，通过 JS Bridge 收发命令与状态。
 
 本文第一节定义两端共用决策，第二节起定义 Android Bridge 契约。Bridge 沿用现有 `__nasSync` / `__nasTheme` 的模式：`@JavascriptInterface` 只收基础类型，参数一律 JSON 字符串；回传走 `webView.evaluateJavascript(...)`，与 `__nasHandleBack` / `applyInsets` 同一路径。
 
-**配套视觉稿**：同目录 `player-modes-preview.html` 是当前权威视觉稿（三态切换 + 顶栏左对齐搜索 + 深浅主题）。`mini-player-preview.html` 是早期「仅底部迷你条」方案的历史稿，已被三态方案取代，仅供参考，实现以 `player-modes-preview.html` 为准。
+**配套视觉稿**：同目录 `player-modes-preview.html` 是当前权威视觉稿（三态切换 + 顶栏左对齐搜索 + 深浅主题）。`mini-player-preview.html` 是早期「仅底部迷你」方案的历史稿，已被三态方案取代，仅供参考，实现以 `player-modes-preview.html` 为准。
 
 ## 一、两端共用决策
 
@@ -26,9 +26,9 @@
 
 ### 入口与形态
 
-- **桌面端**：三态形态（顶栏极简 / 底部迷你 / 完整浮层），形态选择存 localStorage，默认顶栏极简。切换路径：顶栏极简的展开箭头 / 底部迷你的展开键 → 完整浮层；任一形态都有「收起回顶栏」入口，形成闭环。顶栏搜索框左对齐并缩短为 `flex:0 1 280px`，播放器 `margin-left:auto` 靠右，窄窗口优先收缩搜索框。视觉排布见 `player-modes-preview.html`。
-- **完整浮层操作**：底部控制条含播放模式 / 上一首 / 播放暂停 / 下一首 / 收藏；**歌曲信息区另有一个「删除当前歌曲」按钮**（危险色，确认弹窗），走 `remoteDelete` / `localDelete` + `remove` 同步移除，并向父页抛删除事件刷新列表。顶栏极简与底部迷你两个形态不提供删除入口，避免误触。
-- **三态组件归属**：`views/desktop/viewer/AudioPlayerView.vue` **保留**，但退化为「完整浮层」形态的视图壳（移除内部 `<audio>` 与播放状态，只读 store）；顶栏极简、底部迷你是两个**新增组件**，挂在 `DesktopLayout`。不要误以为三个形态都在改 `AudioPlayerView.vue`。
+- **桌面端**：三态形态（顶部极简 / 底部迷你 / 完整浮层），形态选择存 localStorage，默认顶部极简。切换路径：顶部极简的展开箭头 / 底部迷你的展开键 → 完整浮层；完整浮层顶部并排提供「收起为顶部极简」与「收起为底部迷你」两个入口，分别切换两种迷你形态，形成闭环。同一时刻只显示一种形态：完整浮层打开时隐藏顶部极简与底部迷你，收起后只显示对应形态。底部迷你不提供关闭/收起按钮，只保留展开进完整浮层的入口；要切回顶部极简需先进完整浮层再选。完整浮层的关闭按钮是「退出播放」语义：调 `stop()` 清空队列并停掉引擎，不只是收起浮层；点遮罩仍只收起不停止。顶栏搜索框左对齐并缩短为 `flex:0 1 280px`，播放器 `margin-left:auto` 靠右，窄窗口优先收缩搜索框。视觉排布见 `player-modes-preview.html`。
+- **完整浮层操作**：底部控制条含播放模式 / 上一首 / 播放暂停 / 下一首 / 收藏；**歌曲信息区另有一个「删除当前歌曲」按钮**（危险色，确认弹窗），走 `remoteDelete` / `localDelete` + `remove` 同步移除，并向父页抛删除事件刷新列表。顶部极简与底部迷你两个形态不提供删除入口，避免误触。
+- **三态组件归属**：`views/desktop/viewer/AudioPlayerView.vue` **保留**，但退化为「完整浮层」形态的视图壳（移除内部 `<audio>` 与播放状态，只读 store）；顶部极简、底部迷你是两个**新增组件**，挂在 `DesktopLayout`。不要误以为三个形态都在改 `AudioPlayerView.vue`。
 - **桌面端页签移除**：`PAGE_KEYS.audioPlayer` 现在是注册页签（`desktopNav.js:103`），属迁移遗漏。搜索结果 / 最近更新点击音频改为弹**完整浮层**，不再开页签；同步移除 `desktopNav.js` 的该条注册与 `goTo(audioPlayer)` 调用。
 - **移动端**：前台全屏播放页 + 后台通知栏/锁屏控制，没有三态切换（形态切换是桌面端概念）。
 - **prev 行为**：统一为播放超过 5 秒按「重播当前」处理，否则切上一首（取移动端现有值，桌面端原为 3 秒）。
@@ -67,7 +67,7 @@
 
 1. **单一引擎**：原生是播放状态的唯一真相源。切到原生后必须卸载 WebView 的 `<audio>`，禁止两份音频同时播。
 2. **队列只 load 一次**：`load` 只在换歌单时调用。切页面 / WebView 重建只做 attach（`queryState`），不重新 load，否则会重建 ExoPlayer + 重新缓冲导致卡顿。
-3. **相对指令**：控制命令一律发相对动作（`next` / `prev` / `toggle`），前端不发「播放第 N 首」这种绝对定位，避免 WebView 重建后 index 快照过期导致跳错。
+3. **相对指令**：控制命令一律发相对动作（`next` / `prev` / `toggle`），避免 WebView 重建后 index 快照过期导致跳错。唯一例外是用户显式点歌列表项，此时用 `select` 指定序号，且发送前后端状态立即由原生回推覆盖。
 
 ## 三、通道
 
@@ -88,6 +88,7 @@
 | `toggle` | — | 播放/暂停切换，UI 按钮统一走此命令。 |
 | `next` | — | 下一首（相对）。顺序末尾 / 单曲重播 / 随机不重复 / 列表循环回首位由原生按统一枚举实现。 |
 | `prev` | — | 上一首（相对）。播放超过 5 秒回到开头，否则切上一首。 |
+| `select` | `{ index }` | 用户显式点击歌单项时切换到指定序号；这是唯一允许绝对定位的命令，不用于普通播放控制。 |
 | `seek` | `{ position }` | 跳转到指定毫秒。 |
 | `setMode` | `{ mode }` | 播放模式，见枚举。 |
 | `remove` | `{ index }` | 从播放队列移除指定项（**删除源文件**与**仅移出列表**两种操作都要调），原生就地摘除并刷新通知元数据，不重建播放引擎。 |
@@ -103,7 +104,7 @@
 
 ### 推送时机
 
-- 状态变化即时推：`play` / `pause` / `next` / `prev` / `seek` / `setMode` / `remove` / `setTimer` / `ended` / 播放出错。
+- 状态变化即时推：`play` / `pause` / `next` / `prev` / `select` / `seek` / `setMode` / `remove` / `setTimer` / `ended` / 播放出错。
 - 进度不高频推：前端用 1 秒定时器调 `queryState` 拉取，UI 刷新节奏由前端掌控，避免每秒 `evaluateJavascript`。
 
 ### 状态字段
@@ -172,7 +173,7 @@
 | 前端 | `src/desktopNav.js` | 移除 `PAGE_KEYS.audioPlayer` 页签注册 |
 | 前端 | `src/layouts/DesktopLayout.vue` | 顶栏搜索左对齐缩短、挂播放器 |
 | 前端 | `views/desktop/viewer/AudioPlayerView.vue` | **保留**，退化为「完整浮层」形态的视图壳：移除内部 `<audio>` 与播放状态，只读 store；保留删除按钮与确认弹窗 |
-| 前端 | 新增顶栏极简 / 底部迷你组件（如 `AudioTopbarPlayer.vue` / `AudioMiniPlayer.vue`） | 两个新形态的视图壳，挂在 `DesktopLayout`，只读 store |
+| 前端 | 新增顶部极简 / 底部迷你组件（如 `AudioTopbarPlayer.vue` / `AudioMiniPlayer.vue`） | 两个新形态的视图壳，挂在 `DesktopLayout`，只读 store |
 | 前端 | `components/FilePreviewOverlay.vue`、`views/desktop/doc/DocLibraryView.vue` | 音频预览分支继续复用 `AudioPlayerView.vue`，但由 props 传值改为写 store + 打开浮层 |
 | 前端 | `views/mobile/viewer/AudioPlayerView.vue` | 退化为 store 的视图壳，移除内部 `<audio>` 与播放状态，保留删除入口与定时菜单（定时改调 store） |
 | 前端 | `src/i18n/messages/app/{zh-CN,zh-TW,en}.js` | 音频文案按 `app.audioPlayer.*` 三段式统一、合并旧 key、三语补齐 |

@@ -13,6 +13,12 @@ import UpdateDialog from "@/views/common/UpdateDialog.vue";
 import { useUpdate } from "@/composables/useUpdate";
 import { statusBar } from "@/statusBar";
 import { openSearch } from "@/views/common/docSearch";
+import AudioTopbarPlayer from "@/views/desktop/viewer/AudioTopbarPlayer.vue";
+import AudioMiniPlayer from "@/views/desktop/viewer/AudioMiniPlayer.vue";
+import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
+import { useAudioPlayer } from "@/composables/useAudioPlayer";
+
+const audio = useAudioPlayer();
 
 const info = ref(null);
 const offline = ref(false);
@@ -65,6 +71,7 @@ const {
 
 onMounted(async () => {
   window.addEventListener("keydown", onShortcut);
+  audio.init();
   clockTimer = window.setInterval(() => {
     now.value = new Date();
   }, 1000);
@@ -82,7 +89,9 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onShortcut);
   window.clearInterval(clockTimer);
+  audio.detachRemote();
 });
+
 
 // 启动后静默检查更新（跳过版本不弹窗，顶栏版本号可随时手动检查）。
 async function checkUpdateOnStartup() {
@@ -138,6 +147,11 @@ async function handleLogout() {
         />
         <kbd class="topbar-search-kbd">Ctrl K</kbd>
       </div>
+
+      <!-- 撑开剩余空间：顶部极简隐藏时信息区仍保持右对齐 -->
+      <div class="topbar-spacer"></div>
+
+      <AudioTopbarPlayer v-if="audio.state.form === 'topbar'" />
 
       <div class="topbar-info">
         <span v-if="offline" class="danger">{{ $t("layout.offline") }}</span>
@@ -210,6 +224,14 @@ async function handleLogout() {
       </main>
     </div>
 
+    <!-- 音频播放器形态②/③：底部迷你 + 完整浮层；形态①顶部极简在顶栏内，三者互斥 -->
+    <AudioMiniPlayer v-if="audio.state.form === 'mini'" />
+    <div v-if="audio.state.overlayOpen" class="audio-overlay" @click.self="audio.closeOverlay()">
+      <div class="audio-overlay-box">
+        <AudioPlayerView @close="audio.closeOverlay()" />
+      </div>
+    </div>
+
     <footer class="statusbar">
       <span class="status-item status-message" :title="statusMessage">{{ statusMessage }}</span>
       <!-- 服务地址展示暂隐藏，待确认使用方式后再启用
@@ -239,7 +261,6 @@ async function handleLogout() {
 .topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   height: 48px;
   padding: 0 16px 0 0;
   border-bottom: 1px solid rgba(0, 0, 0, 0.14);
@@ -275,10 +296,16 @@ async function handleLogout() {
   color: #ffffff;
 }
 
+/* 顶栏弹性占位：播放器隐藏时仍把右侧信息区推到最右 */
+.topbar-spacer {
+  flex: 1;
+  min-width: 0;
+}
+
 /* 顶栏全局搜索：品牌色底上使用半透明浅色输入框，保证对比度 */
 .topbar-search {
   display: flex;
-  flex: 0 1 360px;
+  flex: 0 1 280px;
   min-width: 0;
   align-items: center;
   gap: 8px;
@@ -561,5 +588,24 @@ async function handleLogout() {
 /* 等宽数字避免每秒刷新时宽度抖动 */
 .status-clock {
   font-variant-numeric: tabular-nums;
+}
+
+/* 音频完整浮层：覆盖内容区，点遮罩收起 */
+.audio-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.audio-overlay-box {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 94vw);
+  height: min(680px, 88vh);
+  min-height: 320px;
 }
 </style>

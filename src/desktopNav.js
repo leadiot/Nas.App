@@ -14,7 +14,6 @@ const TrashDesktopView = page(() => import("@/views/desktop/remote/TrashView.vue
 const FoldersView = page(() => import("@/views/desktop/local/FoldersView.vue"));
 const SyncView = page(() => import("@/views/desktop/local/SyncView.vue"));
 const LogsView = page(() => import("@/views/desktop/local/LogsView.vue"));
-const AudioPlayerView = page(() => import("@/views/desktop/viewer/AudioPlayerView.vue"));
 const ImageViewerView = page(() => import("@/views/desktop/viewer/ImageViewerView.vue"));
 const TextViewerView = page(() => import("@/views/desktop/viewer/TextViewerView.vue"));
 const VideoPlayerView = page(() => import("@/views/desktop/viewer/VideoPlayerView.vue"));
@@ -100,7 +99,6 @@ const desktopPages = [
   // 搜索结果/最近更新点开的四类独立查看器
   { key: PAGE_KEYS.imageViewer, titleKey: "menu.filePreview", component: ImageViewerView },
   { key: PAGE_KEYS.textViewer, titleKey: "menu.filePreview", component: TextViewerView },
-  { key: PAGE_KEYS.audioPlayer, titleKey: "menu.filePreview", component: AudioPlayerView },
   { key: PAGE_KEYS.videoPlayer, titleKey: "menu.filePreview", component: VideoPlayerView },
   // 文档库六类：桌面端从首页快捷入口打开
   { key: PAGE_KEYS.docText, titleKey: "doc.textTitle", component: DocTextView },

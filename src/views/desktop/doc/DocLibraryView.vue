@@ -10,8 +10,8 @@ import ScTable from "@/components/ScTable.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
 import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
-import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
 import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
+import { useAudioPlayer } from "@/composables/useAudioPlayer";
 import { remoteMediaUrl, remoteText } from "@/api";
 import { FILE_KIND, FILE_TYPE } from "@/enums";
 import { useDocExplorer } from "@/composables/useDocExplorer";
@@ -58,6 +58,8 @@ const {
 } = explorer;
 
 const notice = ref("");
+const audio = useAudioPlayer();
+let audioQueueId = "";
 
 // 桌面端查看器弹层（与远端文件页一致）。
 const mediaUrls = reactive(new Map());
@@ -88,15 +90,14 @@ const viewerImages = computed(() => {
   }));
 });
 
-const viewerAudios = computed(() => {
-  if (viewerState.value?.kind !== "audio") return [];
-  return viewerState.value.rows.map((row) => ({
+function viewerAudiosFromRows(rows) {
+  return rows.map((row) => ({
     name: row.name,
     path: mediaUrls.get(row.id) || "",
     resId: String(row.id ?? ""),
     local: false,
   }));
-});
+}
 
 const viewerSrc = computed(() => {
   const row = viewerState.value?.rows[viewerState.value?.index];
@@ -136,6 +137,12 @@ async function openMedia(row, kind) {
     // 预加载同层所有可播放项的预览地址，保证翻页流畅（与远端文件页一致）
     await Promise.all(siblings.map(ensureUrl));
     const index = Math.max(0, siblings.findIndex((item) => item.id === row.id));
+    if (kind === "audio") {
+      audio.loadQueue(viewerAudiosFromRows(siblings), index);
+      audioQueueId = audio.state.queueId;
+      audio.openOverlay();
+      return;
+    }
     viewerState.value = { kind, rows: siblings, index };
   } catch (err) {
     viewerState.value = null;
@@ -167,6 +174,14 @@ onMounted(load);
 watch(key, () => {
   notice.value = "";
 });
+
+// 浮层删除源文件后刷新文档列表；只认本页载入的队列，避免其它页删歌误刷新。
+watch(
+  () => audio.state.deleteSeq,
+  () => {
+    if (audioQueueId && audio.state.queueId === audioQueueId) load();
+  },
+);
 </script>
 
 <template>
@@ -244,18 +259,8 @@ watch(key, () => {
           <p v-if="textLoading" class="viewer-loading">{{ t("common.loading") }}</p>
           <TextViewerView v-else :text="textContent" :name="textName" @close="onPlayerClose" />
         </div>
-        <AudioPlayerView
-          v-else-if="viewerState.kind === 'audio'"
-          class="viewer-player"
-          :src="viewerSrc"
-          :name="viewerState.rows[viewerState.index]?.name || ''"
-          :tracks="viewerAudios"
-          :default-index="viewerState.index"
-          @close="onPlayerClose"
-          @delete="load"
-        />
         <VideoPlayerView
-          v-else
+          v-else-if="viewerState.kind === 'video'"
           class="viewer-player"
           :src="viewerSrc"
           :name="viewerState.rows[viewerState.index]?.name || ''"

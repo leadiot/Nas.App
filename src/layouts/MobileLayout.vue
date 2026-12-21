@@ -20,6 +20,8 @@ import {
 import { t } from "@/i18n";
 import { consumeBack } from "@/composables/useBackHandler";
 import { quitApp } from "@/privacy";
+import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
 
 // 二级页（如从"详情"进入的同步日志、首页进入的文本库与其查看器）隐藏底栏与分段。
 const isChildPage = computed(() => mobileNav.history.length > 0);
@@ -101,14 +103,24 @@ function onSystemBack() {
   return true;
 }
 
+// 通知栏点击后由原生调此钩子打开全屏播放页；返回值供原生判断页面是否已就绪。
+function openAudioFromNotification() {
+  goTo(PAGE_KEYS.audioPlayer);
+  return true;
+}
+
 onMounted(() => {
   window.addEventListener("keydown", onKeydown);
   window.__nasHandleBack = onSystemBack;
+  window.__nasOpenAudioPlayer = openAudioFromNotification;
 });
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
   if (window.__nasHandleBack === onSystemBack) {
     delete window.__nasHandleBack;
+  }
+  if (window.__nasOpenAudioPlayer === openAudioFromNotification) {
+    delete window.__nasOpenAudioPlayer;
   }
 });
 </script>

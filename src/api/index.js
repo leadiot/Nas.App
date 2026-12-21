@@ -314,6 +314,17 @@ function syncBridge(action) {
   }
 }
 
+/** Android 音频播放桥接：桌面端/浏览器预览没有该接口，返回 false 走本地引擎。 */
+export function audioBridge(action, payload) {
+  try {
+    if (typeof window === "undefined" || !window.__nasAudio) return false;
+    window.__nasAudio[action](payload === undefined ? undefined : JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function syncStart(folderId) {
   syncBridge("start");
   return invoke("sync_start", { folderId });

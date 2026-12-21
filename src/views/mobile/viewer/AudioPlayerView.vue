@@ -4,353 +4,156 @@
  * 上滑展开播放队列、定时关闭。页面由 KeepAlive 缓存，返回文件列表后继续播放（等价原生后台 Service）。
 -->
 <script setup>
-import { computed, nextTick, onActivated, onBeforeUnmount, ref, watch } from "vue";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { computed, onActivated, ref, watch } from "vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScSlider from "@/components/ScSlider.vue";
-import { localDelete, remoteDelete } from "@/api";
+import { useAudioPlayer } from "@/composables/useAudioPlayer";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
 import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
-import { previewRequest } from "@/views/common/filePreview";
+import { previewRequest, removePreviewEntry } from "@/views/common/filePreview";
 import { useBackHandler } from "@/composables/useBackHandler";
 
-const PLAY_MODES = [
-  { key: "audioPlayer.mode.sequential", icon: "list" },
-  { key: "audioPlayer.mode.repeatAll", icon: "repeat" },
-  { key: "audioPlayer.mode.repeatOne", icon: "repeat-one" },
-  { key: "audioPlayer.mode.shuffle", icon: "shuffle" },
-];
 const TIMER_OPTIONS = [
-  { value: "", key: "audioPlayer.timer.cancel" },
-  { value: "current", key: "audioPlayer.timer.finishCurrent" },
-  { value: "30", key: "audioPlayer.timer.minutes", count: 30 },
-  { value: "60", key: "audioPlayer.timer.minutes", count: 60 },
-  { value: "90", key: "audioPlayer.timer.minutes", count: 90 },
+  { value: "", key: "app.audioPlayer.timer.cancel" },
+  { value: "current", key: "app.audioPlayer.timer.finishCurrent" },
+  { value: "30", key: "app.audioPlayer.timer.minutes", count: 30 },
+  { value: "60", key: "app.audioPlayer.timer.minutes", count: 60 },
+  { value: "90", key: "app.audioPlayer.timer.minutes", count: 90 },
 ];
 
-// 封面底部的装饰性均衡器：不读取音频数据（远端 Df 直链跨域无法做 Web Audio 分析），
-// 只按固定参数错峰动画，随播放状态起伏、暂停时收回，视觉上接近实时频谱。
+// 封面底部的装饰性均衡器：不读取音频数据，按固定参数错峰动画，随播放状态起伏。
 const BARS = Array.from({ length: 18 }, (_, i) => ({
   peak: (0.35 + ((i * 7) % 13) / 20).toFixed(2),
   duration: `${(0.9 + ((i * 5) % 9) / 10).toFixed(1)}s`,
   delay: `${-(i * 0.17).toFixed(2)}s`,
 }));
 
-const audioEl = ref(null);
-const playing = ref(false);
-const currentTime = ref(0);
-const duration = ref(0);
-const seekValue = ref(0);
-const seeking = ref(false);
-const playMode = ref(0);
+const player = useAudioPlayer();
+const { state, currentTrack, hasQueue, modeLabelKey } = player;
+
 const playlistVisible = ref(false);
-const timerMode = ref(""); // "" 无定时 / current 播完当前 / "30" "60" "90" 分钟
-const timerRemaining = ref(0);
-const autoPlayNext = ref(true);
 const deleteOpen = ref(false);
 const deleting = ref(false);
 
 // 系统返回键：定时菜单由 ScPopupMenu 内部接管，这里只处理播放列表
-useBackHandler(playlistVisible, () => { playlistVisible.value = false; });
+useBackHandler(playlistVisible, () => {
+  playlistVisible.value = false;
+});
 
-// 本地队列快照：KeepAlive 缓存的播放器失活后，全局 previewFile 会被随后打开的
-// 图片/文本等查看器改写。若继续直接订阅全局对象，<audio> 会被塞入非音频地址并
-// 触发 error，误报「音频播放失败」。因此只在激活时从 previewFile 同步一次。
-const queue = ref([]);
-const entries = computed(() => queue.value);
-const total = computed(() => queue.value.length);
-const index = ref(0);
-const current = computed(() => queue.value[index.value] ?? null);
+const index = computed(() => state.index);
+const entries = computed(() => state.tracks);
+const total = computed(() => state.tracks.length);
+const current = computed(() => currentTrack.value);
+const playing = computed(() => state.playing);
+const currentTime = computed(() => state.position);
+const duration = computed(() => state.duration);
+const mode = computed(() => modeLabelKey.value);
+const modeIcon = computed(
+  () =>
+    ({
+      sequential: "list",
+      repeatAll: "repeat",
+      repeatOne: "repeat-one",
+      shuffle: "shuffle",
+    })[state.mode] || "list",
+);
 const canDeleteCurrent = computed(
   () => Boolean(current.value && (current.value.resId || current.value.deletePath)),
 );
-const mode = computed(() => PLAY_MODES[playMode.value]);
-const timerText = computed(() => {
-  if (timerMode.value === "current") {
-    return t("audioPlayer.timer.finishCurrent");
-  }
-  if (timerMode.value) {
-    return formatTime(timerRemaining.value);
-  }
-  return "";
-});
 
-function clampedIndex(at) {
-  const value = Math.max(0, Number(at) || 0);
-  return Math.min(value, Math.max(queue.value.length - 1, 0));
+const seekValue = ref(0);
+const seeking = ref(false);
+function syncSeek() {
+  if (!seeking.value) seekValue.value = state.position;
 }
-
-// 为队列项补齐删除凭证；本地删除要真实路径，远端删除要资源 id。
-function withDeleteMeta(item, request) {
-  const local = item.local !== undefined ? Boolean(item.local) : !request.resId;
-  const resId = local ? "" : String(item.resId ?? request.resId ?? "");
-  return {
-    ...item,
-    resId,
-    local,
-    deletePath: local ? String(item.realPath || item.path || request.path || "") : "",
-  };
-}
-
-// 仅在播放器激活时调用：把全局预览请求复制到本地队列，避免失活后被其它查看器污染。
-function syncQueue(request) {
-  queue.value = request.entries.length
-    ? request.entries.map((item) => withDeleteMeta(item, request))
-    : request.path
-      ? [withDeleteMeta({ path: request.path, name: request.name }, request)]
-      : [];
-  index.value = clampedIndex(request.index);
-}
-
-const src = computed(() => {
-  const path = current.value?.path;
-  if (!path) {
-    return "";
-  }
-  if (/^(https?:|data:|blob:|file:)/i.test(path)) {
-    return path;
-  }
-  if (typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window)) {
-    return path;
-  }
-  try {
-    return convertFileSrc(path);
-  } catch {
-    return path;
-  }
-});
-
-function formatTime(seconds) {
-  const n = Math.max(0, Math.floor(Number(seconds) || 0));
-  return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
-}
-
-function resetProgress() {
-  currentTime.value = 0;
-  duration.value = 0;
-  seekValue.value = 0;
-  seeking.value = false;
-}
-
-async function playAudio(silent = false) {
-  if (!audioEl.value || !src.value) {
-    return;
-  }
-  try {
-    await audioEl.value.play();
-  } catch {
-    // 自动播放可能被 WebView 策略拦截，只有用户主动操作才提示
-    if (!silent) {
-      showToast(t("audioPlayer.error"));
-    }
-  }
-}
-
-function togglePlay() {
-  if (!audioEl.value) {
-    return;
-  }
-  if (audioEl.value.paused) {
-    playAudio();
-  } else {
-    audioEl.value.pause();
-  }
-}
-
-function switchTo(at, autoplay = null) {
-  if (!total.value) {
-    return;
-  }
-  const next = (at + total.value) % total.value;
-  if (next === index.value) {
-    playAudio();
-    return;
-  }
-  autoPlayNext.value = autoplay === null ? playing.value : autoplay;
-  index.value = next;
-}
-
-function prev() {
-  // 原生：播放超过 5 秒时先回到开头，否则切上一首
-  if (audioEl.value && audioEl.value.currentTime > 5) {
-    audioEl.value.currentTime = 0;
-    return;
-  }
-  switchTo(index.value - 1);
-}
-
-function next() {
-  switchTo(index.value + 1);
-}
-
-function cycleMode() {
-  playMode.value = (playMode.value + 1) % PLAY_MODES.length;
-  showToast(t(mode.value.key));
-}
-
-function onLoadedMetadata() {
-  const value = audioEl.value?.duration;
-  duration.value = Number.isFinite(value) ? value : 0;
-}
-
-function onTimeUpdate() {
-  if (seeking.value || !audioEl.value) {
-    return;
-  }
-  currentTime.value = audioEl.value.currentTime;
-  seekValue.value = currentTime.value;
-}
+// 每秒进度由 store 的原生回推驱动，这里只做显示同步
+watch(() => state.position, syncSeek);
 
 function onSeekInput() {
   seeking.value = true;
-  currentTime.value = seekValue.value;
+  seekValue.value = Number(seekValue.value) || 0;
 }
-
 function onSeekChange() {
   seeking.value = false;
-  if (audioEl.value && duration.value) {
-    audioEl.value.currentTime = seekValue.value;
-  }
+  player.seek(seekValue.value);
 }
 
-function onEnded() {
-  if (timerMode.value === "current") {
-    clearTimer();
-    autoPlayNext.value = false;
-    return;
-  }
-  if (playMode.value === 2) {
-    audioEl.value.currentTime = 0;
-    playAudio(true);
-    return;
-  }
-  if (playMode.value === 3 && total.value > 1) {
-    let at = index.value;
-    while (at === index.value) {
-      at = Math.floor(Math.random() * total.value);
-    }
-    switchTo(at, true);
-    return;
-  }
-  if (index.value < total.value - 1) {
-    switchTo(index.value + 1, true);
-  } else if (playMode.value === 1) {
-    switchTo(0, true);
-  } else {
-    autoPlayNext.value = false;
-    playing.value = false;
-  }
+function formatTime(seconds) {
+  return player.formatTime(seconds);
 }
 
-// —— 定时关闭 ——
-let timerId = null;
-
-function clearTimer() {
-  if (timerId) {
-    clearInterval(timerId);
-    timerId = null;
-  }
-  timerMode.value = "";
-  timerRemaining.value = 0;
+function togglePlay() {
+  player.togglePlay();
+}
+function switchTo(at) {
+  player.selectTrack(at);
+}
+function prev() {
+  player.prev();
+}
+function next() {
+  player.next();
+}
+function cycleMode() {
+  player.cycleMode();
+  showToast(t(mode.value));
 }
 
-// ScPopupMenu 的 items：key 用 "" 代表关闭定时，回调里原样传给 setTimer。
-// 用 computed 保证切换语言时菜单文案同步更新。
+const timerText = computed(() => {
+  if (state.timerMode === "current") return t("app.audioPlayer.timer.finishCurrent");
+  if (state.timerMode === "minutes") return formatTime(state.timerRemaining);
+  return "";
+});
 const timerItems = computed(() =>
   TIMER_OPTIONS.map((option) => ({
     key: option.value,
     label: option.count ? t(option.key, { count: option.count }) : t(option.key),
   })),
 );
-
 function setTimer(value) {
-  clearTimer();
   if (!value) {
+    player.setTimer("");
     return;
   }
-  timerMode.value = value;
-  if (value === "current") {
-    return;
-  }
-  timerRemaining.value = Number(value) * 60;
-  timerId = setInterval(() => {
-    timerRemaining.value -= 1;
-    if (timerRemaining.value <= 0) {
-      clearTimer();
-      audioEl.value?.pause();
-      showToast(t("audioPlayer.timerDone"));
-    }
-  }, 1000);
+  const seconds = value === "current" ? 0 : Number(value) * 60;
+  player.setTimer(value, seconds);
+  showToast(t("app.audioPlayer.timer"));
 }
 
-// —— 播放列表 ——
 let panelTouchY = 0;
-
 function onPanelTouchStart(event) {
   panelTouchY = event.touches[0].clientY;
 }
-
 function onPanelTouchEnd(event) {
   const delta = event.changedTouches[0].clientY - panelTouchY;
-  if (delta < -70) {
-    playlistVisible.value = true;
-  } else if (delta > 70) {
-    playlistVisible.value = false;
-  }
+  if (delta < -70) playlistVisible.value = true;
+  else if (delta > 70) playlistVisible.value = false;
 }
 
-function removeAt(at, resume = null) {
-  if (!queue.value.length) {
-    return;
-  }
-  const wasPlaying = resume === null ? !audioEl.value?.paused : resume;
-  queue.value.splice(at, 1);
-  if (!queue.value.length) {
-    audioEl.value?.pause();
-    return;
-  }
-  if (at === index.value) {
-    index.value = Math.min(at, queue.value.length - 1);
-    autoPlayNext.value = wasPlaying;
-  } else if (at < index.value) {
-    index.value -= 1;
-  }
+function removeAt(at) {
+  player.remove(at);
+  if (!total.value) return;
 }
-
 function askDeleteCurrent() {
-  if (!canDeleteCurrent.value || deleting.value) {
-    return;
-  }
+  if (!canDeleteCurrent.value || deleting.value) return;
   deleteOpen.value = true;
 }
-
 async function deleteCurrent() {
-  const track = current.value;
-  const at = index.value;
-  if (!track || deleting.value || (!track.resId && !track.deletePath)) {
-    return;
-  }
-
-  const wasPlaying = !audioEl.value?.paused;
+  if (deleting.value) return;
   deleting.value = true;
-  audioEl.value?.pause();
   try {
-    if (track.resId) {
-      // 服务端统一删除接口为软删除，移入回收站；彻底删除只在回收站管理页执行。
-      await remoteDelete([track.resId]);
-    } else {
-      await localDelete(track.deletePath);
-    }
-    removeAt(at, wasPlaying);
+    const track = current.value;
+    await player.deleteCurrent();
     deleteOpen.value = false;
-    showToast(t("audioPlayer.deleted"));
+    if (track?.resId) removePreviewEntry(index.value);
+    showToast(t("app.audioPlayer.deleted"));
   } catch (e) {
     showToast(errorText(e));
   } finally {
@@ -359,61 +162,47 @@ async function deleteCurrent() {
 }
 
 function close() {
-  if (!goBack()) {
-    goTo(PAGE_KEYS.sync);
-  }
+  if (!goBack()) goTo(PAGE_KEYS.sync);
 }
 
-// 不再 watch 全局 token：KeepAlive 失活时该 watcher 仍会触发，打开图片等查看器
-// 改写 token 会让已缓存的播放器误加载非音频地址并报错。改为激活时按请求快照判断。
 let lastToken = -1;
-
-// src 只来自本地队列，失活期间其它查看器改写 previewFile 不会触发这里。
-// 后台播放切歌（onEnded → switchTo）也会走到这里，因此不能用 active 守卫跳过，
-// 否则返回列表后队列无法继续播放。autoPlayNext 决定加载后是否自动播放。
-watch(src, async () => {
-  if (!src.value) {
-    return;
-  }
-  resetProgress();
-  await nextTick();
-  audioEl.value?.load();
-  if (autoPlayNext.value) {
-    autoPlayNext.value = false;
-    playAudio(true);
-  }
-});
-
 onActivated(() => {
+  player.init();
   const request = previewRequest();
-  // 只有新打开的音频才替换队列：其它查看器同样会递增 token，只比较 token
-  // 会在切回播放器时把图片/文本地址当成音频加载。
-  if (request.kind !== "audio" || request.token === lastToken) {
-    return;
-  }
+  if (request.kind !== "audio" || request.token === lastToken) return;
   lastToken = request.token;
-  syncQueue(request);
+  const entries = request.entries.length
+    ? request.entries
+    : request.path
+      ? [{ path: request.path, name: request.name }]
+      : [];
+  const tracks = entries.map((item) => {
+    const local = item.local !== undefined ? Boolean(item.local) : !request.resId;
+    return {
+      name: item.name,
+      url: item.path || "",
+      path: item.path || "",
+      resId: local ? "" : String(item.resId ?? request.resId ?? ""),
+      local,
+      deletePath: local ? String(item.realPath || item.path || request.path || "") : "",
+    };
+  });
+  player.loadQueue(tracks, request.index || 0);
   playlistVisible.value = false;
-  autoPlayNext.value = true;
 });
-
-onBeforeUnmount(clearTimer);
 </script>
 
 <template>
   <div class="audio-viewer">
-    <audio ref="audioEl" :src="src" preload="metadata" @loadedmetadata="onLoadedMetadata" @timeupdate="onTimeUpdate"
-      @play="playing = true" @pause="playing = false" @ended="onEnded" @error="showToast($t('audioPlayer.error'))" />
-
     <header class="top-bar">
       <button type="button" class="bar-btn" :aria-label="$t('common.back')" @click="close">
         <ScIcon name="arrow-back" />
       </button>
-      <span class="top-title">{{ $t("audioPlayer.title") }}</span>
-      <span v-if="timerText" class="timer-left">{{ $t("audioPlayer.timer.active", { time: timerText }) }}</span>
-      <ScPopupMenu :items="timerItems" align="end" :aria-label="$t('audioPlayer.timer')" @select="setTimer">
+      <span class="top-title">{{ $t("app.audioPlayer.title") }}</span>
+      <span v-if="timerText" class="timer-left">{{ $t("app.audioPlayer.timer.active", { time: timerText }) }}</span>
+      <ScPopupMenu :items="timerItems" align="end" :aria-label="$t('app.audioPlayer.timer')" @select="setTimer">
         <template #trigger="{ bind }">
-          <button type="button" class="bar-btn" v-bind="bind" :aria-label="$t('audioPlayer.timer')">
+          <button type="button" class="bar-btn" v-bind="bind" :aria-label="$t('app.audioPlayer.timer')">
             <ScIcon name="timer" />
           </button>
         </template>
@@ -432,15 +221,15 @@ onBeforeUnmount(clearTimer);
       <div class="song-meta">
         <div class="song-meta-text">
           <p class="song-title" :title="current?.name || ''">{{ current?.name || "" }}</p>
-          <p class="song-artist">{{ $t("audioPlayer.unknownArtist") }}</p>
+          <p class="song-artist">{{ $t("app.audioPlayer.unknownArtist") }}</p>
         </div>
         <ScButton
           v-if="canDeleteCurrent"
           icon
           variant="text"
           class="song-delete"
-          :title="$t('audioPlayer.deleteTrack')"
-          :aria-label="$t('audioPlayer.deleteTrack')"
+          :title="$t('app.audioPlayer.deleteTrack')"
+          :aria-label="$t('app.audioPlayer.deleteTrack')"
           :disabled="deleting"
           @click="askDeleteCurrent"
         >
@@ -463,8 +252,8 @@ onBeforeUnmount(clearTimer);
       </div>
 
       <div class="controls">
-        <button type="button" class="bar-btn" :aria-label="$t(mode.key)" @click="cycleMode">
-          <ScIcon :name="mode.icon" />
+        <button type="button" class="bar-btn" :aria-label="$t(mode)" @click="cycleMode">
+          <ScIcon :name="modeIcon" />
         </button>
         <button type="button" class="bar-btn" :aria-label="$t('imageViewer.prev')" @click="prev">
           <ScIcon name="skip-previous" />
@@ -476,30 +265,30 @@ onBeforeUnmount(clearTimer);
         <button type="button" class="bar-btn" :aria-label="$t('imageViewer.next')" @click="next">
           <ScIcon name="skip-next" />
         </button>
-        <button type="button" class="bar-btn" :aria-label="$t('audioPlayer.playlist')"
+        <button type="button" class="bar-btn" :aria-label="$t('app.audioPlayer.playlist')"
           @click="playlistVisible = !playlistVisible">
           <ScIcon name="favorite-border" />
         </button>
       </div>
       <p v-if="total > 1" class="queue-hint">
-        {{ $t("audioPlayer.playing", { index: index + 1, count: total }) }}
+        {{ $t("app.audioPlayer.playing", { index: index + 1, count: total }) }}
       </p>
     </div>
 
     <div v-if="playlistVisible" class="playlist">
       <div class="playlist-head">
-        <span>{{ $t("audioPlayer.playlist") }}（{{ total }}）</span>
+        <span>{{ $t("app.audioPlayer.playlist") }}（{{ total }}）</span>
         <button type="button" class="bar-btn small" @click="playlistVisible = false">
           <ScIcon name="close" />
         </button>
       </div>
       <div class="playlist-body">
-        <p v-if="!total" class="playlist-empty">{{ $t("audioPlayer.playlistEmpty") }}</p>
+        <p v-if="!total" class="playlist-empty">{{ $t("app.audioPlayer.playlistEmpty") }}</p>
         <div v-for="(item, at) in entries" :key="item.path" class="song-row" :class="{ active: at === index }"
           @click="switchTo(at, true)">
           <span class="song-index">{{ at + 1 }}</span>
           <span class="song-name">{{ item.name }}</span>
-          <button type="button" class="song-remove" :aria-label="$t('audioPlayer.removeFromList')"
+          <button type="button" class="song-remove" :aria-label="$t('app.audioPlayer.removeFromList')"
             @click.stop="removeAt(at)">
             <ScIcon name="close" :size="14" />
           </button>
@@ -508,8 +297,8 @@ onBeforeUnmount(clearTimer);
     </div>
   </div>
 
-  <ScDialog v-model:open="deleteOpen" :title="$t('audioPlayer.deleteTrack')">
-    <p class="delete-tip">{{ $t("audioPlayer.deleteTrackConfirm", { name: current?.name || "" }) }}</p>
+  <ScDialog v-model:open="deleteOpen" :title="$t('app.audioPlayer.deleteTrack')">
+    <p class="delete-tip">{{ $t("app.audioPlayer.deleteTrackConfirm", { name: current?.name || "" }) }}</p>
     <template #actions>
       <ScButton variant="text" @click="deleteOpen = false">{{ $t("common.cancel") }}</ScButton>
       <ScButton type="danger" :loading="deleting" @click="deleteCurrent">

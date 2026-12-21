@@ -81,7 +81,7 @@ h1{margin:0 0 14px;font-size:18px}
 .note{color:var(--muted);font-size:12px;margin-top:12px}
 .statusbar{display:flex;align-items:center;height:26px;flex:none;padding:0 14px;border-top:1px solid var(--border);background:var(--panel);color:var(--muted);font-size:11px}
 
-/* ===== 形态②：底部迷你条 ===== */
+/* ===== 形态②：底部迷你 ===== */
 .mini-wrap{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;pointer-events:none;z-index:20}
 .mini{pointer-events:auto;display:grid;grid-template-columns:minmax(170px,1fr) minmax(280px,1.5fr) minmax(150px,1fr);
   align-items:center;gap:14px;width:min(860px,calc(100% - 48px));height:62px;padding:0 14px;border:1px solid var(--border);
@@ -147,8 +147,7 @@ h1{margin:0 0 14px;font-size:18px}
 .mini-wrap,.full{display:none}
 body[data-mode="mini"] .mini-wrap{display:flex}
 body[data-mode="full"] .full{display:flex}
-body[data-mode="topbar"] .tp{opacity:1}
-body[data-mode="mini"] .tp,body[data-mode="full"] .tp{opacity:.45}
+body[data-mode="mini"] .tp,body[data-mode="full"] .tp{display:none}
 
 .theme-btn{position:fixed;right:16px;top:56px;z-index:60;padding:6px 12px;border:1px solid var(--border);
   border-radius:6px;background:var(--panel);color:var(--text);font-size:12px;box-shadow:0 6px 18px rgba(31,36,48,.14)}
@@ -162,7 +161,7 @@ body[data-mode="mini"] .tp,body[data-mode="full"] .tp{opacity:.45}
   <header class="topbar">
     <div class="brand"><span class="brand-mark">N</span><span>Nas.Net</span></div>
     <div class="topbar-search">搜索文件、笔记、待办…</div>
-    <!-- 形态① 顶栏极简播放器 -->
+    <!-- 形态① 顶部极简播放器 -->
     <div class="tp" title="点击播放/暂停；点击右侧箭头展开">
       <span class="tp-cover"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg></span>
       <span class="tp-name">夜曲 - 周杰伦</span>
@@ -195,7 +194,7 @@ body[data-mode="mini"] .tp,body[data-mode="full"] .tp{opacity:.45}
         <p class="note">↑ 播放器最小化在顶栏，内容区一像素不占，所有页面照常操作。</p>
       </div>
 
-      <!-- 形态② 底部迷你条 -->
+      <!-- 形态② 底部迷你 -->
       <div class="mini-wrap"><div class="mini">
         <div class="mini-left"><div class="cover"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg></div>
           <div class="meta"><b>夜曲 - 周杰伦</b><small>正在播放 · 1 / 24</small></div></div>
@@ -213,7 +212,6 @@ body[data-mode="mini"] .tp,body[data-mode="full"] .tp{opacity:.45}
           <button class="ib" title="音量"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg></button>
           <div class="bar vol"><i style="width:72%"></i></div>
           <button class="ib" title="展开完整" onclick="setMode('full')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 18.59L8.83 20 12 16.83 15.17 20l1.41-1.41L12 12.01z"/></svg></button>
-          <button class="ib" title="收起到顶栏" onclick="setMode('topbar')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button>
         </div>
       </div></div>
 
@@ -228,7 +226,8 @@ body[data-mode="mini"] .tp,body[data-mode="full"] .tp{opacity:.45}
         </div>
         <div class="full-main">
           <div class="full-head"><b>播放列表</b><span class="cnt">24 首</span><span class="sp"></span>
-            <button class="ib" title="收起到顶栏" onclick="setMode('topbar')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button></div>
+            <button class="ib" title="收起到顶部极简" onclick="setMode('topbar')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 18.59L8.83 20 12 16.83 15.17 20l1.41-1.41L12 12.01z"/></svg></button>
+            <button class="ib" title="收起到底部迷你" onclick="setMode('mini')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button></div>
           <div class="full-list">
             <div class="frow active"><span class="n">1</span><span class="t">夜曲 - 周杰伦</span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6zm8-14v14h4V5z"/></svg></div>
             <div class="frow"><span class="n">2</span><span class="t">晴天 - 周杰伦</span></div>
@@ -256,12 +255,12 @@ body[data-mode="mini"] .tp,body[data-mode="full"] .tp{opacity:.45}
 </div>
 
 <div class="demo-bar"><span class="lbl">形态切换（演示）</span>
-  <button class="mode-btn active" data-m="topbar" onclick="setMode('topbar')">① 顶栏极简</button>
+  <button class="mode-btn active" data-m="topbar" onclick="setMode('topbar')">① 顶部极简</button>
   <button class="mode-btn" data-m="mini" onclick="setMode('mini')">② 底部迷你</button>
   <button class="mode-btn" data-m="full" onclick="setMode('full')">③ 完整浮层</button>
 </div>
 <button class="theme-btn" onclick="toggleTheme()">切换深色</button>
-<div class="howto"><b>多态切换：</b>顶栏极简（最小交互）↔ 底部迷你 ↔ 完整浮层。点顶栏右侧箭头或迷你条展开键进完整；各形态都有入口收起回顶栏。同一播放实体，切换不中断。</div>
+<div class="howto"><b>多态切换：</b>顶部极简（最小交互）↔ 底部迷你 ↔ 完整浮层。点顶部极简右侧箭头或底部迷你展开键进完整；完整浮层可分别收起为顶部极简或底部迷你，同一时刻只显示一种形态。同一播放实体，切换不中断。</div>
 
 <script>
 function setMode(m){

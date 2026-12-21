@@ -78,7 +78,7 @@ const MOBILE_PAGES = {
   // 四类查看器：移动端使用沉浸式查看器页（自绘顶栏，宿主不渲染 chrome）
   [PAGE_KEYS.imageViewer]: { titleKey: "menu.filePreview", component: ImageViewer, meta: { chrome: "none" } },
   [PAGE_KEYS.textViewer]: { titleKey: "menu.filePreview", component: TextViewer, meta: { chrome: "none" } },
-  [PAGE_KEYS.audioPlayer]: { titleKey: "audioPlayer.title", component: AudioPlayer, meta: { chrome: "none" } },
+  [PAGE_KEYS.audioPlayer]: { titleKey: "app.audioPlayer.title", component: AudioPlayer, meta: { chrome: "none" } },
   [PAGE_KEYS.videoPlayer]: { titleKey: "menu.filePreview", component: VideoPlayer, meta: { chrome: "none" } },
   // 文档库六类：移动端顶栏沿用简短 doc.*，桌面端页面标题用 doc.*Title 传达集合概念。
   [PAGE_KEYS.docText]: { titleKey: "doc.text", component: DocText },

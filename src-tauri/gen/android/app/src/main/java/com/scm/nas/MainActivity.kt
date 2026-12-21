@@ -1,5 +1,6 @@
 package com.scm.nas
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
@@ -17,10 +18,12 @@ class MainActivity : TauriActivity() {
   @Volatile private var insetTop = 0f
   @Volatile private var insetBottom = 0f
   private var appWebView: WebView? = null
+  private var pendingAudioOpen = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    pendingAudioOpen = intent?.getBooleanExtra(AudioPlaybackService.EXTRA_OPEN_PLAYER, false) == true
     // 冷启动先按系统夜间模式设一次图标明暗，页面脚本就绪后会经 __nasTheme 校正到应用内主题
     applySystemBarAppearance(
       resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
@@ -54,8 +57,10 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(InsetsBridge(), "__nasInsets")
     webView.addJavascriptInterface(SyncBridge(), "__nasSync")
     webView.addJavascriptInterface(ThemeBridge(), "__nasTheme")
+    webView.addJavascriptInterface(AudioBridge(), "__nasAudio")
     // 绑定地址可能是 HTTP，Vf/Df 直链由 WebView 直接请求，不放行会被 mixed content 拦截。
     webView.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+    if (pendingAudioOpen) tryOpenAudioPlayer(webView, 0)
     ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
       val bars = insets.getInsets(
         WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
@@ -65,6 +70,26 @@ class MainActivity : TauriActivity() {
       insetBottom = bars.bottom / density
       applyInsets(webView)
       insets
+    }
+  }
+
+  override fun onNewIntent(intent: Intent?) {
+    super.onNewIntent(intent)
+    if (intent?.getBooleanExtra(AudioPlaybackService.EXTRA_OPEN_PLAYER, false) == true) {
+      pendingAudioOpen = true
+      appWebView?.let { tryOpenAudioPlayer(it, 0) }
+    }
+  }
+
+  /** 通知栏点击后等前端挂载好宿主再打开播放页；最多重试 4 秒，避免页面未就绪时丢失跳转。 */
+  private fun tryOpenAudioPlayer(webView: WebView, attempt: Int) {
+    if (!pendingAudioOpen || attempt >= 20) return
+    webView.evaluateJavascript("window.__nasOpenAudioPlayer?.() === true") { result ->
+      if (result == "true") {
+        pendingAudioOpen = false
+      } else {
+        webView.postDelayed({ tryOpenAudioPlayer(webView, attempt + 1) }, 200)
+      }
     }
   }
 
@@ -106,6 +131,100 @@ class MainActivity : TauriActivity() {
       }
       runOnUiThread { applySystemBarAppearance(dark) }
     }
+  }
+
+  /** 音频后台播放桥：命令转发给 AudioPlaybackService，状态由服务回推 window.__nasAudioState。 */
+  inner class AudioBridge {
+    // 前台服务启动是异步的：首条命令先入队，服务就绪后按顺序放行，避免 120ms 定时竞态丢命令。
+    private val pendingCommands = java.util.concurrent.ConcurrentLinkedQueue<(AudioPlaybackService) -> Unit>()
+    private val audioHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun withService(action: (AudioPlaybackService) -> Unit) {
+      val view = appWebView
+      val command: (AudioPlaybackService) -> Unit = { service ->
+        service.bindWebView(view)
+        action(service)
+      }
+      val service = AudioPlaybackService.instance
+      if (service != null) {
+        command(service)
+        return
+      }
+      pendingCommands.add(command)
+      ensureNotificationPermission()
+      AudioPlaybackService.start(this@MainActivity)
+      drainPending(0)
+    }
+
+    /** Android 13+ 首次播放时申请通知权限，失败不阻断播放（通知栏不可见但音频继续）。 */
+    private fun ensureNotificationPermission() {
+      if (android.os.Build.VERSION.SDK_INT < 33) return
+      val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+        this@MainActivity,
+        android.Manifest.permission.POST_NOTIFICATIONS,
+      ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+      if (granted) return
+      runOnUiThread {
+        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2001)
+      }
+    }
+
+    private fun drainPending(attempt: Int) {
+      if (attempt >= 10) return
+      audioHandler.postDelayed({
+        val service = AudioPlaybackService.instance
+        if (service == null) {
+          drainPending(attempt + 1)
+          return@postDelayed
+        }
+        while (true) {
+          val command = pendingCommands.poll() ?: break
+          command(service)
+        }
+      }, 100)
+    }
+
+    @JavascriptInterface
+    fun load(json: String) = withService { it.load(json) }
+
+    @JavascriptInterface
+    fun play() = withService { it.play() }
+
+    @JavascriptInterface
+    fun pause() = withService { it.pause() }
+
+    @JavascriptInterface
+    fun toggle() = withService { it.toggle() }
+
+    @JavascriptInterface
+    fun next() = withService { it.next() }
+
+    @JavascriptInterface
+    fun prev() = withService { it.prev() }
+
+    @JavascriptInterface
+    fun select(json: String) = withService { it.select(json) }
+
+    @JavascriptInterface
+    fun seek(json: String) = withService { it.seek(json) }
+
+    @JavascriptInterface
+    fun setMode(json: String) = withService { it.setModeCommand(json) }
+
+    @JavascriptInterface
+    fun remove(json: String) = withService { it.remove(json) }
+
+    @JavascriptInterface
+    fun setTimer(json: String) = withService { it.setTimerCommand(json) }
+
+    @JavascriptInterface
+    fun queryState() {
+      AudioPlaybackService.instance?.bindWebView(appWebView)
+      AudioPlaybackService.instance?.queryState()
+    }
+
+    @JavascriptInterface
+    fun stop() = withService { it.stopCommand() }
   }
 
   /**

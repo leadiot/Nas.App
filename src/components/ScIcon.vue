@@ -27,6 +27,9 @@ const ICONS = {
   "skip-previous": { paths: ["M6,6h2v12H6zM9.5,12l8.5,6V6z"] },
   "skip-next": { paths: ["M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z"] },
   list: { paths: ["M4,10h12v2H4zM4,6h12v2H4zM4,14h8v2H4zM4,18h8v2H4zM16,13v6l5,-3z"] },
+  sequential:{
+    paths:["M10,13H22V11H10M10,19H22V17H10M10,7H22V5H10M6,7H8.5L5,3.5L1.5,7H4V17H1.5L5,20.5L8.5,17H6V7Z"]
+  },
   repeat: {
     paths: ["M7,7h10v3l4,-4 -4,-4v3H5v6h2V7zM17,17H7v-3l-4,4 4,4v-3h12v-6h-2v4z"],
   },

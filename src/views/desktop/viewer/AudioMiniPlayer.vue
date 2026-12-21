@@ -1,0 +1,152 @@
+<!-- 桌面端底部迷你播放器：形态②，全控制 + 进度 + 音量 + 展开。 -->
+<script setup>
+import { computed } from "vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScSlider from "@/components/ScSlider.vue";
+import { useAudioPlayer } from "@/composables/useAudioPlayer";
+
+const player = useAudioPlayer();
+const {
+  state,
+  currentTrack,
+  modeLabelKey,
+  cycleMode,
+  togglePlay,
+  goPrev,
+  goNext,
+  setVolume,
+  toggleMute,
+  seek,
+  openOverlay,
+  formatTime,
+} = player;
+
+const modeIcon = computed(
+  () =>
+    ({
+      sequential: "sequential",
+      repeatAll: "repeat",
+      repeatOne: "repeat-one",
+      shuffle: "shuffle",
+    })[state.mode] || "repeat",
+);
+const volumePercent = computed(() => Math.round((state.muted ? 0 : state.volume) * 100));
+
+function onSeek(event) {
+  seek(Number(event.target.value) || 0);
+}
+function onVolumeInput(event) {
+  setVolume(Math.min(1, Math.max(0, Number(event.target.value) / 100 || 0)));
+}
+</script>
+
+<template>
+  <div v-if="currentTrack" class="mini-wrap">
+    <div class="mini">
+      <div class="mini-left">
+        <span class="cover"><ScIcon name="music" :size="20" color="#fff" /></span>
+        <span class="meta">
+          <b :title="currentTrack.name">{{ currentTrack.name }}</b>
+          <small>{{ $t("app.audioPlayer.nowPlaying") }} · {{ state.index + 1 }} / {{ state.tracks.length }}</small>
+        </span>
+      </div>
+      <div class="mini-center">
+        <div class="ctrls">
+          <button type="button" class="ib" :title="$t(modeLabelKey)" @click="cycleMode">
+            <ScIcon :name="modeIcon" :size="16" />
+          </button>
+          <button type="button" class="ib" :title="$t('app.audioPlayer.prev')" @click="goPrev">
+            <ScIcon name="skip-previous" :size="16" />
+          </button>
+          <button
+            type="button"
+            class="ib main"
+            :title="state.playing ? $t('app.audioPlayer.pause') : $t('app.audioPlayer.play')"
+            @click="togglePlay"
+          >
+            <ScIcon :name="state.playing ? 'pause' : 'play'" :size="18" color="#fff" />
+          </button>
+          <button type="button" class="ib" :title="$t('app.audioPlayer.next')" @click="goNext">
+            <ScIcon name="skip-next" :size="16" />
+          </button>
+        </div>
+        <div class="prog">
+          <span class="time">{{ formatTime(state.position) }}</span>
+          <ScSlider class="seek" :max="state.duration || 0" :step="0.1" :model-value="state.position" @input="onSeek" />
+          <span class="time r">{{ formatTime(state.duration) }}</span>
+        </div>
+      </div>
+      <div class="mini-right">
+        <button type="button" class="ib" :title="$t('app.audioPlayer.volume')" @click="toggleMute">
+          <ScIcon :name="volumePercent === 0 ? 'volume-off' : 'volume-up'" :size="16" />
+        </button>
+        <ScSlider class="vol" :max="100" :model-value="volumePercent" :aria-label="$t('app.audioPlayer.volume')" @input="onVolumeInput" />
+        <button type="button" class="ib expand" :title="$t('app.audioPlayer.title')" @click="openOverlay">
+          <ScIcon name="chevron-right" :size="16" class="expand-chevron" />
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.mini-wrap {
+  position: fixed;
+  left: 200px;
+  right: 0;
+  bottom: 8px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 45;
+}
+.mini {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(300px, 1.6fr) minmax(160px, 1fr);
+  align-items: center;
+  gap: 14px;
+  width: min(860px, calc(100% - 48px));
+  height: 62px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--sc-shadow-lg);
+}
+.mini-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cover {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #2b6de5, #6a4fd8);
+}
+.meta { display: flex; flex-direction: column; min-width: 0; }
+.meta b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta small { font-size: 11px; color: var(--muted); }
+.mini-center { display: flex; flex-direction: column; gap: 3px; }
+.ctrls { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.ib {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-soft);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ib:hover { background: var(--hover); color: var(--text); }
+.ib.main { width: 34px; height: 34px; background: var(--accent); color: #fff; }
+.expand-chevron { transform: rotate(-90deg); }
+.prog { display: flex; align-items: center; gap: 8px; }
+.time { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 32px; }
+.time.r { text-align: right; }
+.mini-center .seek { flex: 1; min-width: 0; }
+.mini-right { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.mini-right .vol { width: 56px; flex: none; }
+</style>

@@ -3,12 +3,13 @@
  * 配合 composables/useFilePreview 使用，状态由调用方传入，关闭通过 @close 抛出。
  -->
 <script setup>
+import { watch } from "vue";
 import ImageViewerView from "@/views/desktop/viewer/ImageViewerView.vue";
-import AudioPlayerView from "@/views/desktop/viewer/AudioPlayerView.vue";
 import VideoPlayerView from "@/views/desktop/viewer/VideoPlayerView.vue";
 import TextViewerView from "@/views/desktop/viewer/TextViewerView.vue";
+import { useAudioPlayer } from "@/composables/useAudioPlayer";
 
-defineProps({
+const props = defineProps({
   viewer: { type: Object, default: null },
   viewerImages: { type: Array, default: () => [] },
   viewerAudios: { type: Array, default: () => [] },
@@ -21,6 +22,30 @@ defineProps({
 });
 
 const emit = defineEmits(["close", "delete"]);
+const audio = useAudioPlayer();
+let audioQueueId = "";
+
+// 音频统一走全局三态播放器：把队列写进 store 并打开完整浮层，随后关闭本遮罩。
+watch(
+  () => props.viewer,
+  (viewer) => {
+    if (viewer?.kind !== "audio") return;
+    const tracks = props.viewerAudios.map((item) => ({ ...item, noDelete: !props.deletable }));
+    audio.loadQueue(tracks, viewer.index || 0);
+    audioQueueId = audio.state.queueId;
+    audio.openOverlay();
+    emit("close");
+  },
+  { immediate: true },
+);
+
+// 浮层删除源文件后转发当前页的刷新事件；只认本页载入的队列，避免其它页删歌误刷新。
+watch(
+  () => audio.state.deleteSeq,
+  () => {
+    if (audioQueueId && audio.state.queueId === audioQueueId) emit("delete");
+  },
+);
 </script>
 
 <template>
@@ -33,11 +58,8 @@ const emit = defineEmits(["close", "delete"]);
         <p v-if="textLoading" class="viewer-loading">{{ $t("common.loading") }}</p>
         <TextViewerView v-else :text="textContent" :name="textName" @close="emit('close')" />
       </div>
-      <AudioPlayerView v-else-if="viewer.kind === 'audio'" class="viewer-player" :src="viewerSrc"
-        :name="viewer.rows[viewer.index]?.name" :tracks="viewerAudios" :default-index="viewer.index"
-        :deletable="deletable" @close="emit('close')" @delete="emit('delete', $event)" />
-      <VideoPlayerView v-else class="viewer-player" :src="viewerSrc" :name="viewer.rows[viewer.index]?.name"
-        @close="emit('close')" />
+      <VideoPlayerView v-else-if="viewer.kind === 'video'" class="viewer-player" :src="viewerSrc"
+        :name="viewer.rows[viewer.index]?.name" @close="emit('close')" />
     </div>
   </div>
 </template>
