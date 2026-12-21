@@ -86,7 +86,6 @@ const {
   search: reloadFirstPage,
   toggle,
   toggleAll,
-  clearSelection,
 } = useTable({
   fetcher: (params) => syncLogList(params),
   params: buildParams,
@@ -244,13 +243,12 @@ function onRowClick(row) {
   openDetail(row);
 }
 
-// 顶栏「选择」改为弹出菜单。全选 / 反选 / 取消选择直接作用于已加载的日志，
-// 未进入多选态时自动进入，省去先切换模式再逐项勾选。
+// 顶栏使用 ScPopupMenu 内置 menu 图标；全选 / 反选 / 退出选择仅在多选态可用。
 const selectMenuItems = computed(() => [
-  { key: "select", labelKey: "common.select" },
-  { key: "all", labelKey: "common.selectAll", disabled: !items.value.length || allSelected.value },
-  { key: "invert", labelKey: "common.invertSelection", disabled: !items.value.length },
-  { key: "cancel", labelKey: "common.cancelSelection", disabled: selectedIds.value.length === 0 },
+  { key: "select", labelKey: "common.select", disabled: selectMode.value },
+  { key: "all", labelKey: "common.selectAll", disabled: !selectMode.value || !items.value.length || allSelected.value },
+  { key: "invert", labelKey: "common.invertSelection", disabled: !selectMode.value || !items.value.length },
+  { key: "exit", labelKey: "common.exitSelect", disabled: !selectMode.value },
 ]);
 
 function invertSelection() {
@@ -260,14 +258,14 @@ function invertSelection() {
 
 function onSelectMenu(key) {
   if (key === "select") {
-    toggleSelectMode();
+    if (!selectMode.value) selectMode.value = true;
     return;
   }
-  if (key === "cancel") {
-    clearSelection();
+  if (key === "exit") {
+    if (selectMode.value) toggleSelectMode();
     return;
   }
-  if (!selectMode.value) selectMode.value = true;
+  if (!selectMode.value) return;
   if (key === "all" && !allSelected.value) toggleAll();
   else if (key === "invert") invertSelection();
 }
@@ -459,15 +457,7 @@ onBeforeUnmount(() => {
     @touchcancel="onPullEnd">
     <template #actions>
       <template v-if="active">
-        <ScPopupMenu :items="selectMenuItems" align="end" @select="onSelectMenu">
-          <template #trigger="{ bind }">
-            <button type="button" class="appbar-select" :class="{ active: selectMode }"
-              :title="$t('common.select')" v-bind="bind">
-              {{ $t("common.select") }}
-              <span class="sc-popup-menu__caret" aria-hidden="true"></span>
-            </button>
-          </template>
-        </ScPopupMenu>
+        <ScPopupMenu :items="selectMenuItems" align="end" @select="onSelectMenu" />
       </template>
     </template>
 
@@ -498,8 +488,6 @@ onBeforeUnmount(() => {
             {{ $t("common.all") }}
           </button>
         </div>
-
-        <div v-if="selectMode" class="ml-select-hint">{{ $t("sync.logs.selectHint") }}</div>
       </template>
 
       <ScList
@@ -674,24 +662,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.appbar-select {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--sc-radius-sm);
-  background: transparent;
-  color: var(--sc-on-secondary);
-  font-size: var(--sc-font-md);
-  font-weight: 500;
-}
-
-.appbar-select.active {
-  background: rgb(255 255 255 / 20%);
-}
-
 .ml-pull {
   display: flex;
   flex: none;
@@ -722,14 +692,6 @@ onBeforeUnmount(() => {
 .ml-folder-filter .link-btn {
   color: var(--sc-primary);
   font-weight: 600;
-}
-
-.ml-select-hint {
-  flex: none;
-  padding: 8px 14px;
-  background: var(--sc-warning-soft);
-  color: var(--sc-warning);
-  font-size: var(--sc-font-xs);
 }
 
 .ml-check {

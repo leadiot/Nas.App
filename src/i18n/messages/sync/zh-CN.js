@@ -166,7 +166,6 @@ export default {
   "sync.taskNotice": "{name}：{message}",
 
   "sync.logs.description": "查看同步过程中的事件与错误记录。",
-  "sync.logs.selectHint": "点击条目可切换选中状态",
   "sync.logs.pullHint": "下拉可以刷新",
   "sync.logs.releaseHint": "松开立即刷新",
   "sync.logs.clear": "清理",

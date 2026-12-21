@@ -51,7 +51,6 @@ export default {
   "common.select": "選擇",
   "common.selectAll": "全選",
   "common.invertSelection": "反選",
-  "common.cancelSelection": "取消選擇",
   "common.exitSelect": "結束選擇",
   "common.sync": "同步",
   "common.syncing": "同步中…",

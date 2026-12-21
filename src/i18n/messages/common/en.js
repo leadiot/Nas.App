@@ -51,7 +51,6 @@ export default {
   "common.select": "Select",
   "common.selectAll": "Select all",
   "common.invertSelection": "Invert selection",
-  "common.cancelSelection": "Clear selection",
   "common.exitSelect": "Exit selection",
   "common.sync": "Sync",
   "common.syncing": "Syncing…",
