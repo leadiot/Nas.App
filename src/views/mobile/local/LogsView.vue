@@ -7,7 +7,7 @@
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
-import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from "vue";
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from "vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScDrawer from "@/components/ScDrawer.vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -18,6 +18,7 @@ import ScListItem from "@/components/ScListItem.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import {
   syncFolderList,
   syncLogClear,
@@ -77,10 +78,13 @@ const {
   loading,
   error,
   selectedIds,
+  allSelected,
   load,
   loadMore,
   search: reloadFirstPage,
   toggle,
+  toggleAll,
+  clearSelection,
 } = useTable({
   fetcher: (params) => syncLogList(params),
   params: buildParams,
@@ -236,6 +240,34 @@ function onRowClick(row) {
     return;
   }
   openDetail(row);
+}
+
+// 顶栏「选择」改为弹出菜单。全选 / 反选 / 取消选择直接作用于已加载的日志，
+// 未进入多选态时自动进入，省去先切换模式再逐项勾选。
+const selectMenuItems = computed(() => [
+  { key: "select", labelKey: "common.select" },
+  { key: "all", labelKey: "common.selectAll", disabled: !items.value.length || allSelected.value },
+  { key: "invert", labelKey: "common.invertSelection", disabled: !items.value.length },
+  { key: "cancel", labelKey: "common.cancelSelection", disabled: selectedIds.value.length === 0 },
+]);
+
+function invertSelection() {
+  const chosen = new Set(selectedIds.value);
+  selectedIds.value = items.value.map((row) => row.id).filter((id) => !chosen.has(id));
+}
+
+function onSelectMenu(key) {
+  if (key === "select") {
+    toggleSelectMode();
+    return;
+  }
+  if (key === "cancel") {
+    clearSelection();
+    return;
+  }
+  if (!selectMode.value) selectMode.value = true;
+  if (key === "all" && !allSelected.value) toggleAll();
+  else if (key === "invert") invertSelection();
 }
 
 
@@ -425,10 +457,15 @@ onBeforeUnmount(() => {
     @touchcancel="onPullEnd">
     <template #actions>
       <template v-if="active">
-        <button type="button" class="appbar-select" :class="{ active: selectMode }" :title="$t('sync.logs.select')"
-          :aria-label="$t('sync.logs.select')" :aria-pressed="selectMode" @click="toggleSelectMode">
-          {{ $t("sync.logs.select") }}
-        </button>
+        <ScPopupMenu :items="selectMenuItems" align="end" @select="onSelectMenu">
+          <template #trigger="{ bind }">
+            <button type="button" class="appbar-select" :class="{ active: selectMode }"
+              :title="$t('common.select')" v-bind="bind">
+              {{ $t("common.select") }}
+              <span class="sc-popup-menu__caret" aria-hidden="true"></span>
+            </button>
+          </template>
+        </ScPopupMenu>
       </template>
     </template>
 

@@ -260,10 +260,6 @@ export default {
   "app.game.keepPlaying": "继续挑战",
   "app.game.hint": "滑动屏幕移动方块，相同数字合并",
 
-  "app.select": "选择",
-  "app.selectAll": "全选",
-  "app.invertSelection": "反选",
-  "app.exitSelect": "退出选择",
   "app.importFile": "从文件导入",
   "app.exportFile": "导出到文件",
   "app.exportFormat": "选择导出格式",

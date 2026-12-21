@@ -7,7 +7,7 @@ import ScPopupMenu from "@/components/ScPopupMenu.vue";
 const last = ref("");
 const items = [
   { key: "sync", labelKey: "app.sync" },
-  { key: "selectAll", labelKey: "app.selectAll" },
+  { key: "selectAll", labelKey: "common.selectAll" },
   { key: "exportFile", labelKey: "app.exportFile" },
   { key: "soon", labelKey: "app.import", disabled: true },
 ];
@@ -19,7 +19,7 @@ import ScPopupMenu from "@/components/ScPopupMenu.vue";
 
 const items = [
   { key: "sync", labelKey: "app.sync" },
-  { key: "selectAll", labelKey: "app.selectAll" },
+  { key: "selectAll", labelKey: "common.selectAll" },
   { key: "exportFile", labelKey: "app.exportFile" },
   { key: "soon", labelKey: "app.import", disabled: true },
 ];

@@ -26,7 +26,7 @@ const fileInput = ref(null);
 usePageToast({ error, notice });
 
 const menuItems = computed(() => [
-  { key: "selectAll", labelKey: "app.selectAll" },
+  { key: "selectAll", labelKey: "common.selectAll" },
   { key: "sync", labelKey: "app.sync" },
   { key: "import", labelKey: "app.import" },
   { key: "export", labelKey: "app.export" },

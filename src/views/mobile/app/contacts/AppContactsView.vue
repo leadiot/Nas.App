@@ -47,9 +47,9 @@ const menuItems = computed(() => {
   if (selectMode.value) {
     return [
       { key: "sync", labelKey: "app.sync" },
-      { key: "selectAll", labelKey: "app.selectAll" },
-      { key: "invert", labelKey: "app.invertSelection" },
-      { key: "exit", labelKey: "app.exitSelect" },
+      { key: "selectAll", labelKey: "common.selectAll" },
+      { key: "invert", labelKey: "common.invertSelection" },
+      { key: "exit", labelKey: "common.exitSelect" },
       { key: "exportSystem", labelKey: "app.contacts.exportSystem" },
       { key: "exportFile", labelKey: "app.exportFile" },
     ];
@@ -58,7 +58,7 @@ const menuItems = computed(() => {
     { key: "sync", labelKey: "app.sync" },
     { key: "importSystem", labelKey: "app.contacts.importSystem" },
     { key: "importFile", labelKey: "app.importFile" },
-    { key: "select", labelKey: "app.select" },
+    { key: "select", labelKey: "common.select" },
   ];
 });
 

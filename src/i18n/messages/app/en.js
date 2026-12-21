@@ -260,10 +260,6 @@ export default {
   "app.game.keepPlaying": "Keep playing",
   "app.game.hint": "Swipe to move tiles; merge matching numbers",
 
-  "app.select": "Select",
-  "app.selectAll": "Select all",
-  "app.invertSelection": "Invert selection",
-  "app.exitSelect": "Exit selection",
   "app.importFile": "Import from file",
   "app.exportFile": "Export to file",
   "app.exportFormat": "Choose export format",
