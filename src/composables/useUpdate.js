@@ -103,7 +103,9 @@ async function check({ silent = false } = {}) {
     portableDownloadInfo = state.portable ? info : null;
 
     state.version = info.version;
-    state.currentVersion = info.currentVersion || "";
+    // portable 的 desktop_update_check 不返回 currentVersion，不能用空串覆盖
+    // 顶栏从 getAppInfo() 设置的版本号，否则顶栏徽章与对话框「当前版本」会变空。
+    if (info.currentVersion) state.currentVersion = String(info.currentVersion);
     state.notes = info.notes || "";
     state.status = "available";
 

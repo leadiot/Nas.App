@@ -162,16 +162,40 @@ function withToken(url) {
   return u.toString();
 }
 
-async function api(url) {
-  const res = await fetch(withToken(url), { headers: headers() });
-  const text = await res.text();
-  if (!res.ok) {
-    let hint = "";
-    if (res.status === 404) hint = "（仓库不存在/为私有仓库，或该 tag 没有 Release；检查 --repo、--tag 与 token）";
-    else if (res.status === 401 || res.status === 403) hint = "（token 无效或权限不足；需要 read_api / read_repository）";
-    throw new Error(`AtomGit API ${res.status} ${text.slice(0, 300)}${hint}`);
+// 429 限流提示：匿名请求按 IP 归到 AtomGit 共享账号（p_repoRobot），个人 token 走独立配额。
+const RATE_HINT = "（AtomGit API 限流；设置 ATOMGIT_TOKEN 走个人配额，或改用 GitHub / Gitee 镜像源下载）";
+const MAX_RATE_WAIT_MS = 30_000;
+
+function rateWait(res, attempt) {
+  const raw = res.headers.get("retry-after");
+  if (raw) {
+    const sec = Number(raw);
+    if (Number.isFinite(sec)) return Math.min(MAX_RATE_WAIT_MS, Math.max(0, sec * 1000));
+    const at = Date.parse(raw);
+    if (Number.isFinite(at)) return Math.min(MAX_RATE_WAIT_MS, Math.max(0, at - Date.now()));
   }
-  return text ? JSON.parse(text) : null;
+  return Math.min(MAX_RATE_WAIT_MS, 1000 * 2 ** (attempt - 1));
+}
+
+async function api(url) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(withToken(url), { headers: headers() });
+    const text = await res.text();
+    if (res.status === 429 && attempt <= 3) {
+      const wait = rateWait(res, attempt);
+      console.log(`  AtomGit API 429，${(wait / 1000).toFixed(0)}s 后重试（${attempt}/3）…`);
+      await sleep(wait);
+      continue;
+    }
+    if (!res.ok) {
+      let hint = "";
+      if (res.status === 429) hint = RATE_HINT;
+      else if (res.status === 404) hint = "（仓库不存在/为私有仓库，或该 tag 没有 Release；检查 --repo、--tag 与 token）";
+      else if (res.status === 401 || res.status === 403) hint = "（token 无效或权限不足；需要 read_api / read_repository）";
+      throw new Error(`AtomGit API ${res.status} ${text.slice(0, 300)}${hint}`);
+    }
+    return text ? JSON.parse(text) : null;
+  }
 }
 
 async function fetchReleases() {
@@ -284,6 +308,16 @@ async function tryDownload(url, asset, expectedHash) {
       throw e;
     }
 
+    if (res.status === 429) {
+      await res.arrayBuffer().catch(() => {});
+      if (attempt < cfg.retries) {
+        const wait = rateWait(res, attempt);
+        console.log(`  下载被限流 429，${(wait / 1000).toFixed(0)}s 后重试（${attempt}/${cfg.retries}）：${asset.name}`);
+        await sleep(wait);
+        continue;
+      }
+      throw new UrlError(`HTTP 429${RATE_HINT}`);
+    }
     if (res.status === 401 || res.status === 403 || res.status === 404) {
       await res.arrayBuffer().catch(() => {});
       throw new UrlError(`HTTP ${res.status}`);

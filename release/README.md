@@ -6,6 +6,8 @@
 
 公开仓库的 Release 元数据与附件**均可匿名下载**（附件直链与 API 接口都支持 Range 断点续传），不需要 token。只有私有仓库或匿名 API 被限流时才需设置 `ATOMGIT_TOKEN`（旧名 `GITCODE_TOKEN` 兼容）。需要 Node.js 18+，仅用内置模块，无需 `npm install`。
 
+> 匿名请求按 IP 归到 AtomGit 共享账号（限流提示里的 `p_repoRobot`），配额耗尽会返回 `429 The number of times the user invokes this API is too large`。脚本对 429 会按 `Retry-After`（没有则退避 1s / 2s / 4s）重试 3 次，仍失败时给出明确提示：设置个人 `ATOMGIT_TOKEN`（需 `read_api` / `read_repository`）走独立配额，或改用 GitHub / Gitee 镜像源下载同一批产物。
+
 ```bash
 # 最新版全部产物 → release/downloads/<tag>/（匿名即可）
 node release/download-release-atomgit.mjs
