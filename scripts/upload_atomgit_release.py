@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""把本地产物上传到 AtomGit Release（仓库不存在 tag 时由 API 按 commit SHA 创建）。
+"""把本地产物上传到 AtomGit Release（仓库不存在 tag 时由 API 建 tag）。
 
 用 Python 3 标准库实现，不依赖第三方 Action。AtomGit 与 GitCode 的 API 完全等效
 （同一套账号与数据），但本脚本统一使用 AtomGit 官方域名 api.atomgit.com，
 避免未来 GitCode 域名下线导致发版链路失效。
 
-流程：创建 Release（409 视为已存在，幂等）→ 每个文件取 upload_url →
-按返回的预签名头和文件内容 PUT 到对象存储。附件走 OBS 预签名直传，
-不走 /attach_files（AtomGit 上该接口返回 404）。
+流程：创建 Release（409 视为已存在，幂等；target_commitish 在镜像仓库不存在时
+回退到镜像仓库默认分支）→ 每个文件取 upload_url → 按返回的预签名头和文件内容
+PUT 到对象存储。附件走 OBS 预签名直传，不走 /attach_files（AtomGit 上返回 404）。
 
 用法（在 release.yml 的 publish job 中调用）：
     python3 scripts/upload_atomgit_release.py \
@@ -97,24 +97,71 @@ def release_url(owner, repo):
     )
 
 
+def release_ready(tag, status, data):
+    """2xx 或 409（tag 已存在）都视为建 tag 成功。"""
+    if 200 <= status < 300:
+        log("已创建 Release %s" % tag)
+        return True
+    code = data.get("error_code") if isinstance(data, dict) else None
+    if status == 409 or code == 409:
+        log("Release %s 已存在，继续上传附件" % tag)
+        return True
+    return False
+
+
+def missing_target(status, data):
+    """只把「target_commitish 不存在」视为值得换分支重试，其它 4xx 直接失败。"""
+    if status != 400:
+        return False
+    msg = data.get("error_message") if isinstance(data, dict) else str(data)
+    return "not exist" in str(msg).lower()
+
+
+def fallback_branches(owner, repo, token):
+    """取镜像仓库默认分支；取不到时退化为常见分支名。"""
+    url = "%s/repos/%s/%s/branches?per_page=100" % (
+        API_BASE, urllib.parse.quote(owner, safe=""), urllib.parse.quote(repo, safe="")
+    )
+    status, data = with_retry("查询镜像仓库分支", lambda: request_json("GET", url, token))
+    names = []
+    if 200 <= status < 300 and isinstance(data, list):
+        names = [b.get("name") for b in data if isinstance(b, dict) and b.get("name")]
+        for b in data:
+            if isinstance(b, dict) and b.get("default_branch") and b.get("name"):
+                names.remove(b["name"])
+                names.insert(0, b["name"])
+    for name in ("main", "master"):
+        if name not in names:
+            names.append(name)
+    return names
+
+
 def ensure_release(owner, repo, tag, name, body, target_commitish, token):
     payload = {
         "tag_name": tag,
         "name": name or tag,
         "body": body or "",
-        "target_commitish": target_commitish or "main",
     }
-    status, data = with_retry("创建 Release", lambda: request_json(
-        "POST", release_url(owner, repo), token, payload=payload
-    ))
-    if 200 <= status < 300:
-        log("已创建 Release %s" % tag)
+
+    def create(commitish):
+        data = dict(payload, target_commitish=commitish)
+        return with_retry("创建 Release", lambda: request_json(
+            "POST", release_url(owner, repo), token, payload=data
+        ))
+
+    status, data = create(target_commitish or "main")
+    if release_ready(tag, status, data):
         return
-    # 已存在时直接上传附件（幂等）
-    code = data.get("error_code") if isinstance(data, dict) else None
-    if status == 409 or code == 409:
-        log("Release %s 已存在，继续上传附件" % tag)
-        return
+    # 镜像仓库往往只有分支/tag，没有 GitHub 那条 commit SHA；AtomGit 按
+    # target_commitish 建 tag 时 SHA 不存在会报 400 "<sha> is not exist"。
+    # 改用镜像仓库实际存在的分支建 tag，附件仍挂在同一 tag 下。
+    if missing_target(status, data):
+        for branch in fallback_branches(owner, repo, token):
+            status, data = create(branch)
+            if release_ready(tag, status, data):
+                return
+            if not missing_target(status, data):
+                break
     raise UploadError("创建 Release 失败：HTTP %s %s" % (status, str(data)[:300]), status, str(data))
 
 

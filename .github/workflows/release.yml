@@ -355,8 +355,9 @@ jobs:
       # 用自写脚本而非第三方 Action：后者把 api.gitcode.com 硬编码，无法切到 AtomGit 官方域名。
       # 直接从本 job 已下载的产物上传，不需要先从 GitHub 下载一遍。
       # 不用 git push 同步 tag：AtomGit 的 HTTPS push 不接受 oauth2 用户名（真实账号 + PAT 才行），
-      # 而 tag 不存在时 API 会用 target_commitish 自动建 tag，直接传 GitHub 的 commit SHA，
-      # 即可让 tag 精确指向本版本；仓库是完整的，这个 SHA 在上面必然存在。
+      # 而 tag 不存在时 API 会用 target_commitish 自动建 tag。优先传 GitHub commit SHA，
+      # 让 tag 精确指向本版本；镜像仓库若没有该 SHA（API 报 400 "<sha> is not exist"），
+      # 上传脚本会自动回退到镜像仓库的默认分支建 tag（见 upload_atomgit_release.py）。
       - name: 上传产物到 AtomGit Release
         if: env.MIRROR_PLATFORM == 'atomgit' || env.MIRROR_PLATFORM == 'gitcode' || env.MIRROR_PLATFORM == 'both'
         env:
