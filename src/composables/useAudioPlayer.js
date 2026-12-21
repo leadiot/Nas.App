@@ -325,7 +325,8 @@ function handleEnded() {
 function seek(position) {
   const value = Math.max(0, Number(position) || 0);
   if (hasBridge()) {
-    bridge("seek", { position: value });
+    // 前端 store 用秒，原生 ExoPlayer 用毫秒；只有 bridge 边界需要换算。
+    bridge("seek", { position: value * 1000 });
     return;
   }
   if (audioEl && Number.isFinite(audioEl.duration)) {
@@ -485,8 +486,9 @@ function applyRemoteState(json) {
     if (!data || typeof data !== "object") return;
     state.queueId = String(data.queueId ?? state.queueId);
     state.index = Math.max(0, Number(data.index) || 0);
-    state.position = Math.max(0, Number(data.position) || 0);
-    state.duration = Math.max(0, Number(data.duration) || 0);
+    // 原生回推毫秒，前端 store 与格式化统一使用秒。
+    state.position = Math.max(0, Number(data.position) || 0) / 1000;
+    state.duration = Math.max(0, Number(data.duration) || 0) / 1000;
     state.playing = Boolean(data.playing);
     if (MODES.includes(data.mode)) state.mode = data.mode;
     state.timerMode = String(data.timerMode ?? state.timerMode);

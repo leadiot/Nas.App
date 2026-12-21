@@ -113,13 +113,15 @@
 |---|---|---|
 | `queueId` | string | 当前队列标识；为空表示原生无播放。attach 时比对。 |
 | `index` | number | 当前曲目序号。 |
-| `position` | number | 当前进度，毫秒。 |
-| `duration` | number | 时长，毫秒；未知为 0。 |
+| `position` | number | 当前进度，毫秒；前端 store 换算为秒。 |
+| `duration` | number | 时长，毫秒；未知为 0，前端 store 换算为秒。 |
 | `playing` | boolean | 是否播放中。 |
 | `mode` | string | 播放模式枚举。 |
 | `timerMode` | string | 定时模式，空串 / `current` / `minutes`。 |
 | `timerRemaining` | number | 定时剩余秒数，仅分钟模式有效。 |
 | `error` | string | 播放出错码（如网络中断、源不可达），空串表示正常。Df 直链无鉴权、不过期，不存在签名失效场景。 |
+
+**单位约定**：原生 ExoPlayer 的 `position` / `duration` / `seek.position` 都是毫秒，`window.__nasAudioState` 原样回推毫秒；前端统一 store 的 `position` / `duration` 与 `formatTime()` 使用秒。因此 `applyRemoteState()` 收到状态后除以 1000，`seek()` 经 bridge 下发前乘以 1000。桌面端 localStorage 快照按秒保存，原生 SharedPreferences 快照按毫秒保存，二者不要混用单位。
 
 通知栏 / 锁屏先使用默认音乐图标，不传封面。歌名由原生从 `load` 的 `tracks` 自行持有，不回推给前端。
 

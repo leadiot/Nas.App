@@ -288,6 +288,8 @@ class AudioPlaybackService : MediaSessionService() {
     if (tracks.isEmpty()) return
     val at = index.coerceIn(0, tracks.size - 1)
     player?.setMediaItems(buildItems(), at, 0L)
+    // setMediaItems 会把播放器重置到 IDLE，必须显式 prepare 才允许 play 生效。
+    player?.prepare()
     if (autoplay) player?.play()
     startForeground(NOTIFICATION_ID, buildNotification())
     pushState()
@@ -297,6 +299,7 @@ class AudioPlaybackService : MediaSessionService() {
   private fun rebuildQueue(current: Int, position: Long, resume: Boolean) {
     if (tracks.isEmpty()) return
     player?.setMediaItems(buildItems(), current.coerceIn(0, tracks.size - 1), position)
+    player?.prepare()
     if (resume) player?.play()
   }
 
@@ -422,6 +425,7 @@ class AudioPlaybackService : MediaSessionService() {
       if (tracks.isNotEmpty()) {
         // 只恢复队列与进度，不调用 play()：冷启动直接出声体验差，也会被 WebView 自动播放策略拦截。
         player?.setMediaItems(buildItems(), index.coerceAtMost(tracks.size - 1), position)
+        player?.prepare()
       }
     } catch (_: Exception) {
     }

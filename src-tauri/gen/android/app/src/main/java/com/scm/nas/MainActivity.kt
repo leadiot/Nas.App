@@ -73,9 +73,9 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  override fun onNewIntent(intent: Intent?) {
+  override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    if (intent?.getBooleanExtra(AudioPlaybackService.EXTRA_OPEN_PLAYER, false) == true) {
+    if (intent.getBooleanExtra(AudioPlaybackService.EXTRA_OPEN_PLAYER, false)) {
       pendingAudioOpen = true
       appWebView?.let { tryOpenAudioPlayer(it, 0) }
     }
@@ -147,7 +147,8 @@ class MainActivity : TauriActivity() {
       }
       val service = AudioPlaybackService.instance
       if (service != null) {
-        command(service)
+        // ExoPlayer 要求主线程访问；Bridge 回调在 JavaBridge 线程，必须切回主线程。
+        audioHandler.post { command(service) }
         return
       }
       pendingCommands.add(command)
@@ -219,8 +220,12 @@ class MainActivity : TauriActivity() {
 
     @JavascriptInterface
     fun queryState() {
-      AudioPlaybackService.instance?.bindWebView(appWebView)
-      AudioPlaybackService.instance?.queryState()
+      val service = AudioPlaybackService.instance ?: return
+      val view = appWebView
+      audioHandler.post {
+        service.bindWebView(view)
+        service.queryState()
+      }
     }
 
     @JavascriptInterface

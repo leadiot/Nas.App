@@ -318,7 +318,9 @@ function syncBridge(action) {
 export function audioBridge(action, payload) {
   try {
     if (typeof window === "undefined" || !window.__nasAudio) return false;
-    window.__nasAudio[action](payload === undefined ? undefined : JSON.stringify(payload));
+    // 无参命令必须真正零参调用：显式传 undefined 会被 WebView 当成一个参数，导致 Java 方法匹配失败。
+    if (payload === undefined) window.__nasAudio[action]();
+    else window.__nasAudio[action](JSON.stringify(payload));
     return true;
   } catch {
     return false;
