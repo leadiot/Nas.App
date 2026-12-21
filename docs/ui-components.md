@@ -212,7 +212,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   `v-model:open` + `title` + `items`（`{ key, labelKey | label, disabled? }`，与
   `ScSegmented` / `ScTabs` / `ScPopupMenu` 同构）+ `value`（**只读**展示当前项 key，选中项显示
   `check` 图标）+ `ariaLabel`（默认取 `title`）+ `@select(key)` / `@close`，`#actions` 默认内置
-  `$t('common.cancel')` 取消按钮。内建 `role=radiogroup/radio`、`aria-checked` 与
+  `$t('common.action.cancel')` 取消按钮。内建 `role=radiogroup/radio`、`aria-checked` 与
   ←/→/Home/End 键盘导航（跳过禁用项）；全 sc 令牌（选中项 `--sc-primary` +
   `--sc-primary-soft`），`[data-platform="mobile"]` 加高到 44px。
   **刻意不提供 `v-model`、不改值、不自动关窗、不做相等守卫**：`chooseTheme` / `choosePalette`
@@ -245,7 +245,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   已用于桌面待办的状态筛选与 `SyncFolderEditor` 的远端节点切换。
 - `ScPopupMenu`：**锚定弹出菜单**（对齐 Android `PopupMenu`），统一承载移动 appbar
   「更多」溢出菜单与桌面工具栏下拉菜单。`items`（`{ key, labelKey | label, disabled? }`）、
-  `align`（`start|end`，控制弹出层左右贴边）、`ariaLabel`（默认 `$t('common.actions')`）、
+  `align`（`start|end`，控制弹出层左右贴边）、`ariaLabel`（默认 `$t('common.field.actions')`）、
   `disabled`、`@select`；**触发形态由页面指定**：不传 `#trigger` 时渲染内置 `more` 图标按钮，
   传 `#trigger="{ open, toggle, bind }"` 时用自定义按钮，`bind` 含 `aria-haspopup` /
   `aria-expanded` / `disabled` / `onClick`，页面 `v-bind="bind"` 补齐 ARIA 与开关。
@@ -270,7 +270,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   `count`（已加载条数，为 0 时只保留观察哨兵、不渲染文案）与 `@load` 事件；`#default` 槽可覆盖
   「可加载但未触发」时的空白占位。内部自持哨兵并调用 `composables/useLoadMore`
   （以 `.view` 滚动容器为 root、`rootMargin: 240px 0px`），命中且 `hasMore && !loading` 时 `emit("load")`；
-  三态文案用 `common.loading` / `common.noMore`。`$attrs` 透传到根节点，`margin-tabbar` 等页面级 class 继续可用。
+  三态文案用 `common.state.loading` / `common.state.noMore`。`$attrs` 透传到根节点，`margin-tabbar` 等页面级 class 继续可用。
   `loading` 可省略（默认 false），适用于便签这类本地切片分页（无请求中态，`@load` 只需让页面推进 `limit`）。
   **只做交互骨架**：分页请求留在页面的 `@load`，`ScList` 保持不变，二者只渲染列表尾部一小块。
   与 `ScTable` 的「桌面专属」一样，这是文档约定 + 使用范围的平台分层，组件内没有 `isMobile()` 运行时守卫。
@@ -295,7 +295,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   **不绑定业务**：解码文本交给 `verify(text)` 回调，由页面决定如何解析 / 校验 / 保存——
   `verify` 返回 `null` 视为成功（组件自动关闭取景层），返回字符串视为失败文案（组件显示并延时 1.2s
   恢复扫描），抛异常同样按错误文案处理。`v-model:open` 控制显隐（打开启动相机、关闭释放），
-  `labels` 可覆盖通用文案 `scan.hint / scan.preparing / scan.busy / scan.unsupported`（common 三语）。
+  `labels` 可覆盖通用文案 `scan.camera.hint / common.state.scanPreparing / scan.camera.busy / scan.camera.unsupported`（common 三语）。
   令牌页 `AppTotpView` 已接入（`verifyScanned` 解析 `otpauth://` + 去重 + 保存），
   移动绑定页 `BindView` 的同类相机扫码后续可直接复用，只需替换 `verify` 的解析逻辑。
 
@@ -448,8 +448,8 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   兜底读 `currentPage.titleKey`，返回按钮靠 `showBack` 默认值
   `mobile && mobileNav.history.length > 0`，导航状态被重建时会丢返回按钮。
   - 统一按方案 A 显式传 `:title="$t(...)"` 与 `:back="true"`，与文档库六类一致（§6 第 1 条）。
-    标题取各自在 `mobileNav.js` 的 `titleKey`：contacts → `quick.contacts`、sms → `quick.sms`、
-    notes → `app.notes.title`、gtd → `menu.gtd`、totp → `quick.totp`；三语齐全（便签的键在
+    标题取各自在 `mobileNav.js` 的 `titleKey`：contacts → `menu.app.contacts`、sms → `menu.app.sms`、
+    notes → `menu.app.notes`、gtd → `menu.app.gtd`、totp → `menu.app.totp`；三语齐全（便签的键在
     `i18n/messages/app/`，其余四个在 `common/`），与兜底值完全相同，视觉零变化。
     这些页不调用 `setMobileTitle`，显式 title 后 `displayTitle` 不再走 `titleOverride` /
     `titleKey` 兜底，无回归；编辑/详情等内部子状态仍由 `.ap-subbar` 的 `.ap-subtitle`
@@ -583,7 +583,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
     间距 `--sc-space-3`。
   - 用户选「接受统一视觉」：gap 8px → 12px、上下留白由 12px → 16px（ScList cards 自带
     `padding:4px 0`）、空态由 `.ap-empty`（44px padding、无图标）改为 ScList 内建态
-    （180px min-height + 图标 + `common.empty`）；`ALL_APP_ENTRIES` 是 12 项静态常量，
+    （180px min-height + 图标 + `common.state.empty`）；`ALL_APP_ENTRIES` 是 12 项静态常量，
     无 loading / 分页 / 真实空态，收益主要是形态统一与令牌化。
   - 验证：`npm run build` 通过（2.44s）；产物 `AppListView-DU5KdXx9.js` 编译出
     `variant:"cards"` + `empty:!ALL_APP_ENTRIES.length` + `ScCard flush` + `$t(titleKey)`，
@@ -602,7 +602,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
     `limit = Math.min(limit + PAGE_SIZE, filtered.length)`，保证 `@load` 反复触发也不会越过总数、
     `hasMore` 能收敛为 false。顺带修掉既有 bug：原判定 `rows.length > limit` 用的是**未过滤**的
     `rows`，搜索时会出现「加载更多」却点不出新数据。
-  - 模板：删掉 `ScList` 内两行 `.mobile-more`（按钮 + `common.noMore`），在 `</ScList>` 之后、
+  - 模板：删掉 `ScList` 内两行 `.mobile-more`（按钮 + `common.state.noMore`），在 `</ScList>` 之后、
     `ScPanel` 默认槽内放 `<ScLoadMore :has-more="hasMore" :count="visible.length" @load="loadMore" />`
     ——与 `DocLibraryView` / `LogsView` 的标准层级一致（`ScLoadMore` 与 `ScList` 并列）。
     省略 `loading`（组件默认 false）：本地切片没有请求中态，「加载中...」不会出现；
@@ -849,7 +849,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
     与 `labelKey` 的 `$t` 调用，CSS `ScSegmented-HKUsMeZQ.css` 含全 sc 令牌与
     `[data-platform=mobile] .sc-segmented__item{height:34px}`；
     `AppGtdView-BnGCk5u4.js` 含 `ce,{modelValue:L.value,"onUpdate:modelValue":...,items:O,
-    "aria-label":$t("app.gtd.handle"),onChange:ot}`，`useSyncStatus-BknT7Ld9.js` 含
+    "aria-label":$t("common.field.status"),onChange:ot}`，`useSyncStatus-BknT7Ld9.js` 含
     `"onUpdate:modelValue":...J.value.remoteNode=...,items:re,onChange:Un`。
     Vite `ssrLoadModule` + `compileTemplate` 编译 5 个 SFC 模板错误 0；
     `@vue/server-renderer` 渲染验证 radiogroup / aria-checked / active / labelKey / disabled 全 PASS；
@@ -870,7 +870,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
     `ScAppBarMenu`（最小改动但绑死位置）、`ScMenu`（过泛，易与分段 / 导航菜单混淆）。
   - 新建 `src/components/ScOverflowMenu.vue`：根 `div.sc-overflow-menu`（不再是 `span.ap-menu`），
     图标触发 + `role="menu"` 弹出层；`items` 支持 `labelKey | label`、`item.disabled`，
-    `ariaLabel` 默认 `$t('common.actions')`、`disabled` prop、`@select`；
+    `ariaLabel` 默认 `$t('common.field.actions')`、`disabled` prop、`@select`；
     `useBackHandler` 接管返回键，`document` 点击用 `root.contains` 判定外部点击（不再用
     `closest(".ap-menu")`），另补 Escape 收起、`aria-haspopup` / `aria-expanded` / `menuitem` ARIA
     与 `focus-visible` 焦点环。样式全部移入组件 scoped 块并走 sc 令牌
@@ -1005,9 +1005,9 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
     `game2048` 标记 `ownAppbar: true`，`MobileLayout` 据此让出全局 appbar 与分段，
     改由 `ScPage` 自持（`.view.scpage` 也去 padding）；删除 `mobile.css` 的 `.mobile-page` 规则，
     `app.css` 顶部注释同步。至此仅 `remote` 分区根页、`about`、四类查看器仍用布局全局 appbar。
-  - **标题**：按方案 A 每页显式传 `title`。`home` 用 `menu.nav.home`、`search` 用 `search.title`、
-    `appList` 用 `app.list`、`game2048` 用 `app.game2048`；**`mine` 必须用
-    `menu.nav.mine`（「我的」）而非 `mine.title`（「账户」）** —— 布局根页标题取
+  - **标题**：按方案 A 每页显式传 `title`。`home` 用 `menu.nav.home`、`search` 用 `common.action.search`、
+    `appList` 用 `menu.app.list`、`game2048` 用 `menu.app.game2048`；**`mine` 必须用
+    `menu.nav.mine`（「我的」）而非 `mine.base.title`（「账户」）** —— 布局根页标题取
     `currentSection.titleKey`，而 `ScPage` 不传 title 时回退的是 `currentPage.titleKey`，
     两者在「我的」分区并不相同。
   - **已知差异**：`ScPage` 的 appbar 是 `.view` 内 `position:sticky`，布局的
@@ -1036,7 +1036,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 
 `sc-demo.html` 与 `src/sc-demo-main.js` 不进入生产包（build 只打 `index.html`）。
 
-### 应用内组件示例页（`menu.scGallery`，pageKey `scGallery`）
+### 应用内组件示例页（`menu.system.scGallery`，pageKey `scGallery`）
 
 与开发期预览台不同，**应用内**有一个正式可达的组件示例页，随生产包发布：
 
@@ -1045,7 +1045,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   左侧（桌面）/ 顶部（移动）组件列表，选中即渲染对应示例。
 - 每个组件一个**独立示例 SFC**：`scExamples/{Page,Panel,Button,Input,InputGroup,Dialog,ChoiceDialog,Card,List,Switch,Tabs,Segmented,PopupMenu,Tag,Icon,Toast,Table,SwipeRow,LoadMore,FullscreenDialog}Example.vue`，
   统一用 `ScExampleBlock` 承载「说明 + 实时演示 + 可复制使用代码 + Props 表」。
-- 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.scGallery` 所在
+- 清单元数据集中在 `scExamples/registry.js`：新增组件示例时在此登记，并补 `menu.system.scGallery` 所在
   三语文案命名空间（`scdemo.*`）。文案 key 定义于 `i18n/messages/common/`。
 
 ## 6. 新增页面约定

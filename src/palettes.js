@@ -30,11 +30,11 @@ export const paletteSeeds = {
 };
 
 export const paletteOptions = [
-  { value: "china", labelKey: "settings.accentColorChinaBlue" },
-  { value: "red", labelKey: "settings.accentColorChinaRed" },
-  { value: "purple", labelKey: "settings.accentColorChinaPurple" },
-  { value: "sky", labelKey: "settings.accentColorSkyBlue" },
-  { value: "emerald", labelKey: "settings.accentColorEmerald" },
+  { value: "china", labelKey: "settings.appearance.accentColorChinaBlue" },
+  { value: "red", labelKey: "settings.appearance.accentColorChinaRed" },
+  { value: "purple", labelKey: "settings.appearance.accentColorChinaPurple" },
+  { value: "sky", labelKey: "settings.appearance.accentColorSkyBlue" },
+  { value: "emerald", labelKey: "settings.appearance.accentColorEmerald" },
 ];
 
 const VALID = new Set(paletteOptions.map((item) => item.value));
@@ -266,5 +266,5 @@ export function applyPalette(value = palettePreference.value) {
 /** 色板展示名，供设置项复用。 */
 export function paletteLabel(value) {
   const option = paletteOptions.find((item) => item.value === value);
-  return option?.labelKey ?? "settings.accentColorChinaBlue";
+  return option?.labelKey ?? "settings.appearance.accentColorChinaBlue";
 }

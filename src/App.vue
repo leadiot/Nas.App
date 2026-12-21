@@ -153,7 +153,7 @@ onUnmounted(() => {
 
     <div v-if="session.phase === 'loading'" class="boot">
       <img class="boot-mark" src="/logo.png" alt="" />
-      <p class="boot-text">{{ $t("boot.loading") }}</p>
+      <p class="boot-text">{{ $t("boot.app.loading") }}</p>
       <p v-if="session.error" class="boot-error">{{ session.error }}</p>
     </div>
 

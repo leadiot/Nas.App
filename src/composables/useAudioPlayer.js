@@ -44,11 +44,11 @@ export const hasQueue = computed(() => state.tracks.length > 0);
 export const modeLabelKey = computed(
   () =>
     ({
-      sequential: "app.audioPlayer.mode.sequential",
-      repeatAll: "app.audioPlayer.mode.repeatAll",
-      repeatOne: "app.audioPlayer.mode.repeatOne",
-      shuffle: "app.audioPlayer.mode.shuffle",
-    })[state.mode] || "app.audioPlayer.mode.sequential",
+      sequential: "app.audioPlayer.modeSequential",
+      repeatAll: "app.audioPlayer.modeRepeatAll",
+      repeatOne: "app.audioPlayer.modeRepeatOne",
+      shuffle: "app.audioPlayer.modeShuffle",
+    })[state.mode] || "app.audioPlayer.modeSequential",
 );
 
 function hasBridge() {

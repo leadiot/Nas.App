@@ -6,7 +6,7 @@ Nas.Net 跨平台桌面客户端：Tauri 2（Rust）+ Vue 3（Vite），对接 N
 
 ```powershell
 # 前端
-npm run dev            # 仅 Vite（浏览器预览无 Tauri API，会提示 api.previewOnly）
+npm run dev            # 仅 Vite（浏览器预览无 Tauri API，会提示 api.client.previewOnly）
 npm run build          # 构建前端到 dist
 npm run tauri dev      # 开发调试完整应用（推荐）
 npm run build:release        # 打 Windows 发布包（NSIS，src-tauri/tauri.release.conf.json）
@@ -84,10 +84,10 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   - 桌面 `ImageViewerView` 接 `images`（字符串或 `{ path, name }`）与 `default-index`；音频/视频查看器接 `src`/`name`，不传 `src` 时退回 `MediaView` 的目录浏览模式。移动端查看器在 `views/mobile/viewer/`，按 Nas.Android 独立实现，不复用桌面组件；移动端 `ImageViewerView` 在未放大时按系统配置 `ui.image_swipe`（`vertical` 默认上下 / `horizontal` 水平）选一个主轴滑动翻页（左滑或上滑下一张，首次超阈值锁定到配置主轴，另一方向不响应），放大后仍是拖拽平移，加载提示延迟 180ms 显示并带转圈、文件名与序号；配置在移动端「我的 → 一般设置 → 图片切换方式」用 `ScChoiceDialog` 选择，前端响应式状态在 `preferences.js` 的 `preferences.imageSwipe`，后端 `config.rs` 的 `AppConfig::normalized()` 收敛非法值。删除按钮本地与远端共用同一个 `ScDialog` 确认框（文案为「移入回收站」，不是不可恢复）：本地走 `localDelete()`（`local_fs::delete_file()`），远端走 `remoteDelete([resId])`；服务端 `NasResFileService.DeleteAsync` 是统一软删除接口（`DELETE /Api/NasResFile?ids=...`，只按 user_id + ids，不按空间分路由），所以前端命令与 API 都**不传 space**（三个空间 Service 已不继承 `NasResFileService`，旧 `/Api/NasRes{Space}` 的 DELETE 已失效）；远端条目只需 `resId` 即可删，相册等无 resId 的条目按钮隐藏，删除后列表页重新激活时刷新。桌面 `ImageViewerView` 同样有删除按钮（底栏 `trash` 图标 + `ScDialog` 确认，复用上述文案与两条删除接口），本地/远端判定同移动端：本地项 `local=true` 且有 `path` 走 `localDelete()`，远端项有 `resId` 走 `remoteDelete([resId])`；删除成功后组件内用 `deletedKeys` 立即隐藏该项、向上抛 `delete({item,index})` 让父层刷新列表（`FilePreviewOverlay` 转发，各桌面页绑 `load`/`loadRecent`/`performSearch()`；文档库直接绑 `load`），最后一项删完自动关闭查看器。删除后两端都保持当前索引不动、让原本的下一张顶上来继续展示（删到末尾没有后续才回退到新末位）；桌面端注意索引不能由 `list.length` 的 watch 重置回 `activeIndex`（该 watch 只在首次从空列表加载时定位，删除项时保留当前索引）。回收站预览传 `:deletable="false"` 禁用删除按钮（软删除对回收站项无意义），页签页面模式另调 `removePreviewEntry()` 同步全局预览状态。桌面查看器加载提示与移动端同套：`currentSrc`（远端 http 重试追 `_reload` 时间戳）延迟 180ms 出 spinner + 文件名 + `n / total`，加载中压暗旧图，失败态可重试；`img` 以 `:key="currentSrc"` 重建播放 `ip-fade-in` 淡入，避免直接换 src 的硬切。
 - 绑定页协议/条款：`public/terms.html`、`public/privacy.html` 是这两份文档的唯一来源，随 `dist` 打进安装包，绑定页用 `.dialog` + 同源 `iframe` 弹层展示（离线可读，不走 BrowserView）；网站部署也应从这里取。只有帮助中心走 `browserOpen`。
 - 绑定页扫码：二维码内容为 `服务地址;设备码;设备密码`（与网页端 `Scm.Vue` 设备页生成的格式一致），前端用 `jsqr` 在 canvas 上解码后只回填表单、不自动提交。服务端没有二维码下发与轮询接口，不要改成在线校验。
-- 文案：所有界面文案必须走 i18n，`messages/` 下按命名空间拆成扁平 key，支持 `{name}` 插值；新增 key 必须同时补 zh-CN / zh-TW / en 三份。后端返回的错误文案为中文，可直接展示。
+- 文案：所有界面文案必须走 i18n，`messages/` 下按「模块.功能.资源」三段扁平 key 组织，通用文案优先复用 `common.*`，支持 `{name}` 插值；新增 key 必须同时补 zh-CN / zh-TW / en 三份。后端返回的错误文案为中文，可直接展示。
 - 对外文档：`README.md`（中文）与 `README.en.md`（英文）内容一一对应，改动功能、命令、平台支持或链接时两份一起更新；界面里新增的对外信息（官网、更新源、演示账户、群号）要在两份 README 体现。
 - 后端返回结构为 camelCase（Rust 侧 `serde(rename_all = "camelCase")`），前端按 camelCase 使用。
-- `src/api/index.js` 在非 Tauri 环境会直接 reject（`api.previewOnly`），不要在视图里绕过它直接 `invoke`。
+- `src/api/index.js` 在非 Tauri 环境会直接 reject（`api.client.previewOnly`），不要在视图里绕过它直接 `invoke`。
 - 全局搜索入口：`views/common/docSearch.js` 是跨页面请求的唯一通道，`openSearch(keyword)`（顶栏）写入关键词、`openDocSearch(kind)`（首页搜索栏 / 文档库）指定分类，两者都递增 `docSearch.requestId` 后由 `openSearch` 自身或调用方 `goTo(search)`；桌面 / 移动 `SearchView` 一律 `watch(() => docSearch.requestId)` 消费请求，`onMounted` / `onActivated` 按 `handledRequestId` 补消费一次（覆盖「页签尚未挂载」）。不要退回「写 keyword + 激活时消费」的一次性信号——KeepAlive 下搜索页签已激活时 `onActivated` 不会触发。`performSearch` 用 `searchSeq` 丢弃过期响应；`loadFolderMap` 走 `ensureFolders()` 缓存 promise，不得在激活钩子里 `await` 阻塞搜索。
 - 移动端左滑列表用 `ScList` → `ScSwipeRow` → `ScListItem` 三层组合：点击只绑 `ScSwipeRow` 的 `@click`（`ScListItem` 的 `v-bind="$attrs"` 会让重复绑定冒泡后触发两次），`@action` 收到 `action.key` 字符串而非对象，左滑行配 `:arrow="false"`；单例互斥状态与 `closeOpenSwipe()` 来自 `composables/useSwipe`；详见 `docs/ui-components.md` §3「组合」。
 - 移动端上滑分页用 `ScLoadMore`（平台专属，与桌面 `ScTable` 对称）：`<ScLoadMore :loading="loading" :has-more="canLoadMore" :count="items.length" @load="loadMore" />`，组件内自持哨兵并调 `composables/useLoadMore`，页面不要再写 `ref="sentinel"` 或三行条件分支；`count=0` 时只留哨兵不显文案，`margin-tabbar` 等 class 经 `$attrs` 透传。点按钮加载与「一次列完」仍用 `mobile.css` 的 `.mobile-more` 全局容器，`ScList` 内建 `loading`/`empty` 是整体态，不要与尾部追加态混用；详见 `docs/ui-components.md` §3「平台专属」。

@@ -35,7 +35,7 @@ const STARTUP_VERIFY_MS = 10000;
 function withTimeout(promise, ms) {
   let timer = 0;
   const expired = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(t("api.startupTimeout"))), ms);
+    timer = setTimeout(() => reject(new Error(t("api.client.startupTimeout"))), ms);
   });
   return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
 }

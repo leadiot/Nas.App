@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 function invoke(command, args) {
   // 浏览器预览没有 Tauri 运行时，避免抛出难以理解的 TypeError
   if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
-    return Promise.reject(new Error(t("api.previewOnly")));
+    return Promise.reject(new Error(t("api.client.previewOnly")));
   }
 
   return tauriInvoke(command, args);
