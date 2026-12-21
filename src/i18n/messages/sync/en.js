@@ -81,7 +81,6 @@ export default {
   "sync.folders.remoteNode": "Remote node",
   "sync.folders.remotePath": "Remote path",
   "sync.folders.remotePathPlaceholder": "Leave blank to generate from the node",
-  "sync.folders.remotePathHint": "Device nodes default to /Devices/<terminal code>/<folder name>; public nodes use /Public/<folder name>",
   "sync.folders.syncDirection": "Sync direction",
   "sync.folders.syncPolicy": "Sync policy",
   "sync.folders.twoWayFullOnly": "Two-way sync always uses full sync",

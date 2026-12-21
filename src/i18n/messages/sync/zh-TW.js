@@ -81,7 +81,6 @@ export default {
   "sync.folders.remoteNode": "遠端節點",
   "sync.folders.remotePath": "遠端路徑",
   "sync.folders.remotePathPlaceholder": "留空則依節點自動產生",
-  "sync.folders.remotePathHint": "裝置節點預設為 /Devices/終端編碼/目錄名稱，公共節點為 /Public/目錄名稱",
   "sync.folders.syncDirection": "同步方向",
   "sync.folders.syncPolicy": "同步策略",
   "sync.folders.twoWayFullOnly": "雙向同步固定為全量同步",

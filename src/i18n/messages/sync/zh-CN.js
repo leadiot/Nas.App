@@ -81,7 +81,6 @@ export default {
   "sync.folders.remoteNode": "远端节点",
   "sync.folders.remotePath": "远端路径",
   "sync.folders.remotePathPlaceholder": "留空则按节点自动生成",
-  "sync.folders.remotePathHint": "设备节点默认为 /Devices/终端编码/目录名，公共节点为 /Public/目录名",
   "sync.folders.syncDirection": "同步方向",
   "sync.folders.syncPolicy": "同步策略",
   "sync.folders.twoWayFullOnly": "双向同步固定为全量同步",

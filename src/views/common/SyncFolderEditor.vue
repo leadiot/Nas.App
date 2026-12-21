@@ -669,34 +669,24 @@ function chooseRemotePath() {
     <ScTabs v-model="activeTab" :items="TABS" />
 
     <div class="dialog-body">
-      <div v-if="running" class="notice">
-        {{ $t("sync.folders.runningLocked") }}
+      <div v-if="running" class="form-row">
+        <div class="notice">
+          {{ $t("sync.folders.runningLocked") }}
+        </div>
       </div>
 
       <template v-if="activeTab === 'basic'">
         <div class="form-row">
           <label>{{ $t("common.name") }}</label>
-          <input
-            v-model="form.name"
-            class="input"
-            :placeholder="$t('sync.folders.namePlaceholder')"
-          />
+          <input v-model="form.name" class="input" :placeholder="$t('sync.folders.namePlaceholder')" />
         </div>
 
         <div class="form-row">
           <label>{{ $t("sync.folders.localDir") }}</label>
           <ScInputGroup class="path-group">
-            <input
-              v-model="form.localPath"
-              class="input"
-              :placeholder="$t('sync.folders.localPathPlaceholder')"
-              @blur="suggestRemotePath()"
-            />
-            <ScButton
-              v-if="!mediaSource"
-              :disabled="busy"
-              @click="openPicker"
-            >
+            <input v-model="form.localPath" class="input" :placeholder="$t('sync.folders.localPathPlaceholder')"
+              @blur="suggestRemotePath()" />
+            <ScButton v-if="!mediaSource" :disabled="busy" @click="openPicker">
               {{ $t("sync.folders.choose") }}
             </ScButton>
           </ScInputGroup>
@@ -717,16 +707,11 @@ function chooseRemotePath() {
         <div class="form-row">
           <label>{{ $t("sync.folders.remotePath") }}</label>
           <ScInputGroup class="path-group">
-            <input
-              v-model="form.remotePath"
-              class="input"
-              :placeholder="$t('sync.folders.remotePathPlaceholder')"
-            />
+            <input v-model="form.remotePath" class="input" :placeholder="$t('sync.folders.remotePathPlaceholder')" />
             <ScButton :disabled="busy" @click="openRemotePicker">
               {{ $t("sync.folders.choose") }}
             </ScButton>
           </ScInputGroup>
-          <span class="hint">{{ $t("sync.folders.remotePathHint") }}</span>
         </div>
       </template>
 
@@ -779,19 +764,10 @@ function chooseRemotePath() {
                 {{ $t(item.label) }}
               </option>
             </select>
-            <input
-              v-model.number="form.feqQty"
-              class="input size-input"
-              type="number"
-              min="1"
-              max="366"
-              :disabled="form.feq !== FREQUENCY.INTERVAL && form.feq !== FREQUENCY.AT"
-            />
-            <select
-              v-model.number="form.feqUom"
-              class="select size-unit"
-              :disabled="form.feq !== FREQUENCY.INTERVAL && form.feq !== FREQUENCY.AT"
-            >
+            <input v-model.number="form.feqQty" class="input size-input" type="number" min="1" max="366"
+              :disabled="form.feq !== FREQUENCY.INTERVAL && form.feq !== FREQUENCY.AT" />
+            <select v-model.number="form.feqUom" class="select size-unit"
+              :disabled="form.feq !== FREQUENCY.INTERVAL && form.feq !== FREQUENCY.AT">
               <option v-for="item in FEQ_UNITS" :key="item.value" :value="item.value">
                 {{ $t(item.label) }}
               </option>
@@ -801,22 +777,12 @@ function chooseRemotePath() {
 
         <div class="form-row">
           <label class="checkbox">
-            <input
-              v-model="form.autoClean"
-              type="checkbox"
-              :disabled="!keepDaysEnabled"
-            />
+            <input v-model="form.autoClean" type="checkbox" :disabled="!keepDaysEnabled" />
             {{ $t("sync.folders.keepEnabled") }}
           </label>
           <div class="inline-row">
-            <input
-              v-model.number="form.keepDays"
-              class="input size-input"
-              type="number"
-              min="1"
-              max="365"
-              :disabled="!keepDaysEnabled || !form.autoClean"
-            />
+            <input v-model.number="form.keepDays" class="input size-input" type="number" min="1" max="365"
+              :disabled="!keepDaysEnabled || !form.autoClean" />
             <span class="hint">{{ $t("sync.unit.day") }}</span>
           </div>
           <span class="hint">{{ $t("sync.folders.keepHint") }}</span>
@@ -835,18 +801,9 @@ function chooseRemotePath() {
         <div class="form-row">
           <label>{{ $t("sync.folders.fileCategories") }}</label>
           <div class="checks">
-            <label
-              v-for="cat in CATS"
-              :key="cat.value"
-              class="checkbox"
-              :class="{ disabled: form.includeAll }"
-            >
-              <input
-                type="checkbox"
-                :checked="form.includeCats.includes(cat.value)"
-                :disabled="form.includeAll"
-                @change="toggleCat('includeCats', cat.value)"
-              />
+            <label v-for="cat in CATS" :key="cat.value" class="checkbox" :class="{ disabled: form.includeAll }">
+              <input type="checkbox" :checked="form.includeCats.includes(cat.value)" :disabled="form.includeAll"
+                @change="toggleCat('includeCats', cat.value)" />
               {{ $t(cat.label) }}
             </label>
           </div>
@@ -854,34 +811,22 @@ function chooseRemotePath() {
 
         <div class="form-row">
           <label>{{ $t("sync.folders.customExts") }}</label>
-          <input
-            v-model="form.includeExtsText"
-            class="input"
-            :disabled="form.includeAll"
-            :placeholder="$t('sync.folders.extsPlaceholder')"
-          />
+          <input v-model="form.includeExtsText" class="input" :disabled="form.includeAll"
+            :placeholder="$t('sync.folders.extsPlaceholder')" />
           <span class="hint">{{ $t("sync.folders.extsHint") }}</span>
         </div>
 
         <div class="form-row">
           <label>{{ $t("sync.folders.includeNames") }}</label>
-          <input
-            v-model="form.includeDocsText"
-            class="input"
-            :disabled="form.includeAll"
-            :placeholder="$t('sync.folders.includeNamesPlaceholder')"
-          />
+          <input v-model="form.includeDocsText" class="input" :disabled="form.includeAll"
+            :placeholder="$t('sync.folders.includeNamesPlaceholder')" />
           <span class="hint">{{ $t("sync.folders.includeNamesHint") }}</span>
         </div>
 
         <div class="form-row">
           <label>{{ $t("sync.folders.includeDirs") }}</label>
-          <input
-            v-model="form.includeDirsText"
-            class="input"
-            :disabled="form.includeAll"
-            :placeholder="$t('sync.folders.includeDirsPlaceholder')"
-          />
+          <input v-model="form.includeDirsText" class="input" :disabled="form.includeAll"
+            :placeholder="$t('sync.folders.includeDirsPlaceholder')" />
           <span class="hint">{{ $t("sync.folders.dirsHint") }}</span>
         </div>
       </template>
@@ -889,31 +834,22 @@ function chooseRemotePath() {
       <template v-else>
         <div class="form-row">
           <label>{{ $t("sync.folders.excludeExts") }}</label>
-          <input
-            v-model="form.excludeExtsText"
-            class="input"
-            :placeholder="$t('sync.folders.excludeExtsPlaceholder')"
-          />
+          <input v-model="form.excludeExtsText" class="input"
+            :placeholder="$t('sync.folders.excludeExtsPlaceholder')" />
           <span class="hint">{{ $t("sync.folders.extsHint") }}</span>
         </div>
 
         <div class="form-row">
           <label>{{ $t("sync.folders.excludeNames") }}</label>
-          <input
-            v-model="form.excludeDocsText"
-            class="input"
-            :placeholder="$t('sync.folders.excludeNamesPlaceholder')"
-          />
+          <input v-model="form.excludeDocsText" class="input"
+            :placeholder="$t('sync.folders.excludeNamesPlaceholder')" />
           <span class="hint">{{ $t("sync.folders.excludeNamesHint") }}</span>
         </div>
 
         <div class="form-row">
           <label>{{ $t("sync.folders.excludeDirs") }}</label>
-          <input
-            v-model="form.excludeDirsText"
-            class="input"
-            :placeholder="$t('sync.folders.excludeDirsPlaceholder')"
-          />
+          <input v-model="form.excludeDirsText" class="input"
+            :placeholder="$t('sync.folders.excludeDirsPlaceholder')" />
           <span class="hint">{{ $t("sync.folders.dirsHint") }}</span>
         </div>
 
@@ -923,18 +859,9 @@ function chooseRemotePath() {
             {{ $t("sync.folders.minSize") }}
           </label>
           <div class="inline-row">
-            <input
-              v-model.number="form.minSizeValue"
-              class="input size-input"
-              type="number"
-              min="0"
-              :disabled="!form.minSizeEnabled"
-            />
-            <select
-              v-model.number="form.minSizeUnit"
-              class="select size-unit"
-              :disabled="!form.minSizeEnabled"
-            >
+            <input v-model.number="form.minSizeValue" class="input size-input" type="number" min="0"
+              :disabled="!form.minSizeEnabled" />
+            <select v-model.number="form.minSizeUnit" class="select size-unit" :disabled="!form.minSizeEnabled">
               <option v-for="unit in SIZE_UNITS" :key="unit.value" :value="unit.value">
                 {{ unit.label }}
               </option>
@@ -948,18 +875,9 @@ function chooseRemotePath() {
             {{ $t("sync.folders.maxSize") }}
           </label>
           <div class="inline-row">
-            <input
-              v-model.number="form.maxSizeValue"
-              class="input size-input"
-              type="number"
-              min="0"
-              :disabled="!form.maxSizeEnabled"
-            />
-            <select
-              v-model.number="form.maxSizeUnit"
-              class="select size-unit"
-              :disabled="!form.maxSizeEnabled"
-            >
+            <input v-model.number="form.maxSizeValue" class="input size-input" type="number" min="0"
+              :disabled="!form.maxSizeEnabled" />
+            <select v-model.number="form.maxSizeUnit" class="select size-unit" :disabled="!form.maxSizeEnabled">
               <option v-for="unit in SIZE_UNITS" :key="unit.value" :value="unit.value">
                 {{ unit.label }}
               </option>
@@ -984,18 +902,13 @@ function chooseRemotePath() {
     </template>
   </ScDialog>
 
-  <ScDialog :open="pickerOpen" :title='$t("sync.folders.pickLocalTitle")' :close-on-mask="false" width="520px" @close="pickerOpen = false">
+  <ScDialog :open="pickerOpen" :title='$t("sync.folders.pickLocalTitle")' :close-on-mask="false" width="520px"
+    @close="pickerOpen = false">
     <!-- 存储卷切换：桌面端为磁盘盘符，移动端为内部存储 / 外置卡，当前卷高亮 -->
     <div class="picker-toolbar">
       <div class="drive-list">
-        <button
-          v-for="root in roots"
-          :key="root"
-          type="button"
-          class="chip"
-          :class="{ active: isPickerRoot(root) }"
-          @click="openDir(root)"
-        >
+        <button v-for="root in roots" :key="root" type="button" class="chip" :class="{ active: isPickerRoot(root) }"
+          @click="openDir(root)">
           {{ rootLabel(root) }}
         </button>
       </div>
@@ -1003,12 +916,7 @@ function chooseRemotePath() {
 
     <div class="picker-pathbar">
       <p class="path" :title="pickerPath">{{ pickerPath || "—" }}</p>
-      <button
-        type="button"
-        class="chip picker-up"
-        :disabled="!canGoUp"
-        @click="goUp"
-      >
+      <button type="button" class="chip picker-up" :disabled="!canGoUp" @click="goUp">
         {{ $t("common.up") }}
       </button>
     </div>
@@ -1017,14 +925,8 @@ function chooseRemotePath() {
       <p v-else-if="pickerDirs.length === 0" class="picker-empty">
         {{ $t("sync.folders.noSubdirs") }}
       </p>
-      <button
-        v-for="entry in pickerDirs"
-        :key="entry.path"
-        type="button"
-        class="picker-item"
-        @dblclick="enterDir(entry)"
-        @click="enterDir(entry)"
-      >
+      <button v-for="entry in pickerDirs" :key="entry.path" type="button" class="picker-item"
+        @dblclick="enterDir(entry)" @click="enterDir(entry)">
         <span class="file-mark dir">D</span>
         <span class="file-name">{{ entry.name }}</span>
       </button>
@@ -1039,7 +941,8 @@ function chooseRemotePath() {
     </template>
   </ScDialog>
 
-  <ScDialog :open="remoteOpen" :title='$t("sync.folders.pickRemoteTitle")' :close-on-mask="false" width="520px" @close="remoteOpen = false">
+  <ScDialog :open="remoteOpen" :title='$t("sync.folders.pickRemoteTitle")' :close-on-mask="false" width="520px"
+    @close="remoteOpen = false">
 
     <ScBreadcrumb :items="remoteCrumbItems" :max-items="0" @select="goRemote" />
 
@@ -1049,15 +952,9 @@ function chooseRemotePath() {
       <p v-else-if="remoteItems.length === 0" class="picker-empty">
         {{ $t("sync.folders.noSubdirs") }}
       </p>
-      <button
-        v-for="entry in remoteItems"
-        :key="entry.id"
-        type="button"
-        class="picker-item"
-        :class="{ active: remoteSelected?.id === entry.id }"
-        @click="selectRemote(entry)"
-        @dblclick="enterRemote(entry)"
-      >
+      <button v-for="entry in remoteItems" :key="entry.id" type="button" class="picker-item"
+        :class="{ active: remoteSelected?.id === entry.id }" @click="selectRemote(entry)"
+        @dblclick="enterRemote(entry)">
         <span class="file-mark dir">D</span>
         <span class="file-name">{{ entry.name }}</span>
       </button>
@@ -1066,12 +963,7 @@ function chooseRemotePath() {
       <ScButton @click="remoteOpen = false">
         {{ $t("common.cancel") }}
       </ScButton>
-      <ScButton type="primary"
-
-
-        :disabled="!remoteSelected && !remoteCurrentPath"
-        @click="chooseRemotePath"
-      >
+      <ScButton type="primary" :disabled="!remoteSelected && !remoteCurrentPath" @click="chooseRemotePath">
         {{ $t("sync.folders.chooseThis") }}
       </ScButton>
     </template>
@@ -1094,7 +986,7 @@ function chooseRemotePath() {
   width: 100%;
 }
 
-.path-group > .input {
+.path-group>.input {
   flex: 1;
   min-width: 0;
 }
@@ -1228,5 +1120,4 @@ function chooseRemotePath() {
     height: 44vh;
   }
 }
-
 </style>
