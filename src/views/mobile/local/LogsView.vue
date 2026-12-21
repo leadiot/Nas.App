@@ -54,6 +54,8 @@ const notice = ref("");
 const detail = ref(null);
 const dialog = ref(null);
 const clearDays = ref("30");
+// 清理范围（天）：只保留这么多天以后的日志；0 表示清空全部。
+const CLEAR_DAY_OPTIONS = [1, 2, 3, 7, 10, 20, 30, 90];
 const advancedOpen = ref(false);
 const active = ref(false);
 const selectMode = ref(false);
@@ -563,8 +565,9 @@ onBeforeUnmount(() => {
       <label v-else class="dialog-field">
         <span>{{ $t("sync.logs.clearScope") }}</span>
         <select v-model="clearDays" class="select">
-          <option value="30">{{ $t("sync.logs.clear30") }}</option>
-          <option value="90">{{ $t("sync.logs.clear90") }}</option>
+          <option v-for="day in CLEAR_DAY_OPTIONS" :key="day" :value="String(day)">
+            {{ $t("sync.logs.clearDays", { days: day }) }}
+          </option>
           <option value="0">{{ $t("sync.logs.clearAll") }}</option>
         </select>
       </label>
