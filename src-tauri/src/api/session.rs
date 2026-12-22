@@ -137,7 +137,7 @@ pub struct SyncFolderConfig {
     /// 服务端仅作备份的规则文本，旧服务端返回空串。
     #[serde(default)]
     pub rules: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "super::de::i64_or_string")]
     pub rules_version: i64,
 }
 
@@ -190,11 +190,18 @@ pub async fn save_sync_rules(
         "rules_version": version,
     });
     let value: serde_json::Value = post_json(http, &url, &payload, Some(info)).await?;
-    let final_version = value
+    Ok(parse_rules_version(&value, version))
+}
+
+/// 服务端 Long 字段默认序列化为字符串；兼容数字与字符串两种响应。
+fn parse_rules_version(value: &serde_json::Value, fallback: i64) -> i64 {
+    value
         .get("rules_version")
-        .and_then(|item| item.as_i64())
-        .unwrap_or(version);
-    Ok(final_version)
+        .and_then(|item| {
+            item.as_i64()
+                .or_else(|| item.as_str().and_then(|text| text.trim().parse::<i64>().ok()))
+        })
+        .unwrap_or(fallback)
 }
 
 /// 刷新令牌：POST /Terminal/Refresh
@@ -219,4 +226,39 @@ pub async fn refresh(http: &reqwest::Client, info: &TerminalInfo) -> AppResult<T
     }
 
     Ok(next)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sync_folder_config_accepts_string_rules_version() {
+        let config: SyncFolderConfig = serde_json::from_value(serde_json::json!({
+            "id": "2133834053365927936",
+            "name": "test",
+            "local_path": "D:/test",
+            "remote_path": "/Public/test",
+            "rules": "*.json",
+            "rules_version": "9"
+        }))
+        .unwrap();
+        assert_eq!(config.rules_version, 9);
+    }
+
+    #[test]
+    fn parse_rules_version_accepts_string_and_number() {
+        assert_eq!(
+            parse_rules_version(&serde_json::json!({ "rules_version": "10" }), 9),
+            10
+        );
+        assert_eq!(
+            parse_rules_version(&serde_json::json!({ "rules_version": 11 }), 9),
+            11
+        );
+        assert_eq!(
+            parse_rules_version(&serde_json::json!({ "rules_version": null }), 9),
+            9
+        );
+    }
 }

@@ -123,21 +123,25 @@ pub fn error(scope: &str, message: impl AsRef<str>) {
     write("ERROR", scope, message.as_ref());
 }
 
-/// 调试开关：`NAS_LOG_RAW_AUTH=1` 开启后，请求日志输出原始 Authorization 头值。
+/// 开发环境默认输出原始 Authorization 头值；显式设置 NAS_LOG_RAW_AUTH 时优先。
 ///
+/// 开发环境按 startup::detect_environment() 判定：Debug 构建或 NAS_ENV=development。
+/// NAS_LOG_RAW_AUTH=1（true/yes/on）可强制开启，=0 可强制关闭。
 /// 原始值含终端/用户验证码与令牌哈希，仅用于本地排查鉴权问题，生产环境请勿开启。
 /// 进程启动时读取一次并缓存，运行时修改环境变量不生效。
 pub(crate) fn raw_auth_enabled() -> bool {
     static RAW_AUTH: OnceLock<bool> = OnceLock::new();
     *RAW_AUTH.get_or_init(|| {
-        std::env::var("NAS_LOG_RAW_AUTH")
-            .map(|v| {
-                matches!(
-                    v.to_ascii_lowercase().as_str(),
-                    "1" | "true" | "yes" | "on"
-                )
-            })
-            .unwrap_or(false)
+        if let Ok(value) = std::env::var("NAS_LOG_RAW_AUTH") {
+            return matches!(
+                value.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes" | "on"
+            );
+        }
+        matches!(
+            crate::startup::detect_environment(),
+            Ok(crate::startup::AppEnvironment::Development)
+        )
     })
 }
 

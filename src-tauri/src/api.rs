@@ -115,7 +115,7 @@ fn log_request(method: &str, url: &str, auth: Option<&TerminalInfo>, params: &st
     let mut line = format!("{method} {url}");
     if let Some(info) = auth {
         if logger::raw_auth_enabled() {
-            // 调试开关开启时输出原始 Authorization 头，便于排查鉴权问题。
+            // 开发环境或显式调试开关开启时输出原始 Authorization 头，便于排查鉴权问题。
             line.push_str(" Authorization: ");
             line.push_str(&build_authorization(info));
         } else {
