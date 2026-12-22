@@ -192,7 +192,9 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   经 `inheritAttrs: false` 透传到隐藏的原生 checkbox，保留键盘聚焦与 `role="switch"` 语义。
   颜色 / 焦点环走 sc 令牌；尺寸由 `data-platform` 差异化（桌面 40x22 白点、移动端 44x26
   `--sc-surface` 圆点），与迁移前两端各自的 `.switch` 一致。
-- `ScDialog`：`v-model:open`、`title`、`closeOnMask`、`#header/#actions`。
+- `ScDialog`：`v-model:open`、`title`、`width`、`modal`（默认 `true`，`false` 时不显示遮罩 / 不阻断背景）、
+  `showClose`（默认 `true`，标题栏显示关闭按钮）、`closeOnMask`（默认 `true`，模态点遮罩 / 非模态点外部关闭）、
+  `draggable`（默认 `false`，按住标题栏拖动，限制在视口内）、`#header/#actions`。
   **只负责弹出对话框的一致性**（遮罩 / 标题 / 关闭 / 返回键），不接管 Activity。
   遮罩 `z-index:100`（高于 `ScFullscreenDialog` 50），
   保证「全屏编辑器 → 未保存确认」时确认框仍在窗口之上。
