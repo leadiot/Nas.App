@@ -18,11 +18,9 @@ import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import ScSegmented from "@/components/ScSegmented.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
+import QuickRuleDialog from "@/views/common/QuickRuleDialog.vue";
 import { closeOpenSwipe } from "@/composables/useSwipe";
-import { buildRuleFromEntry } from "@/composables/syncRuleText";
-import { useQuickRule } from "@/composables/useQuickRule";
 import { syncFileList } from "@/api";
 import { showToast, usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -44,17 +42,6 @@ const FILE_SWIPE_ACTIONS = computed(() => [
 ]);
 const DIR_SWIPE_ACTIONS = computed(() => [{ key: "rule", label: t("sync.quickRule.add") }]);
 
-// 规则助手弹窗：先选类型、预览将写入的规则，再确认。
-const RULE_KINDS = [
-  { key: "ext", labelKey: "sync.quickRule.ext" },
-  { key: "name", labelKey: "sync.quickRule.name" },
-  { key: "path", labelKey: "sync.quickRule.path" },
-];
-const DIR_RULE_KINDS = [
-  { key: "dir-any", labelKey: "sync.quickRule.dirAny" },
-  { key: "dir-path", labelKey: "sync.quickRule.dirPath" },
-];
-
 const root = ref(null);
 // 目录栈：根层不带 dirId，由后端解析成根记录编号；进入子目录时按记录 id 下钻。
 const stack = ref([]);
@@ -67,18 +54,8 @@ usePageToast({ error });
 
 const active = ref(false); // 控制 ScPage #actions 中刷新按钮的显示（由宿主 ScAppBar 渲染）
 const detail = ref(null); // 左滑「详情」弹窗的条目
-const ruleEntry = ref(null); // 左滑「加规则」弹窗的条目
-const ruleKind = ref("ext");
-const ruleDelete = ref(false);
-const deleteConfirmOpen = ref(false);
-const deleteCount = ref(0);
-const deleteDirs = ref(0);
-const { busy: ruleBusy, previewDelete, addRule } = useQuickRule();
-
-const ruleKinds = computed(() => (ruleEntry.value?.isDir ? DIR_RULE_KINDS : RULE_KINDS));
-const rulePreview = computed(() =>
-  ruleEntry.value ? buildRuleFromEntry(ruleEntry.value, ruleKind.value) : "",
-);
+const quickRuleOpen = ref(false); // 左滑「加规则」共用弹窗
+const quickRuleEntry = ref(null);
 
 // 系统返回键：目录下钻时回上一级，根目录交由布局退页面（详情弹层由 ScDialog 接管）
 useBackHandler(() => stack.value.length > 1, () => goToCrumb(stack.value.length - 2));
@@ -223,36 +200,8 @@ function showDetail(entry) {
 
 function openRule(entry) {
   closeOpenSwipe();
-  ruleKind.value = entry.isDir ? "dir-any" : "ext";
-  ruleDelete.value = false;
-  deleteConfirmOpen.value = false;
-  ruleEntry.value = entry;
-}
-
-async function commitRule(deleteRule = "") {
-  const ok = await addRule(activeFolder.id, ruleEntry.value, ruleKind.value, deleteRule);
-  if (ok) {
-    ruleEntry.value = null;
-    deleteConfirmOpen.value = false;
-  }
-}
-
-async function confirmRule() {
-  if (!ruleEntry.value || !rulePreview.value || ruleBusy.value) return;
-  if (!ruleDelete.value) {
-    await commitRule();
-    return;
-  }
-  const preview = await previewDelete(activeFolder.id, rulePreview.value);
-  if (!preview) return;
-  deleteCount.value = Number(preview.matched ?? 0);
-  deleteDirs.value = Number(preview.dirs ?? 0);
-  if (deleteCount.value === 0) {
-    showToast(t("sync.quickRule.deleteNoMatch"), "info");
-    await commitRule();
-    return;
-  }
-  deleteConfirmOpen.value = true;
+  quickRuleEntry.value = entry;
+  quickRuleOpen.value = true;
 }
 
 function onSwipeAction(entry, key) {
@@ -392,45 +341,7 @@ onBeforeUnmount(() => {
       </template>
     </ScDialog>
 
-    <!-- 左滑「加规则」：选类型并预览将写入的规则，确认后走与桌面相同的写入逻辑 -->
-    <ScDialog :open="!!ruleEntry" :title="$t('sync.quickRule.add')" @close="ruleEntry = null; deleteConfirmOpen = false">
-      <div class="rule-form">
-        <ScSegmented v-model="ruleKind" :items="ruleKinds" :aria-label="$t('sync.quickRule.kind')" />
-        <p class="rule-preview">{{ $t("sync.quickRule.preview", { rule: rulePreview }) }}</p>
-        <p class="rule-hint">{{ $t("sync.quickRule.hint") }}</p>
-        <label class="rule-delete">
-          <input v-model="ruleDelete" type="checkbox" />
-          <span>{{ $t("sync.quickRule.delete") }}</span>
-        </label>
-        <p v-if="ruleDelete" class="rule-hint">{{ $t("sync.quickRule.deleteHint") }}</p>
-      </div>
-      <template #actions>
-        <ScButton @click="ruleEntry = null">{{ $t("common.action.cancel") }}</ScButton>
-        <ScButton type="primary" :disabled="!rulePreview" :loading="ruleBusy" @click="confirmRule">
-          {{ $t("sync.quickRule.confirm") }}
-        </ScButton>
-      </template>
-    </ScDialog>
-
-    <ScDialog :open="deleteConfirmOpen" :title="$t('sync.quickRule.deleteConfirmTitle')"
-      @close="deleteConfirmOpen = false">
-      <div class="rule-form">
-        <p class="rule-hint">
-          {{ $t("sync.quickRule.deleteConfirmContent", {
-            rule: rulePreview, count: deleteCount, dirs: deleteDirs,
-          }) }}
-        </p>
-        <p v-if="deleteCount >= 100" class="rule-hint rule-danger">
-          {{ $t("sync.quickRule.deleteConfirmWarning") }}
-        </p>
-      </div>
-      <template #actions>
-        <ScButton @click="deleteConfirmOpen = false">{{ $t("common.action.cancel") }}</ScButton>
-        <ScButton type="danger" :loading="ruleBusy" @click="commitRule(rulePreview)">
-          {{ $t("sync.quickRule.deleteConfirm") }}
-        </ScButton>
-      </template>
-    </ScDialog>
+    <QuickRuleDialog v-model:open="quickRuleOpen" :folder-id="activeFolder.id" :entry="quickRuleEntry" />
   </ScPage>
 </template>
 
@@ -482,39 +393,5 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--sc-on-surface);
   word-break: break-all;
-}
-
-/* 加规则弹窗：类型选择 + 规则预览 */
-.rule-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sc-space-3);
-}
-
-.rule-preview {
-  margin: 0;
-  color: var(--sc-on-surface);
-  font-size: var(--sc-font-md);
-  word-break: break-all;
-}
-
-.rule-hint {
-  margin: 0;
-  color: var(--sc-on-surface-variant);
-  font-size: var(--sc-font-sm);
-}
-
-.rule-danger {
-  color: var(--sc-error);
-  font-weight: 600;
-}
-
-.rule-delete {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sc-space-2);
-  color: var(--sc-on-surface);
-  font-size: var(--sc-font-md);
-  cursor: pointer;
 }
 </style>

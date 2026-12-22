@@ -8,13 +8,11 @@ import ScInput from "@/components/ScInput.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScTable from "@/components/ScTable.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import ScSegmented from "@/components/ScSegmented.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScPage from "@/components/ScPage.vue";
+import QuickRuleDialog from "@/views/common/QuickRuleDialog.vue";
 import { syncFileList } from "@/api";
 import { useFilePreview } from "@/composables/useFilePreview";
-import { buildRuleFromEntry } from "@/composables/syncRuleText";
-import { useQuickRule } from "@/composables/useQuickRule";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
@@ -79,61 +77,13 @@ const columns = [
   { key: "actions", label: "common.field.actions", width: 150, class: "col-actions" },
 ];
 
-// 行尾「加规则」对话框：ScSegmented 切换类型、预览规则，可勾选同时移除远端文件。
-const FILE_RULE_KINDS = [
-  { key: "ext", labelKey: "sync.quickRule.ext" },
-  { key: "name", labelKey: "sync.quickRule.name" },
-  { key: "path", labelKey: "sync.quickRule.path" },
-];
-const DIR_RULE_KINDS = [
-  { key: "dir-any", labelKey: "sync.quickRule.dirAny" },
-  { key: "dir-path", labelKey: "sync.quickRule.dirPath" },
-];
-const { busy: ruleBusy, previewDelete, addRule } = useQuickRule();
-
-const ruleEntry = ref(null);
-const ruleKind = ref("ext");
-const ruleDelete = ref(false);
-const deleteConfirmOpen = ref(false);
-const deleteCount = ref(0);
-const deleteDirs = ref(0);
-
-const ruleKinds = computed(() => (ruleEntry.value?.isDir ? DIR_RULE_KINDS : FILE_RULE_KINDS));
-const rulePreview = computed(() =>
-  ruleEntry.value ? buildRuleFromEntry(ruleEntry.value, ruleKind.value) : "",
-);
+// 行尾「加规则」按钮只负责打开共用弹窗，规则写入与删除确认由 QuickRuleDialog 处理。
+const quickRuleOpen = ref(false);
+const quickRuleEntry = ref(null);
 
 function openRule(row) {
-  ruleKind.value = row.isDir ? "dir-any" : "ext";
-  ruleDelete.value = false;
-  deleteConfirmOpen.value = false;
-  ruleEntry.value = row;
-}
-
-async function commitRule(deleteRule = "") {
-  const ok = await addRule(activeFolder.id, ruleEntry.value, ruleKind.value, deleteRule);
-  if (ok) {
-    ruleEntry.value = null;
-    deleteConfirmOpen.value = false;
-  }
-}
-
-async function confirmRule() {
-  if (!ruleEntry.value || !rulePreview.value || ruleBusy.value) return;
-  if (!ruleDelete.value) {
-    await commitRule();
-    return;
-  }
-  const preview = await previewDelete(activeFolder.id, rulePreview.value);
-  if (!preview) return;
-  deleteCount.value = Number(preview.matched ?? 0);
-  deleteDirs.value = Number(preview.dirs ?? 0);
-  if (deleteCount.value === 0) {
-    showToast(t("sync.quickRule.deleteNoMatch"), "info");
-    await commitRule();
-    return;
-  }
-  deleteConfirmOpen.value = true;
+  quickRuleEntry.value = row;
+  quickRuleOpen.value = true;
 }
 
 async function load() {
@@ -332,45 +282,7 @@ onActivated(() => {
       </template>
     </ScDialog>
 
-    <!-- 加规则：切换类型并预览，可勾选同时移除远端文件 -->
-    <ScDialog :open="!!ruleEntry" :title="$t('sync.quickRule.add')" @close="ruleEntry = null; deleteConfirmOpen = false">
-      <div class="rule-form">
-        <ScSegmented v-model="ruleKind" :items="ruleKinds" :aria-label="$t('sync.quickRule.kind')" />
-        <p class="rule-preview">{{ $t("sync.quickRule.preview", { rule: rulePreview }) }}</p>
-        <p class="rule-hint">{{ $t("sync.quickRule.hint") }}</p>
-        <label class="rule-delete">
-          <input v-model="ruleDelete" type="checkbox" />
-          <span>{{ $t("sync.quickRule.delete") }}</span>
-        </label>
-        <p v-if="ruleDelete" class="rule-hint">{{ $t("sync.quickRule.deleteHint") }}</p>
-      </div>
-      <template #actions>
-        <ScButton @click="ruleEntry = null">{{ $t("common.action.cancel") }}</ScButton>
-        <ScButton type="primary" :disabled="!rulePreview" :loading="ruleBusy" @click="confirmRule">
-          {{ $t("sync.quickRule.confirm") }}
-        </ScButton>
-      </template>
-    </ScDialog>
-
-    <ScDialog :open="deleteConfirmOpen" :title="$t('sync.quickRule.deleteConfirmTitle')"
-      @close="deleteConfirmOpen = false">
-      <div class="rule-form">
-        <p class="rule-hint">
-          {{ $t("sync.quickRule.deleteConfirmContent", {
-            rule: rulePreview, count: deleteCount, dirs: deleteDirs,
-          }) }}
-        </p>
-        <p v-if="deleteCount >= 100" class="rule-hint rule-danger">
-          {{ $t("sync.quickRule.deleteConfirmWarning") }}
-        </p>
-      </div>
-      <template #actions>
-        <ScButton @click="deleteConfirmOpen = false">{{ $t("common.action.cancel") }}</ScButton>
-        <ScButton type="danger" :loading="ruleBusy" @click="commitRule(rulePreview)">
-          {{ $t("sync.quickRule.deleteConfirm") }}
-        </ScButton>
-      </template>
-    </ScDialog>
+    <QuickRuleDialog v-model:open="quickRuleOpen" :folder-id="activeFolder.id" :entry="quickRuleEntry" />
 
     <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios"
       :viewer-src="viewerSrc" :text-content="textContent" :text-name="textName" :text-loading="textLoading"
@@ -410,39 +322,5 @@ onActivated(() => {
 .detail-list dd {
   margin: 0;
   word-break: break-all;
-}
-
-/* 加规则弹窗：类型切换 + 预览 + 删除勾选 */
-.rule-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sc-space-3);
-}
-
-.rule-preview {
-  margin: 0;
-  color: var(--sc-on-surface);
-  font-size: var(--sc-font-md);
-  word-break: break-all;
-}
-
-.rule-hint {
-  margin: 0;
-  color: var(--sc-on-surface-variant);
-  font-size: var(--sc-font-sm);
-}
-
-.rule-danger {
-  color: var(--sc-error);
-  font-weight: 600;
-}
-
-.rule-delete {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sc-space-2);
-  color: var(--sc-on-surface);
-  font-size: var(--sc-font-md);
-  cursor: pointer;
 }
 </style>
