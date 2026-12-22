@@ -237,6 +237,11 @@ export function syncNativeTheme() {
   });
 }
 
+/** 发行版 CSP 带 nonce 时会忽略 'unsafe-inline'，动态 <style> 必须带上同一 nonce。 */
+function cspNonce() {
+  return document.querySelector("style[nonce], script[nonce]")?.getAttribute("nonce") ?? "";
+}
+
 /** 应用色板：写入根节点 data-palette 与派生样式，同时缓存到 localStorage 供下次启动先行点亮。 */
 export function applyPalette(value = palettePreference.value) {
   const palette = VALID.has(value) ? value : DEFAULT_PALETTE;
@@ -245,10 +250,14 @@ export function applyPalette(value = palettePreference.value) {
   if (typeof document !== "undefined") {
     document.documentElement.dataset.palette = palette;
     let style = document.getElementById(STYLE_ID);
+    const nonce = cspNonce();
     if (!style) {
       style = document.createElement("style");
       style.id = STYLE_ID;
+      if (nonce) style.setAttribute("nonce", nonce);
       document.head.appendChild(style);
+    } else if (nonce && !style.getAttribute("nonce")) {
+      style.setAttribute("nonce", nonce);
     }
     style.textContent = paletteCss(palette);
   }

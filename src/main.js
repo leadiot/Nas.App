@@ -1,11 +1,11 @@
 import { createApp, watch } from "vue";
-import App from "./App.vue";
-import { setTrayLanguage } from "./api";
-import { locale, t, whenLocaleReady } from "./i18n";
-import { applyNativeInsets } from "./platform";
-import { preferences } from "./preferences";
-import { applyPalette } from "./palettes";
-import { applyTheme } from "./theme";
+import App from "@/App.vue";
+import { setTrayLanguage } from "@/api";
+import { locale, t, whenLocaleReady } from "@/i18n";
+import { applyNativeInsets } from "@/platform";
+import { preferences } from "@/preferences";
+import { applyPalette } from "@/palettes";
+import { applyTheme } from "@/theme";
 import "./styles/main.css";
 import "./styles/tokens.css";
 import "./styles/mobile.css";

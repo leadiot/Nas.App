@@ -5,8 +5,8 @@
 import { createApp } from "vue";
 import ScDemo from "./components/ScDemo.vue";
 import { t } from "./i18n";
-import { applyPalette } from "./palettes";
-import { applyTheme } from "./theme";
+import { applyPalette } from "@/palettes";
+import { applyTheme } from "@/theme";
 import "./styles/main.css";
 import "./styles/tokens.css";
 import "./styles/mobile.css";
