@@ -1,5 +1,7 @@
 // 汇总各平台产物与 minisign 签名，生成自动更新用的 latest.json。
-// 用法：node scripts/gen-latest-json.mjs --dir <产物目录> [--out release/latest.json] [--notes 说明文本]
+// 用法：node scripts/gen-latest-json.mjs --dir <产物目录> [--out release/latest.json]
+//       [--changelog CHANGELOG.md] [--notes 说明文本] [--notes-out notes.md]
+// notes 优先取 --notes，否则从 CHANGELOG.md 按版本号提取对应段落；供客户端更新对话框与 Release 正文共用。
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -14,7 +16,9 @@ function arg(name, fallback) {
 const args = {
   dir: path.resolve(arg("dir", "release/artifacts")),
   out: path.resolve(arg("out", path.join(ROOT, "release/latest.json"))),
+  changelog: path.resolve(arg("changelog", path.join(ROOT, "CHANGELOG.md"))),
   notes: arg("notes", ""),
+  notesOut: arg("notes-out", ""),
   baseUrl: arg("base-url", ""),
 };
 
@@ -134,7 +138,33 @@ if (keys.length === 0 && Object.keys(androidPackages).length === 0 && portableKe
   throw new Error(`${args.dir} 里没有可用的更新产物`);
 }
 
-const notes = args.notes || `${app.productName} ${version}`;
+/** 从 CHANGELOG.md 提取指定版本的正文（不含版本标题），找不到返回空串。 */
+function extractChangelogNotes(file, ver) {
+  if (!fs.existsSync(file)) return "";
+  const escaped = ver.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const heading = new RegExp(`^#{1,6}\\s+\\[?v?${escaped}\\]?\\s*$`, "i");
+  const lines = fs.readFileSync(file, "utf8").replace(/\r\n?/g, "\n").split("\n");
+  const start = lines.findIndex((line) => heading.test(line.trim()));
+  if (start === -1) return "";
+  const baseLevel = /^#+/.exec(lines[start].trim())[0].length;
+  const body = [];
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const nextHeading = /^(#{1,6})\s+/.exec(lines[i]);
+    if (nextHeading && nextHeading[1].length <= baseLevel) break;
+    body.push(lines[i]);
+  }
+  return body.join("\n").trim();
+}
+
+const changelogNotes = args.notes ? "" : extractChangelogNotes(args.changelog, version);
+if (!args.notes && !changelogNotes) {
+  console.warn(`CHANGELOG.md 中未找到 ${version} 的更新说明，将使用默认文案`);
+}
+const notes = args.notes || changelogNotes || `${app.productName} ${version}`;
+if (args.notesOut) {
+  fs.mkdirSync(path.dirname(path.resolve(args.notesOut)), { recursive: true });
+  fs.writeFileSync(path.resolve(args.notesOut), `${notes}\n`);
+}
 const pubDate = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 const doc = {
   version,

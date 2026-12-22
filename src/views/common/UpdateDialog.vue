@@ -11,6 +11,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScProgress from "@/components/ScProgress.vue";
 import { t } from "@/i18n";
 import { useUpdate } from "@/composables/useUpdate";
+import { renderMarkdown } from "@/utils/markdown";
 
 const {
   state,
@@ -25,6 +26,9 @@ const {
 } = useUpdate();
 
 const open = dialogOpen;
+
+// notes 来自远端 latest.json，renderMarkdown 先整体转义再输出白名单标签。
+const notesHtml = computed(() => renderMarkdown(state.notes).trim());
 
 // 下载中/安装中禁止点遮罩误关；其余状态允许。
 const closeOnMask = computed(
@@ -65,9 +69,11 @@ function onStartForeground() {
       <p class="update-text">
         {{ $t("settings.update.newVersion", { version: state.version }) }}
       </p>
-      <p v-if="state.notes" class="update-notes">
-        {{ $t("settings.update.releaseNotes", { notes: state.notes }) }}
-      </p>
+      <div v-if="notesHtml" class="update-notes">
+        <div class="update-notes__title">{{ $t("settings.update.releaseNotesTitle") }}</div>
+        <div class="update-notes__body" v-html="notesHtml" />
+      </div>
+      <p v-else class="update-notes-empty">{{ $t("settings.update.releaseNotesEmpty") }}</p>
       <p class="update-portable-hint" v-if="state.portable">
         {{ $t("settings.update.portableHint") }}
       </p>
@@ -143,19 +149,107 @@ function onStartForeground() {
 
 .update-notes {
   margin: 0 0 10px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--sc-text-muted, var(--muted-foreground));
-  white-space: pre-wrap;
-  max-height: 120px;
+  padding: var(--sc-space-3);
+  border: 1px solid var(--sc-outline);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-surface-variant);
+}
+
+.update-notes__title {
+  margin-bottom: var(--sc-space-2);
+  font-size: var(--sc-font-sm);
+  font-weight: 600;
+  color: var(--sc-on-surface-variant);
+}
+
+.update-notes__body {
+  max-height: 200px;
   overflow: auto;
+  font-size: var(--sc-font-sm);
+  line-height: 1.6;
+  color: var(--sc-on-surface);
+}
+
+/* v-html 插入的节点不带 scoped 属性，需用 :deep 设置排版 */
+.update-notes__body :deep(> :first-child) {
+  margin-top: 0;
+}
+
+.update-notes__body :deep(> :last-child) {
+  margin-bottom: 0;
+}
+
+.update-notes__body :deep(h1),
+.update-notes__body :deep(h2),
+.update-notes__body :deep(h3) {
+  margin: 12px 0 6px;
+  font-size: var(--sc-font-md);
+  font-weight: 600;
+}
+
+.update-notes__body :deep(p) {
+  margin: 0 0 8px;
+}
+
+.update-notes__body :deep(ul),
+.update-notes__body :deep(ol) {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+
+.update-notes__body :deep(li) {
+  margin: 2px 0;
+}
+
+.update-notes__body :deep(strong) {
+  color: var(--sc-primary);
+}
+
+.update-notes__body :deep(code) {
+  padding: 1px 4px;
+  border-radius: var(--sc-radius-xs);
+  background: var(--sc-surface);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.update-notes__body :deep(pre) {
+  margin: 8px 0;
+  padding: var(--sc-space-2);
+  border-radius: var(--sc-radius-sm);
+  background: var(--sc-surface);
+  overflow: auto;
+}
+
+.update-notes__body :deep(blockquote) {
+  margin: 8px 0;
+  padding-left: var(--sc-space-3);
+  border-left: 2px solid var(--sc-outline);
+  color: var(--sc-on-surface-variant);
+}
+
+.update-notes__body :deep(a) {
+  color: var(--sc-primary);
+  text-decoration: underline;
+}
+
+.update-notes__body :deep(hr) {
+  margin: 8px 0;
+  border: none;
+  border-top: 1px solid var(--sc-outline);
+}
+
+.update-notes-empty {
+  margin: 0 0 10px;
+  font-size: var(--sc-font-sm);
+  line-height: 1.5;
+  color: var(--sc-on-surface-variant);
 }
 
 .update-portable-hint {
   margin: 8px 0 0;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--sc-text-muted, var(--muted-foreground));
+  color: var(--sc-on-surface-variant);
 }
 
 .update-progress-text {
@@ -167,6 +261,6 @@ function onStartForeground() {
 .update-error {
   margin: 0;
   line-height: 1.6;
-  color: var(--sc-danger, var(--status-danger));
+  color: var(--sc-error);
 }
 </style>

@@ -303,7 +303,7 @@ jobs:
           node scripts/gen-latest-json.mjs \
             --dir release/artifacts \
             --base-url "$PKG_BASE_URL" \
-            --notes "${{ github.ref_name }} 由 GitHub Actions 构建。"
+            --notes-out "$RUNNER_TEMP/notes.md"
 
       - name: 生成 Release Notes
         run: |
@@ -311,6 +311,10 @@ jobs:
           {
             echo "## ${{ github.ref_name }}"
             echo
+            if [ -f "$RUNNER_TEMP/notes.md" ]; then
+              cat "$RUNNER_TEMP/notes.md"
+              echo
+            fi
             echo "桌面端 2 个平台专用版本，每个平台另附一个免安装通用包；Android 提供通用 APK / AAB 与 arm64 专用 APK（其余 ABI 由通用包兜底）。"
             echo
             echo "| 平台 | 平台专用安装包 | 免安装通用包 | 自动更新包 |"
