@@ -1,6 +1,6 @@
 [package]
 name = "nas-app"
-version = "2.1.36"
+version = "2.1.37"
 description = "Nas.Net cross-platform desktop client"
 authors = ["C-Nas"]
 edition = "2024"
