@@ -239,6 +239,13 @@ async function install() {
   }
 }
 
+/** 下载中切换后台：只改显示模式并关闭对话框，不重启下载。 */
+function backgroundCurrent() {
+  if (state.status !== "downloading") return;
+  state.mode = "background";
+  dialogOpen.value = false;
+}
+
 /** 跳过当前版本：记住版本号，关闭对话框，顶栏保留手动入口。 */
 function skip() {
   writeSkipped(state.version);
@@ -285,6 +292,7 @@ export function useUpdate() {
     hasUpdate,
     check,
     startDownload,
+    backgroundCurrent,
     install,
     skip,
     setCurrentVersion,

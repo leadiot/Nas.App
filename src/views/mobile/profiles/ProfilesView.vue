@@ -206,9 +206,7 @@ function openSite() {
 }
 
 function openUpdate() {
-  updateError.value = "";
-  updateOpen.value = true;
-  checkUpdate();
+  void checkUpdate();
 }
 
 async function checkUpdate() {
@@ -216,6 +214,7 @@ async function checkUpdate() {
     return;
   }
   updateError.value = "";
+  notice.value = "";
   updateInfo.value = null;
   updateProgress.value = 0;
   updateState.value = "checking";
@@ -223,8 +222,11 @@ async function checkUpdate() {
   try {
     const info = await mobileUpdateCheck();
     updateInfo.value = info;
-    updateState.value = info ? "available" : "idle";
-    if (!info) {
+    if (info) {
+      updateState.value = "available";
+      updateOpen.value = true;
+    } else {
+      updateState.value = "idle";
       notice.value = t("settings.update.latest");
     }
   } catch (error) {
@@ -512,7 +514,11 @@ async function handleLogout() {
           <ScListItem :title="$t('common.action.help')" @click="openDoc('help')" />
           <ScListItem :title="$t('mine.link.terms')" @click="openDoc('terms')" />
           <ScListItem :title="$t('mine.link.privacy')" @click="openDoc('privacy')" />
-          <ScListItem :title="$t('mine.update.check')" @click="openUpdate" />
+          <ScListItem
+            :title="updateState === 'checking' ? $t('mine.update.checking') : $t('mine.update.check')"
+            :arrow="!updateBusy"
+            @click="openUpdate"
+          />
           <ScListItem :title="$t('mine.base.version')" :arrow="false" @click="onVersionTap">
             <template #trailing>{{ version || "—" }}</template>
           </ScListItem>
@@ -581,9 +587,6 @@ async function handleLogout() {
           @click="installUpdate"
         >
           {{ $t("settings.update.downloadAndInstall") }}
-        </ScButton>
-        <ScButton v-else type="primary" :disabled="updateBusy" :loading="updateBusy" @click="checkUpdate">
-          {{ updateState === "checking" ? $t("mine.update.checking") : $t("mine.update.check") }}
         </ScButton>
       </template>
     </ScDialog>
