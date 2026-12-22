@@ -24,7 +24,7 @@ import {
   syncRuleSave,
 } from "@/api";
 import { useLocalBrowser } from "@/composables/useLocalBrowser";
-import { escapeRuleLiteral, insertRuleBlock } from "@/composables/syncRuleText";
+import { buildDirRule, escapeRuleLiteral, insertRuleBlock } from "@/composables/syncRuleText";
 import { t } from "@/i18n";
 import {
   BOOLEAN,
@@ -479,11 +479,9 @@ function generateRules() {
     }
   } else if (assistantTarget.value === "dir") {
     for (const raw of splitAssistantList(assistantDirs.value)) {
-      const dir = escapeRuleLiteral(raw)
-        .replace(/^\*\*\//, "")
-        .replace(/^\/+|\/+$/g, "");
-      if (dir) {
-        lines.push(`**/${dir}/`);
+      const rule = buildDirRule(raw);
+      if (rule) {
+        lines.push(rule);
       }
     }
   } else if (assistantTarget.value === "name") {

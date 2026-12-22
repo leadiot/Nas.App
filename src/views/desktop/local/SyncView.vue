@@ -85,7 +85,10 @@ const FILE_RULE_KINDS = [
   { key: "name", labelKey: "sync.quickRule.name" },
   { key: "path", labelKey: "sync.quickRule.path" },
 ];
-const DIR_RULE_KINDS = [{ key: "dir", labelKey: "sync.quickRule.dir" }];
+const DIR_RULE_KINDS = [
+  { key: "dir-any", labelKey: "sync.quickRule.dirAny" },
+  { key: "dir-path", labelKey: "sync.quickRule.dirPath" },
+];
 const { busy: ruleBusy, addRule } = useQuickRule();
 
 const ruleEntry = ref(null);
@@ -98,7 +101,7 @@ const rulePreview = computed(() =>
 );
 
 function openRule(row) {
-  ruleKind.value = row.isDir ? "dir" : "ext";
+  ruleKind.value = row.isDir ? "dir-any" : "ext";
   ruleDelete.value = false;
   ruleEntry.value = row;
 }

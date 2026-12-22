@@ -17,14 +17,15 @@ const KIND_LABEL = {
   ext: "sync.quickRule.ext",
   name: "sync.quickRule.name",
   path: "sync.quickRule.path",
-  dir: "sync.quickRule.dir",
+  "dir-any": "sync.quickRule.dirAny",
+  "dir-path": "sync.quickRule.dirPath",
 };
 
 /**
  * 把某个同步文件条目转成排除规则并写入目录规则表。
  * @param {string} folderId 同步目录 id
  * @param {object} entry 文件 / 目录条目（含 name、path、id）
- * @param {"ext"|"name"|"path"|"dir"} kind 规则类型
+ * @param {"ext"|"name"|"path"|"dir-any"|"dir-path"} kind 规则类型
  * @param {boolean} deleteRemote 是否同时入队删除日志移除远端文件
  * @returns {Promise<boolean>} 是否成功写入
  */

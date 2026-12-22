@@ -22,7 +22,7 @@ function relativePath(entry) {
 }
 
 /**
- * 生成目录排除规则，统一写法避免 `**/` 与普通名两种形式并存造成歧义。
+ * 生成目录排除规则，统一写法避免双星号前缀与普通目录名两种形式并存造成歧义。
  * @param {string} nameOrPath 目录名或相对路径
  * @param {boolean} anyDepth true=只按目录名匹配任意层级（`.thumbnails/`）；false=锚定根路径（`/a/b/.thumbnails/`）
  */

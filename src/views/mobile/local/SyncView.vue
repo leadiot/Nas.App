@@ -50,7 +50,10 @@ const RULE_KINDS = [
   { key: "name", labelKey: "sync.quickRule.name" },
   { key: "path", labelKey: "sync.quickRule.path" },
 ];
-const DIR_RULE_KINDS = [{ key: "dir", labelKey: "sync.quickRule.dir" }];
+const DIR_RULE_KINDS = [
+  { key: "dir-any", labelKey: "sync.quickRule.dirAny" },
+  { key: "dir-path", labelKey: "sync.quickRule.dirPath" },
+];
 
 const root = ref(null);
 // 目录栈：根层不带 dirId，由后端解析成根记录编号；进入子目录时按记录 id 下钻。
@@ -217,7 +220,7 @@ function showDetail(entry) {
 
 function openRule(entry) {
   closeOpenSwipe();
-  ruleKind.value = entry.isDir ? "dir" : "ext";
+  ruleKind.value = entry.isDir ? "dir-any" : "ext";
   ruleDelete.value = false;
   ruleEntry.value = entry;
 }
