@@ -4,8 +4,9 @@ use sea_orm::{
 };
 use std::collections::{HashMap, HashSet};
 use crate::sync::model::{
-    file_type, handle, is_transient_error, kind, result, retry_backoff_millis, row_status, scan,
-    DEFAULT_VER, MAX_RETRY, NETWORK_RETRY_MILLIS, NORMAL_ID, STALE_LOG_MILLIS, VIRTUAL_TAG,
+    direction, file_type, handle, is_transient_error, kind, opt, result, retry_backoff_millis,
+    row_status, scan, DEFAULT_VER, MAX_RETRY, NETWORK_RETRY_MILLIS, NORMAL_ID, STALE_LOG_MILLIS,
+    VIRTUAL_TAG,
 };
 
 use super::entities::{nas_cfg_folder, nas_log_file, nas_res_file};
@@ -656,6 +657,8 @@ pub struct NewLogFile {
     pub opt: i32,
     pub dir: i32,
     pub src: Option<String>,
+    /// 日志来源说明；None 时按文件系统事件写入「系统事件」。
+    pub source: Option<String>,
     pub ver: i64,
 }
 
@@ -682,6 +685,7 @@ where
         opt: Set(input.opt),
         dir: Set(input.dir),
         src: Set(input.src),
+        source: Set(Some(input.source.unwrap_or_else(|| "系统事件".to_string()))),
         handle: Set(handle::PENDING),
         result: Set(result::NONE),
         chunk_qty: Set(0),
@@ -694,6 +698,50 @@ where
     };
 
     model.insert(conn).await
+}
+
+/// 为「加规则时删除」入队一条上传方向的删除日志：只删远端，不碰本地文件。
+/// 台账行按 id + folder_id 双重校验归属；返回日志 id，台账缺失时返回 None。
+/// 上传阶段据此拿 nas_id 调远端删除并清理台账（见 sync/upload.rs 的 DELETE 分支）。
+pub async fn enqueue_rule_delete<C>(
+    conn: &C,
+    folder_id: i64,
+    res_id: i64,
+    source: &str,
+) -> Result<Option<i64>, DbErr>
+where
+    C: ConnectionTrait,
+{
+    let Some(model) = nas_res_file::Entity::find_by_id(res_id)
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .one(conn)
+        .await?
+    else {
+        return Ok(None);
+    };
+
+    let log = insert_log_file(
+        conn,
+        NewLogFile {
+            folder_id: model.folder_id,
+            dir_id: model.dir_id,
+            res_id: model.id,
+            name: model.name,
+            path: model.path,
+            hash: model.hash,
+            size: model.size,
+            modify_time: model.modify_time,
+            file_type: model.file_type,
+            kind: model.kind,
+            opt: opt::DELETE,
+            dir: direction::UPLOAD,
+            src: None,
+            source: Some(source.to_string()),
+            ver: model.ver,
+        },
+    )
+    .await?;
+    Ok(Some(log.id))
 }
 
 pub async fn has_pending_log<C>(
@@ -1050,6 +1098,7 @@ mod log_tests {
             opt: opt::DELETE,
             dir,
             src: None,
+            source: None,
             ver: DEFAULT_VER,
         }
     }

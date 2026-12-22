@@ -261,6 +261,11 @@ export function syncRuleImport(path) {
   return invoke("sync_rule_import", { path });
 }
 
+/** 加规则时删除：按台账记录入队删除日志，只移除远端文件。 */
+export function syncRuleDeleteFile(folderId, resId) {
+  return invoke("sync_rule_delete_file", { folderId, resId });
+}
+
 /** 可一键添加的常用目录（设备上存在且尚未配置同步）。 */
 export function syncCommonFolderCandidates() {
   return invoke("sync_common_folder_candidates");

@@ -1321,6 +1321,7 @@ mod tests {
             chunk_qty: 0,
             retry_qty: 0,
             message: None,
+            source: None,
             ver: 0,
             row_status: 0,
             update_time: 0,

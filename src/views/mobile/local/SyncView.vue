@@ -66,6 +66,7 @@ const active = ref(false); // 控制 ScPage #actions 中刷新按钮的显示（
 const detail = ref(null); // 左滑「详情」弹窗的条目
 const ruleEntry = ref(null); // 左滑「加规则」弹窗的条目
 const ruleKind = ref("ext");
+const ruleDelete = ref(false);
 const { busy: ruleBusy, addRule } = useQuickRule();
 
 const ruleKinds = computed(() => (ruleEntry.value?.isDir ? DIR_RULE_KINDS : RULE_KINDS));
@@ -217,6 +218,7 @@ function showDetail(entry) {
 function openRule(entry) {
   closeOpenSwipe();
   ruleKind.value = entry.isDir ? "dir" : "ext";
+  ruleDelete.value = false;
   ruleEntry.value = entry;
 }
 
@@ -224,7 +226,8 @@ async function confirmRule() {
   if (!ruleEntry.value || !rulePreview.value) return;
   const entry = ruleEntry.value;
   const kind = ruleKind.value;
-  const ok = await addRule(activeFolder.id, entry, kind);
+  const deleteRemote = ruleDelete.value;
+  const ok = await addRule(activeFolder.id, entry, kind, deleteRemote);
   if (ok) ruleEntry.value = null;
 }
 
@@ -371,6 +374,11 @@ onBeforeUnmount(() => {
         <ScSegmented v-model="ruleKind" :items="ruleKinds" :aria-label="$t('sync.quickRule.kind')" />
         <p class="rule-preview">{{ $t("sync.quickRule.preview", { rule: rulePreview }) }}</p>
         <p class="rule-hint">{{ $t("sync.quickRule.hint") }}</p>
+        <label class="rule-delete">
+          <input v-model="ruleDelete" type="checkbox" />
+          <span>{{ $t("sync.quickRule.delete") }}</span>
+        </label>
+        <p v-if="ruleDelete" class="rule-hint">{{ $t("sync.quickRule.deleteHint") }}</p>
       </div>
       <template #actions>
         <ScButton @click="ruleEntry = null">{{ $t("common.action.cancel") }}</ScButton>
@@ -450,5 +458,14 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--sc-on-surface-variant);
   font-size: var(--sc-font-sm);
+}
+
+.rule-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  color: var(--sc-on-surface);
+  font-size: var(--sc-font-md);
+  cursor: pointer;
 }
 </style>

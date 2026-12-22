@@ -252,6 +252,9 @@ pub mod nas_log_file {
         pub retry_qty: i32,
         #[sea_orm(column_type = "String(StringLen::N(256))")]
         pub message: Option<String>,
+        /// 日志来源说明（区别于系统自用的 message）：文件系统事件 / 手动操作等。
+        #[sea_orm(column_type = "String(StringLen::N(128))")]
+        pub source: Option<String>,
         pub ver: i64,
         /// 数据状态，见 ScmRowStatusEnum。
         pub row_status: i32,

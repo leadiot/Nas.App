@@ -155,9 +155,9 @@ where
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 22;
+const DB_VER: i64 = 23;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
-const DB_VER_DATE: &str = "2026-12-07";
+const DB_VER_DATE: &str = "2026-12-22";
 
 pub(super) async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
 where
@@ -619,6 +619,19 @@ where
             .await?;
         }
         // 旧 include/exclude 字段的数据迁移在事务提交后的 ensure_schema 中统一执行。
+    }
+
+    if from < 23 && has_table(conn, "nas_log_file").await? {
+        // 日志来源说明独立成列，不复用系统自用的 message（可能被结果覆盖）。
+        if !has_column(conn, "nas_log_file", "source").await? {
+            add_column(conn, "nas_log_file", "source", "varchar(128)").await?;
+        }
+        // 存量日志均为文件系统事件产生，回填统一来源说明。
+        conn.execute(Statement::from_string(
+            conn.get_database_backend(),
+            "UPDATE nas_log_file SET source = '系统事件' WHERE source IS NULL OR source = ''",
+        ))
+        .await?;
     }
 
     Ok(())

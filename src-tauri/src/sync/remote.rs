@@ -433,6 +433,7 @@ where
                             opt: opt::CHANGE,
                             dir: direction::UPLOAD,
                             src: Some(native.to_string_lossy().to_string()),
+                            source: None,
                             ver: model.ver,
                         },
                     )
@@ -505,6 +506,7 @@ where
             opt: operation,
             dir: direction::DOWNLOAD,
             src: None,
+            source: None,
             ver: model.ver,
         },
     )
@@ -616,6 +618,7 @@ pub async fn poll_logs(
                     } else {
                         Some(paths::remote_to_virtual(&item.src, &folder.remote_path))
                     },
+                    source: None,
                     ver: item.ver,
                 },
             )

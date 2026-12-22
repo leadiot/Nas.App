@@ -181,6 +181,13 @@ const LOG_COLUMNS = [
     value: (row) => row.message ?? "",
   },
   {
+    key: "source",
+    label: "sync.logs.source",
+    width: 140,
+    class: "cell-source",
+    value: (row) => row.source ?? "",
+  },
+  {
     key: "handle",
     label: "sync.logs.syncStatus",
     width: 90,
@@ -497,6 +504,7 @@ onBeforeUnmount(() => {
         <span class="file-name">{{ row.name }}</span>
       </template>
       <template #cell-message="{ row }">{{ row.message || "—" }}</template>
+      <template #cell-source="{ row }">{{ row.source || "—" }}</template>
       <template #cell-handle="{ row }">{{ handleText(row.handle) }}</template>
       <template #cell-result="{ row }">{{ resultText(row.result) }}</template>
       <template #cell-updateTime="{ row }">
@@ -589,6 +597,8 @@ onBeforeUnmount(() => {
         <dd>{{ detail.retryQty }}</dd>
         <dt>{{ $t("sync.logs.detailMessage") }}</dt>
         <dd>{{ detail.message || "—" }}</dd>
+        <dt>{{ $t("sync.logs.source") }}</dt>
+        <dd>{{ detail.source || "—" }}</dd>
         <dt>{{ $t("common.field.modified") }}</dt>
         <dd>{{ formatTime(detail.modifyTime) }}</dd>
         <dt>{{ $t("sync.logs.updatedAt") }}</dt>

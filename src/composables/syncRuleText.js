@@ -9,7 +9,40 @@ export function escapeRuleLiteral(raw) {
   return value.replace(/([\[\]])/g, "\\$1");
 }
 
-/** 从同步文件条目生成排除规则；kind: ext | name | path | dir。 */
+/**
+ * 相对同步根的路径（去掉 nas:/ 前缀与首尾斜杠）。
+ */
+function relativePath(entry) {
+  return String(entry?.path ?? "")
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^nas:\//, "")
+    .replace(/^\/+/, "")
+    .replace(/\/+$/, "");
+}
+
+/**
+ * 生成目录排除规则，统一写法避免 `**/` 与普通名两种形式并存造成歧义。
+ * @param {string} nameOrPath 目录名或相对路径
+ * @param {boolean} anyDepth true=只按目录名匹配任意层级（`.thumbnails/`）；false=锚定根路径（`/a/b/.thumbnails/`）
+ */
+export function buildDirRule(nameOrPath, anyDepth) {
+  const value = String(nameOrPath ?? "")
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^\*\*\//, "")
+    .replace(/^\/+|\/+$/g, "");
+  if (!value) return "";
+  const literal = escapeRuleLiteral(value);
+  // 未显式指定时：输入只是单个名字（无 /）就按任意层级同名处理，含路径则锚定根。
+  const depth = anyDepth === undefined ? !value.includes("/") : anyDepth;
+  return depth ? `${literal}/` : `/${literal}/`;
+}
+
+/**
+ * 从同步文件条目生成排除规则；kind: ext | name | path | dir-any | dir-path。
+ * dir-any 按目录名匹配任意层级；dir-path 锚定到该目录的完整相对路径。
+ */
 export function buildRuleFromEntry(entry, kind) {
   const name = String(entry?.name ?? "");
   if (kind === "ext") {
@@ -20,15 +53,15 @@ export function buildRuleFromEntry(entry, kind) {
   if (kind === "name") {
     return escapeRuleLiteral(name);
   }
-  if (kind === "path" || kind === "dir") {
-    const relative = String(entry?.path ?? "")
-      .trim()
-      .replace(/\\/g, "/")
-      .replace(/^nas:\//, "")
-      .replace(/^\/+/, "")
-      .replace(/\/+$/, "");
-    if (!relative) return "";
-    return `/${escapeRuleLiteral(relative)}${kind === "dir" ? "/" : ""}`;
+  if (kind === "path") {
+    const relative = relativePath(entry);
+    return relative ? `/${escapeRuleLiteral(relative)}` : "";
+  }
+  if (kind === "dir-any") {
+    return buildDirRule(name, true);
+  }
+  if (kind === "dir-path") {
+    return buildDirRule(relativePath(entry), false);
   }
   return "";
 }
@@ -55,6 +88,13 @@ export function insertRuleBlock(text, block, cursor = null) {
   const suffix = after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
   const inserted = `${before}${prefix}${block}${suffix}`;
   return { text: `${inserted}${after}`, cursor: inserted.length };
+}
+
+/** 规则注释的时间前缀：本地时间 yyyy-MM-dd HH:mm:ss。 */
+export function ruleTimePrefix(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
+    + `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
 /** 追加一条带注释的规则，返回新文本。 */

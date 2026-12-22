@@ -251,7 +251,10 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 - `ScPopupMenu`：**锚定弹出菜单**（对齐 Android `PopupMenu`），统一承载移动 appbar
   「更多」溢出菜单与桌面工具栏下拉菜单。`items`（`{ key, labelKey | label, disabled? }`）、
   `align`（`start|end`，控制弹出层左右贴边）、`ariaLabel`（默认 `$t('common.field.actions')`）、
-  `disabled`、`@select`；**触发形态由页面指定**：不传 `#trigger` 时渲染内置 `more` 图标按钮，
+  `disabled`、`@select`；`teleport`（默认 `false`，开启后弹出层传送到 `body` 并按触发按钮实位 fixed 定位，
+  `align` 仍决定左右贴边，滚动 / resize 自动跟随，越界夹进视口）——在 `ScTable` 等 `overflow` 滚动容器内
+  必须开启，否则弹出层会被滚动容器裁剪（桌面同步文件行的「加规则」菜单即用此模式）；**默认关闭时行为不变**。
+  **触发形态由页面指定**：不传 `#trigger` 时渲染内置 `more` 图标按钮，
   传 `#trigger="{ open, toggle, bind }"` 时用自定义按钮，`bind` 含 `aria-haspopup` /
   `aria-expanded` / `disabled` / `onClick`，页面 `v-bind="bind"` 补齐 ARIA 与开关。
   组件只管开关 / 选中 / 发事件与关闭语义（返回键 `useBackHandler`、外部点击 `root.contains`、

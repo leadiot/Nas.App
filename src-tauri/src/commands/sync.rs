@@ -888,6 +888,8 @@ pub struct SyncLog {
     pub result: i32,
     pub retry_qty: i32,
     pub message: String,
+    /// 日志来源说明（文件系统事件 / 手动操作），与系统自用的 message 区分。
+    pub source: String,
     pub row_status: i32,
     pub modify_time: i64,
     pub update_time: i64,
@@ -998,6 +1000,7 @@ pub async fn sync_log_list(
             result: model.result,
             retry_qty: model.retry_qty,
             message: model.message.unwrap_or_default(),
+            source: model.source.unwrap_or_default(),
             row_status: model.row_status,
             modify_time: model.modify_time,
             update_time: model.update_time,
@@ -1196,6 +1199,40 @@ pub async fn sync_rule_save(
     };
 
     Ok(SyncRuleSaveResult { version, backed_up })
+}
+
+/// 「加规则时删除」的日志来源说明，与文件系统事件区分。
+const RULE_DELETE_SOURCE: &str = "添加规则时删除";
+
+/// 加规则时勾选用到的删除：按台账记录入队一条上传方向的删除日志，只移除远端文件，
+/// 不碰本地文件；入队后尽力触发一次同步让删除尽快生效（触发失败不影响，日志仍在队列）。
+/// 返回是否成功入队（台账记录不存在时为 false）。
+#[tauri::command]
+pub async fn sync_rule_delete_file(
+    state: tauri::State<'_, AppState>,
+    engine: tauri::State<'_, crate::sync::SyncEngine>,
+    folder_id: String,
+    res_id: String,
+) -> AppResult<bool> {
+    let folder = parse_id(&folder_id)?;
+    let record = parse_id(&res_id)?;
+    let log_id = crate::db::enqueue_rule_delete(&state.db, folder, record, RULE_DELETE_SOURCE).await?;
+    let Some(log_id) = log_id else {
+        return Ok(false);
+    };
+
+    crate::logger::info(
+        "规则",
+        format!("加规则时删除已入队（日志 {log_id}），将在同步时移除远端文件"),
+    );
+    if let Err(error) = engine.submit_run(folder).await {
+        // 闸门关闭 / 目录忙时不能立即触发，日志已入队，后续同步会消费。
+        crate::logger::warn(
+            "规则",
+            format!("删除日志已入队，但未能立即触发同步：{error}"),
+        );
+    }
+    Ok(true)
 }
 
 /// 从用户选择的本地文本文件中读取规则内容，仅作为导入入口，不参与运行时读取。

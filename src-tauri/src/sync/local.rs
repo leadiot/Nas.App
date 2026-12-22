@@ -1198,6 +1198,7 @@ where
             opt: operation,
             dir: direction::UPLOAD,
             src,
+            source: None,
             ver: model.ver,
         },
     )

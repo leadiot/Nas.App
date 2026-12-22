@@ -591,6 +591,8 @@ onBeforeUnmount(() => {
         <dd>{{ detail.retryQty }}</dd>
         <dt>{{ $t("sync.logs.detailMessage") }}</dt>
         <dd>{{ detail.message || "—" }}</dd>
+        <dt>{{ $t("sync.logs.source") }}</dt>
+        <dd>{{ detail.source || "—" }}</dd>
         <dt>{{ $t("common.field.modified") }}</dt>
         <dd>{{ formatShortTime(detail.modifyTime) }}</dd>
         <dt>{{ $t("sync.logs.updatedAt") }}</dt>
