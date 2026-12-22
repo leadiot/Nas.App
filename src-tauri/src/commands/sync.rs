@@ -1154,7 +1154,7 @@ fn validate_rules(text: &str) -> AppResult<Vec<String>> {
     Ok(lines)
 }
 
-/// 规则备份复用目录配置接口；服务端新增 rules / rulesVersion 字段后即可接收。
+/// 规则备份走服务端专用接口 POST /NasFolder/Rules，版本字段为 rules_version。
 async fn backup_rules(
     state: &AppState,
     folder: &crate::db::nas_cfg_folder::Model,
@@ -1162,8 +1162,8 @@ async fn backup_rules(
     version: i64,
 ) -> AppResult<()> {
     let info = require_terminal(state)?;
-    api::save_sync_rules(&state.http, &info, folder, rules_text, version).await?;
-    crate::db::set_backup_version(&state.db, folder.id, version).await?;
+    let final_version = api::save_sync_rules(&state.http, &info, folder, rules_text, version).await?;
+    crate::db::set_backup_version(&state.db, folder.id, final_version).await?;
     Ok(())
 }
 

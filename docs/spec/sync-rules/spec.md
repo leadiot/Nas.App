@@ -38,14 +38,14 @@ sync_rule_save 命令
         └─ 立即调用服务端备份（失败标脏，联网后重试）
                      │
                      ▼
-              服务端 nas_cfg_folder.rules / rulesVersion（仅备份）
+              服务端 nas_cfg_folder.rules / rules_version（仅备份）
 ```
 
 - 本地 `nas_sync_rule` 是运行时唯一规则源；
 - 本地 `nas_cfg_folder.rules_version` 是本地规则版本；
 - 本地 `nas_cfg_folder.rules_backup_version` 是最近一次成功备份的服务端版本；
 - `rules_version > rules_backup_version` 表示待备份；
-- 服务端按 `folderId` 保存整份规则快照，不区分单条规则的新增 / 修改。
+- 服务端按 `folder_id` 保存整份规则快照，不区分单条规则的新增 / 修改。
 
 ## 数据模型
 
@@ -154,38 +154,43 @@ DB 版本：`21 → 22`，在 `upgrade_schema` 增加 `if from < 22` 迁移块�
 
 服务端只保存整份规则快照，不做单条规则 diff。
 
-请求字段：
+- 专用接口：`POST /NasFolder/Rules`；
+- 请求字段：`folder_id`、`rules`、`rules_version`；
+- 规则正文按 `folder_id` 写入 `{nas_dir}/rules/{folder_id}.txt`（UTF-8 无 BOM）；
+- 版本存服务端 `nas_cfg_folder.rules_version`，不新增数据库 `rules` 字段；
+- `GET /NasFolder/Folder` 从文件读取规则正文、从数据库读取版本，合成 `rules` / `rules_version` 返回，供新设备恢复。
+
+请求示例：
 
 ```json
 {
-  "folderId": "...",
+  "folder_id": 123,
   "rules": "**/node_modules/\n**/*.tmp\n!keep.tmp",
-  "rulesVersion": 3
+  "rules_version": 3
 }
 ```
 
 服务端判定：
 
-- 该 `folderId` 无规则备份记录：新增；
-- 有记录且 `rulesVersion > storedVersion`：更新；
-- 有记录且 `rulesVersion <= storedVersion`：过期重试，忽略并返回当前版本；
-- 响应返回最终 `rulesVersion`，客户端据此更新 `rules_backup_version`。
+- 校验 `folder_id` 属于当前终端；
+- 数据库中无版本记录视为版本 0；
+- `rules_version > storedVersion`：先原子写规则文件，再更新数据库版本；
+- `rules_version <= storedVersion`：过期重试，忽略并返回当前版本与当前规则；
+- 响应返回最终 `rules_version`，客户端据此更新 `rules_backup_version`。
 
 对比依据：
 
-- `folderId` 决定是哪份规则；
-- `rulesVersion` 决定新旧；
+- `folder_id` 决定是哪份规则；
+- `rules_version` 决定新旧；
 - 不用规则内容、本地 `id`、`sort_order` 或 `pattern` 作为身份。
-
-如果服务端暂时不能加专用接口，复用现有 `POST /NasFolder/Folder`，把 `rules` / `rulesVersion` 放进完整目录配置一起提交。
 
 ## 恢复流程
 
 `sync_folder_restore()`：
 
-1. 从服务端读取 `rules` / `rulesVersion`；
+1. 从服务端读取 `rules` / `rules_version`；
 2. 写入新设备的 `nas_sync_rule`；
-3. 同时设置 `rules_version = rules_backup_version = server.rulesVersion`；
+3. 同时设置 `rules_version = rules_backup_version = server.rules_version`；
 4. 新设备启动后直接读本地表，不依赖服务端。
 
 ## 命令与前端

@@ -338,11 +338,10 @@ impl SyncEngine {
                 .await
                 .unwrap_or_default();
             let version = folder.rules_version;
-            if api::save_sync_rules(&self.inner.http, &info, &folder, &rules_text, version)
-                .await
-                .is_ok()
+            if let Ok(final_version) =
+                api::save_sync_rules(&self.inner.http, &info, &folder, &rules_text, version).await
             {
-                let _ = db::set_backup_version(&self.inner.db, folder_id, version).await;
+                let _ = db::set_backup_version(&self.inner.db, folder_id, final_version).await;
             }
         }
     }
