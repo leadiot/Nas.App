@@ -889,14 +889,13 @@ function chooseRemotePath() {
       <template v-if="activeTab === 'basic'">
         <div class="form-row">
           <label>{{ $t("common.field.name") }}</label>
-          <input v-model="form.name" class="input" :placeholder="$t('sync.folders.namePlaceholder')" />
+          <ScInput v-model="form.name" :placeholder="$t('sync.folders.namePlaceholder')" />
         </div>
 
         <div class="form-row">
           <label>{{ $t("sync.folders.localDir") }}</label>
           <ScInputGroup class="path-group">
-            <input v-model="form.localPath" class="input" :placeholder="$t('sync.folders.localPathPlaceholder')"
-              @blur="suggestRemotePath()" />
+            <ScInput v-model="form.localPath" readonly :placeholder="$t('sync.folders.localPathPlaceholder')" />
             <ScButton v-if="!mediaSource" :disabled="busy" @click="openPicker">
               {{ $t("sync.folders.choose") }}
             </ScButton>
@@ -918,7 +917,7 @@ function chooseRemotePath() {
         <div class="form-row">
           <label>{{ $t("sync.folders.remotePath") }}</label>
           <ScInputGroup class="path-group">
-            <input v-model="form.remotePath" class="input" :placeholder="$t('sync.folders.remotePathPlaceholder')" />
+            <ScInput v-model="form.remotePath" readonly :placeholder="$t('sync.folders.remotePathPlaceholder')" />
             <ScButton :disabled="busy" @click="openRemotePicker">
               {{ $t("sync.folders.choose") }}
             </ScButton>
@@ -1238,7 +1237,7 @@ function chooseRemotePath() {
   width: 100%;
 }
 
-.path-group>.input {
+.path-group>.sc-input {
   flex: 1;
   min-width: 0;
 }
