@@ -1175,7 +1175,7 @@ pub async fn sync_rule_list(
 }
 
 /// 替换某目录的规则：本地立即生效，随后尝试备份到服务端。
-/// 目录仅在停止状态可编辑，不主动触发扫描；下次启动同步时调度循环会重新读取规则并执行全量扫描。
+/// 目录仅在停止状态可编辑，不主动触发扫描；运行中的调度下轮或下次启动后首轮扫描都会重新读取规则。
 #[tauri::command]
 pub async fn sync_rule_save(
     state: tauri::State<'_, AppState>,

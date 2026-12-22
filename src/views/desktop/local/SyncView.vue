@@ -89,11 +89,12 @@ const DIR_RULE_KINDS = [
   { key: "dir-any", labelKey: "sync.quickRule.dirAny" },
   { key: "dir-path", labelKey: "sync.quickRule.dirPath" },
 ];
-const { busy: ruleBusy, addRule } = useQuickRule();
+const { busy: ruleBusy, scanning: ruleScanning, addRule } = useQuickRule();
 
 const ruleEntry = ref(null);
 const ruleKind = ref("ext");
 const ruleDelete = ref(false);
+const ruleScan = ref(false);
 
 const ruleKinds = computed(() => (ruleEntry.value?.isDir ? DIR_RULE_KINDS : FILE_RULE_KINDS));
 const rulePreview = computed(() =>
@@ -103,6 +104,7 @@ const rulePreview = computed(() =>
 function openRule(row) {
   ruleKind.value = row.isDir ? "dir-any" : "ext";
   ruleDelete.value = false;
+  ruleScan.value = false;
   ruleEntry.value = row;
 }
 
@@ -111,7 +113,8 @@ async function confirmRule() {
   const entry = ruleEntry.value;
   const kind = ruleKind.value;
   const deleteRemote = ruleDelete.value;
-  const ok = await addRule(activeFolder.id, entry, kind, deleteRemote);
+  const scanNow = ruleScan.value;
+  const ok = await addRule(activeFolder.id, entry, kind, deleteRemote, scanNow);
   if (ok) ruleEntry.value = null;
 }
 
@@ -322,6 +325,15 @@ onActivated(() => {
           <span>{{ $t("sync.quickRule.delete") }}</span>
         </label>
         <p v-if="ruleDelete" class="rule-hint">{{ $t("sync.quickRule.deleteHint") }}</p>
+        <label class="rule-delete">
+          <input v-model="ruleScan" type="checkbox" />
+          <span>{{ $t("sync.quickRule.scanNow") }}</span>
+        </label>
+        <p v-if="ruleScan" class="rule-hint">{{ $t("sync.quickRule.scanHint") }}</p>
+        <p v-if="ruleScanning" class="rule-hint rule-loading">
+          <span class="rule-spinner" aria-hidden="true" />
+          {{ $t("sync.quickRule.scanning") }}
+        </p>
       </div>
       <template #actions>
         <ScButton @click="ruleEntry = null">{{ $t("common.action.cancel") }}</ScButton>
@@ -398,5 +410,24 @@ onActivated(() => {
   color: var(--sc-on-surface);
   font-size: var(--sc-font-md);
   cursor: pointer;
+}
+
+.rule-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+}
+
+.rule-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--sc-outline);
+  border-top-color: var(--sc-primary);
+  border-radius: 50%;
+  animation: rule-spin 0.8s linear infinite;
+}
+
+@keyframes rule-spin {
+  to { transform: rotate(360deg); }
 }
 </style>
