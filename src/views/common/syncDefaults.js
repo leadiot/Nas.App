@@ -11,7 +11,7 @@ export const DEFAULT_EXCLUDE_DIRS = ".thumbnails";
 // 列表比旧 include/exclude 迁移映射更完整，便于助手覆盖常见文件类型。
 export const FILE_KIND_EXTS = {
   [FILE_KIND.TEXT]: [
-    "txt", "text", "md", "markdown", "csv", "tsv", "log", "rst", "adoc",
+    "txt", "text", "md", "markdown", "csv", "tsv", "rst", "adoc",
   ],
   [FILE_KIND.CODE]: [
     "c", "h", "cpp", "hpp", "cc", "cxx", "cs", "java", "kt", "kts", "scala", "go", "rs",
@@ -38,5 +38,19 @@ export const FILE_KIND_EXTS = {
   ],
   [FILE_KIND.ARCHIVE]: [
     "zip", "rar", "7z", "tar", "tgz", "gz", "bz2", "xz", "zst", "lz", "lzma", "iso", "cab",
+  ],
+  // 临时文件：编辑器交换文件、下载中间文件与分片残留。
+  [FILE_KIND.TEMP]: [
+    "tmp", "temp", "swp", "swo", "swn", "part", "crdownload", "download",
+    "dcc", "!ut", "!qb", "tmp~", "~tmp",
+  ],
+  // 日志文件：运行日志与轮转 / 崩溃记录。
+  [FILE_KIND.LOGS]: [
+    "log", "logs", "log.*", "out", "err", "trace", "pid", "journal", "evtx", "etl",
+  ],
+  // 备份文件：手工备份、旧版本与数据库转储。
+  [FILE_KIND.BACKUP]: [
+    "bak", "backup", "bkp", "bck", "old", "orig", "sav", "save", "dump", "snapshot",
+    "sql.gz", "db.bak",
   ],
 };

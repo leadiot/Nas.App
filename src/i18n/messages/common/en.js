@@ -206,9 +206,12 @@ export default {
   // common.type
   "common.type.archive": "Archive",
   "common.type.audio": "Audio",
+  "common.type.backup": "Backup",
   "common.type.code": "Code",
   "common.type.image": "Images",
+  "common.type.logs": "Logs",
   "common.type.office": "Office",
+  "common.type.temp": "Temporary",
   "common.type.text": "Text",
   "common.type.video": "Video",
 

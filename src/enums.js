@@ -35,6 +35,9 @@ export const FILE_KIND = {
   VIDEO: 43,
   OFFICE: 50,
   ARCHIVE: 60,
+  // 规则助手专用分类，不对应服务端 kind。
+  TEMP: 90,
+  BACKUP: 91,
 };
 
 export const FILE_TYPE = { DIR: 10, DOC: 20 };

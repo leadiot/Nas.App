@@ -146,6 +146,41 @@ const ASSISTANT_CATS = [
   { value: FILE_KIND.CODE, label: "common.type.code" },
   { value: FILE_KIND.OFFICE, label: "sync.cat.office" },
   { value: FILE_KIND.ARCHIVE, label: "sync.cat.archive" },
+  { value: FILE_KIND.LOGS, label: "common.type.logs" },
+  { value: FILE_KIND.BACKUP, label: "common.type.backup" },
+  { value: FILE_KIND.TEMP, label: "common.type.temp" },
+];
+
+const RULES_HELP_SYNTAX = [
+  "sync.folders.rulesHelp.syntax.star",
+  "sync.folders.rulesHelp.syntax.doubleStar",
+  "sync.folders.rulesHelp.syntax.question",
+  "sync.folders.rulesHelp.syntax.class",
+  "sync.folders.rulesHelp.syntax.negate",
+  "sync.folders.rulesHelp.syntax.dir",
+  "sync.folders.rulesHelp.syntax.anchor",
+  "sync.folders.rulesHelp.syntax.escape",
+];
+
+const RULES_HELP_EXAMPLES = [
+  {
+    labelKey: "sync.folders.rulesHelp.example.includeImages",
+    codeKey: "sync.folders.rulesHelp.example.includeImagesCode",
+  },
+  {
+    labelKey: "sync.folders.rulesHelp.example.includeDir",
+    codeKey: "sync.folders.rulesHelp.example.includeDirCode",
+  },
+  {
+    labelKey: "sync.folders.rulesHelp.example.exclude",
+    codeKey: "sync.folders.rulesHelp.example.excludeCode",
+  },
+];
+
+const RULES_HELP_NOTICES = [
+  "sync.folders.rulesHelp.notice.hidden",
+  "sync.folders.rulesHelp.notice.size",
+  "sync.folders.rulesHelp.notice.apply",
 ];
 
 /** 相册数据源标识，与 Rust 侧 media::MEDIA_SCHEME 保持一致。 */
@@ -157,6 +192,7 @@ const activeTab = ref("basic");
 const deleting = ref(null);
 const albumAccess = ref(null);
 
+const rulesHelpOpen = ref(false);
 const assistantOpen = ref(false);
 const assistantMode = ref("include");
 const assistantTarget = ref("kind");
@@ -939,6 +975,9 @@ function chooseRemotePath() {
       <template v-else-if="activeTab === 'rules'">
         <div class="form-row">
           <div class="rules-toolbar">
+            <ScButton :disabled="busy" @click="rulesHelpOpen = true">
+              {{ $t("sync.folders.rulesHelp.title") }}
+            </ScButton>
             <ScButton :disabled="busy" @click="openAssistant">
               {{ $t("sync.folders.rulesAssistant.title") }}
             </ScButton>
@@ -1057,6 +1096,38 @@ function chooseRemotePath() {
     </template>
   </ScDialog>
 
+  <ScDialog v-model:open="rulesHelpOpen" :title='$t("sync.folders.rulesHelp.title")' width="640px">
+    <div class="rules-help">
+      <p class="rules-help__intro">{{ $t("sync.folders.rulesHelp.intro") }}</p>
+
+      <h4>{{ $t("sync.folders.rulesHelp.syntaxTitle") }}</h4>
+      <ul>
+        <li v-for="key in RULES_HELP_SYNTAX" :key="key">{{ $t(key) }}</li>
+      </ul>
+
+      <h4>{{ $t("sync.folders.rulesHelp.priorityTitle") }}</h4>
+      <p>{{ $t("sync.folders.rulesHelp.priority") }}</p>
+
+      <h4>{{ $t("sync.folders.rulesHelp.examplesTitle") }}</h4>
+      <div v-for="item in RULES_HELP_EXAMPLES" :key="item.codeKey" class="rules-help__example">
+        <p>{{ $t(item.labelKey) }}</p>
+        <pre>{{ $t(item.codeKey) }}</pre>
+      </div>
+
+      <h4>{{ $t("sync.folders.rulesHelp.noticeTitle") }}</h4>
+      <ul>
+        <li v-for="key in RULES_HELP_NOTICES" :key="key">{{ $t(key) }}</li>
+      </ul>
+
+      <p class="hint">{{ $t("sync.folders.rulesHelp.footer") }}</p>
+    </div>
+    <template #actions>
+      <ScButton type="primary" @click="rulesHelpOpen = false">
+        {{ $t("common.action.close") }}
+      </ScButton>
+    </template>
+  </ScDialog>
+
   <ScDialog :open="pickerOpen" :title='$t("sync.folders.pickLocalTitle")' :close-on-mask="false" width="520px"
     @close="pickerOpen = false">
     <!-- 存储卷切换：桌面端为磁盘盘符，移动端为内部存储 / 外置卡，当前卷高亮 -->
@@ -1156,6 +1227,35 @@ function chooseRemotePath() {
   justify-content: flex-end;
   gap: 8px;
   margin-bottom: 8px;
+}
+
+.rules-help {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rules-help h4 {
+  margin: 8px 0 0;
+  font-size: var(--sc-font-md);
+}
+.rules-help p,
+.rules-help li {
+  margin: 0;
+  line-height: 1.6;
+}
+.rules-help ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.rules-help__example pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-alt);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
 
 .assistant-form {
