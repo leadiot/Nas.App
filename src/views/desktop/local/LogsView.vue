@@ -183,9 +183,16 @@ const LOG_COLUMNS = [
   {
     key: "source",
     label: "sync.logs.source",
-    width: 140,
+    width: 100,
     class: "cell-source",
-    value: (row) => row.source ?? "",
+    value: (row) => sourceText(row.source),
+  },
+  {
+    key: "remark",
+    label: "sync.logs.remark",
+    width: 220,
+    class: "cell-remark",
+    value: (row) => row.remark ?? "",
   },
   {
     key: "handle",
@@ -303,6 +310,12 @@ function dirText(value) {
 
 function optText(value) {
   const key = OPT_TEXT[value];
+  return key ? t(key) : "—";
+}
+
+const SOURCE_TEXT = { 1: "sync.logs.sourceSystem", 2: "sync.logs.sourceUser" };
+function sourceText(value) {
+  const key = SOURCE_TEXT[value];
   return key ? t(key) : "—";
 }
 
@@ -504,7 +517,8 @@ onBeforeUnmount(() => {
         <span class="file-name">{{ row.name }}</span>
       </template>
       <template #cell-message="{ row }">{{ row.message || "—" }}</template>
-      <template #cell-source="{ row }">{{ row.source || "—" }}</template>
+      <template #cell-source="{ row }">{{ sourceText(row.source) }}</template>
+      <template #cell-remark="{ row }">{{ row.remark || "—" }}</template>
       <template #cell-handle="{ row }">{{ handleText(row.handle) }}</template>
       <template #cell-result="{ row }">{{ resultText(row.result) }}</template>
       <template #cell-updateTime="{ row }">
@@ -598,7 +612,9 @@ onBeforeUnmount(() => {
         <dt>{{ $t("sync.logs.detailMessage") }}</dt>
         <dd>{{ detail.message || "—" }}</dd>
         <dt>{{ $t("sync.logs.source") }}</dt>
-        <dd>{{ detail.source || "—" }}</dd>
+        <dd>{{ sourceText(detail.source) }}</dd>
+        <dt>{{ $t("sync.logs.remark") }}</dt>
+        <dd>{{ detail.remark || "—" }}</dd>
         <dt>{{ $t("common.field.modified") }}</dt>
         <dd>{{ formatTime(detail.modifyTime) }}</dd>
         <dt>{{ $t("sync.logs.updatedAt") }}</dt>

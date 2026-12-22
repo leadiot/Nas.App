@@ -4,7 +4,7 @@ use crate::error::{AppError, AppResult};
 use crate::logger;
 use crate::session::TerminalInfo;
 use crate::sync::model::{
-    boolean, direction, file_type, handle, kind, normalize_time, opt, scan, NORMAL_ID,
+    boolean, direction, file_type, handle, kind, normalize_time, opt, scan, source, NORMAL_ID,
 };
 use crate::sync::paths;
 use crate::sync::transfer::{self, Transfer};
@@ -64,8 +64,8 @@ pub async fn process(
             logger::info(TAG, format!("忽略 .nas 目录：{}", log.path));
             continue;
         }
-        // 增量策略下所有操作都记录日志，但删除不向远端同步。
-        if folder.inc == boolean::YES && log.opt == opt::DELETE {
+        // 增量策略下自动删除不向远端同步；用户显式勾选的删除仍执行。
+        if folder.inc == boolean::YES && log.opt == opt::DELETE && log.source != source::USER {
             db::complete_log_file(conn, log.id, "增量策略下不做同步").await?;
             logger::info(TAG, format!("跳过删除：{}（增量策略下不做同步）", log.name));
             continue;

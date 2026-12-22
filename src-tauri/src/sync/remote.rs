@@ -5,7 +5,7 @@ use crate::logger;
 use crate::session::TerminalInfo;
 use crate::sync::filter::{self, Filter};
 use crate::sync::model::{
-    allows_download, allows_upload, direction, file_type, kind, normalize_time, opt, scan,
+    allows_download, allows_upload, direction, file_type, kind, normalize_time, opt, scan, source,
     DEFAULT_VER, NONE_ID,
 };
 use crate::sync::paths;
@@ -433,7 +433,8 @@ where
                             opt: opt::CHANGE,
                             dir: direction::UPLOAD,
                             src: Some(native.to_string_lossy().to_string()),
-                            source: None,
+                            source: source::SYSTEM,
+                            remark: None,
                             ver: model.ver,
                         },
                     )
@@ -506,7 +507,8 @@ where
             opt: operation,
             dir: direction::DOWNLOAD,
             src: None,
-            source: None,
+            source: source::SYSTEM,
+            remark: None,
             ver: model.ver,
         },
     )
@@ -618,7 +620,8 @@ pub async fn poll_logs(
                     } else {
                         Some(paths::remote_to_virtual(&item.src, &folder.remote_path))
                     },
-                    source: None,
+                    source: source::SYSTEM,
+                    remark: None,
                     ver: item.ver,
                 },
             )

@@ -1,8 +1,15 @@
 // 同步文件快捷加规则：桌面 / 移动共用同一套写入逻辑，只负责「生成 → 去重 → 追加 → 保存」。
 // 规则写入后立即生效（调度下轮读取），已上传文件默认不处理；可选立即提交一次后台扫描，不判断同步状态。
-// 可选「同时删除」：加规则成功后入队一条删除日志，仅移除远端文件，不碰本地文件。
+// 可选「同时删除」：按本次生成的规则批量入队删除日志，仅移除远端文件，不碰本地文件。
 import { ref } from "vue";
-import { syncRuleDeleteFile, syncRuleList, syncRuleSave, syncScan, syncStatus } from "@/api";
+import {
+  syncRuleDeleteMatching,
+  syncRuleDeletePreview,
+  syncRuleList,
+  syncRuleSave,
+  syncScan,
+  syncStatus,
+} from "@/api";
 import { t } from "@/i18n";
 import { showToast } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
@@ -54,7 +61,7 @@ async function waitScan(folderId) {
  * @param {string} folderId 同步目录 id
  * @param {object} entry 文件 / 目录条目（含 name、path、id）
  * @param {"ext"|"name"|"path"|"dir-any"|"dir-path"} kind 规则类型
- * @param {boolean} deleteRemote 是否同时入队删除日志移除远端文件
+ * @param {string} deleteRule 需要批量删除远端时传入本次生成的规则，空串表示不删除
  * @param {boolean} scanNow 是否在写入后提交一次后台扫描
  * @returns {Promise<boolean>} 是否成功写入
  */
@@ -62,7 +69,17 @@ export function useQuickRule() {
   const busy = ref(false);
   const scanning = ref(false);
 
-  async function addRule(folderId, entry, kind, deleteRemote = false, scanNow = false) {
+  /** 预览本次规则命中的台账数量；失败时已弹错误提示，返回 null。 */
+  async function previewDelete(folderId, rule) {
+    try {
+      return await syncRuleDeletePreview(folderId, rule);
+    } catch (e) {
+      showToast(errorText(e), "error");
+      return null;
+    }
+  }
+
+  async function addRule(folderId, entry, kind, deleteRule = "", scanNow = false) {
     if (!folderId || busy.value) return false;
 
     const rule = buildRuleFromEntry(entry, kind);
@@ -84,19 +101,20 @@ export function useQuickRule() {
       })}`;
       await syncRuleSave(folderId, appendRule(current, rule, comment));
 
-      // 勾选用到删除：入队删除日志，仅移除远端文件；失败不回滚规则，单独提示。
-      let removed = false;
-      if (deleteRemote && entry?.id) {
+      // 勾选删除：按本次规则批量入队，仅移除远端文件；失败不回滚规则，单独提示。
+      let queued = 0;
+      if (deleteRule) {
         try {
-          removed = await syncRuleDeleteFile(folderId, String(entry.id));
-        } catch {
-          showToast(t("sync.quickRule.deleteFailed"), "error");
+          const result = await syncRuleDeleteMatching(folderId, deleteRule);
+          queued = Number(result?.queued ?? 0);
+        } catch (e) {
+          showToast(t("sync.quickRule.deleteFailed", { error: errorText(e) }), "error");
         }
       }
 
       showToast(
-        removed
-          ? t("sync.quickRule.addedWithDelete", { rule })
+        queued > 0
+          ? t("sync.quickRule.addedWithDelete", { rule, count: queued })
           : t("sync.quickRule.added", { rule }),
         "success",
       );
@@ -131,5 +149,5 @@ export function useQuickRule() {
     }
   }
 
-  return { busy, scanning, addRule };
+  return { busy, scanning, previewDelete, addRule };
 }

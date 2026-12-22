@@ -266,6 +266,16 @@ export function syncRuleDeleteFile(folderId, resId) {
   return invoke("sync_rule_delete_file", { folderId, resId });
 }
 
+/** 预览本次规则命中的台账数量，返回 { matched, dirs }。 */
+export function syncRuleDeletePreview(folderId, rule) {
+  return invoke("sync_rule_delete_preview", { folderId, rule });
+}
+
+/** 按本次规则批量入队远端删除，返回 { matched, queued, skipped }。 */
+export function syncRuleDeleteMatching(folderId, rule) {
+  return invoke("sync_rule_delete_matching", { folderId, rule });
+}
+
 /** 可一键添加的常用目录（设备上存在且尚未配置同步）。 */
 export function syncCommonFolderCandidates() {
   return invoke("sync_common_folder_candidates");

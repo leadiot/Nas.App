@@ -178,6 +178,12 @@ function optText(value) {
   return key ? t(key) : "—";
 }
 
+const SOURCE_TEXT = { 1: "sync.logs.sourceSystem", 2: "sync.logs.sourceUser" };
+function sourceText(value) {
+  const key = SOURCE_TEXT[value];
+  return key ? t(key) : "—";
+}
+
 function handleText(value) {
   const key = HANDLE_TEXT[value];
   return key ? t(key) : "—";
@@ -592,7 +598,9 @@ onBeforeUnmount(() => {
         <dt>{{ $t("sync.logs.detailMessage") }}</dt>
         <dd>{{ detail.message || "—" }}</dd>
         <dt>{{ $t("sync.logs.source") }}</dt>
-        <dd>{{ detail.source || "—" }}</dd>
+        <dd>{{ sourceText(detail.source) }}</dd>
+        <dt>{{ $t("sync.logs.remark") }}</dt>
+        <dd>{{ detail.remark || "—" }}</dd>
         <dt>{{ $t("common.field.modified") }}</dt>
         <dd>{{ formatShortTime(detail.modifyTime) }}</dd>
         <dt>{{ $t("sync.logs.updatedAt") }}</dt>

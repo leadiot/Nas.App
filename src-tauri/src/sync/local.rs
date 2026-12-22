@@ -3,7 +3,7 @@ use crate::error::{AppError, AppResult};
 use crate::logger;
 use crate::sync::filter::{self, Filter};
 use crate::sync::model::{
-    DEFAULT_VER, NORMAL_ID, allows_upload, boolean, direction, file_type, kind, opt, scan,
+    DEFAULT_VER, NORMAL_ID, allows_upload, boolean, direction, file_type, kind, opt, scan, source,
 };
 use crate::sync::paths;
 use sea_orm::{ConnectionTrait, DatabaseConnection, TransactionTrait};
@@ -1198,7 +1198,8 @@ where
             opt: operation,
             dir: direction::UPLOAD,
             src,
-            source: None,
+            source: source::SYSTEM,
+            remark: None,
             ver: model.ver,
         },
     )

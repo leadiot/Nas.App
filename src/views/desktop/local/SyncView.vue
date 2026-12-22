@@ -89,12 +89,15 @@ const DIR_RULE_KINDS = [
   { key: "dir-any", labelKey: "sync.quickRule.dirAny" },
   { key: "dir-path", labelKey: "sync.quickRule.dirPath" },
 ];
-const { busy: ruleBusy, scanning: ruleScanning, addRule } = useQuickRule();
+const { busy: ruleBusy, scanning: ruleScanning, previewDelete, addRule } = useQuickRule();
 
 const ruleEntry = ref(null);
 const ruleKind = ref("ext");
 const ruleDelete = ref(false);
 const ruleScan = ref(false);
+const deleteConfirmOpen = ref(false);
+const deleteCount = ref(0);
+const deleteDirs = ref(0);
 
 const ruleKinds = computed(() => (ruleEntry.value?.isDir ? DIR_RULE_KINDS : FILE_RULE_KINDS));
 const rulePreview = computed(() =>
@@ -105,17 +108,40 @@ function openRule(row) {
   ruleKind.value = row.isDir ? "dir-any" : "ext";
   ruleDelete.value = false;
   ruleScan.value = false;
+  deleteConfirmOpen.value = false;
   ruleEntry.value = row;
 }
 
+async function commitRule(deleteRule = "") {
+  const ok = await addRule(
+    activeFolder.id,
+    ruleEntry.value,
+    ruleKind.value,
+    deleteRule,
+    ruleScan.value,
+  );
+  if (ok) {
+    ruleEntry.value = null;
+    deleteConfirmOpen.value = false;
+  }
+}
+
 async function confirmRule() {
-  if (!ruleEntry.value || !rulePreview.value) return;
-  const entry = ruleEntry.value;
-  const kind = ruleKind.value;
-  const deleteRemote = ruleDelete.value;
-  const scanNow = ruleScan.value;
-  const ok = await addRule(activeFolder.id, entry, kind, deleteRemote, scanNow);
-  if (ok) ruleEntry.value = null;
+  if (!ruleEntry.value || !rulePreview.value || ruleBusy.value) return;
+  if (!ruleDelete.value) {
+    await commitRule();
+    return;
+  }
+  const preview = await previewDelete(activeFolder.id, rulePreview.value);
+  if (!preview) return;
+  deleteCount.value = Number(preview.matched ?? 0);
+  deleteDirs.value = Number(preview.dirs ?? 0);
+  if (deleteCount.value === 0) {
+    showToast(t("sync.quickRule.deleteNoMatch"), "info");
+    await commitRule();
+    return;
+  }
+  deleteConfirmOpen.value = true;
 }
 
 async function load() {
@@ -315,7 +341,7 @@ onActivated(() => {
     </ScDialog>
 
     <!-- 加规则：切换类型并预览，可勾选同时移除远端文件 -->
-    <ScDialog :open="!!ruleEntry" :title="$t('sync.quickRule.add')" @close="ruleEntry = null">
+    <ScDialog :open="!!ruleEntry" :title="$t('sync.quickRule.add')" @close="ruleEntry = null; deleteConfirmOpen = false">
       <div class="rule-form">
         <ScSegmented v-model="ruleKind" :items="ruleKinds" :aria-label="$t('sync.quickRule.kind')" />
         <p class="rule-preview">{{ $t("sync.quickRule.preview", { rule: rulePreview }) }}</p>
@@ -339,6 +365,26 @@ onActivated(() => {
         <ScButton @click="ruleEntry = null">{{ $t("common.action.cancel") }}</ScButton>
         <ScButton type="primary" :disabled="!rulePreview" :loading="ruleBusy" @click="confirmRule">
           {{ $t("sync.quickRule.confirm") }}
+        </ScButton>
+      </template>
+    </ScDialog>
+
+    <ScDialog :open="deleteConfirmOpen" :title="$t('sync.quickRule.deleteConfirmTitle')"
+      @close="deleteConfirmOpen = false">
+      <div class="rule-form">
+        <p class="rule-hint">
+          {{ $t("sync.quickRule.deleteConfirmContent", {
+            rule: rulePreview, count: deleteCount, dirs: deleteDirs,
+          }) }}
+        </p>
+        <p v-if="deleteCount >= 100" class="rule-hint rule-danger">
+          {{ $t("sync.quickRule.deleteConfirmWarning") }}
+        </p>
+      </div>
+      <template #actions>
+        <ScButton @click="deleteConfirmOpen = false">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="danger" :loading="ruleBusy" @click="commitRule(rulePreview)">
+          {{ $t("sync.quickRule.deleteConfirm") }}
         </ScButton>
       </template>
     </ScDialog>
@@ -401,6 +447,11 @@ onActivated(() => {
   margin: 0;
   color: var(--sc-on-surface-variant);
   font-size: var(--sc-font-sm);
+}
+
+.rule-danger {
+  color: var(--sc-error);
+  font-weight: 600;
 }
 
 .rule-delete {

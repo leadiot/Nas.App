@@ -5,9 +5,10 @@ use sea_orm::{
 use std::collections::{HashMap, HashSet};
 use crate::sync::model::{
     direction, file_type, handle, is_transient_error, kind, opt, result, retry_backoff_millis,
-    row_status, scan, DEFAULT_VER, MAX_RETRY, NETWORK_RETRY_MILLIS, NORMAL_ID, STALE_LOG_MILLIS,
-    VIRTUAL_TAG,
+    row_status, scan, source, DEFAULT_VER, MAX_RETRY, NETWORK_RETRY_MILLIS, NORMAL_ID,
+    STALE_LOG_MILLIS, VIRTUAL_TAG,
 };
+use crate::sync::rules::RuleSet;
 
 use super::entities::{nas_cfg_folder, nas_log_file, nas_res_file};
 use super::{next_id, now_millis};
@@ -657,8 +658,10 @@ pub struct NewLogFile {
     pub opt: i32,
     pub dir: i32,
     pub src: Option<String>,
-    /// 日志来源说明；None 时按文件系统事件写入「系统事件」。
-    pub source: Option<String>,
+    /// 日志来源，见 sync::model::source。
+    pub source: i32,
+    /// 来源备注，文件系统事件为空。
+    pub remark: Option<String>,
     pub ver: i64,
 }
 
@@ -685,7 +688,8 @@ where
         opt: Set(input.opt),
         dir: Set(input.dir),
         src: Set(input.src),
-        source: Set(Some(input.source.unwrap_or_else(|| "系统事件".to_string()))),
+        source: Set(input.source),
+        remark: Set(input.remark),
         handle: Set(handle::PENDING),
         result: Set(result::NONE),
         chunk_qty: Set(0),
@@ -707,7 +711,8 @@ pub async fn enqueue_rule_delete<C>(
     conn: &C,
     folder_id: i64,
     res_id: i64,
-    source: &str,
+    source: i32,
+    remark: &str,
 ) -> Result<Option<i64>, DbErr>
 where
     C: ConnectionTrait,
@@ -736,12 +741,109 @@ where
             opt: opt::DELETE,
             dir: direction::UPLOAD,
             src: None,
-            source: Some(source.to_string()),
+            source,
+            remark: Some(remark.to_string()),
             ver: model.ver,
         },
     )
     .await?;
     Ok(Some(log.id))
+}
+
+/// 按规则命中的待删除台账项；目录命中时只保留顶层目录，子孙项不再单独入队。
+#[derive(Debug, Clone)]
+pub struct RuleDeleteTarget {
+    pub res_id: i64,
+    pub path: String,
+    pub is_dir: bool,
+    pub nas_id: i64,
+}
+
+/// 遍历目录台账，按给定规则筛出可删除项（仅本次生成的规则）。
+pub async fn list_rule_delete_targets<C>(
+    conn: &C,
+    folder_id: i64,
+    rules: &RuleSet,
+) -> Result<Vec<RuleDeleteTarget>, DbErr>
+where
+    C: ConnectionTrait,
+{
+    let models = nas_res_file::Entity::find()
+        .filter(nas_res_file::Column::FolderId.eq(folder_id))
+        .filter(nas_res_file::Column::IsDelete.eq(0))
+        .filter(nas_res_file::Column::RowStatus.eq(row_status::ENABLED))
+        .all(conn)
+        .await?;
+    let mut targets = Vec::new();
+    for model in models {
+        if model.nas_id <= 0 {
+            continue;
+        }
+        let relative = model
+            .path
+            .trim_start_matches(VIRTUAL_TAG)
+            .trim_start_matches('/')
+            .replace('\\', "/");
+        if relative.is_empty() {
+            continue;
+        }
+        let is_dir = model.file_type == file_type::DIR;
+        if rules.is_ignored(&relative, is_dir) {
+            targets.push(RuleDeleteTarget {
+                res_id: model.id,
+                path: relative,
+                is_dir,
+                nas_id: model.nas_id,
+            });
+        }
+    }
+
+    // 路径短的先判定：命中目录后，其下所有台账项（含嵌套目录）都归到该顶层目录。
+    targets.sort_by(|a, b| a.path.len().cmp(&b.path.len()).then_with(|| a.path.cmp(&b.path)));
+    let mut kept = Vec::new();
+    let mut dirs: Vec<String> = Vec::new();
+    for target in targets {
+        if dirs.iter().any(|dir| target.path.starts_with(&format!("{dir}/"))) {
+            continue;
+        }
+        if target.is_dir {
+            dirs.push(target.path.clone());
+        }
+        kept.push(target);
+    }
+    Ok(kept)
+}
+
+/// 批量入队规则删除日志，返回（入队数，跳过数）。
+pub async fn enqueue_rule_delete_batch<C>(
+    conn: &C,
+    folder_id: i64,
+    targets: &[RuleDeleteTarget],
+    remark: &str,
+) -> Result<(i64, i64), DbErr>
+where
+    C: ConnectionTrait,
+{
+    let mut queued = 0;
+    let mut skipped = 0;
+    for target in targets {
+        if target.nas_id <= 0
+            || has_pending_log(conn, folder_id, direction::UPLOAD, target.res_id, opt::DELETE)
+                .await?
+        {
+            skipped += 1;
+            continue;
+        }
+        if enqueue_rule_delete(conn, folder_id, target.res_id, source::USER, remark)
+            .await?
+            .is_some()
+        {
+            queued += 1;
+        } else {
+            skipped += 1;
+        }
+    }
+    Ok((queued, skipped))
 }
 
 pub async fn has_pending_log<C>(
@@ -1098,7 +1200,8 @@ mod log_tests {
             opt: opt::DELETE,
             dir,
             src: None,
-            source: None,
+            source: source::SYSTEM,
+            remark: None,
             ver: DEFAULT_VER,
         }
     }

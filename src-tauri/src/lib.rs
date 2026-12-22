@@ -370,6 +370,8 @@ pub fn run() {
             commands::sync_rule_save,
             commands::sync_rule_import,
             commands::sync_rule_delete_file,
+            commands::sync_rule_delete_preview,
+            commands::sync_rule_delete_matching,
             commands::sync_common_folder_candidates,
             commands::sync_folder_restore,
             commands::sync_folder_set_enabled,

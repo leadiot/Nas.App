@@ -155,7 +155,7 @@ where
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 23;
+const DB_VER: i64 = 24;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
 const DB_VER_DATE: &str = "2026-12-22";
 
@@ -631,6 +631,47 @@ where
             conn.get_database_backend(),
             "UPDATE nas_log_file SET source = '系统事件' WHERE source IS NULL OR source = ''",
         ))
+        .await?;
+    }
+
+    if from < 24 && has_table(conn, "nas_log_file").await? {
+        // source 改为枚举（1 系统事件 / 2 用户事件），可读说明移到 remark。
+        if !has_column(conn, "nas_log_file", "remark").await? {
+            add_column(conn, "nas_log_file", "remark", "varchar(512)").await?;
+        }
+        // 未知来源文本先落到 remark，避免映射成枚举后丢失信息。
+        exec_sql(
+            conn,
+            "UPDATE nas_log_file SET remark = source \
+             WHERE (remark IS NULL OR remark = '') AND source IS NOT NULL AND source <> '' \
+             AND source NOT IN ('系统事件', '添加规则时删除', '1', '2')",
+        )
+        .await?;
+        exec_sql(
+            conn,
+            "UPDATE nas_log_file SET remark = '添加规则时删除' \
+             WHERE source = '添加规则时删除' AND (remark IS NULL OR remark = '')",
+        )
+        .await?;
+        exec_sql(
+            conn,
+            "UPDATE nas_log_file SET source = '1' \
+             WHERE source IS NULL OR source = '' OR source = '系统事件'",
+        )
+        .await?;
+        exec_sql(
+            conn,
+            "UPDATE nas_log_file SET source = '2' WHERE source NOT IN ('1', '2')",
+        )
+        .await?;
+        // 按当前实体重建，source 由文本 affinity 转为整数，remark 原样保留。
+        let backend = conn.get_database_backend();
+        let schema = Schema::new(backend);
+        rebuild_legacy_table(
+            conn,
+            "nas_log_file",
+            backend.build(&schema.create_table_from_entity(nas_log_file::Entity)),
+        )
         .await?;
     }
 

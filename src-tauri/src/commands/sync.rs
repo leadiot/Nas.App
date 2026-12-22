@@ -3,7 +3,7 @@ use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use crate::sync::model::{
     boolean, direction, dss, feq, feq_uom, handle, kind, opt, remote_node, result, row_status,
-    sync_mode, MAX_FEQ_QTY,
+    source, sync_mode, MAX_FEQ_QTY,
 };
 use crate::sync::rules::{LegacyRules, RuleSet};
 use serde::{Deserialize, Serialize};
@@ -888,8 +888,10 @@ pub struct SyncLog {
     pub result: i32,
     pub retry_qty: i32,
     pub message: String,
-    /// 日志来源说明（文件系统事件 / 手动操作），与系统自用的 message 区分。
-    pub source: String,
+    /// 日志来源，见 sync::model::source：1 系统事件 / 2 用户事件。
+    pub source: i32,
+    /// 来源备注，与系统自用的 message 区分。
+    pub remark: String,
     pub row_status: i32,
     pub modify_time: i64,
     pub update_time: i64,
@@ -1000,7 +1002,8 @@ pub async fn sync_log_list(
             result: model.result,
             retry_qty: model.retry_qty,
             message: model.message.unwrap_or_default(),
-            source: model.source.unwrap_or_default(),
+            source: model.source,
+            remark: model.remark.unwrap_or_default(),
             row_status: model.row_status,
             modify_time: model.modify_time,
             update_time: model.update_time,
@@ -1201,8 +1204,10 @@ pub async fn sync_rule_save(
     Ok(SyncRuleSaveResult { version, backed_up })
 }
 
-/// 「加规则时删除」的日志来源说明，与文件系统事件区分。
-const RULE_DELETE_SOURCE: &str = "添加规则时删除";
+/// 「加规则时删除」的日志备注，来源枚举为 source::USER。
+const RULE_DELETE_REMARK: &str = "添加规则时删除";
+/// 单次按规则批量删除的命中上限，避免误写过宽规则一次删掉大量远端文件。
+const MAX_RULE_DELETE: usize = 5000;
 
 /// 加规则时勾选用到的删除：按台账记录入队一条上传方向的删除日志，只移除远端文件，
 /// 不碰本地文件；入队后尽力触发一次同步让删除尽快生效（触发失败不影响，日志仍在队列）。
@@ -1216,7 +1221,9 @@ pub async fn sync_rule_delete_file(
 ) -> AppResult<bool> {
     let folder = parse_id(&folder_id)?;
     let record = parse_id(&res_id)?;
-    let log_id = crate::db::enqueue_rule_delete(&state.db, folder, record, RULE_DELETE_SOURCE).await?;
+    let log_id =
+        crate::db::enqueue_rule_delete(&state.db, folder, record, source::USER, RULE_DELETE_REMARK)
+            .await?;
     let Some(log_id) = log_id else {
         return Ok(false);
     };
@@ -1233,6 +1240,85 @@ pub async fn sync_rule_delete_file(
         );
     }
     Ok(true)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncRuleDeletePreview {
+    pub matched: i64,
+    pub dirs: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncRuleDeleteResult {
+    pub matched: i64,
+    pub queued: i64,
+    pub skipped: i64,
+}
+
+fn rule_set_for_delete(rule: &str) -> AppResult<RuleSet> {
+    validate_rules(rule)?;
+    let set = RuleSet::parse(rule).map_err(AppError::Api)?;
+    if set.is_empty() {
+        return Err(AppError::Api("规则为空，无法批量删除".to_string()));
+    }
+    Ok(set)
+}
+
+/// 预览本次生成的规则会命中多少条台账记录，供前端做强提示。
+#[tauri::command]
+pub async fn sync_rule_delete_preview(
+    state: tauri::State<'_, AppState>,
+    folder_id: String,
+    rule: String,
+) -> AppResult<SyncRuleDeletePreview> {
+    let folder = parse_id(&folder_id)?;
+    let set = rule_set_for_delete(&rule)?;
+    let targets = crate::db::list_rule_delete_targets(&state.db, folder, &set).await?;
+    Ok(SyncRuleDeletePreview {
+        matched: targets.len() as i64,
+        dirs: targets.iter().filter(|item| item.is_dir).count() as i64,
+    })
+}
+
+/// 按本次生成的规则批量入队远端删除；只删远端与台账，不碰本地文件。
+#[tauri::command]
+pub async fn sync_rule_delete_matching(
+    state: tauri::State<'_, AppState>,
+    engine: tauri::State<'_, crate::sync::SyncEngine>,
+    folder_id: String,
+    rule: String,
+) -> AppResult<SyncRuleDeleteResult> {
+    let folder = parse_id(&folder_id)?;
+    let set = rule_set_for_delete(&rule)?;
+    let targets = crate::db::list_rule_delete_targets(&state.db, folder, &set).await?;
+    let matched = targets.len();
+    if matched > MAX_RULE_DELETE {
+        return Err(AppError::Api(format!(
+            "命中 {matched} 项，超过单次上限 {MAX_RULE_DELETE}，请缩小规则范围"
+        )));
+    }
+    let remark = format!("{RULE_DELETE_REMARK}：{rule}");
+    let (queued, skipped) =
+        crate::db::enqueue_rule_delete_batch(&state.db, folder, &targets, &remark).await?;
+    if queued > 0 {
+        crate::logger::info(
+            "规则",
+            format!("按规则批量入队删除日志 {queued} 条，跳过 {skipped} 条：{rule}"),
+        );
+        if let Err(error) = engine.submit_run(folder).await {
+            crate::logger::warn(
+                "规则",
+                format!("删除日志已入队，但未能立即触发同步：{error}"),
+            );
+        }
+    }
+    Ok(SyncRuleDeleteResult {
+        matched: matched as i64,
+        queued,
+        skipped,
+    })
 }
 
 /// 从用户选择的本地文本文件中读取规则内容，仅作为导入入口，不参与运行时读取。

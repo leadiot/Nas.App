@@ -214,6 +214,12 @@ pub mod manual {
     pub const RUN: i32 = 2;
 }
 
+/// 日志来源：系统事件 / 用户显式操作，明细写在 nas_log_file.remark。
+pub mod source {
+    pub const SYSTEM: i32 = 1;
+    pub const USER: i32 = 2;
+}
+
 /// 周期类型，见 ScmFeqTypeEnum。
 pub mod feq {
     pub const REALTIME: i32 = 1;
