@@ -59,11 +59,12 @@ export default {
   "sync.quickRule.addedWithDelete": "新增成功：{rule}，規則已生效，已加入遠端刪除佇列",
   "sync.quickRule.deleteFailed": "規則已新增，但刪除日誌入隊失敗，請稍後重試",
   "sync.quickRule.scanNow": "立即掃描",
-  "sync.quickRule.scanHint": "勾選後確認將立即重新掃描該同步目錄。規則立即生效，已上傳檔案預設不處理；移除遠端檔案請勾選「同時刪除遠端檔案」。",
+  "sync.quickRule.scanHint": "勾選後確認將立即重新掃描該同步目錄。規則立即生效，已上傳檔案預設不處理；移除遠端檔案請勾選「同時刪除遠端檔案」。目錄忙碌時掃描可能不提交，但規則仍立即生效。",
   "sync.quickRule.scanning": "正在掃描，請稍候…",
   "sync.quickRule.scanned": "掃描已完成",
   "sync.quickRule.scanPending": "掃描已提交，正在背景執行，請稍後查看同步日誌",
   "sync.quickRule.scanFailed": "規則已新增，但掃描提交失敗：{error}",
+  "sync.quickRule.scanSkipped": "規則已生效，目前無法提交掃描：{reason}；調度會在下輪處理",
   "sync.quickRule.duplicate": "規則已存在：{rule}",
   "sync.quickRule.invalid": "無法從該項目產生規則",
 

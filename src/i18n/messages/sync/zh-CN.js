@@ -59,11 +59,12 @@ export default {
   "sync.quickRule.addedWithDelete": "添加成功：{rule}，规则已生效，已加入远端删除队列",
   "sync.quickRule.deleteFailed": "规则已添加，但删除日志入队失败，请稍后重试",
   "sync.quickRule.scanNow": "立即扫描",
-  "sync.quickRule.scanHint": "勾选后确认将立即重新扫描该同步目录。规则立即生效，已上传文件默认不处理；移除远端文件请勾选“同时删除远端文件”。",
+  "sync.quickRule.scanHint": "勾选后确认将立即重新扫描该同步目录。规则立即生效，已上传文件默认不处理；移除远端文件请勾选“同时删除远端文件”。目录忙时扫描可能不提交，但规则仍立即生效。",
   "sync.quickRule.scanning": "正在扫描，请稍候…",
   "sync.quickRule.scanned": "扫描已完成",
   "sync.quickRule.scanPending": "扫描已提交，正在后台执行，请稍后查看同步日志",
   "sync.quickRule.scanFailed": "规则已添加，但扫描提交失败：{error}",
+  "sync.quickRule.scanSkipped": "规则已生效，当前无法提交扫描：{reason}；调度会在下轮处理",
   "sync.quickRule.duplicate": "规则已存在：{rule}",
   "sync.quickRule.invalid": "无法从该项生成规则",
 

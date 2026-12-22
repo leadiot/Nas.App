@@ -23,6 +23,11 @@ const KIND_LABEL = {
 
 const SCAN_POLL_MS = 400;
 const SCAN_POLL_MAX = 75;
+const SCAN_BUSY_HINTS = ["正在同步中", "正在执行手动任务", "网络不满足同步条件"];
+
+function isScanBusy(message) {
+  return SCAN_BUSY_HINTS.some((hint) => message.includes(hint));
+}
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -107,7 +112,12 @@ export function useQuickRule() {
             done ? "success" : "info",
           );
         } catch (e) {
-          showToast(t("sync.quickRule.scanFailed", { error: errorText(e) }), "error");
+          const message = errorText(e);
+          if (isScanBusy(message)) {
+            showToast(t("sync.quickRule.scanSkipped", { reason: message }), "info");
+          } else {
+            showToast(t("sync.quickRule.scanFailed", { error: message }), "error");
+          }
         } finally {
           scanning.value = false;
         }

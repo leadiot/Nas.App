@@ -59,11 +59,12 @@ export default {
   "sync.quickRule.addedWithDelete": "Added successfully: {rule}; the rule is now active and remote deletion is queued",
   "sync.quickRule.deleteFailed": "Rule added, but the deletion log could not be queued. Please retry later",
   "sync.quickRule.scanNow": "Scan now",
-  "sync.quickRule.scanHint": "When checked, the sync folder is rescanned immediately. The rule takes effect immediately and already uploaded files are left as-is; check 'Also delete the remote file' to remove remote copies.",
+  "sync.quickRule.scanHint": "When checked, the sync folder is rescanned immediately. The rule takes effect immediately and already uploaded files are left as-is; check 'Also delete the remote file' to remove remote copies. If the folder is busy, the scan may not be submitted, but the rule still takes effect.",
   "sync.quickRule.scanning": "Scanning, please wait…",
   "sync.quickRule.scanned": "Scan completed",
   "sync.quickRule.scanPending": "Scan submitted and running in the background. Check the sync logs later",
   "sync.quickRule.scanFailed": "Rule added, but the scan could not be submitted: {error}",
+  "sync.quickRule.scanSkipped": "The rule is active, but the scan could not be submitted: {reason}. The scheduler will handle it on the next tick",
   "sync.quickRule.duplicate": "Rule already exists: {rule}",
   "sync.quickRule.invalid": "Cannot build a rule from this item",
 
