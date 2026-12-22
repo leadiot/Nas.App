@@ -222,7 +222,9 @@ onActivated(loadRecent);
       </div>
     </ScCard>
 
-    <ScSegmented v-model="tab" :items="tabs" :aria-label="$t('home.section.recent')" @change="onTabChange" />
+    <div class="recent-header">
+      <ScSegmented v-model="tab" :items="tabs" :aria-label="$t('home.section.recent')" @change="onTabChange" />
+    </div>
 
     <ScCard v-if="recent.length" flush class="recent-card">
       <ScList :divided="false">
@@ -444,6 +446,16 @@ onActivated(loadRecent);
   .quick-grid {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
+}
+
+.recent-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.recent-header :deep(.sc-segmented) {
+  align-self: center;
 }
 
 .recent-card {

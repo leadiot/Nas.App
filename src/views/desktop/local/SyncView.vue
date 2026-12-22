@@ -244,14 +244,17 @@ onActivated(() => {
         </span>
         <span class="file-name" :title="row.name">{{ row.name }}</span>
       </template>
-      <template #cell-type="{ row }">{{ row.isDir ? $t("common.resource.folder") : $t("common.resource.file") }}</template>
+      <template #cell-type="{ row }">{{ row.isDir ? $t("common.resource.folder") : $t("common.resource.file")
+        }}</template>
       <template #cell-size="{ row }">{{ row.isDir ? "—" : formatSize(row.size) }}</template>
       <template #cell-modified="{ row }">{{ formatTime(row.modifyTime) }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
           <ScButton v-if="!row.isDir" @click.stop="detail = row">{{ $t("common.action.details") }}</ScButton>
           <ScButton @click.stop="openEntry(row)">{{ $t("common.action.open") }}</ScButton>
-          <ScButton @click.stop="openRule(row)">{{ $t("sync.quickRule.add") }}</ScButton>
+          <ScButton :title="$t('sync.quickRule.add')" @click.stop="openRule(row)">
+            <ScIcon name="rule" />
+          </ScButton>
         </div>
       </template>
     </ScTable>

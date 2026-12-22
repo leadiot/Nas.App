@@ -85,7 +85,7 @@ async function confirmRule() {
 </script>
 
 <template>
-  <ScDialog v-model:open="open" :title="$t('sync.quickRule.add')" @close="close">
+  <ScDialog v-model:open="open" :title="$t('sync.tab.rules')" @close="close">
     <div class="rule-form">
       <ScSegmented v-model="ruleKind" :items="ruleKinds" :aria-label="$t('sync.quickRule.kind')" />
       <p class="rule-preview">{{ $t("sync.quickRule.preview", { rule: rulePreview }) }}</p>
