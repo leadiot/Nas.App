@@ -71,6 +71,7 @@ export default {
   "sync.folders.enable": "Enable",
   "sync.folders.excludeDirs": "Excluded folders",
   "sync.folders.excludeDirsPlaceholder": "e.g. node_modules;.git;__pycache__",
+  "sync.folders.defaultRules.system": "System-generated files",
   "sync.folders.rulesImport": "Import from file",
   "sync.folders.rulesPlaceholder": "One pattern per line, e.g. **/*.tmp, !keep.tmp",
   "sync.folders.rulesSaved": "Rules saved and backed up",

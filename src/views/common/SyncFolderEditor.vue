@@ -113,12 +113,32 @@ const SIZE_UNITS = [
 ];
 
 // 新建目录的默认排除项改为规则表文本，旧字段不再参与运行。
-const DEFAULT_RULES = [
-  ...DEFAULT_EXCLUDE_EXTS.split(";")
-    .filter(Boolean)
-    .map((ext) => `*.${ext.replace(/^\./, "")}`),
-  ...DEFAULT_EXCLUDE_DOCS.split(";").filter(Boolean),
-].join("\n");
+// 注释按当前语言写入，解析器会跳过 # 开头的行。
+function defaultRules() {
+  const exts = DEFAULT_EXCLUDE_EXTS.split(";")
+    .map((ext) => ext.trim().replace(/^\./, ""))
+    .filter(Boolean);
+  const tempExts = new Set(["tmp", "temp", "swp", "lnk"]);
+  const logExts = new Set(["log"]);
+  const asRule = (ext) => `*.${ext}`;
+
+  const groups = [
+    { title: t("common.type.temp"), lines: exts.filter((ext) => tempExts.has(ext)).map(asRule) },
+    { title: t("common.type.logs"), lines: exts.filter((ext) => logExts.has(ext)).map(asRule) },
+    {
+      title: t("sync.folders.defaultRules.system"),
+      lines: [
+        ...exts.filter((ext) => !tempExts.has(ext) && !logExts.has(ext)).map(asRule),
+        ...DEFAULT_EXCLUDE_DOCS.split(";").filter(Boolean),
+      ],
+    },
+  ];
+
+  return groups
+    .filter((group) => group.lines.length)
+    .map((group) => [`# ${group.title}`, ...group.lines].join("\n"))
+    .join("\n\n");
+}
 
 const TABS = [
   { key: "basic", labelKey: "sync.tab.basic" },
@@ -567,7 +587,7 @@ function emptyEditor() {
     maxSizeEnabled: false,
     maxSizeValue: 0,
     maxSizeUnit: 1048576,
-    rules: DEFAULT_RULES,
+    rules: defaultRules(),
     rulesVersion: 0,
   };
 }

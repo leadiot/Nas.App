@@ -71,6 +71,7 @@ export default {
   "sync.folders.enable": "啟用",
   "sync.folders.excludeDirs": "排除的目錄",
   "sync.folders.excludeDirsPlaceholder": "如：node_modules;.git;__pycache__",
+  "sync.folders.defaultRules.system": "系統產生檔案",
   "sync.folders.rulesImport": "從檔案匯入",
   "sync.folders.rulesPlaceholder": "每行一條，如 **/*.tmp、!keep.tmp",
   "sync.folders.rulesSaved": "規則已儲存並備份",
