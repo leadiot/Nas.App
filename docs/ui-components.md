@@ -247,7 +247,10 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   内建 `role="radiogroup"/"radio"`、`aria-checked` 与 ←/→/Home/End 键盘导航（跳过禁用项）；
   外观走 sc 令牌（容器 `--sc-outline` / `--sc-surface-variant`，选中项 `--sc-surface` + `--sc-primary`
   + `--sc-shadow-sm`），按 `data-platform` 差异化行高（桌面 28px、移动端 34px）。
-  已用于桌面待办的状态筛选与 `SyncFolderEditor` 的远端节点切换。
+  默认单行胶囊组；选项多或文案长时用 `wrap`（按容器宽度自适应分列，单列最小宽度由
+  `--sc-segmented-min-col` 控制，默认 120px）或 `columns`（固定列数等宽网格，优先于 `wrap`）
+  切为多行网格，按钮文案允许换行、不靠缩短文案硬塞；`v-model` / `@change` / ARIA 契约不变。
+  已用于桌面待办的状态筛选、`SyncFolderEditor` 的远端节点切换与 `QuickRuleDialog` 的规则类型选择。
 - `ScPopupMenu`：**锚定弹出菜单**（对齐 Android `PopupMenu`），统一承载移动 appbar
   「更多」溢出菜单与桌面工具栏下拉菜单。`items`（`{ key, labelKey | label, disabled? }`）、
   `align`（`start|end`，控制弹出层左右贴边）、`ariaLabel`（默认 `$t('common.field.actions')`）、

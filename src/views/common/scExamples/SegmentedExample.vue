@@ -20,6 +20,24 @@ const sizes = [
   { key: "xl", label: "暂不可用", disabled: true },
 ];
 
+const ruleKind = ref("ext");
+const ruleKinds = [
+  { key: "ext", label: "排除此扩展名" },
+  { key: "name", label: "排除此文件名" },
+  { key: "path", label: "排除此路径" },
+  { key: "dir", label: "任意层级同名目录" },
+];
+
+const fixed = ref("a");
+const fixedItems = [
+  { key: "a", label: "选项 A" },
+  { key: "b", label: "选项 B" },
+  { key: "c", label: "选项 C" },
+  { key: "d", label: "选项 D" },
+  { key: "e", label: "选项 E" },
+  { key: "f", label: "选项 F" },
+];
+
 const code = `<script setup>
 import { ref } from "vue";
 import ScSegmented from "@/components/ScSegmented.vue";
@@ -44,12 +62,20 @@ function onFilterChange() {
 
   <!-- 也可直接给 label 文案，disabled 项会被键盘导航跳过 -->
   <ScSegmented v-model="size" :items="sizes" aria-label="尺寸" />
+
+  <!-- 长文案 / 多项：wrap 按容器宽度自动分列换行，不压缩文案 -->
+  <ScSegmented v-model="ruleKind" :items="ruleKinds" aria-label="规则类型" wrap />
+
+  <!-- 固定列数：等宽网格，例如 6 项按 3 列排成两行 -->
+  <ScSegmented v-model="fixed" :items="fixedItems" :columns="3" aria-label="固定三列" />
 </template>`;
 
 const propsInfo = [
   { name: "modelValue", type: "string | number | null", default: "null", desc: "当前选中项 key（v-model），null 可作「全部」等空值项" },
   { name: "items", type: "Array", default: "[]", desc: "[{ key, label | labelKey, disabled? }]" },
   { name: "ariaLabel", type: "string", default: '""', desc: "radiogroup 的无障碍名称" },
+  { name: "wrap", type: "boolean", default: "false", desc: "自适应多行等宽网格，按容器宽度自动决定列数（单列最小宽度 --sc-segmented-min-col，默认 120px）" },
+  { name: "columns", type: "number", default: "0", desc: "固定列数（>0 时启用等宽网格，优先于 wrap）" },
   { name: "change", type: "event", default: "—", desc: "选中项变化时触发，参数为 key" },
   { name: "键盘", type: "—", default: "—", desc: "←/→/Home/End 移动焦点并选中，跳过 disabled" },
   { name: "平台外观", type: "—", default: "—", desc: "桌面 28px 行高；data-platform=mobile 时 34px" },
@@ -70,6 +96,18 @@ const propsInfo = [
         <ScSegmented v-model="size" :items="sizes" aria-label="尺寸" />
         <p style="margin: 12px 4px 0; color: var(--sc-on-surface-variant); font-size: var(--sc-font-sm)">
           当前尺寸：{{ size }}
+        </p>
+      </div>
+      <div>
+        <ScSegmented v-model="ruleKind" :items="ruleKinds" aria-label="规则类型" wrap />
+        <p style="margin: 12px 4px 0; color: var(--sc-on-surface-variant); font-size: var(--sc-font-sm)">
+          wrap 自适应网格（长文案 / 多项）：{{ ruleKind }}
+        </p>
+      </div>
+      <div>
+        <ScSegmented v-model="fixed" :items="fixedItems" :columns="3" aria-label="固定三列" />
+        <p style="margin: 12px 4px 0; color: var(--sc-on-surface-variant); font-size: var(--sc-font-sm)">
+          columns=3 固定网格：{{ fixed }}
         </p>
       </div>
     </div>

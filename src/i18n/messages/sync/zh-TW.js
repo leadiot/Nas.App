@@ -43,9 +43,9 @@ export default {
 
   // sync.quickRule（同步檔案快速新增排除規則）
   "sync.quickRule.add": "加規則",
-  "sync.quickRule.ext": "排除此副檔名",
-  "sync.quickRule.name": "排除此檔名",
-  "sync.quickRule.path": "排除此路徑",
+  "sync.quickRule.ext": "排除副檔名",
+  "sync.quickRule.name": "排除檔名",
+  "sync.quickRule.path": "排除路徑",
   "sync.quickRule.dirAny": "任意層級同名目錄",
   "sync.quickRule.dirPath": "僅此目錄",
   "sync.quickRule.kind": "規則類型",
