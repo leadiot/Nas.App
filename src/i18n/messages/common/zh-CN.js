@@ -206,6 +206,7 @@ export default {
   // common.type
   "common.type.archive": "归档",
   "common.type.audio": "音频",
+  "common.type.code": "代码",
   "common.type.image": "图片",
   "common.type.office": "办公",
   "common.type.text": "文本",

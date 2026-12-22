@@ -141,6 +141,8 @@ const ASSISTANT_CATS = [
   { value: FILE_KIND.IMAGE, label: "sync.cat.image" },
   { value: FILE_KIND.AUDIO, label: "common.type.audio" },
   { value: FILE_KIND.VIDEO, label: "common.type.video" },
+  { value: FILE_KIND.TEXT, label: "common.type.text" },
+  { value: FILE_KIND.CODE, label: "common.type.code" },
   { value: FILE_KIND.OFFICE, label: "sync.cat.office" },
   { value: FILE_KIND.ARCHIVE, label: "sync.cat.archive" },
 ];
@@ -873,8 +875,8 @@ function chooseRemotePath() {
 
         <div class="form-row">
           <label>{{ $t("sync.folders.frequency") }}</label>
-          <div class="inline-row">
-            <select v-model.number="form.feq" class="select">
+          <ScInputGroup class="frequency-group">
+            <select v-model.number="form.feq" class="select freq-mode">
               <option v-for="item in FEQ_OPTIONS" :key="item.value" :value="item.value">
                 {{ $t(item.label) }}
               </option>
@@ -887,7 +889,7 @@ function chooseRemotePath() {
                 {{ $t(item.label) }}
               </option>
             </select>
-          </div>
+          </ScInputGroup>
         </div>
 
         <div class="form-row">
@@ -906,7 +908,6 @@ function chooseRemotePath() {
 
       <template v-else-if="activeTab === 'rules'">
         <div class="form-row">
-          <label>{{ $t("sync.folders.rulesLabel") }}</label>
           <div class="rules-toolbar">
             <ScButton :disabled="busy" @click="openAssistant">
               {{ $t("sync.folders.rulesAssistant.title") }}
@@ -917,7 +918,6 @@ function chooseRemotePath() {
           </div>
           <textarea v-model="form.rules" class="input rules-textarea"
             :placeholder="$t('sync.folders.rulesPlaceholder')"></textarea>
-          <span class="hint">{{ $t("sync.folders.rulesHint") }}</span>
         </div>
 
         <div class="form-row">
@@ -1142,7 +1142,8 @@ function chooseRemotePath() {
   color: var(--sc-error);
 }
 
-.size-group {
+.size-group,
+.frequency-group {
   max-width: 100%;
 }
 
@@ -1168,6 +1169,10 @@ function chooseRemotePath() {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.freq-mode {
+  width: 100px;
 }
 
 .size-input {
