@@ -379,6 +379,29 @@ function openAssistant() {
   assistantOpen.value = true;
 }
 
+function assistantComment() {
+  const mode = t(ASSISTANT_MODES.find((item) => item.key === assistantMode.value)?.labelKey ?? "");
+  const target = t(ASSISTANT_TARGETS.find((item) => item.key === assistantTarget.value)?.labelKey ?? "");
+  let detail = "";
+
+  if (assistantTarget.value === "kind") {
+    detail = assistantKinds.value
+      .map((value) => t(ASSISTANT_CATS.find((cat) => cat.value === value)?.label ?? ""))
+      .filter(Boolean)
+      .join("、");
+  } else if (assistantTarget.value === "ext") {
+    detail = splitAssistantList(assistantExts.value)
+      .map((ext) => ext.replace(/^\./, ""))
+      .join(", ");
+  } else if (assistantTarget.value === "dir") {
+    detail = splitAssistantList(assistantDirs.value).join(", ");
+  } else {
+    detail = splitAssistantList(assistantNames.value).join(", ");
+  }
+
+  return `# ${t("sync.folders.rulesAssistant.comment", { mode, target, detail })}`;
+}
+
 function generateRules() {
   assistantError.value = "";
   const lines = [];
@@ -420,18 +443,27 @@ function generateRules() {
     return;
   }
 
+  const comment = assistantComment();
   const existing = String(form.value.rules ?? "")
-    .split("\n")
-    .map((line) => line.trimEnd())
-    .filter((line) => line.trim());
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd());
+  while (existing.length && !existing[existing.length - 1].trim()) {
+    existing.pop();
+  }
+
   if (assistantMode.value === "include") {
     // 包含场景：先忽略全部、放回目录，再放行目标；已有排除规则放在后面仍能覆盖。
     const rest = existing.filter(
       (line) => line.trim() !== "*" && line.trim() !== "!**/",
     );
-    form.value.rules = ["*", "!**/", ...unique.map((line) => `!${line}`), ...rest].join("\n");
+    while (rest.length && !rest[0].trim()) {
+      rest.shift();
+    }
+    const block = [comment, "*", "!**/", ...unique.map((line) => `!${line}`)];
+    form.value.rules = rest.length ? [...block, "", ...rest].join("\n") : block.join("\n");
   } else {
-    form.value.rules = [...existing, ...unique].join("\n");
+    const block = [comment, ...unique];
+    form.value.rules = existing.length ? [...existing, "", ...block].join("\n") : block.join("\n");
   }
   assistantOpen.value = false;
 }
