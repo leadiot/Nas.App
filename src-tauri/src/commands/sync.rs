@@ -501,7 +501,7 @@ pub async fn sync_folder_save(
         remote_path = default_remote_path(input.remote_node, &info.terminal_codes, &name);
     }
 
-    let include_all = normalize_bool(input.include_all);
+    let include_all_input = normalize_bool(input.include_all);
     let include_cats: Vec<i32> = {
         let mut cats = Vec::new();
         for cat in &input.include_cats {
@@ -512,7 +512,7 @@ pub async fn sync_folder_save(
         cats
     };
     let include_exts = normalize_exts(&input.include_exts);
-    if include_all != boolean::YES && include_cats.is_empty() && include_exts.is_empty() {
+    if include_all_input != boolean::YES && include_cats.is_empty() && include_exts.is_empty() {
         return Err(AppError::Api("请选择包含文件类型".to_string()));
     }
 
@@ -530,6 +530,24 @@ pub async fn sync_folder_save(
     let exclude_exts = normalize_exts(&input.exclude_exts);
     let exclude_docs = normalize_docs(&input.exclude_docs, true);
     let exclude_dirs = normalize_dirs(&input.exclude_dirs);
+
+    // 旧字段只在本次保存里作为迁移输入；规则表是之后的唯一规则源。
+    let legacy = LegacyRules {
+        include_all: include_all_input,
+        include_cats: encode_json_list(&include_cats),
+        include_exts: encode_json_list(&include_exts),
+        include_docs: encode_json_list(&include_docs),
+        include_dirs: encode_json_list(&include_dirs),
+        exclude_cats: encode_json_list(&exclude_cats),
+        exclude_exts: encode_json_list(&exclude_exts),
+        exclude_docs: encode_json_list(&exclude_docs),
+        exclude_dirs: encode_json_list(&exclude_dirs),
+    };
+    let legacy_rules = legacy
+        .has_any_value()
+        .then(|| legacy.to_text())
+        .filter(|text| !text.is_empty());
+    let include_all = boolean::YES;
 
     // 目录以服务端登记为准：保存时登记配置，并取回服务端编号与远端根目录。
     let configs = api::list_sync_folder_configs(&state.http, &info).await?;
@@ -554,14 +572,14 @@ pub async fn sync_folder_save(
         "feq_qty": input.feq_qty.clamp(0, MAX_FEQ_QTY),
         "feqUnit": input.feq_uom,
         "include_all": include_all,
-        "include_cats": include_cats,
-        "include_exts": include_exts,
-        "include_docs": include_docs,
-        "include_dirs": include_dirs,
-        "exclude_cats": exclude_cats,
-        "exclude_exts": exclude_exts,
-        "exclude_docs": exclude_docs,
-        "exclude_dirs": exclude_dirs,
+        "include_cats": [],
+        "include_exts": [],
+        "include_docs": [],
+        "include_dirs": [],
+        "exclude_cats": [],
+        "exclude_exts": [],
+        "exclude_docs": [],
+        "exclude_dirs": [],
         "min_size": input.min_size.max(0),
         "max_size": input.max_size.max(0),
         "res_id": existing.map(|item| item.res_id).unwrap_or(0),
@@ -607,19 +625,30 @@ pub async fn sync_folder_save(
             auto_clean: normalize_bool(input.auto_clean),
             keep_days: input.keep_days.clamp(0, 365),
             include_all,
-            include_cats: encode_json_list(&include_cats),
-            include_exts: encode_json_list(&include_exts),
-            include_docs: encode_json_list(&include_docs),
-            include_dirs: encode_json_list(&include_dirs),
-            exclude_cats: encode_json_list(&exclude_cats),
-            exclude_exts: encode_json_list(&exclude_exts),
-            exclude_docs: encode_json_list(&exclude_docs),
-            exclude_dirs: encode_json_list(&exclude_dirs),
+            include_cats: None,
+            include_exts: None,
+            include_docs: None,
+            include_dirs: None,
+            exclude_cats: None,
+            exclude_exts: None,
+            exclude_docs: None,
+            exclude_dirs: None,
             min_size: input.min_size.max(0),
             max_size: input.max_size.max(0),
         },
     )
     .await?;
+
+    if let Some(text) = legacy_rules {
+        let patterns = text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(str::to_string)
+            .collect();
+        crate::db::replace_rules(&state.db, saved, patterns).await?;
+    } else {
+        crate::db::clear_legacy_fields(&state.db, saved).await?;
+    }
 
     Ok(saved.to_string())
 }
@@ -1138,6 +1167,7 @@ pub async fn sync_rule_list(
     folder_id: String,
 ) -> AppResult<String> {
     let id = parse_id(&folder_id)?;
+    crate::db::migrate_legacy_rules_for_folder(&state.db, id).await?;
     crate::db::rules_text(&state.db, id).await.map_err(Into::into)
 }
 

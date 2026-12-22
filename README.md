@@ -1,5 +1,7 @@
 # 松果（Nas.Net）客户端
 
+[![AtomGit G-Star](https://atomgit.com/LeadIOT/Nas.App/star/new_badge.svg)](https://atomgit.com/LeadIOT/Nas.App)
+
 [English](README.en.md) | 简体中文
 
 松果（Nas.Net）是一款跨平台私有云存储软件，为个人、家庭与小团队提供简单、方便、安全的私有云服务。它可以直接运行在你已有的设备上——闲置的电脑、NAS 或任何可用的机器——把现有硬件变成一个完全由自己掌控的数据同步与备份中心。所有数据通过本地网络传输与存储，不经过第三方云端。
@@ -195,6 +197,7 @@ screenshots/            界面截图（win-* Windows、aos-* Android、wos-*/web
 ## 相关链接
 
 - 本仓库镜像：GitHub `leadiot/Nas.App`、Gitee `leadiot/nas.app`、AtomGit `LeadIOT/Nas.App`（原 GitCode，同一平台）
+- 国内 AtomGit 托管：<https://atomgit.com/LeadIOT/Nas.App>
 - 演示账户：`http://demo.c-nas.net` / 设备码 `T10000000010` / 口令 `l8mm0pjmnctft7u2`
 - 反馈交流：QQ 群 423358584
 

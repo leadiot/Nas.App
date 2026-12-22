@@ -246,3 +246,112 @@ pub async fn has_pending_backup(conn: &DatabaseConnection) -> Result<Vec<i64>, D
         .map(|item| item.id)
         .collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::schema::{
+        ensure_version_table, remove_test_database, setup_schema, write_db_version,
+    };
+    use crate::db::sync_log::get_sync_folder;
+    use sea_orm::{Database, Schema};
+
+    #[tokio::test]
+    async fn migrates_legacy_folder_fields_into_rules_table() {
+        let path = std::env::temp_dir().join(format!("nas-rules-migrate-{}.db", next_id()));
+        let url = format!("sqlite://{}?mode=rwc", path.to_string_lossy());
+        let conn = Database::connect(&url).await.expect("open temp database");
+        ensure_version_table(&conn).await.expect("version table");
+
+        let backend = conn.get_database_backend();
+        let schema = Schema::new(backend);
+        conn.execute(backend.build(&schema.create_table_from_entity(nas_cfg_folder::Entity)))
+            .await
+            .expect("folder table");
+        write_db_version(&conn, 21, "2026-12-01")
+            .await
+            .expect("legacy version");
+
+        nas_cfg_folder::ActiveModel {
+            id: Set(9),
+            terminal_id: Set(1),
+            name: Set("旧目录".to_string()),
+            local_path: Set("nas:/photos".to_string()),
+            remote_node: Set(4),
+            remote_path: Set("/Devices/photos".to_string()),
+            sync: Set(3),
+            inc: Set(1),
+            css: Set(3),
+            dss: Set(2),
+            feq: Set(1),
+            feq_qty: Set(0),
+            feq_uom: Set(0),
+            last_time: Set(0),
+            next_time: Set(0),
+            auto_clean: Set(1),
+            keep_days: Set(0),
+            include_all: Set(1),
+            include_cats: Set(None),
+            include_exts: Set(Some(r#"[".tmp"]"#.to_string())),
+            include_docs: Set(Some("thumbs.db".to_string())),
+            include_dirs: Set(Some("build".to_string())),
+            exclude_cats: Set(None),
+            exclude_exts: Set(None),
+            exclude_docs: Set(None),
+            exclude_dirs: Set(None),
+            min_size: Set(0),
+            max_size: Set(0),
+            rules_version: Set(0),
+            rules_backup_version: Set(0),
+            watch: Set(1),
+            res_id: Set(0),
+            log_id: Set(0),
+            error_code: Set(0),
+            error_message: Set(None),
+            row_status: Set(1),
+            update_time: Set(1),
+            create_time: Set(1),
+        }
+        .insert(&conn)
+        .await
+        .expect("legacy folder");
+
+        setup_schema(&conn, &path).await.expect("upgrade schema");
+
+        assert_eq!(
+            rules_text(&conn, 9).await.expect("migrated rules"),
+            "*\n!**/\n!*.tmp\n!thumbs.db\n!**/build/**"
+        );
+        let folder = get_sync_folder(&conn, 9)
+            .await
+            .expect("read folder")
+            .expect("folder exists");
+        assert_eq!(folder.include_all, boolean::YES);
+        for value in [
+            &folder.include_cats,
+            &folder.include_exts,
+            &folder.include_docs,
+            &folder.include_dirs,
+            &folder.exclude_cats,
+            &folder.exclude_exts,
+            &folder.exclude_docs,
+            &folder.exclude_dirs,
+        ] {
+            assert!(value.as_deref().map_or(true, str::is_empty));
+        }
+        assert_eq!(folder.rules_version, 1);
+        assert_eq!(folder.rules_backup_version, 0);
+
+        // 再次启动不会重复迁移或覆盖用户后续修改的规则。
+        setup_schema(&conn, &path).await.expect("recheck schema");
+        assert_eq!(rules_text(&conn, 9).await.expect("rules"), "*\n!**/\n!*.tmp\n!thumbs.db\n!**/build/**");
+        let folder = get_sync_folder(&conn, 9)
+            .await
+            .expect("read folder")
+            .expect("folder exists");
+        assert_eq!(folder.rules_version, 1);
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+}

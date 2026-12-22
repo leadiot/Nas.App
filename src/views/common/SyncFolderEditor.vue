@@ -28,7 +28,6 @@ import {
   BOOLEAN,
   CONFLICT,
   DELETE_STRATEGY,
-  FILE_KIND,
   FILE_TYPE,
   FREQUENCY,
   FREQUENCY_UNIT,
@@ -100,14 +99,6 @@ const FEQ_UNITS = [
   { value: FREQUENCY_UNIT.DAY, label: "sync.unit.day" },
 ];
 
-const CATS = [
-  { value: FILE_KIND.IMAGE, label: "sync.cat.image" },
-  { value: FILE_KIND.AUDIO, label: "common.type.audio" },
-  { value: FILE_KIND.VIDEO, label: "common.type.video" },
-  { value: FILE_KIND.OFFICE, label: "sync.cat.office" },
-  { value: FILE_KIND.ARCHIVE, label: "sync.cat.archive" },
-];
-
 const SIZE_UNITS = [
   { value: 1, label: "B" },
   { value: 1024, label: "KB" },
@@ -115,11 +106,17 @@ const SIZE_UNITS = [
   { value: 1073741824, label: "GB" },
 ];
 
+// 新建目录的默认排除项改为规则表文本，旧字段不再参与运行。
+const DEFAULT_RULES = [
+  ...DEFAULT_EXCLUDE_EXTS.split(";")
+    .filter(Boolean)
+    .map((ext) => `*.${ext.replace(/^\./, "")}`),
+  ...DEFAULT_EXCLUDE_DOCS.split(";").filter(Boolean),
+].join("\n");
+
 const TABS = [
   { key: "basic", labelKey: "sync.tab.basic" },
   { key: "policy", labelKey: "sync.folders.syncPolicy" },
-  { key: "include", labelKey: "sync.tab.include" },
-  { key: "exclude", labelKey: "sync.tab.exclude" },
   { key: "rules", labelKey: "sync.tab.rules" },
 ];
 
@@ -301,13 +298,6 @@ const remoteCurrentPath = computed(
   () => remoteStack.value[remoteStack.value.length - 1]?.path || "",
 );
 
-function splitList(text) {
-  return String(text ?? "")
-    .split(/[;；,，\n]/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-}
-
 async function importRules() {
   const path = await openFileDialog({
     multiple: false,
@@ -371,22 +361,13 @@ function emptyEditor() {
     feqUom: 0,
     autoClean: false,
     keepDays: 30,
-    includeAll: true,
-    includeCats: [],
-    includeExtsText: "",
-    includeDocsText: "",
-    includeDirsText: "",
-    excludeCats: [],
-    excludeExtsText: DEFAULT_EXCLUDE_EXTS,
-    excludeDocsText: DEFAULT_EXCLUDE_DOCS,
-    excludeDirsText: "",
     minSizeEnabled: false,
     minSizeValue: 0,
     minSizeUnit: 1024,
     maxSizeEnabled: false,
     maxSizeValue: 0,
     maxSizeUnit: 1048576,
-    rules: "",
+    rules: DEFAULT_RULES,
     rulesVersion: 0,
   };
 }
@@ -410,22 +391,13 @@ function folderToForm(item) {
     feqUom: item.feqUom ?? 0,
     autoClean: item.autoClean === BOOLEAN.YES,
     keepDays: item.keepDays || 30,
-    includeAll: item.includeAll === BOOLEAN.YES,
-    includeCats: [...(item.includeCats ?? [])],
-    includeExtsText: (item.includeExts ?? []).join(";"),
-    includeDocsText: (item.includeDocs ?? []).join(";"),
-    includeDirsText: (item.includeDirs ?? []).join(";"),
-    excludeCats: [...(item.excludeCats ?? [])],
-    excludeExtsText: (item.excludeExts ?? []).join(";"),
-    excludeDocsText: (item.excludeDocs ?? []).join(";"),
-    excludeDirsText: (item.excludeDirs ?? []).join(";"),
     minSizeEnabled: Number(item.minSize) > 0,
     minSizeValue: min.value,
     minSizeUnit: min.unit,
     maxSizeEnabled: Number(item.maxSize) > 0,
     maxSizeValue: max.value,
     maxSizeUnit: max.unit,
-    rules: "",
+    rules: item.rules || "",
     rulesVersion: Number(item.rulesVersion ?? 0),
   };
 }
@@ -478,16 +450,6 @@ function setNode(node) {
   suggestRemotePath(true);
 }
 
-function toggleCat(field, value) {
-  const list = form.value[field];
-  const index = list.indexOf(value);
-  if (index >= 0) {
-    list.splice(index, 1);
-  } else {
-    list.push(value);
-  }
-}
-
 function validate() {
   const current = form.value;
   if (!current.localPath.trim()) {
@@ -522,16 +484,6 @@ function validate() {
   ) {
     return t("sync.folders.validationInterval");
   }
-  if (
-    !current.includeAll &&
-    current.includeCats.length === 0 &&
-    splitList(current.includeExtsText).length === 0 &&
-    splitList(current.includeDocsText).length === 0 &&
-    splitList(current.includeDirsText).length === 0
-  ) {
-    return t("sync.folders.validationIncludeType");
-  }
-
   return "";
 }
 
@@ -573,15 +525,16 @@ async function save() {
       // 条件不满足时开关虽被禁用，历史值仍可能留在表单里，不能继续提交。
       autoClean: keepDaysEnabled.value && current.autoClean ? BOOLEAN.YES : BOOLEAN.NO,
       keepDays: keepDaysEnabled.value ? Number(current.keepDays) || 0 : 0,
-      includeAll: current.includeAll ? BOOLEAN.YES : BOOLEAN.NO,
-      includeCats: [...current.includeCats],
-      includeExts: splitList(current.includeExtsText),
-      includeDocs: splitList(current.includeDocsText),
-      includeDirs: splitList(current.includeDirsText),
-      excludeCats: [...current.excludeCats],
-      excludeExts: splitList(current.excludeExtsText),
-      excludeDocs: splitList(current.excludeDocsText),
-      excludeDirs: splitList(current.excludeDirsText),
+      // 过滤规则统一由规则表承载，旧 include/exclude 字段不再提交。
+      includeAll: BOOLEAN.YES,
+      includeCats: [],
+      includeExts: [],
+      includeDocs: [],
+      includeDirs: [],
+      excludeCats: [],
+      excludeExts: [],
+      excludeDocs: [],
+      excludeDirs: [],
       minSize: bytesOf(current.minSizeEnabled, current.minSizeValue, current.minSizeUnit),
       maxSize: bytesOf(current.maxSizeEnabled, current.maxSizeValue, current.maxSizeUnit),
     });
@@ -831,68 +784,17 @@ function chooseRemotePath() {
         </div>
       </template>
 
-      <template v-else-if="activeTab === 'include'">
+      <template v-else-if="activeTab === 'rules'">
         <div class="form-row">
-          <label class="checkbox">
-            <input v-model="form.includeAll" type="checkbox" />
-            {{ $t("sync.folders.includeAll") }}
-          </label>
-          <span class="hint">{{ $t("sync.folders.includeAllHint") }}</span>
-        </div>
-
-        <div class="form-row">
-          <label>{{ $t("sync.folders.fileCategories") }}</label>
-          <div class="checks">
-            <label v-for="cat in CATS" :key="cat.value" class="checkbox" :class="{ disabled: form.includeAll }">
-              <input type="checkbox" :checked="form.includeCats.includes(cat.value)" :disabled="form.includeAll"
-                @change="toggleCat('includeCats', cat.value)" />
-              {{ $t(cat.label) }}
-            </label>
+          <label>{{ $t("sync.folders.rulesLabel") }}</label>
+          <div class="rules-toolbar">
+            <ScButton :disabled="busy" @click="importRules">
+              {{ $t("sync.folders.rulesImport") }}
+            </ScButton>
           </div>
-        </div>
-
-        <div class="form-row">
-          <label>{{ $t("sync.folders.customExts") }}</label>
-          <input v-model="form.includeExtsText" class="input" :disabled="form.includeAll"
-            :placeholder="$t('sync.folders.extsPlaceholder')" />
-          <span class="hint">{{ $t("sync.folders.extsHint") }}</span>
-        </div>
-
-        <div class="form-row">
-          <label>{{ $t("sync.folders.includeNames") }}</label>
-          <input v-model="form.includeDocsText" class="input" :disabled="form.includeAll"
-            :placeholder="$t('sync.folders.includeNamesPlaceholder')" />
-          <span class="hint">{{ $t("sync.folders.includeNamesHint") }}</span>
-        </div>
-
-        <div class="form-row">
-          <label>{{ $t("sync.folders.includeDirs") }}</label>
-          <input v-model="form.includeDirsText" class="input" :disabled="form.includeAll"
-            :placeholder="$t('sync.folders.includeDirsPlaceholder')" />
-          <span class="hint">{{ $t("sync.folders.dirsHint") }}</span>
-        </div>
-      </template>
-
-      <template v-else-if="activeTab === 'exclude'">
-        <div class="form-row">
-          <label>{{ $t("sync.folders.excludeExts") }}</label>
-          <input v-model="form.excludeExtsText" class="input"
-            :placeholder="$t('sync.folders.excludeExtsPlaceholder')" />
-          <span class="hint">{{ $t("sync.folders.extsHint") }}</span>
-        </div>
-
-        <div class="form-row">
-          <label>{{ $t("sync.folders.excludeNames") }}</label>
-          <input v-model="form.excludeDocsText" class="input"
-            :placeholder="$t('sync.folders.excludeNamesPlaceholder')" />
-          <span class="hint">{{ $t("sync.folders.excludeNamesHint") }}</span>
-        </div>
-
-        <div class="form-row">
-          <label>{{ $t("sync.folders.excludeDirs") }}</label>
-          <input v-model="form.excludeDirsText" class="input"
-            :placeholder="$t('sync.folders.excludeDirsPlaceholder')" />
-          <span class="hint">{{ $t("sync.folders.dirsHint") }}</span>
+          <textarea v-model="form.rules" class="input rules-textarea"
+            :placeholder="$t('sync.folders.rulesPlaceholder')"></textarea>
+          <span class="hint">{{ $t("sync.folders.rulesHint") }}</span>
         </div>
 
         <div class="form-row">
@@ -925,20 +827,6 @@ function chooseRemotePath() {
               </option>
             </select>
           </div>
-        </div>
-      </template>
-
-      <template v-else-if="activeTab === 'rules'">
-        <div class="form-row">
-          <label>{{ $t("sync.folders.rulesLabel") }}</label>
-          <div class="rules-toolbar">
-            <ScButton :disabled="busy" @click="importRules">
-              {{ $t("sync.folders.rulesImport") }}
-            </ScButton>
-          </div>
-          <textarea v-model="form.rules" class="input rules-textarea"
-            :placeholder="$t('sync.folders.rulesPlaceholder')"></textarea>
-          <span class="hint">{{ $t("sync.folders.rulesHint") }}</span>
         </div>
       </template>
     </div>

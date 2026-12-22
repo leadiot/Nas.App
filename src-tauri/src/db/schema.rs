@@ -618,8 +618,7 @@ where
             )
             .await?;
         }
-        // 旧 include/exclude 字段一次性展开为规则表，并清空旧字段。
-        super::migrate_legacy_rules(conn).await?;
+        // 旧 include/exclude 字段的数据迁移在事务提交后的 ensure_schema 中统一执行。
     }
 
     Ok(())

@@ -188,28 +188,24 @@ impl RuleSet {
             return false;
         }
         let mut ignored = false;
-        let mut parent_ignored = false;
+        let mut dir_ignored = false;
+        // 父目录被排除后，子项不能被 ! 救回；除非后续规则明确放回了该父目录。
+        let mut parent_locked = false;
         let segments: Vec<&str> = path.split('/').collect();
 
         for rule in &self.rules {
-            // 父目录被忽略时，子项不能被 ! 救回；先按祖先链判定。
+            if !parent_locked && !(rule.dir_only && !is_dir) && rule_matches(rule, &path) {
+                ignored = !rule.negated;
+            }
             for end in 1..segments.len() {
                 let ancestor = segments[..end].join("/");
                 if rule_matches(rule, &ancestor) {
-                    parent_ignored = !rule.negated;
+                    dir_ignored = !rule.negated;
+                    parent_locked = !rule.negated;
                 }
             }
-            if parent_ignored {
-                continue;
-            }
-            if rule.dir_only && !is_dir {
-                continue;
-            }
-            if rule_matches(rule, &path) {
-                ignored = !rule.negated;
-            }
         }
-        parent_ignored || ignored
+        dir_ignored || ignored
     }
 }
 
@@ -241,7 +237,7 @@ fn parse_line(line: &str) -> Result<Option<Rule>, String> {
         anchored = true;
         pattern.remove(0);
     }
-    if pattern.is_empty() || pattern == "*" || (dir_only && pattern == "?") {
+    if pattern.is_empty() || (dir_only && pattern == "?") {
         return Ok(None);
     }
 
@@ -384,5 +380,78 @@ mod tests {
     fn last_match_wins() {
         let text = "*.log\n!keep.log\n*.log";
         assert!(ignored(text, "keep.log", false));
+    }
+
+    #[test]
+    fn parent_exclusion_cannot_be_rescued_by_child_rule() {
+        assert!(ignored("build/\n!build/keep.txt", "build/keep.txt", false));
+        assert!(!ignored("build/\n!build/\n!build/keep.txt", "build/keep.txt", false));
+    }
+
+    #[test]
+    fn migrates_json_excludes() {
+        let legacy = LegacyRules {
+            include_all: boolean::YES,
+            exclude_exts: Some(r#"[" .tmp",".log"]"#.to_string()),
+            exclude_docs: Some(r#"["thumbs.db","*.part"]"#.to_string()),
+            exclude_dirs: Some(r#"["build","a/cache"]"#.to_string()),
+            ..Default::default()
+        };
+        let text = legacy.to_text();
+        assert_eq!(
+            text,
+            "*.tmp\n*.log\nthumbs.db\n*.part\n**/build/\n**/a/cache/"
+        );
+        let set = RuleSet::parse(&text).unwrap();
+        assert!(set.is_ignored("x/a.tmp", false));
+        assert!(set.is_ignored("x/build/y.txt", false));
+        assert!(set.is_ignored("x/a/cache/z.txt", false));
+        assert!(!set.is_ignored("x/a.txt", false));
+    }
+
+    #[test]
+    fn migrates_whitelist_with_exclude_priority() {
+        let legacy = LegacyRules {
+            include_all: boolean::NO,
+            include_exts: Some(r#"[".jpg"]"#.to_string()),
+            include_docs: Some("readme-?.md".to_string()),
+            include_dirs: Some("docs".to_string()),
+            exclude_exts: Some(r#"["tmp"]"#.to_string()),
+            ..Default::default()
+        };
+        let text = legacy.to_text();
+        assert_eq!(
+            text,
+            "*\n!**/\n!*.jpg\n!readme-?.md\n!**/docs/**\n*.tmp"
+        );
+        let set = RuleSet::parse(&text).unwrap();
+        assert!(!set.is_ignored("a/photo.jpg", false));
+        assert!(set.is_ignored("a/note.txt", false));
+        assert!(!set.is_ignored("docs/guide.txt", false));
+        assert!(!set.is_ignored("x/docs/y/guide.txt", false));
+        // 旧排除项写在最后，与旧逻辑一样压过包含项。
+        assert!(set.is_ignored("a/photo.tmp", false));
+        // 目录本身仍可进入，才能继续扫描其中的放行文件。
+        assert!(!set.is_ignored("a", true));
+    }
+
+    #[test]
+    fn migrates_categories_and_escapes_literal_patterns() {
+        let legacy = LegacyRules {
+            include_all: boolean::YES,
+            exclude_cats: Some("[41]".to_string()),
+            exclude_docs: Some("!important.txt".to_string()),
+            exclude_dirs: Some("[abc]".to_string()),
+            ..Default::default()
+        };
+        let text = legacy.to_text();
+        assert!(text.contains("*.jpg"));
+        assert!(text.contains("\\!important.txt"));
+        assert!(text.contains("**/\\[abc\\]/"));
+        let set = RuleSet::parse(&text).unwrap();
+        assert!(set.is_ignored("a/photo.jpg", false));
+        assert!(set.is_ignored("x/!important.txt", false));
+        assert!(set.is_ignored("x/[abc]/y.txt", false));
+        assert!(!set.is_ignored("x/a/y.txt", false));
     }
 }

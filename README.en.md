@@ -1,5 +1,7 @@
 # Songguo (Nas.Net) Client
 
+[![AtomGit G-Star](https://atomgit.com/LeadIOT/Nas.App/star/new_badge.svg)](https://atomgit.com/LeadIOT/Nas.App)
+
 English | [简体中文](README.md)
 
 Songguo (Nas.Net) is a cross-platform private cloud storage application for individuals, families and small teams. It runs directly on hardware you already own — an idle computer, a NAS, any available machine — turning it into a data sync and backup center that you fully control. All data is transferred and stored over your local network; nothing passes through a third-party cloud.
@@ -195,6 +197,7 @@ screenshots/            UI screenshots (win-* Windows, aos-* Android, wos-*/web-
 ## Links
 
 - Mirrors of this repository: GitHub `leadiot/Nas.App`, Gitee `leadiot/nas.app`, AtomGit `LeadIOT/Nas.App` (formerly GitCode, same platform)
+- Hosted on AtomGit: <https://atomgit.com/LeadIOT/Nas.App>
 - Demo account: `http://demo.c-nas.net` / device code `T10000000010` / password `l8mm0pjmnctft7u2`
 - Discussion: QQ group 423358584
 
