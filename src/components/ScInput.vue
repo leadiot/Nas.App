@@ -1,9 +1,9 @@
 <!--
- * ScInput —— sc 体系输入框。对齐旧 .input，改用 sc 令牌，增加前后缀槽与可清空。
- * 通过 v-model 双向绑定；透传原生属性（type/placeholder/maxlength 等）。
+ * ScInput —— sc 体系输入框。对齐旧 .input，改用 sc 令牌，支持边框内 prefix/suffix 与
+ * prefix-icon/suffix-icon、边框外 prepend/append 与可清空；v-model 支持 .number/.trim，透传原生属性。
  -->
 <script setup>
-import { computed } from "vue";
+import { computed, useSlots } from "vue";
 import ScIcon from "./ScIcon.vue";
 
 const props = defineProps({
@@ -17,16 +17,38 @@ const props = defineProps({
     default: "default",
     validator: (v) => ["default", "large", "small"].includes(v),
   },
+  // 边框内的图标快捷写法，与 prefix/suffix 槽互斥（槽优先）。
+  prefixIcon: { type: String, default: "" },
+  suffixIcon: { type: String, default: "" },
+  // 边框外的前后置内容，与同名 slot 二选一（slot 优先）。
+  prepend: { type: [String, Number], default: "" },
+  append: { type: [String, Number], default: "" },
+  modelModifiers: { type: Object, default: () => ({}) },
 });
 
 const emit = defineEmits(["update:modelValue", "clear", "focus", "blur"]);
+const slots = useSlots();
 
 const hasValue = computed(
   () => props.modelValue !== "" && props.modelValue !== null && props.modelValue !== undefined,
 );
+const hasText = (value) => value !== "" && value !== null && value !== undefined;
+const hasPrepend = computed(() => Boolean(slots.prepend) || hasText(props.prepend));
+const hasAppend = computed(() => Boolean(slots.append) || hasText(props.append));
+const hasAffix = computed(() => hasPrepend.value || hasAppend.value);
 
 function onInput(event) {
-  emit("update:modelValue", event.target.value);
+  let value = event.target.value;
+  if (props.modelModifiers.trim && typeof value === "string") {
+    value = value.trim();
+  }
+  if (props.modelModifiers.number) {
+    const parsed = Number(value);
+    if (!Number.isNaN(parsed)) {
+      value = parsed;
+    }
+  }
+  emit("update:modelValue", value);
 }
 function clear() {
   emit("update:modelValue", "");
@@ -39,31 +61,45 @@ function clear() {
     class="sc-input"
     :class="[
       `sc-input--${size}`,
-      { 'is-disabled': disabled, 'is-clearable': clearable && hasValue && !disabled && !readonly },
+      {
+        'is-disabled': disabled,
+        'is-clearable': clearable && hasValue && !disabled && !readonly,
+        'has-affix': hasAffix,
+        'has-prepend': hasPrepend,
+        'has-append': hasAppend,
+      },
     ]"
   >
-    <span v-if="$slots.prefix" class="sc-input__affix"><slot name="prefix" /></span>
-    <input
-      class="sc-input__inner"
-      :type="type"
-      :value="modelValue"
-      :disabled="disabled"
-      :readonly="readonly"
-      v-bind="$attrs"
-      @input="onInput"
-      @focus="emit('focus', $event)"
-      @blur="emit('blur', $event)"
-    />
-    <button
-      v-if="clearable && hasValue && !disabled && !readonly"
-      type="button"
-      class="sc-input__clear"
-      :aria-label="$t('common.action.clear')"
-      @click="clear"
-    >
-      <ScIcon name="close" />
-    </button>
-    <span v-else-if="$slots.suffix" class="sc-input__affix"><slot name="suffix" /></span>
+    <span v-if="hasPrepend" class="sc-input__prepend"><slot name="prepend">{{ prepend }}</slot></span>
+    <div class="sc-input__control">
+      <span v-if="$slots.prefix || prefixIcon" class="sc-input__affix">
+        <slot name="prefix"><ScIcon v-if="prefixIcon" :name="prefixIcon" /></slot>
+      </span>
+      <input
+        class="sc-input__inner"
+        :type="type"
+        :value="modelValue"
+        :disabled="disabled"
+        :readonly="readonly"
+        v-bind="$attrs"
+        @input="onInput"
+        @focus="emit('focus', $event)"
+        @blur="emit('blur', $event)"
+      />
+      <button
+        v-if="clearable && hasValue && !disabled && !readonly"
+        type="button"
+        class="sc-input__clear"
+        :aria-label="$t('common.action.clear')"
+        @click="clear"
+      >
+        <ScIcon name="close" />
+      </button>
+      <span v-else-if="$slots.suffix || suffixIcon" class="sc-input__affix">
+        <slot name="suffix"><ScIcon v-if="suffixIcon" :name="suffixIcon" /></slot>
+      </span>
+    </div>
+    <span v-if="hasAppend" class="sc-input__append"><slot name="append">{{ append }}</slot></span>
   </div>
 </template>
 
@@ -71,7 +107,7 @@ function clear() {
 .sc-input {
   display: inline-flex;
   align-items: center;
-  gap: var(--sc-space-2);
+  gap: 0;
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--sc-outline);
@@ -94,6 +130,77 @@ function clear() {
 .sc-input--small {
   height: 26px;
   font-size: var(--sc-font-xs);
+}
+
+.sc-input__control {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--sc-space-2);
+  height: 100%;
+}
+
+/* 有前后置块时把边框与内边距移到 control，三者共用同一高度与描边。 */
+.sc-input.has-affix {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+.sc-input.has-affix:focus-within {
+  border-color: transparent;
+}
+.sc-input.has-affix .sc-input__control {
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--sc-outline);
+  border-radius: var(--sc-radius-sm);
+  background: var(--sc-surface);
+  transition: border-color var(--sc-motion-fast) var(--sc-ease);
+}
+.sc-input.has-affix:focus-within .sc-input__control {
+  position: relative;
+  z-index: 1;
+  border-color: var(--sc-focus-ring);
+}
+.sc-input.has-prepend .sc-input__control {
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.sc-input.has-append .sc-input__control {
+  border-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.sc-input__prepend,
+.sc-input__append {
+  display: inline-flex;
+  flex: none;
+  align-self: stretch;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--sc-outline);
+  background: var(--sc-surface-variant);
+  color: var(--sc-on-surface-hint);
+}
+.sc-input__prepend {
+  border-right: 0;
+  border-top-left-radius: var(--sc-radius-sm);
+  border-bottom-left-radius: var(--sc-radius-sm);
+}
+.sc-input__append {
+  border-left: 0;
+  border-top-right-radius: var(--sc-radius-sm);
+  border-bottom-right-radius: var(--sc-radius-sm);
+}
+.sc-input__prepend :deep(svg),
+.sc-input__append :deep(svg) {
+  width: 16px;
+  height: 16px;
 }
 
 .sc-input__inner {

@@ -8,6 +8,7 @@ import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScInput from "@/components/ScInput.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScSegmented from "@/components/ScSegmented.vue";
 import ScTabs from "@/components/ScTabs.vue";
@@ -897,11 +898,8 @@ function chooseRemotePath() {
             <input v-model="form.autoClean" type="checkbox" :disabled="!keepDaysEnabled" />
             {{ $t("sync.folders.keepEnabled") }}
           </label>
-          <div class="inline-row">
-            <input v-model.number="form.keepDays" class="input size-input" type="number" min="1" max="365"
-              :disabled="!keepDaysEnabled || !form.autoClean" />
-            <span class="hint">{{ $t("sync.unit.day") }}</span>
-          </div>
+          <ScInput v-model.number="form.keepDays" class="size-input" type="number" min="1" max="365"
+            :disabled="!keepDaysEnabled || !form.autoClean" :append="$t('sync.unit.day')" />
           <span class="hint">{{ $t("sync.folders.keepHint") }}</span>
         </div>
       </template>
@@ -1163,12 +1161,6 @@ function chooseRemotePath() {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-}
-
-.inline-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .freq-mode {

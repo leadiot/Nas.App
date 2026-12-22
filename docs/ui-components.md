@@ -178,7 +178,9 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   --sc-slider-thumb-size / --sc-slider-height` 覆盖；双引擎伪元素样式内聚在组件里。
   已替换桌面音频播放器（进度 + 音量）与移动端音频 / 视频播放器共 4 处原生 range，
   原 `.au-range` 伪元素样式与冗余的 `progressPercent/progressStyle` 状态已删除。
-- `ScInput`：`v-model`、`clearable`、`size`、`#prefix/#suffix`。
+- `ScInput`：`v-model`（含 `.number` / `.trim`）、`clearable`、`size`、`#prefix/#suffix`；
+  边框内新增 `prefix-icon` / `suffix-icon` props（ScIcon 名称，槽优先），边框外新增
+  `prepend` / `append` props 与同名槽，实现 Element Plus 风格的前后置块，二者可同时使用。
 - `ScInputGroup`：纯拼合容器，把相邻 `input` / `ScInput` / `ScButton` 拼成一个视觉整体。
   容器只管外观——`gap:0`、相邻 `-1px` 负边距、接缝圆角裁 0、聚焦时抬 `z-index`；
   不渲染额外 DOM 层，不接管 `v-model` / 事件 / 请求，业务留在页面。
