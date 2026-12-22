@@ -19,6 +19,14 @@
 
 桌面两端共用同一套界面与交互，仅打包格式和系统集成不同；移动端有独立的页面布局与导航，不使用桌面组件。
 
+## 下载
+
+发布包随标签由 CI 自动构建，并同步到各平台 Release，国内推荐直接走 AtomGit：
+
+- **AtomGit Releases**（推荐）：<https://atomgit.com/LeadIOT/Nas.App/releases>
+- 其他镜像：GitHub Releases、Gitee Releases
+- 客户端自动更新从 <http://www.c-nas.net/updates/latest.json> 拉取清单，更新包直链指向 AtomGit 附件
+
 ## 一套代码，多端运行
 
 ```
@@ -145,7 +153,7 @@ npm run build:release:linux    # Linux（deb + AppImage，需在有 WebKitGTK �
 
 `scripts/pack.ps1` 是本地与 CI 共用的打包脚本：自动识别当前主机平台（Tauri 不能交叉编译，传入其它平台会报错），按平台选用 `tauri.*.release.conf.json`，整理平台专用安装包 / 更新包 / `.sig`，生成免安装通用包 `*-portable.zip`（解压即用、不写注册表、不参与自动更新），并为每个发布文件生成 `.sha256` 与 `*.manifest.json` 清单。产物默认输出到 `artifacts/`，可用 `-OutputDir` 指定，`-SkipBuild` 可跳过构建仅重打包已有产物。各包用途见随包 `readme.txt`。
 
-向 `master` 提 PR 会触发 `.github/workflows/release.yml` 的前端构建与 Rust 单元测试（不打包、不发布）；推送 `vX.Y.Z` 标签会额外用 2 台 runner 并行打包 Windows x86_64、Linux x86_64（一个平台一台机器），同时单独打 Android 的通用 APK / AAB 与分 ABI 专用 APK。`scripts/gen-latest-json.mjs` 汇总桌面产物与 `.sig` 生成 `latest.json`，并把安装包、免安装通用包与校验文件挂到 GitHub Release。
+向 `master` 提 PR 会触发 `.github/workflows/release.yml` 的前端构建与 Rust 单元测试（不打包、不发布）；推送 `vX.Y.Z` 标签会额外用 2 台 runner 并行打包 Windows x86_64、Linux x86_64（一个平台一台机器），同时单独打 Android 的通用 APK / AAB 与分 ABI 专用 APK。`scripts/gen-latest-json.mjs` 汇总桌面产物与 `.sig` 生成 `latest.json`，并把安装包、免安装通用包与校验文件挂到 GitHub Release，再同步到 AtomGit / Gitee 镜像。
 
 Android 发布包在 CI 中签名，需在仓库 Secrets 配置 `ANDROID_KEY_BASE64`（upload keystore 的 base64）、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。本地打发布包时先按 Tauri 文档生成 keystore 并写入 `src-tauri/gen/android/keystore.properties`，再执行 `npm run tauri android build`；缺少该文件时只能得到未签名包。**Android 不参与自动更新**，APK / AAB 需手动分发。
 
@@ -196,8 +204,9 @@ screenshots/            界面截图（win-* Windows、aos-* Android、wos-*/web
 
 ## 相关链接
 
-- 本仓库镜像：GitHub `leadiot/Nas.App`、Gitee `leadiot/nas.app`、AtomGit `LeadIOT/Nas.App`（原 GitCode，同一平台）
-- 国内 AtomGit 托管：<https://atomgit.com/LeadIOT/Nas.App>
+- **国内首选（AtomGit）**：<https://atomgit.com/LeadIOT/Nas.App>
+- 发布包下载（AtomGit Releases）：<https://atomgit.com/LeadIOT/Nas.App/releases>
+- 其他镜像：GitHub `leadiot/Nas.App`、Gitee `leadiot/nas.app`（AtomGit 原 GitCode，同一平台）
 - 演示账户：`http://demo.c-nas.net` / 设备码 `T10000000010` / 口令 `l8mm0pjmnctft7u2`
 - 反馈交流：QQ 群 423358584
 

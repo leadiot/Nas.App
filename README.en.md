@@ -19,6 +19,14 @@ This repository is its **unified client**: one codebase, one Rust core and one V
 
 Both desktop platforms share the same interface and interactions, differing only in package format and system integration. Mobile has its own layouts and navigation and does not reuse desktop components.
 
+## Download
+
+Release packages are built in CI on tags and mirrored to each platform's Releases. In mainland China, AtomGit is recommended:
+
+- **AtomGit Releases** (recommended): <https://atomgit.com/LeadIOT/Nas.App/releases>
+- Other mirrors: GitHub Releases, Gitee Releases
+- Auto-update fetches its manifest from <http://www.c-nas.net/updates/latest.json>, with package URLs pointing at AtomGit attachments
+
 ## One codebase, many platforms
 
 ```
@@ -145,7 +153,7 @@ npm run build:release:linux    # Linux (deb + AppImage, needs a machine with Web
 
 `scripts/pack.ps1` is the packaging script shared by local builds and CI: it detects the host platform (Tauri cannot cross-compile, so passing another platform fails), picks the matching `tauri.*.release.conf.json`, collects platform-specific installers / updater bundles / `.sig` files, builds a portable `*-portable.zip` (extract and run, no installer, no auto-update), and emits a `.sha256` per release file plus a `*.manifest.json` inventory. Output defaults to `artifacts/`; use `-OutputDir` to override and `-SkipBuild` to repackage existing artifacts. See the bundled `readme.txt` for details on each package.
 
-A pull request against `master` triggers `.github/workflows/release.yml` for the frontend build and Rust unit tests (no packaging or publishing). Pushing a `vX.Y.Z` tag additionally builds Windows x86_64 and Linux x86_64 on two runners in parallel (one platform per machine), plus Android universal APK / AAB and per-ABI APKs separately. `scripts/gen-latest-json.mjs` collects the desktop artifacts and their `.sig` files into `latest.json`, and all installers, portable bundles and checksums are attached to a GitHub Release.
+A pull request against `master` triggers `.github/workflows/release.yml` for the frontend build and Rust unit tests (no packaging or publishing). Pushing a `vX.Y.Z` tag additionally builds Windows x86_64 and Linux x86_64 on two runners in parallel (one platform per machine), plus Android universal APK / AAB and per-ABI APKs separately. `scripts/gen-latest-json.mjs` collects the desktop artifacts and their `.sig` files into `latest.json`, and all installers, portable bundles and checksums are attached to a GitHub Release and then mirrored to AtomGit / Gitee.
 
 Android release builds are signed in CI: configure the repository secrets `ANDROID_KEY_BASE64` (base64 of the upload keystore), `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. For local release builds, generate a keystore as described in the Tauri docs, write `src-tauri/gen/android/keystore.properties`, then run `npm run tauri android build`; without that file the output is unsigned. **Android does not take part in auto-updates** — distribute the APK / AAB manually.
 
@@ -196,8 +204,9 @@ screenshots/            UI screenshots (win-* Windows, aos-* Android, wos-*/web-
 
 ## Links
 
-- Mirrors of this repository: GitHub `leadiot/Nas.App`, Gitee `leadiot/nas.app`, AtomGit `LeadIOT/Nas.App` (formerly GitCode, same platform)
-- Hosted on AtomGit: <https://atomgit.com/LeadIOT/Nas.App>
+- **AtomGit (recommended)**: <https://atomgit.com/LeadIOT/Nas.App>
+- Downloads (AtomGit Releases): <https://atomgit.com/LeadIOT/Nas.App/releases>
+- Other mirrors: GitHub `leadiot/Nas.App`, Gitee `leadiot/nas.app` (AtomGit was formerly GitCode, same platform)
 - Demo account: `http://demo.c-nas.net` / device code `T10000000010` / password `l8mm0pjmnctft7u2`
 - Discussion: QQ group 423358584
 
