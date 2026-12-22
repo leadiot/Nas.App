@@ -38,7 +38,7 @@ import {
   SYNC_MODE,
   WATCH,
 } from "@/enums";
-import { showToast, usePageToast } from "@/composables/useToast";
+import { usePageToast } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 import {
   DEFAULT_EXCLUDE_DOCS,
@@ -726,6 +726,7 @@ async function save() {
   const current = form.value;
   busy.value = true;
   editorError.value = "";
+  let backedUp = true;
 
   try {
     const savedId = await syncFolderSave({
@@ -762,14 +763,9 @@ async function save() {
     if (ruleFolderId) {
       const result = await syncRuleSave(String(ruleFolderId), current.rules || "");
       current.rulesVersion = result.version;
-      showToast(
-        result.backedUp
-          ? t("sync.folders.rulesSaved")
-          : t("sync.folders.rulesSavedPending"),
-        result.backedUp ? "success" : "warning",
-      );
+      backedUp = result.backedUp;
     }
-    emit("saved");
+    emit("saved", { backedUp });
   } catch (e) {
     editorError.value = errorText(e);
   } finally {

@@ -4,7 +4,7 @@
 
 现有同步目录的 include/exclude 配置以 8 个定长字段存放在 `nas_cfg_folder`（`src-tauri/src/db/entities.rs:84`），前端是单行输入框，规则较多时无法维护；保存端把规则编码为 JSON 数组写库（`src-tauri/src/commands/sync.rs:598`），过滤器却按分号明文解析（`src-tauri/src/sync/filter.rs:26`），且扩展名保存时带点、匹配时不带点，导致新保存的规则可能不生效。
 
-本方案新增一张本地规则表，用有序规则列表统一表达包含 / 排除，支持大量规则、Git ignore 风格语法、修改后立即生效，并通过服务端备份支持换新设备恢复配置。
+本方案新增一张本地规则表，用有序规则列表统一表达包含 / 排除，支持大量规则、Git ignore 风格语法，修改后保存到本地表并在下次扫描时生效，并通过服务端备份支持换新设备恢复配置。
 
 ## 目标与边界
 
@@ -12,7 +12,7 @@
 
 - 规则数量不再受 1024 字符限制；
 - 规则按目录独立配置，支持 `*`、`?`、`[abc]`、`**`、`!`、目录规则、锚定路径；
-- 本地修改规则后立即生效，并触发一次全量重扫；
+- 本地修改规则后保存到规则表，下次启动同步时按调度读取新规则并执行全量扫描（人工频次仍由用户手动触发扫描）；
 - 规则变化不会把已同步文件误判为本地删除；
 - 服务端保存规则备份，新设备恢复目录时带回规则；
 - 旧 include/exclude 配置迁移到规则表并清空旧字段，规则表成为唯一规则源。
@@ -34,7 +34,7 @@ SyncFolderEditor 多行规则编辑
 sync_rule_save 命令
         │
         ├─ 本地事务：替换 nas_sync_rule 行 + 递增 nas_cfg_folder.rules_version
-        ├─ 规则缓存失效 + force_full 重扫
+        ├─ 规则写入本地表（不触发扫描）
         └─ 立即调用服务端备份（失败标脏，联网后重试）
                      │
                      ▼
@@ -138,14 +138,13 @@ DB 版本：`21 → 22`，在 `upgrade_schema` 增加 `if from < 22` 迁移块�
 
 1. `sync_rule_save` 校验规则文本；
 2. 本地事务替换 `nas_sync_rule` 全部行，`rules_version` 递增；
-3. 规则缓存按新版本失效；
-4. 通过该目录 controller 设置 `force_full`（复用 `src-tauri/src/sync/scheduler.rs:570` 的写法）；
-5. 立即上传服务端备份；
-6. 成功后把 `rules_backup_version` 写为新的 `rules_version`。
+3. 因目录处于停止状态，不设置 `force_full`、不提交扫描；下次启动同步时调度循环新建 `FolderState`，首轮即全量扫描并重新读取规则；
+4. 立即上传服务端备份；
+5. 成功后把 `rules_backup_version` 写为新的 `rules_version`。
 
 离线或备份失败：
 
-1. 本地规则立即生效，不回滚；
+1. 本地规则保存成功并等待下次同步生效，不回滚；
 2. `rules_version > rules_backup_version` 保持脏状态；
 3. 在应用启动、网络恢复、任一目录 tick 成功、用户再次保存时重试；
 4. 可选 1 分钟兜底重试，只处理脏目录；
@@ -194,7 +193,7 @@ DB 版本：`21 → 22`，在 `upgrade_schema` 增加 `if from < 22` 迁移块�
 新增命令：
 
 - `sync_rule_list(folderId)`：返回多行规则文本；
-- `sync_rule_save(folderId, text)`：校验、替换本地规则、触发重扫与备份；
+- `sync_rule_save(folderId, text)`：校验、替换本地规则并尝试备份，不触发扫描；
 - `sync_rule_import(path)`：可选，读取用户选择的文本文件填入编辑器，不再运行时读取该文件。
 
 均在 `src-tauri/src/lib.rs` 注册，在 `src/api/index.js` 导出。
@@ -209,7 +208,7 @@ DB 版本：`21 → 22`，在 `upgrade_schema` 增加 `if from < 22` 迁移块�
 - 助手的文件类型覆盖图像 / 音频 / 视频 / 文本 / 代码 / 办公 / 归档 / 临时文件 / 日志 / 备份，常用扩展名列表在 `syncDefaults.js`，文本、代码、临时、日志、备份分开维护，后三类为助手专用枚举，仅用于生成规则，不改变服务端 `kind` 分类；
 - 最小 / 最大文件大小与同步频次都用 `ScInputGroup` 拼合数值输入与单位 / 模式选择，换算逻辑不变；
 - 可选“从文件导入”按钮，使用 `@tauri-apps/plugin-dialog` 的 `open`；
-- 保存时调用 `sync_rule_save`，再走原 `syncFolderSave` 做目录配置备份；
+- 保存时先走 `syncFolderSave`，再调用 `sync_rule_save`；目录页只显示一条「配置与规则已保存」提示，规则备份状态通过 `saved` 事件传给列表页；
 - 三语文案补齐到 `sync/{zh-CN,zh-TW,en}.js`。
 
 规则文本上限建议 256 KB 或 10000 行；解析错误直接报错，不静默丢弃规则。
@@ -228,7 +227,7 @@ DB 版本：`21 → 22`，在 `upgrade_schema` 增加 `if from < 22` 迁移块�
 ## 验收标准
 
 - 规则数量超过旧字段上限仍能保存和生效；
-- 修改规则后本设备立即重扫并使用新规则；
+- 修改规则后本设备下次启动时使用新规则做全量扫描；
 - 新排除文件不产生删除日志，取消排除后重新上传；
 - 旧 include/exclude 配置迁移后旧字段清空，规则表行为与原配置一致；
 - 在线保存规则后服务端可看到备份；

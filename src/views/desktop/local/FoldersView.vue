@@ -159,9 +159,11 @@ function openEdit(row) {
   editorOpen.value = true;
 }
 
-async function onEditorSaved() {
+async function onEditorSaved(payload) {
   editorOpen.value = false; error.value = "";
-  notice.value = t("sync.folders.saved");
+  notice.value = payload?.backedUp === false
+    ? t("sync.folders.savedWithRulesPending")
+    : t("sync.folders.savedWithRules");
   await refresh();
 }
 

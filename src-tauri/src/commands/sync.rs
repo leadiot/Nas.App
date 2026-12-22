@@ -1172,17 +1172,16 @@ pub async fn sync_rule_list(
 }
 
 /// 替换某目录的规则：本地立即生效，随后尝试备份到服务端。
+/// 目录仅在停止状态可编辑，不主动触发扫描；下次启动同步时调度循环会重新读取规则并执行全量扫描。
 #[tauri::command]
 pub async fn sync_rule_save(
     state: tauri::State<'_, AppState>,
-    engine: tauri::State<'_, crate::sync::SyncEngine>,
     folder_id: String,
     text: String,
 ) -> AppResult<SyncRuleSaveResult> {
     let id = parse_id(&folder_id)?;
     let lines = validate_rules(&text)?;
     let version = crate::db::replace_rules(&state.db, id, lines).await?;
-    let _ = engine.submit_scan(id).await;
 
     let rules_text = crate::db::rules_text(&state.db, id).await.unwrap_or_default();
     let backed_up = match crate::db::get_sync_folder(&state.db, id).await? {
