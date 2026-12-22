@@ -41,6 +41,22 @@ export default {
   // sync.files
   "sync.files.description": "浏览所选同步目录中的本地文件，可进入子目录或打开文件预览。",
 
+  // sync.quickRule（同步文件快捷添加排除规则）
+  "sync.quickRule.add": "加规则",
+  "sync.quickRule.ext": "排除此扩展名",
+  "sync.quickRule.name": "排除此文件名",
+  "sync.quickRule.path": "排除此路径",
+  "sync.quickRule.dir": "排除此目录",
+  "sync.quickRule.kind": "规则类型",
+  "sync.quickRule.preview": "将添加：{rule}",
+  "sync.quickRule.hint": "排除后，下次启动同步时该文件（夹）不再参与同步。",
+  "sync.quickRule.confirm": "添加到过滤规则",
+  "sync.quickRule.comment": "从同步文件添加：{name}（{kind}）",
+  "sync.quickRule.added": "已添加排除规则：{rule}，下次启动同步生效",
+  "sync.quickRule.duplicate": "规则已存在：{rule}",
+  "sync.quickRule.running": "请先暂停同步后再添加规则",
+  "sync.quickRule.invalid": "无法从该项生成规则",
+
   // sync.folders
   "sync.folders.addCommon": "添加常用目录",
   "sync.folders.albumDenied": "未获得相册访问权限，无法备份",

@@ -8,10 +8,12 @@ import ScInput from "@/components/ScInput.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScTable from "@/components/ScTable.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScPage from "@/components/ScPage.vue";
 import { syncFileList } from "@/api";
 import { useFilePreview } from "@/composables/useFilePreview";
+import { useQuickRule } from "@/composables/useQuickRule";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
@@ -73,8 +75,25 @@ const columns = [
   { key: "type", label: "common.field.type", width: 100, class: "col-type" },
   { key: "size", label: "common.field.size", width: 110, class: "col-size" },
   { key: "modified", label: "common.field.modified", width: 170, class: "col-time" },
-  { key: "actions", label: "common.field.actions", width: 150, class: "col-actions" },
+  { key: "actions", label: "common.field.actions", width: 220, class: "col-actions" },
 ];
+
+// 行尾「加规则」菜单：文件行三种维度，目录行只支持排除此目录。
+const FILE_RULE_MENU = [
+  { key: "ext", labelKey: "sync.quickRule.ext" },
+  { key: "name", labelKey: "sync.quickRule.name" },
+  { key: "path", labelKey: "sync.quickRule.path" },
+];
+const DIR_RULE_MENU = [{ key: "dir", labelKey: "sync.quickRule.dir" }];
+const { busy: ruleBusy, addRule } = useQuickRule();
+
+function ruleMenu(row) {
+  return row.isDir ? DIR_RULE_MENU : FILE_RULE_MENU;
+}
+
+function onAddRule(row, kind) {
+  void addRule(activeFolder.id, row, kind);
+}
 
 async function load() {
   const folderId = activeFolder.id;
@@ -239,8 +258,15 @@ onActivated(() => {
       <template #cell-modified="{ row }">{{ formatTime(row.modifyTime) }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <ScButton @click.stop="openEntry(row)">{{ $t("common.action.open") }}</ScButton>
           <ScButton v-if="!row.isDir" @click.stop="detail = row">{{ $t("common.action.details") }}</ScButton>
+          <ScButton @click.stop="openEntry(row)">{{ $t("common.action.open") }}</ScButton>
+          <ScPopupMenu :items="ruleMenu(row)" :disabled="ruleBusy" @select="(kind) => onAddRule(row, kind)">
+            <template #trigger="{ bind }">
+              <ScButton v-bind="bind" variant="text" size="small">
+                {{ $t("sync.quickRule.add") }}<span class="sc-popup-menu__caret" />
+              </ScButton>
+            </template>
+          </ScPopupMenu>
         </div>
       </template>
     </ScTable>

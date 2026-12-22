@@ -283,9 +283,9 @@ onDeactivated(() => {
   // KeepAlive 缓存页失活即撤销通知，避免把同步暂停状态带到其它页面。
   updateGateNotice();
 });
-// 「详情 / 编辑」两项操作，总宽 160px，与原生 CfgFolderSwipeCallback 对齐
+// 「日志 / 编辑」两项操作，总宽 160px，与原生 CfgFolderSwipeCallback 对齐
 const SWIPE_ACTIONS = computed(() => [
-  { key: "detail", label: t("common.action.details"), variant: "muted" },
+  { key: "detail", label: t("common.action.logs"), variant: "muted" },
   { key: "edit", label: t("common.action.edit") },
 ]);
 

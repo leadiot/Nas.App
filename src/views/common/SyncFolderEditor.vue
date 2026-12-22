@@ -24,6 +24,7 @@ import {
   syncRuleSave,
 } from "@/api";
 import { useLocalBrowser } from "@/composables/useLocalBrowser";
+import { escapeRuleLiteral, insertRuleBlock } from "@/composables/syncRuleText";
 import { t } from "@/i18n";
 import {
   BOOLEAN,
@@ -422,14 +423,6 @@ function splitAssistantList(text) {
     .filter(Boolean);
 }
 
-function assistantLiteral(raw) {
-  let value = String(raw ?? "").trim().replace(/\\/g, "/");
-  if (/^[!#]/.test(value)) {
-    value = `\\${value}`;
-  }
-  return value.replace(/([\[\]])/g, "\\$1");
-}
-
 function toggleAssistantKind(value) {
   const index = assistantKinds.value.indexOf(value);
   if (index >= 0) {
@@ -481,12 +474,12 @@ function generateRules() {
     for (const raw of splitAssistantList(assistantExts.value)) {
       const ext = raw.replace(/^\./, "");
       if (ext) {
-        lines.push(`*.${assistantLiteral(ext)}`);
+        lines.push(`*.${escapeRuleLiteral(ext)}`);
       }
     }
   } else if (assistantTarget.value === "dir") {
     for (const raw of splitAssistantList(assistantDirs.value)) {
-      const dir = assistantLiteral(raw)
+      const dir = escapeRuleLiteral(raw)
         .replace(/^\*\*\//, "")
         .replace(/^\/+|\/+$/g, "");
       if (dir) {
@@ -495,7 +488,7 @@ function generateRules() {
     }
   } else if (assistantTarget.value === "name") {
     for (const raw of splitAssistantList(assistantNames.value)) {
-      const name = assistantLiteral(raw);
+      const name = escapeRuleLiteral(raw);
       if (name) {
         lines.push(name);
       }
@@ -513,16 +506,9 @@ function generateRules() {
     ? [comment, "*", "!**/", ...unique.map((line) => `!${line}`)].join("\n")
     : [comment, ...unique].join("\n");
 
-  const text = String(form.value.rules ?? "");
-  const cursor = rulesCursor.value;
-  const at = cursor === null ? text.length : Math.min(Math.max(cursor, 0), text.length);
-  const before = text.slice(0, at);
-  const after = text.slice(at);
-  const prefix = before && !before.endsWith("\n") ? "\n" : "";
-  const suffix = after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
-  const inserted = `${before}${prefix}${block}${suffix}`;
-  form.value.rules = `${inserted}${after}`;
-  rulesCursor.value = inserted.length;
+  const result = insertRuleBlock(String(form.value.rules ?? ""), block, rulesCursor.value);
+  form.value.rules = result.text;
+  rulesCursor.value = result.cursor;
 
   assistantOpen.value = false;
   nextTick(() => {

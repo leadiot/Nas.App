@@ -120,6 +120,7 @@ export default {
   "common.action.importFile": "从文件导入",
   "common.action.invertSelection": "反选",
   "common.action.loadMore": "加载更多",
+  "common.action.logs": "日志",
   "common.action.more": "更多",
   "common.action.next": "下一张",
   "common.action.open": "打开",

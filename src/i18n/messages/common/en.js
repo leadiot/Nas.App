@@ -120,6 +120,7 @@ export default {
   "common.action.importFile": "Import from file",
   "common.action.invertSelection": "Invert selection",
   "common.action.loadMore": "Load more",
+  "common.action.logs": "Logs",
   "common.action.more": "More",
   "common.action.next": "Next",
   "common.action.open": "Open",

@@ -41,6 +41,22 @@ export default {
   // sync.files
   "sync.files.description": "Browse local files in the selected sync folder, enter subfolders, or open file previews.",
 
+  // sync.quickRule (quick exclusion rules from sync file rows)
+  "sync.quickRule.add": "Add rule",
+  "sync.quickRule.ext": "Exclude this extension",
+  "sync.quickRule.name": "Exclude this file name",
+  "sync.quickRule.path": "Exclude this path",
+  "sync.quickRule.dir": "Exclude this folder",
+  "sync.quickRule.kind": "Rule type",
+  "sync.quickRule.preview": "Will add: {rule}",
+  "sync.quickRule.hint": "Once excluded, this file (folder) will no longer sync on the next sync startup.",
+  "sync.quickRule.confirm": "Add to filter rules",
+  "sync.quickRule.comment": "Added from sync files: {name} ({kind})",
+  "sync.quickRule.added": "Exclusion rule added: {rule}; it takes effect on the next sync startup",
+  "sync.quickRule.duplicate": "Rule already exists: {rule}",
+  "sync.quickRule.running": "Pause syncing before adding a rule",
+  "sync.quickRule.invalid": "Cannot build a rule from this item",
+
   // sync.folders
   "sync.folders.addCommon": "Add common folders",
   "sync.folders.albumDenied": "Album access was not granted, backup cannot start",

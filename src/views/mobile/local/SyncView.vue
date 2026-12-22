@@ -18,8 +18,11 @@ import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScSegmented from "@/components/ScSegmented.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import { closeOpenSwipe } from "@/composables/useSwipe";
+import { buildRuleFromEntry } from "@/composables/syncRuleText";
+import { useQuickRule } from "@/composables/useQuickRule";
 import { syncFileList } from "@/api";
 import { showToast, usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -34,8 +37,20 @@ import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 import { joinLocalPath, recordAccess } from "@/views/common/openFile";
 import { useBackHandler } from "@/composables/useBackHandler";
 
-// 仅文件项可左滑，露出一个「详情」按钮（对齐 ResLocalFileAdapter：目录项不参与滑动）
-const SWIPE_ACTIONS = computed(() => [{ key: "detail", label: t("common.action.details") }]);
+// 左滑动作：文件项「加规则 / 详情」，目录项「加规则」（对齐桌面行操作）。
+const FILE_SWIPE_ACTIONS = computed(() => [
+  { key: "rule", label: t("sync.quickRule.add") },
+  { key: "detail", label: t("common.action.details") },
+]);
+const DIR_SWIPE_ACTIONS = computed(() => [{ key: "rule", label: t("sync.quickRule.add") }]);
+
+// 规则助手弹窗：先选类型、预览将写入的规则，再确认。
+const RULE_KINDS = [
+  { key: "ext", labelKey: "sync.quickRule.ext" },
+  { key: "name", labelKey: "sync.quickRule.name" },
+  { key: "path", labelKey: "sync.quickRule.path" },
+];
+const DIR_RULE_KINDS = [{ key: "dir", labelKey: "sync.quickRule.dir" }];
 
 const root = ref(null);
 // 目录栈：根层不带 dirId，由后端解析成根记录编号；进入子目录时按记录 id 下钻。
@@ -49,6 +64,14 @@ usePageToast({ error });
 
 const active = ref(false); // 控制 ScPage #actions 中刷新按钮的显示（由宿主 ScAppBar 渲染）
 const detail = ref(null); // 左滑「详情」弹窗的条目
+const ruleEntry = ref(null); // 左滑「加规则」弹窗的条目
+const ruleKind = ref("ext");
+const { busy: ruleBusy, addRule } = useQuickRule();
+
+const ruleKinds = computed(() => (ruleEntry.value?.isDir ? DIR_RULE_KINDS : RULE_KINDS));
+const rulePreview = computed(() =>
+  ruleEntry.value ? buildRuleFromEntry(ruleEntry.value, ruleKind.value) : "",
+);
 
 // 系统返回键：目录下钻时回上一级，根目录交由布局退页面（详情弹层由 ScDialog 接管）
 useBackHandler(() => stack.value.length > 1, () => goToCrumb(stack.value.length - 2));
@@ -191,6 +214,25 @@ function showDetail(entry) {
   detail.value = entry;
 }
 
+function openRule(entry) {
+  closeOpenSwipe();
+  ruleKind.value = entry.isDir ? "dir" : "ext";
+  ruleEntry.value = entry;
+}
+
+async function confirmRule() {
+  if (!ruleEntry.value || !rulePreview.value) return;
+  const entry = ruleEntry.value;
+  const kind = ruleKind.value;
+  const ok = await addRule(activeFolder.id, entry, kind);
+  if (ok) ruleEntry.value = null;
+}
+
+function onSwipeAction(entry, key) {
+  if (key === "rule") openRule(entry);
+  else showDetail(entry);
+}
+
 function refresh() {
   loadDir();
 }
@@ -272,8 +314,9 @@ onBeforeUnmount(() => {
             <p class="mobile-empty-text">{{ $t("files.list.empty") }}</p>
           </div>
         </template>
-        <ScSwipeRow v-for="entry in entries" :key="entry.path" :actions="entry.isDir ? [] : SWIPE_ACTIONS" :width="88"
-          @action="showDetail(entry)" @click="onRowClick(entry)">
+        <ScSwipeRow v-for="entry in entries" :key="entry.path"
+          :actions="entry.isDir ? DIR_SWIPE_ACTIONS : FILE_SWIPE_ACTIONS" :width="entry.isDir ? 88 : 176"
+          @action="(key) => onSwipeAction(entry, key)" @click="onRowClick(entry)">
           <ScListItem class="ms-row" :aria-label="rowAriaLabel(entry)" :icon-tone="entry.isDir ? 'folder' : 'default'">
             <template #icon>
               <ScIcon :name="fileIconName(entry)" />
@@ -318,6 +361,21 @@ onBeforeUnmount(() => {
       <template #actions>
         <ScButton @click="detail = null">
           {{ $t("common.action.close") }}
+        </ScButton>
+      </template>
+    </ScDialog>
+
+    <!-- 左滑「加规则」：选类型并预览将写入的规则，确认后走与桌面相同的写入逻辑 -->
+    <ScDialog :open="!!ruleEntry" :title="$t('sync.quickRule.add')" @close="ruleEntry = null">
+      <div class="rule-form">
+        <ScSegmented v-model="ruleKind" :items="ruleKinds" :aria-label="$t('sync.quickRule.kind')" />
+        <p class="rule-preview">{{ $t("sync.quickRule.preview", { rule: rulePreview }) }}</p>
+        <p class="rule-hint">{{ $t("sync.quickRule.hint") }}</p>
+      </div>
+      <template #actions>
+        <ScButton @click="ruleEntry = null">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="primary" :disabled="!rulePreview" :loading="ruleBusy" @click="confirmRule">
+          {{ $t("sync.quickRule.confirm") }}
         </ScButton>
       </template>
     </ScDialog>
@@ -372,5 +430,25 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--sc-on-surface);
   word-break: break-all;
+}
+
+/* 加规则弹窗：类型选择 + 规则预览 */
+.rule-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.rule-preview {
+  margin: 0;
+  color: var(--sc-on-surface);
+  font-size: var(--sc-font-md);
+  word-break: break-all;
+}
+
+.rule-hint {
+  margin: 0;
+  color: var(--sc-on-surface-variant);
+  font-size: var(--sc-font-sm);
 }
 </style>

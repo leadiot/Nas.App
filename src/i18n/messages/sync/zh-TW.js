@@ -41,6 +41,22 @@ export default {
   // sync.files
   "sync.files.description": "瀏覽所選同步目錄中的本機檔案，可進入子目錄或開啟檔案預覽。",
 
+  // sync.quickRule（同步檔案快速新增排除規則）
+  "sync.quickRule.add": "加規則",
+  "sync.quickRule.ext": "排除此副檔名",
+  "sync.quickRule.name": "排除此檔名",
+  "sync.quickRule.path": "排除此路徑",
+  "sync.quickRule.dir": "排除此目錄",
+  "sync.quickRule.kind": "規則類型",
+  "sync.quickRule.preview": "將新增：{rule}",
+  "sync.quickRule.hint": "排除後，下次啟動同步時該檔案（資料夾）不再參與同步。",
+  "sync.quickRule.confirm": "新增至篩選規則",
+  "sync.quickRule.comment": "從同步檔案新增：{name}（{kind}）",
+  "sync.quickRule.added": "已新增排除規則：{rule}，下次啟動同步生效",
+  "sync.quickRule.duplicate": "規則已存在：{rule}",
+  "sync.quickRule.running": "請先暫停同步後再新增規則",
+  "sync.quickRule.invalid": "無法從該項目產生規則",
+
   // sync.folders
   "sync.folders.addCommon": "新增常用目錄",
   "sync.folders.albumDenied": "未取得相簿存取權限，無法備份",
