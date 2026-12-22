@@ -28,6 +28,7 @@ import {
   BOOLEAN,
   CONFLICT,
   DELETE_STRATEGY,
+  FILE_KIND,
   FILE_TYPE,
   FREQUENCY,
   FREQUENCY_UNIT,
@@ -38,7 +39,11 @@ import {
 } from "@/enums";
 import { showToast, usePageToast } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
-import { DEFAULT_EXCLUDE_DOCS, DEFAULT_EXCLUDE_EXTS } from "@/views/common/syncDefaults";
+import {
+  DEFAULT_EXCLUDE_DOCS,
+  DEFAULT_EXCLUDE_EXTS,
+  FILE_KIND_EXTS,
+} from "@/views/common/syncDefaults";
 
 const props = defineProps({
   folder: { type: Object, default: null },
@@ -120,6 +125,26 @@ const TABS = [
   { key: "rules", labelKey: "sync.tab.rules" },
 ];
 
+const ASSISTANT_MODES = [
+  { key: "include", labelKey: "sync.folders.rulesAssistant.include" },
+  { key: "exclude", labelKey: "sync.folders.rulesAssistant.exclude" },
+];
+
+const ASSISTANT_TARGETS = [
+  { key: "kind", labelKey: "sync.folders.rulesAssistant.kind" },
+  { key: "ext", labelKey: "sync.folders.rulesAssistant.ext" },
+  { key: "dir", labelKey: "sync.folders.rulesAssistant.dir" },
+  { key: "name", labelKey: "sync.folders.rulesAssistant.name" },
+];
+
+const ASSISTANT_CATS = [
+  { value: FILE_KIND.IMAGE, label: "sync.cat.image" },
+  { value: FILE_KIND.AUDIO, label: "common.type.audio" },
+  { value: FILE_KIND.VIDEO, label: "common.type.video" },
+  { value: FILE_KIND.OFFICE, label: "sync.cat.office" },
+  { value: FILE_KIND.ARCHIVE, label: "sync.cat.archive" },
+];
+
 /** 相册数据源标识，与 Rust 侧 media::MEDIA_SCHEME 保持一致。 */
 const MEDIA_PATH = "media://external_primary";
 
@@ -128,6 +153,15 @@ const editorError = ref("");
 const activeTab = ref("basic");
 const deleting = ref(null);
 const albumAccess = ref(null);
+
+const assistantOpen = ref(false);
+const assistantMode = ref("include");
+const assistantTarget = ref("kind");
+const assistantKinds = ref([]);
+const assistantExts = ref("");
+const assistantDirs = ref("");
+const assistantNames = ref("");
+const assistantError = ref("");
 
 const pickerOpen = ref(false);
 const {
@@ -311,6 +345,92 @@ async function importRules() {
   } catch (e) {
     editorError.value = errorText(e);
   }
+}
+
+function splitAssistantList(text) {
+  return String(text ?? "")
+    .split(/[;；,，\n]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function assistantLiteral(raw) {
+  let value = String(raw ?? "").trim().replace(/\\/g, "/");
+  if (/^[!#]/.test(value)) {
+    value = `\\${value}`;
+  }
+  return value.replace(/([\[\]])/g, "\\$1");
+}
+
+function toggleAssistantKind(value) {
+  const index = assistantKinds.value.indexOf(value);
+  if (index >= 0) {
+    assistantKinds.value.splice(index, 1);
+  } else {
+    assistantKinds.value.push(value);
+  }
+}
+
+function openAssistant() {
+  assistantError.value = "";
+  assistantOpen.value = true;
+}
+
+function generateRules() {
+  assistantError.value = "";
+  const lines = [];
+
+  if (assistantTarget.value === "kind") {
+    for (const cat of assistantKinds.value) {
+      for (const ext of FILE_KIND_EXTS[cat] ?? []) {
+        lines.push(`*.${ext}`);
+      }
+    }
+  } else if (assistantTarget.value === "ext") {
+    for (const raw of splitAssistantList(assistantExts.value)) {
+      const ext = raw.replace(/^\./, "");
+      if (ext) {
+        lines.push(`*.${assistantLiteral(ext)}`);
+      }
+    }
+  } else if (assistantTarget.value === "dir") {
+    for (const raw of splitAssistantList(assistantDirs.value)) {
+      const dir = assistantLiteral(raw)
+        .replace(/^\*\*\//, "")
+        .replace(/^\/+|\/+$/g, "");
+      if (dir) {
+        lines.push(`**/${dir}/`);
+      }
+    }
+  } else if (assistantTarget.value === "name") {
+    for (const raw of splitAssistantList(assistantNames.value)) {
+      const name = assistantLiteral(raw);
+      if (name) {
+        lines.push(name);
+      }
+    }
+  }
+
+  const unique = [...new Set(lines)];
+  if (!unique.length) {
+    assistantError.value = t("sync.folders.rulesAssistant.empty");
+    return;
+  }
+
+  const existing = String(form.value.rules ?? "")
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim());
+  if (assistantMode.value === "include") {
+    // 包含场景：先忽略全部、放回目录，再放行目标；已有排除规则放在后面仍能覆盖。
+    const rest = existing.filter(
+      (line) => line.trim() !== "*" && line.trim() !== "!**/",
+    );
+    form.value.rules = ["*", "!**/", ...unique.map((line) => `!${line}`), ...rest].join("\n");
+  } else {
+    form.value.rules = [...existing, ...unique].join("\n");
+  }
+  assistantOpen.value = false;
 }
 
 function folderName(path) {
@@ -788,6 +908,9 @@ function chooseRemotePath() {
         <div class="form-row">
           <label>{{ $t("sync.folders.rulesLabel") }}</label>
           <div class="rules-toolbar">
+            <ScButton :disabled="busy" @click="openAssistant">
+              {{ $t("sync.folders.rulesAssistant.title") }}
+            </ScButton>
             <ScButton :disabled="busy" @click="importRules">
               {{ $t("sync.folders.rulesImport") }}
             </ScButton>
@@ -802,7 +925,7 @@ function chooseRemotePath() {
             <input v-model="form.minSizeEnabled" type="checkbox" />
             {{ $t("sync.folders.minSize") }}
           </label>
-          <div class="inline-row">
+          <ScInputGroup class="size-group">
             <input v-model.number="form.minSizeValue" class="input size-input" type="number" min="0"
               :disabled="!form.minSizeEnabled" />
             <select v-model.number="form.minSizeUnit" class="select size-unit" :disabled="!form.minSizeEnabled">
@@ -810,7 +933,7 @@ function chooseRemotePath() {
                 {{ unit.label }}
               </option>
             </select>
-          </div>
+          </ScInputGroup>
         </div>
 
         <div class="form-row">
@@ -818,7 +941,7 @@ function chooseRemotePath() {
             <input v-model="form.maxSizeEnabled" type="checkbox" />
             {{ $t("sync.folders.maxSize") }}
           </label>
-          <div class="inline-row">
+          <ScInputGroup class="size-group">
             <input v-model.number="form.maxSizeValue" class="input size-input" type="number" min="0"
               :disabled="!form.maxSizeEnabled" />
             <select v-model.number="form.maxSizeUnit" class="select size-unit" :disabled="!form.maxSizeEnabled">
@@ -826,7 +949,7 @@ function chooseRemotePath() {
                 {{ unit.label }}
               </option>
             </select>
-          </div>
+          </ScInputGroup>
         </div>
       </template>
     </div>
@@ -842,6 +965,64 @@ function chooseRemotePath() {
       </ScButton>
       <ScButton type="danger" :disabled="busy" @click="remove">
         {{ $t("common.action.delete") }}
+      </ScButton>
+    </template>
+  </ScDialog>
+
+  <ScDialog v-model:open="assistantOpen" :title='$t("sync.folders.rulesAssistant.title")' width="520px">
+    <div class="assistant-form">
+      <div class="form-row">
+        <label>{{ $t("sync.folders.rulesAssistant.mode") }}</label>
+        <ScSegmented
+          v-model="assistantMode"
+          :items="ASSISTANT_MODES"
+          :aria-label="$t('sync.folders.rulesAssistant.mode')"
+        />
+      </div>
+      <div class="form-row">
+        <label>{{ $t("sync.folders.rulesAssistant.target") }}</label>
+        <ScSegmented
+          v-model="assistantTarget"
+          :items="ASSISTANT_TARGETS"
+          :aria-label="$t('sync.folders.rulesAssistant.target')"
+        />
+      </div>
+
+      <div v-if="assistantTarget === 'kind'" class="form-row">
+        <label>{{ $t("sync.folders.rulesAssistant.kinds") }}</label>
+        <div class="checks">
+          <label v-for="cat in ASSISTANT_CATS" :key="cat.value" class="checkbox">
+            <input
+              type="checkbox"
+              :checked="assistantKinds.includes(cat.value)"
+              @change="toggleAssistantKind(cat.value)"
+            />
+            {{ $t(cat.label) }}
+          </label>
+        </div>
+      </div>
+      <div v-else-if="assistantTarget === 'ext'" class="form-row">
+        <label>{{ $t("sync.folders.rulesAssistant.exts") }}</label>
+        <input v-model="assistantExts" class="input" :placeholder="$t('sync.folders.rulesAssistant.extsPlaceholder')" />
+      </div>
+      <div v-else-if="assistantTarget === 'dir'" class="form-row">
+        <label>{{ $t("sync.folders.rulesAssistant.dirs") }}</label>
+        <input v-model="assistantDirs" class="input" :placeholder="$t('sync.folders.rulesAssistant.dirsPlaceholder')" />
+      </div>
+      <div v-else class="form-row">
+        <label>{{ $t("sync.folders.rulesAssistant.names") }}</label>
+        <input v-model="assistantNames" class="input" :placeholder="$t('sync.folders.rulesAssistant.namesPlaceholder')" />
+      </div>
+
+      <span v-if="assistantError" class="hint hint-error">{{ assistantError }}</span>
+      <span class="hint">{{ $t("sync.folders.rulesAssistant.hint") }}</span>
+    </div>
+    <template #actions>
+      <ScButton @click="assistantOpen = false">
+        {{ $t("common.action.cancel") }}
+      </ScButton>
+      <ScButton type="primary" :disabled="busy" @click="generateRules">
+        {{ $t("sync.folders.rulesAssistant.generate") }}
       </ScButton>
     </template>
   </ScDialog>
@@ -943,7 +1124,26 @@ function chooseRemotePath() {
 .rules-toolbar {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin-bottom: 8px;
+}
+
+.assistant-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.assistant-form .form-row {
+  margin-bottom: 0;
+}
+
+.hint-error {
+  color: var(--sc-error);
+}
+
+.size-group {
+  max-width: 100%;
 }
 
 .rules-textarea {
