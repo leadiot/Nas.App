@@ -5,6 +5,7 @@
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
+import ScInput from "@/components/ScInput.vue";
 import ServerScanDialog from "@/views/common/ServerScanDialog.vue";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
@@ -209,7 +210,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
         <label class="bind-field">
           <span>{{ $t("bind.form.host") }}</span>
           <ScInputGroup class="host-group">
-            <input v-model="form.host" class="input" :placeholder="$t('bind.form.hostPlaceholder')" autocomplete="off" />
+            <ScInput v-model="form.host" prefix-icon="globe" :placeholder="$t('bind.form.hostPlaceholder')" autocomplete="off" />
             <ScButton :title="$t('server.scan.lan')" @click="serverScanOpen = true">
               {{ $t("server.scan.action") }}
             </ScButton>
@@ -218,14 +219,14 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
 
         <label class="bind-field">
           <span>{{ $t("common.field.terminalCodes") }}</span>
-          <input v-model="form.codes" class="input" maxlength="12" :placeholder="$t('bind.form.codesPlaceholder')"
+          <ScInput v-model="form.codes" prefix-icon="device" maxlength="12" :placeholder="$t('bind.form.codesPlaceholder')"
             autocomplete="off" />
         </label>
 
-        <label class="bind-field">
+        <label class="bind-field" @keyup.enter="submit">
           <span>{{ $t("bind.form.pass") }}</span>
-          <input v-model="form.pass" class="input" type="password" maxlength="16"
-            :placeholder="$t('bind.form.passPlaceholder')" autocomplete="off" @keyup.enter="submit" />
+          <ScInput v-model="form.pass" prefix-icon="lock" type="password" maxlength="16"
+            :placeholder="$t('bind.form.passPlaceholder')" autocomplete="off" />
         </label>
 
         <div v-if="error || session.error" class="bind-error">
@@ -353,7 +354,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
   color: var(--text-soft);
 }
 
-.bind-field .input {
+.bind-field .sc-input {
   height: 36px;
 }
 
@@ -361,7 +362,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
   width: 100%;
 }
 
-.host-group > .input {
+.host-group > .sc-input {
   flex: 1;
   min-width: 0;
 }

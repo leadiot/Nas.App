@@ -9,7 +9,7 @@ import ScIcon from "./ScIcon.vue";
 const props = defineProps({
   modelValue: { type: [String, Number], default: "" },
   type: { type: String, default: "text" },
-  clearable: { type: Boolean, default: false },
+  clearable: { type: Boolean, default: true },
   disabled: { type: Boolean, default: false },
   readonly: { type: Boolean, default: false },
   size: {
@@ -234,17 +234,23 @@ function clear() {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: var(--sc-hover);
-  color: var(--sc-on-surface-hint);
+  background: transparent;
+  color: var(--sc-on-surface-hint, var(--muted));
   cursor: pointer;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease),
+    color var(--sc-motion-fast) var(--sc-ease);
+}
+.sc-input__clear:hover {
+  background: var(--sc-surface-variant, var(--panel-alt));
+  color: var(--sc-on-surface, var(--text));
 }
 .sc-input__clear svg {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
 }
 </style>

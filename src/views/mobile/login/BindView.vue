@@ -6,6 +6,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
+import ScInput from "@/components/ScInput.vue";
 import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ServerScanDialog from "@/views/common/ServerScanDialog.vue";
@@ -234,7 +235,7 @@ onBeforeUnmount(() => {
 
         <label class="bind-field">
           <ScInputGroup class="host-group">
-            <input v-model="form.host" class="bind-input" :placeholder="$t('bind.form.hostPlaceholder')" maxlength="64"
+            <ScInput v-model="form.host" prefix-icon="globe" :placeholder="$t('bind.form.hostPlaceholder')" maxlength="64"
               autocapitalize="none" autocomplete="off" />
             <ScButton :title="$t('server.scan.lan')" :disabled="submitting" @click="serverScanOpen = true">
               {{ $t("server.scan.action") }}
@@ -242,12 +243,12 @@ onBeforeUnmount(() => {
           </ScInputGroup>
         </label>
         <label class="bind-field">
-          <input v-model="form.codes" class="bind-input" :placeholder="$t('bind.form.codesPlaceholder')" maxlength="12"
+          <ScInput v-model="form.codes" prefix-icon="device" :placeholder="$t('bind.form.codesPlaceholder')" maxlength="12"
             autocapitalize="characters" autocomplete="off" />
         </label>
-        <label class="bind-field">
-          <input v-model="form.pass" class="bind-input" type="password" :placeholder="$t('bind.form.passPlaceholder')"
-            maxlength="16" autocomplete="off" @keyup.enter="submit" />
+        <label class="bind-field" @keyup.enter="submit">
+          <ScInput v-model="form.pass" prefix-icon="lock" type="password" :placeholder="$t('bind.form.passPlaceholder')"
+            maxlength="16" autocomplete="off" />
         </label>
 
         <label class="bind-agree">
@@ -353,27 +354,16 @@ onBeforeUnmount(() => {
   margin-bottom: 12px;
 }
 
-.bind-input {
+.bind-field .sc-input {
   width: 100%;
   height: 48px;
-  padding: 0 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--text);
-  font-size: 14px;
-}
-
-.bind-input:focus {
-  border-color: var(--brand);
-  outline: none;
 }
 
 .host-group {
   width: 100%;
 }
 
-.host-group > .bind-input {
+.host-group > .sc-input {
   flex: 1;
   min-width: 0;
 }
