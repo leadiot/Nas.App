@@ -12,7 +12,7 @@ import ScInput from "@/components/ScInput.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScSegmented from "@/components/ScSegmented.vue";
 import ScTabs from "@/components/ScTabs.vue";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import {
   mediaAccessStatus,
   mediaRequestAccess,
@@ -193,6 +193,8 @@ const deleting = ref(null);
 const albumAccess = ref(null);
 
 const rulesHelpOpen = ref(false);
+const rulesTextarea = ref(null);
+const rulesCursor = ref(null);
 const assistantOpen = ref(false);
 const assistantMode = ref("include");
 const assistantTarget = ref("kind");
@@ -386,6 +388,13 @@ async function importRules() {
   }
 }
 
+function rememberRulesCursor(event) {
+  const input = event.target;
+  if (typeof input.selectionEnd === "number") {
+    rulesCursor.value = input.selectionEnd;
+  }
+}
+
 function splitAssistantList(text) {
   return String(text ?? "")
     .split(/[;；,，\n]/)
@@ -480,28 +489,28 @@ function generateRules() {
   }
 
   const comment = assistantComment();
-  const existing = String(form.value.rules ?? "")
-    .split(/\r?\n/)
-    .map((line) => line.trimEnd());
-  while (existing.length && !existing[existing.length - 1].trim()) {
-    existing.pop();
-  }
+  const block = assistantMode.value === "include"
+    ? [comment, "*", "!**/", ...unique.map((line) => `!${line}`)].join("\n")
+    : [comment, ...unique].join("\n");
 
-  if (assistantMode.value === "include") {
-    // 包含场景：先忽略全部、放回目录，再放行目标；已有排除规则放在后面仍能覆盖。
-    const rest = existing.filter(
-      (line) => line.trim() !== "*" && line.trim() !== "!**/",
-    );
-    while (rest.length && !rest[0].trim()) {
-      rest.shift();
-    }
-    const block = [comment, "*", "!**/", ...unique.map((line) => `!${line}`)];
-    form.value.rules = rest.length ? [...block, "", ...rest].join("\n") : block.join("\n");
-  } else {
-    const block = [comment, ...unique];
-    form.value.rules = existing.length ? [...existing, "", ...block].join("\n") : block.join("\n");
-  }
+  const text = String(form.value.rules ?? "");
+  const cursor = rulesCursor.value;
+  const at = cursor === null ? text.length : Math.min(Math.max(cursor, 0), text.length);
+  const before = text.slice(0, at);
+  const after = text.slice(at);
+  const prefix = before && !before.endsWith("\n") ? "\n" : "";
+  const suffix = after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
+  const inserted = `${before}${prefix}${block}${suffix}`;
+  form.value.rules = `${inserted}${after}`;
+  rulesCursor.value = inserted.length;
+
   assistantOpen.value = false;
+  nextTick(() => {
+    const input = rulesTextarea.value;
+    if (!input) return;
+    input.focus();
+    input.setSelectionRange(rulesCursor.value, rulesCursor.value);
+  });
 }
 
 function folderName(path) {
@@ -985,8 +994,9 @@ function chooseRemotePath() {
               {{ $t("sync.folders.rulesImport") }}
             </ScButton>
           </div>
-          <textarea v-model="form.rules" class="input rules-textarea"
-            :placeholder="$t('sync.folders.rulesPlaceholder')"></textarea>
+          <textarea ref="rulesTextarea" v-model="form.rules" class="input rules-textarea"
+            :placeholder="$t('sync.folders.rulesPlaceholder')" @click="rememberRulesCursor"
+            @keyup="rememberRulesCursor" @select="rememberRulesCursor" @blur="rememberRulesCursor"></textarea>
         </div>
 
         <div class="form-row">

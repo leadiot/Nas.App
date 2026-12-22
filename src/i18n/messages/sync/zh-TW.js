@@ -119,7 +119,7 @@ export default {
   "sync.folders.rulesAssistant.generate": "產生規則",
   "sync.folders.rulesAssistant.empty": "請先選擇或填寫規則條件",
   "sync.folders.rulesAssistant.comment": "規則助手產生：{mode} · {target}（{detail}）",
-  "sync.folders.rulesAssistant.hint": "產生「僅包含」時會在規則前加入忽略全部並放行目錄；產生的排除規則會附加到末尾。每個規則塊以註解和空行分隔。",
+  "sync.folders.rulesAssistant.hint": "產生內容會插入文字框游標處，未聚焦時附加到末尾；每個規則塊以註解和空行分隔。「僅包含」塊自帶忽略全部並放行目錄。",
   "sync.folders.excludeExts": "排除的副檔名",
   "sync.folders.excludeExtsPlaceholder": "如：tmp;log;bak",
   "sync.folders.excludeNames": "排除的檔案名稱",
