@@ -20,7 +20,7 @@ const props = defineProps({
   width: { type: String, default: "" },
   modal: { type: Boolean, default: true },
   showClose: { type: Boolean, default: true },
-  closeOnMask: { type: Boolean, default: true },
+  closeOnMask: { type: Boolean, default: false },
   draggable: { type: Boolean, default: false },
 });
 
