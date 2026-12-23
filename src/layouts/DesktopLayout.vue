@@ -24,6 +24,7 @@ const info = ref(null);
 const offline = ref(false);
 const searchText = ref("");
 const searchInput = ref(null);
+const versionChecking = ref(false);
 
 // 状态栏信息区：业务组件通过 setStatusMessage 写入，为空时展示默认文案
 const statusMessage = computed(() => statusBar.message || t("layout.state.ready"));
@@ -106,15 +107,20 @@ async function onVersionClick() {
     openDialog();
     return;
   }
-  if (updateState.status === "checking") return;
+  if (updateState.status === "checking" || versionChecking.value) return;
 
-  if (!(await updateConfigured())) {
-    showToast(t("settings.update.notConfigured"), "error");
-    return;
-  }
-  const info = await checkUpdate({ silent: false });
-  if (!info && updateState.status !== "error") {
-    showToast(t("settings.update.latest"), "success");
+  versionChecking.value = true;
+  try {
+    if (!(await updateConfigured())) {
+      showToast(t("settings.update.notConfigured"), "error");
+      return;
+    }
+    const info = await checkUpdate({ silent: false });
+    if (!info && updateState.status !== "error") {
+      showToast(t("settings.update.latest"), "success");
+    }
+  } finally {
+    versionChecking.value = false;
   }
 }
 
@@ -161,9 +167,10 @@ async function handleLogout() {
           class="topbar-version"
           variant="text"
           size="small"
+          :loading="versionChecking"
           :title="$t('settings.update.versionButtonHint')"
           @click="onVersionClick"
-        >{{ versionBadge }}</ScButton>
+        >{{ versionChecking ? $t("settings.update.checking") : versionBadge }}</ScButton>
         <span v-if="session.info" class="topbar-user">
           {{ session.info.user_names || session.info.terminal_names }}
         </span>
