@@ -22,6 +22,7 @@ const {
   retry,
   skip,
   closeDialog,
+  openSite,
 } = useUpdate();
 
 const open = dialogOpen;
@@ -130,9 +131,10 @@ function onStartForeground() {
         <span />
       </template>
 
-      <!-- 错误：重试优先复用已下载的包 / 缓存地址，检测阶段失败才重新检测 -->
+      <!-- 错误：重试优先复用已下载的包 / 缓存地址；仍失败可用系统浏览器去官网手动下载 -->
       <template v-else-if="state.status === 'error'">
         <ScButton @click="closeDialog">{{ $t("common.action.close") }}</ScButton>
+        <ScButton @click="openSite">{{ $t("settings.update.manualDownload") }}</ScButton>
         <ScButton type="primary" @click="retry">{{ $t("common.action.retry") }}</ScButton>
       </template>
     </template>

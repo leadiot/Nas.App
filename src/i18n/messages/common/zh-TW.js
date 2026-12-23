@@ -532,6 +532,7 @@ export default {
   "settings.update.installingPrompt": "正在安裝，應用程式即將結束並重新啟動，請勿強制關閉…",
   "settings.update.installingTitle": "正在安裝更新",
   "settings.update.latest": "目前已是最新版本。",
+  "settings.update.manualDownload": "手動下載",
   "settings.update.newVersion": "發現新版本：{version}",
   "settings.update.notConfigured": "目前建置未設定更新來源，無法檢查更新。",
   "settings.update.openDialog": "更新詳情",

@@ -532,6 +532,7 @@ export default {
   "settings.update.installingPrompt": "Installing — the app will exit and restart shortly. Do not force close it…",
   "settings.update.installingTitle": "Installing update",
   "settings.update.latest": "You are running the latest version.",
+  "settings.update.manualDownload": "Download manually",
   "settings.update.newVersion": "New version available: {version}",
   "settings.update.notConfigured": "This build has no update source configured, so updates cannot be checked.",
   "settings.update.openDialog": "Update details",

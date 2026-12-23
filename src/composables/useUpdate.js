@@ -9,6 +9,8 @@ import {
   isAndroidApp,
   isDesktop,
 } from "@/update";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { SITE_URL } from "@/links";
 import {
   createChannel,
   desktopIsPortable,
@@ -353,6 +355,11 @@ function closeDialog() {
   dialogOpen.value = false;
 }
 
+// 更新异常时的手动兜底：用系统浏览器打开官网下载页（不要用 browser_open，桌面端那是内嵌窗口）。
+function openSite() {
+  openUrl(SITE_URL).catch(() => {});
+}
+
 function reset() {
   state.status = "idle";
   state.error = "";
@@ -383,6 +390,7 @@ export function useUpdate() {
     setCurrentVersion,
     openDialog,
     closeDialog,
+    openSite,
     reset,
   };
 }
