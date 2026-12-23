@@ -85,6 +85,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 - 绑定页协议/条款：`public/terms.html`、`public/privacy.html` 是这两份文档的唯一来源，随 `dist` 打进安装包，绑定页用 `.dialog` + 同源 `iframe` 弹层展示（离线可读，不走 BrowserView）；网站部署也应从这里取。只有帮助中心走 `browserOpen`。
 - 绑定页扫码：二维码内容为 `服务地址;设备码;设备密码`（与网页端 `Scm.Vue` 设备页生成的格式一致），前端用 `jsqr` 在 canvas 上解码后只回填表单、不自动提交。服务端没有二维码下发与轮询接口，不要改成在线校验。
 - 文案：所有界面文案必须走 i18n，`messages/` 下按「模块.功能.资源」三段扁平 key 组织，通用文案优先复用 `common.*`，支持 `{name}` 插值；新增 key 必须同时补 zh-CN / zh-TW / en 三份。后端返回的错误文案为中文，可直接展示。
+- 发布版 CSP 与内联样式：`index.html` 带首屏兜底的内联 `<style>` / `<script>`，Tauri 打包时会解析资产并给 `script-src` / `style-src` 注入 `nonce`；按 CSP 规范，指令里一旦出现 nonce，`'unsafe-inline'` 即被忽略，而 nonce 无法作用于 `style="…"` 属性，于是发行包里 Vue 的 `:style` 全被拦（dev 走 `devCsp` 不复现，只在发行模式暴露）。因此 `tauri.conf.json` 的 `app.security` 必须保留 `"dangerousDisableAssetCspModification": ["style-src"]`，只关样式注入、脚本侧继续靠 nonce 加固；不要改成 `true`——那会让 `script-src 'self'` 下的首屏内联脚本失效。
 - 对外文档：`README.md`（中文）与 `README.en.md`（英文）内容一一对应，改动功能、命令、平台支持或链接时两份一起更新；界面里新增的对外信息（官网、更新源、演示账户、群号）要在两份 README 体现。
 - 后端返回结构为 camelCase（Rust 侧 `serde(rename_all = "camelCase")`），前端按 camelCase 使用。
 - `src/api/index.js` 在非 Tauri 环境会直接 reject（`api.client.previewOnly`），不要在视图里绕过它直接 `invoke`。
