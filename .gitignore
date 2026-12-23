@@ -1,13 +1,13 @@
-node_modules
-dist
-dist-ssr
+node_modules/
+dist/
+dist-ssr/
 *.local
 
-src-tauri/target
-src-tauri/gen/schemas
-src-tauri/data
-src-tauri/data_dev
-src-tauri/data_pub
+src-tauri/target/
+src-tauri/gen/schemas/
+src-tauri/data/
+src-tauri/data_dev/
+src-tauri/data_pub/
 
 # 本地打包输出（scripts/pack.ps1 默认目录）
 artifacts/
@@ -15,17 +15,15 @@ artifacts/
 docs/blogs/
 
 # 发布时下载的产物，只在 CI 里用
-release/artifacts
-release/android
+release/artifacts/
 release/downloads/
 
-.vscode/*
-!.vscode/extensions.json
-.idea
-.DS_Store
+.vscode/
+.idea/
+.DS_Store/
 
 # 本地工具与截图产物
-.workbuddy
-.trae
-.trae-html-share-packages
-.screenshots
+.atomcode/
+.workbuddy/
+.trae/
+.screenshots/
