@@ -132,6 +132,8 @@ impl From<crate::db::nas_cfg_folder::Model> for SyncFolder {
 #[serde(rename_all = "camelCase", default)]
 pub struct SyncFolderInput {
     pub id: Option<String>,
+    /// 新建时的初始运行状态（仅新建生效，默认未运行）：批量添加传 STOPPED，表示建好但等用户确认后再启动。
+    pub watch: Option<i32>,
     pub name: String,
     pub local_path: String,
     pub remote_node: i32,
@@ -610,6 +612,7 @@ pub async fn sync_folder_save(
         info.terminal_id,
         crate::db::SyncFolderInput {
             id: Some(saved_config.id),
+            watch: input.watch,
             res_id: saved_config.res_id,
             name,
             local_path,
@@ -782,6 +785,8 @@ pub async fn sync_folder_restore(
             info.terminal_id,
             crate::db::SyncFolderInput {
                 id: Some(config.id),
+                // 恢复的目录一律先落为已停止：巡检只跳过停止 / 暂停的目录，写入初值可避免被抢跑。
+                watch: Some(crate::sync::model::watch::STOPPED),
                 res_id: config.res_id,
                 name: config.name,
                 local_path: config.local_path,
@@ -818,7 +823,7 @@ pub async fn sync_folder_restore(
         if !rules.is_empty() || rules_version > 0 {
             crate::db::restore_rules(&state.db, restored_id, rules, rules_version).await?;
         }
-        // 恢复的目录不自动启动：置为已停止，待用户确认同步方向后手动启动。
+        // 覆盖已有行时插入初值不生效，这里再统一置一次：恢复的目录待用户确认方向后手动启动。
         crate::db::set_folder_watch(
             &state.db,
             config.id,

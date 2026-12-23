@@ -75,7 +75,7 @@ export default {
   "sync.folders.albumUploadOnly": "相簿備份僅支援上傳方向",
   "sync.folders.choose": "選擇",
   "sync.folders.chooseThis": "選擇此目錄",
-  "sync.folders.commonAdded": "已新增 {count} 個常用目錄",
+  "sync.folders.commonAdded": "已新增 {count} 個常用目錄，確認後請手動啟動同步",
   "sync.folders.commonDialogTitle": "選擇常用目錄",
   "sync.folders.commonEmpty": "沒有可新增的常用目錄，可能已全部設定",
   "sync.folders.conflictPolicy": "衝突策略",

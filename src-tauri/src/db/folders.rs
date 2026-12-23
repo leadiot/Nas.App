@@ -55,6 +55,8 @@ pub async fn list_sync_folders(
 /// 目录映射的可编辑字段，JSON 列表以文本存储，与旧库一致。
 pub struct SyncFolderInput {
     pub id: Option<i64>,
+    /// 新建时的初始运行状态（仅插入生效）：STOPPED 表示建好但等用户确认后再启动；None 为未运行。
+    pub watch: Option<i32>,
     /// 远端根目录编号，由服务端解析后回写。
     pub res_id: i64,
     pub name: String,
@@ -159,8 +161,11 @@ pub async fn save_sync_folder(
         max_size: Set(input.max_size),
         rules_version: Set(0),
         rules_backup_version: Set(0),
-        // 监控状态为运行时状态，新建时置为未运行。
-        watch: Set(watch::IDLE),
+        // 监控状态是运行时状态，只在新建时给出初值：默认未运行，批量添加 / 恢复传 STOPPED。
+        watch: Set(input
+            .watch
+            .filter(|value| matches!(*value, watch::IDLE | watch::STOPPED))
+            .unwrap_or(watch::IDLE)),
         log_id: Set(0),
         error_code: Set(0),
         error_message: Set(None),

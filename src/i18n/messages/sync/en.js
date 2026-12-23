@@ -75,7 +75,7 @@ export default {
   "sync.folders.albumUploadOnly": "Album backup supports upload direction only",
   "sync.folders.choose": "Choose",
   "sync.folders.chooseThis": "Choose this folder",
-  "sync.folders.commonAdded": "Added {count} common folders",
+  "sync.folders.commonAdded": "Added {count} common folders. Start syncing manually after review.",
   "sync.folders.commonDialogTitle": "Select common folders",
   "sync.folders.commonEmpty": "No common folders to add. They may already be configured.",
   "sync.folders.conflictPolicy": "Conflict policy",

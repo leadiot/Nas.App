@@ -149,6 +149,8 @@ async function addCommonFolders(items) {
         : `/Devices/${item.name}`;
       const id = await syncFolderSave({
         id: null,
+        // 建好即置为已停止：等用户确认同步方向与规则后手动启动，避免一上来就同步出错。
+        watch: WATCH.STOPPED,
         name: item.name,
         localPath: item.path,
         remoteNode: REMOTE_NODE.DEVICE,
@@ -176,12 +178,8 @@ async function addCommonFolders(items) {
       });
       created.push(id);
     }
-    for (const id of created) {
-      await syncStart(id).catch(() => {});
-    }
-    const text = t("sync.folders.commonAdded", { count: created.length });
-    notice.value = text;
     await refresh();
+    notice.value = t("sync.folders.commonAdded", { count: created.length });
   } catch (e) {
     // refresh 会清空 error，先刷新再赋值，避免提示被清掉。
     await refresh();
