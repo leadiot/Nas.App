@@ -91,6 +91,8 @@
 
 ## 环境要求
 
+分步安装说明（含免 Android Studio 的 SDK/NDK/JDK 命令行安装、JDK 选型与常见问题）见 [docs/dev-setup.md](docs/dev-setup.md)。
+
 - Node.js 20.19+ 或 22.12+（Vite 8 要求）
 - Rust stable（`tauri` 2.12 工具链）
 - 平台依赖：
