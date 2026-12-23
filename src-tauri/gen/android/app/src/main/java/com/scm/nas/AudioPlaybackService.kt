@@ -4,18 +4,24 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import androidx.core.app.NotificationCompat
+import androidx.core.graphics.drawable.IconCompat
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaStyleNotificationHelper
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -39,6 +45,8 @@ class AudioPlaybackService : MediaSessionService() {
   private var timerMode = ""
   private var timerRemaining = 0
   private var timerRunnable: Runnable? = null
+  private var foregrounded = false
+  private var lastNotificationKey = ""
 
   private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
@@ -54,21 +62,81 @@ class AudioPlaybackService : MediaSessionService() {
           if (state == Player.STATE_ENDED) handleEnded()
           pushState()
           saveSnapshot()
+          showNotification()
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
           pushState()
+          showNotification()
+        }
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+          showNotification()
+        }
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+          showNotification()
         }
       })
     }
-    session = MediaSession.Builder(this, player!!).build()
+    // MediaSession 的命令（系统媒体中心 / 通知按钮 / 蓝牙媒体键）统一经 ForwardingPlayer
+    // 转回服务的业务方法，避免 ExoPlayer 默认 seekToNext/Previous 绕过 5 秒重播、播放模式和通知刷新。
+    val sessionPlayer = object : ForwardingPlayer(player!!) {
+      override fun play() = this@AudioPlaybackService.play()
+      override fun pause() = this@AudioPlaybackService.pause()
+      override fun seekToNext() = this@AudioPlaybackService.next()
+      override fun seekToNextMediaItem() = this@AudioPlaybackService.next()
+      override fun seekToPrevious() = this@AudioPlaybackService.prev()
+      override fun seekToPreviousMediaItem() = this@AudioPlaybackService.prev()
+      override fun stop() = this@AudioPlaybackService.stopCommand()
+    }
+    session = MediaSession.Builder(this, sessionPlayer)
+      .setCallback(object : MediaSession.Callback {
+        override fun onMediaButtonEvent(
+          session: MediaSession,
+          controller: MediaSession.ControllerInfo,
+          intent: Intent,
+        ): Boolean {
+          val keyEvent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+          } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT) as? KeyEvent
+          } ?: return false
+          if (keyEvent.action == KeyEvent.ACTION_UP) return true
+          if (keyEvent.action != KeyEvent.ACTION_DOWN) return false
+          return when (keyEvent.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { toggle(); true }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { play(); true }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> { pause(); true }
+            KeyEvent.KEYCODE_MEDIA_NEXT -> { next(); true }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { prev(); true }
+            KeyEvent.KEYCODE_MEDIA_STOP -> { stopCommand(); true }
+            else -> false
+          }
+        }
+      })
+      .setSessionActivity(
+        PendingIntent.getActivity(
+          this,
+          0,
+          mainActivityIntent(),
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        ),
+      )
+      .build()
     restoreSnapshot()
     attachWebView()
   }
 
   override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+  /** 通知由本服务按既有渠道与 ID 自行管理，禁用 MediaSessionService 默认媒体通知以免重复发布。 */
+  override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {}
+
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    // 通知按钮的 ACTION_MEDIA_BUTTON 由父类分发给 MediaSession.Callback，必须保留 super 调用。
     startForeground(NOTIFICATION_ID, buildNotification())
+    foregrounded = true
+    lastNotificationKey = notificationKey()
+    super.onStartCommand(intent, flags, startId)
     return START_NOT_STICKY
   }
 
@@ -79,6 +147,7 @@ class AudioPlaybackService : MediaSessionService() {
     player?.release()
     session = null
     player = null
+    foregrounded = false
     detachWebView()
     instance = null
     super.onDestroy()
@@ -109,7 +178,7 @@ class AudioPlaybackService : MediaSessionService() {
         )
       }
       val index = data.optInt("index", 0)
-      setCurrent(index, autoplay = true)
+      if (tracks.isEmpty()) clearNotification() else setCurrent(index, autoplay = true)
       saveSnapshot()
     } catch (_: Exception) {
       // 格式错误忽略
@@ -119,7 +188,7 @@ class AudioPlaybackService : MediaSessionService() {
   fun play() {
     if (tracks.isEmpty()) return
     if (player?.currentMediaItem == null) setCurrent(currentIndex(), autoplay = false)
-    startForeground(NOTIFICATION_ID, buildNotification())
+    showNotification()
     player?.play()
     pushState()
   }
@@ -186,6 +255,7 @@ class AudioPlaybackService : MediaSessionService() {
       if (tracks.isEmpty()) {
         player?.stop()
         player?.clearMediaItems()
+        clearNotification()
       } else if (index == currentBefore) {
         setCurrent(index.coerceAtMost(tracks.size - 1), autoplay = wasPlaying)
       } else {
@@ -233,7 +303,7 @@ class AudioPlaybackService : MediaSessionService() {
     player?.clearMediaItems()
     tracks.clear()
     queueId = ""
-    stopForeground(android.app.Service.STOP_FOREGROUND_REMOVE)
+    clearNotification()
     stopSelf()
     prefs.edit().clear().apply()
     pushState()
@@ -291,7 +361,7 @@ class AudioPlaybackService : MediaSessionService() {
     // setMediaItems 会把播放器重置到 IDLE，必须显式 prepare 才允许 play 生效。
     player?.prepare()
     if (autoplay) player?.play()
-    startForeground(NOTIFICATION_ID, buildNotification())
+    showNotification()
     pushState()
   }
 
@@ -301,6 +371,7 @@ class AudioPlaybackService : MediaSessionService() {
     player?.setMediaItems(buildItems(), current.coerceIn(0, tracks.size - 1), position)
     player?.prepare()
     if (resume) player?.play()
+    showNotification()
   }
 
   private fun buildItems(): List<MediaItem> = tracks.mapIndexed { i, track ->
@@ -329,24 +400,88 @@ class AudioPlaybackService : MediaSessionService() {
     }
   }
 
-  private fun buildNotification(): Notification {
-    val intent = Intent(this, MainActivity::class.java).apply {
-      putExtra(EXTRA_OPEN_PLAYER, true)
-      flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+  private fun mainActivityIntent(): Intent = Intent(this, MainActivity::class.java).apply {
+    putExtra(EXTRA_OPEN_PLAYER, true)
+    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+  }
+
+  private fun mediaActionPendingIntent(keyCode: Int): PendingIntent {
+    val intent = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
+      component = ComponentName(this@AudioPlaybackService, AudioPlaybackService::class.java)
+      putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
     }
-    val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    // 暂停态点「播放」时系统可能已把服务退回后台，用 getForegroundService 避免后台启动限制。
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+      keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && player?.isPlaying != true
+    ) {
+      PendingIntent.getForegroundService(this, keyCode, intent, flags)
     } else {
-      PendingIntent.FLAG_UPDATE_CURRENT
+      PendingIntent.getService(this, keyCode, intent, flags)
     }
+  }
+
+  private fun notificationAction(iconRes: Int, title: String, keyCode: Int): NotificationCompat.Action =
+    NotificationCompat.Action.Builder(
+      IconCompat.createWithResource(this, iconRes),
+      title,
+      mediaActionPendingIntent(keyCode),
+    ).build()
+
+  private fun buildNotification(): Notification {
+    val playing = player?.isPlaying == true
     val title = tracks.getOrNull(currentIndex())?.name ?: "音频播放"
+    val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(android.R.drawable.ic_media_play)
       .setContentTitle(title)
-      .setContentText("正在后台播放，点击返回应用")
-      .setContentIntent(PendingIntent.getActivity(this, 0, intent, flags))
+      .setContentText(if (playing) "正在后台播放，点击返回应用" else "已暂停，点击返回应用")
+      .setContentIntent(PendingIntent.getActivity(this, 0, mainActivityIntent(), flags))
+      .addAction(notificationAction(android.R.drawable.ic_media_previous, "上一首", KeyEvent.KEYCODE_MEDIA_PREVIOUS))
+      .addAction(
+        notificationAction(
+          if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+          if (playing) "暂停" else "播放",
+          KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+        ),
+      )
+      .addAction(notificationAction(android.R.drawable.ic_media_next, "下一首", KeyEvent.KEYCODE_MEDIA_NEXT))
+      .setStyle(
+        session?.let {
+          MediaStyleNotificationHelper.MediaStyle(it).setShowActionsInCompactView(0, 1, 2)
+        },
+      )
+      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setOngoing(true)
+      .setOnlyAlertOnce(true)
       .build()
+  }
+
+  /** 通知内容发生变化时以同一 ID 原地更新；去重避免切歌瞬间多个 Player 事件重复 post。 */
+  private fun notificationKey(): String {
+    val index = currentIndex()
+    return "$queueId|$index|${tracks.getOrNull(index)?.name}|${player?.isPlaying == true}"
+  }
+
+  private fun showNotification() {
+    if (tracks.isEmpty() || session == null) return
+    val key = notificationKey()
+    if (foregrounded && key == lastNotificationKey) return
+    lastNotificationKey = key
+    val notification = buildNotification()
+    if (!foregrounded) {
+      startForeground(NOTIFICATION_ID, notification)
+      foregrounded = true
+    } else {
+      val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      manager.notify(NOTIFICATION_ID, notification)
+    }
+  }
+
+  private fun clearNotification() {
+    stopForeground(android.app.Service.STOP_FOREGROUND_REMOVE)
+    foregrounded = false
+    lastNotificationKey = ""
   }
 
   // —— 状态回推 ——

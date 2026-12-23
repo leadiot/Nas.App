@@ -57,8 +57,9 @@ const detail = ref(null); // 左滑「详情」弹窗的条目
 const quickRuleOpen = ref(false); // 左滑「加规则」共用弹窗
 const quickRuleEntry = ref(null);
 
-// 系统返回键：目录下钻时回上一级，根目录交由布局退页面（详情弹层由 ScDialog 接管）
-useBackHandler(() => stack.value.length > 1, () => goToCrumb(stack.value.length - 2));
+// 仅系统返回键消费：目录下钻时回上一级；顶栏返回按钮跳过此项，直接退上一个页面
+// （详情弹层由 ScDialog 接管）
+useBackHandler(() => stack.value.length > 1, () => goToCrumb(stack.value.length - 2), "navigation");
 
 const folderName = computed(() => activeFolder.name || t("menu.space.syncFiles"));
 // 目录栈直接映射为路径导航项：末级为当前层，其余可点击回跳

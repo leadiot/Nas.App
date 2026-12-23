@@ -204,8 +204,8 @@ const mediaUrls = reactive(new Map());
 const opening = ref(false);
 const unknownRow = ref(null);
 
-// 系统返回键：最上层弹层先关，再回上级目录（canGoUp 为真时）
-useBackHandler(canGoUp, goUp);
+// 仅系统返回键消费：在子目录时回上级目录；顶栏返回按钮跳过此项，直接退上一个页面
+useBackHandler(canGoUp, goUp, "navigation");
 
 // Vf 只用于图片预览；音视频用 Df 下载地址，与原生播放器一致。
 function mediaCacheKey(row, kind) {

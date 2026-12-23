@@ -18,7 +18,7 @@ import {
   selectSection,
 } from "@/mobileNav";
 import { t } from "@/i18n";
-import { consumeBack } from "@/composables/useBackHandler";
+import { consumeBack, consumeOverlayBack } from "@/composables/useBackHandler";
 import { quitApp } from "@/privacy";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
@@ -75,10 +75,11 @@ function confirmExit() {
   quitApp();
 }
 
-// 顶栏返回按钮：与系统返回键同语义，先让最上层弹层消费，再走二级页返回栈。
+// 顶栏返回按钮：先关最上层弹层/编辑态，再直接返回上一个页面；
+// 目录上移等 navigation 消费方只归系统返回键，避免顶栏返回被困在子目录里。
 // 不改 goBack() 本身——根页返回 false 时系统返回键还要弹退出确认。
 function onAppBarBack() {
-  if (consumeBack()) return;
+  if (consumeOverlayBack()) return;
   if (goBack()) return;
   selectSection(currentSection.value);
 }
