@@ -122,8 +122,12 @@ function setTimer(value) {
     player.setTimer("");
     return;
   }
-  const seconds = value === "current" ? 0 : Number(value) * 60;
-  player.setTimer(value, seconds);
+  // 分钟档位的 value 是分钟数（"30"/"60"/"90"），原生只在 minutes 模式下启动倒计时。
+  if (value === "current") {
+    player.setTimer("current");
+  } else {
+    player.setTimer("minutes", Number(value) * 60);
+  }
   showToast(t("app.audioPlayer.timer"));
 }
 
