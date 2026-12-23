@@ -1,7 +1,7 @@
 <!--
  * 我的（移动端）：账户信息、同步配置、外观、关于与内置文档。
- * 同步配置 / 颜色模式 / 界面语言 / 检测更新在本页弹窗；
- * 关于 / 帮助 / 协议 / 隐私 / 官网在全屏内置窗口中打开，不跳出应用。
+ * 同步配置 / 颜色模式 / 界面语言在本页弹窗；检测更新走全局更新对话框（由 MobileLayout 挂载）；
+ * 关于 / 帮助 / 协议 / 隐私在全屏内置窗口中打开，不跳出应用。
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
@@ -16,22 +16,13 @@ import ScDialog from "@/components/ScDialog.vue";
 import ScChoiceDialog from "@/components/ScChoiceDialog.vue";
 import ScPage from "@/components/ScPage.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
-import {
-  createChannel,
-  getAppInfo,
-  getConfig,
-  mobileCanInstall,
-  mobileDownloadApk,
-  mobileInstallApk,
-  mobileOpenInstallSettings,
-  mobileUpdateCheck,
-  mobileVerifyApk,
-} from "@/api";
+import { getAppInfo, getConfig } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
-import { usePageToast, toastError } from "@/composables/useToast";
+import { usePageToast, toastError, toastSuccess } from "@/composables/useToast";
+import { useUpdate } from "@/composables/useUpdate";
 import { noteDebugTap } from "@/debug";
 import { runtimeConfig } from "@/runtime";
-import { HELP_URL, SITE_URL } from "@/links";
+import { HELP_URL } from "@/links";
 import { openMobilePage } from "@/mobileNav";
 import { logout, session, switchServer } from "@/session";
 import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
@@ -72,11 +63,13 @@ const languageOpen = ref(false);
 const imageSwipeOpen = ref(false);
 const imageSwipeSaving = ref(false);
 const imageSwipeError = ref("");
-const updateOpen = ref(false);
-const updateState = ref("idle");
-const updateInfo = ref(null);
-const updateProgress = ref(0);
-const updateError = ref("");
+// 更新状态与对话框由 useUpdate 全局单例维护，与桌面端同一套流程（对话框挂 MobileLayout）。
+const {
+  state: updateState,
+  hasUpdate,
+  check: checkUpdate,
+  openDialog: openUpdateDialog,
+} = useUpdate();
 const syncOpen = ref(false);
 const syncSaving = ref(false);
 const syncError = ref("");
@@ -86,7 +79,7 @@ const hostError = ref("");
 
 useBackHandler(doc, () => { doc.value = null; });
 
-usePageToast({ themeError, paletteError, imageSwipeError, syncError, updateError, hostError, notice });
+usePageToast({ themeError, paletteError, imageSwipeError, syncError, hostError, notice });
 
 async function onServerSelected(host) {
   switchingHost.value = true;
@@ -122,7 +115,11 @@ const terminalName = computed(() => session.info?.terminal_names || "");
 const terminalCodes = computed(() => session.info?.terminal_codes || "");
 const userCodes = computed(() => session.info?.user_codes || "");
 const updateBusy = computed(
-  () => ["checking", "downloading", "installing"].includes(updateState.value),
+  () => ["checking", "downloading", "installing"].includes(updateState.status),
+);
+// 有新版本 / 下载中 / 待安装 / 下载失败待重试都亮起图标，失败后不再退回「看不出有更新」。
+const showUpdateHint = computed(
+  () => hasUpdate.value || updateState.status === "error",
 );
 const themeLabel = computed(() => {
   const option = THEME_ITEMS.find((item) => item.key === themePreference.value);
@@ -152,34 +149,6 @@ const LANGUAGE_ITEMS = localeOptions.map((option) => ({
   label: option.label,
 }));
 
-// 发布说明常以版本号开头（如 "v2.0.20 移动端升级测试包"），展示时去掉这段重复信息。
-function stripVersionPrefix(notes, version) {
-  let text = String(notes ?? "").trim();
-  const v = String(version ?? "").trim();
-  if (!v) return text;
-  for (const prefix of [`v${v}`, v]) {
-    if (!text.toLowerCase().startsWith(prefix.toLowerCase())) continue;
-    const remainder = text.slice(prefix.length);
-    const rest = remainder.trim();
-    if (!rest || /^[\s:：,，。、\-—]/.test(remainder)) {
-      text = rest.replace(/^[\s:：,，。、\-—]+/, "");
-    }
-    break;
-  }
-  return text;
-}
-
-const updateNotes = computed(() =>
-  stripVersionPrefix(updateInfo.value?.notes, updateInfo.value?.version),
-);
-const updateMessage = computed(() => {
-  const info = updateInfo.value;
-  if (!info) return "";
-  return updateNotes.value
-    ? t("mine.update.available", { version: info.version, notes: updateNotes.value })
-    : t("mine.update.availablePlain", { version: info.version });
-});
-
 onMounted(loadInfo);
 
 async function loadInfo() {
@@ -199,89 +168,18 @@ function openDoc(key) {
   doc.value = DOCS[key];
 }
 
-// 应用内更新：检查 → 下载校验 → 调起系统安装器；官网入口保留作兜底。
-function openSite() {
-  updateOpen.value = false;
-  doc.value = { titleKey: "about.link.site", src: SITE_URL };
-}
-
-function openUpdate() {
-  void checkUpdate();
-}
-
-async function checkUpdate() {
-  if (updateBusy.value) {
+// 与桌面顶栏同口径：已有可用 / 进行中的更新时直接打开对话框（再次检测会丢掉已下载的包），
+// 否则重新检测；无新版本时 toast 提示，检测失败由对话框展示错误。
+async function openUpdate() {
+  if (["available", "downloading", "downloaded", "installing"].includes(updateState.status)) {
+    openUpdateDialog();
     return;
   }
-  updateError.value = "";
-  notice.value = "";
-  updateInfo.value = null;
-  updateProgress.value = 0;
-  updateState.value = "checking";
+  if (updateState.status === "checking") return;
 
-  try {
-    const info = await mobileUpdateCheck();
-    updateInfo.value = info;
-    if (info) {
-      updateState.value = "available";
-      updateOpen.value = true;
-    } else {
-      updateState.value = "idle";
-      notice.value = t("settings.update.latest");
-    }
-  } catch (error) {
-    updateState.value = "idle";
-    updateError.value = errorText(error);
-  }
-}
-
-async function installUpdate() {
-  const info = updateInfo.value;
-  if (!info || updateBusy.value) {
-    return;
-  }
-
-  updateError.value = "";
-  try {
-    if (!(await mobileCanInstall())) {
-      updateError.value = t("mine.update.permission");
-      await mobileOpenInstallSettings();
-      return;
-    }
-
-    updateState.value = "downloading";
-    updateProgress.value = 0;
-    const channel = createChannel();
-    channel.onmessage = (event) => {
-      if (event.event === "Progress" && event.total > 0) {
-        updateProgress.value = Math.min(
-          100,
-          Math.round((event.downloaded * 100) / event.total),
-        );
-      } else if (event.event === "Finished") {
-        updateProgress.value = 100;
-      }
-    };
-
-    const path = await mobileDownloadApk({
-      url: info.url,
-      sha256: info.sha256,
-      fileName: info.fileName,
-      channel,
-    });
-    if (!(await mobileVerifyApk(path))) {
-      updateError.value = t("mine.update.signatureMismatch");
-      updateState.value = "available";
-      return;
-    }
-
-    updateState.value = "installing";
-    await mobileInstallApk(path);
-    updateOpen.value = false;
-    notice.value = t("mine.update.installStarted");
-  } catch (error) {
-    updateState.value = "available";
-    updateError.value = errorText(error);
+  const info = await checkUpdate({ silent: false });
+  if (!info && updateState.status !== "error") {
+    toastSuccess(t("settings.update.latest"));
   }
 }
 
@@ -515,10 +413,17 @@ async function handleLogout() {
           <ScListItem :title="$t('mine.link.terms')" @click="openDoc('terms')" />
           <ScListItem :title="$t('mine.link.privacy')" @click="openDoc('privacy')" />
           <ScListItem
-            :title="updateState === 'checking' ? $t('mine.update.checking') : $t('mine.update.check')"
+            :title="$t('mine.update.check')"
             :arrow="!updateBusy"
             @click="openUpdate"
-          />
+          >
+            <!-- 有新版本、待安装或下载失败待重试时右侧亮出信息图标 -->
+            <template v-if="showUpdateHint" #trailing>
+              <span class="update-hint">
+                <ScIcon name="toast-info" :size="18" color="var(--sc-primary)" />
+              </span>
+            </template>
+          </ScListItem>
           <ScListItem :title="$t('mine.base.version')" :arrow="false" @click="onVersionTap">
             <template #trailing>{{ version || "—" }}</template>
           </ScListItem>
@@ -555,41 +460,6 @@ async function handleLogout() {
     <!-- 图片查看器滑动切换方向 -->
     <ScChoiceDialog v-model:open="imageSwipeOpen" :title="$t('settings.viewer.imageSwipe')" :items="IMAGE_SWIPE_ITEMS"
       :value="preferences.imageSwipe" @select="chooseImageSwipe" />
-
-    <!-- 更新检查：Android 直接下载 APK，其他平台保留官网入口 -->
-    <ScDialog v-model:open="updateOpen" :title="$t('mine.update.check')">
-      <p class="dialog-text">
-        {{ $t("mine.update.hint", { version: version || "—" }) }}
-      </p>
-      <p v-if="updateState === 'checking'" class="dialog-text">
-        {{ $t("mine.update.checking") }}
-      </p>
-      <p v-else-if="updateState === 'available' && updateInfo" class="dialog-text">
-        {{ updateMessage }}
-      </p>
-      <p v-else-if="updateState === 'downloading'" class="dialog-text">
-        {{ $t("settings.update.downloading", { percent: updateProgress }) }}
-      </p>
-      <p v-else-if="updateState === 'installing'" class="dialog-text">
-        {{ $t("mine.update.installing") }}
-      </p>
-      <p v-if="updateError" class="dialog-error">{{ updateError }}</p>
-      <template #actions>
-        <ScButton :disabled="updateBusy" @click="updateOpen = false">
-          {{ $t("common.action.cancel") }}
-        </ScButton>
-        <ScButton @click="openSite">
-          {{ $t("mine.link.site") }}
-        </ScButton>
-        <ScButton
-          v-if="updateState === 'available' && updateInfo"
-          type="primary"
-          @click="installUpdate"
-        >
-          {{ $t("settings.update.downloadAndInstall") }}
-        </ScButton>
-      </template>
-    </ScDialog>
 
     <!-- 同步参数 -->
     <ScDialog :open="syncOpen" :title="$t('sync.config.title')" @close="syncOpen = false">
@@ -735,6 +605,16 @@ async function handleLogout() {
   font-size: var(--sc-font-xs);
   font-weight: 500;
   color: var(--sc-on-surface-hint);
+}
+
+/* 更新提示图标：inline-flex 抵消 svg 基线对齐带来的上下偏移，视觉上与行标题居中 */
+.update-hint {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
 }
 
 /* ScListItem 的尾部值（终端名 / 主题语言 / 版本号）过长时省略，不挤压标题 */

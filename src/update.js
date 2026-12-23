@@ -4,9 +4,15 @@ import { toRaw } from "vue";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { getUpdateConfig } from "@/api";
+import { isMobile } from "@/platform";
 
 export function isDesktop() {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+// Android 应用内更新：移动 UA + Tauri WebView（浏览器预览没有原生能力）。
+export function isAndroidApp() {
+  return isMobile() && isDesktop();
 }
 
 // 读取当前构建是否配置了更新源，未配置时不发起检查。

@@ -1,7 +1,7 @@
 <!--
- * UpdateDialog —— 桌面端全局更新对话框。
- * 挂在 DesktopLayout，与顶栏版本号共用 useUpdate 全局状态。
- * 四种状态：检测更新（三个选择）/ 下载中（进度+取消/后台）/ 安装应用（确认安装）/ 错误（重试）。
+ * UpdateDialog —— 全局更新对话框（桌面端与 Android 共用）。
+ * 挂在 DesktopLayout / MobileLayout，与顶栏版本号、「我的 → 检测更新」共用 useUpdate 全局状态。
+ * 四种状态：检测更新（跳过 / 下载）/ 下载中（进度 + 取消 / 后台）/ 安装应用（确认安装）/ 错误（重试）。
  * 后台下载不强制弹窗；已下载时无论前后台都提示，由用户决定安装时机。
 -->
 <script setup>
@@ -19,10 +19,9 @@ const {
   startDownload,
   backgroundCurrent,
   install,
+  retry,
   skip,
   closeDialog,
-  openDownloadPage,
-  check,
 } = useUpdate();
 
 const open = dialogOpen;
@@ -64,7 +63,7 @@ function onStartForeground() {
     :width="'460px'"
     :close-on-mask="closeOnMask"
   >
-    <!-- 发现新版本：四个选择 -->
+    <!-- 发现新版本 -->
     <template v-if="state.status === 'available'">
       <p class="update-text">
         {{ $t("settings.update.newVersion", { version: state.version }) }}
@@ -110,7 +109,6 @@ function onStartForeground() {
     <template #actions>
       <!-- 发现新版本 -->
       <template v-if="state.status === 'available'">
-        <ScButton @click="openDownloadPage">{{ $t("settings.update.openDownloadPage") }}</ScButton>
         <ScButton @click="skip">{{ $t("settings.update.skipVersion") }}</ScButton>
         <ScButton type="primary" @click="onStartForeground">{{ $t("settings.update.downloadNow") }}</ScButton>
       </template>
@@ -132,16 +130,21 @@ function onStartForeground() {
         <span />
       </template>
 
-      <!-- 错误 -->
+      <!-- 错误：重试优先复用已下载的包 / 缓存地址，检测阶段失败才重新检测 -->
       <template v-else-if="state.status === 'error'">
         <ScButton @click="closeDialog">{{ $t("common.action.close") }}</ScButton>
-        <ScButton type="primary" @click="check()">{{ $t("common.action.retry") }}</ScButton>
+        <ScButton type="primary" @click="retry">{{ $t("common.action.retry") }}</ScButton>
       </template>
     </template>
   </ScDialog>
 </template>
 
 <style scoped>
+/* 兜底：窄屏（长语言文案）放不下时底部按钮换行，不挤压 */
+:deep(.sc-dialog__actions) {
+  flex-wrap: wrap;
+}
+
 .update-text {
   margin: 0 0 10px;
   line-height: 1.6;

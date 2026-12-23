@@ -354,20 +354,15 @@ export default {
 
   // mine.link
   "mine.link.privacy": "隐私政策",
-  "mine.link.site": "前往官网",
   "mine.link.terms": "用户服务协议",
 
   // mine.terminal
   "mine.terminal.name": "终端名称",
 
   // mine.update
-  "mine.update.available": "发现新版本 {version}：{notes}",
-  "mine.update.availablePlain": "发现新版本 {version}。",
   "mine.update.check": "检测更新",
-  "mine.update.checking": "正在检查更新...",
-  "mine.update.hint": "当前版本 {version}。可检查并直接安装新版本。",
   "mine.update.installStarted": "已调起系统安装器，请按提示完成安装。",
-  "mine.update.installing": "正在调起系统安装器...",
+  "mine.update.missingPackage": "更新包不存在，请重新下载。",
   "mine.update.permission": "请先允许本应用安装未知应用，然后在系统设置中返回。",
   "mine.update.signatureMismatch": "当前安装的版本与更新包签名不一致（通常是调试版），无法直接覆盖安装。请先卸载当前版本，再安装官网正式包。",
 
@@ -522,7 +517,6 @@ export default {
   "settings.update.backgroundMode": "后台下载",
   "settings.update.check": "检查更新",
   "settings.update.checking": "检查中...",
-  "settings.update.downloadAndInstall": "下载并安装",
   "settings.update.downloadBackground": "后台下载",
   "settings.update.downloadNow": "下载并安装",
   "settings.update.downloadedPrompt": "v{version} 已下载完成，是否现在安装？",
@@ -541,7 +535,6 @@ export default {
   "settings.update.newVersion": "发现新版本：{version}",
   "settings.update.notConfigured": "当前构建未配置更新源，无法检查更新。",
   "settings.update.openDialog": "更新详情",
-  "settings.update.openDownloadPage": "前往官网",
   "settings.update.portableHint": "当前为免安装版，更新会在下载完成后替换程序并重启，你的数据不会丢失。",
   "settings.update.previewOnly": "自动更新仅在桌面客户端中可用。",
   "settings.update.releaseNotesEmpty": "本次未附更新说明，可前往官网查看。",

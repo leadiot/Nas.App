@@ -354,20 +354,15 @@ export default {
 
   // mine.link
   "mine.link.privacy": "隱私政策",
-  "mine.link.site": "前往官網",
   "mine.link.terms": "使用者服務協議",
 
   // mine.terminal
   "mine.terminal.name": "終端名稱",
 
   // mine.update
-  "mine.update.available": "發現新版本 {version}：{notes}",
-  "mine.update.availablePlain": "發現新版本 {version}。",
   "mine.update.check": "檢查更新",
-  "mine.update.checking": "正在檢查更新...",
-  "mine.update.hint": "目前版本 {version}。可檢查並直接安裝新版本。",
   "mine.update.installStarted": "已啟動系統安裝程式，請依提示完成安裝。",
-  "mine.update.installing": "正在啟動系統安裝程式...",
+  "mine.update.missingPackage": "更新包不存在，請重新下載。",
   "mine.update.permission": "請先允許本應用程式安裝未知應用程式，然後在系統設定中返回。",
   "mine.update.signatureMismatch": "目前安裝的版本與更新包簽章不一致（通常是偵錯版），無法直接覆蓋安裝。請先解除安裝目前版本，再安裝官網正式版。",
 
@@ -522,7 +517,6 @@ export default {
   "settings.update.backgroundMode": "背景下載",
   "settings.update.check": "檢查更新",
   "settings.update.checking": "檢查中...",
-  "settings.update.downloadAndInstall": "下載並安裝",
   "settings.update.downloadBackground": "背景下載",
   "settings.update.downloadNow": "下載並安裝",
   "settings.update.downloadedPrompt": "v{version} 已下載完成，是否現在安裝？",
@@ -541,7 +535,6 @@ export default {
   "settings.update.newVersion": "發現新版本：{version}",
   "settings.update.notConfigured": "目前建置未設定更新來源，無法檢查更新。",
   "settings.update.openDialog": "更新詳情",
-  "settings.update.openDownloadPage": "前往官網",
   "settings.update.portableHint": "目前為免安裝版，更新會在下載完成後替換程式並重新啟動，你的資料不會遺失。",
   "settings.update.previewOnly": "自動更新僅在桌面用戶端中可用。",
   "settings.update.releaseNotesEmpty": "本次未附更新說明，可前往官網查看。",

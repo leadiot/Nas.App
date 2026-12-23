@@ -354,20 +354,15 @@ export default {
 
   // mine.link
   "mine.link.privacy": "Privacy Policy",
-  "mine.link.site": "Visit website",
   "mine.link.terms": "Terms of Service",
 
   // mine.terminal
   "mine.terminal.name": "Terminal name",
 
   // mine.update
-  "mine.update.available": "Version {version} is available: {notes}",
-  "mine.update.availablePlain": "Version {version} is available.",
   "mine.update.check": "Check for updates",
-  "mine.update.checking": "Checking for updates...",
-  "mine.update.hint": "Current version {version}. Check for and install a newer release directly.",
   "mine.update.installStarted": "The installer has opened. Follow the system prompts to finish.",
-  "mine.update.installing": "Opening system installer...",
+  "mine.update.missingPackage": "The update package is missing. Please download it again.",
   "mine.update.permission": "Please allow this app to install unknown apps, then return from system settings.",
   "mine.update.signatureMismatch": "The installed app and the update have different signatures (usually a debug build). Uninstall the current version first, then install the official release.",
 
@@ -522,7 +517,6 @@ export default {
   "settings.update.backgroundMode": "Background download",
   "settings.update.check": "Check for updates",
   "settings.update.checking": "Checking...",
-  "settings.update.downloadAndInstall": "Download and install",
   "settings.update.downloadBackground": "Download in background",
   "settings.update.downloadNow": "Download and install",
   "settings.update.downloadedPrompt": "v{version} has been downloaded. Install now?",
@@ -541,7 +535,6 @@ export default {
   "settings.update.newVersion": "New version available: {version}",
   "settings.update.notConfigured": "This build has no update source configured, so updates cannot be checked.",
   "settings.update.openDialog": "Update details",
-  "settings.update.openDownloadPage": "Visit website",
   "settings.update.portableHint": "You are using the portable build. The update will replace the app and restart after download; your data is kept.",
   "settings.update.previewOnly": "Automatic updates are only available in the desktop client.",
   "settings.update.releaseNotesEmpty": "No release notes were provided for this update. Visit the website for details.",

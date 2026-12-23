@@ -19,6 +19,8 @@ import {
 } from "@/mobileNav";
 import { t } from "@/i18n";
 import { consumeBack, consumeOverlayBack } from "@/composables/useBackHandler";
+import { useUpdate } from "@/composables/useUpdate";
+import UpdateDialog from "@/views/common/UpdateDialog.vue";
 import { quitApp } from "@/privacy";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
@@ -110,10 +112,14 @@ function openAudioFromNotification() {
   return true;
 }
 
+// 与桌面一致：启动后静默检测更新，发现新版本（未被跳过）时由全局对话框提示。
+const { check: checkUpdate } = useUpdate();
+
 onMounted(() => {
   window.addEventListener("keydown", onKeydown);
   window.__nasHandleBack = onSystemBack;
   window.__nasOpenAudioPlayer = openAudioFromNotification;
+  void checkUpdate({ silent: true });
 });
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
@@ -172,6 +178,8 @@ onBeforeUnmount(() => {
     <div style="height: var(--inset-bottom);"></div>
 
     <ScToast />
+
+    <UpdateDialog />
 
     <ScDialog v-model:open="exitConfirm" :title="$t('common.action.exit')">
       <p class="ap-hint">{{ $t("common.message.exit") }}</p>
