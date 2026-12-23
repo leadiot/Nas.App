@@ -39,7 +39,7 @@ class SyncForegroundService : Service() {
       PendingIntent.FLAG_UPDATE_CURRENT
     }
     return NotificationCompat.Builder(this, CHANNEL_ID)
-      .setSmallIcon(android.R.drawable.stat_sys_download)
+      .setSmallIcon(R.drawable.ic_nas_stat_sync)
       .setContentTitle("文件同步运行中")
       .setContentText("正在后台同步文件，点击返回应用")
       .setContentIntent(PendingIntent.getActivity(this, 0, intent, flags))

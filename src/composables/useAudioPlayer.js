@@ -7,10 +7,11 @@
  *
  * 契约见 docs/spec/audio-player-redesign/bridge-contract.md。
  */
-import { computed, reactive, readonly } from "vue";
+import { computed, reactive, readonly, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { remoteDelete, localDelete, audioBridge } from "@/api";
-import { errorText } from "@/utils/format";
+import { toastError } from "@/composables/useToast";
+import { t } from "@/i18n";
 
 const MODES = ["sequential", "repeatAll", "repeatOne", "shuffle"];
 const STORAGE_KEY = "nas.audioPlayer";
@@ -38,6 +39,14 @@ const state = reactive({
 });
 
 export const audioState = readonly(state);
+
+// 播放失败（直链失效 / 解码失败）时提示一次：原生每秒回推同一错误，watch 只在值变化时触发，不会刷屏。
+watch(
+  () => state.error,
+  (value) => {
+    if (value) toastError(t("app.audioPlayer.error"));
+  },
+);
 
 export const currentTrack = computed(() => state.tracks[state.index] || null);
 export const hasQueue = computed(() => state.tracks.length > 0);

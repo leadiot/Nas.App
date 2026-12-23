@@ -17,6 +17,7 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -47,6 +48,8 @@ class AudioPlaybackService : MediaSessionService() {
   private var timerRunnable: Runnable? = null
   private var foregrounded = false
   private var lastNotificationKey = ""
+  // 播放错误码（空表示无错误）：source = 资源不可访问（如直链 404），playback = 其他解码/播放失败。
+  private var lastError = ""
 
   private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
@@ -65,8 +68,18 @@ class AudioPlaybackService : MediaSessionService() {
           showNotification()
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+          if (isPlaying) lastError = ""
           pushState()
           showNotification()
+        }
+        override fun onPlayerError(error: PlaybackException) {
+          // 直链失效（如 404）与其它播放失败分开回推，前端据此提示。
+          lastError = if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
+            "source"
+          } else {
+            "playback"
+          }
+          pushState()
         }
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
           showNotification()
@@ -356,6 +369,8 @@ class AudioPlaybackService : MediaSessionService() {
 
   private fun setCurrent(index: Int, autoplay: Boolean) {
     if (tracks.isEmpty()) return
+    // 换曲视为新的播放尝试：清掉上一首的错误，失败时才能再次提示。
+    lastError = ""
     val at = index.coerceIn(0, tracks.size - 1)
     player?.setMediaItems(buildItems(), at, 0L)
     // setMediaItems 会把播放器重置到 IDLE，必须显式 prepare 才允许 play 生效。
@@ -433,19 +448,20 @@ class AudioPlaybackService : MediaSessionService() {
     val title = tracks.getOrNull(currentIndex())?.name ?: "音频播放"
     val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     return NotificationCompat.Builder(this, CHANNEL_ID)
-      .setSmallIcon(android.R.drawable.ic_media_play)
+      .setSmallIcon(R.drawable.ic_nas_stat_play)
       .setContentTitle(title)
       .setContentText(if (playing) "正在后台播放，点击返回应用" else "已暂停，点击返回应用")
       .setContentIntent(PendingIntent.getActivity(this, 0, mainActivityIntent(), flags))
-      .addAction(notificationAction(android.R.drawable.ic_media_previous, "上一首", KeyEvent.KEYCODE_MEDIA_PREVIOUS))
+      // 图标一律用应用自有的单色矢量图：框架 drawable 在部分机型（如鸿蒙）会被当成非规范图标额外修饰。
+      .addAction(notificationAction(R.drawable.ic_nas_prev, "上一首", KeyEvent.KEYCODE_MEDIA_PREVIOUS))
       .addAction(
         notificationAction(
-          if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+          if (playing) R.drawable.ic_nas_pause else R.drawable.ic_nas_play,
           if (playing) "暂停" else "播放",
           KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
         ),
       )
-      .addAction(notificationAction(android.R.drawable.ic_media_next, "下一首", KeyEvent.KEYCODE_MEDIA_NEXT))
+      .addAction(notificationAction(R.drawable.ic_nas_next, "下一首", KeyEvent.KEYCODE_MEDIA_NEXT))
       .setStyle(
         session?.let {
           MediaStyleNotificationHelper.MediaStyle(it).setShowActionsInCompactView(0, 1, 2)
@@ -504,7 +520,7 @@ class AudioPlaybackService : MediaSessionService() {
       put("mode", mode)
       put("timerMode", timerMode)
       put("timerRemaining", timerRemaining)
-      put("error", "")
+      put("error", lastError)
     }
     view.post {
       view.evaluateJavascript("window.__nasAudioState?.('${data.toString().replace("'", "\\'")}')", null)
