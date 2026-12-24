@@ -163,15 +163,27 @@ export default {
 
   // app.music
   "app.music.add": "新增播放清單",
+  "app.music.addSong": "新增歌曲",
   "app.music.addTo": "加入歌單",
+  "app.music.added": "已新增",
+  "app.music.default": "預設",
+  "app.music.defaultUndeletable": "預設歌單不可刪除",
+  "app.music.description": "歌單優先儲存於本機，可手動同步到伺服器",
+  "app.music.detailDescription": "播放歌單中的歌曲，或加入、移出曲目",
   "app.music.empty": "暫無播放清單",
   "app.music.favorite": "我喜歡",
   "app.music.localFile": "本機檔案",
   "app.music.name": "清單名稱",
+  "app.music.nameRequired": "歌單名稱不能為空",
+  "app.music.noAudio": "音訊庫暫無可新增的檔案",
   "app.music.pickerEmpty": "沒有可加入的歌單",
+  "app.music.remoteFile": "遠端檔案",
+  "app.music.remove": "移出歌單",
+  "app.music.removeConfirm": "確定移出所選 {count} 首歌曲嗎？",
   "app.music.rename": "播放清單更名",
   "app.music.songEmpty": "暫無歌曲",
   "app.music.songs": "歌曲",
+  "app.music.source": "來源",
 
   // app.notes
   "app.notes.archived": "封存",

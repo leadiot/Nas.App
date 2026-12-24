@@ -33,10 +33,10 @@ const AppListView = page(() => import("@/views/desktop/app/AppListView.vue"));
 const AppContactsView = page(() => import("@/views/desktop/app/contacts/AppContactsView.vue"));
 const AppSmsView = page(() => import("@/views/desktop/app/sms/AppSmsView.vue"));
 const AppTotpView = page(() => import("@/views/desktop/app/otp/AppTotpView.vue"));
+const MusicHeaderView = page(() => import("@/views/desktop/app/music/MusicHeaderView.vue"));
+const MusicDetailView = page(() => import("@/views/desktop/app/music/MusicDetailView.vue"));
 // 「全部应用」分发到的原生 app 子页目前只有移动端实现，桌面端沿用移动端页面打开
 // const AppCallLogView = page(() => import("@/views/mobile/app/calllog/AppCallLogView.vue"));
-// const AppMusicHeaderView = page(() => import("@/views/mobile/app/music/AppMusicHeaderView.vue"));
-// const AppMusicDetailView = page(() => import("@/views/mobile/app/music/AppMusicDetailView.vue"));
 // const AppPhotoAlbumsView = page(() => import("@/views/mobile/app/photo/AppPhotoAlbumsView.vue"));
 // const AppPhotoImagesView = page(() => import("@/views/mobile/app/photo/AppPhotoImagesView.vue"));
 // const App2048View = page(() => import("@/views/mobile/app/game2048/App2048View.vue"));
@@ -112,9 +112,10 @@ const desktopPages = [
   { key: PAGE_KEYS.contacts, titleKey: "menu.app.contacts", component: AppContactsView },
   { key: PAGE_KEYS.sms, titleKey: "menu.app.sms", component: AppSmsView },
   { key: PAGE_KEYS.totp, titleKey: "menu.app.totp", component: AppTotpView },
+  // 音乐歌单：桌面端自有列表/曲目页，曲目页通过 appDetail 接收当前歌单
+  { key: PAGE_KEYS.music, titleKey: "menu.app.music", component: MusicHeaderView },
+  { key: PAGE_KEYS.musicDetail, titleKey: "app.music.songs", component: MusicDetailView },
   // { key: PAGE_KEYS.calllog, titleKey: "menu.app.calllog", component: AppCallLogView },
-  // { key: PAGE_KEYS.music, titleKey: "menu.app.music", component: AppMusicHeaderView },
-  // { key: PAGE_KEYS.musicDetail, titleKey: "app.music.songs", component: AppMusicDetailView },
   // { key: PAGE_KEYS.photo, titleKey: "menu.app.photo", component: AppPhotoAlbumsView },
   // { key: PAGE_KEYS.photoImages, titleKey: "app.photo.images", component: AppPhotoImagesView },
   // { key: PAGE_KEYS.game2048, titleKey: "menu.app.game2048", component: App2048View },

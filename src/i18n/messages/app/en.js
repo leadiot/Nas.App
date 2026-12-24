@@ -163,15 +163,27 @@ export default {
 
   // app.music
   "app.music.add": "New playlist",
+  "app.music.addSong": "Add songs",
   "app.music.addTo": "Add to playlist",
+  "app.music.added": "Added",
+  "app.music.default": "Default",
+  "app.music.defaultUndeletable": "The default playlist cannot be deleted",
+  "app.music.description": "Playlists are stored locally and synced manually",
+  "app.music.detailDescription": "Play songs in this playlist, add or remove tracks",
   "app.music.empty": "No playlists yet",
   "app.music.favorite": "Liked",
   "app.music.localFile": "Local file",
   "app.music.name": "Playlist name",
+  "app.music.nameRequired": "Playlist name cannot be empty",
+  "app.music.noAudio": "No audio file available",
   "app.music.pickerEmpty": "No playlist to add",
+  "app.music.remoteFile": "Remote file",
+  "app.music.remove": "Remove",
+  "app.music.removeConfirm": "Remove the {count} selected songs from this playlist?",
   "app.music.rename": "Rename playlist",
   "app.music.songEmpty": "No songs yet",
   "app.music.songs": "Songs",
+  "app.music.source": "Source",
 
   // app.notes
   "app.notes.archived": "Archived",

@@ -1,0 +1,286 @@
+<!-- 桌面端歌单曲目：与移动端共用本地歌单，播放走远端直链或本地路径。 -->
+<script setup>
+import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
+import { computed, onActivated, onDeactivated, onMounted, ref, watch } from "vue";
+import ScTable from "@/components/ScTable.vue";
+import ScPage from "@/components/ScPage.vue";
+import { docList, musicAdd, musicItems, musicRemove, remoteDownloadUrl } from "@/api";
+import { useAudioPlayer } from "@/composables/useAudioPlayer";
+import { usePageToast } from "@/composables/useToast";
+import { FILE_KIND } from "@/enums";
+import { t } from "@/i18n";
+import { appDetail } from "@/views/common/appDetail";
+import { asArray } from "@/views/mobile/app/shared";
+import { errorText } from "@/utils/format";
+
+const PAGE_SIZE = 10;
+const columns = [
+  { key: "name", label: "common.field.name", width: 300 },
+  { key: "source", label: "app.music.source", width: 110 },
+  { key: "actions", label: "common.field.actions", width: 150 },
+];
+
+const audio = useAudioPlayer();
+const rows = ref([]);
+const selected = ref([]);
+const keyword = ref("");
+const key = ref("");
+const page = ref(1);
+const loading = ref(false);
+const error = ref("");
+const notice = ref("");
+const pickerOpen = ref(false);
+const candidates = ref([]);
+const pickerLoading = ref(false);
+const deleteOpen = ref(false);
+const active = ref(false);
+usePageToast({ error, notice });
+
+const isLocal = (row) => Number(row.local) === 2;
+const filteredRows = computed(() => {
+  const search = key.value.toLowerCase();
+  if (!search) return rows.value;
+  return rows.value.filter((row) => String(row.name || "").toLowerCase().includes(search));
+});
+const totalPages = computed(() => Math.ceil(filteredRows.value.length / PAGE_SIZE));
+const pagedRows = computed(() =>
+  filteredRows.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE),
+);
+const canPrev = computed(() => page.value > 1);
+const canNext = computed(() => page.value < totalPages.value);
+const selectedRows = computed(() => rows.value.filter((row) => selected.value.includes(row.id)));
+const existingResIds = computed(() => new Set(rows.value.map((row) => String(row.resId || ""))));
+
+watch(totalPages, (pages) => {
+  if (page.value > pages) page.value = pages || 1;
+});
+
+function applySearch() {
+  key.value = keyword.value.trim();
+  page.value = 1;
+}
+
+function clearSearch() {
+  keyword.value = "";
+  applySearch();
+}
+
+function changePage(delta) {
+  page.value = Math.min(Math.max(1, page.value + delta), totalPages.value || 1);
+}
+
+async function load() {
+  if (!appDetail.headerId) {
+    rows.value = [];
+    return;
+  }
+  loading.value = true;
+  try {
+    rows.value = (await musicItems(String(appDetail.headerId))) ?? [];
+  } catch (e) {
+    error.value = errorText(e);
+    rows.value = [];
+  } finally {
+    loading.value = false;
+  }
+}
+
+/** 播放第 index 首：远端取 Df 直链，本地文件用已保存的路径。 */
+async function play(index) {
+  try {
+    const tracks = await Promise.all(
+      filteredRows.value.map(async (row) => {
+        const local = isLocal(row);
+        const resId = String(row.resId || "");
+        return {
+          name: row.name || "",
+          resId: local ? "" : resId,
+          local,
+          path: local ? row.url || "" : await remoteDownloadUrl(resId),
+        };
+      }),
+    );
+    audio.loadQueue(tracks, index);
+    audio.openOverlay();
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+/** 双击行时按所属页内序号播放，避免过滤后索引错位。 */
+function playRow(row) {
+  play(filteredRows.value.findIndex((item) => item.id === row.id));
+}
+
+async function openPicker() {
+  pickerOpen.value = true;
+  candidates.value = [];
+  pickerLoading.value = true;
+  try {
+    const result = await docList(FILE_KIND.AUDIO, "0", 1, 100, "");
+    candidates.value = asArray(result);
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    pickerLoading.value = false;
+  }
+}
+
+async function addSong(row) {
+  try {
+    await musicAdd({
+      headerId: String(appDetail.headerId),
+      resId: String(row.id),
+      name: row.name || "",
+      local: 1,
+      url: "",
+    });
+    notice.value = t("common.state.saved");
+    await load();
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+async function removeSelected() {
+  if (!selected.value.length) return;
+  try {
+    await musicRemove(selected.value.map(String));
+    deleteOpen.value = false;
+    selected.value = [];
+    await load();
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+let lastToken = appDetail.token;
+watch(
+  () => appDetail.token,
+  (token) => {
+    if (!active.value || appDetail.kind !== "music" || token === lastToken) {
+      return;
+    }
+    lastToken = token;
+    selected.value = [];
+    load();
+  },
+);
+
+onMounted(() => {
+  active.value = true;
+  lastToken = appDetail.token;
+  load();
+});
+onActivated(() => {
+  active.value = true;
+  lastToken = appDetail.token;
+  load();
+});
+onDeactivated(() => {
+  active.value = false;
+  selected.value = [];
+});
+</script>
+
+<template>
+  <ScPage fill :title="appDetail.name || $t('app.music.songs')" :description="$t('app.music.detailDescription')">
+    <template #actions>
+      <ScButton @click="openPicker">{{ $t("app.music.addSong") }}</ScButton>
+    </template>
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <ScButton type="danger" :disabled="!selected.length" @click="deleteOpen = true">
+          {{ $t("app.music.remove") }}
+        </ScButton>
+      </div>
+      <div class="toolbar-group">
+        <ScInputGroup>
+          <input v-model="keyword" class="input" type="search" :placeholder="$t('common.placeholder.search')"
+            @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+          <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
+        </ScInputGroup>
+      </div>
+    </div>
+    <ScTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading"
+      :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.music.songEmpty')" @row-dblclick="playRow">
+      <template #cell-name="{ row }">
+        <span class="music-name">{{ row.name || "—" }}</span>
+      </template>
+      <template #cell-source="{ row }">
+        {{ isLocal(row) ? $t("app.music.localFile") : $t("app.music.remoteFile") }}
+      </template>
+      <template #cell-actions="{ row }">
+        <div class="row-actions">
+          <ScButton @click.stop="playRow(row)">{{ $t("common.action.play") }}</ScButton>
+          <ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">
+            {{ $t("app.music.remove") }}
+          </ScButton>
+        </div>
+      </template>
+    </ScTable>
+    <div class="toolbar table-footer">
+      <div class="toolbar-group">
+        <span class="toolbar-text">
+          {{ $t("files.table.summary", { total: filteredRows.length, selected: selected.length }) }}
+        </span>
+        <div class="pager">
+          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">
+            {{ $t("files.list.prevPage") }}
+          </ScButton>
+          <span class="pager-text">{{ $t("files.table.pageInfo", { page, pages: totalPages || 1 }) }}</span>
+          <ScButton :disabled="!canNext || loading" @click="changePage(1)">
+            {{ $t("files.list.nextPage") }}
+          </ScButton>
+        </div>
+      </div>
+    </div>
+
+    <ScDialog v-model:open="pickerOpen" :title="$t('app.music.addSong')" width="720px">
+      <ScTable :columns="[
+        { key: 'name', label: 'common.field.name', width: 360 },
+        { key: 'path', label: 'common.field.path', width: 260 },
+        { key: 'actions', label: 'common.field.actions', width: 100 },
+      ]" :rows="candidates" :loading="pickerLoading" :empty-text="$t('app.music.noAudio')">
+        <template #cell-name="{ row }">{{ row.name || "—" }}</template>
+        <template #cell-path="{ row }">{{ row.path || "—" }}</template>
+        <template #cell-actions="{ row }">
+          <ScButton :disabled="existingResIds.has(String(row.id))" @click.stop="addSong(row)">
+            {{ existingResIds.has(String(row.id)) ? $t("app.music.added") : $t("common.action.add") }}
+          </ScButton>
+        </template>
+      </ScTable>
+      <template #actions>
+        <ScButton @click="pickerOpen = false">{{ $t("common.action.close") }}</ScButton>
+      </template>
+    </ScDialog>
+    <ScDialog v-model:open="deleteOpen" :title="$t('app.music.remove')">
+      <p class="dialog-text">
+        {{ $t("app.music.removeConfirm", { count: selectedRows.length }) }}
+      </p>
+      <template #actions>
+        <ScButton @click="deleteOpen = false">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="danger" @click="removeSelected">{{ $t("app.music.remove") }}</ScButton>
+      </template>
+    </ScDialog>
+  </ScPage>
+</template>
+
+<style scoped>
+.music-name {
+  color: var(--sc-on-surface);
+}
+
+.row-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.row-actions :deep(.sc-button) {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+</style>

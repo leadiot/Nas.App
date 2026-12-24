@@ -163,15 +163,27 @@ export default {
 
   // app.music
   "app.music.add": "新建播放列表",
+  "app.music.addSong": "添加歌曲",
   "app.music.addTo": "加入歌单",
+  "app.music.added": "已添加",
+  "app.music.default": "默认",
+  "app.music.defaultUndeletable": "默认歌单不能删除",
+  "app.music.description": "歌单本地优先保存，可手动同步到服务器",
+  "app.music.detailDescription": "播放歌单中的歌曲，或加入、移出曲目",
   "app.music.empty": "暂无播放列表",
   "app.music.favorite": "我喜欢",
   "app.music.localFile": "本地文件",
   "app.music.name": "列表名称",
+  "app.music.nameRequired": "歌单名称不能为空",
+  "app.music.noAudio": "音频库暂无可添加的文件",
   "app.music.pickerEmpty": "没有可加入的歌单",
+  "app.music.remoteFile": "远端文件",
+  "app.music.remove": "移出歌单",
+  "app.music.removeConfirm": "确定移出所选 {count} 首歌曲吗？",
   "app.music.rename": "播放列表更名",
   "app.music.songEmpty": "暂无歌曲",
   "app.music.songs": "歌曲",
+  "app.music.source": "来源",
 
   // app.notes
   "app.notes.archived": "归档",
