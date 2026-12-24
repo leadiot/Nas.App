@@ -134,6 +134,22 @@ pub struct SyncFolderConfig {
     pub sync: i64,
     #[serde(default, deserialize_with = "super::de::i64_or_string")]
     pub inc: i64,
+    /// 冲突策略，见 NasCssEnum：2 保留本地、3 保留远端、4 智能。
+    #[serde(default, deserialize_with = "super::de::i64_or_string")]
+    pub css: i64,
+    /// 删除策略，见 NasDssEnum：1 跳过、2 逻辑删除、3 物理删除。
+    #[serde(default, deserialize_with = "super::de::i64_or_string")]
+    pub dss: i64,
+    /// 周期类型 / 数值 / 单位，见 ScmFeqTypeEnum 与 ScmFeqUomEnum。
+    #[serde(default, deserialize_with = "super::de::i64_or_string")]
+    pub feq_type: i64,
+    #[serde(default, deserialize_with = "super::de::i64_or_string")]
+    pub feq_qty: i64,
+    #[serde(alias = "feqUnit", default, deserialize_with = "super::de::i64_or_string")]
+    pub feq_unit: i64,
+    /// 保留天数，对应本地 keep_days。
+    #[serde(default, deserialize_with = "super::de::i64_or_string")]
+    pub days: i64,
     /// 服务端仅作备份的规则文本，旧服务端返回空串。
     #[serde(default)]
     pub rules: String,

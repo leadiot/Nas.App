@@ -654,7 +654,7 @@ pub async fn poll_logs(
 mod tests {
     use super::*;
     use crate::api::SyncEntry;
-    use crate::sync::model::{boolean, css, dss, feq, row_status, sync_mode, watch, NORMAL_ID};
+    use crate::sync::model::{boolean, css, dss, feq_type, row_status, sync_mode, watch, NORMAL_ID};
     use std::path::{Path, PathBuf};
 
     #[test]
@@ -699,9 +699,9 @@ mod tests {
             inc: boolean::NO,
             css: css::SMART,
             dss: dss::SKIP,
-            feq: feq::REALTIME,
+            feq_type: feq_type::REALTIME,
             feq_qty: 0,
-            feq_uom: 0,
+            feq_unit: 0,
             last_time: 0,
             next_time: 0,
             auto_clean: boolean::NO,

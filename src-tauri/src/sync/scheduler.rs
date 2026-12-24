@@ -6,7 +6,7 @@ use crate::session::TerminalInfo;
 use crate::sync::filter::Filter;
 use crate::sync::local::{self, Snapshot};
 use crate::sync::model::{
-    allows_download, allows_upload, boolean, direction, feq, feq_uom, manual, row_status, sync_mode,
+    allows_download, allows_upload, boolean, direction, feq_type, feq_unit, manual, row_status, sync_mode,
     watch, FolderStatus, DEFAULT_BATCH, MAX_FEQ_QTY,
 };
 use crate::sync::remote;
@@ -598,7 +598,7 @@ impl SyncEngine {
         logger::info("扫描", format!("手动扫描完成：{}", folder.name));
         // 本地快照由调度循环自己维护，手动扫描后要求它重新全量校准；
         // 人工频次没有增量扫描，快照不参与判定，也不该顺带触发队列处理。
-        if folder.feq != feq::MANUAL {
+        if folder.feq_type != feq_type::MANUAL {
             if let Some(controller) = self.inner.controllers.lock().await.get(&folder_id) {
                 controller.force_full.store(true, Ordering::Relaxed);
             }
@@ -704,7 +704,7 @@ impl SyncEngine {
 
         // 下载写盘无法回写调度循环的内存快照，用强制校准兜底；
         // 人工频次没有事件侦听与增量扫描，不存在回传问题。
-        if downloaded && folder.feq != feq::MANUAL {
+        if downloaded && folder.feq_type != feq_type::MANUAL {
             if let Some(controller) = self.inner.controllers.lock().await.get(&folder_id) {
                 controller.force_full.store(true, Ordering::Relaxed);
             }
@@ -891,10 +891,10 @@ impl SyncEngine {
         let day = now / MILLIS_PER_DAY;
         let watch_root = paths::native_root(&folder.local_path);
         // 实时上传目录使用事件监听；其他频次和下载目录保持原有定时扫描。
-        let watcher_ready = folder.feq == feq::REALTIME
+        let watcher_ready = folder.feq_type == feq_type::REALTIME
             && allows_upload(folder.sync)
             && ensure_watcher(state, &watch_root, &folder.name).await;
-        if folder.feq != feq::REALTIME || !allows_upload(folder.sync) {
+        if folder.feq_type != feq_type::REALTIME || !allows_upload(folder.sync) {
             state.watcher = None;
             state.watcher_retry = None;
         }
@@ -1133,22 +1133,22 @@ fn bound_info(data_dir: &Path) -> AppResult<TerminalInfo> {
 }
 
 fn is_due(folder: &nas_cfg_folder::Model, now: i64) -> bool {
-    is_due_kind(folder.feq, folder.next_time, now)
+    is_due_kind(folder.feq_type, folder.next_time, now)
 }
 
 fn is_due_kind(freq: i32, scheduled: i64, now: i64) -> bool {
     match freq {
-        feq::INTERVAL | feq::AT => scheduled <= now,
-        feq::REALTIME => true,
-        feq::MANUAL => false,
+        feq_type::INTERVAL | feq_type::AT => scheduled <= now,
+        feq_type::REALTIME => true,
+        feq_type::MANUAL => false,
         // 未知频率不能当成「每次都到期」，否则 uncontrolled 数据会让调度每秒全扫。
         _ => false,
     }
 }
 
 fn next_time(folder: &nas_cfg_folder::Model, now: i64) -> i64 {
-    match folder.feq {
-        feq::INTERVAL | feq::AT => now.saturating_add(interval_millis(folder.feq_qty, folder.feq_uom)),
+    match folder.feq_type {
+        feq_type::INTERVAL | feq_type::AT => now.saturating_add(interval_millis(folder.feq_qty, folder.feq_unit)),
         _ => now,
     }
 }
@@ -1156,7 +1156,7 @@ fn next_time(folder: &nas_cfg_folder::Model, now: i64) -> i64 {
 /// 周期数量与单位都设上界，并用饱和乘法兜底，避免超大配置溢出成负数后恒到期。
 fn interval_millis(qty: i32, uom: i32) -> i64 {
     let qty = (qty.max(1) as i64).min(MAX_FEQ_QTY as i64);
-    let seconds = feq_uom::seconds(uom).max(1);
+    let seconds = feq_unit::seconds(uom).max(1);
     qty.saturating_mul(seconds).saturating_mul(1000)
 }
 
@@ -1265,22 +1265,22 @@ mod tests {
     #[test]
     fn clamps_interval_quantity() {
         let now = 1_800_000_000_000_i64;
-        let small = interval_millis(5, feq_uom::MINUTE);
+        let small = interval_millis(5, feq_unit::MINUTE);
         assert_eq!(small, 300_000);
-        assert!(interval_millis(i32::MAX, feq_uom::YEAR) > 0);
+        assert!(interval_millis(i32::MAX, feq_unit::YEAR) > 0);
         assert_eq!(
-            interval_millis(i32::MAX, feq_uom::YEAR),
-            interval_millis(MAX_FEQ_QTY, feq_uom::YEAR)
+            interval_millis(i32::MAX, feq_unit::YEAR),
+            interval_millis(MAX_FEQ_QTY, feq_unit::YEAR)
         );
-        assert!(now.saturating_add(interval_millis(i32::MAX, feq_uom::YEAR)) > now);
+        assert!(now.saturating_add(interval_millis(i32::MAX, feq_unit::YEAR)) > now);
     }
 
     #[test]
     fn unknown_frequency_is_not_always_due() {
-        assert!(is_due_kind(feq::INTERVAL, 100, 101));
-        assert!(!is_due_kind(feq::INTERVAL, 101, 100));
-        assert!(is_due_kind(feq::REALTIME, 100, 0));
-        assert!(!is_due_kind(feq::MANUAL, 100, 999));
+        assert!(is_due_kind(feq_type::INTERVAL, 100, 101));
+        assert!(!is_due_kind(feq_type::INTERVAL, 101, 100));
+        assert!(is_due_kind(feq_type::REALTIME, 100, 0));
+        assert!(!is_due_kind(feq_type::MANUAL, 100, 999));
         assert!(!is_due_kind(-1, 100, 999));
     }
 }

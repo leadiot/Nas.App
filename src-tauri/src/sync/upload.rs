@@ -385,7 +385,7 @@ async fn parent_nas(
 mod tests {
     use super::remote_src;
     use crate::sync::model::{
-        boolean, css, dss, feq, row_status, sync_mode, watch,
+        boolean, css, dss, feq_type, row_status, sync_mode, watch,
     };
     use crate::db::nas_cfg_folder;
 
@@ -401,9 +401,9 @@ mod tests {
             inc: boolean::YES,
             css: css::SMART,
             dss: dss::SKIP,
-            feq: feq::REALTIME,
+            feq_type: feq_type::REALTIME,
             feq_qty: 0,
-            feq_uom: 0,
+            feq_unit: 0,
             last_time: 0,
             next_time: 0,
             auto_clean: boolean::NO,

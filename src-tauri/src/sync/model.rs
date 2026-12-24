@@ -221,15 +221,15 @@ pub mod source {
 }
 
 /// 周期类型，见 ScmFeqTypeEnum。
-pub mod feq {
+pub mod feq_type {
     pub const REALTIME: i32 = 1;
     pub const INTERVAL: i32 = 2;
     pub const AT: i32 = 3;
     pub const MANUAL: i32 = 5;
 }
 
-/// 周期单位，见 ScmFeqUomEnum。
-pub mod feq_uom {
+/// 周期单位，见 ScmFeqUnitEnum。
+pub mod feq_unit {
     pub const SECOND: i32 = 1;
     pub const MINUTE: i32 = 2;
     pub const HOUR: i32 = 3;
@@ -252,6 +252,73 @@ pub mod feq_uom {
             YEAR => 31_536_000,
             _ => 60,
         }
+    }
+}
+
+/// 频次三元组的统一校验与归一化：保存目录与从远端恢复共用同一套口径。
+pub mod frequency {
+    use super::{feq_type, feq_unit, MAX_FEQ_QTY};
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct Normalized {
+        pub feq_type: i32,
+        pub feq_qty: i32,
+        pub feq_unit: i32,
+    }
+
+    impl Normalized {
+        pub fn realtime() -> Self {
+            Self {
+                feq_type: feq_type::REALTIME,
+                feq_qty: 0,
+                feq_unit: 0,
+            }
+        }
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Error {
+        Type,
+        Qty,
+        Unit,
+    }
+
+    /// 定时类型要求数量在 1..=MAX_FEQ_QTY 且单位在合法枚举内；
+    /// 非定时类型清空数量与单位，避免残留 invalid 组合。
+    pub fn normalize(kind: i32, qty: i32, unit: i32) -> Result<Normalized, Error> {
+        if !matches!(
+            kind,
+            feq_type::REALTIME | feq_type::INTERVAL | feq_type::AT | feq_type::MANUAL
+        ) {
+            return Err(Error::Type);
+        }
+        if matches!(kind, feq_type::INTERVAL | feq_type::AT) {
+            if !(1..=MAX_FEQ_QTY).contains(&qty) {
+                return Err(Error::Qty);
+            }
+            if !(feq_unit::SECOND..=feq_unit::YEAR).contains(&unit) {
+                return Err(Error::Unit);
+            }
+            Ok(Normalized {
+                feq_type: kind,
+                feq_qty: qty,
+                feq_unit: unit,
+            })
+        } else {
+            Ok(Normalized {
+                feq_type: kind,
+                feq_qty: 0,
+                feq_unit: 0,
+            })
+        }
+    }
+
+    /// 从远端恢复：先把 i64 安全降为 i32，再按同一口径归一化，非法时回退实时。
+    pub fn restore(kind: i64, qty: i64, unit: i64) -> Normalized {
+        let kind = i32::try_from(kind).unwrap_or(0);
+        let qty = i32::try_from(qty).unwrap_or(0);
+        let unit = i32::try_from(unit).unwrap_or(0);
+        normalize(kind, qty, unit).unwrap_or_else(|_| Normalized::realtime())
     }
 }
 

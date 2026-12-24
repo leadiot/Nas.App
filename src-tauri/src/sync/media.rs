@@ -604,7 +604,7 @@ pub fn cache_root(data_dir: &Path) -> PathBuf {
 mod tests {
     use super::*;
     use crate::db::nas_log_file;
-    use crate::sync::model::{css, direction, dss, feq, row_status, sync_mode, watch};
+    use crate::sync::model::{css, direction, dss, feq_type, row_status, sync_mode, watch};
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::Mutex;
 
@@ -708,9 +708,9 @@ mod tests {
             inc: boolean::YES,
             css: css::SMART,
             dss: dss::SKIP,
-            feq: feq::REALTIME,
+            feq_type: feq_type::REALTIME,
             feq_qty: 0,
-            feq_uom: 0,
+            feq_unit: 0,
             last_time: 0,
             next_time: 0,
             auto_clean: boolean::NO,

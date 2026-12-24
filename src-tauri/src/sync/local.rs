@@ -1314,7 +1314,7 @@ mod tests {
         assert!(!excessive_deletes(0, 0));
     }
 
-    use crate::sync::model::{css, dss, feq, row_status, sync_mode, watch};
+    use crate::sync::model::{css, dss, feq_type, row_status, sync_mode, watch};
 
     async fn test_env(tag: &str) -> (DatabaseConnection, PathBuf) {
         let base = std::env::temp_dir().join(format!(
@@ -1342,9 +1342,9 @@ mod tests {
             inc,
             css: css::SMART,
             dss: dss::SKIP,
-            feq: feq::REALTIME,
+            feq_type: feq_type::REALTIME,
             feq_qty: 0,
-            feq_uom: 0,
+            feq_unit: 0,
             last_time: 0,
             next_time: 0,
             auto_clean: boolean::NO,

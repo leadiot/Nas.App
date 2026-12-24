@@ -15,6 +15,10 @@ const FREQ_UNIT_KEYS = {
   [FREQUENCY_UNIT.MINUTE]: "sync.unit.minute",
   [FREQUENCY_UNIT.HOUR]: "sync.unit.hour",
   [FREQUENCY_UNIT.DAY]: "sync.unit.day",
+  [FREQUENCY_UNIT.WEEK]: "sync.unit.week",
+  [FREQUENCY_UNIT.MONTH]: "sync.unit.month",
+  [FREQUENCY_UNIT.QUARTER]: "sync.unit.quarter",
+  [FREQUENCY_UNIT.YEAR]: "sync.unit.year",
 };
 
 /** 同步方向枚举值转为可读文案。 */
@@ -33,16 +37,16 @@ export function syncPolicyText(row) {
  * 配置不完整时退化为频次类型本身，避免展示出无意义的数字。
  */
 export function syncFrequencyText(row) {
-  const feq = row?.feq;
-  if (feq === FREQUENCY.REALTIME) return t("sync.feq.realtime");
-  if (feq === FREQUENCY.MANUAL) return t("sync.feq.manual");
+  const feqType = row?.feqType;
+  if (feqType === FREQUENCY.REALTIME) return t("sync.feq.realtime");
+  if (feqType === FREQUENCY.MANUAL) return t("sync.feq.manual");
 
   const qty = Number(row?.feqQty);
-  const unitKey = FREQ_UNIT_KEYS[row?.feqUom];
+  const unitKey = FREQ_UNIT_KEYS[row?.feqUnit];
   if (!(qty >= 1) || !unitKey) {
-    return feq === FREQUENCY.INTERVAL ? t("sync.feq.interval") : t("sync.feq.at");
+    return feqType === FREQUENCY.INTERVAL ? t("sync.feq.interval") : t("sync.feq.at");
   }
 
-  const prefix = feq === FREQUENCY.INTERVAL ? t("sync.feq.interval") : t("sync.feq.at");
+  const prefix = feqType === FREQUENCY.INTERVAL ? t("sync.feq.interval") : t("sync.feq.at");
   return `${prefix}${qty}${t(unitKey)}`;
 }

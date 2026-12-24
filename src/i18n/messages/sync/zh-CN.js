@@ -302,4 +302,8 @@ export default {
   "sync.unit.hour": "时",
   "sync.unit.minute": "分",
   "sync.unit.second": "秒",
+  "sync.unit.week": "周",
+  "sync.unit.month": "月",
+  "sync.unit.quarter": "季",
+  "sync.unit.year": "年",
 };

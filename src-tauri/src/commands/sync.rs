@@ -2,7 +2,7 @@ use crate::api;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use crate::sync::model::{
-    boolean, direction, dss, feq, feq_uom, handle, kind, opt, remote_node, result, row_status,
+    boolean, css, direction, dss, frequency, handle, kind, opt, remote_node, result, row_status,
     source, sync_mode, MAX_FEQ_QTY,
 };
 use crate::sync::rules::{LegacyRules, RuleSet};
@@ -25,9 +25,9 @@ pub struct SyncFolder {
     pub inc: i32,
     pub css: i32,
     pub dss: i32,
-    pub feq: i32,
+    pub feq_type: i32,
     pub feq_qty: i32,
-    pub feq_uom: i32,
+    pub feq_unit: i32,
     pub auto_clean: i32,
     pub keep_days: i32,
     pub include_all: i32,
@@ -103,9 +103,9 @@ impl From<crate::db::nas_cfg_folder::Model> for SyncFolder {
             inc: model.inc,
             css: model.css,
             dss: model.dss,
-            feq: model.feq,
+            feq_type: model.feq_type,
             feq_qty: model.feq_qty,
-            feq_uom: model.feq_uom,
+            feq_unit: model.feq_unit,
             auto_clean: model.auto_clean,
             keep_days: model.keep_days,
             include_all: model.include_all,
@@ -142,9 +142,9 @@ pub struct SyncFolderInput {
     pub inc: i32,
     pub css: i32,
     pub dss: i32,
-    pub feq: i32,
+    pub feq_type: i32,
     pub feq_qty: i32,
-    pub feq_uom: i32,
+    pub feq_unit: i32,
     pub auto_clean: i32,
     pub keep_days: i32,
     pub include_all: i32,
@@ -435,22 +435,13 @@ pub async fn sync_folder_save(
     if media_source && input.sync != sync_mode::UPLOAD {
         return Err(AppError::Api("相册备份仅支持上传方向".to_string()));
     }
-    if !matches!(
-        input.feq,
-        feq::REALTIME | feq::INTERVAL | feq::AT | feq::MANUAL
-    ) {
-        return Err(AppError::Api("不支持的周期类型".to_string()));
-    }
-    if matches!(input.feq, feq::INTERVAL | feq::AT) {
-        if input.feq_qty < 1 || input.feq_qty > MAX_FEQ_QTY {
-            return Err(AppError::Api(format!(
-                "周期数量需在 1 到 {MAX_FEQ_QTY} 之间"
-            )));
-        }
-        if !(feq_uom::SECOND..=feq_uom::YEAR).contains(&input.feq_uom) {
-            return Err(AppError::Api("请选择周期单位".to_string()));
-        }
-    }
+    let feq = frequency::normalize(input.feq_type, input.feq_qty, input.feq_unit).map_err(|err| {
+        AppError::Api(match err {
+            frequency::Error::Type => "不支持的周期类型".to_string(),
+            frequency::Error::Qty => format!("周期数量需在 1 到 {MAX_FEQ_QTY} 之间"),
+            frequency::Error::Unit => "请选择周期单位".to_string(),
+        })
+    })?;
     if !(boolean::NO..=boolean::YES).contains(&input.inc) {
         return Err(AppError::Api("请选择同步策略".to_string()));
     }
@@ -570,9 +561,10 @@ pub async fn sync_folder_save(
         "inc": input.inc,
         "css": input.css,
         "dss": input.dss,
-        "feq_type": input.feq,
-        "feq_qty": input.feq_qty.clamp(0, MAX_FEQ_QTY),
-        "feqUnit": input.feq_uom,
+        "feq_type": feq.feq_type,
+        "feq_qty": feq.feq_qty,
+        "feq_unit": feq.feq_unit,
+        "days": input.keep_days.clamp(0, 365),
         "include_all": include_all,
         "include_cats": [],
         "include_exts": [],
@@ -622,9 +614,9 @@ pub async fn sync_folder_save(
             inc: input.inc,
             css: input.css,
             dss: input.dss,
-            feq: input.feq,
-            feq_qty: input.feq_qty.clamp(0, MAX_FEQ_QTY),
-            feq_uom: input.feq_uom,
+            feq_type: feq.feq_type,
+            feq_qty: feq.feq_qty,
+            feq_unit: feq.feq_unit,
             auto_clean: normalize_bool(input.auto_clean),
             keep_days: input.keep_days.clamp(0, 365),
             include_all,
@@ -742,6 +734,49 @@ fn restore_node(config: &api::SyncFolderConfig) -> i32 {
     }
 }
 
+/// 从服务端恢复的策略字段：只接受合法枚举值，缺失（0）或异常时回退默认，
+/// 避免旧服务端 / 非法数据把本机配置写成无法编辑保存的值。
+struct RestoredPolicy {
+    css: i32,
+    dss: i32,
+    feq_type: i32,
+    feq_qty: i32,
+    feq_unit: i32,
+    auto_clean: i32,
+    keep_days: i32,
+}
+
+fn restore_policy(config: &api::SyncFolderConfig) -> RestoredPolicy {
+    let css = if (css::LOCAL_FIRST as i64..=css::SMART as i64).contains(&config.css) {
+        config.css as i32
+    } else {
+        css::SMART
+    };
+    let dss = if (dss::SKIP as i64..=dss::PHYSICAL as i64).contains(&config.dss) {
+        config.dss as i32
+    } else {
+        dss::SKIP
+    };
+    // 与保存目录共用同一套频次校验口径；非法或定时参数不完整时回退实时。
+    let feq = frequency::restore(config.feq_type, config.feq_qty, config.feq_unit);
+    let keep_days = config.days.clamp(0, 365) as i32;
+    RestoredPolicy {
+        css,
+        dss,
+        feq_type: feq.feq_type,
+        feq_qty: feq.feq_qty,
+        feq_unit: feq.feq_unit,
+        // 服务端 days > 0 即表示启用本地保留期限；同步引擎并不因 auto_clean 删除文件，
+        // 这里用于让编辑界面显示并允许修改恢复出来的保留天数。
+        auto_clean: if keep_days > 0 {
+            boolean::YES
+        } else {
+            boolean::NO
+        },
+        keep_days,
+    }
+}
+
 /// 从服务端恢复本机同步目录配置。
 ///
 /// 与原生一致：跳过字段不完整和本机已存在的配置，恢复后保持未运行状态，
@@ -771,8 +806,9 @@ pub async fn sync_folder_restore(
             continue;
         }
 
-        // 先算节点与规则：下面的字面量会按字段移动 config，不能再整体借用。
+        // 先算节点、策略与规则：下面的字面量会按字段移动 config，不能再整体借用。
         let remote_node = restore_node(&config);
+        let policy = restore_policy(&config);
         let rules = config
             .rules
             .lines()
@@ -799,13 +835,13 @@ pub async fn sync_folder_restore(
                     crate::sync::model::sync_mode::UPLOAD
                 },
                 inc: if config.inc == 1 { 1 } else { 2 },
-                css: crate::sync::model::css::SMART,
-                dss: crate::sync::model::dss::SKIP,
-                feq: crate::sync::model::feq::REALTIME,
-                feq_qty: 0,
-                feq_uom: 0,
-                auto_clean: crate::sync::model::boolean::NO,
-                keep_days: 0,
+                css: policy.css,
+                dss: policy.dss,
+                feq_type: policy.feq_type,
+                feq_qty: policy.feq_qty,
+                feq_unit: policy.feq_unit,
+                auto_clean: policy.auto_clean,
+                keep_days: policy.keep_days,
                 include_all: crate::sync::model::boolean::YES,
                 include_cats: None,
                 include_exts: None,
@@ -1378,5 +1414,135 @@ mod path_tests {
         let key = local_path_key(&raw);
         assert!(key.ends_with(std::path::MAIN_SEPARATOR));
         assert_eq!(key, format!("d:{}", std::path::MAIN_SEPARATOR));
+    }
+}
+
+#[cfg(test)]
+mod restore_tests {
+    use super::{restore_node, restore_policy};
+    use crate::api::SyncFolderConfig;
+    use crate::sync::model::{boolean, css, dss, feq_type, feq_unit, remote_node};
+
+    fn config_from_json(json: &str) -> SyncFolderConfig {
+        serde_json::from_str(json).expect("parse SyncFolderConfig")
+    }
+
+    #[test]
+    fn restores_server_policy_and_rules_together() {
+        let config = config_from_json(
+            r#"{
+                "id": 123,
+                "res_id": 0,
+                "name": "照片",
+                "local_path": "D:/Photos",
+                "remote_node": 7,
+                "remote_path": "/Public/Photos",
+                "sync": 3,
+                "inc": "2",
+                "css": "2",
+                "dss": 3,
+                "feq_type": 2,
+                "feq_qty": 15,
+                "feq_unit": 3,
+                "days": 30,
+                "rules": "*.tmp\n!keep.tmp",
+                "rules_version": 7
+            }"#,
+        );
+        assert_eq!(restore_node(&config), remote_node::PUBLIC);
+        assert_eq!(config.rules, "*.tmp\n!keep.tmp");
+        assert_eq!(config.rules_version, 7);
+
+        let policy = restore_policy(&config);
+        assert_eq!(policy.css, css::LOCAL_FIRST);
+        assert_eq!(policy.dss, dss::PHYSICAL);
+        assert_eq!(policy.feq_type, feq_type::INTERVAL);
+        assert_eq!(policy.feq_qty, 15);
+        assert_eq!(policy.feq_unit, feq_unit::HOUR);
+        assert_eq!(policy.auto_clean, boolean::YES);
+        assert_eq!(policy.keep_days, 30);
+    }
+
+    #[test]
+    fn falls_back_to_defaults_when_server_omits_or_invalidates_policy() {
+        // 旧服务端不返回策略字段。
+        let legacy = config_from_json(
+            r#"{
+                "id": 1, "name": "旧目录", "local_path": "D:/A",
+                "remote_path": "/Devices/A", "rules": "", "rules_version": 0
+            }"#,
+        );
+        let policy = restore_policy(&legacy);
+        assert_eq!(policy.css, css::SMART);
+        assert_eq!(policy.dss, dss::SKIP);
+        assert_eq!(policy.feq_type, feq_type::REALTIME);
+        assert_eq!(policy.feq_qty, 0);
+        assert_eq!(policy.feq_unit, 0);
+        assert_eq!(policy.auto_clean, boolean::NO);
+        assert_eq!(policy.keep_days, 0);
+
+        // 非法枚举与不完整的定时参数不能写入数据库。
+        let invalid = config_from_json(
+            r#"{
+                "id": 2, "name": "异常目录", "local_path": "D:/B",
+                "remote_path": "/Public/B", "css": 99, "dss": -1,
+                "feq_type": 2, "feq_qty": 0, "feq_unit": 0, "days": 9999
+            }"#,
+        );
+        let policy = restore_policy(&invalid);
+        assert_eq!(policy.css, css::SMART);
+        assert_eq!(policy.dss, dss::SKIP);
+        assert_eq!(policy.feq_type, feq_type::REALTIME);
+        assert_eq!(policy.feq_qty, 0);
+        assert_eq!(policy.feq_unit, 0);
+        assert_eq!(policy.auto_clean, boolean::YES);
+        assert_eq!(policy.keep_days, 365);
+    }
+
+    #[test]
+    fn frequency_round_trips_between_remote_and_local_payload() {
+        use crate::sync::model::frequency;
+
+        // 远端返回的每个合法周期单位（含周/月/季/年）在恢复与保存时都应原样往返。
+        for unit in feq_unit::SECOND..=feq_unit::YEAR {
+            let json = format!(
+                r#"{{
+                    "id": 9, "name": "周期目录", "local_path": "D:/C",
+                    "remote_path": "/Public/C", "sync": "3", "inc": 2,
+                    "css": 4, "dss": 3, "feq_type": "2",
+                    "feq_qty": "15", "feq_unit": "{unit}", "days": "30"
+                }}"#
+            );
+            let config = config_from_json(&json);
+            let policy = restore_policy(&config);
+            assert_eq!(policy.feq_type, feq_type::INTERVAL);
+            assert_eq!(policy.feq_qty, 15);
+            assert_eq!(policy.feq_unit, unit);
+
+            let normalized = frequency::normalize(policy.feq_type, policy.feq_qty, policy.feq_unit)
+                .expect("valid remote frequency");
+            let payload = serde_json::json!({
+                "feq_type": normalized.feq_type,
+                "feq_qty": normalized.feq_qty,
+                "feq_unit": normalized.feq_unit,
+            });
+            assert_eq!(payload["feq_type"].as_i64(), Some(config.feq_type));
+            assert_eq!(payload["feq_qty"].as_i64(), Some(config.feq_qty));
+            assert_eq!(payload["feq_unit"].as_i64(), Some(config.feq_unit));
+        }
+
+        assert_eq!(
+            frequency::normalize(feq_type::INTERVAL, 1, 9),
+            Err(frequency::Error::Unit)
+        );
+        assert_eq!(
+            frequency::normalize(feq_type::AT, 0, feq_unit::DAY),
+            Err(frequency::Error::Qty)
+        );
+        let manual = frequency::normalize(feq_type::MANUAL, 15, feq_unit::DAY).expect("manual");
+        assert_eq!(
+            (manual.feq_type, manual.feq_qty, manual.feq_unit),
+            (feq_type::MANUAL, 0, 0)
+        );
     }
 }

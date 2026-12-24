@@ -71,9 +71,10 @@ pub mod nas_cfg_folder {
         /// 删除策略，见 NasDssEnum。
         pub dss: i32,
         /// 周期类型，见 ScmFeqTypeEnum。
-        pub feq: i32,
+        pub feq_type: i32,
         pub feq_qty: i32,
-        pub feq_uom: i32,
+        /// 周期单位，见 ScmFeqUnitEnum。
+        pub feq_unit: i32,
         pub last_time: i64,
         pub next_time: i64,
         /// 是否自动清理，见 ScmBoolEnum。

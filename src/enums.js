@@ -22,7 +22,16 @@ export const DELETE_STRATEGY = { SKIP: 1, LOGICAL: 2, PHYSICAL: 3 };
 
 export const FREQUENCY = { REALTIME: 1, INTERVAL: 2, AT: 3, MANUAL: 5 };
 
-export const FREQUENCY_UNIT = { SECOND: 1, MINUTE: 2, HOUR: 3, DAY: 4 };
+export const FREQUENCY_UNIT = {
+  SECOND: 1,
+  MINUTE: 2,
+  HOUR: 3,
+  DAY: 4,
+  WEEK: 5,
+  MONTH: 6,
+  QUARTER: 7,
+  YEAR: 8,
+};
 
 export const FILE_KIND = {
   NONE: 0,

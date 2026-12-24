@@ -1223,7 +1223,7 @@ async fn ensure_parent(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sync::model::{feq, sync_mode, watch};
+    use crate::sync::model::{feq_type, sync_mode, watch};
 
     #[test]
     fn downloads_when_local_older() {
@@ -1603,9 +1603,9 @@ mod tests {
             inc: boolean::YES,
             css: css::SMART,
             dss: dss::SKIP,
-            feq: feq::REALTIME,
+            feq_type: feq_type::REALTIME,
             feq_qty: 0,
-            feq_uom: 0,
+            feq_unit: 0,
             last_time: 0,
             next_time: 0,
             auto_clean: boolean::YES,

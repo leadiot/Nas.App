@@ -302,4 +302,8 @@ export default {
   "sync.unit.hour": "hour",
   "sync.unit.minute": "min",
   "sync.unit.second": "sec",
+  "sync.unit.week": "wk",
+  "sync.unit.month": "mo",
+  "sync.unit.quarter": "qtr",
+  "sync.unit.year": "yr",
 };

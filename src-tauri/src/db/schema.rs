@@ -156,7 +156,7 @@ where
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 28;
+const DB_VER: i64 = 29;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
 const DB_VER_DATE: &str = "2026-12-24";
 
@@ -714,6 +714,12 @@ where
         // 歌单排序字段统一为 od（order of display），与服务端字段名对齐。
         rename_column(conn, "nas_app_music_header", "sort_order", "od").await?;
         rename_column(conn, "nas_app_music_detail", "sort_order", "od").await?;
+    }
+
+    if from < 29 {
+        // 同步目录频次字段对齐远端 NasCfgFolderDto：feq -> feq_type，feq_uom -> feq_unit。
+        rename_column(conn, "nas_cfg_folder", "feq", "feq_type").await?;
+        rename_column(conn, "nas_cfg_folder", "feq_uom", "feq_unit").await?;
     }
 
     Ok(())
@@ -1368,5 +1374,90 @@ mod version_tests {
         assert!(other.is_file());
 
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[tokio::test]
+    async fn renames_folder_frequency_columns_on_upgrade() {
+        use sea_orm::EntityTrait;
+
+        let path = std::env::temp_dir().join(format!("nas-ver-feq-{}.db", next_id()));
+        let conn = init(&path).await.expect("create database");
+
+        // 模拟版本 28：同步目录频次列仍为旧名 feq / feq_uom。
+        exec_sql(&conn, "ALTER TABLE nas_cfg_folder RENAME COLUMN feq_type TO feq")
+            .await
+            .expect("rename feq_type to feq");
+        exec_sql(&conn, "ALTER TABLE nas_cfg_folder RENAME COLUMN feq_unit TO feq_uom")
+            .await
+            .expect("rename feq_unit to feq_uom");
+        conn.execute(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "UPDATE [scm_ver] SET [ver] = ? WHERE [key] = ?",
+            [28i64.into(), DB_KEY.into()],
+        ))
+        .await
+        .expect("set version");
+        conn.close().await.ok();
+
+        let conn = init(&path).await.expect("upgrade database");
+        let columns = table_columns(&conn, "nas_cfg_folder")
+            .await
+            .expect("read folder columns");
+        for column in ["feq_type", "feq_qty", "feq_unit"] {
+            assert!(columns.iter().any(|name| name == column), "缺少字段 {column}");
+        }
+        assert!(!columns.iter().any(|name| name == "feq"));
+        assert!(!columns.iter().any(|name| name == "feq_uom"));
+
+        // 迁移后的实体可以按新列名正常读写三元组。
+        let id = crate::db::save_sync_folder(
+            &conn,
+            1,
+            crate::db::SyncFolderInput {
+                id: None,
+                watch: None,
+                res_id: 0,
+                name: "周期目录".to_string(),
+                local_path: "D:/Sync".to_string(),
+                remote_node: 7,
+                remote_path: "/Public/Sync".to_string(),
+                sync: 3,
+                inc: 2,
+                css: 4,
+                dss: 1,
+                feq_type: 2,
+                feq_qty: 15,
+                feq_unit: 5,
+                auto_clean: 0,
+                keep_days: 0,
+                include_all: 1,
+                include_cats: None,
+                include_exts: None,
+                include_docs: None,
+                include_dirs: None,
+                exclude_cats: None,
+                exclude_exts: None,
+                exclude_docs: None,
+                exclude_dirs: None,
+                min_size: 0,
+                max_size: 0,
+            },
+        )
+        .await
+        .expect("insert folder");
+        let model = nas_cfg_folder::Entity::find_by_id(id)
+            .one(&conn)
+            .await
+            .expect("query folder")
+            .expect("folder exists");
+        assert_eq!(model.feq_type, 2);
+        assert_eq!(model.feq_qty, 15);
+        assert_eq!(model.feq_unit, 5);
+
+        let (ver, _) = stored_version(&conn).await;
+        assert_eq!(ver, DB_VER);
+
+        conn.close().await.ok();
+        remove_test_database(&path);
     }
 }

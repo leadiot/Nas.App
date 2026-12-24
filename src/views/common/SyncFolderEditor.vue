@@ -56,10 +56,10 @@ const props = defineProps({
 const emit = defineEmits(["close", "saved", "deleted"]);
 
 // ScSegmented 的 items 契约（key / labelKey），与 TABS 一致。
+// 新建同步目录只支持「设备 / 公共」两个远端节点。
 const NODES = [
   { key: REMOTE_NODE.DEVICE, labelKey: "sync.node.devices" },
   { key: REMOTE_NODE.PUBLIC, labelKey: "common.space.public" },
-  { key: REMOTE_NODE.SECRET, labelKey: "common.space.secret" },
 ];
 
 const SPACES = {
@@ -104,6 +104,10 @@ const FEQ_UNITS = [
   { value: FREQUENCY_UNIT.MINUTE, label: "sync.unit.minute" },
   { value: FREQUENCY_UNIT.HOUR, label: "sync.unit.hour" },
   { value: FREQUENCY_UNIT.DAY, label: "sync.unit.day" },
+  { value: FREQUENCY_UNIT.WEEK, label: "sync.unit.week" },
+  { value: FREQUENCY_UNIT.MONTH, label: "sync.unit.month" },
+  { value: FREQUENCY_UNIT.QUARTER, label: "sync.unit.quarter" },
+  { value: FREQUENCY_UNIT.YEAR, label: "sync.unit.year" },
 ];
 
 const SIZE_UNITS = [
@@ -305,6 +309,18 @@ usePageToast({ editorError, pickerError, remoteError });
 
 const form = ref(props.folder ? folderToForm(props.folder) : emptyEditor());
 
+// 编辑存量私密节点目录时补出该选项，避免分段控件无选中；新建时不会出现。
+const nodeItems = computed(() =>
+  form.value.remoteNode === REMOTE_NODE.SECRET
+    ? [...NODES, { key: REMOTE_NODE.SECRET, labelKey: "common.space.secret" }]
+    : NODES,
+);
+
+// 仅公共节点允许手工输入或选择远端路径；设备节点路径由本地目录与终端码自动生成。
+const remotePathEditable = computed(
+  () => form.value.remoteNode === REMOTE_NODE.PUBLIC,
+);
+
 const keepDaysEnabled = computed(
   () =>
     form.value.sync === SYNC_MODE.UPLOAD &&
@@ -322,6 +338,17 @@ watch(
     }
   },
   { immediate: true },
+);
+
+// 设备节点远端路径只读：本地目录每次变化都重新计算，不依赖各入口手动调用。
+// 不做 immediate，避免打开编辑对话框时覆盖存量路径。
+watch(
+  () => form.value.localPath,
+  () => {
+    if (form.value.remoteNode === REMOTE_NODE.DEVICE) {
+      suggestRemotePath(true);
+    }
+  },
 );
 
 // 与原生一致：同步运行中不允许保存或删除
@@ -560,9 +587,9 @@ function emptyEditor() {
     inc: BOOLEAN.NO,
     css: CONFLICT.SMART,
     dss: DELETE_STRATEGY.LOGICAL,
-    feq: FREQUENCY.REALTIME,
+    feqType: FREQUENCY.REALTIME,
     feqQty: 0,
-    feqUom: 0,
+    feqUnit: 0,
     autoClean: false,
     keepDays: 30,
     minSizeEnabled: false,
@@ -590,9 +617,9 @@ function folderToForm(item) {
     inc: item.inc || BOOLEAN.NO,
     css: item.css ?? CONFLICT.SMART,
     dss: item.dss || DELETE_STRATEGY.LOGICAL,
-    feq: item.feq ?? FREQUENCY.REALTIME,
+    feqType: item.feqType ?? FREQUENCY.REALTIME,
     feqQty: item.feqQty ?? 0,
-    feqUom: item.feqUom ?? 0,
+    feqUnit: item.feqUnit ?? 0,
     autoClean: item.autoClean === BOOLEAN.YES,
     keepDays: item.keepDays || 30,
     minSizeEnabled: Number(item.minSize) > 0,
@@ -625,8 +652,9 @@ defineExpose({ requestClose, askDelete, save, busy, running });
 
 function suggestRemotePath(force = false) {
   const current = form.value;
-  // 编辑已有配置时，仅在切换远端节点时重新生成，避免覆盖手工选择的路径。
-  if (current.id && !force) {
+  // 设备节点路径只读，需随本地目录与终端码实时重算；
+  // 公共节点可手工编辑，编辑已有配置时仅在切换节点时重新生成，避免覆盖手工路径。
+  if (current.id && !force && current.remoteNode !== REMOTE_NODE.DEVICE) {
     return;
   }
 
@@ -634,15 +662,18 @@ function suggestRemotePath(force = false) {
   const name = current.localPath.trim().startsWith("media://")
     ? current.name.trim()
     : folderName(current.localPath);
+
+  if (current.remoteNode === REMOTE_NODE.DEVICE) {
+    // 选到盘符/存储根时没有目录名，仍重算为设备根路径，避免残留旧路径。
+    const base = props.terminalCodes ? `/Devices/${props.terminalCodes}` : "/Devices";
+    current.remotePath = name ? `${base}/${name}` : base;
+    return;
+  }
   if (!name) {
     return;
   }
 
-  if (current.remoteNode === REMOTE_NODE.DEVICE) {
-    current.remotePath = props.terminalCodes
-      ? `/Devices/${props.terminalCodes}/${name}`
-      : `/Devices/${name}`;
-  } else if (current.remoteNode === REMOTE_NODE.SECRET) {
+  if (current.remoteNode === REMOTE_NODE.SECRET) {
     current.remotePath = `/Secret/${name}`;
   } else {
     current.remotePath = `/Public/${name}`;
@@ -658,6 +689,9 @@ function validate() {
   const current = form.value;
   if (!current.localPath.trim()) {
     return t("sync.folders.validationLocalDir");
+  }
+  if (remotePathEditable.value && !current.remotePath.trim()) {
+    return t("sync.folders.invalidRemoteDir");
   }
   if (!(current.sync >= SYNC_MODE.UPLOAD && current.sync <= SYNC_MODE.BOTH)) {
     return t("sync.folders.validationDirection");
@@ -681,10 +715,10 @@ function validate() {
     return t("sync.folders.validationConflictPolicy");
   }
   if (
-    (current.feq === FREQUENCY.INTERVAL || current.feq === FREQUENCY.AT) &&
+    (current.feqType === FREQUENCY.INTERVAL || current.feqType === FREQUENCY.AT) &&
     (!(Number(current.feqQty) >= 1) ||
-      !(current.feqUom >= FREQUENCY_UNIT.SECOND &&
-        current.feqUom <= FREQUENCY_UNIT.DAY))
+      !(current.feqUnit >= FREQUENCY_UNIT.SECOND &&
+        current.feqUnit <= FREQUENCY_UNIT.YEAR))
   ) {
     return t("sync.folders.validationInterval");
   }
@@ -724,9 +758,9 @@ async function save() {
       inc: current.sync === SYNC_MODE.BOTH ? BOOLEAN.NO : current.inc,
       css: current.css ?? CONFLICT.SMART,
       dss: current.dss,
-      feq: current.feq,
+      feqType: current.feqType,
       feqQty: Number(current.feqQty) || 0,
-      feqUom: Number(current.feqUom) || 0,
+      feqUnit: Number(current.feqUnit) || 0,
       // 条件不满足时开关虽被禁用，历史值仍可能留在表单里，不能继续提交。
       autoClean: keepDaysEnabled.value && current.autoClean ? BOOLEAN.YES : BOOLEAN.NO,
       keepDays: keepDaysEnabled.value ? Number(current.keepDays) || 0 : 0,
@@ -894,15 +928,16 @@ function chooseRemotePath() {
 
         <div class="form-row">
           <label>{{ $t("sync.folders.remoteNode") }}</label>
-          <ScSegmented v-model="form.remoteNode" :items="NODES" :aria-label="$t('sync.folders.remoteNode')"
+          <ScSegmented v-model="form.remoteNode" :items="nodeItems" :aria-label="$t('sync.folders.remoteNode')"
             @change="setNode" />
         </div>
 
         <div class="form-row">
           <label>{{ $t("sync.folders.remotePath") }}</label>
           <ScInputGroup class="path-group">
-            <ScInput v-model="form.remotePath" readonly :placeholder="$t('sync.folders.remotePathPlaceholder')" />
-            <ScButton :disabled="busy" @click="openRemotePicker">
+            <ScInput v-model="form.remotePath" :disabled="!remotePathEditable"
+              :placeholder="$t('sync.folders.remotePathPlaceholder')" />
+            <ScButton :disabled="busy || !remotePathEditable" @click="openRemotePicker">
               {{ $t("sync.folders.choose") }}
             </ScButton>
           </ScInputGroup>
@@ -953,15 +988,15 @@ function chooseRemotePath() {
         <div class="form-row">
           <label>{{ $t("sync.folders.frequency") }}</label>
           <ScInputGroup class="frequency-group">
-            <select v-model.number="form.feq" class="select freq-mode">
+            <select v-model.number="form.feqType" class="select freq-mode">
               <option v-for="item in FEQ_OPTIONS" :key="item.value" :value="item.value">
                 {{ $t(item.label) }}
               </option>
             </select>
-            <input v-model.number="form.feqQty" class="input size-input" type="number" min="1" max="366"
-              :disabled="form.feq !== FREQUENCY.INTERVAL && form.feq !== FREQUENCY.AT" />
-            <select v-model.number="form.feqUom" class="select size-unit"
-              :disabled="form.feq !== FREQUENCY.INTERVAL && form.feq !== FREQUENCY.AT">
+            <ScInput v-model.number="form.feqQty" class="input size-input" type="number" min="1" max="366" :clearable="false"
+              :disabled="form.feqType !== FREQUENCY.INTERVAL && form.feqType !== FREQUENCY.AT" />
+            <select v-model.number="form.feqUnit" class="select size-unit"
+              :disabled="form.feqType !== FREQUENCY.INTERVAL && form.feqType !== FREQUENCY.AT">
               <option v-for="item in FEQ_UNITS" :key="item.value" :value="item.value">
                 {{ $t(item.label) }}
               </option>
@@ -974,7 +1009,7 @@ function chooseRemotePath() {
             <input v-model="form.autoClean" type="checkbox" :disabled="!keepDaysEnabled" />
             {{ $t("sync.folders.keepEnabled") }}
           </label>
-          <ScInput v-model.number="form.keepDays" class="size-input" type="number" min="1" max="365"
+          <ScInput v-model.number="form.keepDays" class="input size-input" type="number" min="1" max="365" :clearable="false"
             :disabled="!keepDaysEnabled || !form.autoClean" :append="$t('sync.unit.day')" />
           <span class="hint">{{ $t("sync.folders.keepHint") }}</span>
         </div>

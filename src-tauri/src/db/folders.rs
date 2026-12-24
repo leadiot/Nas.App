@@ -67,9 +67,9 @@ pub struct SyncFolderInput {
     pub inc: i32,
     pub css: i32,
     pub dss: i32,
-    pub feq: i32,
+    pub feq_type: i32,
     pub feq_qty: i32,
-    pub feq_uom: i32,
+    pub feq_unit: i32,
     pub auto_clean: i32,
     pub keep_days: i32,
     pub include_all: i32,
@@ -106,9 +106,9 @@ pub async fn save_sync_folder(
             model.inc = Set(input.inc);
             model.css = Set(input.css);
             model.dss = Set(input.dss);
-            model.feq = Set(input.feq);
+            model.feq_type = Set(input.feq_type);
             model.feq_qty = Set(input.feq_qty);
-            model.feq_uom = Set(input.feq_uom);
+            model.feq_unit = Set(input.feq_unit);
             model.auto_clean = Set(input.auto_clean);
             model.keep_days = Set(input.keep_days);
             model.include_all = Set(input.include_all);
@@ -141,9 +141,9 @@ pub async fn save_sync_folder(
         inc: Set(input.inc),
         css: Set(input.css),
         dss: Set(input.dss),
-        feq: Set(input.feq),
+        feq_type: Set(input.feq_type),
         feq_qty: Set(input.feq_qty),
-        feq_uom: Set(input.feq_uom),
+        feq_unit: Set(input.feq_unit),
         last_time: Set(0),
         next_time: Set(0),
         auto_clean: Set(input.auto_clean),

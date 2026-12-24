@@ -86,7 +86,7 @@ const FOLDER_COLUMNS = [
   },
   { key: "sync", label: "sync.folders.syncDirection", width: 100, class: "col-type", value: (row) => syncModeText(row.sync) },
   { key: "inc", label: "sync.folders.syncPolicy", width: 90, class: "col-type", value: (row) => syncPolicyText(row) },
-  { key: "feq", label: "sync.col.frequency", width: 110, class: "col-type", value: (row) => syncFrequencyText(row) },
+  { key: "feqType", label: "sync.col.frequency", width: 110, class: "col-type", value: (row) => syncFrequencyText(row) },
   {
     key: "lastTime", label: "sync.tasks.lastSync", width: 150, class: "col-time",
     value: (row) => formatTime(task(row).lastTime)
@@ -305,7 +305,7 @@ onDeactivated(stopStatusTimer);
       </template>
       <template #cell-sync="{ row }">{{ syncModeText(row.sync) }}</template>
       <template #cell-inc="{ row }">{{ syncPolicyText(row) }}</template>
-      <template #cell-feq="{ row }">{{ syncFrequencyText(row) }}</template>
+      <template #cell-feqType="{ row }">{{ syncFrequencyText(row) }}</template>
       <template #cell-pending="{ row }">
         <button type="button" class="pending-link" :title="pendingTitle" @click="openFolderLogs(row)">{{
           pendingText(row) }}</button>
