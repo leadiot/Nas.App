@@ -150,16 +150,15 @@ onDeactivated(() => {
   <ScPage layout="flush">
     <template #actions>
       <template v-if="active">
-        <ScPopupMenu :items="MENU_ITEMS" align="end" @select="onMenu" />
         <button type="button" class="appbar-btn" :aria-label="$t('common.action.add')" @click="openCreate">
           <ScIcon name="plus" />
         </button>
+        <ScPopupMenu :items="MENU_ITEMS" align="end" @select="onMenu" />
       </template>
     </template>
 
     <ScList :loading="loading && !rows.length" :empty="!loading && !rows.length" :divided="false">
-      <ScSwipeRow v-for="row in rows" :key="row.id"
-        :actions="isDefault(row) ? DEFAULT_ACTIONS : SWIPE_ACTIONS"
+      <ScSwipeRow v-for="row in rows" :key="row.id" :actions="isDefault(row) ? DEFAULT_ACTIONS : SWIPE_ACTIONS"
         @action="onSwipe(row, $event)" @click="openDetail(row)">
         <ScListItem class="mh-row">
           <template #icon>
@@ -169,13 +168,16 @@ onDeactivated(() => {
           <span class="cell-meta">{{ row.qty ?? 0 }} {{ $t("app.music.songs") }}</span>
         </ScListItem>
       </ScSwipeRow>
-      <template #empty><p>{{ $t("app.music.empty") }}</p></template>
+      <template #empty>
+        <p>{{ $t("app.music.empty") }}</p>
+      </template>
     </ScList>
 
     <ScDialog :open="!!dialog"
       :title="dialog === 'edit' ? (form.id ? $t('app.music.rename') : $t('app.music.add')) : $t('common.action.delete')"
       @close="dialog = null">
-      <label v-if="dialog === 'edit'" class="ap-field"><span>{{ $t("app.music.name") }}</span><input v-model="form.name" class="ap-input" /></label>
+      <label v-if="dialog === 'edit'" class="ap-field"><span>{{ $t("app.music.name") }}</span><input v-model="form.name"
+          class="ap-input" /></label>
       <p v-else class="ap-hint">{{ $t("common.message.deleteConfirm", { name: form.name }) }}</p>
       <template #actions>
         <template v-if="dialog === 'edit'">
