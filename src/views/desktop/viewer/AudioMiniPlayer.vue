@@ -19,6 +19,8 @@ const {
   seek,
   openOverlay,
   formatTime,
+  isFavorite,
+  toggleFavorite,
 } = player;
 
 const modeIcon = computed(
@@ -69,6 +71,15 @@ function onVolumeInput(event) {
           <button type="button" class="ib" :title="$t('app.audioPlayer.next')" @click="goNext">
             <ScIcon name="skip-next" :size="16" />
           </button>
+          <button
+            type="button"
+            class="ib"
+            :class="{ 'is-fav': isFavorite(currentTrack) }"
+            :title="isFavorite(currentTrack) ? $t('app.audioPlayer.unfavorite') : $t('app.audioPlayer.favorite')"
+            @click="toggleFavorite"
+          >
+            <ScIcon :name="isFavorite(currentTrack) ? 'favorite' : 'favorite-border'" :size="16" />
+          </button>
         </div>
         <div class="prog">
           <span class="time">{{ formatTime(state.position) }}</span>
@@ -92,9 +103,10 @@ function onVolumeInput(event) {
 <style scoped>
 .mini-wrap {
   position: fixed;
-  left: 200px;
+  /* 相对整个窗口居中，不再以侧边栏右侧的内容区为基准 */
+  left: 0;
   right: 0;
-  bottom: 8px;
+  bottom: 26px;
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -103,10 +115,10 @@ function onVolumeInput(event) {
 .mini {
   pointer-events: auto;
   display: grid;
-  grid-template-columns: minmax(170px, 1fr) minmax(300px, 1.6fr) minmax(160px, 1fr);
+  grid-template-columns: minmax(260px, 1fr) minmax(240px, 1.6fr) minmax(120px, 1fr);
   align-items: center;
   gap: 14px;
-  width: min(860px, calc(100% - 48px));
+  width: min(680px, calc(100% - 48px));
   height: 62px;
   padding: 0 14px;
   border: 1px solid var(--border);
@@ -141,6 +153,7 @@ function onVolumeInput(event) {
   cursor: pointer;
 }
 .ib:hover { background: var(--hover); color: var(--text); }
+.ib.is-fav { color: #ef5b76; }
 .ib.main { width: 34px; height: 34px; background: var(--accent); color: #fff; }
 .expand-chevron { transform: rotate(-90deg); }
 .prog { display: flex; align-items: center; gap: 8px; }
