@@ -34,6 +34,13 @@ const notice = ref("");
 const pickerOpen = ref(false);
 const candidates = ref([]);
 const pickerLoading = ref(false);
+/** 候选歌曲分页：远端音频库可能上千首，按关键词 + 翻页挑选。 */
+const PICKER_PAGE_SIZE = 20;
+const pickerKey = ref("");
+const pickerQuery = ref("");
+const pickerPage = ref(1);
+const pickerTotal = ref(0);
+const pickerPages = computed(() => Math.max(1, Math.ceil(pickerTotal.value / PICKER_PAGE_SIZE)));
 const deleteOpen = ref(false);
 const active = ref(false);
 usePageToast({ error, notice });
@@ -116,16 +123,37 @@ function playRow(row) {
 
 async function openPicker() {
   pickerOpen.value = true;
-  candidates.value = [];
+  pickerKey.value = "";
+  pickerQuery.value = "";
+  pickerPage.value = 1;
+  await loadCandidates();
+}
+
+/** 拉取一页候选歌曲；关键词走后端搜索，避免把整个音频库扛到前端。 */
+async function loadCandidates() {
   pickerLoading.value = true;
   try {
-    const result = await docList(FILE_KIND.AUDIO, "0", 1, 100, "");
+    const result = await docList(FILE_KIND.AUDIO, "0", pickerPage.value, PICKER_PAGE_SIZE, pickerQuery.value);
     candidates.value = asArray(result);
+    pickerTotal.value = Number(result?.totalItems ?? candidates.value.length);
   } catch (e) {
     error.value = errorText(e);
+    candidates.value = [];
+    pickerTotal.value = 0;
   } finally {
     pickerLoading.value = false;
   }
+}
+
+function applyPickerSearch() {
+  pickerQuery.value = pickerKey.value.trim();
+  pickerPage.value = 1;
+  loadCandidates();
+}
+
+function changePickerPage(delta) {
+  pickerPage.value = Math.min(Math.max(1, pickerPage.value + delta), pickerPages.value);
+  loadCandidates();
 }
 
 async function addSong(row) {
@@ -188,10 +216,12 @@ onDeactivated(() => {
 <template>
   <ScPage fill :title="appDetail.name || $t('app.music.songs')" :description="$t('app.music.detailDescription')">
     <template #actions>
-      <ScButton @click="openPicker">{{ $t("app.music.addSong") }}</ScButton>
+      <!-- 添加歌曲入口暂时隐藏：挑选交互方案未定，恢复时取消注释即可（openPicker / 候选弹层均已就绪） -->
+      <!-- <ScButton @click="openPicker">{{ $t("app.music.addSong") }}</ScButton> -->
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
+        <ScButton :disabled="loading" @click="load">{{ $t("common.action.refresh") }}</ScButton>
         <ScButton type="danger" :disabled="!selected.length" @click="deleteOpen = true">
           {{ $t("app.music.remove") }}
         </ScButton>
@@ -239,6 +269,16 @@ onDeactivated(() => {
     </div>
 
     <ScDialog v-model:open="pickerOpen" :title="$t('app.music.addSong')" width="720px">
+      <div class="toolbar picker-toolbar">
+        <span class="toolbar-text">
+          {{ $t("files.table.summary", { total: pickerTotal, selected: 0 }) }}
+        </span>
+        <div class="toolbar-group">
+          <input v-model="pickerKey" class="input" type="search" :placeholder="$t('common.placeholder.search')"
+            @keyup.enter="applyPickerSearch" @keyup.esc="pickerKey = ''; applyPickerSearch()" />
+          <ScButton @click="applyPickerSearch">{{ $t("common.action.search") }}</ScButton>
+        </div>
+      </div>
       <ScTable :columns="[
         { key: 'name', label: 'common.field.name', width: 360 },
         { key: 'path', label: 'common.field.path', width: 260 },
@@ -252,6 +292,21 @@ onDeactivated(() => {
           </ScButton>
         </template>
       </ScTable>
+      <div class="toolbar table-footer">
+        <div class="toolbar-group">
+          <div class="pager">
+            <ScButton :disabled="pickerPage <= 1 || pickerLoading" @click="changePickerPage(-1)">
+              {{ $t("files.list.prevPage") }}
+            </ScButton>
+            <span class="pager-text">
+              {{ $t("files.table.pageInfo", { page: pickerPage, pages: pickerPages }) }}
+            </span>
+            <ScButton :disabled="pickerPage >= pickerPages || pickerLoading" @click="changePickerPage(1)">
+              {{ $t("files.list.nextPage") }}
+            </ScButton>
+          </div>
+        </div>
+      </div>
       <template #actions>
         <ScButton @click="pickerOpen = false">{{ $t("common.action.close") }}</ScButton>
       </template>

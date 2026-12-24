@@ -4,8 +4,9 @@ import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
-import { onActivated, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import { docList, musicAdd, musicItems, musicRemove, remoteDownloadUrl } from "@/api";
@@ -34,6 +35,22 @@ usePageToast({ error, notice });
 
 const isLocal = (row) => Number(row.local) === 2;
 
+/** 候选歌曲分页：远端音频库可能上千首，按关键词 + 滚动加载，避免一次拉满。 */
+const PICKER_PAGE_SIZE = 20;
+const pickerKey = ref("");
+const pickerPage = ref(1);
+const pickerTotal = ref(0);
+const pickerLoading = ref(false);
+const pickerHasMore = computed(() => candidates.value.length < pickerTotal.value);
+/** 已在当前歌单内的远端曲目，候选行置灰并提示，防止重复添加。 */
+const addedIds = computed(
+  () => new Set(rows.value.filter((row) => resIdOf(row)).map((row) => resIdOf(row))),
+);
+
+function resIdOf(row) {
+  return isLocal(row) ? "" : String(row.resId || "");
+}
+
 async function load() {
   if (!appDetail.headerId || loading.value) {
     return;
@@ -49,28 +66,60 @@ async function load() {
   }
 }
 
-async function openPicker() {
-  dialog.value = "picker";
-  candidates.value = [];
+async function loadCandidates(reset) {
+  if (pickerLoading.value) {
+    return;
+  }
+  if (reset) {
+    pickerPage.value = 1;
+    candidates.value = [];
+    pickerTotal.value = 0;
+  } else if (!pickerHasMore.value) {
+    return;
+  }
+
+  pickerLoading.value = true;
   try {
-    const result = await docList(FILE_KIND.AUDIO, "0", 1, 100, "");
-    candidates.value = asArray(result);
+    const result = await docList(
+      FILE_KIND.AUDIO,
+      "0",
+      pickerPage.value,
+      PICKER_PAGE_SIZE,
+      pickerKey.value.trim(),
+    );
+    const items = asArray(result);
+    candidates.value = reset ? items : candidates.value.concat(items);
+    pickerTotal.value = Number(result?.totalItems ?? items.length);
+    pickerPage.value += 1;
   } catch (e) {
     error.value = errorText(e);
+  } finally {
+    pickerLoading.value = false;
   }
 }
 
+async function openPicker() {
+  dialog.value = "picker";
+  pickerKey.value = "";
+  await loadCandidates(true);
+}
+
 async function addSong(row) {
+  const resId = String(row.id || "");
+  if (addedIds.value.has(resId)) {
+    notice.value = t("app.music.added");
+    return;
+  }
   try {
     await musicAdd({
       headerId: String(appDetail.headerId),
-      resId: String(row.id),
+      resId,
       name: row.name || "",
       local: 1,
       url: "",
     });
-    dialog.value = null;
     notice.value = t("common.state.saved");
+    // 弹层保持打开，便于连续挑选；候选列表按 addedIds 自动置灰
     await load();
   } catch (e) {
     error.value = errorText(e);
@@ -152,11 +201,12 @@ onDeactivated(() => {
 <template>
   <ScPage layout="flush">
     <template #actions>
-      <template v-if="active">
-      <button type="button" class="appbar-btn" :aria-label="$t('common.action.addFromFile')" @click="openPicker">
-        <ScIcon name="plus" />
-      </button>
-      </template>
+      <!-- 添加歌曲入口暂时隐藏：挑选交互方案未定，恢复时取消注释即可（openPicker / 候选弹层均已就绪） -->
+      <!-- <template v-if="active">
+        <button type="button" class="appbar-btn" :aria-label="$t('common.action.addFromFile')" @click="openPicker">
+          <ScIcon name="plus" />
+        </button>
+      </template> -->
     </template>
 
     <ScList :loading="loading && !rows.length" :empty="!loading && !rows.length" :divided="false">
@@ -175,13 +225,20 @@ onDeactivated(() => {
       :title="dialog === 'picker' ? $t('common.action.addFromFile') : $t('app.music.remove')"
       @close="dialog = null">
       <template v-if="dialog === 'picker'">
-        <ScList :empty="!candidates.length" :divided="false">
+        <input v-model="pickerKey" class="input picker-search" type="search"
+          :placeholder="$t('common.placeholder.search')" @keyup.enter="loadCandidates(true)" />
+        <ScList :loading="pickerLoading && !candidates.length" :empty="!candidates.length && !pickerLoading"
+          :divided="false">
           <ScListItem v-for="row in candidates" :key="row.id" @click="addSong(row)">
             <template #icon><ScIcon name="music" /></template>
             <span class="cell-title">{{ row.name }}</span>
-            <span class="cell-meta">{{ row.path || "—" }}</span>
+            <span class="cell-meta">
+              {{ addedIds.has(String(row.id)) ? $t("app.music.added") : row.path || "—" }}
+            </span>
           </ScListItem>
         </ScList>
+        <ScLoadMore :loading="pickerLoading" :has-more="pickerHasMore" :count="candidates.length"
+          @load="loadCandidates(false)" />
       </template>
       <p v-else class="ap-hint">{{ $t("app.music.removeItemConfirm", { name: dialog.name }) }}</p>
       <template #actions>
@@ -196,6 +253,11 @@ onDeactivated(() => {
 </template>
 
 <style scoped>
+/* 候选歌曲搜索框：弹层内单独一行，不参与列表滚动 */
+.picker-search {
+  margin-bottom: 8px;
+}
+
 /* 沿用旧居中确认框的等宽操作按钮，其余外观交给 ScDialog。 */
 :deep(.sc-dialog__actions .sc-button) {
   flex: 1;

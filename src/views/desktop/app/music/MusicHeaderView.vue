@@ -166,6 +166,7 @@ onDeactivated(() => {
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
+        <ScButton :disabled="loading" @click="load">{{ $t("common.action.refresh") }}</ScButton>
         <ScButton type="primary" @click="openCreate">{{ $t("app.music.add") }}</ScButton>
         <ScButton type="danger" :disabled="!selected.length" @click="deleteOpen = true">
           {{ $t("common.action.delete") }}
@@ -217,8 +218,7 @@ onDeactivated(() => {
       </div>
     </div>
 
-    <ScDialog v-model:open="editorOpen"
-      :title="form.id ? $t('app.music.rename') : $t('app.music.add')" width="420px">
+    <ScDialog v-model:open="editorOpen" :title="form.id ? $t('app.music.rename') : $t('app.music.add')" width="420px">
       <form id="music-editor-form" @submit.prevent="submit">
         <label class="field"><span>{{ $t("app.music.name") }}</span><input v-model="form.name" class="input" /></label>
         <button type="submit" hidden></button>
@@ -232,7 +232,7 @@ onDeactivated(() => {
     </ScDialog>
     <ScDialog v-model:open="deleteOpen" :title="$t('common.action.delete')">
       <p class="dialog-text">
-        {{ $t("common.message.deleteConfirm", { name: selectedRows.map((row) => row.name).join("、") }) }}
+        {{$t("common.message.deleteConfirm", { name: selectedRows.map((row) => row.name).join("、") })}}
       </p>
       <template #actions>
         <ScButton @click="deleteOpen = false">{{ $t("common.action.cancel") }}</ScButton>
@@ -268,7 +268,7 @@ onDeactivated(() => {
   gap: 6px;
 }
 
-.field > span {
+.field>span {
   color: var(--sc-on-surface-variant);
   font-size: 12px;
 }
