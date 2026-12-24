@@ -36,6 +36,7 @@ export default {
 
   // viewer.video
   "viewer.video.error": "视频播放失败",
+  "viewer.video.errorHint": "可能是文件格式不受支持，或当前系统缺少视频解码组件。",
   "viewer.video.exitFullscreen": "退出全屏",
   "viewer.video.seekBack": "快退",
   "viewer.video.seekForward": "快进",

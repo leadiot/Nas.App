@@ -3,7 +3,19 @@
   "productName": "Nas.App",
   "bundle": {
     "createUpdaterArtifacts": true,
-    "targets": ["deb", "appimage"]
+    "targets": ["deb", "appimage"],
+    "linux": {
+      "deb": {
+        "recommends": [
+          "gstreamer1.0-libav",
+          "gstreamer1.0-plugins-ugly",
+          "gstreamer1.0-plugins-bad"
+        ]
+      },
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    }
   },
   "plugins": {
     "updater": {

@@ -330,7 +330,7 @@ function onRowClick(row) {
             <template #icon>
               <ScIcon :name="fileIconName(row)" />
             </template>
-            <span class="mr-name" :title="row.name">{{ row.name }}</span>
+            <span class="mr-name" :title="row.label || row.name">{{ row.label || row.name }}</span>
             <span class="mr-desc">{{ formatTime(row) }}</span>
           </ScListItem>
         </ScSwipeRow>

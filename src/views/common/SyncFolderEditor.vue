@@ -316,8 +316,9 @@ const nodeItems = computed(() =>
     : NODES,
 );
 
-// 仅公共节点允许手工输入或选择远端路径；设备节点路径由本地目录与终端码自动生成。
-const remotePathEditable = computed(
+// 仅公共节点允许通过选择按钮挑选远端路径；输入框始终只读，
+// 设备 / 私密节点的远端路径由本地目录与节点自动生成，不允许手工修改。
+const remotePathSelectable = computed(
   () => form.value.remoteNode === REMOTE_NODE.PUBLIC,
 );
 
@@ -653,7 +654,7 @@ defineExpose({ requestClose, askDelete, save, busy, running });
 function suggestRemotePath(force = false) {
   const current = form.value;
   // 设备节点路径只读，需随本地目录与终端码实时重算；
-  // 公共节点可手工编辑，编辑已有配置时仅在切换节点时重新生成，避免覆盖手工路径。
+  // 公共节点路径由选择器或自动生成，编辑已有配置时仅在切换节点时重新生成，避免覆盖已有路径。
   if (current.id && !force && current.remoteNode !== REMOTE_NODE.DEVICE) {
     return;
   }
@@ -690,7 +691,7 @@ function validate() {
   if (!current.localPath.trim()) {
     return t("sync.folders.validationLocalDir");
   }
-  if (remotePathEditable.value && !current.remotePath.trim()) {
+  if (remotePathSelectable.value && !current.remotePath.trim()) {
     return t("sync.folders.invalidRemoteDir");
   }
   if (!(current.sync >= SYNC_MODE.UPLOAD && current.sync <= SYNC_MODE.BOTH)) {
@@ -935,9 +936,9 @@ function chooseRemotePath() {
         <div class="form-row">
           <label>{{ $t("sync.folders.remotePath") }}</label>
           <ScInputGroup class="path-group">
-            <ScInput v-model="form.remotePath" :disabled="!remotePathEditable"
+            <ScInput v-model="form.remotePath" readonly
               :placeholder="$t('sync.folders.remotePathPlaceholder')" />
-            <ScButton :disabled="busy || !remotePathEditable" @click="openRemotePicker">
+            <ScButton :disabled="busy || !remotePathSelectable" @click="openRemotePicker">
               {{ $t("sync.folders.choose") }}
             </ScButton>
           </ScInputGroup>

@@ -198,7 +198,7 @@ onMounted(async () => {
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
           <ScIcon :name="fileIconName(row)" />
         </span>
-        <span class="file-name">{{ row.name }}</span>
+        <span class="file-name">{{ row.label || row.name }}</span>
       </template>
       <template #cell-type="{ row }">
         {{ row.type === FILE_TYPE.DIR ? $t("common.resource.folder") : $t("common.resource.file") }}

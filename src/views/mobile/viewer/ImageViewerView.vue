@@ -25,6 +25,7 @@ const MIN_SCALE = 1;
 const MAX_SCALE = 8;
 const SWIPE_THRESHOLD = 56;
 const DOUBLE_TAP_MS = 300;
+const SWIPE_ANIM_MS = 240;
 
 const stage = ref(null);
 const pageEl = ref(null);
@@ -77,12 +78,11 @@ const canDeleteRemote = computed(() => {
 });
 const canDelete = computed(() => canDeleteRemote.value || Boolean(current.value && !isRemote.value && current.value.path));
 
-const src = computed(() => {
-  const path = current.value?.path;
+// http(s)/data/blob/file 直接交给 WebView；本地路径转 Tauri asset 协议。
+function resolveSrc(path) {
   if (!path) {
     return "";
   }
-  // http(s)/data/blob/file 直接交给 WebView；本地路径转 Tauri asset 协议。
   if (/^(https?:|data:|blob:|file:)/i.test(path)) {
     if (reloadToken.value && /^https?:\/\//i.test(path)) {
       const joiner = path.includes("?") ? "&" : "?";
@@ -98,7 +98,27 @@ const src = computed(() => {
   } catch {
     return path;
   }
-});
+}
+
+const src = computed(() => resolveSrc(current.value?.path));
+
+// 预加载相邻图片：翻页动画滑入前先让 WebView 填充缓存，避免滑进来一张空白/转圈。
+const preloaded = new Set();
+function preloadNeighbor(at) {
+  const item = images.value[at];
+  const url = resolveSrc(item?.path);
+  if (!url || preloaded.has(url)) {
+    return;
+  }
+  preloaded.add(url);
+  const img = new Image();
+  img.src = url;
+}
+function preloadNeighbors() {
+  preloadNeighbor(index.value - 1);
+  preloadNeighbor(index.value + 1);
+}
+watch(index, preloadNeighbors, { immediate: true });
 
 function setLoading(value, immediate = false) {
   if (loadingTimer) {
@@ -153,15 +173,81 @@ watch(() => previewFile.token, () => {
 const scale = ref(1);
 const panX = ref(0);
 const panY = ref(0);
-const swipeDx = ref(0);
-const swipeDy = ref(0);
+// 沿当前主轴的跟手位移（垂直=Y，水平=X）；放大态改用 panX/panY 平移。
+const swipeOffset = ref(0);
+const snapping = ref(false);
+// 翻页动画：松手达阈值后进入，navT 从 0→1 驱动离场图滑出、入场图滑入。
+const nav = ref(null);
+const navT = ref(0);
+const navAnimating = ref(false);
+const peekFailed = ref(false);
 const dragging = ref(false);
 const angles = ref({});
 const angle = computed(() => angles.value[current.value?.path] ?? 0);
 
-const imageStyle = computed(() => ({
-  transform: `translate3d(${panX.value + swipeDx.value}px, ${panY.value + swipeDy.value}px, 0) scale(${scale.value}) rotate(${angle.value}deg)`,
-}));
+// 系统配置 ui.image_swipe：vertical（默认，上下）/ horizontal（水平），
+// preferences.js 启动时载入，设置页改动后同一响应式状态立即生效。
+const swipeAxis = computed(() => (preferences.imageSwipe === "horizontal" ? "x" : "y"));
+
+function stageSize() {
+  const el = stage.value;
+  if (!el) {
+    return 0;
+  }
+  return swipeAxis.value === "x" ? el.clientWidth : el.clientHeight;
+}
+
+function reduceMotion() {
+  return typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+}
+
+// 跟手/翻页时露出的相邻图方向：上滑/左滑（位移<0）露出下一张，反之露出上一张。
+const peekDir = computed(() => (nav.value ? nav.value.dir : swipeOffset.value < 0 ? 1 : -1));
+const peekIndex = computed(() => index.value + peekDir.value);
+const peekSrc = computed(() => resolveSrc(images.value[peekIndex.value]?.path));
+const peekAngle = computed(() => angles.value[images.value[peekIndex.value]?.path] ?? 0);
+watch(peekSrc, () => {
+  peekFailed.value = false;
+});
+
+function mainOffset() {
+  const size = stageSize();
+  if (nav.value) {
+    const start = swipeOffset.value;
+    const end = -nav.value.dir * size;
+    return start + (end - start) * navT.value;
+  }
+  return swipeOffset.value;
+}
+
+function peekOffset() {
+  const size = stageSize();
+  const dir = peekDir.value;
+  if (nav.value) {
+    const start = swipeOffset.value + dir * size;
+    return start * (1 - navT.value);
+  }
+  return swipeOffset.value + dir * size;
+}
+
+const imageStyle = computed(() => {
+  const off = mainOffset();
+  const tx = panX.value + (swipeAxis.value === "x" ? off : 0);
+  const ty = panY.value + (swipeAxis.value === "y" ? off : 0);
+  return {
+    transform: `translate3d(${tx}px, ${ty}px, 0) scale(${scale.value}) rotate(${angle.value}deg)`,
+  };
+});
+
+const peekStyle = computed(() => {
+  const off = peekOffset();
+  const tx = swipeAxis.value === "x" ? off : 0;
+  const ty = swipeAxis.value === "y" ? off : 0;
+  return {
+    transform: `translate3d(${tx}px, ${ty}px, 0) rotate(${peekAngle.value}deg)`,
+  };
+});
 
 function clampPan() {
   const width = stage.value?.clientWidth ?? 0;
@@ -181,23 +267,87 @@ function setScale(next) {
   clampPan();
 }
 
+let navTimer = null;
+let snapTimer = null;
+
 function resetTransform() {
   scale.value = 1;
   panX.value = 0;
   panY.value = 0;
-  swipeDx.value = 0;
-  swipeDy.value = 0;
+  swipeOffset.value = 0;
+  snapping.value = false;
+  nav.value = null;
+  navT.value = 0;
+  navAnimating.value = false;
   dragging.value = false;
+  peekFailed.value = false;
+  if (navTimer) {
+    clearTimeout(navTimer);
+    navTimer = null;
+  }
+  if (snapTimer) {
+    clearTimeout(snapTimer);
+    snapTimer = null;
+  }
+}
+
+// 未达阈值：沿主轴平滑回弹到 0，不再硬跳
+function snapBack() {
+  snapping.value = true;
+  swipeOffset.value = 0;
+  if (snapTimer) {
+    clearTimeout(snapTimer);
+  }
+  snapTimer = setTimeout(() => {
+    snapping.value = false;
+    snapTimer = null;
+  }, SWIPE_ANIM_MS);
+}
+
+// 达阈值：离场图沿方向滑出、入场图从对侧滑入，动画结束后才落定新索引
+function startNav(dir) {
+  const to = index.value + dir;
+  if (to < 0 || to >= total.value) {
+    snapBack();
+    return;
+  }
+  // 先预取目标图，尽量让入场图命中缓存后再滑入
+  preloadNeighbor(to);
+  if (reduceMotion()) {
+    index.value = to;
+    setPreviewIndex(to);
+    resetTransform();
+    return;
+  }
+  nav.value = { dir, from: index.value, to };
+  navT.value = 0;
+  navAnimating.value = true;
+  if (navTimer) {
+    clearTimeout(navTimer);
+  }
+  // 下一帧再推进到 1，确保浏览器先绘制起始帧，transition 才会生效
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (nav.value) {
+        navT.value = 1;
+      }
+    });
+  });
+  navTimer = setTimeout(() => {
+    nav.value = null;
+    navT.value = 0;
+    navAnimating.value = false;
+    index.value = to;
+    setPreviewIndex(to);
+    resetTransform();
+  }, SWIPE_ANIM_MS + 20);
 }
 
 function step(delta) {
-  const next = index.value + delta;
-  if (next < 0 || next >= total.value) {
+  if (nav.value) {
     return;
   }
-  index.value = next;
-  setPreviewIndex(next);
-  resetTransform();
+  startNav(delta > 0 ? 1 : -1);
 }
 
 function rotate() {
@@ -279,9 +429,6 @@ function close() {
 }
 
 // —— 手势：按配置主轴翻页 / 单击工具栏 / 双击缩放 / 捏合缩放 / 放大平移 ——
-// 系统配置 ui.image_swipe：vertical（默认，上下）/ horizontal（水平），
-// preferences.js 启动时载入，设置页改动后同一响应式状态立即生效。
-const swipeAxis = computed(() => (preferences.imageSwipe === "horizontal" ? "x" : "y"));
 let gesture = null;
 let pinch = null;
 let lastTap = 0;
@@ -292,8 +439,11 @@ function touchDistance(a, b) {
 }
 
 function onTouchStart(event) {
-  if (confirmOpen.value) {
+  if (confirmOpen.value || nav.value) {
     return;
+  }
+  if (snapping.value) {
+    resetTransform();
   }
   const touches = event.touches;
   if (touches.length >= 2) {
@@ -340,11 +490,9 @@ function onTouchMove(event) {
     panX.value = gesture.panX + dx;
     panY.value = gesture.panY + dy;
     clampPan();
-  } else if (gesture.axis === "x") {
-    swipeDx.value = dx;
-  } else if (gesture.axis === "y") {
-    // 上滑下一张、下滑上一张，给与水平翻页一致的跟手位移反馈。
-    swipeDy.value = dy;
+  } else if (gesture.axis === swipeAxis.value) {
+    // 沿主轴跟手：垂直取 dy、水平取 dx，松手时据此决定顺势滑出还是回弹。
+    swipeOffset.value = swipeAxis.value === "x" ? dx : dy;
   }
 }
 
@@ -374,14 +522,17 @@ function onTouchEnd(event) {
 
   if (moved) {
     if (scale.value === MIN_SCALE && axis === swipeAxis.value) {
-      const delta = axis === "x" ? swipeDx.value : swipeDy.value;
+      const delta = swipeOffset.value;
       // 左滑 / 上滑（delta < 0）切到下一张，右滑 / 下滑回到上一张。
       if (Math.abs(delta) > SWIPE_THRESHOLD) {
-        step(delta < 0 ? 1 : -1);
+        startNav(delta < 0 ? 1 : -1);
+      } else {
+        snapBack();
       }
+    } else {
+      // 放大态平移或锁定为另一主轴时，只清可能残留的跟手偏移，不动缩放/平移
+      swipeOffset.value = 0;
     }
-    swipeDx.value = 0;
-    swipeDy.value = 0;
     return;
   }
 
@@ -499,6 +650,7 @@ onBeforeUnmount(() => {
     clearTimeout(loadingTimer);
     loadingTimer = null;
   }
+  resetTransform();
 });
 </script>
 
@@ -517,9 +669,19 @@ onBeforeUnmount(() => {
       @touchcancel="onTouchEnd"
     >
       <img
+        v-if="peekSrc && !peekFailed && (nav || swipeOffset !== 0 || snapping)"
+        class="image image-peek"
+        :class="{ 'image-navigating': navAnimating, 'image-snapping': snapping }"
+        :src="peekSrc"
+        alt=""
+        :style="peekStyle"
+        draggable="false"
+        @error="peekFailed = true"
+      />
+      <img
         v-if="src && !failed"
         class="image"
-        :class="{ 'image-loading': showLoading }"
+        :class="{ 'image-loading': showLoading, 'image-snapping': snapping, 'image-navigating': navAnimating }"
         :src="src"
         :alt="current?.name || ''"
         :style="imageStyle"
@@ -527,13 +689,13 @@ onBeforeUnmount(() => {
         @load="onImageLoad"
         @error="onImageError"
       />
-      <div v-if="showLoading" class="state state-loading">
+      <div v-if="!nav && showLoading" class="state state-loading">
         <span class="loading-spinner" aria-hidden="true"></span>
         <span>{{ $t("viewer.image.loading") }}</span>
         <span v-if="current?.name" class="state-name" :title="current.name">{{ current.name }}</span>
         <span v-if="total > 1" class="state-index">{{ indexText }}</span>
       </div>
-      <div v-else-if="failed" class="state state-error">
+      <div v-else-if="!nav && failed" class="state state-error">
         <ScIcon name="toast-alert" :size="40" color="var(--sc-on-surface-hint)" />
         <span>{{ $t("viewer.image.loadFailed") }}</span>
         <span v-if="current?.name" class="state-name" :title="current.name">{{ current.name }}</span>
@@ -541,7 +703,7 @@ onBeforeUnmount(() => {
           {{ $t("common.action.retry") }}
         </ScButton>
       </div>
-      <div v-else-if="!src" class="state">{{ $t("files.preview.noFile") }}</div>
+      <div v-else-if="!nav && !src" class="state">{{ $t("files.preview.noFile") }}</div>
     </div>
 
     <div class="top-bar">
@@ -640,6 +802,9 @@ onBeforeUnmount(() => {
 }
 
 .image {
+  position: absolute;
+  inset: 0;
+  margin: auto;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -647,6 +812,28 @@ onBeforeUnmount(() => {
   transform-origin: center center;
   will-change: transform;
   transition: opacity 0.18s ease;
+}
+
+/* 入场图垫在离场图下方，滑入时不覆盖当前图 */
+.image-peek {
+  z-index: 0;
+}
+
+.image:not(.image-peek) {
+  z-index: 1;
+}
+
+/* 未达阈值的平滑回弹、达阈值的方向性滑出/滑入；跟手阶段不加 transition 保持即时跟手 */
+.image-snapping,
+.image-navigating {
+  transition: transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.18s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-snapping,
+  .image-navigating {
+    transition: opacity 0.18s ease;
+  }
 }
 
 /* 加载提示出现时压暗尚未替换的旧图，避免新旧图与提示叠在一起看不清 */

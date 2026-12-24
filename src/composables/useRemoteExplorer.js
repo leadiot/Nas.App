@@ -219,14 +219,14 @@ export function useRemoteExplorer(options = {}) {
   }
 
   function formatTime(item) {
-    if (item.updateTimes) {
-      return item.updateTimes;
+    if (item.modifyTimes) {
+      return item.modifyTimes;
     }
-    if (!item.updateTime) {
+    if (!item.modifyTime) {
       return "—";
     }
 
-    return new Date(Number(item.updateTime) * 1000).toLocaleString();
+    return new Date(Number(item.modifyTime)).toLocaleString();
   }
 
   const columnConfig = useColumnSettings(`${space}.columns`, COLUMN_DEFAULTS);

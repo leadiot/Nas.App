@@ -45,9 +45,9 @@ export function useDocExplorer({ kind }) {
   }
 
   function formatTime(item) {
-    if (item.updateTimes) return item.updateTimes;
-    if (!item.updateTime) return "—";
-    return new Date(Number(item.updateTime) * 1000).toLocaleString();
+    if (item.modifyTimes) return item.modifyTimes;
+    if (!item.modifyTime) return "—";
+    return new Date(Number(item.modifyTime)).toLocaleString();
   }
 
   return {

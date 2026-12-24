@@ -5,7 +5,7 @@
  */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScIcon from "@/components/ScIcon.vue";
 import { goTo } from "@/navigate";
@@ -55,6 +55,24 @@ const playSrc = computed(() => {
   }
 });
 
+const videoEl = ref(null);
+const playFailed = ref(false);
+
+// 切换视频源时清除上一次的失败态，避免新文件仍显示错误占位
+watch(playSrc, () => {
+  playFailed.value = false;
+});
+
+function onVideoError() {
+  playFailed.value = true;
+}
+
+function retryPlay() {
+  playFailed.value = false;
+  // 重新加载媒体（保留同一元素，v-show 隐藏时元素仍在 DOM 中）
+  videoEl.value?.load();
+}
+
 function handleClose() {
   // 嵌入在弹层 / 文档库 / 移动端预览中：交给调用方关闭
   if (props.src) {
@@ -83,7 +101,17 @@ function handleClose() {
     </div>
 
     <div class="vp-stage">
-      <video class="video-stage" :src="playSrc" controls autoplay />
+      <video v-show="!playFailed" ref="videoEl" class="video-stage" :src="playSrc" controls autoplay
+        @error="onVideoError" />
+      <div v-if="playFailed" class="vp-error">
+        <ScIcon name="play" class="vp-error-icon" />
+        <p class="vp-error-title">{{ $t("viewer.video.error") }}</p>
+        <p class="vp-error-hint">{{ $t("viewer.video.errorHint") }}</p>
+        <ScButton type="primary" @click="retryPlay">
+          <ScIcon name="refresh" />
+          {{ $t("common.action.retry") }}
+        </ScButton>
+      </div>
     </div>
   </div>
 </template>
@@ -155,5 +183,35 @@ function handleClose() {
 .video-stage {
   max-width: 100%;
   max-height: 100%;
+}
+
+.vp-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+
+.vp-error-icon :deep(svg) {
+  width: 40px;
+  height: 40px;
+  color: #8b95a5;
+}
+
+.vp-error-title {
+  margin: 0;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vp-error-hint {
+  max-width: 360px;
+  margin: 0 0 6px;
+  color: #9aa3b2;
+  font-size: 12px;
+  line-height: 1.6;
 }
 </style>

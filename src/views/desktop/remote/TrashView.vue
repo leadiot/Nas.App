@@ -131,7 +131,7 @@ const COLUMN_DEFAULTS = [
     label: "common.field.name",
     width: 0,
     class: "cell-name",
-    value: (row) => row.name,
+    value: (row) => row.label || row.name,
   },
   {
     key: "type",
@@ -313,7 +313,7 @@ onBeforeUnmount(() => {
         <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
           <ScIcon :name="fileIconName(row)" />
         </span>
-        <span class="file-name">{{ row.name }}</span>
+        <span class="file-name">{{ row.label || row.name }}</span>
       </template>
       <template #cell-type="{ row }">
         {{ row.type === FILE_TYPE.DIR ? $t("common.resource.folder") : $t("common.resource.file") }}
