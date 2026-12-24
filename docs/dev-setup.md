@@ -14,7 +14,7 @@
 | Android SDK Platform | `platforms;android-37.0` | 对应 `app/build.gradle.kts` 的 `compileSdk = 37`、`compileSdkMinor = 0` |
 | Build-Tools | `build-tools;36.0.0` | 与 CI 一致 |
 | NDK | `ndk;27.2.12479018` | `NDK_HOME` 指向此目录 |
-| Gradle / AGP / KGP | 9.6.1 / 9.3.1 / 2.2.10 | `src-tauri/gen/android` 中的 wrapper 与根构建脚本 |
+| Gradle / AGP / KGP | 9.9.4 / 9.3.1 / 2.5.0 | `src-tauri/gen/android` 中的 wrapper 与根构建脚本 |
 | Rust Android targets | `aarch64-linux-android`、`x86_64-linux-android` | 覆盖真机与模拟器 |
 
 > Tauri 不能交叉编译：Windows 桌面、Linux 桌面、Android 各自需要对应平台的机器。
@@ -169,21 +169,21 @@ npm run tauri android dev emulator-5554   # 多设备时指定序列号
 
 首次执行前，新克隆仓库需运行一次 `npm run tauri android init` 生成被 gitignore 的 Gradle 配置文件。应用首次启动需开启「所有文件访问权限」（Android 11+）。
 
-## 4. Gradle 工具链升级评估（可选）
+## 4. Gradle 工具链现状与后续升级（可选）
 
-当前 `src-tauri/gen/android` 使用 **Gradle 9.6.1 + AGP 9.3.1 + KGP 2.2.10**，`gradle.properties` 中保留了 `android.builtInKotlin=false` 与 `android.newDsl=false` 兼容开关。
+当前 `src-tauri/gen/android` 使用 **Gradle 9.9.4 + AGP 9.3.1 + KGP 2.5.0**（由 9.6.1 / 2.2.10 升级，已实测 arm 与 universal 两个 ABI 的 Kotlin 编译通过），`gradle.properties` 中保留了 `android.builtInKotlin=false` 与 `android.newDsl=false` 兼容开关。
 
-按 [Gradle 兼容性矩阵](https://docs.gradle.org/current/userguide/compatibility.html)：Gradle 9.6.1 最高支持在 **JDK 26** 上运行；**JDK 27 需要 Gradle 9.8.0+**。按 AGP 9.6.0 发布说明，AGP 9.6.0 要求 **Gradle 9.9.3**、Build-Tools 37.0.0、KGP 2.2.10+（默认 2.5.0）、JDK 17、最高 API 37。
+按 [Kotlin 兼容性表](https://kotlinlang.org/docs/gradle-configure-project.html)，KGP 2.5.0 完全支持 Gradle 8.14–9.8.1、AGP 8.8.2–9.4.1；官方文档允许使用更高版本至最新发行版，但可能出现弃用警告。Gradle 9.9.4 超出 KGP 2.5.0 的完全支持上限，实测编译无新增报错。按 [Gradle 兼容性矩阵](https://docs.gradle.org/current/userguide/compatibility.html)：Gradle 9.9.4 最高支持在 **JDK 26** 上运行；**JDK 27 需要 Gradle 9.8.0+**。按 AGP 9.6.0 发布说明，AGP 9.6.0 要求 **Gradle 9.9.3**、Build-Tools 37.0.0、KGP 2.2.10+（默认 2.5.0）、JDK 17、最高 API 37——当前 Gradle 与 KGP 已满足其前置条件。
 
-- **不建议为使用 Oracle JDK 27 而升级 Gradle**：JDK 27 非 LTS（2027-03 停更），且 AGP 9.3.1 未针对 Gradle 9.8/9.9 验证。用 Temurin 21（与 CI 一致）或 Oracle JDK 25（Gradle 9.6.1 自 9.1.0 起已支持 Java 25）即可。
-- **若确需升级 Android 工具链**，建议整套对齐 AGP 9.6.0：
+- **不建议为使用 Oracle JDK 27 而升级 Gradle**：JDK 27 非 LTS（2027-03 停更），用 Temurin 21（与 CI 一致）即可。
+- **若继续升级 AGP 到 9.6.0**，需同步：
 
 | 文件 | 改动 |
 |---|---|
-| `gradle/wrapper/gradle-wrapper.properties` | `gradle-9.6.1-bin.zip` → `gradle-9.9.3-bin.zip` |
-| `build.gradle.kts` | AGP `9.3.1` → `9.6.0`，KGP `2.2.10` → `2.5.0`（显式声明 2.2.10 仍受支持） |
+| `build.gradle.kts` | AGP `9.3.1` → `9.6.0` |
 | `gradle.properties` | 评估移除 `android.builtInKotlin=false` / `android.newDsl=false`（注意 AGP 9 新 DSL 与 `org.jetbrains.kotlin.android` 插件不兼容） |
 | `.github/workflows/release.yml` | `sdkmanager` 改为 `build-tools;37.0.0`、`ndk;28.2.13676358`，`NDK_HOME` 同步 |
+| 本机 Android SDK | 同步安装 `build-tools;37.0.0`、`ndk;28.2.13676358` |
 
 注意事项：`src-tauri/gen/android` 由 Tauri 生成，重新运行 `npm run tauri android init` 或升级 `@tauri-apps/cli` 时可能覆盖手工修改；升级后须在本地与 CI 同等条件下回归 `npm run tauri android dev` 和 `npm run tauri -- android build --ci --apk --aab`。
 
