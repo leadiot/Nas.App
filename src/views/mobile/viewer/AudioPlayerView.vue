@@ -36,7 +36,7 @@ const BARS = Array.from({ length: 18 }, (_, i) => ({
 }));
 
 const player = useAudioPlayer();
-const { state, currentTrack, hasQueue, modeLabelKey } = player;
+const { state, currentTrack, modeLabelKey } = player;
 
 const playlistVisible = ref(false);
 const deleteOpen = ref(false);

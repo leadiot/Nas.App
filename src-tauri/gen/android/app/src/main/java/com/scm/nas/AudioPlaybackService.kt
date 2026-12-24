@@ -82,6 +82,21 @@ class AudioPlaybackService : MediaSessionService() {
           pushState()
         }
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+          // 队列里每首结束都是「自动切下一首」，STATE_ENDED 只在最后一首触发，
+          // 所以「播完当前这首」与单曲循环都要在切歌瞬间拦下。
+          if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && tracks.isNotEmpty()) {
+            if (timerMode == "current") {
+              player?.pause()
+              timerMode = ""
+              timerRemaining = 0
+              pushState()
+            } else if (mode == "repeatOne") {
+              // 已经自动切到下一首了，退回上一首从头重放；别走 setCurrent，避免重建整个队列。
+              val at = currentIndex()
+              player?.seekTo(if (at <= 0) tracks.size - 1 else at - 1, 0L)
+              player?.play()
+            }
+          }
           showNotification()
         }
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
