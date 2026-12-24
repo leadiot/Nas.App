@@ -267,6 +267,7 @@ async function handleLogout() {
 
 .topbar {
   display: flex;
+  gap: 10px;
   align-items: center;
   height: 48px;
   padding: 0 16px 0 0;
@@ -315,9 +316,7 @@ async function handleLogout() {
   flex: 0 1 280px;
   min-width: 0;
   align-items: center;
-  gap: 8px;
   height: 30px;
-  margin: 0 24px;
   padding: 0 6px 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: 999px;
