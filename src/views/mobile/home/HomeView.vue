@@ -9,6 +9,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import tickerBackup from "@/assets/home/img_ticker_backup.jpg";
 import tickerMedia from "@/assets/home/img_ticker_media.jpg";
 import tickerXibao from "@/assets/home/img_ticker_xibao.jpg";
+import ScButton from "@/components/ScButton.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
@@ -27,7 +28,7 @@ import { errorText, formatShortTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { openDocSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
-import { QUICK_ENTRIES } from "@/views/common/quickEntries";
+import { HOME_QUICK_ENTRIES, MORE_ENTRY } from "@/views/common/quickEntries";
 
 const DEFAULT_TICKER = [
   { image: tickerXibao, fullImage: true },
@@ -211,8 +212,16 @@ onActivated(loadRecent);
     </ScCard>
 
     <ScCard flush class="quick-card">
+      <header class="panel-head">
+        <h2>{{ $t("home.section.quick") }}</h2>
+        <ScButton type="primary" variant="text" size="small" :title="$t('quick.more.desc')"
+          @click="openQuick(MORE_ENTRY)">
+          {{ $t("common.action.more") }}
+          <ScIcon name="chevron-right" :size="14" />
+        </ScButton>
+      </header>
       <div class="quick-grid">
-        <button v-for="entry in QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
+        <button v-for="entry in HOME_QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
           @click="openQuick(entry)">
           <span class="quick-icon">
             <ScIcon :name="entry.icon" />
@@ -385,6 +394,22 @@ onActivated(loadRecent);
 .quick-card {
   margin-bottom: 8px;
   padding: 8px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 2px 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .quick-grid {

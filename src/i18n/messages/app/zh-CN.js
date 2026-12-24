@@ -184,6 +184,8 @@ export default {
   "app.music.removeItemConfirm": "确定将「{name}」移出歌单吗？",
   "app.music.removed": "已移出",
   "app.music.rename": "播放列表更名",
+  "app.music.setDefault": "设为默认歌单",
+  "app.music.setDefaultHint": "收藏歌曲时默认加入此歌单",
   "app.music.songEmpty": "暂无歌曲",
   "app.music.songs": "歌曲",
   "app.music.source": "来源",

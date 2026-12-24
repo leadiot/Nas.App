@@ -557,8 +557,9 @@ export function musicCreate(name) {
   return invoke("music_create", { name });
 }
 
-export function musicRename(id, name) {
-  return invoke("music_rename", { id, name });
+/** 编辑歌单：isDefault 传 2 设为默认歌单、1 保持普通，省略则不改动。 */
+export function musicRename(id, name, isDefault) {
+  return invoke("music_rename", { id, name, isDefault });
 }
 
 export function musicDelete(ids) {

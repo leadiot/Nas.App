@@ -135,7 +135,11 @@ pub async fn music_create(
 ) -> AppResult<MusicHeaderItem> {
     let model = crate::db::save_music_header(
         &state.db,
-        crate::db::MusicHeaderInput { id: None, name },
+        crate::db::MusicHeaderInput {
+            id: None,
+            name,
+            is_default: None,
+        },
     )
     .await?;
 
@@ -147,12 +151,14 @@ pub async fn music_rename(
     state: tauri::State<'_, AppState>,
     id: String,
     name: String,
+    is_default: Option<i32>,
 ) -> AppResult<MusicHeaderItem> {
     let model = crate::db::save_music_header(
         &state.db,
         crate::db::MusicHeaderInput {
             id: Some(parse_id(&id)?),
             name,
+            is_default,
         },
     )
     .await?;

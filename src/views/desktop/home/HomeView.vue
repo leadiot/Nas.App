@@ -9,6 +9,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import tickerBackup from "@/assets/home/img_ticker_backup.jpg";
 import tickerMedia from "@/assets/home/img_ticker_media.jpg";
 import tickerXibao from "@/assets/home/img_ticker_xibao.jpg";
+import ScButton from "@/components/ScButton.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScSegmented from "@/components/ScSegmented.vue";
@@ -21,7 +22,7 @@ import { goTo } from "@/navigate";
 import { errorText, formatShortTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { loadFolderMap, normalizeKind, openHomeFile, recordAccess, resolveLocalPath } from "@/views/common/openFile";
-import { QUICK_ENTRIES } from "@/views/common/quickEntries";
+import { HOME_QUICK_ENTRIES, MORE_ENTRY } from "@/views/common/quickEntries";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import { useFilePreview } from "@/composables/useFilePreview";
 
@@ -242,10 +243,14 @@ onActivated(loadRecent);
       <ScCard flush class="quick-panel">
         <header class="panel-head">
           <h2>{{ $t("home.section.quick") }}</h2>
-          <!-- <p>{{ $t("home.section.quickHint") }}</p> -->
+          <ScButton type="primary" variant="text" size="small" :title="$t('quick.more.desc')"
+            @click="openQuick(MORE_ENTRY)">
+            {{ $t("common.action.more") }}
+            <ScIcon name="chevron-right" :size="14" />
+          </ScButton>
         </header>
         <div class="quick-grid">
-          <button v-for="entry in QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
+          <button v-for="entry in HOME_QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
             @click="openQuick(entry)">
             <span class="quick-icon">
               <ScIcon :name="entry.icon" :size="22" />

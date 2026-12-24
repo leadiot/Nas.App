@@ -394,6 +394,9 @@ export default {
   // quick.more
   "quick.more.desc": "全部应用与工具",
 
+  // quick.music
+  "quick.music.desc": "收听音乐歌单",
+
   // quick.notes
   "quick.notes.desc": "随手记录灵感",
 

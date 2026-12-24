@@ -17,6 +17,8 @@ pub const DEFAULT_MUSIC_NAME: &str = "我喜欢";
 pub struct MusicHeaderInput {
     pub id: Option<i64>,
     pub name: String,
+    /// 是否设为默认歌单；None 表示不改动，新建歌单恒为普通歌单。
+    pub is_default: Option<i32>,
 }
 
 /// 曲目的可编辑字段。
@@ -188,11 +190,30 @@ pub async fn save_music_header(
             return Err(DbErr::Custom("歌单名称已存在".to_string()));
         }
 
+        // 仅允许把目标歌单升为默认，不允许取消当前默认歌单（保证始终有且仅有一条默认）。
+        let make_default = input.is_default.map(flag) == Some(boolean::YES);
         let time = now_millis();
+        if make_default {
+            // 旧默认歌单降级并标待同步；update_time 早于目标歌单，确保先上传取消、再上传设默认。
+            if let Some(old) = default_music_header(conn).await?.filter(|row| row.id != id) {
+                let mut model: nas_app_music_header::ActiveModel = old.into();
+                model.is_default = Set(boolean::NO);
+                model.modify_time = Set(time);
+                model.update_time = Set(time);
+                model.sync_handle = Set(note_handle::TODO);
+                model.sync_result = Set(result::NONE);
+                model.sync_message = Set(String::new());
+                model.update(conn).await?;
+            }
+        }
+
         let mut model: nas_app_music_header::ActiveModel = existing.into();
         model.name = Set(name);
+        if make_default {
+            model.is_default = Set(boolean::YES);
+        }
         model.modify_time = Set(time);
-        model.update_time = Set(time);
+        model.update_time = Set(if make_default { time + 1 } else { time });
         model.sync_handle = Set(note_handle::TODO);
         model.sync_result = Set(result::NONE);
         model.sync_message = Set(String::new());
@@ -814,6 +835,7 @@ mod music_tests {
             MusicHeaderInput {
                 id: None,
                 name: "  通勤  ".to_string(),
+                is_default: None,
             },
         )
         .await
@@ -828,6 +850,7 @@ mod music_tests {
             MusicHeaderInput {
                 id: None,
                 name: "通勤".to_string(),
+                is_default: None,
             },
         )
         .await
@@ -838,6 +861,7 @@ mod music_tests {
             MusicHeaderInput {
                 id: Some(created.id),
                 name: "夜间".to_string(),
+                is_default: None,
             },
         )
         .await
@@ -915,6 +939,106 @@ mod music_tests {
     }
 
     #[tokio::test]
+    async fn switches_default_playlist_and_favorites_follow() {
+        let (conn, path) = open().await;
+
+        let original = ensure_default_music_header(&conn, Some("我喜欢"))
+            .await
+            .expect("default header");
+        let created = save_music_header(
+            &conn,
+            MusicHeaderInput {
+                id: None,
+                name: "通勤".to_string(),
+                is_default: None,
+            },
+        )
+        .await
+        .expect("create header");
+
+        assert!(toggle_music_favorite(&conn, item(0, 4001, "旧收藏"))
+            .await
+            .expect("favorite old"));
+        assert_eq!(
+            list_music_items(&conn, original.id)
+                .await
+                .expect("items")
+                .len(),
+            1
+        );
+
+        let promoted = save_music_header(
+            &conn,
+            MusicHeaderInput {
+                id: Some(created.id),
+                name: "通勤".to_string(),
+                is_default: Some(boolean::YES),
+            },
+        )
+        .await
+        .expect("promote default");
+        assert_eq!(promoted.is_default, boolean::YES);
+        assert_eq!(promoted.sync_handle, note_handle::TODO);
+
+        let demoted = get_music_header(&conn, original.id)
+            .await
+            .expect("read")
+            .expect("kept");
+        assert_eq!(demoted.is_default, boolean::NO);
+        assert_eq!(demoted.sync_handle, note_handle::TODO);
+        assert!(promoted.update_time > demoted.update_time);
+        assert_eq!(
+            default_music_header(&conn)
+                .await
+                .expect("default")
+                .expect("exists")
+                .id,
+            promoted.id
+        );
+
+        // 收藏自动落到新的默认歌单，并同步更新心形状态集合
+        assert!(toggle_music_favorite(&conn, item(0, 4002, "新收藏"))
+            .await
+            .expect("favorite new"));
+        assert_eq!(
+            list_music_items(&conn, promoted.id)
+                .await
+                .expect("new items")
+                .into_iter()
+                .map(|row| row.res_id)
+                .collect::<Vec<_>>(),
+            vec![4002]
+        );
+        assert_eq!(
+            music_favorites(&conn).await.expect("favorites"),
+            vec!["4002".to_string()]
+        );
+
+        // 不允许取消当前默认歌单
+        save_music_header(
+            &conn,
+            MusicHeaderInput {
+                id: Some(promoted.id),
+                name: "通勤".to_string(),
+                is_default: Some(boolean::NO),
+            },
+        )
+        .await
+        .expect("keep default");
+        assert_eq!(
+            default_music_header(&conn)
+                .await
+                .expect("default")
+                .expect("exists")
+                .id,
+            promoted.id
+        );
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
     async fn toggles_favorites_in_default_playlist() {
         let (conn, path) = open().await;
 
@@ -947,6 +1071,7 @@ mod music_tests {
             MusicHeaderInput {
                 id: None,
                 name: "待删除".to_string(),
+                is_default: None,
             },
         )
         .await

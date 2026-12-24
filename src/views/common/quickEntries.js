@@ -1,6 +1,7 @@
 /**
  * Nas.Android nas_cfg_entry 的快捷入口定义。
- * 首页保留原生 12 项 +「更多」，全部应用页额外展示通话记录/相册/2048。
+ * 首页网格放 12 项具体入口（原生 11 项 + 音乐补位），「更多」作为区块级操作放在首页头部右上角；
+ * 全部应用页额外展示通话记录/相册/2048。
  * 首页与全部应用页共用同一张路由表，避免原生 AppListActivity 分发缺项的问题。
  */
 import { PAGE_KEYS } from "@/pageKeys";
@@ -17,13 +18,19 @@ export const QUICK_ENTRIES = [
   { code: "notes", icon: "app-notes", titleKey: "menu.app.notes", descKey: "quick.notes.desc", page: PAGE_KEYS.notes },
   { code: "gtd", icon: "app-gtd", titleKey: "quick.app.gtd", descKey: "quick.gtd.desc", page: PAGE_KEYS.gtd },
   { code: "totp", icon: "app-totp", titleKey: "menu.app.totp", descKey: "quick.totp.desc", page: PAGE_KEYS.totp },
+  // 音乐：歌单本地优先存储，同步走 music_sync；首页网格补位到 4×3 满格
+  { code: "music", icon: "app-music", titleKey: "menu.app.music", descKey: "quick.music.desc", page: PAGE_KEYS.music },
   { code: "more", icon: "more", titleKey: "common.action.more", descKey: "quick.more.desc", page: PAGE_KEYS.appList },
 ];
 
+/** 首页网格展示的具体入口（「更多」已提升到头部右上角，不占网格位） */
+export const HOME_QUICK_ENTRIES = QUICK_ENTRIES.filter((entry) => entry.code !== "more");
+
+/** 首页头部右上角的「更多」入口，指向全部应用页 */
+export const MORE_ENTRY = QUICK_ENTRIES.find((entry) => entry.code === "more");
+
 export const ALL_APP_ENTRIES = [
   ...QUICK_ENTRIES.filter((entry) => entry.code !== "more"),
-  // 音乐：歌单本地优先存储，同步走 music_sync
-  { code: "music", icon: "app-music", titleKey: "menu.app.music", page: PAGE_KEYS.music },
   // 相册/通话记录：功能有待完善
   // { code: "photo", icon: "image", titleKey: "menu.app.photo", page: PAGE_KEYS.photo },
   // { code: "calllog", icon: "app-calllog", titleKey: "menu.app.calllog", page: PAGE_KEYS.calllog },

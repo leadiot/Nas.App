@@ -394,6 +394,9 @@ export default {
   // quick.more
   "quick.more.desc": "All apps and tools",
 
+  // quick.music
+  "quick.music.desc": "Listen to your music playlists",
+
   // quick.notes
   "quick.notes.desc": "Jot down quick notes",
 

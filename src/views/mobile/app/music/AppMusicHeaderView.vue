@@ -8,8 +8,10 @@ import { onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
+import ScSwitch from "@/components/ScSwitch.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import { musicCreate, musicDelete, musicList, musicRename, musicSync } from "@/api";
+import { useAudioPlayer } from "@/composables/useAudioPlayer";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
@@ -34,7 +36,7 @@ const active = ref(false);
 const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
-const form = ref({ id: "", name: "" });
+const form = ref({ id: "", name: "", isDefault: false, wasDefault: false });
 usePageToast({ error, notice });
 
 const isDefault = (row) => Number(row.isDefault) === 2;
@@ -75,12 +77,18 @@ function onMenu(key) {
 }
 
 function openCreate() {
-  form.value = { id: "", name: "" };
+  form.value = { id: "", name: "", isDefault: false, wasDefault: false };
   dialog.value = "edit";
 }
 
 function openEdit(row) {
-  form.value = { id: row.id, name: row.name || "" };
+  const defaulted = isDefault(row);
+  form.value = {
+    id: row.id,
+    name: row.name || "",
+    isDefault: defaulted,
+    wasDefault: defaulted,
+  };
   dialog.value = "edit";
 }
 
@@ -91,10 +99,11 @@ async function save() {
     return;
   }
   try {
-    if (form.value.id) await musicRename(form.value.id, name);
+    if (form.value.id) await musicRename(form.value.id, name, form.value.isDefault ? 2 : 1);
     else await musicCreate(name);
     dialog.value = null;
     notice.value = t("common.state.saved");
+    useAudioPlayer().refreshFavorites();
     await load();
   } catch (e) {
     error.value = errorText(e);
@@ -102,7 +111,7 @@ async function save() {
 }
 
 function requestDelete(row) {
-  form.value = { id: row.id, name: row.name || "" };
+  form.value = { id: row.id, name: row.name || "", isDefault: false, wasDefault: false };
   dialog.value = "delete";
 }
 
@@ -176,8 +185,17 @@ onDeactivated(() => {
     <ScDialog :open="!!dialog"
       :title="dialog === 'edit' ? (form.id ? $t('app.music.rename') : $t('app.music.add')) : $t('common.action.delete')"
       @close="dialog = null">
-      <label v-if="dialog === 'edit'" class="ap-field"><span>{{ $t("app.music.name") }}</span><input v-model="form.name"
-          class="ap-input" /></label>
+      <template v-if="dialog === 'edit'">
+        <label class="ap-field"><span>{{ $t("app.music.name") }}</span><input v-model="form.name"
+            class="ap-input" /></label>
+        <div v-if="form.id" class="ap-switch-row">
+          <div class="ap-switch-copy">
+            <span>{{ $t("app.music.setDefault") }}</span>
+            <small>{{ $t("app.music.setDefaultHint") }}</small>
+          </div>
+          <ScSwitch v-model="form.isDefault" :disabled="form.wasDefault" />
+        </div>
+      </template>
       <p v-else class="ap-hint">{{ $t("common.message.deleteConfirm", { name: form.name }) }}</p>
       <template #actions>
         <template v-if="dialog === 'edit'">
@@ -210,5 +228,26 @@ onDeactivated(() => {
 :deep(.mh-row .sc-list-item__icon svg) {
   width: 22px;
   height: 22px;
+}
+
+.ap-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.ap-switch-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--sc-on-surface);
+  font-size: 14px;
+}
+
+.ap-switch-copy small {
+  color: var(--sc-on-surface-hint);
+  font-size: 12px;
 }
 </style>

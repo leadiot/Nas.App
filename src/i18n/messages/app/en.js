@@ -184,6 +184,8 @@ export default {
   "app.music.removeItemConfirm": "Remove \"{name}\" from this playlist?",
   "app.music.removed": "Removed",
   "app.music.rename": "Rename playlist",
+  "app.music.setDefault": "Set as default playlist",
+  "app.music.setDefaultHint": "Favorites will be added to this playlist by default",
   "app.music.songEmpty": "No songs yet",
   "app.music.songs": "Songs",
   "app.music.source": "Source",

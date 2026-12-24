@@ -3,10 +3,12 @@
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
+import ScSwitch from "@/components/ScSwitch.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import ScTable from "@/components/ScTable.vue";
 import ScPage from "@/components/ScPage.vue";
 import { musicCreate, musicDelete, musicList, musicRename, musicSync } from "@/api";
+import { useAudioPlayer } from "@/composables/useAudioPlayer";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
@@ -33,7 +35,7 @@ const error = ref("");
 const notice = ref("");
 const editorOpen = ref(false);
 const deleteOpen = ref(false);
-const form = ref({ id: "", name: "" });
+const form = ref({ id: "", name: "", isDefault: false, wasDefault: false });
 usePageToast({ error, notice });
 
 const isDefault = (row) => Number(row.isDefault) === 2;
@@ -97,12 +99,18 @@ async function sync() {
 }
 
 function openCreate() {
-  form.value = { id: "", name: "" };
+  form.value = { id: "", name: "", isDefault: false, wasDefault: false };
   editorOpen.value = true;
 }
 
 function openEdit(row) {
-  form.value = { id: String(row.id), name: row.name || "" };
+  const defaulted = isDefault(row);
+  form.value = {
+    id: String(row.id),
+    name: row.name || "",
+    isDefault: defaulted,
+    wasDefault: defaulted,
+  };
   editorOpen.value = true;
 }
 
@@ -114,12 +122,13 @@ async function submit() {
   }
   try {
     if (form.value.id) {
-      await musicRename(form.value.id, name);
+      await musicRename(form.value.id, name, form.value.isDefault ? 2 : 1);
     } else {
       await musicCreate(name);
     }
     editorOpen.value = false;
     notice.value = t("common.state.saved");
+    useAudioPlayer().refreshFavorites();
     await load();
   } catch (e) {
     error.value = errorText(e);
@@ -221,6 +230,13 @@ onDeactivated(() => {
     <ScDialog v-model:open="editorOpen" :title="form.id ? $t('app.music.rename') : $t('app.music.add')" width="420px">
       <form id="music-editor-form" @submit.prevent="submit">
         <label class="field"><span>{{ $t("app.music.name") }}</span><input v-model="form.name" class="input" /></label>
+        <div v-if="form.id" class="field field--switch">
+          <div class="field-copy">
+            <span>{{ $t("app.music.setDefault") }}</span>
+            <small>{{ $t("app.music.setDefaultHint") }}</small>
+          </div>
+          <ScSwitch v-model="form.isDefault" :disabled="form.wasDefault" />
+        </div>
         <button type="submit" hidden></button>
       </form>
       <template #actions>
@@ -270,6 +286,25 @@ onDeactivated(() => {
 
 .field>span {
   color: var(--sc-on-surface-variant);
+  font-size: 12px;
+}
+
+.field--switch {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.field-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.field-copy small {
+  color: var(--sc-on-surface-hint);
   font-size: 12px;
 }
 </style>
