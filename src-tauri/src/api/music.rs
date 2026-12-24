@@ -17,8 +17,9 @@ pub struct MusicPushDto {
     pub update_time: i64,
     pub name: String,
     /// 是否默认歌单，见 ScmBoolEnum。
-    pub isdefault: i32,
-    pub sort_order: i32,
+    pub is_default: i32,
+    /// 展示排序（order of display）。
+    pub od: i32,
 }
 
 /// 上传曲目使用的请求体，header_nas_id 由本地歌单的 nas_id 得到。
@@ -38,7 +39,8 @@ pub struct MusicDetailPushDto {
     pub name: String,
     pub local: i32,
     pub url: String,
-    pub sort_order: i32,
+    /// 展示排序（order of display）。
+    pub od: i32,
 }
 
 /// 服务端返回的歌单，同时兼容 snake_case 与 camelCase 命名。
@@ -62,14 +64,10 @@ pub struct SyncMusicDto {
     #[serde(alias = "updateTime", deserialize_with = "super::de::i64_or_string")]
     pub update_time: i64,
     pub name: String,
-    #[serde(
-        alias = "isDefault",
-        alias = "is_default",
-        deserialize_with = "super::de::i64_or_string"
-    )]
-    pub isdefault: i64,
-    #[serde(alias = "sortOrder", deserialize_with = "super::de::i64_or_string")]
-    pub sort_order: i64,
+    #[serde(alias = "isDefault", deserialize_with = "super::de::i64_or_string")]
+    pub is_default: i64,
+    #[serde(deserialize_with = "super::de::i64_or_string")]
+    pub od: i64,
 }
 
 /// 服务端返回的曲目。
@@ -100,8 +98,8 @@ pub struct SyncMusicDetailDto {
     #[serde(deserialize_with = "super::de::i64_or_string")]
     pub local: i64,
     pub url: String,
-    #[serde(alias = "sortOrder", deserialize_with = "super::de::i64_or_string")]
-    pub sort_order: i64,
+    #[serde(deserialize_with = "super::de::i64_or_string")]
+    pub od: i64,
 }
 
 /// 增量拉取歌单：GET /NasSyncMusic/Pull。
@@ -149,25 +147,25 @@ mod music_api_tests {
     use super::*;
 
     #[test]
-    fn parses_camel_case_and_string_numbers() {
+    fn parses_snake_case_and_string_numbers() {
         let dto: SyncMusicDto = serde_json::from_str(
-            r#"{"nasId":"7001","rowDelete":"1","syncTime":"1700000000000",
-                "name":"我喜欢","isDefault":"2","sortOrder":3}"#,
+            r#"{"nas_id":"7001","row_delete":"1","sync_time":"1700000000000",
+                "name":"我喜欢","is_default":"2","od":3}"#,
         )
         .expect("parse header");
         assert_eq!(dto.nas_id, 7001);
-        assert_eq!(dto.isdefault, 2);
-        assert_eq!(dto.sort_order, 3);
+        assert_eq!(dto.is_default, 2);
+        assert_eq!(dto.od, 3);
         assert_eq!(dto.sync_time, 1_700_000_000_000);
 
         let item: SyncMusicDetailDto = serde_json::from_str(
-            r#"{"nasId":7101,"headerNasId":"7001","resId":"8001","name":"曲目",
-                "local":"1","url":"","sortOrder":"2"}"#,
+            r#"{"nas_id":7101,"header_nas_id":"7001","res_id":"8001","name":"曲目",
+                "local":"1","url":"","od":"2"}"#,
         )
         .expect("parse detail");
         assert_eq!(item.header_nas_id, 7001);
         assert_eq!(item.res_id, 8001);
         assert_eq!(item.local, 1);
-        assert_eq!(item.sort_order, 2);
+        assert_eq!(item.od, 2);
     }
 }

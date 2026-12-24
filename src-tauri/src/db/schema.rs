@@ -156,7 +156,7 @@ where
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 27;
+const DB_VER: i64 = 28;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
 const DB_VER_DATE: &str = "2026-12-24";
 
@@ -708,6 +708,12 @@ where
             };
             conn.execute(backend.build(&stmt)).await?;
         }
+    }
+
+    if from < 28 {
+        // 歌单排序字段统一为 od（order of display），与服务端字段名对齐。
+        rename_column(conn, "nas_app_music_header", "sort_order", "od").await?;
+        rename_column(conn, "nas_app_music_detail", "sort_order", "od").await?;
     }
 
     Ok(())

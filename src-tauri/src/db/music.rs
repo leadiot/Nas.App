@@ -64,7 +64,7 @@ pub async fn list_music_headers(
         .filter(nas_app_music_header::Column::RowStatus.ne(row_status::DELETED))
         .filter(nas_app_music_header::Column::RowDelete.ne(row_delete::YES))
         .order_by_desc(nas_app_music_header::Column::IsDefault)
-        .order_by_asc(nas_app_music_header::Column::SortOrder)
+        .order_by_asc(nas_app_music_header::Column::Od)
         .order_by_asc(nas_app_music_header::Column::CreateTime)
         .all(conn)
         .await
@@ -157,7 +157,7 @@ pub async fn ensure_default_music_header(
         nas_id: Set(0),
         name: Set(candidate),
         is_default: Set(boolean::YES),
-        sort_order: Set(0),
+        od: Set(0),
         row_status: Set(row_status::ENABLED),
         row_delete: Set(row_delete::NO),
         sync_handle: Set(note_handle::TODO),
@@ -207,10 +207,10 @@ pub async fn save_music_header(
         return Err(DbErr::Custom("歌单名称已存在".to_string()));
     }
 
-    let sort_order = list_music_headers(conn)
+    let od = list_music_headers(conn)
         .await?
         .iter()
-        .map(|row| row.sort_order)
+        .map(|row| row.od)
         .max()
         .unwrap_or(0)
         + 1;
@@ -221,7 +221,7 @@ pub async fn save_music_header(
         nas_id: Set(0),
         name: Set(name),
         is_default: Set(boolean::NO),
-        sort_order: Set(sort_order),
+        od: Set(od),
         row_status: Set(row_status::ENABLED),
         row_delete: Set(row_delete::NO),
         sync_handle: Set(note_handle::TODO),
@@ -325,7 +325,7 @@ pub async fn list_music_items(
         .filter(nas_app_music_detail::Column::HeaderId.eq(header_id))
         .filter(nas_app_music_detail::Column::RowStatus.ne(row_status::DELETED))
         .filter(nas_app_music_detail::Column::RowDelete.ne(row_delete::YES))
-        .order_by_asc(nas_app_music_detail::Column::SortOrder)
+        .order_by_asc(nas_app_music_detail::Column::Od)
         .order_by_asc(nas_app_music_detail::Column::CreateTime)
         .all(conn)
         .await
@@ -387,10 +387,10 @@ pub async fn add_music_item(
             .ok_or_else(|| DbErr::RecordNotFound("曲目不存在".to_string()));
     }
 
-    let sort_order = list_music_items(conn, header.id)
+    let od = list_music_items(conn, header.id)
         .await?
         .iter()
-        .map(|row| row.sort_order)
+        .map(|row| row.od)
         .max()
         .unwrap_or(0)
         + 1;
@@ -403,7 +403,7 @@ pub async fn add_music_item(
         name: Set(name),
         local: Set(local),
         url: Set(url),
-        sort_order: Set(sort_order),
+        od: Set(od),
         row_status: Set(row_status::ENABLED),
         row_delete: Set(row_delete::NO),
         sync_handle: Set(note_handle::TODO),
@@ -585,7 +585,7 @@ pub struct RemoteMusicHeader {
     pub nas_id: i64,
     pub name: String,
     pub is_default: i32,
-    pub sort_order: i32,
+    pub od: i32,
     pub row_delete: i32,
     pub modify_time: i64,
     pub sync_time: i64,
@@ -599,7 +599,7 @@ pub struct RemoteMusicItem {
     pub name: String,
     pub local: i32,
     pub url: String,
-    pub sort_order: i32,
+    pub od: i32,
     pub row_delete: i32,
     pub modify_time: i64,
     pub sync_time: i64,
@@ -613,7 +613,7 @@ pub async fn apply_remote_music_header(
 ) -> Result<bool, DbErr> {
     let name = music_name(&remote.name).unwrap_or_else(|_| "未命名歌单".to_string());
     let is_default = flag(remote.is_default);
-    let sort_order = remote.sort_order.max(0);
+    let od = remote.od.max(0);
     let row_delete = if remote.row_delete == row_delete::YES {
         row_delete::YES
     } else {
@@ -641,7 +641,7 @@ pub async fn apply_remote_music_header(
             nas_id: Set(remote.nas_id),
             name: Set(name),
             is_default: Set(is_default),
-            sort_order: Set(sort_order),
+            od: Set(od),
             row_status: Set(row_status::ENABLED),
             row_delete: Set(row_delete),
             sync_handle: Set(note_handle::DONE),
@@ -668,7 +668,7 @@ pub async fn apply_remote_music_header(
     let mut model: nas_app_music_header::ActiveModel = local.into();
     model.name = Set(name);
     model.is_default = Set(is_default);
-    model.sort_order = Set(sort_order);
+    model.od = Set(od);
     model.nas_id = Set(remote.nas_id);
     model.row_delete = Set(row_delete);
     model.modify_time = Set(remote.modify_time);
@@ -700,7 +700,7 @@ pub async fn apply_remote_music_item(
     let name = music_item_name(&remote.name, res_id);
     let local = flag(remote.local);
     let url: String = remote.url.trim().chars().take(1024).collect();
-    let sort_order = remote.sort_order.max(0);
+    let od = remote.od.max(0);
     let row_delete = if remote.row_delete == row_delete::YES {
         row_delete::YES
     } else {
@@ -722,7 +722,7 @@ pub async fn apply_remote_music_item(
             name: Set(name),
             local: Set(local),
             url: Set(url),
-            sort_order: Set(sort_order),
+            od: Set(od),
             row_status: Set(row_status::ENABLED),
             row_delete: Set(row_delete),
             sync_handle: Set(note_handle::DONE),
@@ -755,7 +755,7 @@ pub async fn apply_remote_music_item(
     model.name = Set(name);
     model.local = Set(local);
     model.url = Set(url);
-    model.sort_order = Set(sort_order);
+    model.od = Set(od);
     model.nas_id = Set(remote.nas_id);
     model.row_delete = Set(row_delete);
     model.modify_time = Set(remote.modify_time);
@@ -820,7 +820,7 @@ mod music_tests {
         .expect("create header");
         assert_eq!(created.name, "通勤");
         assert_eq!(created.is_default, boolean::NO);
-        assert_eq!(created.sort_order, 1);
+        assert_eq!(created.od, 1);
 
         // 同名歌单不允许创建
         assert!(save_music_header(
@@ -847,7 +847,7 @@ mod music_tests {
         let first = add_music_item(&conn, item(created.id, 1001, "第一首"))
             .await
             .expect("add item");
-        assert_eq!(first.sort_order, 1);
+        assert_eq!(first.od, 1);
         // 重复添加只更新名称，不新增行
         let again = add_music_item(&conn, item(created.id, 1001, "第一首（改）"))
             .await
@@ -1029,7 +1029,7 @@ mod music_tests {
             nas_id: 7001,
             name: "Liked".to_string(),
             is_default: boolean::YES,
-            sort_order: 0,
+            od: 0,
             row_delete: row_delete::NO,
             modify_time: 1000,
             sync_time: 1000,
@@ -1058,7 +1058,7 @@ mod music_tests {
             name: "远端曲目".to_string(),
             local: boolean::NO,
             url: String::new(),
-            sort_order: 1,
+            od: 1,
             row_delete: row_delete::NO,
             modify_time: 1000,
             sync_time: 1000,

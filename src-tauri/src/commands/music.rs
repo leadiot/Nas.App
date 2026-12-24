@@ -1,4 +1,4 @@
-use crate::api;
+﻿use crate::api;
 use crate::error::{AppError, AppResult};
 use crate::logger;
 use crate::state::AppState;
@@ -21,7 +21,7 @@ pub struct MusicHeaderItem {
     pub nas_id: String,
     pub name: String,
     pub is_default: i32,
-    pub sort_order: i32,
+    pub od: i32,
     pub qty: i64,
     pub modify_time: i64,
     pub update_time: i64,
@@ -34,7 +34,7 @@ impl From<crate::db::nas_app_music_header::Model> for MusicHeaderItem {
             nas_id: model.nas_id.to_string(),
             name: model.name,
             is_default: model.is_default,
-            sort_order: model.sort_order,
+            od: model.od,
             qty: 0,
             modify_time: model.modify_time,
             update_time: model.update_time,
@@ -53,7 +53,7 @@ pub struct MusicItemItem {
     pub name: String,
     pub local: i32,
     pub url: String,
-    pub sort_order: i32,
+    pub od: i32,
 }
 
 impl From<crate::db::nas_app_music_detail::Model> for MusicItemItem {
@@ -66,7 +66,7 @@ impl From<crate::db::nas_app_music_detail::Model> for MusicItemItem {
             name: model.name,
             local: model.local,
             url: model.url,
-            sort_order: model.sort_order,
+            od: model.od,
         }
     }
 }
@@ -260,8 +260,8 @@ fn remote_music(dto: &api::SyncMusicDto) -> crate::db::RemoteMusicHeader {
     crate::db::RemoteMusicHeader {
         nas_id: dto.nas_id,
         name: dto.name.clone(),
-        is_default: dto.isdefault as i32,
-        sort_order: dto.sort_order as i32,
+        is_default: dto.is_default as i32,
+        od: dto.od as i32,
         row_delete: if dto.row_delete as i32 == row_delete::YES {
             row_delete::YES
         } else {
@@ -280,7 +280,7 @@ fn remote_music_item(dto: &api::SyncMusicDetailDto) -> crate::db::RemoteMusicIte
         name: dto.name.clone(),
         local: dto.local as i32,
         url: dto.url.clone(),
-        sort_order: dto.sort_order as i32,
+        od: dto.od as i32,
         row_delete: if dto.row_delete as i32 == row_delete::YES {
             row_delete::YES
         } else {
@@ -321,8 +321,8 @@ pub async fn music_sync(state: tauri::State<'_, AppState>) -> AppResult<MusicSyn
             create_time: header.create_time,
             update_time: header.update_time,
             name: header.name.clone(),
-            isdefault: header.is_default,
-            sort_order: header.sort_order,
+            is_default: header.is_default,
+            od: header.od,
         };
 
         match api::music_push(&state.http, &info, &payload).await {
@@ -405,7 +405,7 @@ pub async fn music_sync(state: tauri::State<'_, AppState>) -> AppResult<MusicSyn
             name: item.name.clone(),
             local: item.local,
             url: item.url.clone(),
-            sort_order: item.sort_order,
+            od: item.od,
         };
 
         match api::music_detail_push(&state.http, &info, &payload).await {

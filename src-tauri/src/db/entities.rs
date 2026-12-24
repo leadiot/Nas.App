@@ -640,8 +640,8 @@ pub mod nas_app_music_header {
         pub name: String,
         /// 是否为默认歌单（我喜欢），见 ScmBoolEnum。
         pub is_default: i32,
-        /// 展示排序，默认歌单固定 0。
-        pub sort_order: i32,
+        /// 展示排序（order of display），默认歌单固定 0。
+        pub od: i32,
         /// 数据状态，见 ScmRowStatusEnum。
         pub row_status: i32,
         /// 删除标记，见 ScmRowDeleteEnum。
@@ -650,6 +650,7 @@ pub mod nas_app_music_header {
         pub sync_handle: i32,
         /// 同步结果，见 ScmResultEnum。
         pub sync_result: i32,
+        #[sea_orm(column_type = "String(StringLen::N(512))")]
         pub sync_message: String,
         /// 业务更新时间（毫秒）。
         pub modify_time: i64,
@@ -688,7 +689,8 @@ pub mod nas_app_music_detail {
         /// 本地文件路径；远端文件留空，播放时按 res_id 取直链。
         #[sea_orm(column_type = "String(StringLen::N(1024))")]
         pub url: String,
-        pub sort_order: i32,
+        /// 展示排序（order of display）。
+        pub od: i32,
         /// 数据状态，见 ScmRowStatusEnum。
         pub row_status: i32,
         /// 删除标记，见 ScmRowDeleteEnum。
@@ -697,6 +699,7 @@ pub mod nas_app_music_detail {
         pub sync_handle: i32,
         /// 同步结果，见 ScmResultEnum。
         pub sync_result: i32,
+        #[sea_orm(column_type = "String(StringLen::N(512))")]
         pub sync_message: String,
         /// 业务更新时间（毫秒）。
         pub modify_time: i64,
