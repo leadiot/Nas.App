@@ -15,7 +15,7 @@ import { browserOpen, getAppInfo } from "@/api";
 import { bind, session } from "@/session";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
-import { DEMO_ANDROID, HELP_URL } from "@/links";
+import { DEMO_ANDROID, demoAccount, HELP_URL } from "@/links";
 import { errorText } from "@/utils/format";
 
 const TERMS_DOC = { key: "bind.agreement.termsTitle", src: "/terms.html" };
@@ -25,6 +25,7 @@ const form = reactive({ host: "", codes: "", pass: "" });
 const submitting = ref(false);
 const agree = ref(false);
 const version = ref("");
+const os = ref("");
 const doc = ref(null);
 const serverScanOpen = ref(false);
 
@@ -88,9 +89,11 @@ async function submit() {
   await doBind({ host: form.host.trim(), codes: form.codes.trim(), pass: form.pass });
 }
 
-function useDemo() {
+async function useDemo() {
+  // 平台信息异步获取，点击时补齐，避免误用默认账户。
+  const currentOs = os.value || (await getAppInfo().catch(() => null))?.os;
   // 仅填充演示账户到输入框，由用户勾选协议后点击绑定按钮提交
-  Object.assign(form, DEMO_ANDROID);
+  Object.assign(form, demoAccount(currentOs, DEMO_ANDROID));
 }
 
 function openDoc(target) {
@@ -212,6 +215,7 @@ function closeScan() {
 async function loadVersion() {
   try {
     const info = await getAppInfo();
+    os.value = info?.os ?? "";
     version.value = info?.version ? `v${info.version}` : "";
   } catch {
     version.value = "";

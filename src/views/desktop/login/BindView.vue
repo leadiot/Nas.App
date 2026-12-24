@@ -13,7 +13,7 @@ import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { browserOpen, getAppInfo } from "@/api";
 import { bind, session } from "@/session";
 import { t } from "@/i18n";
-import { DEMO_WINDOWS, HELP_URL } from "@/links";
+import { DEMO_WINDOWS, demoAccount, HELP_URL } from "@/links";
 import { errorText } from "@/utils/format";
 
 // 协议与条款随应用打包（public/），绑定前离线可读，也不依赖站点是否可达。
@@ -82,8 +82,10 @@ async function useDemo() {
     return;
   }
 
+  // 平台信息异步获取，点击时补齐，避免误用默认账户。
+  const os = info.value?.os ?? (await getAppInfo().catch(() => null))?.os;
   // 不回填表单，避免用户误以为是自己输入的配置。
-  await doBind(DEMO_WINDOWS);
+  await doBind(demoAccount(os, DEMO_WINDOWS));
 }
 
 function openDoc(target) {
