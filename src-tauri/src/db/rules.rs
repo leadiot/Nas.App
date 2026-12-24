@@ -1,4 +1,4 @@
-use super::{nas_cfg_folder, nas_sync_rule, next_id, now_millis};
+use super::{nas_cfg_folder, nas_cfg_sync_rule, next_id, now_millis};
 use crate::sync::model::boolean;
 use crate::sync::rules::LegacyRules;
 use sea_orm::{
@@ -10,11 +10,11 @@ use sea_orm::{
 pub async fn list_rules(
     conn: &DatabaseConnection,
     folder_id: i64,
-) -> Result<Vec<nas_sync_rule::Model>, DbErr> {
-    nas_sync_rule::Entity::find()
-        .filter(nas_sync_rule::Column::FolderId.eq(folder_id))
-        .order_by_asc(nas_sync_rule::Column::SortOrder)
-        .order_by_asc(nas_sync_rule::Column::Id)
+) -> Result<Vec<nas_cfg_sync_rule::Model>, DbErr> {
+    nas_cfg_sync_rule::Entity::find()
+        .filter(nas_cfg_sync_rule::Column::FolderId.eq(folder_id))
+        .order_by_asc(nas_cfg_sync_rule::Column::SortOrder)
+        .order_by_asc(nas_cfg_sync_rule::Column::Id)
         .all(conn)
         .await
 }
@@ -39,7 +39,7 @@ where
 {
     let now = now_millis();
     for (index, pattern) in patterns.into_iter().enumerate() {
-        let model = nas_sync_rule::ActiveModel {
+        let model = nas_cfg_sync_rule::ActiveModel {
             id: Set(next_id()),
             folder_id: Set(folder_id),
             pattern: Set(pattern),
@@ -96,8 +96,8 @@ pub async fn migrate_legacy_rules_for_folder(
         return Ok(false);
     }
 
-    let has_rules = !nas_sync_rule::Entity::find()
-        .filter(nas_sync_rule::Column::FolderId.eq(folder_id))
+    let has_rules = !nas_cfg_sync_rule::Entity::find()
+        .filter(nas_cfg_sync_rule::Column::FolderId.eq(folder_id))
         .all(&txn)
         .await?
         .is_empty();
@@ -156,8 +156,8 @@ pub async fn replace_rules(
         .ok_or_else(|| DbErr::RecordNotFound(format!("同步目录 {folder_id} 不存在")))?;
     let version = folder.rules_version.saturating_add(1);
 
-    nas_sync_rule::Entity::delete_many()
-        .filter(nas_sync_rule::Column::FolderId.eq(folder_id))
+    nas_cfg_sync_rule::Entity::delete_many()
+        .filter(nas_cfg_sync_rule::Column::FolderId.eq(folder_id))
         .exec(&txn)
         .await?;
     insert_rules(&txn, folder_id, patterns).await?;
@@ -213,8 +213,8 @@ pub async fn restore_rules(
         .one(&txn)
         .await?
         .ok_or_else(|| DbErr::RecordNotFound(format!("同步目录 {folder_id} 不存在")))?;
-    nas_sync_rule::Entity::delete_many()
-        .filter(nas_sync_rule::Column::FolderId.eq(folder_id))
+    nas_cfg_sync_rule::Entity::delete_many()
+        .filter(nas_cfg_sync_rule::Column::FolderId.eq(folder_id))
         .exec(&txn)
         .await?;
     insert_rules(&txn, folder_id, patterns).await?;

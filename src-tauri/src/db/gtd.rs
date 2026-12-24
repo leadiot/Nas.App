@@ -6,7 +6,7 @@ use crate::sync::model::{
     gtd_handle, gtd_notice, gtd_priority, gtd_remind, gtd_sync, result, row_delete, row_status,
 };
 
-use super::entities::{nas_gtd_detail, nas_gtd_header};
+use super::entities::{nas_app_gtd_detail, nas_app_gtd_header};
 use super::{next_id, now_millis};
 
 // =================== GTD ===================
@@ -53,22 +53,22 @@ fn clamp_notice(value: i32) -> i32 {
 pub async fn list_gtd_headers(
     conn: &DatabaseConnection,
     handle: Option<i32>,
-) -> Result<Vec<nas_gtd_header::Model>, DbErr> {
-    let mut query = nas_gtd_header::Entity::find()
-        .filter(nas_gtd_header::Column::RowStatus.ne(row_status::DELETED))
-        .filter(nas_gtd_header::Column::RowDelete.ne(row_delete::YES));
+) -> Result<Vec<nas_app_gtd_header::Model>, DbErr> {
+    let mut query = nas_app_gtd_header::Entity::find()
+        .filter(nas_app_gtd_header::Column::RowStatus.ne(row_status::DELETED))
+        .filter(nas_app_gtd_header::Column::RowDelete.ne(row_delete::YES));
 
     if let Some(handle) =
         handle.filter(|value| (gtd_handle::TODO..=gtd_handle::DONE).contains(value))
     {
-        query = query.filter(nas_gtd_header::Column::Handle.eq(handle));
+        query = query.filter(nas_app_gtd_header::Column::Handle.eq(handle));
     }
 
     query
-        .order_by_asc(nas_gtd_header::Column::Handle)
-        .order_by_asc(nas_gtd_header::Column::Criticality)
-        .order_by_asc(nas_gtd_header::Column::NextTime)
-        .order_by_desc(nas_gtd_header::Column::Id)
+        .order_by_asc(nas_app_gtd_header::Column::Handle)
+        .order_by_asc(nas_app_gtd_header::Column::Criticality)
+        .order_by_asc(nas_app_gtd_header::Column::NextTime)
+        .order_by_desc(nas_app_gtd_header::Column::Id)
         .all(conn)
         .await
 }
@@ -76,15 +76,15 @@ pub async fn list_gtd_headers(
 pub async fn get_gtd_header(
     conn: &DatabaseConnection,
     id: i64,
-) -> Result<Option<nas_gtd_header::Model>, DbErr> {
-    nas_gtd_header::Entity::find_by_id(id).one(conn).await
+) -> Result<Option<nas_app_gtd_header::Model>, DbErr> {
+    nas_app_gtd_header::Entity::find_by_id(id).one(conn).await
 }
 
 /// 新增或更新待办头档，改动后重新进入待同步状态。
 pub async fn save_gtd_header(
     conn: &DatabaseConnection,
     input: GtdHeaderInput,
-) -> Result<nas_gtd_header::Model, DbErr> {
+) -> Result<nas_app_gtd_header::Model, DbErr> {
     let title = input.title.trim();
     if title.is_empty() {
         return Err(DbErr::Custom("任务标题不能为空".to_string()));
@@ -103,8 +103,8 @@ pub async fn save_gtd_header(
     let time = now_millis();
 
     if let Some(id) = input.id {
-        if nas_gtd_header::Entity::find_by_id(id).one(conn).await?.is_some() {
-            let model = nas_gtd_header::ActiveModel {
+        if nas_app_gtd_header::Entity::find_by_id(id).one(conn).await?.is_some() {
+            let model = nas_app_gtd_header::ActiveModel {
                 id: Set(id),
                 title: Set(title),
                 remark: Set(remark),
@@ -132,7 +132,7 @@ pub async fn save_gtd_header(
     }
 
     let id = next_id();
-    nas_gtd_header::ActiveModel {
+    nas_app_gtd_header::ActiveModel {
         id: Set(id),
         cat_id: Set(0),
         title: Set(title),
@@ -166,21 +166,21 @@ pub async fn delete_gtd_headers(conn: &DatabaseConnection, ids: &[i64]) -> Resul
     let mut affected = 0u64;
 
     for id in ids {
-        let Some(existing) = nas_gtd_header::Entity::find_by_id(*id).one(conn).await? else {
+        let Some(existing) = nas_app_gtd_header::Entity::find_by_id(*id).one(conn).await? else {
             continue;
         };
 
         if existing.nas_id == 0 {
-            nas_gtd_detail::Entity::delete_many()
-                .filter(nas_gtd_detail::Column::HeaderId.eq(*id))
+            nas_app_gtd_detail::Entity::delete_many()
+                .filter(nas_app_gtd_detail::Column::HeaderId.eq(*id))
                 .exec(conn)
                 .await?;
-            affected += nas_gtd_header::Entity::delete_by_id(*id).exec(conn).await?.rows_affected;
+            affected += nas_app_gtd_header::Entity::delete_by_id(*id).exec(conn).await?.rows_affected;
             continue;
         }
 
         let time = now_millis();
-        let mut model: nas_gtd_header::ActiveModel = existing.into();
+        let mut model: nas_app_gtd_header::ActiveModel = existing.into();
         model.row_delete = Set(row_delete::YES);
         model.sync_handle = Set(gtd_sync::TODO);
         model.sync_result = Set(result::NONE);
@@ -199,8 +199,8 @@ pub async fn delete_gtd_headers(conn: &DatabaseConnection, ids: &[i64]) -> Resul
 pub async fn toggle_gtd_handle(
     conn: &DatabaseConnection,
     id: i64,
-) -> Result<nas_gtd_header::Model, DbErr> {
-    let existing = nas_gtd_header::Entity::find_by_id(id)
+) -> Result<nas_app_gtd_header::Model, DbErr> {
+    let existing = nas_app_gtd_header::Entity::find_by_id(id)
         .one(conn)
         .await?
         .ok_or_else(|| DbErr::RecordNotFound(format!("任务 {id} 不存在")))?;
@@ -212,7 +212,7 @@ pub async fn toggle_gtd_handle(
     };
 
     let time = now_millis();
-    nas_gtd_header::ActiveModel {
+    nas_app_gtd_header::ActiveModel {
         id: Set(id),
         handle: Set(next),
         modify_time: Set(time),
@@ -231,17 +231,17 @@ pub async fn toggle_gtd_handle(
 }
 
 /// 需要上传的待办头档（含逻辑删除的记录）。
-pub async fn list_gtd_todo(conn: &DatabaseConnection) -> Result<Vec<nas_gtd_header::Model>, DbErr> {
-    nas_gtd_header::Entity::find()
-        .filter(nas_gtd_header::Column::SyncHandle.eq(gtd_sync::TODO))
-        .filter(nas_gtd_header::Column::RowStatus.ne(row_status::DELETED))
-        .order_by_asc(nas_gtd_header::Column::UpdateTime)
+pub async fn list_gtd_todo(conn: &DatabaseConnection) -> Result<Vec<nas_app_gtd_header::Model>, DbErr> {
+    nas_app_gtd_header::Entity::find()
+        .filter(nas_app_gtd_header::Column::SyncHandle.eq(gtd_sync::TODO))
+        .filter(nas_app_gtd_header::Column::RowStatus.ne(row_status::DELETED))
+        .order_by_asc(nas_app_gtd_header::Column::UpdateTime)
         .all(conn)
         .await
 }
 
 sync_mark_fns!(
-    entity: nas_gtd_header,
+    entity: nas_app_gtd_header,
     failure: mark_gtd_sync_failure,
     done: mark_gtd_sync_done,
     handle: gtd_sync::DONE,
@@ -297,13 +297,13 @@ pub async fn apply_remote_gtd(
     };
     let now = now_millis();
 
-    let existing = nas_gtd_header::Entity::find()
-        .filter(nas_gtd_header::Column::NasId.eq(remote.nas_id))
+    let existing = nas_app_gtd_header::Entity::find()
+        .filter(nas_app_gtd_header::Column::NasId.eq(remote.nas_id))
         .one(conn)
         .await?;
 
     let Some(local) = existing else {
-        nas_gtd_header::ActiveModel {
+        nas_app_gtd_header::ActiveModel {
             id: Set(next_id()),
             cat_id: Set(remote.cat_id),
             title: Set(title),
@@ -341,7 +341,7 @@ pub async fn apply_remote_gtd(
         return Ok(false);
     }
 
-    let mut model: nas_gtd_header::ActiveModel = local.into();
+    let mut model: nas_app_gtd_header::ActiveModel = local.into();
     model.cat_id = Set(remote.cat_id);
     model.title = Set(title);
     model.remark = Set(remark);
@@ -384,12 +384,12 @@ pub struct GtdDetailInput {
 pub async fn list_gtd_details(
     conn: &DatabaseConnection,
     header_id: i64,
-) -> Result<Vec<nas_gtd_detail::Model>, DbErr> {
-    nas_gtd_detail::Entity::find()
-        .filter(nas_gtd_detail::Column::HeaderId.eq(header_id))
-        .filter(nas_gtd_detail::Column::RowStatus.ne(row_status::DELETED))
-        .order_by_asc(nas_gtd_detail::Column::Time)
-        .order_by_asc(nas_gtd_detail::Column::Id)
+) -> Result<Vec<nas_app_gtd_detail::Model>, DbErr> {
+    nas_app_gtd_detail::Entity::find()
+        .filter(nas_app_gtd_detail::Column::HeaderId.eq(header_id))
+        .filter(nas_app_gtd_detail::Column::RowStatus.ne(row_status::DELETED))
+        .order_by_asc(nas_app_gtd_detail::Column::Time)
+        .order_by_asc(nas_app_gtd_detail::Column::Id)
         .all(conn)
         .await
 }
@@ -397,15 +397,15 @@ pub async fn list_gtd_details(
 pub async fn get_gtd_detail(
     conn: &DatabaseConnection,
     id: i64,
-) -> Result<Option<nas_gtd_detail::Model>, DbErr> {
-    nas_gtd_detail::Entity::find_by_id(id).one(conn).await
+) -> Result<Option<nas_app_gtd_detail::Model>, DbErr> {
+    nas_app_gtd_detail::Entity::find_by_id(id).one(conn).await
 }
 
 /// 新增或更新待办明细，明细仅本地保存。
 pub async fn save_gtd_detail(
     conn: &DatabaseConnection,
     input: GtdDetailInput,
-) -> Result<nas_gtd_detail::Model, DbErr> {
+) -> Result<nas_app_gtd_detail::Model, DbErr> {
     let title = optional_text(input.title, 256);
     let remark = optional_text(input.remark, 1024);
     if title.is_none() && remark.is_none() {
@@ -424,8 +424,8 @@ pub async fn save_gtd_detail(
     let now = now_millis();
 
     if let Some(id) = input.id {
-        if nas_gtd_detail::Entity::find_by_id(id).one(conn).await?.is_some() {
-            nas_gtd_detail::ActiveModel {
+        if nas_app_gtd_detail::Entity::find_by_id(id).one(conn).await?.is_some() {
+            nas_app_gtd_detail::ActiveModel {
                 id: Set(id),
                 title: Set(title),
                 remark: Set(remark),
@@ -447,7 +447,7 @@ pub async fn save_gtd_detail(
     }
 
     let id = next_id();
-    nas_gtd_detail::ActiveModel {
+    nas_app_gtd_detail::ActiveModel {
         id: Set(id),
         header_id: Set(input.header_id),
         time: Set(time),
@@ -471,8 +471,8 @@ pub async fn delete_gtd_details(conn: &DatabaseConnection, ids: &[i64]) -> Resul
         return Ok(0);
     }
 
-    let result = nas_gtd_detail::Entity::delete_many()
-        .filter(nas_gtd_detail::Column::Id.is_in(ids.to_vec()))
+    let result = nas_app_gtd_detail::Entity::delete_many()
+        .filter(nas_app_gtd_detail::Column::Id.is_in(ids.to_vec()))
         .exec(conn)
         .await?;
 
@@ -854,7 +854,7 @@ mod gtd_task_tests {
     }
 
     #[tokio::test]
-    async fn migrates_gtd_task_to_nas_gtd_header() {
+    async fn migrates_gtd_task_to_nas_app_gtd_header() {
         let path = std::env::temp_dir().join(format!("nas-gtd-migrate-{}.db", next_id()));
         let url = format!("sqlite://{}?mode=rwc", path.to_string_lossy());
         let conn = Database::connect(&url).await.expect("open temp database");
@@ -892,8 +892,8 @@ mod gtd_task_tests {
 
         setup_schema(&conn, &path).await.expect("upgrade schema");
 
-        assert!(has_table(&conn, "nas_gtd_header").await.expect("new header"));
-        assert!(has_table(&conn, "nas_gtd_detail").await.expect("new detail"));
+        assert!(has_table(&conn, "nas_app_gtd_header").await.expect("new header"));
+        assert!(has_table(&conn, "nas_app_gtd_detail").await.expect("new detail"));
         assert!(!has_table(&conn, "gtd_task").await.expect("old table dropped"));
 
         let row = get_gtd_header(&conn, 5)

@@ -99,7 +99,7 @@ pub mod nas_cfg_folder {
         pub exclude_dirs: Option<String>,
         pub min_size: i64,
         pub max_size: i64,
-        /// 本地规则版本，nas_sync_rule 每次变更递增。
+        /// 本地规则版本，nas_cfg_sync_rule 每次变更递增。
         pub rules_version: i64,
         /// 最近一次成功备份到服务端的规则版本。
         pub rules_backup_version: i64,
@@ -122,13 +122,13 @@ pub mod nas_cfg_folder {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod nas_sync_rule {
+pub mod nas_cfg_sync_rule {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
     /// 同步目录的过滤规则，一行一条；按 sort_order 决定后匹配覆盖先匹配。
     #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
-    #[sea_orm(table_name = "nas_sync_rule")]
+    #[sea_orm(table_name = "nas_cfg_sync_rule")]
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: i64,
@@ -535,13 +535,13 @@ pub mod nas_app_otp {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod nas_gtd_header {
+pub mod nas_app_gtd_header {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
-    /// 与旧版 NasAppGtdHeaderDao（nas_gtd_header）字段保持一致。
+    /// 与旧版 NasAppGtdHeaderDao（nas_app_gtd_header）字段保持一致。
     #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
-    #[sea_orm(table_name = "nas_gtd_header")]
+    #[sea_orm(table_name = "nas_app_gtd_header")]
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: i64,
@@ -592,13 +592,13 @@ pub mod nas_gtd_header {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod nas_gtd_detail {
+pub mod nas_app_gtd_detail {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
-    /// 与旧版 NasAppGtdDetailDao（nas_gtd_detail）字段保持一致，仅本地保存。
+    /// 与旧版 NasAppGtdDetailDao（nas_app_gtd_detail）字段保持一致，仅本地保存。
     #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
-    #[sea_orm(table_name = "nas_gtd_detail")]
+    #[sea_orm(table_name = "nas_app_gtd_detail")]
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: i64,
@@ -624,13 +624,13 @@ pub mod nas_gtd_detail {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod nas_access_history {
+pub mod nas_log_access {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
-    /// 首页「最近看过」：记录用户实际打开过的文件（对齐旧客户端 nas_access_history）。
+    /// 首页「最近看过」：记录用户实际打开过的文件（对齐旧客户端 nas_log_access）。
     #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
-    #[sea_orm(table_name = "nas_access_history")]
+    #[sea_orm(table_name = "nas_log_access")]
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: i64,
@@ -653,13 +653,13 @@ pub mod nas_access_history {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
-pub mod nas_search_history {
+pub mod nas_log_search {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
 
     /// 首页搜索页的历史关键字（最多保留 20 条）。
     #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
-    #[sea_orm(table_name = "nas_search_history")]
+    #[sea_orm(table_name = "nas_log_search")]
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: i64,

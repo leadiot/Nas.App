@@ -3,7 +3,7 @@ use sea_orm::{
     QueryFilter, QueryOrder, QuerySelect, Set, Statement,
 };
 
-use super::entities::{nas_access_history, nas_search_history};
+use super::entities::{nas_log_access, nas_log_search};
 use super::{next_id, now_millis};
 
 // =================== Access History ===================
@@ -28,15 +28,15 @@ pub async fn add_access_history(
         return Ok(());
     }
 
-    let mut delete = nas_access_history::Entity::delete_many()
-        .filter(nas_access_history::Column::RealPath.eq(real_path.to_string()));
+    let mut delete = nas_log_access::Entity::delete_many()
+        .filter(nas_log_access::Column::RealPath.eq(real_path.to_string()));
     if !input.res_id.trim().is_empty() {
-        delete = delete.filter(nas_access_history::Column::ResId.eq(input.res_id.trim().to_string()));
+        delete = delete.filter(nas_log_access::Column::ResId.eq(input.res_id.trim().to_string()));
     }
     delete.exec(conn).await?;
 
     let time = now_millis();
-    nas_access_history::ActiveModel {
+    nas_log_access::ActiveModel {
         id: Set(next_id()),
         res_type: Set(input.res_type),
         res_id: Set(input.res_id.trim().to_string()),
@@ -55,16 +55,16 @@ pub async fn add_access_history(
 pub async fn list_access_history(
     conn: &DatabaseConnection,
     limit: u64,
-) -> Result<Vec<nas_access_history::Model>, DbErr> {
-    nas_access_history::Entity::find()
-        .order_by_desc(nas_access_history::Column::CreateTime)
+) -> Result<Vec<nas_log_access::Model>, DbErr> {
+    nas_log_access::Entity::find()
+        .order_by_desc(nas_log_access::Column::CreateTime)
         .limit(limit)
         .all(conn)
         .await
 }
 
 pub async fn clear_access_history(conn: &DatabaseConnection) -> Result<(), DbErr> {
-    nas_access_history::Entity::delete_many().exec(conn).await?;
+    nas_log_access::Entity::delete_many().exec(conn).await?;
     Ok(())
 }
 
@@ -82,12 +82,12 @@ pub async fn add_search_history(
         return Ok(());
     }
 
-    nas_search_history::Entity::delete_many()
-        .filter(nas_search_history::Column::Keyword.eq(keyword.to_string()))
+    nas_log_search::Entity::delete_many()
+        .filter(nas_log_search::Column::Keyword.eq(keyword.to_string()))
         .exec(conn)
         .await?;
 
-    nas_search_history::ActiveModel {
+    nas_log_search::ActiveModel {
         id: Set(next_id()),
         keyword: Set(keyword.to_string()),
         create_time: Set(now_millis()),
@@ -98,8 +98,8 @@ pub async fn add_search_history(
     // 裁剪在库内一次完成，避免全表载入和逐条删除。
     conn.execute(Statement::from_sql_and_values(
         conn.get_database_backend(),
-        "DELETE FROM nas_search_history WHERE id NOT IN \
-         (SELECT id FROM nas_search_history ORDER BY create_time DESC, id DESC LIMIT ?)",
+        "DELETE FROM nas_log_search WHERE id NOT IN \
+         (SELECT id FROM nas_log_search ORDER BY create_time DESC, id DESC LIMIT ?)",
         [(SEARCH_HISTORY_LIMIT as i64).into()],
     ))
     .await?;
@@ -110,15 +110,15 @@ pub async fn add_search_history(
 pub async fn list_search_history(
     conn: &DatabaseConnection,
     limit: u64,
-) -> Result<Vec<nas_search_history::Model>, DbErr> {
-    nas_search_history::Entity::find()
-        .order_by_desc(nas_search_history::Column::CreateTime)
+) -> Result<Vec<nas_log_search::Model>, DbErr> {
+    nas_log_search::Entity::find()
+        .order_by_desc(nas_log_search::Column::CreateTime)
         .limit(limit)
         .all(conn)
         .await
 }
 
 pub async fn clear_search_history(conn: &DatabaseConnection) -> Result<(), DbErr> {
-    nas_search_history::Entity::delete_many().exec(conn).await?;
+    nas_log_search::Entity::delete_many().exec(conn).await?;
     Ok(())
 }

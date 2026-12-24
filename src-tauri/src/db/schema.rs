@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 
 use super::entities::scm_config::Entity;
 use super::entities::{
-    nas_access_history, nas_app_contacts, nas_app_notes, nas_app_otp, nas_app_sms, nas_cfg_config,
-    nas_cfg_folder, nas_gtd_detail, nas_gtd_header, nas_log_file, nas_media_cursor, nas_media_item,
-    nas_res_file, nas_search_history, nas_sync_rule,
+    nas_app_gtd_detail, nas_app_gtd_header, nas_app_contacts, nas_app_notes, nas_app_otp,
+    nas_app_sms, nas_cfg_config, nas_cfg_folder, nas_cfg_sync_rule, nas_log_access, nas_log_file,
+    nas_log_search, nas_media_cursor, nas_media_item, nas_res_file,
 };
 use super::next_id;
 
@@ -155,9 +155,9 @@ where
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 24;
+const DB_VER: i64 = 26;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
-const DB_VER_DATE: &str = "2026-12-22";
+const DB_VER_DATE: &str = "2026-12-24";
 
 pub(super) async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
 where
@@ -463,18 +463,18 @@ where
 
     if from < 13 {
         // 待办表对齐旧版 NasAppGtdHeaderDao / NasAppGtdDetailDao：
-        // gtd_task 迁移为 nas_gtd_header，并新增仅本地的 nas_gtd_detail。
+        // gtd_task 迁移为 nas_app_gtd_header，并新增仅本地的 nas_app_gtd_detail。
         if has_table(conn, "gtd_task").await? {
             let backend = conn.get_database_backend();
             let schema = Schema::new(backend);
-            let header_stmt = schema.create_table_from_entity(nas_gtd_header::Entity);
+            let header_stmt = schema.create_table_from_entity(nas_app_gtd_header::Entity);
             conn.execute(backend.build(&header_stmt)).await.ok();
-            let detail_stmt = schema.create_table_from_entity(nas_gtd_detail::Entity);
+            let detail_stmt = schema.create_table_from_entity(nas_app_gtd_detail::Entity);
             conn.execute(backend.build(&detail_stmt)).await.ok();
 
             exec_sql(
                 conn,
-                "INSERT OR REPLACE INTO nas_gtd_header (
+                "INSERT OR REPLACE INTO nas_app_gtd_header (
                     id, cat_id, title, remark, criticality, priority, remind, cron, notice, last_time,
                     next_time, handle, source, nas_id, row_delete, modify_time, sync_time,
                     sync_handle, sync_result, sync_message, row_status, create_time, update_time
@@ -600,10 +600,10 @@ where
 
     if from < 22 {
         // 过滤规则从目录表的定长字段迁移为有序规则表，旧库直接补表补列。
-        if !has_table(conn, "nas_sync_rule").await? {
+        if !has_table(conn, "nas_cfg_sync_rule").await? {
             let backend = conn.get_database_backend();
             let schema = Schema::new(backend);
-            let stmt = schema.create_table_from_entity(nas_sync_rule::Entity);
+            let stmt = schema.create_table_from_entity(nas_cfg_sync_rule::Entity);
             conn.execute(backend.build(&stmt)).await?;
         }
         if !has_column(conn, "nas_cfg_folder", "rules_version").await? {
@@ -675,6 +675,23 @@ where
         .await?;
     }
 
+    if from < 25 {
+        // 表名统一到 nas_log_* / nas_cfg_* 前缀，旧库直接改名，数据原样保留。
+        rename_table(conn, "nas_access_history", "nas_log_access").await?;
+        rename_table(conn, "nas_search_history", "nas_log_search").await?;
+        rename_table(conn, "nas_sync_rule", "nas_cfg_sync_rule").await?;
+        // SQLite 的索引随表改名保留原索引名，删掉让 INDEX_SQL 按新名重建。
+        exec_sql(conn, "DROP INDEX IF EXISTS IDX_nas_sync_rule_folder_order").await?;
+    }
+
+    if from < 26 {
+        // 待办表跟随 nas_app_* 前缀统一命名，旧库直接改名保留数据。
+        rename_table(conn, "nas_gtd_header", "nas_app_gtd_header").await?;
+        rename_table(conn, "nas_gtd_detail", "nas_app_gtd_detail").await?;
+        exec_sql(conn, "DROP INDEX IF EXISTS IDX_nas_gtd_header_nas_id").await?;
+        exec_sql(conn, "DROP INDEX IF EXISTS IDX_nas_gtd_detail_header").await?;
+    }
+
     Ok(())
 }
 
@@ -682,7 +699,7 @@ where
 /// 末尾几条按 nas_id / 删除台账形态建立，供回收站清理使用。
 /// 全部由 ensure_indexes 幂等创建，新增索引不需要递增 DB_VER。
 const INDEX_SQL: [&str; 19] = [
-    "CREATE INDEX IF NOT EXISTS IDX_nas_sync_rule_folder_order ON nas_sync_rule (folder_id, sort_order)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_cfg_sync_rule_folder_order ON nas_cfg_sync_rule (folder_id, sort_order)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_path ON nas_res_file (folder_id, path)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_dir_name \
      ON nas_res_file (folder_id, dir_id, name)",
@@ -703,9 +720,9 @@ const INDEX_SQL: [&str; 19] = [
      ON nas_res_file (is_delete, s_delete, update_time)",
     // 增量同步按 nas_id 匹配本地记录。
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_notes_nas_id ON nas_app_notes (nas_id)",
-    "CREATE INDEX IF NOT EXISTS IDX_nas_gtd_header_nas_id ON nas_gtd_header (nas_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_app_gtd_header_nas_id ON nas_app_gtd_header (nas_id)",
     // 待办详情按表头批量读取 / 删除。
-    "CREATE INDEX IF NOT EXISTS IDX_nas_gtd_detail_header ON nas_gtd_detail (header_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_app_gtd_detail_header ON nas_app_gtd_detail (header_id)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_contacts_nas_id ON nas_app_contacts (nas_id)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_sms_nas_id ON nas_app_sms (nas_id)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_otp_nas_id ON nas_app_otp (nas_id)",
@@ -871,13 +888,13 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     let contact_stmt = schema.create_table_from_entity(nas_app_contacts::Entity);
     let sms_stmt = schema.create_table_from_entity(nas_app_sms::Entity);
     let otp_stmt = schema.create_table_from_entity(nas_app_otp::Entity);
-    let gtd_header_stmt = schema.create_table_from_entity(nas_gtd_header::Entity);
-    let gtd_detail_stmt = schema.create_table_from_entity(nas_gtd_detail::Entity);
-    let access_history_stmt = schema.create_table_from_entity(nas_access_history::Entity);
-    let search_history_stmt = schema.create_table_from_entity(nas_search_history::Entity);
+    let gtd_header_stmt = schema.create_table_from_entity(nas_app_gtd_header::Entity);
+    let gtd_detail_stmt = schema.create_table_from_entity(nas_app_gtd_detail::Entity);
+    let access_history_stmt = schema.create_table_from_entity(nas_log_access::Entity);
+    let search_history_stmt = schema.create_table_from_entity(nas_log_search::Entity);
     let media_cursor_stmt = schema.create_table_from_entity(nas_media_cursor::Entity);
     let media_item_stmt = schema.create_table_from_entity(nas_media_item::Entity);
-    let sync_rule_stmt = schema.create_table_from_entity(nas_sync_rule::Entity);
+    let sync_rule_stmt = schema.create_table_from_entity(nas_cfg_sync_rule::Entity);
 
     // 早期版本建的表与旧库字段不一致，检测到后直接重建（仅本地配置）。
     if let Ok(columns) = table_columns(conn, "nas_cfg_config").await {

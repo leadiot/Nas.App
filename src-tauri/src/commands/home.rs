@@ -78,8 +78,8 @@ pub struct AccessHistoryItem {
     pub create_time: i64,
 }
 
-impl From<crate::db::nas_access_history::Model> for AccessHistoryItem {
-    fn from(model: crate::db::nas_access_history::Model) -> Self {
+impl From<crate::db::nas_log_access::Model> for AccessHistoryItem {
+    fn from(model: crate::db::nas_log_access::Model) -> Self {
         Self {
             id: model.id.to_string(),
             res_type: model.res_type,
@@ -154,8 +154,8 @@ pub struct SearchHistoryItem {
     pub create_time: i64,
 }
 
-impl From<crate::db::nas_search_history::Model> for SearchHistoryItem {
-    fn from(model: crate::db::nas_search_history::Model) -> Self {
+impl From<crate::db::nas_log_search::Model> for SearchHistoryItem {
+    fn from(model: crate::db::nas_log_search::Model) -> Self {
         Self {
             id: model.id.to_string(),
             keyword: model.keyword,
