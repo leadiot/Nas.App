@@ -30,10 +30,12 @@ env:
   GITEE_OWNER: ${{ vars.GITEE_OWNER || secrets.GITEE_OWNER }}
   GITEE_REPO: ${{ vars.GITEE_REPO || secrets.GITEE_REPO }}
   GITEE_BRANCH: ${{ vars.GITEE_BRANCH || secrets.GITEE_BRANCH || 'master' }}
-  # Gitee 旧版清理：保留最近 N 个正式版本（按 vX.Y.Z 语义版本，非版本 tag 不动）；
-  # 默认只删旧版附件、保留 Release 条目；设为 release 则连条目一起删。设为 0 关闭清理。
+  # 旧版清理：GitHub / Gitee / AtomGit 三平台统一保留最近 N 个正式版本
+  # （按 vX.Y.Z 语义版本，非版本 tag 与本次 tag 不动；N=0 关闭清理）。
+  # 默认 release 模式连旧版 Release 条目与附件一起删（不删 git tag）；
+  # 设为 assets 则只删旧版附件、保留 Release 条目与说明。
   KEEP_RELEASES: ${{ vars.KEEP_RELEASES || secrets.KEEP_RELEASES || '3' }}
-  CLEANUP_MODE: ${{ vars.CLEANUP_MODE || secrets.CLEANUP_MODE || 'assets' }}
+  CLEANUP_MODE: ${{ vars.CLEANUP_MODE || secrets.CLEANUP_MODE || 'release' }}
   # 优先读 ATOMGIT_*；未配置时回退旧名 GITCODE_*（账号与 token 两平台通用，无需重新生成）
   ATOMGIT_OWNER: ${{ vars.ATOMGIT_OWNER || secrets.ATOMGIT_OWNER || vars.GITCODE_OWNER || secrets.GITCODE_OWNER }}
   ATOMGIT_REPO: ${{ vars.ATOMGIT_REPO || secrets.ATOMGIT_REPO || vars.GITCODE_REPO || secrets.GITCODE_REPO }}
@@ -412,25 +414,40 @@ jobs:
               'release/latest.json' \
               'readme.txt'
 
-      # Gitee 社区版仓库附件总配额 1GB，发版后自动清理旧版本附件，避免几版就传满。
-      # 只处理 vX.Y.Z 命名的 Release，当前 tag 与最近 KEEP_RELEASES 个版本永不动。
-      # 默认模式 assets：只删旧版附件、保留 Release 条目与说明；release 模式连条目一起删。
-      # 放在两个上传步骤之后（最后一步），清理失败不影响任一镜像的上传结果。
-      - name: 清理 Gitee 旧版 Release
-        if: env.MIRROR_PLATFORM == 'gitee' || env.MIRROR_PLATFORM == 'both'
+      # 三平台统一只保留最近 KEEP_RELEASES 个正式版本（默认 3，含本次 tag）：
+      # GitHub / AtomGit / Gitee。只处理 vX.Y.Z 命名的 Release，非版本 tag 与当前 tag 永不动。
+      # 默认 CLEANUP_MODE=release：删旧版 Release 及附件（不删 git tag）；
+      # 设为 assets 则只删附件、保留条目与说明（Gitee 社区版 1GB 配额可借此释放空间）。
+      # 放在两个上传步骤之后（最后一步），各平台依次尝试，清理失败不影响已上传的产物。
+      - name: 清理旧版 Release（GitHub / 镜像）
+        if: env.KEEP_RELEASES != '0'
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN || secrets.GITCODE_TOKEN }}
         run: |
-          if [ "$KEEP_RELEASES" = "0" ]; then
-            echo "KEEP_RELEASES=0，跳过旧版清理" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          failed=0
+          cleanup() {
+            local platform="$1"; shift
+            echo "=== 清理 $platform 旧版 Release ==="
+            if ! python3 scripts/cleanup_old_releases.py \
+                --platform "$platform" \
+                --current-tag "${{ github.ref_name }}" \
+                --keep "$KEEP_RELEASES" --mode "$CLEANUP_MODE" --apply "$@"; then
+              echo "::warning::$platform 旧版清理失败，发布产物未受影响，下次运行会重试"
+              failed=1
+            fi
+          }
+          if [ "$MIRROR_PLATFORM" = "atomgit" ] || [ "$MIRROR_PLATFORM" = "gitcode" ] || [ "$MIRROR_PLATFORM" = "both" ]; then
+            # AtomGit OpenAPI 的删除 Release 端点未在官方 API 文档中列出，失败只告警不阻断发版
+            cleanup atomgit --owner "$ATOMGIT_OWNER" --repo "$ATOMGIT_REPO" --best-effort
           fi
-          python3 scripts/cleanup_old_releases.py \
-            --owner "$GITEE_OWNER" --repo "$GITEE_REPO" \
-            --token "$GITEE_TOKEN" \
-            --current-tag "${{ github.ref_name }}" \
-            --keep "$KEEP_RELEASES" --mode "$CLEANUP_MODE" --apply
-          echo "Gitee 旧版清理完成：保留最近 $KEEP_RELEASES 个版本，模式 $CLEANUP_MODE" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$MIRROR_PLATFORM" = "gitee" ] || [ "$MIRROR_PLATFORM" = "both" ]; then
+            cleanup gitee --owner "$GITEE_OWNER" --repo "$GITEE_REPO"
+          fi
+          cleanup github --owner "${GITHUB_REPOSITORY%%/*}" --repo "${GITHUB_REPOSITORY#*/}"
+          echo "旧版清理完成：保留最近 $KEEP_RELEASES 个版本，模式 $CLEANUP_MODE" >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"
 
       # c-nas.net 在境内且无上传通道：由服务器侧定时任务从上面任一镜像平台拉取更新文件，
       # 见 release/download_from_git.py（--platform gitee|atomgit，gitcode 为旧值别名）。GitHub 侧不直接推送到站点。
