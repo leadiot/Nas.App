@@ -109,7 +109,11 @@ async function toggleFavorite() {
   }
   try {
     const favorite = await player.toggleFavorite();
-    showToast(t(favorite ? "app.audioPlayer.favorite" : "app.audioPlayer.unfavorite"));
+    showToast(
+      favorite
+        ? t("app.music.addedTo", { name: player.favoritePlaylistName.value })
+        : t("app.audioPlayer.unfavorite"),
+    );
   } catch (e) {
     showToast(errorText(e));
   }

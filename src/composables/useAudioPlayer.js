@@ -15,6 +15,7 @@ import {
   audioBridge,
   musicFavorites,
   musicFavoriteToggle,
+  musicList,
 } from "@/api";
 import { toastError } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -41,6 +42,8 @@ const state = reactive({
   error: "",
   // 收藏即「是否在默认歌单『我喜欢』」，由后端派生，不再写 localStorage。
   favorites: new Set(),
+  // 默认歌单名称：后端允许用户重命名，收藏提示按真实名称展示。
+  favoriteName: "",
   deleteSeq: 0, // 删除成功后递增，供列表页刷新
 });
 
@@ -55,6 +58,9 @@ watch(
 );
 
 export const currentTrack = computed(() => state.tracks[state.index] || null);
+export const favoritePlaylistName = computed(
+  () => state.favoriteName || t("app.music.favorite"),
+);
 export const hasQueue = computed(() => state.tracks.length > 0);
 export const modeLabelKey = computed(
   () =>
@@ -74,11 +80,16 @@ function bridge(action, payload) {
   return audioBridge(action, payload);
 }
 
-/** 从默认歌单刷新收藏集合；未绑定或浏览器预览时保持空集合。 */
+/** 从默认歌单刷新收藏集合与歌单名称；未绑定或浏览器预览时保持空集合。 */
 async function refreshFavorites() {
   try {
-    const keys = await musicFavorites();
+    const [keys, list] = await Promise.all([
+      musicFavorites(),
+      musicList(t("app.music.favorite")),
+    ]);
     state.favorites = new Set((keys ?? []).map(String));
+    const header = (list ?? []).find((row) => Number(row.isDefault) === 2);
+    state.favoriteName = header?.name || "";
   } catch {
     // 后端不可用时不阻断播放
   }
@@ -570,6 +581,7 @@ export function useAudioPlayer() {
   return {
     state: audioState,
     currentTrack,
+    favoritePlaylistName,
     hasQueue,
     modeLabelKey,
     init,

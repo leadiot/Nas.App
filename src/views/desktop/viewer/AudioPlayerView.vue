@@ -28,6 +28,7 @@ const player = useAudioPlayer();
 const {
   state,
   currentTrack,
+  favoritePlaylistName,
   hasQueue,
   modeLabelKey,
   cycleMode,
@@ -83,7 +84,12 @@ const pickerTrack = computed(() => {
 /** 收藏切换是异步写库，失败时用轻提示反馈，避免未捕获的 rejection。 */
 async function favorite() {
   try {
-    await toggleFavorite();
+    const result = await toggleFavorite();
+    toastSuccess(
+      result
+        ? t("app.music.addedTo", { name: favoritePlaylistName.value })
+        : t("app.audioPlayer.unfavorite"),
+    );
   } catch (e) {
     toastError(errorText(e));
   }
