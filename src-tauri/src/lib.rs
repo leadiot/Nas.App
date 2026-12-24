@@ -431,6 +431,16 @@ pub fn run() {
             commands::gtd_detail_list,
             commands::gtd_detail_save,
             commands::gtd_detail_delete,
+            commands::music_list,
+            commands::music_create,
+            commands::music_rename,
+            commands::music_delete,
+            commands::music_items,
+            commands::music_add,
+            commands::music_remove,
+            commands::music_favorites,
+            commands::music_favorite_toggle,
+            commands::music_sync,
             #[cfg(desktop)]
             commands::autostart_get,
             #[cfg(desktop)]

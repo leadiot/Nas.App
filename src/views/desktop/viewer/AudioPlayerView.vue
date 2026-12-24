@@ -15,6 +15,7 @@ import { PAGE_KEYS } from "@/pageKeys";
 import { toastSuccess, toastError } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
+import PlaylistPickerDialog from "@/views/common/PlaylistPickerDialog.vue";
 
 const props = defineProps({
   // 回收站等场景只移除播放列表，不提供源文件删除
@@ -65,6 +66,28 @@ const modeIcon = computed(
 
 const deleteOpen = ref(false);
 const deleting = ref(false);
+const pickerOpen = ref(false);
+
+// 加入歌单弹层需要的当前曲目快照（远端用 resId，本地文件用路径）。
+const pickerTrack = computed(() => {
+  const track = currentTrack.value;
+  if (!track) return null;
+  return {
+    name: track.name || "",
+    resId: String(track.resId || ""),
+    local: Boolean(track.local),
+    url: String(track.path || track.url || ""),
+  };
+});
+
+/** 收藏切换是异步写库，失败时用轻提示反馈，避免未捕获的 rejection。 */
+async function favorite() {
+  try {
+    await toggleFavorite();
+  } catch (e) {
+    toastError(errorText(e));
+  }
+}
 
 const canDeleteCurrent = computed(
   () =>
@@ -222,9 +245,12 @@ function onRemove(at) {
           class="au-btn"
           :class="{ 'is-fav': isFavorite(currentTrack) }"
           :title="isFavorite(currentTrack) ? $t('app.audioPlayer.unfavorite') : $t('app.audioPlayer.favorite')"
-          @click="toggleFavorite"
+          @click="favorite"
         >
           <ScIcon :name="isFavorite(currentTrack) ? 'favorite' : 'favorite-border'" />
+        </button>
+        <button type="button" class="au-btn" :title="$t('app.music.addTo')" @click="pickerOpen = true">
+          <ScIcon name="app-music" />
         </button>
         <span class="au-spacer"></span>
         <button type="button" class="au-btn" :title="$t('app.audioPlayer.volume')" @click="toggleMute">
@@ -251,6 +277,8 @@ function onRemove(at) {
       </ScButton>
     </template>
   </ScDialog>
+
+  <PlaylistPickerDialog v-model:open="pickerOpen" :track="pickerTrack" />
 </template>
 
 <style scoped>

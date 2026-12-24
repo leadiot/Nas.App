@@ -163,8 +163,12 @@ export default {
 
   // app.music
   "app.music.add": "新增播放清單",
+  "app.music.addTo": "加入歌單",
   "app.music.empty": "暫無播放清單",
+  "app.music.favorite": "我喜歡",
+  "app.music.localFile": "本機檔案",
   "app.music.name": "清單名稱",
+  "app.music.pickerEmpty": "沒有可加入的歌單",
   "app.music.rename": "播放清單更名",
   "app.music.songEmpty": "暫無歌曲",
   "app.music.songs": "歌曲",

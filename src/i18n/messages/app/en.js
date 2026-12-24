@@ -163,8 +163,12 @@ export default {
 
   // app.music
   "app.music.add": "New playlist",
+  "app.music.addTo": "Add to playlist",
   "app.music.empty": "No playlists yet",
+  "app.music.favorite": "Liked",
+  "app.music.localFile": "Local file",
   "app.music.name": "Playlist name",
+  "app.music.pickerEmpty": "No playlist to add",
   "app.music.rename": "Rename playlist",
   "app.music.songEmpty": "No songs yet",
   "app.music.songs": "Songs",

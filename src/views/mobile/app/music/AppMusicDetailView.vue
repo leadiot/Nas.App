@@ -1,4 +1,4 @@
-<!-- 播放列表歌曲：对应 Nas.Android AppMusicDetailActivity / AppMusicPickerActivity。 -->
+<!-- 歌单曲目：本地歌单的曲目增删，播放走远端直链或本地路径。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -8,7 +8,7 @@ import { onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
-import { appRequest, docList, remoteDownloadUrl } from "@/api";
+import { docList, musicAdd, musicItems, musicRemove, remoteDownloadUrl } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { FILE_KIND } from "@/enums";
 import { t } from "@/i18n";
@@ -18,14 +18,12 @@ import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 import { resolveMediaEntries } from "@/views/common/mediaEntries";
 import { appDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
-import { asArray, pageOf } from "../shared";
+import { asArray } from "../shared";
 import "../app.css";
 
 const SWIPE_ACTIONS = [{ key: "delete", label: t("common.action.delete") }];
 
 const rows = ref([]);
-const page = ref(1);
-const totalPages = ref(1);
 const loading = ref(false);
 const active = ref(false);
 const error = ref("");
@@ -34,36 +32,21 @@ const dialog = ref(null);
 const candidates = ref([]);
 usePageToast({ error, notice });
 
+const isLocal = (row) => Number(row.local) === 2;
 
-async function load(reset = false) {
+async function load() {
   if (!appDetail.headerId || loading.value) {
     return;
   }
-  if (reset) {
-    page.value = 1;
-    rows.value = [];
-  }
   loading.value = true;
   try {
-    const data = await appRequest("GET", "/NasAppMusicDetail/Pages", {
-      query: { headerId: String(appDetail.headerId), page: String(page.value), limit: "50" },
-    });
-    const result = pageOf(data);
-    rows.value = reset ? result.items : [...rows.value, ...result.items];
-    totalPages.value = result.totalPages;
+    rows.value = (await musicItems(String(appDetail.headerId))) ?? [];
   } catch (e) {
     error.value = errorText(e);
+    rows.value = [];
   } finally {
     loading.value = false;
   }
-}
-
-async function loadMore() {
-  if (loading.value || page.value >= totalPages.value) {
-    return;
-  }
-  page.value += 1;
-  await load();
 }
 
 async function openPicker() {
@@ -79,16 +62,16 @@ async function openPicker() {
 
 async function addSong(row) {
   try {
-    await appRequest("POST", "/NasAppMusicDetail", {
-      body: {
-        headerId: Number(appDetail.headerId),
-        resId: Number(row.id),
-        namec: row.name,
-      },
+    await musicAdd({
+      headerId: String(appDetail.headerId),
+      resId: String(row.id),
+      name: row.name || "",
+      local: 1,
+      url: "",
     });
     dialog.value = null;
     notice.value = t("common.state.saved");
-    await load(true);
+    await load();
   } catch (e) {
     error.value = errorText(e);
   }
@@ -101,24 +84,29 @@ function requestDelete(row) {
 async function confirmDelete() {
   const row = dialog.value;
   try {
-    await appRequest("DELETE", "/NasAppMusicDetail", { query: { ids: String(row.id) } });
+    await musicRemove([row.id]);
     dialog.value = null;
-    await load(true);
+    await load();
   } catch (e) {
     error.value = errorText(e);
   }
 }
 
+/** 播放第 index 首：远端取 Df 直链，本地文件用已保存的路径。 */
 async function play(index) {
   try {
-    const resolved = await resolveMediaEntries(
-      rows.value.map((row) => ({
-        id: row.resId,
-        name: row.namec || t("app.music.songs"),
-      })),
-      (id) => remoteDownloadUrl(id),
-      index,
-    );
+    const list = rows.value.map((row) => ({
+      id: isLocal(row) ? row.url : String(row.resId || ""),
+      name: row.name || "",
+      resId: isLocal(row) ? "" : String(row.resId || ""),
+      local: isLocal(row),
+      url: row.url || "",
+    }));
+    const urlOf = (id) => {
+      const item = list.find((entry) => entry.id === id);
+      return item?.local ? item.url : remoteDownloadUrl(String(id));
+    };
+    const resolved = await resolveMediaEntries(list, urlOf, index);
     const current = resolved.entries[resolved.index];
     setMobileTitle(current.name);
     openFilePreview({ kind: "audio", ...current }, resolved.entries);
@@ -129,7 +117,7 @@ async function play(index) {
 }
 
 // appDetail 是全局单例：失活的缓存页也会被 token 变化触发。只处理当前激活、
-// 且确实属于本页的详情，避免打开相册详情时音乐页改标题或发错请求。
+// 且确实属于本页的详情，避免打开其它详情时音乐页改标题或发错请求。
 let lastToken = appDetail.token;
 watch(
   () => appDetail.token,
@@ -139,7 +127,7 @@ watch(
     }
     lastToken = token;
     setMobileTitle(appDetail.name || t("app.music.songs"));
-    load(true);
+    load();
   },
 );
 
@@ -147,13 +135,13 @@ onMounted(() => {
   active.value = true;
   lastToken = appDetail.token;
   setMobileTitle(appDetail.name || t("app.music.songs"));
-  load(true);
+  load();
 });
 onActivated(() => {
   active.value = true;
   lastToken = appDetail.token;
   setMobileTitle(appDetail.name || t("app.music.songs"));
-  load(true);
+  load();
 });
 onDeactivated(() => {
   active.value = false;
@@ -175,15 +163,12 @@ onDeactivated(() => {
         :actions="SWIPE_ACTIONS" @action="requestDelete(row)" @click="play(index)">
         <ScListItem class="md-row">
           <template #icon><ScIcon name="play" /></template>
-          <span class="cell-title">{{ row.namec || "—" }}</span>
+          <span class="cell-title">{{ row.name || "—" }}</span>
+          <span v-if="isLocal(row)" class="cell-meta">{{ $t("app.music.localFile") }}</span>
         </ScListItem>
       </ScSwipeRow>
       <template #empty><p>{{ $t("app.music.songEmpty") }}</p></template>
     </ScList>
-    <div class="mobile-more">
-      <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.state.loading") }}</ScButton>
-      <span v-else-if="rows.length">{{ $t("common.state.noMore") }}</span>
-    </div>
 
     <ScDialog :open="!!dialog"
       :title="dialog === 'picker' ? $t('common.action.addFromFile') : $t('common.action.delete')"
@@ -197,7 +182,7 @@ onDeactivated(() => {
           </ScListItem>
         </ScList>
       </template>
-      <p v-else class="ap-hint">{{ $t("common.message.deleteConfirm", { name: dialog.namec }) }}</p>
+      <p v-else class="ap-hint">{{ $t("common.message.deleteConfirm", { name: dialog.name }) }}</p>
       <template #actions>
         <ScButton v-if="dialog === 'picker'" @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
         <template v-else>

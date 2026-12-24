@@ -19,6 +19,7 @@ import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { previewRequest, removePreviewEntry } from "@/views/common/filePreview";
 import { useBackHandler } from "@/composables/useBackHandler";
+import PlaylistPickerDialog from "@/views/common/PlaylistPickerDialog.vue";
 
 const TIMER_OPTIONS = [
   { value: "", key: "app.audioPlayer.timerCancel" },
@@ -41,6 +42,7 @@ const { state, currentTrack, modeLabelKey } = player;
 const playlistVisible = ref(false);
 const deleteOpen = ref(false);
 const deleting = ref(false);
+const pickerOpen = ref(false);
 
 // 系统返回键：定时菜单由 ScPopupMenu 内部接管，这里只处理播放列表
 useBackHandler(playlistVisible, () => {
@@ -67,6 +69,51 @@ const modeIcon = computed(
 const canDeleteCurrent = computed(
   () => Boolean(current.value && (current.value.resId || current.value.deletePath)),
 );
+
+// 心形：短按切换「我喜欢」，长按打开多选歌单弹层。
+const favorited = computed(() => player.isFavorite(current.value));
+const pickerTrack = computed(() => {
+  const track = current.value;
+  if (!track) return null;
+  return {
+    name: track.name || "",
+    resId: String(track.resId || ""),
+    local: Boolean(track.local),
+    url: String(track.path || track.url || ""),
+  };
+});
+const PRESS_DELAY = 500;
+let pressTimer = null;
+let longPressed = false;
+
+function startPress() {
+  longPressed = false;
+  cancelPress();
+  pressTimer = window.setTimeout(() => {
+    longPressed = true;
+    pickerOpen.value = true;
+  }, PRESS_DELAY);
+}
+
+function cancelPress() {
+  if (pressTimer) {
+    window.clearTimeout(pressTimer);
+    pressTimer = null;
+  }
+}
+
+async function toggleFavorite() {
+  if (longPressed) {
+    longPressed = false;
+    return;
+  }
+  try {
+    const favorite = await player.toggleFavorite();
+    showToast(t(favorite ? "app.audioPlayer.favorite" : "app.audioPlayer.unfavorite"));
+  } catch (e) {
+    showToast(errorText(e));
+  }
+}
 
 const seekValue = ref(0);
 const seeking = ref(false);
@@ -172,6 +219,7 @@ function close() {
 let lastToken = -1;
 onActivated(() => {
   player.init();
+  player.refreshFavorites();
   const request = previewRequest();
   if (request.kind !== "audio" || request.token === lastToken) return;
   lastToken = request.token;
@@ -228,6 +276,21 @@ onActivated(() => {
           <p class="song-artist">{{ $t("app.audioPlayer.unknownArtist") }}</p>
         </div>
         <ScButton
+          v-if="current"
+          icon
+          variant="text"
+          class="song-fav"
+          :class="{ 'is-fav': favorited }"
+          :title="favorited ? $t('app.audioPlayer.unfavorite') : $t('app.audioPlayer.favorite')"
+          :aria-label="favorited ? $t('app.audioPlayer.unfavorite') : $t('app.audioPlayer.favorite')"
+          @pointerdown="startPress"
+          @pointerup="cancelPress"
+          @pointerleave="cancelPress"
+          @click="toggleFavorite"
+        >
+          <ScIcon :name="favorited ? 'favorite' : 'favorite-border'" />
+        </ScButton>
+        <ScButton
           v-if="canDeleteCurrent"
           icon
           variant="text"
@@ -271,7 +334,7 @@ onActivated(() => {
         </button>
         <button type="button" class="bar-btn" :aria-label="$t('app.audioPlayer.playlist')"
           @click="playlistVisible = !playlistVisible">
-          <ScIcon name="favorite-border" />
+          <ScIcon name="format-list-bulleted" />
         </button>
       </div>
       <p v-if="total > 1" class="queue-hint">
@@ -310,6 +373,8 @@ onActivated(() => {
       </ScButton>
     </template>
   </ScDialog>
+
+  <PlaylistPickerDialog v-model:open="pickerOpen" :track="pickerTrack" />
 </template>
 
 <style scoped>
@@ -472,7 +537,7 @@ onActivated(() => {
 }
 
 .song-meta-text {
-  max-width: calc(100% - 48px);
+  max-width: calc(100% - 96px);
   margin: 0;
 }
 
@@ -510,6 +575,23 @@ onActivated(() => {
 .song-delete.song-delete:not(:disabled):hover {
   color: var(--sc-error);
   background: var(--sc-error-soft);
+}
+
+/* 心形：短按收藏、长按选歌单；与删除按钮并排，保持 44px 触控区 */
+.song-fav.song-fav {
+  position: absolute;
+  top: 50%;
+  right: 48px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  color: var(--sc-on-surface-hint);
+  transform: translateY(-50%);
+}
+
+.song-fav.song-fav.is-fav {
+  color: var(--sc-error);
 }
 
 .delete-tip {

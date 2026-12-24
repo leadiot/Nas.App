@@ -1,4 +1,4 @@
-<!-- 音乐播放列表：对应 Nas.Android AppMusicHeaderActivity。 -->
+<!-- 音乐歌单：本地优先存储，同步走 musicSync（对应服务端 NasSyncMusic* 接口）。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -7,8 +7,9 @@ import ScListItem from "@/components/ScListItem.vue";
 import { onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
-import { appRequest } from "@/api";
+import { musicCreate, musicDelete, musicList, musicRename, musicSync } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
@@ -16,97 +17,100 @@ import { PAGE_KEYS } from "@/pageKeys";
 import { setMobileTitle } from "@/mobileNav";
 import { openAppDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
-import { pageOf } from "../shared";
 import "../app.css";
 
 const SWIPE_ACTIONS = [
   { key: "edit", label: t("common.action.edit") },
   { key: "delete", label: t("common.action.delete") },
 ];
+// 默认歌单「我喜欢」不可删除，只保留更名。
+const DEFAULT_ACTIONS = [{ key: "edit", label: t("common.action.edit") }];
+const MENU_ITEMS = [{ key: "sync", labelKey: "common.action.sync" }];
 
 const rows = ref([]);
-const page = ref(1);
-const totalPages = ref(1);
 const loading = ref(false);
+const syncing = ref(false);
 const active = ref(false);
 const error = ref("");
 const notice = ref("");
 const dialog = ref(null);
-const form = ref({ id: "", namec: "" });
+const form = ref({ id: "", name: "" });
 usePageToast({ error, notice });
 
+const isDefault = (row) => Number(row.isDefault) === 2;
 
-async function load(reset = false) {
-  if (reset) {
-    page.value = 1;
-    rows.value = [];
-  }
+async function load() {
   if (loading.value) {
     return;
   }
   loading.value = true;
   try {
-    const data = await appRequest("GET", "/NasAppMusicHeader/Pages", {
-      query: { page: String(page.value), limit: "50" },
-    });
-    const result = pageOf(data);
-    rows.value = reset ? result.items : [...rows.value, ...result.items];
-    totalPages.value = result.totalPages;
+    rows.value = (await musicList(t("app.music.favorite"))) ?? [];
   } catch (e) {
     error.value = errorText(e);
+    rows.value = [];
   } finally {
     loading.value = false;
   }
 }
 
-async function loadMore() {
-  if (loading.value || page.value >= totalPages.value) {
+async function sync() {
+  if (syncing.value) {
     return;
   }
-  page.value += 1;
-  await load();
+  syncing.value = true;
+  try {
+    await musicSync();
+    notice.value = t("common.state.syncDone");
+    await load();
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    syncing.value = false;
+  }
+}
+
+function onMenu(key) {
+  if (key === "sync") sync();
 }
 
 function openCreate() {
-  form.value = { id: "", namec: "" };
+  form.value = { id: "", name: "" };
   dialog.value = "edit";
 }
 
 function openEdit(row) {
-  form.value = { id: row.id, namec: row.namec || "" };
+  form.value = { id: row.id, name: row.name || "" };
   dialog.value = "edit";
 }
 
 async function save() {
-  const name = form.value.namec.trim();
+  const name = form.value.name.trim();
   if (!name) {
     error.value = t("app.music.name");
     return;
   }
   try {
-    if (form.value.id) {
-      await appRequest("PUT", "/NasAppMusicHeader", { body: { id: form.value.id, namec: name } });
-    } else {
-      await appRequest("POST", "/NasAppMusicHeader", { body: { namec: name } });
-    }
+    if (form.value.id) await musicRename(form.value.id, name);
+    else await musicCreate(name);
     dialog.value = null;
     notice.value = t("common.state.saved");
-    await load(true);
+    await load();
   } catch (e) {
     error.value = errorText(e);
   }
 }
 
 function requestDelete(row) {
-  form.value = { id: row.id, namec: row.namec || "" };
+  form.value = { id: row.id, name: row.name || "" };
   dialog.value = "delete";
 }
 
 async function confirmDelete() {
   try {
-    await appRequest("DELETE", "/NasAppMusicHeader", { query: { ids: String(form.value.id) } });
+    await musicDelete([form.value.id]);
     dialog.value = null;
-    await load(true);
+    await load();
   } catch (e) {
     error.value = errorText(e);
   }
@@ -121,21 +125,21 @@ function onSwipe(row, key) {
 }
 
 function openDetail(row) {
-  setMobileTitle(row.namec || t("app.music.songs"));
-  openAppDetail("music", { headerId: row.id, name: row.namec });
+  setMobileTitle(row.name || t("app.music.songs"));
+  openAppDetail("music", { headerId: row.id, name: row.name });
   goTo(PAGE_KEYS.musicDetail);
 }
 
 onMounted(() => {
   active.value = true;
-  load(true);
+  load();
 });
 onActivated(() => {
   if (active.value) {
     return;
   }
   active.value = true;
-  load(true);
+  load();
 });
 onDeactivated(() => {
   active.value = false;
@@ -146,33 +150,33 @@ onDeactivated(() => {
   <ScPage layout="flush">
     <template #actions>
       <template v-if="active">
-      <button type="button" class="appbar-btn" :aria-label="$t('common.action.add')" @click="openCreate">
-        <ScIcon name="plus" />
-      </button>
+        <ScPopupMenu :items="MENU_ITEMS" align="end" @select="onMenu" />
+        <button type="button" class="appbar-btn" :aria-label="$t('common.action.add')" @click="openCreate">
+          <ScIcon name="plus" />
+        </button>
       </template>
     </template>
 
     <ScList :loading="loading && !rows.length" :empty="!loading && !rows.length" :divided="false">
       <ScSwipeRow v-for="row in rows" :key="row.id"
-        :actions="SWIPE_ACTIONS" @action="onSwipe(row, $event)" @click="openDetail(row)">
+        :actions="isDefault(row) ? DEFAULT_ACTIONS : SWIPE_ACTIONS"
+        @action="onSwipe(row, $event)" @click="openDetail(row)">
         <ScListItem class="mh-row">
-          <template #icon><ScIcon name="music" /></template>
-          <span class="cell-title">{{ row.namec || "—" }}</span>
+          <template #icon>
+            <ScIcon :name="isDefault(row) ? 'favorite' : 'music'" />
+          </template>
+          <span class="cell-title">{{ row.name || "—" }}</span>
           <span class="cell-meta">{{ row.qty ?? 0 }} {{ $t("app.music.songs") }}</span>
         </ScListItem>
       </ScSwipeRow>
       <template #empty><p>{{ $t("app.music.empty") }}</p></template>
     </ScList>
-    <div class="mobile-more">
-      <ScButton v-if="page < totalPages" @click="loadMore">{{ $t("common.state.loading") }}</ScButton>
-      <span v-else-if="rows.length">{{ $t("common.state.noMore") }}</span>
-    </div>
 
     <ScDialog :open="!!dialog"
       :title="dialog === 'edit' ? (form.id ? $t('app.music.rename') : $t('app.music.add')) : $t('common.action.delete')"
       @close="dialog = null">
-      <label v-if="dialog === 'edit'" class="ap-field"><span>{{ $t("app.music.name") }}</span><input v-model="form.namec" class="ap-input" /></label>
-      <p v-else class="ap-hint">{{ $t("common.message.deleteConfirm", { name: form.namec }) }}</p>
+      <label v-if="dialog === 'edit'" class="ap-field"><span>{{ $t("app.music.name") }}</span><input v-model="form.name" class="ap-input" /></label>
+      <p v-else class="ap-hint">{{ $t("common.message.deleteConfirm", { name: form.name }) }}</p>
       <template #actions>
         <template v-if="dialog === 'edit'">
           <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>

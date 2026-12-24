@@ -9,13 +9,18 @@
  */
 import { computed, reactive, readonly, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { remoteDelete, localDelete, audioBridge } from "@/api";
+import {
+  remoteDelete,
+  localDelete,
+  audioBridge,
+  musicFavorites,
+  musicFavoriteToggle,
+} from "@/api";
 import { toastError } from "@/composables/useToast";
 import { t } from "@/i18n";
 
 const MODES = ["sequential", "repeatAll", "repeatOne", "shuffle"];
 const STORAGE_KEY = "nas.audioPlayer";
-const FAVORITES_KEY = "nas.audioFavorites";
 const EXTERNAL = /^(https?:|data:|blob:|file:)/i;
 const FORM_KEY = "nas.audioPlayer.form";
 
@@ -34,7 +39,8 @@ const state = reactive({
   timerMode: "", // "" | current | minutes
   timerRemaining: 0,
   error: "",
-  favorites: loadFavorites(),
+  // 收藏即「是否在默认歌单『我喜欢』」，由后端派生，不再写 localStorage。
+  favorites: new Set(),
   deleteSeq: 0, // 删除成功后递增，供列表页刷新
 });
 
@@ -68,21 +74,13 @@ function bridge(action, payload) {
   return audioBridge(action, payload);
 }
 
-function loadFavorites() {
+/** 从默认歌单刷新收藏集合；未绑定或浏览器预览时保持空集合。 */
+async function refreshFavorites() {
   try {
-    const raw = localStorage.getItem(FAVORITES_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(list) ? list : []);
+    const keys = await musicFavorites();
+    state.favorites = new Set((keys ?? []).map(String));
   } catch {
-    return new Set();
-  }
-}
-
-function persistFavorites() {
-  try {
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify([...state.favorites]));
-  } catch {
-    // 存储不可用时仅当前会话生效
+    // 后端不可用时不阻断播放
   }
 }
 
@@ -430,21 +428,37 @@ async function deleteCurrent() {
   return true;
 }
 
-function isFavorite(track) {
-  return Boolean(track && state.favorites.has(String(track.resId || track.url || track.path || track.name || "")));
+/** 收藏标识：远端曲目用文件编号，本地文件用路径，与后端默认歌单口径一致。 */
+function favoriteKey(track) {
+  if (!track) return "";
+  return String(track.resId || track.path || track.url || "");
 }
 
-function toggleFavorite() {
+function isFavorite(track) {
+  const key = favoriteKey(track);
+  return Boolean(key) && state.favorites.has(key);
+}
+
+/** 切换收藏：心形恒表示「是否在『我喜欢』」，与播放来源无关。 */
+async function toggleFavorite() {
   const track = currentTrack.value;
   if (!track) return false;
-  const key = String(track.resId || track.url || track.path || track.name || "");
+  const resId = String(track.resId || "");
+  const url = String(track.path || (resId ? "" : track.url) || "");
+  if (!resId && !url) return false;
+
+  const key = favoriteKey(track);
+  const favorite = await musicFavoriteToggle({
+    resId,
+    name: track.name || "",
+    local: track.local ? 2 : 1,
+    url,
+  });
   const next = new Set(state.favorites);
-  const added = !next.has(key);
-  if (added) next.add(key);
+  if (favorite) next.add(key);
   else next.delete(key);
   state.favorites = next;
-  persistFavorites();
-  return added;
+  return favorite;
 }
 
 function setForm(form) {
@@ -541,6 +555,7 @@ function init() {
   initialized = true;
   loadPersisted();
   loadForm();
+  refreshFavorites();
   if (hasBridge()) attachRemote();
   else if (state.tracks.length) applyDesktopSrc(false);
 }
@@ -577,6 +592,7 @@ export function useAudioPlayer() {
     deleteCurrent,
     isFavorite,
     toggleFavorite,
+    refreshFavorites,
     setForm,
     openOverlay,
     closeOverlay,

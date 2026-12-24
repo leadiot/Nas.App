@@ -624,6 +624,94 @@ pub mod nas_app_gtd_detail {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
+pub mod nas_app_music_header {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 本地歌单头档：默认歌单「我喜欢」随同步一起上传，靠 is_default 标记。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_app_music_header")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        /// 远端记录编号，0 表示尚未上传。
+        pub nas_id: i64,
+        #[sea_orm(column_type = "String(StringLen::N(256))")]
+        pub name: String,
+        /// 是否为默认歌单（我喜欢），见 ScmBoolEnum。
+        pub is_default: i32,
+        /// 展示排序，默认歌单固定 0。
+        pub sort_order: i32,
+        /// 数据状态，见 ScmRowStatusEnum。
+        pub row_status: i32,
+        /// 删除标记，见 ScmRowDeleteEnum。
+        pub row_delete: i32,
+        /// 同步状态：1 待同步 / 3 已完成。
+        pub sync_handle: i32,
+        /// 同步结果，见 ScmResultEnum。
+        pub sync_result: i32,
+        pub sync_message: String,
+        /// 业务更新时间（毫秒）。
+        pub modify_time: i64,
+        /// 同步成功时间（毫秒）。
+        pub sync_time: i64,
+        pub create_time: i64,
+        pub update_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub mod nas_app_music_detail {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 歌单曲目：res_id 指向远端文件编号，本地文件用 url 记录真实路径。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_app_music_detail")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        /// 远端记录编号，0 表示尚未上传。
+        pub nas_id: i64,
+        /// 所属歌单的本地编号。
+        pub header_id: i64,
+        /// 远端文件编号，本地文件为 0。
+        pub res_id: i64,
+        #[sea_orm(column_type = "String(StringLen::N(256))")]
+        pub name: String,
+        /// 是否为本地文件，见 ScmBoolEnum。
+        pub local: i32,
+        /// 本地文件路径；远端文件留空，播放时按 res_id 取直链。
+        #[sea_orm(column_type = "String(StringLen::N(1024))")]
+        pub url: String,
+        pub sort_order: i32,
+        /// 数据状态，见 ScmRowStatusEnum。
+        pub row_status: i32,
+        /// 删除标记，见 ScmRowDeleteEnum。
+        pub row_delete: i32,
+        /// 同步状态：1 待同步 / 3 已完成。
+        pub sync_handle: i32,
+        /// 同步结果，见 ScmResultEnum。
+        pub sync_result: i32,
+        pub sync_message: String,
+        /// 业务更新时间（毫秒）。
+        pub modify_time: i64,
+        /// 同步成功时间（毫秒）。
+        pub sync_time: i64,
+        pub create_time: i64,
+        pub update_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
 pub mod nas_log_access {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};

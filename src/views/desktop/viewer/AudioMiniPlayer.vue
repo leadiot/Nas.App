@@ -34,6 +34,15 @@ const modeIcon = computed(
 );
 const volumePercent = computed(() => Math.round((state.muted ? 0 : state.volume) * 100));
 
+/** 收藏写入默认歌单（异步），失败时静默，避免迷你形态弹错打断播放。 */
+async function favorite() {
+  try {
+    await toggleFavorite();
+  } catch {
+    // 未绑定或后端不可用时保持原状态
+  }
+}
+
 function onSeek(event) {
   seek(Number(event.target.value) || 0);
 }
@@ -76,7 +85,7 @@ function onVolumeInput(event) {
             class="ib"
             :class="{ 'is-fav': isFavorite(currentTrack) }"
             :title="isFavorite(currentTrack) ? $t('app.audioPlayer.unfavorite') : $t('app.audioPlayer.favorite')"
-            @click="toggleFavorite"
+            @click="favorite"
           >
             <ScIcon :name="isFavorite(currentTrack) ? 'favorite' : 'favorite-border'" :size="16" />
           </button>

@@ -548,6 +548,49 @@ export function gtdDetailDelete(ids) {
   return invoke("gtd_detail_delete", { ids });
 }
 
+// 音乐歌单：本地优先，同步走 music_sync（对应服务端 NasSyncMusic* 接口）。
+export function musicList(defaultName = "") {
+  return invoke("music_list", { defaultName: defaultName || undefined });
+}
+
+export function musicCreate(name) {
+  return invoke("music_create", { name });
+}
+
+export function musicRename(id, name) {
+  return invoke("music_rename", { id, name });
+}
+
+export function musicDelete(ids) {
+  return invoke("music_delete", { ids });
+}
+
+export function musicItems(headerId) {
+  return invoke("music_items", { headerId });
+}
+
+/** 往歌单添加曲目：input 为 { headerId, resId, name, local, url }，local 用 ScmBoolEnum（1 否 / 2 是）。 */
+export function musicAdd(input) {
+  return invoke("music_add", { input });
+}
+
+export function musicRemove(ids) {
+  return invoke("music_remove", { ids });
+}
+
+/** 默认歌单（我喜欢）里的曲目标识：远端为文件编号，本地文件为路径。 */
+export function musicFavorites() {
+  return invoke("music_favorites");
+}
+
+export function musicFavoriteToggle(input) {
+  return invoke("music_favorite_toggle", { input });
+}
+
+export function musicSync() {
+  return invoke("music_sync");
+}
+
 export function autostartGet() {
   return invoke("autostart_get");
 }
