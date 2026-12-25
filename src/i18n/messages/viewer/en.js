@@ -36,6 +36,7 @@ export default {
 
   // viewer.video
   "viewer.video.error": "Video playback failed",
+  "viewer.video.errorHint": "The format may be unsupported, or your system is missing video codecs.",
   "viewer.video.exitFullscreen": "Exit fullscreen",
   "viewer.video.seekBack": "Rewind",
   "viewer.video.seekForward": "Fast forward",
