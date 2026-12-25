@@ -122,7 +122,7 @@ onDeactivated(() => {
           class="dl-row" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'"
           @click="onRowClick(row)">
           <template #icon><ScIcon :name="rowIcon(row)" /></template>
-          <span class="dl-name" :title="row.name">{{ row.name }}</span>
+          <span class="dl-name" :title="row.label || row.name">{{ row.label || row.name }}</span>
           <span class="dl-desc">{{ formatShortTime(row.createTime || row.updateTime) }}</span>
         </ScListItem>
       </ScList>

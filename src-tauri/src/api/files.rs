@@ -21,12 +21,20 @@ pub struct FileEntry {
     pub dir_id: String,
     pub icon: String,
     pub name: String,
+    /// 服务端下发的展示标签，当前数据中与 name 一致。
+    #[serde(deserialize_with = "super::de::text")]
+    pub label: String,
     pub path: String,
     #[serde(deserialize_with = "super::de::i64_or_string")]
     pub size: i64,
     pub hash: String,
     #[serde(deserialize_with = "super::de::i64_or_string")]
     pub ver: i64,
+    /// 修改时间（毫秒时间戳），与 update_time 分别对应服务端的 modify_time / update_time。
+    #[serde(alias = "modify_time", deserialize_with = "super::de::i64_or_string")]
+    pub modify_time: i64,
+    #[serde(alias = "modify_times")]
+    pub modify_times: String,
     #[serde(alias = "update_time", deserialize_with = "super::de::i64_or_string")]
     pub update_time: i64,
     #[serde(alias = "update_times")]
@@ -261,5 +269,28 @@ mod tests {
             api_url("nas.example.com", DELETE_PATH),
             "http://nas.example.com/Api/NasResFile"
         );
+    }
+
+    #[test]
+    fn file_entry_parses_label_and_modify_time() {
+        let raw = r#"{
+            "type":20,"kind":30,"dir_id":"2051993573133520896",
+            "name":"Nas.Net简介.txt","label":"Nas.Net简介.txt",
+            "path":"/Public/Documents/Nas.Net简介.txt","size":"128",
+            "modify_time":"1798041466612","modify_times":"2026-12-23 23:57:46",
+            "update_time":"1798041466613","create_time":"1798041466613",
+            "id":"2135766826037153792"
+        }"#;
+        let entry: FileEntry = serde_json::from_str(raw).unwrap();
+        assert_eq!(entry.label, "Nas.Net简介.txt");
+        assert_eq!(entry.modify_time, 1798041466612);
+        assert_eq!(entry.modify_times, "2026-12-23 23:57:46");
+        assert_eq!(entry.update_time, 1798041466613);
+
+        // 旧服务端未返回这些字段时按默认值兼容。
+        let legacy: FileEntry = serde_json::from_str(r#"{"name":"旧文件","id":"1"}"#).unwrap();
+        assert_eq!(legacy.label, "");
+        assert_eq!(legacy.modify_time, 0);
+        assert_eq!(legacy.modify_times, "");
     }
 }

@@ -204,7 +204,7 @@ async function confirmClear() {
           <template #icon>
             <ScIcon :name="fileIconName(row)" />
           </template>
-          <span class="mt-name" :title="row.name">{{ row.name }}</span>
+          <span class="mt-name" :title="row.label || row.name">{{ row.label || row.name }}</span>
           <span class="mt-desc" :title="row.path">{{ row.path || "—" }}</span>
           <template #trailing>{{ formatTime(row) }}</template>
         </ScListItem>
