@@ -44,6 +44,7 @@ const DocArchive = page(() => import("@/views/mobile/doc/archive/DocArchiveView.
 const AboutView = page(() => import("@/views/desktop/about/AboutView.vue"));
 // sc 组件示例聚合页：两端共用，使用 ScPage
 const ScGalleryView = page(() => import("@/views/common/scExamples/ScGalleryView.vue"));
+const SharesView = page(() => import("@/views/common/SharesView.vue"));
 
 /**
  * 移动端页面表：桌面端页面在 desktopNav.js 单独注册，这里只放移动端会导航到的条目。
@@ -65,6 +66,7 @@ const MOBILE_PAGES = {
   [PAGE_KEYS.public]: { titleKey: "common.space.public", component: PublicView },
   [PAGE_KEYS.secret]: { titleKey: "common.space.secret", component: SecretView },
   [PAGE_KEYS.trash]: { titleKey: "menu.space.trash", component: TrashView },
+  [PAGE_KEYS.shares]: { titleKey: "share.myShares", component: SharesView },
   [PAGE_KEYS.notes]: { titleKey: "menu.app.notes", component: AppNotesView },
   [PAGE_KEYS.gtd]: { titleKey: "menu.app.gtd", component: AppGtdView },
   [PAGE_KEYS.contacts]: { titleKey: "menu.app.contacts", component: AppContactsView },
@@ -153,7 +155,7 @@ const SECTION_DEFS = [
     titleKey: "menu.nav.mine",
     icon: "nav-mine",
     pages: [PAGE_KEYS.mine],
-    extras: [PAGE_KEYS.notes, PAGE_KEYS.gtd, PAGE_KEYS.about, PAGE_KEYS.scGallery, PAGE_KEYS.bind],
+    extras: [PAGE_KEYS.notes, PAGE_KEYS.gtd, PAGE_KEYS.shares, PAGE_KEYS.about, PAGE_KEYS.scGallery, PAGE_KEYS.bind],
   },
 ];
 

@@ -29,6 +29,7 @@ import { errorText, formatSize } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
 import { fileIconName } from "@/utils/fileIcon";
 import { useBackHandler } from "@/composables/useBackHandler";
+import FileShareDialog from "@/views/common/FileShareDialog.vue";
 
 const props = defineProps({
   // devices / public / secret
@@ -107,9 +108,12 @@ onDeactivated(() => {
   closeOpenSwipe();
 });
 
-// 「详情 / 重命名 / 删除」三项操作，总宽 240px
+// 左滑操作：公共/设备空间含「分享」（总宽 320px），私密空间不含分享（240px）
 const SWIPE_ACTIONS = computed(() => [
   { key: "detail", label: t("common.action.details"), variant: "muted" },
+  ...(props.space !== "secret"
+    ? [{ key: "share", label: t("share.action.create") }]
+    : []),
   { key: "rename", label: t("common.action.rename") },
   { key: "delete", label: t("common.action.delete") },
 ]);
@@ -117,6 +121,8 @@ const SWIPE_ACTIONS = computed(() => [
 function onSwipeAction(row, key) {
   if (key === "detail") {
     openDetail(row);
+  } else if (key === "share") {
+    openShareFor(row);
   } else if (key === "rename") {
     openRenameFor(row);
   } else if (key === "delete") {
@@ -145,6 +151,18 @@ function openDetail(row) {
 function selectRow(row) {
   clearSelection();
   toggle(row);
+}
+
+// 分享弹窗（私密空间无入口）
+const shareOpen = ref(false);
+const shareTarget = ref(null);
+
+function openShareFor(row) {
+  if (props.space === "secret" || row.type === FILE_TYPE.DIR) return;
+  closeOpenSwipe();
+  selectRow(row);
+  shareTarget.value = { id: row.id, name: row.name };
+  shareOpen.value = true;
 }
 
 function openRenameFor(row) {
@@ -396,6 +414,8 @@ function onRowClick(row) {
         </ScButton>
       </template>
     </ScDialog>
+
+    <FileShareDialog v-model:open="shareOpen" :file="shareTarget" />
 
   </ScPage>
 </template>

@@ -233,6 +233,19 @@ export function trashClear(ids) {
   return invoke("trash_clear", { ids });
 }
 
+// 文件分享：链接由服务端按 ShareBaseUrl 生成，客户端不自行拼接。
+export function remoteShareCreate(resId, maxUses = 0, expireTime = 0) {
+  return invoke("remote_share_create", { resId: String(resId), maxUses, expireTime });
+}
+
+export function remoteShareList(page = 1, limit = 50) {
+  return invoke("remote_share_list", { page, limit });
+}
+
+export function remoteShareRevoke(ids) {
+  return invoke("remote_share_revoke", { ids });
+}
+
 export function syncFolderList(page = 1, limit = 0) {
   return invoke("sync_folder_list", { page, limit });
 }

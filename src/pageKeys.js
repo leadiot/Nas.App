@@ -13,6 +13,7 @@ export const PAGE_KEYS = Object.freeze({
   public: "public",
   secret: "secret",
   trash: "trash",
+  shares: "shares",
   notes: "notes",
   gtd: "gtd",
   textpad: "textpad",

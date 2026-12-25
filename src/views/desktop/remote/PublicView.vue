@@ -12,6 +12,7 @@ import ScTable from "@/components/ScTable.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
+import FileShareDialog from "@/views/common/FileShareDialog.vue";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { useFilePreview } from "@/composables/useFilePreview";
@@ -66,6 +67,22 @@ const {
 } = useRemoteExplorer({ space });
 
 const columnPanelOpen = ref(false);
+
+// 分享：仅选中 1 个文件时可用（目录不可分享）
+const shareOpen = ref(false);
+const shareTarget = ref(null);
+const canShare = computed(
+  () =>
+    selectedIds.value.length === 1 &&
+    items.value.some((item) => item.id === selectedIds.value[0] && item.type !== FILE_TYPE.DIR),
+);
+
+function openShare() {
+  if (!canShare.value) return;
+  const row = items.value.find((item) => item.id === selectedIds.value[0]);
+  shareTarget.value = { id: row.id, name: row.name };
+  shareOpen.value = true;
+}
 
 // 桌面宽屏保留完整层级、不折叠（任意一级均可点击回跳）；首级显示空间名
 const crumbItems = computed(() => stack.value.map((node, index) => ({
@@ -163,6 +180,9 @@ onMounted(async () => {
         </ScButton>
         <ScButton type="primary" :disabled="busy" @click="openCreate">
           {{ $t("files.action.newFolder") }}
+        </ScButton>
+        <ScButton :disabled="busy || !canShare" @click="openShare">
+          {{ $t("share.action.create") }}
         </ScButton>
         <!-- 重命名/删除入口临时隐藏：待产品确认后移除 v-if 即可恢复，对话框逻辑保留 -->
         <ScButton :disabled="busy || selectedIds.length !== 1" @click="openRename" v-if="false">
@@ -266,5 +286,7 @@ onMounted(async () => {
 
     <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
       :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" @delete="load" />
+
+    <FileShareDialog v-model:open="shareOpen" :file="shareTarget" />
   </ScPage>
 </template>

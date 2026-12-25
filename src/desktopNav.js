@@ -26,6 +26,7 @@ const DocArchiveView = page(() => import("@/views/desktop/doc/archive/DocArchive
 const SettingsView = page(() => import("@/views/desktop/settings/SettingsView.vue"));
 const AboutView = page(() => import("@/views/desktop/about/AboutView.vue"));
 const ScGalleryView = page(() => import("@/views/common/scExamples/ScGalleryView.vue"));
+const SharesView = page(() => import("@/views/common/SharesView.vue"));
 const SearchView = page(() => import("@/views/desktop/search/SearchView.vue"));
 const AppGtdView = page(() => import("@/views/desktop/app/gtd/AppGtdView.vue"));
 const AppNotesView = page(() => import("@/views/desktop/app/notes/AppNotesView.vue"));
@@ -59,6 +60,7 @@ const BASE_MENU_GROUPS = [
       { key: PAGE_KEYS.public, titleKey: "common.space.public", component: PublicDesktopView },
       { key: PAGE_KEYS.secret, titleKey: "common.space.secret", component: SecretDesktopView },
       { key: PAGE_KEYS.trash, titleKey: "menu.space.trash", component: TrashDesktopView },
+      { key: PAGE_KEYS.shares, titleKey: "share.myShares", component: SharesView },
     ],
   },
   {

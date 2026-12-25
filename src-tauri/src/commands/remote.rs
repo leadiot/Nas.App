@@ -439,3 +439,49 @@ pub async fn trash_clear(state: tauri::State<'_, AppState>, ids: Vec<String>) ->
 
     api::trash_clear(&state.http, &info, &ids).await
 }
+
+/// 创建文件分享（仅单个远端文件，私密空间不支持）。
+#[tauri::command]
+pub async fn remote_share_create(
+    state: tauri::State<'_, AppState>,
+    res_id: String,
+    max_uses: i64,
+    expire_time: i64,
+) -> AppResult<api::ShareCreateResult> {
+    let info = require_terminal(state.inner())?;
+    let res_id = parse_i64(&res_id, "文件编号")?;
+    if !(0..=999999).contains(&max_uses) {
+        return Err(AppError::Api("可访问次数不合法".to_string()));
+    }
+    if expire_time < 0 {
+        return Err(AppError::Api("有效期限不合法".to_string()));
+    }
+
+    api::share_create(&state.http, &info, res_id, max_uses, expire_time).await
+}
+
+/// 查询我的分享列表。
+#[tauri::command]
+pub async fn remote_share_list(
+    state: tauri::State<'_, AppState>,
+    page: u32,
+    limit: u32,
+) -> AppResult<api::PageResult<api::ShareEntry>> {
+    let info = require_terminal(state.inner())?;
+    api::share_list(&state.http, &info, page.max(1), limit.clamp(1, 100)).await
+}
+
+/// 撤销分享。
+#[tauri::command]
+pub async fn remote_share_revoke(
+    state: tauri::State<'_, AppState>,
+    ids: Vec<String>,
+) -> AppResult<()> {
+    let info = require_terminal(state.inner())?;
+    let ids = parse_ids(&ids)?;
+    if ids.is_empty() {
+        return Err(AppError::Api("请选择要撤销的分享".to_string()));
+    }
+
+    api::share_revoke(&state.http, &info, ids).await
+}
