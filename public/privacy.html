@@ -232,6 +232,7 @@
 
     <div class="section">
         <h2>三、权限使用说明</h2>
+        <p>本应用申请的系统权限及用途如下。涉及文件、媒体与个人信息的权限，仅在您主动配置同步目录或使用对应功能时访问相应数据，且数据仅传输至您自己绑定的 NAS 设备，不会上传至任何第三方服务器。</p>
         <h3>3.1 必需权限</h3>
         <table class="tbl-perm">
             <tr>
@@ -239,20 +240,16 @@
                 <th>使用目的</th>
             </tr>
             <tr>
-                <td>READ_EXTERNAL_STORAGE</td>
-                <td>读取本地文件用于同步到 NAS</td>
-            </tr>
-            <tr>
-                <td>WRITE_EXTERNAL_STORAGE</td>
-                <td>保存从 NAS 下载的文件</td>
-            </tr>
-            <tr>
                 <td>INTERNET</td>
                 <td>连接 NAS 服务器进行数据传输</td>
             </tr>
             <tr>
                 <td>ACCESS_NETWORK_STATE</td>
-                <td>检测网络连接状态、判断是否为 WiFi 网络</td>
+                <td>检测网络连接状态、判断是否为 WiFi 网络（不读取 WiFi SSID、BSSID）</td>
+            </tr>
+            <tr>
+                <td>WAKE_LOCK</td>
+                <td>确保后台同步任务不中断</td>
             </tr>
             <tr>
                 <td>FOREGROUND_SERVICE</td>
@@ -262,33 +259,54 @@
                 <td>FOREGROUND_SERVICE_DATA_SYNC</td>
                 <td>标识服务用于数据同步</td>
             </tr>
+            <tr>
+                <td>FOREGROUND_SERVICE_MEDIA_PLAYBACK</td>
+                <td>标识服务用于音频后台播放与系统媒体键/通知控制</td>
+            </tr>
+            <tr>
+                <td>POST_NOTIFICATIONS</td>
+                <td>显示同步服务与音乐播放状态通知（Android 13+ 运行时请求）</td>
+            </tr>
+            <tr>
+                <td>RECEIVE_BOOT_COMPLETED</td>
+                <td>设备重启后恢复未完成的同步任务</td>
+            </tr>
+            <tr>
+                <td>READ_EXTERNAL_STORAGE</td>
+                <td>Android 12 及以下：读取本地文件用于同步到 NAS（maxSdkVersion=32）</td>
+            </tr>
+            <tr>
+                <td>WRITE_EXTERNAL_STORAGE</td>
+                <td>Android 10 及以下：保存从 NAS 下载的文件（maxSdkVersion=29）</td>
+            </tr>
+            <tr>
+                <td>REQUEST_INSTALL_PACKAGES</td>
+                <td>应用内更新：下载新版本 APK 后调起系统安装器，安装仍需您在系统界面确认</td>
+            </tr>
         </table>
 
         <h3>3.2 可选权限</h3>
+        <p>以下权限仅在您主动使用对应功能时申请，或需您在系统设置中开启；拒绝后不影响应用的核心使用，仅对应功能不可用。</p>
         <table class="tbl-perm">
             <tr>
                 <th>权限名称</th>
                 <th>使用目的</th>
             </tr>
-            <tr>
-                <td>MANAGE_EXTERNAL_STORAGE</td>
-                <td>访问 Android 11+ 的所有文件目录</td>
+            <tr class="sensitive-row">
+                <td><span class="sensitive">MANAGE_EXTERNAL_STORAGE</span></td>
+                <td><strong>敏感权限</strong>：Android 11+ 访问共享存储中的所有文件目录，仅用于您主动配置的同步目录，数据只传输至您自己绑定的 NAS 设备</td>
             </tr>
             <tr>
-                <td>ACCESS_WIFI_STATE</td>
-                <td>配合"仅 WiFi 同步"设置，获取 WiFi 连接状态</td>
+                <td>READ_MEDIA_IMAGES</td>
+                <td>Android 13+ 相册备份：读取系统媒体库中的图片，仅在您主动使用备份功能时访问</td>
             </tr>
             <tr>
-                <td>CHANGE_WIFI_STATE</td>
-                <td>监听 WiFi 状态变化以调整同步策略</td>
+                <td>READ_MEDIA_VIDEO</td>
+                <td>Android 13+ 相册备份：读取系统媒体库中的视频，仅在您主动使用备份功能时访问</td>
             </tr>
             <tr>
-                <td>WAKE_LOCK</td>
-                <td>确保后台同步任务不中断</td>
-            </tr>
-            <tr>
-                <td>POST_NOTIFICATIONS</td>
-                <td>显示服务状态通知</td>
+                <td>READ_MEDIA_VISUAL_USER_SELECTED</td>
+                <td>Android 14+ 仅授权选中的照片时，备份范围以您实际选择的照片为准</td>
             </tr>
             <tr class="sensitive-row">
                 <td><span class="sensitive">CAMERA</span></td>
@@ -299,20 +317,16 @@
                 <td><strong>敏感权限</strong>：备份通讯录到 NAS（运行时请求，仅用户主动操作时）</td>
             </tr>
             <tr class="sensitive-row">
+                <td><span class="sensitive">WRITE_CONTACTS</span></td>
+                <td><strong>敏感权限</strong>：从 NAS 恢复通讯录时写入（运行时请求，仅用户主动操作时）</td>
+            </tr>
+            <tr class="sensitive-row">
                 <td><span class="sensitive">READ_SMS</span></td>
                 <td><strong>敏感权限</strong>：备份短信到 NAS（运行时请求，仅用户主动操作时）</td>
             </tr>
             <tr class="sensitive-row">
-                <td><span class="sensitive">READ_CALL_LOG</span></td>
-                <td><strong>敏感权限</strong>：备份通话记录到 NAS（运行时请求，仅用户主动操作时）</td>
-            </tr>
-            <tr>
-                <td>BLUETOOTH / BLUETOOTH_ADMIN</td>
-                <td>Android 11 及以下：获取用户自定义蓝牙设备名称</td>
-            </tr>
-            <tr>
-                <td>BLUETOOTH_CONNECT</td>
-                <td>Android 12+：获取用户自定义蓝牙设备名称</td>
+                <td><span class="sensitive">WRITE_SMS</span></td>
+                <td><strong>敏感权限</strong>：从 NAS 恢复短信时写入（运行时请求，仅用户主动操作时）</td>
             </tr>
         </table>
     </div>
