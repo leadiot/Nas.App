@@ -1,6 +1,7 @@
 <!-- 联系人：对应 Nas.Android AppContactsActivity / Info / Edit。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import { computed, onDeactivated, onMounted, onActivated, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScCard from "@/components/ScCard.vue";
@@ -386,9 +387,9 @@ onDeactivated(() => {
             <div v-if="index" class="contacts-card-divider"></div>
             <div class="contacts-field-row">
               <ScIcon :name="group.icon" />
-              <select v-model="item.type" class="contacts-type-select" :aria-label="$t(group.label)">
+              <ScSelect v-model="item.type" class="contacts-type-select" :aria-label="$t(group.label)">
                 <option v-for="[value, label] in group.types" :key="value" :value="value">{{ $t(label) }}</option>
-              </select>
+              </ScSelect>
               <input v-model="item.value" :placeholder="$t(group.label)" />
               <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.action.delete')"
                 @click="removeField(group, index)">
@@ -425,9 +426,9 @@ onDeactivated(() => {
               <div v-if="index" class="contacts-card-divider"></div>
               <div class="contacts-field-row">
                 <ScIcon :name="group.icon" />
-                <select v-model="item.type" class="contacts-type-select" :aria-label="$t(group.label)">
+                <ScSelect v-model="item.type" class="contacts-type-select" :aria-label="$t(group.label)">
                   <option v-for="[value, label] in group.types" :key="value" :value="value">{{ $t(label) }}</option>
-                </select>
+                </ScSelect>
                 <input v-model="item.value" :placeholder="$t(group.label)" />
                 <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.action.delete')"
                   @click="removeField(group, index)">
@@ -671,6 +672,7 @@ onDeactivated(() => {
   flex: none;
   min-width: 64px;
   max-width: 92px;
+  height: 28px;
   min-height: 28px;
   margin-left: 8px;
   padding: 4px 4px 4px 8px;

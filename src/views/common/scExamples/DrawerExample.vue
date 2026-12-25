@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from "vue";
 import ScExampleBlock from "@/components/ScExampleBlock.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDrawer from "@/components/ScDrawer.vue";
 
@@ -12,6 +13,7 @@ const code = `<script setup>
 import { ref } from "vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDrawer from "@/components/ScDrawer.vue";
+import ScSelect from "@/components/ScSelect.vue";
 
 const open = ref(false);
 <\/script>
@@ -22,10 +24,10 @@ const open = ref(false);
   <ScDrawer v-model:open="open" title="高级筛选">
     <label class="field">
       <span>同步范围</span>
-      <select v-model="range">
+      <ScSelect v-model="range">
         <option value="30">最近 30 天</option>
         <option value="all">全部</option>
-      </select>
+      </ScSelect>
     </label>
     <template #actions>
       <ScButton @click="open = false">取消</ScButton>
@@ -61,11 +63,11 @@ const propsInfo = [
     <ScDrawer v-model:open="rightOpen" title="高级筛选">
       <label class="demo-field">
         <span>同步范围</span>
-        <select v-model="range">
+        <ScSelect v-model="range">
           <option value="30">最近 30 天</option>
           <option value="90">最近 90 天</option>
           <option value="all">全部</option>
-        </select>
+        </ScSelect>
       </label>
       <template #actions>
         <ScButton @click="rightOpen = false">取消</ScButton>

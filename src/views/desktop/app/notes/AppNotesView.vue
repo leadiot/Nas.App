@@ -3,6 +3,7 @@
  */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -371,22 +372,22 @@ onBeforeUnmount(() => {
       <section v-if="current" class="note-editor">
         <input v-model="title" class="note-title" :placeholder="$t('app.notes.titlePlaceholder')" @input="markDirty" />
         <div class="note-meta">
-          <select v-model.number="types" class="input note-type" @change="onTypeChange">
+          <ScSelect v-model.number="types" class="input note-type" @change="onTypeChange">
             <option :value="NOTE_TYPE.TEXT">{{ $t("app.notes.typeText") }}</option>
             <option :value="NOTE_TYPE.HTML">{{ $t("app.notes.typeHtml") }}</option>
             <option :value="NOTE_TYPE.MARKDOWN">{{ $t("app.notes.typeMarkdown") }}</option>
-          </select>
+          </ScSelect>
           <input
             v-model="folder"
             class="input note-folder"
             :placeholder="$t('common.resource.folder')"
             @input="markDirty"
           />
-          <select v-model.number="priority" class="input note-priority" @change="markDirty">
+          <ScSelect v-model.number="priority" class="input note-priority" @change="markDirty">
             <option :value="0">{{ $t("app.notes.priorityNormal") }}</option>
             <option :value="1">{{ $t("app.notes.priorityImportant") }}</option>
             <option :value="2">{{ $t("app.notes.priorityUrgent") }}</option>
-          </select>
+          </ScSelect>
           <label class="note-check">
             <input v-model="pinned" type="checkbox" @change="markDirty" />
             {{ $t("app.notes.pinned") }}

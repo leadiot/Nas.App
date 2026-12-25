@@ -7,6 +7,7 @@
 <script setup>
 import { onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScSelect from "@/components/ScSelect.vue";
 
 const props = defineProps({
   modelValue: { type: String, default: "" },
@@ -121,7 +122,7 @@ defineExpose({ focus: focusEditor });
 <template>
   <div class="rt-wrap">
     <div class="note-toolbar">
-      <select
+      <ScSelect
         class="md-btn rt-select"
         :title="$t('app.notes.rtFontSize')"
         @mousedown="saveRange"
@@ -129,7 +130,7 @@ defineExpose({ focus: focusEditor });
       >
         <option value="">{{ $t("app.notes.rtFontSize") }}</option>
         <option v-for="size in FONT_SIZES" :key="size" :value="size">{{ size }}px</option>
-      </select>
+      </ScSelect>
       <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.rtBold')" @mousedown.prevent="exec('bold')">
         <ScIcon name="format-bold" />
@@ -229,6 +230,7 @@ defineExpose({ focus: focusEditor });
 /* 字号下拉：保留表单外观，与图标按钮区分 */
 .rt-select {
   display: inline-block;
+  height: 26px;
   width: 82px;
   border: 1px solid var(--sc-outline);
   background: var(--sc-surface);

@@ -3,6 +3,7 @@
 */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import ScCard from "@/components/ScCard.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ServerAddressDialog from "@/views/common/ServerAddressDialog.vue";
@@ -246,11 +247,11 @@ async function save() {
               <span v-if="themeError" class="setting-message error">{{ themeError }}</span>
             </div>
             <div class="setting-control">
-              <select class="select" :value="themePreference" @change="changeTheme">
+              <ScSelect :model-value="themePreference" @change="changeTheme">
                 <option value="system">{{ $t("settings.language.followSystem") }}</option>
                 <option value="light">{{ $t("settings.appearance.themeLight") }}</option>
                 <option value="dark">{{ $t("settings.appearance.themeDark") }}</option>
-              </select>
+              </ScSelect>
             </div>
           </div>
 
@@ -261,11 +262,11 @@ async function save() {
               <span v-if="paletteError" class="setting-message error">{{ paletteError }}</span>
             </div>
             <div class="setting-control">
-              <select class="select" :value="palettePreference" @change="changePalette">
+              <ScSelect :model-value="palettePreference" @change="changePalette">
                 <option v-for="option in paletteOptions" :key="option.value" :value="option.value">
                   {{ $t(option.labelKey) }}
                 </option>
-              </select>
+              </ScSelect>
             </div>
           </div>
 
@@ -275,11 +276,11 @@ async function save() {
               <span class="setting-desc">{{ $t("settings.language.hint") }}</span>
             </div>
             <div class="setting-control">
-              <select class="select" :value="localePreference" @change="changeLocale">
+              <ScSelect :model-value="localePreference" @change="changeLocale">
                 <option v-for="option in localeOptions" :key="option.value" :value="option.value">
                   {{ option.label ?? $t(option.labelKey) }}
                 </option>
-              </select>
+              </ScSelect>
             </div>
           </div>
         </ScCard>
@@ -534,7 +535,7 @@ async function save() {
   overflow-wrap: anywhere;
 }
 
-.setting-control .select {
+.setting-control .sc-select {
   min-width: 160px;
 }
 
@@ -572,7 +573,7 @@ async function save() {
     flex-wrap: wrap;
   }
 
-  .setting-control .select,
+  .setting-control .sc-select,
   .setting-control .input {
     width: 100%;
     min-width: 0;

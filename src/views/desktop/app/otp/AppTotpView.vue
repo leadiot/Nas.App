@@ -1,6 +1,7 @@
 <!-- 桌面端动态口令：表格直接展示实时口令，支持复制与弹窗编辑。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
@@ -184,8 +185,8 @@ onBeforeUnmount(stopTimer);
           <label class="field"><span>{{ $t("app.totp.issuer") }}</span><input v-model="form.issuer" class="input" :placeholder="$t('app.totp.issuerHint')" /></label>
           <label class="field"><span>{{ $t("app.totp.account") }}</span><input v-model="form.account" class="input" :placeholder="$t('app.totp.accountHint')" /></label>
       <label class="field full"><span>{{ $t("app.totp.secret") }}</span><input v-model="form.secret" class="input secret" :placeholder="$t('app.totp.secretHint')" spellcheck="false" /><small>{{ $t("app.totp.secretHelper") }}</small></label>
-          <label class="field"><span>{{ $t("app.totp.algorithm") }}</span><select v-model.number="form.algorithm" class="select"><option :value="1">SHA1</option><option :value="2">SHA256</option><option :value="3">SHA512</option></select></label>
-          <label class="field"><span>{{ $t("app.totp.digits") }}</span><select v-model.number="form.digits" class="select"><option :value="4">4</option><option :value="6">6</option><option :value="8">8</option></select></label>
+          <label class="field"><span>{{ $t("app.totp.algorithm") }}</span><ScSelect v-model.number="form.algorithm"><option :value="1">SHA1</option><option :value="2">SHA256</option><option :value="3">SHA512</option></ScSelect></label>
+          <label class="field"><span>{{ $t("app.totp.digits") }}</span><ScSelect v-model.number="form.digits"><option :value="4">4</option><option :value="6">6</option><option :value="8">8</option></ScSelect></label>
           <label class="field"><span>{{ $t("app.totp.period") }}</span><input v-model="form.period" class="input" type="number" min="1" max="999" /></label>
         </div>
         <button type="submit" hidden></button>

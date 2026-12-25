@@ -1,6 +1,7 @@
 <!-- 动态口令：对应 Nas.Android AppTotpActivity / Info / Edit / Uri。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -576,19 +577,19 @@ onBeforeUnmount(() => {
         </label>
         <label class="totp-field">
           <span class="totp-label">{{ $t("app.totp.algorithm") }}</span>
-          <select v-model.number="form.algorithm" class="totp-input">
+          <ScSelect v-model.number="form.algorithm" class="totp-input">
             <option :value="1">SHA1</option>
             <option :value="2">SHA256</option>
             <option :value="3">SHA512</option>
-          </select>
+          </ScSelect>
         </label>
         <label class="totp-field">
           <span class="totp-label">{{ $t("app.totp.digits") }}</span>
-          <select v-model.number="form.digits" class="totp-input">
+          <ScSelect v-model.number="form.digits" class="totp-input">
             <option :value="4">4</option>
             <option :value="6">6</option>
             <option :value="8">8</option>
-          </select>
+          </ScSelect>
         </label>
         <label class="totp-field">
           <span class="totp-label">{{ $t("app.totp.period") }}</span>

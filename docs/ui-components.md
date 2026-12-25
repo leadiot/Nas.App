@@ -189,6 +189,12 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   拼合规则写在**独立非 scoped style 块**：插槽内容由使用方页面渲染，不带本组件 `data-v`，
   scoped 选择器无法命中；用 `.sc-input-group.sc-input-group` 重复类名稳定压过子组件自身的
   scoped 样式。用于收敛桌面列表页 9 处重复的 `.search-group` 结构。
+- `ScSelect`：原生 `<select>` 的 sc 令牌皮肤统一层，对齐旧全局 `.select`（32px 行高、描边与焦点环走
+  `--sc-outline` / `--sc-focus-ring`），`size` 取 `default / large / small`。`v-model` 支持 `.number`
+  / `.trim`；`items`（`[{ value, label | labelKey, disabled? }]`，`labelKey` 走 `$t`）与默认插槽
+  自定义 `<option>` 二选一（槽优先）；`class` / `style` / `aria-*` / `@change` / `@mousedown` 等
+  原生属性与事件经属性透传落到根 `<select>`，局部尺寸覆盖写页面 scoped `.sc-select` 规则即可。
+  全项目 15 个文件中 45 处原生 `<select>` 已标准化替换，旧全局 `.select` 样式保留作兼容。
 - `ScSwitch`：`v-model`（Boolean）、`disabled`、`@change`；`$attrs`（`aria-label` / `name` 等）
   经 `inheritAttrs: false` 透传到隐藏的原生 checkbox，保留键盘聚焦与 `role="switch"` 语义。
   颜色 / 焦点环走 sc 令牌；尺寸由 `data-platform` 差异化（桌面 40x22 白点、移动端 44x26

@@ -1,6 +1,7 @@
 <!-- 桌面端短信：可筛选、勾选的表格与弹窗编辑，不复用移动端视图。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, ref, watch } from "vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
@@ -108,7 +109,7 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
       <form id="sms-editor-form" @submit.prevent="submit">
         <div class="form-stack">
           <label class="field"><span>{{ $t("app.sms.address") }}</span><input v-model="form.address" class="input" /></label>
-          <label class="field"><span>{{ $t("common.field.type") }}</span><select v-model.number="form.type" class="select"><option v-for="item in SMS_TYPES" :key="item.value" :value="item.value">{{ $t(item.label) }}</option></select></label>
+          <label class="field"><span>{{ $t("common.field.type") }}</span><ScSelect v-model.number="form.type"><option v-for="item in SMS_TYPES" :key="item.value" :value="item.value">{{ $t(item.label) }}</option></ScSelect></label>
           <label class="field"><span>{{ $t("app.sms.body") }}</span><textarea v-model="form.body" class="input message-input" rows="7"></textarea><small>{{ $t("app.sms.charCount", { count: String(form.body || "").length }) }}</small></label>
         </div>
         <button type="submit" hidden></button>
@@ -134,7 +135,7 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
 .row-actions { display: flex; gap: 6px; }
 .row-actions :deep(.sc-button) { height: 26px; padding: 0 8px; font-size: 12px; }
 .form-stack { display: flex; flex-direction: column; gap: 14px; }
-.form-stack .input, .form-stack .select { width: 100%; }
+.form-stack .input, .form-stack .sc-select { width: 100%; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > span { color: var(--sc-on-surface-variant); font-size: 12px; }
 .field small { align-self: flex-end; color: var(--sc-on-surface-hint); }

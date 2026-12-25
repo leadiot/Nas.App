@@ -55,12 +55,16 @@
 | `NasAppShareService` | `RevokeAsync` | `POST /Api/NasAppShare/Revoke` | 终端 `Authorization` | `{ ids: [...] }` | `true` |
 
 请求体属性按 ASP.NET Core 默认 camelCase 绑定（`ResId` ↔ `resId`）；响应 DTO 字段沿用服务端小写下划线风格，客户端 Rust 用 `serde(alias)` 同时兼容驼峰与下划线。
-| `NasShareController` | `View` | `GET /Api/NasShare/View/{token}` | `[AllowAnonymous]` | token | 服务端直出轻量 HTML（文件名、大小、预览/下载按钮、失效提示），**不经过 Vue SPA** |
+| `NasShareController` | `View` | `GET /Api/NasShare/View/{token}` | `[AllowAnonymous]` | token | 从 HTML 模板渲染轻量落地页（文件名、大小、预览/下载按钮、失效提示），**不经过 Vue SPA** |
 | `NasShareController` | `Df` | `GET /Api/NasShare/Df/{token}`（可带 `?download=1`） | `[AllowAnonymous]` | token + 票据 | `PhysicalFile(..., enableRangeProcessing: true)` 流式返回 |
 
 `NasAppShareService` 去掉 `Service` 后缀后 ControllerName 为 `NasAppShare`（`/Api/NasAppShare`），`NasShareController` 的 ControllerName 为 `NasShare`（`/Api/NasShare`），两者前缀不同、不会撞路由；都避开 `wwwroot` 静态目录，保证 `UseStaticFiles()` 不抢先命中。落地页里的预览、下载按钮分别指向 `/Api/NasShare/Df/{token}` 与 `/Api/NasShare/Df/{token}?download=1`。
 
 `state` 为服务端计算出的展示状态：`1 有效 / 2 已过期 / 3 次数用尽 / 4 已撤销 / 5 文件已失效`，客户端只做映射展示，不自行推算。
+
+**DAO 不冗余 `file_name` 与 `state` 列**：`state` 依赖时间、访问次数、`row_status` 及文件当前是否存活，属派生值，落库必然需要同步任务或重算，反而产生双写来源；`file_name` 按「`res_id` 实时引用、展示当前文件名」的决策读取 `nas_res_file`，列表页按 `resIds` 一次批量查询（无 N+1），落地页本就需要解析文件路径与大小。两者只出现在响应 DTO `NasAppShareDto` 中。若后续改为「分享时文件名快照」，再单独加 `file_name` 一列即可（不改 `state`）。
+
+**落地页 HTML 由运行时模板渲染**：`Nas.Net/data/share/view.html` 与 `invalid.html`（发布包对应 `release/Nas.Web/data/share/`）通过 `NasAppShareTemplate` 按内容根目录下的 `data/share` 读取并缓存（按文件修改时间自动热加载），以单次正则替换 `{{SHARE:KEY}}` 占位符注入已完成 HTML 编码的值；模板作为运行数据文件而非编译资源（不动 `Nas.Net.csproj`），改版式/文案/多语言无需重新编译，也避开 `wwwroot` 静态目录。注意 `Env.dataUri = /data` 会把 `data/` 映射为静态目录，故模板只允许包含占位符与样式，不得写入任何凭据或敏感信息。
 
 ### 2.3 访问次数与访问票据（核心）
 
@@ -130,7 +134,7 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 | 前端 API | `src/api/index.js` | 导出 `remoteShareCreate` / `remoteShareList` / `remoteShareRevoke` |
 | 页面注册 | `pageKeys.js`（`shares`）、`desktopNav.js`、`mobileNav.js`（`mine` 分区 `extras`）与 `ProfilesView.vue` | 桌面侧边菜单与移动端「我的」均可进入「我的分享」 |
 | 通用逻辑 | 新增 `composables/useFileShare.js` | 有效期预设、状态文案映射、复制链接（含 fallback）、系统浏览器打开 |
-| 创建弹窗 | 新增 `views/common/FileShareDialog.vue` | `ScDialog` + `ScInput` + `ScSegmented` + 自定义到期时间，成功后切结果态 |
+| 创建弹窗 | 新增 `views/common/FileShareDialog.vue` | `ScDialog` + `ScInput` + `ScSelect` + 自定义到期时间，成功后切结果态 |
 | 管理页 | 新增 `views/common/SharesView.vue` | `ScPage` + 桌面 `ScTable` / 移动 `ScList` + `ScSwipeRow`，共用 composable |
 | 入口 | `views/desktop/remote/{Public,Device}View.vue`、`views/mobile/remote/RemoteSpaceView.vue` | 选中 1 个文件时加「分享」按钮/左滑动作 |
 | 文案 | 新增 `i18n/messages/share/{zh-CN,zh-TW,en}.js`，聚合进三个 `locales/*.js` | zh-CN / zh-TW / en |
@@ -145,6 +149,8 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 | `Nas.Server/App/Share/NasAppShareService.cs` | `AddAsync` / `GetPagesAsync` / `RevokeAsync` |
 | `Nas.Server/App/Share/Dvo/NasAppShareDvo.cs` | 创建请求/响应与撤销请求 DTO |
 | `Nas.Net/Controllers/NasShareController.cs` | `[AllowAnonymous]` + `[NoJsonResult]` 的 `View` / `Df` |
+| `Nas.Server/App/Share/NasAppShareTemplate.cs` | 模板加载、修改时间热重载与 `{{SHARE:KEY}}` 单次占位符渲染 |
+| `Nas.Net/data/share/view.html`、`invalid.html` 与 `release/Nas.Web/data/share/` 同名副本 | 落地页与失效页 HTML 模板，运行时数据文件，不编译为资源、不复制到 bin |
 | `Nas.Dao/Helper/NasDbHelper.cs`、`Nas.Net/init/sql/nas-upgrade.sql`（及两处 release 副本） | `VER` 14→15，建表与索引迁移 |
 | `Nas.Net/appsettings.json` | `Share:BaseUrl` 配置项 |
 
@@ -161,7 +167,7 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 
 - 输入项：
   - **可访问次数**：`ScInput` 数字，空或 `0` = 不限，正整数上限 `999999`；提示「每打开一次分享链接计一次，同一次打开内的预览与下载不重复计数」。
-  - **有效期限**：`ScSegmented` 预设「1 天 / 7 天 / 30 天 / 永久 / 自定义」，自定义用日期时间选择器，提交时转为毫秒时间戳；`0` = 永久。
+  - **有效期限**：`ScSelect`（`:items="presetItems"`，`labelKey` 走 i18n）下拉预设「1 天 / 7 天 / 30 天 / 永久 / 自定义」，自定义用日期时间选择器，提交时转为毫秒时间戳；`0` = 永久。
 - 提交中锁定按钮防重复提交；失败保留弹窗与已填值并 toast 错误。
 - 成功后切换结果态：只读链接输入框 +「复制链接」+「打开预览」+「完成」；显著提示「仅局域网内可访问」。
 - 复制链接沿用 `ScExampleBlock.vue` 的 `navigator.clipboard.writeText` + `fallbackCopy`（textarea + `execCommand`）策略，避免 http 非安全上下文下剪贴板 API 不可用。
@@ -205,6 +211,8 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 | 27 | `UseStaticFiles()` 早于 `UseRouting()` | 分享路由避开 `wwwroot` 已有路径，管理接口 `/Api/NasAppShare`、匿名访问 `/Api/NasShare` | 服务端 |
 | 28 | HTML / 文件流被统一 JSON 信封包装 | `View` / `Df` 动作标 `[NoJsonResult]`，仿照 `NasFileController` | 服务端 |
 | 29 | Service 与 Controller 路由冲突 | `NasAppShareService` 映射 `/Api/NasAppShare`、`NasShareController` 映射 `/Api/NasShare`，前缀不同不冲突 | 服务端 |
+| 30 | `nas_app_share` 是否冗余 `file_name` / `state` | **不加**：`state` 是派生值、`file_name` 按 `res_id` 实时读取；两者仅在 `NasAppShareDto` 输出 | 服务端 |
+| 31 | 落地页 HTML 内联在 C# 中难以维护 | 抽为 `data/share/*.html` 运行时模板（不编译为资源），单次占位符替换 + 编码值注入，修改时间热重载；不含敏感信息（`Env.dataUri=/data` 可静态访问） | 服务端 |
 
 ## 5. 一期不做 / 后续扩展
 

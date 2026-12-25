@@ -1,6 +1,7 @@
 <!-- 桌面端联系人：表格展示，行内编辑/删除与弹窗表单，不复用移动端视图。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, nextTick, ref, watch } from "vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
@@ -236,7 +237,7 @@ function chooseFile(event) {
             :aria-labelledby="`contact-tab-${activeGroup.key}`"
           >
             <div v-for="(item, index) in form[activeGroup.key]" :key="index" class="field-row">
-              <select v-model="item.type" class="select"><option v-for="[value, label] in activeGroup.types" :key="value" :value="value">{{ $t(label) }}</option></select>
+              <ScSelect v-model="item.type"><option v-for="[value, label] in activeGroup.types" :key="value" :value="value">{{ $t(label) }}</option></ScSelect>
               <input v-model="item.value" class="input" :placeholder="$t(activeGroup.label)" />
               <ScButton type="danger" v-if="form[activeGroup.key].length > 1" :aria-label="$t('common.action.delete')" @click="form[activeGroup.key].splice(index, 1)"><ScIcon name="trash" /></ScButton>
             </div>
@@ -279,7 +280,7 @@ function chooseFile(event) {
 .field > span { color: var(--sc-on-surface-variant); font-size: 12px; }
 .field-group { padding: 2px; }
 .field-row { display: flex; gap: 8px; margin-bottom: 8px; }
-.field-row .select { width: 116px; }
+.field-row .sc-select { width: 116px; }
 .field-row .input { flex: 1; min-width: 0; }
 .field-row :deep(.sc-button svg) { width: 16px; height: 16px; }
 .textarea { height: auto; padding: 8px 10px; resize: vertical; }

@@ -6,6 +6,7 @@
 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -338,23 +339,23 @@ onDeactivated(() => {
         </label>
         <label class="gtd-field">
           <span>{{ $t("app.gtd.criticality") }}</span>
-          <select v-model.number="form.criticality" class="ap-select">
+          <ScSelect v-model.number="form.criticality" class="ap-select">
             <option v-for="n in 4" :key="n" :value="n">{{ $t(`app.gtd.criticalityLevel${n}`) }}</option>
-          </select>
+          </ScSelect>
         </label>
         <label class="gtd-field">
           <span>{{ $t("common.field.priority") }}</span>
-          <select v-model.number="form.priority" class="ap-select">
+          <ScSelect v-model.number="form.priority" class="ap-select">
             <option v-for="n in 3" :key="n" :value="n">{{ $t(`app.gtd.priorityLevel${n}`) }}</option>
-          </select>
+          </ScSelect>
         </label>
         <label class="gtd-field">
           <span>{{ $t("common.field.status") }}</span>
-          <select v-model.number="form.handle" class="ap-select">
+          <ScSelect v-model.number="form.handle" class="ap-select">
             <option :value="GTD_HANDLE.TODO">{{ $t("app.gtd.handleTodo") }}</option>
             <option :value="GTD_HANDLE.DOING">{{ $t("app.gtd.handleDoing") }}</option>
             <option :value="GTD_HANDLE.DONE">{{ $t("common.state.done") }}</option>
-          </select>
+          </ScSelect>
         </label>
       </ScCard>
 

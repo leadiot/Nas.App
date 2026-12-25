@@ -7,6 +7,7 @@
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from "vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScDrawer from "@/components/ScDrawer.vue";
@@ -558,12 +559,12 @@ onBeforeUnmount(() => {
       </p>
       <label v-else class="dialog-field">
         <span>{{ $t("sync.logs.clearScope") }}</span>
-        <select v-model="clearDays" class="select">
+        <ScSelect v-model="clearDays">
           <option v-for="day in CLEAR_DAY_OPTIONS" :key="day" :value="String(day)">
             {{ $t("sync.logs.clearDays", { days: day }) }}
           </option>
           <option value="0">{{ $t("sync.logs.clearAll") }}</option>
-        </select>
+        </ScSelect>
       </label>
       <template #actions>
         <ScButton :disabled="busy" @click="closeDialog">
@@ -618,48 +619,48 @@ onBeforeUnmount(() => {
     <ScDrawer v-model:open="advancedOpen" :title="$t('sync.logs.advancedTitle')" width="min(340px, 88vw)">
       <label class="field">
         <span>{{ $t("sync.logs.folder") }}</span>
-        <select v-model="filters.folderId" class="select" @change="search">
+        <ScSelect v-model="filters.folderId" @change="search">
           <option value="">{{ $t("common.option.all") }}</option>
           <option v-for="folder in folders" :key="folder.id" :value="folder.id">
             {{ folder.name }}
           </option>
-        </select>
+        </ScSelect>
       </label>
       <label class="field">
         <span>{{ $t("sync.folders.syncDirection") }}</span>
-        <select v-model="filters.dir" class="select" @change="search">
+        <ScSelect v-model="filters.dir" @change="search">
           <option value="">{{ $t("common.option.all") }}</option>
           <option v-for="item in dirOptions" :key="item.value" :value="item.value">
             {{ $t(item.label) }}
           </option>
-        </select>
+        </ScSelect>
       </label>
       <label class="field">
         <span>{{ $t("sync.logs.syncOperation") }}</span>
-        <select v-model="filters.opt" class="select" @change="search">
+        <ScSelect v-model="filters.opt" @change="search">
           <option value="">{{ $t("common.option.all") }}</option>
           <option v-for="item in optOptions" :key="item.value" :value="item.value">
             {{ $t(item.label) }}
           </option>
-        </select>
+        </ScSelect>
       </label>
       <label class="field">
         <span>{{ $t("sync.logs.syncStatus") }}</span>
-        <select v-model="filters.handle" class="select" @change="search">
+        <ScSelect v-model="filters.handle" @change="search">
           <option value="">{{ $t("common.option.all") }}</option>
           <option v-for="item in handleOptions" :key="item.value" :value="item.value">
             {{ $t(item.label) }}
           </option>
-        </select>
+        </ScSelect>
       </label>
       <label class="field">
         <span>{{ $t("sync.logs.syncResult") }}</span>
-        <select v-model="filters.result" class="select" @change="search">
+        <ScSelect v-model="filters.result" @change="search">
           <option value="">{{ $t("common.option.all") }}</option>
           <option v-for="item in resultOptions" :key="item.value" :value="item.value">
             {{ $t(item.label) }}
           </option>
-        </select>
+        </ScSelect>
       </label>
       <template #actions>
         <ScButton :disabled="loading" @click="resetFilters">

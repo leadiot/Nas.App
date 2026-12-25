@@ -3,6 +3,7 @@
 */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { nextTick, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -511,29 +512,29 @@ onMounted(() => load());
       <div class="form-grid">
         <div class="form-row">
           <label>{{ $t("common.field.status") }}</label>
-          <select v-model.number="form.handle" class="select">
+          <ScSelect v-model.number="form.handle">
             <option v-for="(key, value) in HANDLE_KEYS" :key="value" :value="Number(value)">
               {{ $t(key) }}
             </option>
-          </select>
+          </ScSelect>
         </div>
 
         <div class="form-row">
           <label>{{ $t("app.gtd.criticality") }}</label>
-          <select v-model.number="form.criticality" class="select">
+          <ScSelect v-model.number="form.criticality">
             <option v-for="(key, value) in CRITICALITY_KEYS" :key="value" :value="Number(value)">
               {{ $t(key) }}
             </option>
-          </select>
+          </ScSelect>
         </div>
 
         <div class="form-row">
           <label>{{ $t("common.field.priority") }}</label>
-          <select v-model.number="form.priority" class="select">
+          <ScSelect v-model.number="form.priority">
             <option v-for="(key, value) in PRIORITY_KEYS" :key="value" :value="Number(value)">
               {{ $t(key) }}
             </option>
-          </select>
+          </ScSelect>
         </div>
 
         <div class="form-row">
@@ -543,20 +544,20 @@ onMounted(() => load());
 
         <div class="form-row">
           <label>{{ $t("app.gtd.remind") }}</label>
-          <select v-model.number="form.remind" class="select" disabled>
+          <ScSelect v-model.number="form.remind" disabled>
             <option v-for="(key, value) in REMIND_KEYS" :key="value" :value="Number(value)">
               {{ $t(key) }}
             </option>
-          </select>
+          </ScSelect>
         </div>
 
         <div class="form-row">
           <label>{{ $t("app.gtd.notice") }}</label>
-          <select v-model.number="form.notice" class="select" disabled>
+          <ScSelect v-model.number="form.notice" disabled>
             <option v-for="(key, value) in NOTICE_KEYS" :key="value" :value="Number(value)">
               {{ $t(key) }}
             </option>
-          </select>
+          </ScSelect>
         </div>
 
       </div>

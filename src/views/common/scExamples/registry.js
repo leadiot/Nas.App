@@ -62,6 +62,12 @@ export const scExamples = [
     component: example(() => import("./InputGroupExample.vue")),
   },
   {
+    key: "select",
+    name: "ScSelect",
+    group: "base",
+    component: example(() => import("./SelectExample.vue")),
+  },
+  {
     key: "dialog",
     name: "ScDialog",
     group: "base",

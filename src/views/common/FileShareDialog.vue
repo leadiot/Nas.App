@@ -3,11 +3,11 @@
  * 表单态填写可访问次数与有效期限，提交成功后切到结果态展示服务端生成的链接。
  */
 <script setup>
-import { computed, ref, watch } from "vue";
+import { ref, watch } from "vue";
 import ScButton from "@/components/ScButton.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScInput from "@/components/ScInput.vue";
-import ScSegmented from "@/components/ScSegmented.vue";
 import {
   copyShareLink,
   createShare,
@@ -35,9 +35,7 @@ const busy = ref(false);
 const error = ref("");
 const result = ref(null);
 
-const presetItems = computed(() =>
-  EXPIRE_PRESETS.map((item) => ({ key: item.key, label: t(item.labelKey) })),
-);
+const presetItems = EXPIRE_PRESETS.map((item) => ({ value: item.key, labelKey: item.labelKey }));
 
 watch(open, (value) => {
   if (value) {
@@ -115,7 +113,7 @@ function openLink() {
 
       <label class="share-field">
         <span>{{ $t("share.field.expire") }}</span>
-        <ScSegmented v-model="preset" :items="presetItems" :aria-label="$t('share.field.expire')" wrap />
+        <ScSelect v-model="preset" :items="presetItems" :aria-label="$t('share.field.expire')" />
       </label>
 
       <label v-if="preset === 'custom'" class="share-field">
@@ -156,7 +154,6 @@ function openLink() {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-width: min(420px, 78vw);
 }
 
 .share-file {
@@ -172,6 +169,10 @@ function openLink() {
   flex-direction: column;
   gap: 6px;
   font-size: 13px;
+}
+
+.share-field .sc-select {
+  width: 100%;
 }
 
 .share-hint {

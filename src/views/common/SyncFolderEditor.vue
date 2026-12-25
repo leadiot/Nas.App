@@ -6,6 +6,7 @@
 <script setup>
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
+import ScSelect from "@/components/ScSelect.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScInput from "@/components/ScInput.vue";
@@ -948,60 +949,60 @@ function chooseRemotePath() {
       <template v-else-if="activeTab === 'policy'">
         <div class="form-row">
           <label>{{ $t("sync.folders.syncDirection") }}</label>
-          <select v-model.number="form.sync" class="select" :disabled="mediaSource">
+          <ScSelect v-model.number="form.sync" :disabled="mediaSource">
             <option v-for="item in SYNC_OPTIONS" :key="item.value" :value="item.value">
               {{ $t(item.label) }}
             </option>
-          </select>
+          </ScSelect>
           <span v-if="mediaSource" class="hint">{{ $t("sync.folders.albumUploadOnly") }}</span>
         </div>
 
         <div class="form-row">
           <label>{{ $t("sync.folders.syncPolicy") }}</label>
-          <select v-model.number="form.inc" class="select" :disabled="incDisabled">
+          <ScSelect v-model.number="form.inc" :disabled="incDisabled">
             <option v-for="item in INC_OPTIONS" :key="item.value" :value="item.value">
               {{ $t(item.label) }}
             </option>
-          </select>
+          </ScSelect>
           <span v-if="incDisabled" class="hint">{{ $t("sync.folders.twoWayFullOnly") }}</span>
         </div>
 
         <div class="form-row">
           <label>{{ $t("sync.folders.deletePolicy") }}</label>
-          <select v-model.number="form.dss" class="select" :disabled="form.sync === SYNC_MODE.UPLOAD">
+          <ScSelect v-model.number="form.dss" :disabled="form.sync === SYNC_MODE.UPLOAD">
             <option v-for="item in DSS_OPTIONS" :key="item.value" :value="item.value">
               {{ $t(item.label) }}
             </option>
-          </select>
+          </ScSelect>
           <span class="hint">{{ $t("sync.folders.deletePolicyHint") }}</span>
         </div>
 
         <div class="form-row">
           <label>{{ $t("sync.folders.conflictPolicy") }}</label>
-          <select v-model.number="form.css" class="select" :disabled="form.sync === SYNC_MODE.UPLOAD">
+          <ScSelect v-model.number="form.css" :disabled="form.sync === SYNC_MODE.UPLOAD">
             <option v-for="item in CSS_OPTIONS" :key="item.value" :value="item.value">
               {{ $t(item.label) }}
             </option>
-          </select>
+          </ScSelect>
           <span class="hint">{{ $t("sync.folders.conflictPolicyHint") }}</span>
         </div>
 
         <div class="form-row">
           <label>{{ $t("sync.folders.frequency") }}</label>
           <ScInputGroup class="frequency-group">
-            <select v-model.number="form.feqType" class="select freq-mode">
+            <ScSelect v-model.number="form.feqType" class="select freq-mode">
               <option v-for="item in FEQ_OPTIONS" :key="item.value" :value="item.value">
                 {{ $t(item.label) }}
               </option>
-            </select>
+            </ScSelect>
             <ScInput v-model.number="form.feqQty" class="input size-input" type="number" min="1" max="366" :clearable="false"
               :disabled="form.feqType !== FREQUENCY.INTERVAL && form.feqType !== FREQUENCY.AT" />
-            <select v-model.number="form.feqUnit" class="select size-unit"
+            <ScSelect v-model.number="form.feqUnit" class="select size-unit"
               :disabled="form.feqType !== FREQUENCY.INTERVAL && form.feqType !== FREQUENCY.AT">
               <option v-for="item in FEQ_UNITS" :key="item.value" :value="item.value">
                 {{ $t(item.label) }}
               </option>
-            </select>
+            </ScSelect>
           </ScInputGroup>
         </div>
 
@@ -1042,11 +1043,11 @@ function chooseRemotePath() {
           <ScInputGroup class="size-group">
             <input v-model.number="form.minSizeValue" class="input size-input" type="number" min="0"
               :disabled="!form.minSizeEnabled" />
-            <select v-model.number="form.minSizeUnit" class="select size-unit" :disabled="!form.minSizeEnabled">
+            <ScSelect v-model.number="form.minSizeUnit" class="select size-unit" :disabled="!form.minSizeEnabled">
               <option v-for="unit in SIZE_UNITS" :key="unit.value" :value="unit.value">
                 {{ unit.label }}
               </option>
-            </select>
+            </ScSelect>
           </ScInputGroup>
         </div>
 
@@ -1058,11 +1059,11 @@ function chooseRemotePath() {
           <ScInputGroup class="size-group">
             <input v-model.number="form.maxSizeValue" class="input size-input" type="number" min="0"
               :disabled="!form.maxSizeEnabled" />
-            <select v-model.number="form.maxSizeUnit" class="select size-unit" :disabled="!form.maxSizeEnabled">
+            <ScSelect v-model.number="form.maxSizeUnit" class="select size-unit" :disabled="!form.maxSizeEnabled">
               <option v-for="unit in SIZE_UNITS" :key="unit.value" :value="unit.value">
                 {{ unit.label }}
               </option>
-            </select>
+            </ScSelect>
           </ScInputGroup>
         </div>
       </template>
