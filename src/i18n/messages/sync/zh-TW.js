@@ -176,7 +176,7 @@ export default {
   "sync.folders.remoteDir": "遠端目錄",
   "sync.folders.remoteNode": "遠端節點",
   "sync.folders.remotePath": "遠端路徑",
-  "sync.folders.remotePathPlaceholder": "留空則依節點自動產生",
+  "sync.folders.remotePathPlaceholder": "點選右側選擇，或由節點自動產生",
   "sync.folders.restoreFromServer": "從遠端恢復",
   "sync.folders.restoreNone": "沒有需要恢復的目錄",
   "sync.folders.restored": "已恢復 {count} 個同步目錄，啟動前請確認同步方向",

@@ -176,7 +176,7 @@ export default {
   "sync.folders.remoteDir": "Remote folder",
   "sync.folders.remoteNode": "Remote node",
   "sync.folders.remotePath": "Remote path",
-  "sync.folders.remotePathPlaceholder": "Leave blank to generate from the node",
+  "sync.folders.remotePathPlaceholder": "Choose on the right, or generate from the node",
   "sync.folders.restoreFromServer": "Restore from remote",
   "sync.folders.restoreNone": "Nothing to restore",
   "sync.folders.restored": "Restored {count} folders. Confirm the sync direction before starting.",
