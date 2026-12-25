@@ -13,9 +13,12 @@ const LOG_DIR: &str = "logs";
 const LOG_PREFIX: &str = "nas";
 /// 有界队列：磁盘卡住时丢弃日志而不是无限增长内存。
 const QUEUE_CAPACITY: usize = 4096;
-/// 单文件超过 20MB 轮转，保留最近 3 个历史文件。
+/// 单文件超过 20MB 轮转，同一天最多保留 3 个历史文件。
 const MAX_LOG_BYTES: u64 = 20 * 1024 * 1024;
-const MAX_LOG_FILES: u32 = 3;
+const MAX_ROTATIONS: u32 = 3;
+/// 日志目录默认最多保留 5 个文件（含当前正在写入的文件），超出的旧文件自动删除。
+/// 可用 NAS_LOG_KEEP_FILES 覆盖，设为 0 表示不限制。
+const DEFAULT_KEEP_FILES: usize = 5;
 /// 每 256 行或 1 秒刷盘一次，不再逐行 flush。
 const FLUSH_LINES: u64 = 256;
 const FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);
@@ -71,6 +74,70 @@ pub fn enabled(level: &str) -> bool {
     level_of(level) >= LOG_LEVEL.load(Ordering::Relaxed)
 }
 
+/// 日志目录保留的文件数上限：显式设置 NAS_LOG_KEEP_FILES 时优先，默认 5；0 表示不限制。
+/// 进程启动时读取一次并缓存，与其他 NAS_LOG_* 开关保持一致。
+fn keep_files() -> usize {
+    static KEEP: OnceLock<usize> = OnceLock::new();
+    *KEEP.get_or_init(|| {
+        std::env::var("NAS_LOG_KEEP_FILES")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .unwrap_or(DEFAULT_KEEP_FILES)
+    })
+}
+
+/// 只认本模块生成的 nas-YYYY-MM-DD[.N].log，避免误删日志目录里的其他文件。
+fn is_log_file(name: &str) -> bool {
+    let Some(stem) = name
+        .strip_prefix(&format!("{LOG_PREFIX}-"))
+        .and_then(|s| s.strip_suffix(".log"))
+    else {
+        return false;
+    };
+    let (date, seq) = match stem.split_once('.') {
+        Some((d, n)) => (d, Some(n)),
+        None => (stem, None),
+    };
+    date.len() == 10
+        && date.as_bytes()[4] == b'-'
+        && date.as_bytes()[7] == b'-'
+        && date
+            .bytes()
+            .enumerate()
+            .all(|(i, b)| b.is_ascii_digit() || i == 4 || i == 7)
+        && seq.map_or(true, |n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// 目录内只保留最近 keep 个日志文件，其余按文件名（日期 + 轮转序号）从旧到新删除。
+/// active 是当前正在写入的文件名，跳过它以免时钟回拨时删掉活跃文件。
+fn prune(dir: &Path, keep: usize, active: Option<&str>) {
+    if keep == 0 {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !is_log_file(&name) || Some(name.as_str()) == active {
+            continue;
+        }
+        if !entry.metadata().map(|m| m.is_file()).unwrap_or(false) {
+            continue;
+        }
+        files.push((name, entry.path()));
+    }
+    if files.len() <= keep {
+        return;
+    }
+    // 文件名形如 nas-YYYY-MM-DD[.N].log，字典序即时间由旧到新。
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    for (_, path) in files.iter().take(files.len() - keep) {
+        let _ = fs::remove_file(path);
+    }
+}
+
 /// 初始化同步日志，重复调用会被忽略。
 ///
 /// 文件写入放在独立线程上：调度器等 async 上下文只往通道发一行文本，
@@ -83,6 +150,8 @@ pub fn init(data_dir: &Path, default_level: &str) {
     configure_level(default_level);
     let dir = data_dir.join(LOG_DIR);
     let _ = fs::create_dir_all(&dir);
+    // 启动时先收敛历史遗留文件，不必等第一条日志写入。
+    prune(&dir, keep_files(), None);
     let (tx, rx) = mpsc::sync_channel::<String>(QUEUE_CAPACITY);
     if std::thread::Builder::new()
         .name("nas-log".to_string())
@@ -244,16 +313,19 @@ fn write(level: &str, scope: &str, message: &str) {
 
 impl Writer {
     fn open(&mut self, dir: &Path, date: &str) -> Option<File> {
-        let path = dir.join(format!("{LOG_PREFIX}-{date}.log"));
+        let name = format!("{LOG_PREFIX}-{date}.log");
+        let path = dir.join(&name);
         let file = OpenOptions::new().create(true).append(true).open(&path).ok()?;
         self.date = date.to_string();
         self.size = file.metadata().map(|meta| meta.len()).unwrap_or(0);
+        // 跨天或轮转打开新文件时收敛总数，避免逐行扫描目录。
+        prune(dir, keep_files(), Some(&name));
         Some(file)
     }
 
     fn rotate(&self, dir: &Path) {
         let path = dir.join(format!("{LOG_PREFIX}-{}.log", self.date));
-        for index in (1..MAX_LOG_FILES).rev() {
+        for index in (1..MAX_ROTATIONS).rev() {
             let from = dir.join(format!("{LOG_PREFIX}-{}.{index}.log", self.date));
             let to = dir.join(format!("{LOG_PREFIX}-{}.{}.log", self.date, index + 1));
             if from.exists() {
@@ -302,11 +374,87 @@ impl Writer {
 
 #[cfg(test)]
 mod tests {
-    use super::write;
+    use super::{is_log_file, prune, write};
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn test_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("nas-log-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
 
     #[test]
     fn logging_without_initialization_is_safe() {
         // 单元测试可能未初始化全局 logger；此时只写 stderr，不应做文件 I/O。
         write("DEBUG", "test", "before init");
+    }
+
+    #[test]
+    fn is_log_file_accepts_only_own_naming() {
+        assert!(is_log_file("nas-2026-12-25.log"));
+        assert!(is_log_file("nas-2026-12-25.1.log"));
+        assert!(!is_log_file("nas-2026-12-25.bak.log"));
+        assert!(!is_log_file("nas-2026-12-25.log.tmp"));
+        assert!(!is_log_file("config.json"));
+    }
+
+    #[test]
+    fn prune_keeps_only_newest_five_log_files() {
+        let dir = test_dir("prune-five");
+        for name in [
+            "nas-2026-01-01.log",
+            "nas-2026-01-02.log",
+            "nas-2026-01-03.1.log",
+            "nas-2026-01-03.log",
+            "nas-2026-01-04.log",
+            "nas-2026-01-05.log",
+            "nas-2026-01-06.log",
+            "config.json",
+        ] {
+            fs::write(dir.join(name), "x").unwrap();
+        }
+        prune(&dir, 5, None);
+        let mut left: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            vec![
+                "config.json",
+                "nas-2026-01-03.1.log",
+                "nas-2026-01-03.log",
+                "nas-2026-01-04.log",
+                "nas-2026-01-05.log",
+                "nas-2026-01-06.log",
+            ]
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn prune_respects_active_file_and_unlimited() {
+        let dir = test_dir("prune-active");
+        for name in [
+            "nas-2026-01-01.log",
+            "nas-2026-01-02.log",
+            "nas-2026-01-03.log",
+            "nas-2026-01-04.log",
+        ] {
+            fs::write(dir.join(name), "x").unwrap();
+        }
+        // 时钟回拨时活跃文件名可能排在最前，仍须保留，且只删候选中最旧的。
+        prune(&dir, 2, Some("nas-2026-01-01.log"));
+        assert!(dir.join("nas-2026-01-01.log").exists());
+        assert!(dir.join("nas-2026-01-03.log").exists());
+        assert!(dir.join("nas-2026-01-04.log").exists());
+        assert!(!dir.join("nas-2026-01-02.log").exists());
+
+        prune(&dir, 0, None);
+        assert!(dir.join("nas-2026-01-01.log").exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 }
