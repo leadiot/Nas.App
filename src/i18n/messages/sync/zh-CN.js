@@ -42,7 +42,7 @@ export default {
   "sync.files.description": "浏览所选同步目录中的本地文件，可进入子目录或打开文件预览。",
 
   // sync.quickRule（同步文件快捷添加排除规则）
-  "sync.quickRule.add": "加规则",
+  "sync.quickRule.add": "添加过滤规则",
   "sync.quickRule.ext": "排除扩展名",
   "sync.quickRule.name": "排除文件名",
   "sync.quickRule.path": "排除路径",

@@ -8,15 +8,15 @@ import { PAGE_KEYS } from "@/pageKeys";
 
 export const QUICK_ENTRIES = [
   { code: "text", icon: "description", titleKey: "common.type.text", descKey: "quick.text.desc", page: PAGE_KEYS.docText },
-  { code: "image", icon: "image", titleKey: "common.type.image", descKey: "quick.image.desc", page: PAGE_KEYS.docImage },
+  { code: "image", icon: "file_image", titleKey: "common.type.image", descKey: "quick.image.desc", page: PAGE_KEYS.docImage },
   { code: "audio", icon: "audio_file", titleKey: "common.type.audio", descKey: "quick.audio.desc", page: PAGE_KEYS.docAudio },
   { code: "video", icon: "video_file", titleKey: "common.type.video", descKey: "quick.video.desc", page: PAGE_KEYS.docVideo },
-  { code: "office", icon: "article", titleKey: "common.type.office", descKey: "quick.office.desc", page: PAGE_KEYS.docOffice },
+  { code: "office", icon: "file_table", titleKey: "common.type.office", descKey: "quick.office.desc", page: PAGE_KEYS.docOffice },
   { code: "archive", icon: "folder_zip", titleKey: "quick.type.archive", descKey: "quick.archive.desc", page: PAGE_KEYS.docArchive },
   { code: "contacts", icon: "contacts", titleKey: "menu.app.contacts", descKey: "quick.contacts.desc", page: PAGE_KEYS.contacts },
   { code: "sms", icon: "sms", titleKey: "menu.app.sms", descKey: "quick.sms.desc", page: PAGE_KEYS.sms },
-  { code: "notes", icon: "notes", titleKey: "menu.app.notes", descKey: "quick.notes.desc", page: PAGE_KEYS.notes },
-  { code: "gtd", icon: "task", titleKey: "quick.app.gtd", descKey: "quick.gtd.desc", page: PAGE_KEYS.gtd },
+  { code: "notes", icon: "note", titleKey: "menu.app.notes", descKey: "quick.notes.desc", page: PAGE_KEYS.notes },
+  { code: "gtd", icon: "sticker_check", titleKey: "quick.app.gtd", descKey: "quick.gtd.desc", page: PAGE_KEYS.gtd },
   { code: "totp", icon: "key", titleKey: "menu.app.totp", descKey: "quick.totp.desc", page: PAGE_KEYS.totp },
   // 音乐：歌单本地优先存储，同步走 music_sync；首页网格补位到 4×3 满格
   { code: "music", icon: "library_music", titleKey: "menu.app.music", descKey: "quick.music.desc", page: PAGE_KEYS.music },
@@ -34,7 +34,7 @@ export const ALL_APP_ENTRIES = [
   // 相册/通话记录：功能有待完善
   // { code: "photo", icon: "image", titleKey: "menu.app.photo", page: PAGE_KEYS.photo },
   // { code: "calllog", icon: "call_log", titleKey: "menu.app.calllog", page: PAGE_KEYS.calllog },
-  { code: "game2048", icon: "gamepad", titleKey: "menu.app.game2048", page: PAGE_KEYS.game2048 },
+  { code: "game2048", icon: "game", titleKey: "menu.app.game2048", page: PAGE_KEYS.game2048 },
   // 分享管理：仅作为全部应用入口，不占首页 4×3 网格
-  { code: "shares", icon: "send", titleKey: "share.myShares", page: PAGE_KEYS.shares },
+  { code: "shares", icon: "share", titleKey: "share.myShares", page: PAGE_KEYS.shares },
 ];

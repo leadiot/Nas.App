@@ -315,14 +315,16 @@ onDeactivated(stopStatusTimer);
       <template #cell-status="{ row }">
         <div class="task-status">
           <span class="state" :class="{ on: isRunning(row) }">{{ statusText(row) }}</span>
-          <ScButton icon v-if="isRunning(row)" class="stop" :title="$t('sync.tasks.stop')"
-            :aria-label="$t('sync.tasks.stop')" :disabled="busy" @click="run(row, 'stop')">
-            <ScIcon name="stop" />
-          </ScButton>
-          <ScButton icon v-else class="start" :title="$t('sync.tasks.start')" :aria-label="$t('sync.tasks.start')"
-            :disabled="busy" @click="run(row, 'start')">
-            <ScIcon name="play_arrow" />
-          </ScButton>
+          <div class="row-actions">
+            <ScButton icon class="stop" v-if="isRunning(row)" :title="$t('sync.tasks.stop')"
+              :aria-label="$t('sync.tasks.stop')" :disabled="busy" @click.stop="run(row, 'stop')">
+              <ScIcon name="stop" />
+            </ScButton>
+            <ScButton icon class="start" v-else :title="$t('sync.tasks.start')" :aria-label="$t('sync.tasks.start')"
+              :disabled="busy" @click.stop="run(row, 'start')">
+              <ScIcon name="play_arrow" />
+            </ScButton>
+          </div>
         </div>
       </template>
       <template #cell-actions="{ row }">

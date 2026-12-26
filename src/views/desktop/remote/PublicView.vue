@@ -227,7 +227,7 @@ onMounted(async () => {
         <div v-if="row.type !== FILE_TYPE.DIR" class="row-actions">
           <ScButton icon :title="$t('share.action.create')" :aria-label="$t('share.action.create')"
             @click.stop="openShare(row)">
-            <ScIcon name="send" />
+            <ScIcon name="share" />
           </ScButton>
         </div>
       </template>

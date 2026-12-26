@@ -333,10 +333,12 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 统一图标组件，SVG 内联且颜色继承 `currentColor`；全项目一律用 `ScIcon`，
 兼容转发层已删除。
 
-- **命名**：默认采用 **Material Symbols 官方 `snake_case` 名称**（rounded 风格、FILL 1 实心）。
+- **命名**：统一 `snake_case`，默认采用 **Material Symbols 官方名称**（rounded 风格、FILL 1 实心）。
   路径表 `components/scMaterialIcons.js` 由 `@material-symbols/svg-400` 按需提取生成（自动生成，
-  勿手改），`viewBox="0 -960 960 960"`；Material 未收录的品牌/平台图标（`atomgit`、`github`、
-  `gitee`、`qq`、`wechat`）在 `ScIcon.vue` 的 `CUSTOM_ICONS` 手写（沿用各自 viewBox，如 `atomgit` 1024）。
+  勿手改），`viewBox="0 -960 960 960"`；Material 未收录的图标在 `ScIcon.vue` 的 `CUSTOM_ICONS` 手写：
+  品牌/平台类（`atomgit`、`github`、`gitee`、`qq`、`wechat`，沿用各自 viewBox，如 `atomgit` 1024）、
+  补充的 Material Design Icons 通用图标（`file_image`、`file_table`、`note`、`sticker_check`、
+  `share_variant`，取自 `@mdi/js` 7.4.47，24×24 viewBox）及原有 2048 图标（`game`，1024 画布）。
 - **`filled`**（默认 `true`）对应 FILL 轴：`false` 取 FILL 0 路径（目前用于 `favorite` 空心态，
   如 `<ScIcon name="favorite" :filled="isFavorite" />`）。
 - **`size`** 设置显示尺寸：数字按 `px`，字符串按 CSS 尺寸（支持 `rem`、`em`、`var(--token)` 等）；

@@ -42,7 +42,7 @@ export default {
   "sync.files.description": "瀏覽所選同步目錄中的本機檔案，可進入子目錄或開啟檔案預覽。",
 
   // sync.quickRule（同步檔案快速新增排除規則）
-  "sync.quickRule.add": "加規則",
+  "sync.quickRule.add": "新增篩選規則",
   "sync.quickRule.ext": "排除副檔名",
   "sync.quickRule.name": "排除檔名",
   "sync.quickRule.path": "排除路徑",

@@ -42,7 +42,7 @@ export default {
   "sync.files.description": "Browse local files in the selected sync folder, enter subfolders, or open file previews.",
 
   // sync.quickRule (quick exclusion rules from sync file rows)
-  "sync.quickRule.add": "Add rule",
+  "sync.quickRule.add": "Add filter rule",
   "sync.quickRule.ext": "Exclude this extension",
   "sync.quickRule.name": "Exclude this file name",
   "sync.quickRule.path": "Exclude this path",
