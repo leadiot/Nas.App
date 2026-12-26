@@ -386,8 +386,8 @@ onDeactivated(stopStatusTimer);
       <ScButton :disabled="editorBusy" @click="requestCloseEditor">
         {{ $t("common.action.cancel") }}
       </ScButton>
-      <ScButton type="primary" :disabled="editorBusy || editorRunning" :loading="editorBusy || editorRunning"
-        :aria-busy="editorBusy || editorRunning" @click="editorRef?.save()">
+      <ScButton type="primary" :disabled="editorBusy || editorRunning" :loading="editorBusy"
+        :aria-busy="editorBusy" @click="editorRef?.save()">
         {{ $t("common.action.save") }}
       </ScButton>
     </template>

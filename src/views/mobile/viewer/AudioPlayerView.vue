@@ -60,11 +60,11 @@ const mode = computed(() => modeLabelKey.value);
 const modeIcon = computed(
   () =>
     ({
-      sequential: "list",
+      sequential: "playlist_play",
       repeatAll: "repeat",
-      repeatOne: "repeat-one",
+      repeatOne: "repeat_one",
       shuffle: "shuffle",
-    })[state.mode] || "list",
+    })[state.mode] || "playlist_play",
 );
 const canDeleteCurrent = computed(
   () => Boolean(current.value && (current.value.resId || current.value.deletePath)),

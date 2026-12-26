@@ -1,13 +1,13 @@
 <!--
  * 移动端图片浏览器：对齐 Nas.Android ImageViewerActivity 的交互——
- * 全屏黑底、按系统配置选择上下（默认）或左右滑动翻页、顶部文件名与「n / total」、底部上一张/下一张/旋转/分享/删除，
+ * 满屏黑底、按系统配置选择上下（默认）或左右滑动翻页、顶部文件名与「n / total」、底部上一张/下一张/旋转/分享/删除，
  * 单击切换上下工具栏，双击与捏合缩放、放大后拖拽平移；加载中给出转圈、文件名与序号提示。
  * 同目录图片列表由 common/filePreview 单例提供，返回后列表页由 KeepAlive 保留目录层级。
 -->
 <script setup>
 import ScActionSheet from "@/components/ScActionSheet.vue";
 import ScButton from "@/components/ScButton.vue";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -21,7 +21,6 @@ import { PAGE_KEYS } from "@/pageKeys";
 import { preferences } from "@/preferences";
 import { errorText } from "@/utils/format";
 import { previewFile, removePreviewEntry, setPreviewIndex } from "@/views/common/filePreview";
-import { useBackHandler } from "@/composables/useBackHandler";
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 8;
@@ -30,7 +29,6 @@ const DOUBLE_TAP_MS = 300;
 const SWIPE_ANIM_MS = 240;
 
 const stage = ref(null);
-const pageEl = ref(null);
 // 加载提示延迟显示：翻页时图片常命中缓存，立即闪一行文字反而像卡顿；
 // 180ms 后才出提示，重试时立即显示。
 const showLoading = ref(false);
@@ -39,13 +37,8 @@ const failed = ref(false);
 // 点击重试时给图片地址追加时间戳，强制 WebView 重新请求（不改动当前路径本身）。
 const reloadToken = ref(0);
 const barsVisible = ref(true);
-const fullscreen = ref(false);
 const confirmOpen = ref(false);
 const busy = ref(false);
-
-// 系统返回键：删除确认框由 ScDialog 内部接管，这里只处理退出全屏
-// （都关不掉时由布局退页面）
-useBackHandler(fullscreen, exitFullscreen);
 
 // 原生按 resId 在目录列表里反查当前位置；这里用打开时算好的 index。
 const images = computed(() => {
@@ -371,69 +364,8 @@ function rotate() {
   resetTransform();
 }
 
-// —— 全屏：优先使用系统全屏，WebView 不支持时保留页面级全屏 ——
-let nativeFullscreen = false;
-
-async function enterFullscreen() {
-  try {
-    await pageEl.value?.requestFullscreen?.();
-    nativeFullscreen = document.fullscreenElement === pageEl.value;
-  } catch {
-    nativeFullscreen = false;
-  }
-  fullscreen.value = true;
-  barsVisible.value = true;
-  document.body.dataset.viewerFullscreen = "1";
-}
-
-function exitFullscreen() {
-  // 必须先同步复位本地状态：Android WebView 上 document.exitFullscreen() 的 Promise
-  // 可能永不落定，若等它返回，fullscreen 会一直为 true，返回键被永久卡在「先退全屏」分支。
-  const native = nativeFullscreen && Boolean(document.fullscreenElement);
-  nativeFullscreen = false;
-  fullscreen.value = false;
-  barsVisible.value = true;
-  delete document.body.dataset.viewerFullscreen;
-  if (native) {
-    try {
-      document.exitFullscreen().catch(() => {});
-    } catch {
-      // 已经退出时忽略
-    }
-  }
-}
-
-function toggleFullscreen() {
-  if (fullscreen.value) {
-    exitFullscreen();
-  } else {
-    enterFullscreen();
-  }
-}
-
-function onFullscreenChange() {
-  if (nativeFullscreen && !document.fullscreenElement && fullscreen.value) {
-    nativeFullscreen = false;
-    fullscreen.value = false;
-    barsVisible.value = true;
-    delete document.body.dataset.viewerFullscreen;
-  }
-}
-
-function onKeydown(event) {
-  if (event.key === "Escape" && fullscreen.value) {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    exitFullscreen();
-  }
-}
-
 function close() {
   // 与原生 btnBack → finish 一致：返回键一次离开查看器。
-  // 全屏在 WebView 中几乎没有视觉变化，若先退全屏再返回，用户会以为按钮失效。
-  if (fullscreen.value) {
-    exitFullscreen();
-  }
   if (!goBack()) {
     goTo(PAGE_KEYS.sync);
   }
@@ -683,18 +615,7 @@ async function removeCurrent() {
   }
 }
 
-onMounted(() => {
-  window.addEventListener("keydown", onKeydown);
-  document.addEventListener("fullscreenchange", onFullscreenChange);
-});
-
 onBeforeUnmount(() => {
-  window.removeEventListener("keydown", onKeydown);
-  document.removeEventListener("fullscreenchange", onFullscreenChange);
-  if (fullscreen.value) {
-    exitFullscreen();
-  }
-  delete document.body.dataset.viewerFullscreen;
   if (tapTimer) {
     clearTimeout(tapTimer);
     tapTimer = null;
@@ -708,11 +629,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div
-    ref="pageEl"
-    class="image-viewer"
-    :class="{ fullscreen, 'bars-hidden': !barsVisible }"
-  >
+  <div class="image-viewer" :class="{ 'bars-hidden': !barsVisible }">
     <div
       ref="stage"
       class="stage"
@@ -789,14 +706,6 @@ onBeforeUnmount(() => {
       <button type="button" class="bar-btn" :aria-label="$t('viewer.image.rotate')" @click="rotate">
         <ScIcon name="rotate_right" />
       </button>
-      <button
-        type="button"
-        class="bar-btn"
-        :aria-label="fullscreen ? $t('viewer.image.exitFullscreen') : $t('common.action.fullscreen')"
-        @click="toggleFullscreen"
-      >
-        <ScIcon :name="fullscreen ? 'fullscreen_exit' : 'fullscreen'" />
-      </button>
       <button type="button" class="bar-btn" :aria-label="$t('common.action.share')" @click="openShare">
         <ScIcon name="share" />
       </button>
@@ -845,13 +754,6 @@ onBeforeUnmount(() => {
   height: 100%;
   overflow: hidden;
   background: #000000;
-}
-
-.image-common.action.fullscreen {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  height: auto;
 }
 
 .stage {

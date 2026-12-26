@@ -576,7 +576,7 @@ function onRowKeydown(event, row) {
     <template #footer>
       <div class="mobile-footer">
         <ScButton type="primary" block :disabled="editorBusy || editorRunning"
-          :loading="editorBusy || editorRunning" :aria-busy="editorBusy || editorRunning"
+          :loading="editorBusy" :aria-busy="editorBusy"
           @click="editorRef?.save()">
           {{ $t("common.action.save") }}
         </ScButton>
