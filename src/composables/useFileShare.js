@@ -1,5 +1,13 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { remoteShareCreate, remoteShareList, remoteShareRevoke } from "@/api";
+import {
+  remoteDownloadToCache,
+  remoteShareCreate,
+  remoteShareList,
+  remoteShareRevoke,
+  systemShareFile,
+  systemShareText,
+} from "@/api";
+import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -69,6 +77,31 @@ export function expiryFromPreset(preset, customMs = 0) {
 
 export function createShare(resId, maxUses = 0, expireTime = 0, note = "") {
   return remoteShareCreate(String(resId), maxUses, expireTime, note);
+}
+
+/** 快速分享链接：按默认规则（不限次数、7 天有效、无备注）建链并拉起系统分享面板。 */
+export async function shareLinkViaSystem(file) {
+  if (!file?.id) return;
+  const title = file.name || "";
+  const created = await createShare(file.id, 0, expiryFromPreset("day7"), "");
+  const url = created?.url;
+  if (!url) return;
+  if (await systemShareText(title, url)) return;
+  if (navigator.share) {
+    await navigator.share({ title, text: url, url });
+    return;
+  }
+  await copyShareLink(url);
+  showToast(t("share.hint.systemShareUnsupported"));
+}
+
+/** 快速分享文件本体：流式下载到应用缓存，再由 FileProvider 交给系统分享面板。 */
+export async function shareFileViaSystem(file) {
+  if (!file?.id) return;
+  const title = file.name || "";
+  const path = await remoteDownloadToCache(file.id, title);
+  if (await systemShareFile(title, path)) return;
+  throw new Error(t("share.hint.systemShareUnsupported"));
 }
 
 export function fetchShares(page = 1, limit = 50) {

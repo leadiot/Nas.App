@@ -7,6 +7,7 @@ pub mod contacts_plugin;
 pub mod display_plugin;
 pub mod media_plugin;
 pub mod network_plugin;
+pub mod share_plugin;
 pub mod sms_plugin;
 pub mod storage_plugin;
 pub mod updater_plugin;

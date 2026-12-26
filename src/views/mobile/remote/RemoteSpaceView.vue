@@ -4,6 +4,7 @@
  -->
 <script setup>
 import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
+import ScActionSheet from "@/components/ScActionSheet.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
@@ -23,13 +24,18 @@ import { goTo as goPage } from "@/navigate";
 import { setMobileTitle } from "@/mobileNav";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
-import { usePageToast } from "@/composables/useToast";
+import { toastError, usePageToast } from "@/composables/useToast";
 import { FILE_TYPE } from "@/enums";
 import { errorText, formatSize } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
 import { fileIconName } from "@/utils/fileIcon";
 import { useBackHandler } from "@/composables/useBackHandler";
-import FileShareDialog from "@/views/common/FileShareDialog.vue";
+import { shareFileViaSystem, shareLinkViaSystem } from "@/composables/useFileShare";
+
+const SHARE_SHEET_ITEMS = [
+  { key: "link", labelKey: "share.action.shareLink", hintKey: "share.hint.shareLinkDesc", icon: "link" },
+  { key: "file", labelKey: "share.action.shareFile", hintKey: "share.hint.shareFileDesc", icon: "download" },
+];
 
 const props = defineProps({
   // devices / public / secret
@@ -161,9 +167,10 @@ function selectRow(row) {
   toggle(row);
 }
 
-// 分享弹窗（私密空间无入口）
+// 系统分享方式选择（私密空间无入口）
 const shareOpen = ref(false);
 const shareTarget = ref(null);
+const shareBusy = ref(false);
 
 function openShareFor(row) {
   if (props.space === "secret" || row.type === FILE_TYPE.DIR) return;
@@ -171,6 +178,25 @@ function openShareFor(row) {
   selectRow(row);
   shareTarget.value = { id: row.id, name: row.name };
   shareOpen.value = true;
+}
+
+async function onShareChoice(key) {
+  const target = shareTarget.value;
+  if (!target || shareBusy.value) return;
+  shareBusy.value = true;
+  try {
+    if (key === "link") {
+      await shareLinkViaSystem(target);
+    } else if (key === "file") {
+      await shareFileViaSystem(target);
+    }
+    shareOpen.value = false;
+  } catch (e) {
+    toastError(errorText(e));
+    shareOpen.value = false;
+  } finally {
+    shareBusy.value = false;
+  }
 }
 
 function openRenameFor(row) {
@@ -423,7 +449,15 @@ function onRowClick(row) {
       </template>
     </ScDialog>
 
-    <FileShareDialog v-model:open="shareOpen" :file="shareTarget" />
+    <ScActionSheet
+      v-model:open="shareOpen"
+      :title="$t('share.title')"
+      :subtitle="shareTarget?.name || ''"
+      :items="SHARE_SHEET_ITEMS"
+      :busy="shareBusy"
+      :busy-text="$t('share.hint.preparing')"
+      @select="onShareChoice"
+    />
 
   </ScPage>
 </template>

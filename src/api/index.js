@@ -652,6 +652,21 @@ export function setScreenOrientation(landscape) {
   return invoke("set_screen_orientation", { landscape });
 }
 
+// 系统分享：notification 面板拉起前由原生层处理链接或缓存文件；
+// 返回原生层是否已处理，非 Android 由前端降级 Web Share API。
+export function systemShareText(title, text) {
+  return invoke("system_share_text", { title, text });
+}
+
+export function systemShareFile(title, path) {
+  return invoke("system_share_file", { title, path });
+}
+
+// 远端文件流式下载到应用缓存目录，供 FileProvider 暴露给系统分享面板。
+export function remoteDownloadToCache(id, name) {
+  return invoke("remote_download_to_cache", { id: String(id), name });
+}
+
 // 桌面端 portable 免安装版自更新：安装版走 tauri-plugin-updater，
 // portable 走下面这组命令（读 latest.json 的 portable 段 + 独立 helper 覆盖）。
 export function desktopIsPortable() {

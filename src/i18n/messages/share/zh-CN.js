@@ -7,6 +7,8 @@ export default {
   "share.action.copy": "复制链接",
   "share.action.open": "打开预览",
   "share.action.revoke": "撤销",
+  "share.action.shareLink": "分享链接",
+  "share.action.shareFile": "分享文件",
 
   "share.field.maxUses": "可访问次数",
   "share.field.maxUsesPlaceholder": "0 或留空表示不限",
@@ -28,6 +30,10 @@ export default {
   "share.hint.created": "分享已创建",
   "share.hint.revoked": "已撤销所选分享",
   "share.hint.empty": "暂无分享记录",
+  "share.hint.shareLinkDesc": "生成局域网链接并调用系统分享（7 天有效、不限次数）",
+  "share.hint.shareFileDesc": "下载原文件并通过系统分享发送，不受访问次数与有效期限制",
+  "share.hint.systemShareUnsupported": "当前设备不支持系统分享，已复制分享链接",
+  "share.hint.preparing": "正在准备分享…",
 
   "share.confirm.revoke": "确定撤销选中的 {count} 条分享吗？撤销后链接立即失效。",
 

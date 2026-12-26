@@ -7,6 +7,8 @@ export default {
   "share.action.copy": "Copy Link",
   "share.action.open": "Open Preview",
   "share.action.revoke": "Revoke",
+  "share.action.shareLink": "Share Link",
+  "share.action.shareFile": "Share File",
 
   "share.field.maxUses": "Maximum Visits",
   "share.field.maxUsesPlaceholder": "0 or empty for unlimited",
@@ -28,6 +30,10 @@ export default {
   "share.hint.created": "Share created",
   "share.hint.revoked": "Selected shares revoked",
   "share.hint.empty": "No shares yet",
+  "share.hint.shareLinkDesc": "Create a LAN link and open the system share sheet (7 days, unlimited visits)",
+  "share.hint.shareFileDesc": "Download the original file and send it via system share, bypassing visit limits and expiry",
+  "share.hint.systemShareUnsupported": "System sharing is unavailable; the share link has been copied",
+  "share.hint.preparing": "Preparing share…",
 
   "share.confirm.revoke": "Revoke {count} selected share(s)? Their links will stop working immediately.",
 

@@ -4,7 +4,7 @@ use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
 use crate::state::AppState;
 use serde::Serialize;
-#[cfg(desktop)]
+use tauri::Manager;
 use tokio::io::AsyncWriteExt;
 
 use super::{normalize_name, parse_i64, parse_ids, require_terminal};
@@ -489,4 +489,66 @@ pub async fn remote_share_revoke(
     }
 
     api::share_revoke(&state.http, &info, ids).await
+}
+
+/// 将远端文件流式下载到应用缓存目录，供 Android / HarmonyOS 系统分享面板以
+/// FileProvider content:// URI 发送文件本体；鉴权令牌只在应用内部使用，不外泄给第三方应用。
+#[tauri::command]
+pub async fn remote_download_to_cache(
+    state: tauri::State<'_, AppState>,
+    app: tauri::AppHandle,
+    id: String,
+    name: String,
+) -> AppResult<String> {
+    let info = require_terminal(state.inner())?;
+    let id = parse_i64(&id, "文件编号")?.to_string();
+    let safe_name: String = name
+        .trim()
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("")
+        .chars()
+        .filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+        .take(120)
+        .collect();
+    let safe_name = if safe_name.is_empty() {
+        format!("file_{id}")
+    } else {
+        safe_name
+    };
+
+    let dir = app
+        .path()
+        .cache_dir()
+        .map_err(|error| AppError::Io(error.to_string()))?
+        .join("share");
+    tokio::fs::create_dir_all(&dir).await?;
+    let target = dir.join(format!("{id}_{safe_name}"));
+    let partial = dir.join(format!("{id}_{safe_name}.part"));
+    let _ = tokio::fs::remove_file(&target).await;
+
+    let url = api::download_url(&info, &id);
+    let response = state
+        .http
+        .get(&url)
+        .header(api::TOKEN_NAME, api::build_authorization(&info))
+        .send()
+        .await
+        .map_err(AppError::from_reqwest)?;
+    if !response.status().is_success() {
+        return Err(AppError::Http(format!(
+            "下载文件失败：HTTP {}",
+            response.status()
+        )));
+    }
+
+    let mut file = tokio::fs::File::create(&partial).await?;
+    let mut stream = response;
+    while let Some(chunk) = stream.chunk().await.map_err(AppError::from_reqwest)? {
+        file.write_all(&chunk).await?;
+    }
+    file.flush().await?;
+    drop(file);
+    tokio::fs::rename(&partial, &target).await?;
+    Ok(target.to_string_lossy().to_string())
 }

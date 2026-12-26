@@ -5,13 +5,15 @@
  * 同目录图片列表由 common/filePreview 单例提供，返回后列表页由 KeepAlive 保留目录层级。
 -->
 <script setup>
+import ScActionSheet from "@/components/ScActionSheet.vue";
 import ScButton from "@/components/ScButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
-import { localDelete, remoteDelete } from "@/api";
-import { showToast } from "@/composables/useToast";
+import { localDelete, remoteDelete, systemShareFile } from "@/api";
+import { shareFileViaSystem, shareLinkViaSystem } from "@/composables/useFileShare";
+import { showToast, toastError } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
@@ -77,6 +79,15 @@ const canDeleteRemote = computed(() => {
   return Boolean(item && !item.local && item.resId);
 });
 const canDelete = computed(() => canDeleteRemote.value || Boolean(current.value && !isRemote.value && current.value.path));
+
+// 远端带 resId 的图片可走统一分享链路（链接 / 文件本体）；其余走系统文件分享或 Web Share 降级。
+const canShareRemote = computed(() => Boolean(current.value && !current.value.local && current.value.resId));
+const shareItems = [
+  { key: "link", labelKey: "share.action.shareLink", hintKey: "share.hint.shareLinkDesc", icon: "link" },
+  { key: "file", labelKey: "share.action.shareFile", hintKey: "share.hint.shareFileDesc", icon: "download" },
+];
+const shareOpen = ref(false);
+const shareBusy = ref(false);
 
 // http(s)/data/blob/file 直接交给 WebView；本地路径转 Tauri asset 协议。
 function resolveSrc(path) {
@@ -568,9 +579,51 @@ function mimeOf(name) {
   return types[ext] ?? "image/jpeg";
 }
 
+function openShare() {
+  if (!current.value || !src.value) return;
+  if (canShareRemote.value) {
+    shareOpen.value = true;
+    return;
+  }
+  share();
+}
+
+async function onShareChoice(key) {
+  const item = current.value;
+  if (!item || shareBusy.value) return;
+  shareBusy.value = true;
+  try {
+    if (key === "link") {
+      await shareLinkViaSystem({ id: item.resId, name: item.name });
+    } else if (key === "file") {
+      await shareFileViaSystem({ id: item.resId, name: item.name });
+    }
+    shareOpen.value = false;
+  } catch (error) {
+    toastError(errorText(error));
+    shareOpen.value = false;
+  } finally {
+    shareBusy.value = false;
+  }
+}
+
 async function share() {
   if (!current.value || !src.value) {
     return;
+  }
+  const name = current.value.name || "image.jpg";
+  // 本地图片优先走原生系统分享面板；FileProvider 路径受限时由 SharePlugin 兜底复制到 cache。
+  if (
+    typeof window !== "undefined" &&
+    "__TAURI_INTERNALS__" in window &&
+    current.value.path &&
+    !isRemote.value
+  ) {
+    try {
+      if (await systemShareFile(name, current.value.path)) return;
+    } catch {
+      // 原生桥不可用时降级 Web Share
+    }
   }
   try {
     // asset 协议返回的本地文件在 WebView 中可直接 fetch 成 Blob，再交给系统分享
@@ -579,14 +632,14 @@ async function share() {
       throw new Error(String(response.status));
     }
     const blob = await response.blob();
-    const file = new File([blob], current.value.name || "image.jpg", {
+    const file = new File([blob], name, {
       type: blob.type || mimeOf(current.value.name),
     });
     if (!navigator.canShare?.({ files: [file] })) {
       showToast(t("viewer.image.shareUnsupported"));
       return;
     }
-    await navigator.share({ files: [file], title: current.value.name });
+    await navigator.share({ files: [file], title: name });
   } catch (error) {
     if (error?.name !== "AbortError") {
       showToast(t("viewer.image.shareFailed"));
@@ -744,7 +797,7 @@ onBeforeUnmount(() => {
       >
         <ScIcon :name="fullscreen ? 'fullscreen_exit' : 'fullscreen'" />
       </button>
-      <button type="button" class="bar-btn" :aria-label="$t('common.action.share')" @click="share">
+      <button type="button" class="bar-btn" :aria-label="$t('common.action.share')" @click="openShare">
         <ScIcon name="share" />
       </button>
       <button
@@ -772,6 +825,16 @@ onBeforeUnmount(() => {
         </ScButton>
       </template>
     </ScDialog>
+
+    <ScActionSheet
+      v-model:open="shareOpen"
+      :title="$t('share.title')"
+      :subtitle="current?.name || ''"
+      :items="shareItems"
+      :busy="shareBusy"
+      :busy-text="$t('share.hint.preparing')"
+      @select="onShareChoice"
+    />
   </div>
 </template>
 

@@ -190,6 +190,8 @@ pub fn run() {
         .plugin(plugins::network_plugin::init())
         // 屏幕方向桥：移动端视频播放器切换横竖屏。
         .plugin(plugins::display_plugin::init())
+        // 系统分享桥：移动端拉起系统分享面板发送链接或缓存文件。
+        .plugin(plugins::share_plugin::init())
         // Android 安装器桥：应用内更新下载完成后调起系统安装器。
         .plugin(plugins::updater_plugin::init());
     #[cfg(desktop)]
@@ -356,6 +358,7 @@ pub fn run() {
             commands::remote_delete,
             commands::remote_media_url,
             commands::remote_download_url,
+            commands::remote_download_to_cache,
             commands::remote_text,
             #[cfg(desktop)]
             commands::remote_open,
@@ -452,6 +455,8 @@ pub fn run() {
             commands::autostart_set,
             commands::browser_open,
             commands::set_screen_orientation,
+            commands::system_share_text,
+            commands::system_share_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
