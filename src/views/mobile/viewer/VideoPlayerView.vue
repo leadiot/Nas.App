@@ -540,7 +540,7 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: #ffffff;
+  color: var(--sc-on-image);
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -610,8 +610,8 @@ onBeforeUnmount(() => {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.42);
-  color: #ffffff;
+  background: var(--sc-overlay);
+  color: var(--sc-on-image);
   transform: translate(-50%, -50%);
 }
 
@@ -627,8 +627,8 @@ onBeforeUnmount(() => {
   z-index: 4;
   padding: 10px 18px;
   border-radius: 20px;
-  background: rgba(0, 0, 0, 0.62);
-  color: #ffffff;
+  background: var(--sc-overlay-strong);
+  color: var(--sc-on-image);
   font-size: 14px;
   transform: translate(-50%, -50%);
 }

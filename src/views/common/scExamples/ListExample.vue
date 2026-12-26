@@ -66,7 +66,7 @@ const propsItem = [
   { name: "subtitle", type: "string", default: '""', desc: "副标题，显示在标题下" },
   { name: "active", type: "boolean", default: "false", desc: "键盘 / 选中高亮态" },
   { name: "arrow", type: "boolean", default: "true", desc: "是否显示右侧箭头" },
-  { name: "iconTone", type: "string", default: '"default"', desc: "图标色调：default 主色 / folder 目录金色（--sc-folder）" },
+  { name: "iconTone", type: "string", default: '"default"', desc: "图标色调：default 主色 / folder 目录强调色（--sc-highlight）" },
   { name: "leading / icon / trailing", type: "slot", default: "—", desc: "前置区（勾选框等）/ 图标区 / 尾部区（如时间）" },
   { name: "default", type: "slot", default: "—", desc: "文案主体，可替代 title / subtitle" },
 ];

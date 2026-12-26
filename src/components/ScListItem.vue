@@ -18,7 +18,7 @@ defineProps({
   divided: { type: Boolean, default: true },
   /** 是否显示右侧箭头 */
   arrow: { type: Boolean, default: true },
-  /** 图标色调：default 用主色，folder 用目录金色（--sc-folder），底色不变 */
+  /** 图标色调：default 用主色，folder 用强调色（--sc-highlight），底色不变 */
   iconTone: { type: String, default: "default" },
 });
 </script>
@@ -95,7 +95,7 @@ defineProps({
 }
 
 .sc-list-item__icon--folder {
-  color: var(--sc-folder);
+  color: var(--sc-highlight);
 }
 
 .sc-list-item__leading {

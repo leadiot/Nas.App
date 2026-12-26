@@ -165,9 +165,9 @@ onDeactivated(() => {
   <ScPage layout="flush">
     <template #actions>
       <template v-if="active && canManage">
-      <button type="button" class="appbar-btn" :aria-label="$t('common.action.add')" @click="openCreate">
+      <ScButton variant="on-primary" icon :aria-label="$t('common.action.add')" @click="openCreate">
         <ScIcon name="add" />
-      </button>
+      </ScButton>
       </template>
     </template>
 

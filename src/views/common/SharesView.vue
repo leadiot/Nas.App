@@ -151,10 +151,10 @@ onActivated(() => load(1, false));
   <ScPage fill :title="$t('share.myShares')" :description="$t('share.description')">
     <!-- 移动端：刷新移入宿主顶栏图标按钮；单条操作走左滑，无批量选择故不显示批量撤销 -->
     <template #actions>
-      <button v-if="mobile" type="button" class="appbar-btn" :disabled="loading"
+      <ScButton variant="on-primary" icon v-if="mobile" :disabled="loading"
         :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" @click="load(1, false)">
         <ScIcon name="refresh" />
-      </button>
+      </ScButton>
     </template>
 
     <div v-if="!mobile" class="toolbar">

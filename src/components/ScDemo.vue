@@ -179,7 +179,7 @@ const ICON_SAMPLES = [
         <template v-if="platform === 'mobile'">
           <ScAppBar title="示例页面" :show-back="true">
             <template #actions>
-              <button type="button" class="appbar-btn" aria-label="刷新"><ScIcon name="refresh" /></button>
+              <ScButton variant="on-primary" icon aria-label="刷新"><ScIcon name="refresh" /></ScButton>
             </template>
           </ScAppBar>
           <ScNoticeBar :items="[{ id: 'demo', level: 'warning', messageKey: 'layout.state.offlineModeHint' }]" />

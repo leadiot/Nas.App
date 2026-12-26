@@ -4,32 +4,7 @@
   --tabbar-height: 56px;
 }
 
-/* ── 顶栏操作按钮：ScPage 的 #actions 由宿主 ScAppBar 渲染，按钮样式共用 ── */
-.appbar-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--sc-on-primary);
-}
-
-.appbar-btn svg {
-  width: 22px;
-  height: 22px;
-}
-
-.appbar-btn:active {
-  background: color-mix(in srgb, var(--sc-on-primary) 16%, transparent);
-}
-
-.appbar-btn:disabled {
-  opacity: 0.5;
-}
+/* ── 顶栏操作按钮统一用 ScButton variant="on-primary" icon（见 ScButton.vue） ── */
 
 /* ── 全宽列表：配合 ScPage layout="flush" 去掉页面边衬后直接贴边 ── */
 .mobile-list {
@@ -138,7 +113,7 @@
 }
 
 .cell-icon.dir {
-  color: var(--sc-folder);
+  color: var(--sc-highlight);
 }
 
 .cell-icon svg {
@@ -211,7 +186,7 @@
   height: 56px;
   border-radius: 50%;
   background: var(--sc-primary-soft);
-  color: var(--sc-folder);
+  color: var(--sc-highlight);
 }
 
 .mobile-empty-icon svg {
@@ -401,6 +376,15 @@
   min-width: 36px;
   height: 36px;
   min-height: 36px;
+}
+
+/* 顶栏主色底按钮保持 40×40 圆形触控区，不套用 36px 方形图标按钮尺寸 */
+.mobile .sc-button--on-primary.sc-button--icon.sc-button {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  border-radius: 50%;
 }
 
 .mobile .search-input {

@@ -479,16 +479,14 @@ function onRowKeydown(event, row) {
        因此不再需要 Teleport 时代的 active 守卫。 -->
   <ScPage :title="$t('menu.space.local')" layout="fill">
     <template #actions>
-      <button
-        type="button"
-        class="appbar-btn"
+      <ScButton variant="on-primary" icon
         :disabled="busy"
         :title="$t('sync.folders.create')"
         :aria-label="$t('sync.folders.create')"
         @click="onCreate"
       >
         <ScIcon name="add" />
-      </button>
+      </ScButton>
       <ScPopupMenu
         :items="MENU_ITEMS"
         align="end"
@@ -710,7 +708,7 @@ function onRowKeydown(event, row) {
   height: 40px;
   border-radius: 50%;
   background: var(--sc-primary-soft);
-  color: var(--sc-folder);
+  color: var(--sc-highlight);
 }
 
 .mf-icon svg {

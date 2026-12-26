@@ -24,7 +24,6 @@
   --sc-background: var(--bg);
   --sc-surface: var(--panel);
   --sc-surface-variant: var(--panel-alt);
-  --sc-surface-inverse: var(--hover);
   --sc-row: var(--row-bg);
 
   /* ---------- 前景文本（对齐 Android text_primary/secondary/hint） ---------- */
@@ -53,8 +52,7 @@
   --sc-info: var(--muted);
   --sc-on-info: var(--on-info);
 
-  /* ---------- 特殊图标色（目录金色等，固定值不随主题派生） ---------- */
-  --sc-folder: #ffd700;
+  /* ---------- 固定功能色（不随主题派生） ---------- */
   --sc-brand-gitee: #c71d23;
   --sc-brand-github: #24292f;
   --sc-brand-atomgit: #d81e06;
@@ -63,6 +61,14 @@
   --sc-swipe-muted: #525252;
   /* 沉浸式查看器深色铺底（图片/音频/视频/预览页共用，不随明暗主题改变） */
   --sc-immersive-bg: #171a20;
+  /* 遮罩：对话框 / 抽屉 / 预览浮层 / 扫码取景，层级由浅到深 */
+  --sc-overlay: rgba(0, 0, 0, 0.35);
+  --sc-overlay-medium: rgba(0, 0, 0, 0.45);
+  --sc-overlay-strong: rgba(0, 0, 0, 0.55);
+  /* 图片上的前景与半透明按钮底、滑块与开关白色 thumb */
+  --sc-on-image: #ffffff;
+  --sc-on-image-soft: rgba(255, 255, 255, 0.18);
+  --sc-thumb: #ffffff;
 
   /* ---------- GTD 紧要性色阶（四级，双端共用；集中定义便于主题与换肤） ---------- */
   --sc-criticality-1: #ef5350;

@@ -120,8 +120,8 @@ function onInput(event) {
 
 /* 深色播放器：白色滑块 + 半透明轨道 + 主题色填充 */
 .sc-slider--dark {
-  --sc-slider-track: rgba(255, 255, 255, 0.2);
+  --sc-slider-track: var(--sc-on-image-soft);
   --sc-slider-fill: var(--sc-primary);
-  --sc-slider-thumb: #fff;
+  --sc-slider-thumb: var(--sc-thumb);
 }
 </style>

@@ -185,7 +185,7 @@ useBackHandler(() => open.value, requestClose);
   align-items: center;
   justify-content: center;
   padding: var(--sc-space-4);
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--sc-overlay);
 }
 .sc-dialog__mask.is-nonmodal {
   pointer-events: none;

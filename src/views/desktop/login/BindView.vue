@@ -239,9 +239,9 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
           <input id="bind-agree" v-model="agree" type="checkbox" />
           <label for="bind-agree" class="bind-agree-text">
             <span>{{ $t("bind.agreement.agree") }}</span>
-            <button type="button" class="link-btn" @click="openDoc(TERMS_DOC)">{{ $t("common.link.terms") }}</button>
+            <ScButton variant="link" @click="openDoc(TERMS_DOC)">{{ $t("common.link.terms") }}</ScButton>
             <span>{{ $t("bind.agreement.and") }}</span>
-            <button type="button" class="link-btn" @click="openDoc(PRIVACY_DOC)">{{ $t("bind.agreement.privacy") }}</button>
+            <ScButton variant="link" @click="openDoc(PRIVACY_DOC)">{{ $t("bind.agreement.privacy") }}</ScButton>
           </label>
         </div>
 
@@ -250,11 +250,11 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
         </ScButton>
 
         <div class="bind-foot">
-          <button type="button" class="link-btn" :disabled="submitting" @click="useDemo">
+          <ScButton variant="link" :disabled="submitting" @click="useDemo">
             {{ $t("bind.agreement.demo") }}
-          </button>
+          </ScButton>
           <span class="bind-split">|</span>
-          <button type="button" class="link-btn" @click="openLink(HELP_URL)">{{ $t("common.action.help") }}</button>
+          <ScButton variant="link" @click="openLink(HELP_URL)">{{ $t("common.action.help") }}</ScButton>
         </div>
       </div>
 

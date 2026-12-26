@@ -73,7 +73,7 @@ watch(
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--sc-overlay-strong);
 }
 
 .viewer-box {

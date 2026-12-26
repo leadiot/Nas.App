@@ -1,7 +1,7 @@
 <!--
  * ScButton —— sc 体系按钮。对齐旧 .btn 的视觉与尺寸，改用 sc-* 令牌。
  * type: default | primary | success | warning | danger | info
- * variant: solid（默认填充）| plain（浅底描边）| text（纯文字）
+ * variant: solid（默认填充）| plain（浅底描边）| text（纯文字）| link（行内链接）| on-primary（主色底透明圆形）
  * size: default | large | small ；支持 icon / round / circle / dashed / block / loading
  -->
 <script setup>
@@ -17,7 +17,7 @@ const props = defineProps({
   variant: {
     type: String,
     default: "solid",
-    validator: (v) => ["solid", "plain", "text"].includes(v),
+    validator: (v) => ["solid", "plain", "text", "link", "on-primary"].includes(v),
   },
   size: {
     type: String,
@@ -303,5 +303,59 @@ const classes = computed(() => [
   cursor: not-allowed;
   opacity: var(--sc-disabled-opacity);
   filter: none;
+}
+
+/* link 行内链接：协议、演示账户、外部地址等，继承周围字号，hover 下划线 */
+.sc-button--link {
+  display: inline;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sc-primary);
+  font-size: inherit;
+  line-height: inherit;
+  vertical-align: baseline;
+}
+.sc-button--link:not(:disabled):hover,
+.sc-button--link:not(:disabled):active {
+  border: 0;
+  background: transparent;
+  color: var(--sc-primary);
+  text-decoration: underline;
+  transform: none;
+}
+.sc-button--link:disabled {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* on-primary 主色底透明圆形按钮：移动顶栏 / ScAppBar 统一使用 */
+.sc-button--on-primary,
+.sc-button--on-primary.sc-button--icon {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--sc-on-primary);
+}
+.sc-button--on-primary :deep(svg) {
+  width: 22px;
+  height: 22px;
+}
+.sc-button--on-primary:not(:disabled):hover,
+.sc-button--on-primary:not(:disabled):active {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--sc-on-primary) 16%, transparent);
+  color: var(--sc-on-primary);
+  transform: none;
 }
 </style>

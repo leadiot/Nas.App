@@ -89,9 +89,6 @@
   /* 强调色默认值（琥珀橙），运行时由 palettes.js 按用户选择覆盖 */
   --sc-highlight: #d97706;
   --sc-highlight-soft: #fbf1e6;
-  --sc-highlight-border: #f5dcbe;
-  --sc-highlight-strong: #bf6905;
-  --sc-on-highlight: #1f2430;
   --bg-glow-1: #eaf1fe;
   --bg-glow-2: #eef3f9;
 }
@@ -104,9 +101,6 @@
   --sc-on-primary: #ffffff;
   --sc-highlight: #d97706;
   --sc-highlight-soft: #372c21;
-  --sc-highlight-border: #573b1c;
-  --sc-highlight-strong: #e1953d;
-  --sc-on-highlight: #1f2430;
   --bg-glow-1: rgba(43, 109, 229, 0.12);
   --bg-glow-2: rgba(43, 109, 229, 0.06);
 }
@@ -991,25 +985,7 @@ button {
   min-width: 0;
 }
 
-/* 链接式按钮：协议、演示账户、外部地址等。 */
-.link-btn {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--sc-primary);
-  font-size: inherit;
-  cursor: pointer;
-}
-
-.link-btn:hover {
-  text-decoration: underline;
-}
-
-.link-btn:disabled {
-  color: var(--muted);
-  cursor: default;
-  text-decoration: none;
-}
+/* 链接式按钮统一用 ScButton variant="link"（见 ScButton.vue） */
 
 .notice.success {
   color: var(--success);

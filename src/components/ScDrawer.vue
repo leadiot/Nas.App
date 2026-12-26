@@ -78,7 +78,7 @@ useBackHandler(() => open.value, requestClose);
   inset: 0;
   z-index: 40;
   display: flex;
-  background: rgba(0, 0, 0, 0.32);
+  background: var(--sc-overlay);
 }
 
 .sc-drawer__mask--right {

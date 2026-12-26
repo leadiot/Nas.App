@@ -16,7 +16,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 
 - **令牌层**：`tokens.css` 只定义静态结构令牌，并以旧变量为来源（`--sc-surface: var(--panel)`），
   保证新旧组件在同一主题下配色一致；主题色令牌 `--sc-primary*` / `--sc-on-primary` 与强调色令牌
-  `--sc-highlight*` / `--sc-on-highlight` 在 `palettes.js` 中分别由 `paletteSeeds` / `highlightSeeds`
+  `--sc-highlight` / `--sc-highlight-soft` 在 `palettes.js` 中分别由 `paletteSeeds` / `highlightSeeds`
   派生，运行时覆盖 `main.css` 的兜底值（旧变量 `--accent*` / `--brand*` / `--sc-secondary*` 已移除）。
   用户可在设置中独立选择两色，色相环最小夹角 < 60° 的选项禁用，切换主题色导致冲突时自动避让（`resolveHighlight`）。
 - **Android 单向映射**：原生 `colors.xml` 用 `primary_500` / `text_primary` 等语义键，
@@ -35,7 +35,6 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 | 主题色（顶栏与交互控件共用） | `--sc-primary` | primary | — |
 | 主题色前景 | `--sc-on-primary` | onPrimary | — |
 | 强调色 | `--sc-highlight` / `--sc-highlight-soft` | — | — |
-| 强调色前景 | `--sc-on-highlight` | — | — |
 | 描边 | `--sc-outline` | border_color | `--border` |
 | 错误/成功/警告 | `--sc-error` / `--sc-success` / `--sc-warning` | error/success/warning | `--danger` 等 |
 
@@ -137,10 +136,13 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 
 ### 基础控件
 - `ScButton`：`type`（default/primary/success/warning/danger/info）、
-  `variant`（solid/plain/text）、`size`、`icon/round/circle/dashed/block/loading/disabled`、
+  `variant`（solid/plain/text/link/on-primary）、`size`、`icon/round/circle/dashed/block/loading/disabled`、
   `nativeType`（表单提交用 `native-type="submit"`）。
   `icon` 为等宽方形图标按钮（30px / 6px 圆角），对齐旧 `.icon-btn`，可叠加 `variant="text"` 去描边；
   移动端由 `mobile.css` 的 `.mobile .sc-button--icon.sc-button` 放大到 36px。
+  `variant="link"` 为行内文字链接（继承字号、hover 下划线，替代旧 `.link-btn`）；
+  `variant="on-primary"` 为主色底透明圆形按钮（40×40、`--sc-on-primary` 前景，替代旧 `.appbar-btn`，
+  用于移动顶栏 `#actions` 与 `ScAppBar`）。
   **全项目 274 处 `class="btn*"` 已迁移**：`btn-primary`→`type="primary"`、
   `btn-danger`→`type="danger"`、`btn-block`→`block`、`btn-plain`→`variant="plain"`、
   `btn-small`→`size="small"`、`btn-round`→`round`；原 `:loading` 从无效 HTML 属性变为
@@ -348,9 +350,9 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 - dev 模式下访问未知图标名会在控制台输出 `[ScIcon] 未知图标：xxx` 告警，便于发现拼写错误或遗留旧名。
 
 ### 色彩：`tokens.css` 与主题色板
-- 页面与组件不单独定义色值，优先复用主题变量：`--sc-primary` / `--sc-on-primary` 为用户选择的主题色（顶栏与交互控件共用）；`--sc-highlight*` / `--sc-on-highlight` 为用户选择的强调色（与主题色并列的分类高亮）；状态色、前景对比色、功能固定色等语义令牌集中在 `styles/tokens.css` 的 `--sc-*`（如 `--sc-error`、`--sc-warning`、`--sc-folder`、`--sc-favorite`、`--sc-swipe-muted`、`--sc-immersive-bg`）。两色独立存 `ui.palette` / `ui.highlight`，色相太近时禁用冲突项并自动避让，保证任意色板组合下都能醒目区分；状态色固定语义、不随换肤变化，只随明暗模式调亮度。
+- 页面与组件不单独定义色值，优先复用主题变量：`--sc-primary` / `--sc-on-primary` 为用户选择的主题色（顶栏与交互控件共用）；`--sc-highlight` / `--sc-highlight-soft` 为用户选择的强调色（与主题色并列的分类高亮）；状态色、前景对比色、功能固定色等语义令牌集中在 `styles/tokens.css` 的 `--sc-*`（如 `--sc-error`、`--sc-warning`、`--sc-favorite`、`--sc-swipe-muted`、`--sc-immersive-bg`、`--sc-overlay*`、`--sc-on-image*`、`--sc-thumb`）。两色独立存 `ui.palette` / `ui.highlight`，色相太近时禁用冲突项并自动避让，保证任意色板组合下都能醒目区分；状态色固定语义、不随换肤变化，只随明暗模式调亮度。
 - 同步日志图标口径（桌面 / 移动一致）：文件类型列「文件」用主题色（`--sc-primary`）、「目录」用强调色（`--sc-highlight`）；同步方向列「下载」用主题色、「上传」用 `--sc-highlight`。
-- 例外：图片/视频遮罩、扫码遮罩、2048 棋盘等固定功能色不随主题切换，但需集中到 `tokens.css`，不在视图里散落 hex。
+- 例外：遮罩统一用 `--sc-overlay` / `--sc-overlay-medium` / `--sc-overlay-strong`，图片上的前景与半透明按钮底用 `--sc-on-image` / `--sc-on-image-soft`，滑块与开关 thumb 用 `--sc-thumb`；2048 棋盘、查看器渐变与深色 chrome 等固定功能色不随主题切换，但需集中到 `tokens.css`，不在视图里散落 hex。
 
 ## 4. 迁移状态与兼容
 
@@ -1115,7 +1117,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
    宿主 `ScToast` 由 `App.vue` 与两端布局统一挂载，页面不要重复挂载或手写 `.toast*` 结构。
 8. 锚定弹出菜单一律 `ScPopupMenu`：触发形态由页面指定（不传 `#trigger` 用内置 `more` 图标；
    自定义触发必须用 `v-bind="bind"` 补齐 ARIA 与开关），`items` 用 `labelKey`、动作走 `@select`，
-   `align` 管左右贴边；不再手写 `.ap-menu` / `.appbar-btn` / `.action-menu` 菜单组合。
+   `align` 管左右贴边；顶栏图标按钮统一 `ScButton variant="on-primary" icon`、行内链接用 `ScButton variant="link"`，不再手写 `.ap-menu` / `.appbar-btn` / `.link-btn` / `.action-menu` 组合。
    返回键、外部点击、Escape 的收起语义由组件内聚，页面不要为同一菜单重复注册
    `useBackHandler`。
 9. 模态单选（显示当前值）用 `ScChoiceDialog`（`v-model:open` + `items: { key, labelKey | label,

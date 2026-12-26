@@ -545,7 +545,7 @@ onBeforeUnmount(() => {
   position: relative;
   width: 220px;
   height: 220px;
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 9999px var(--sc-overlay-medium);
   border-radius: 12px;
 }
 
@@ -588,8 +588,8 @@ onBeforeUnmount(() => {
   height: 44px;
   border: 0;
   border-radius: 22px;
-  background: rgba(0, 0, 0, 0.45);
-  color: #fff;
+  background: var(--sc-overlay-medium);
+  color: var(--sc-on-image);
   font-size: 14px;
 }
 

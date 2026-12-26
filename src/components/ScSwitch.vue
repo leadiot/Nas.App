@@ -43,7 +43,7 @@ function onChange(event) {
   --sc-switch-w: 40px;
   --sc-switch-h: 22px;
   --sc-switch-thumb: 16px;
-  --sc-switch-thumb-color: #fff;
+  --sc-switch-thumb-color: var(--sc-thumb);
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;

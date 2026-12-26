@@ -166,13 +166,10 @@ function primaryTokens(accent, soft, border, strong) {
 }
 
 /** 强调色令牌：与主题色并列的分类高亮，独立于状态语义色。 */
-function highlightTokens(highlight, soft, border, strong) {
+function highlightTokens(highlight, soft) {
   return {
     "sc-highlight": highlight,
     "sc-highlight-soft": soft,
-    "sc-highlight-border": border,
-    "sc-highlight-strong": strong,
-    "sc-on-highlight": foregroundOn(highlight),
   };
 }
 
@@ -187,12 +184,7 @@ function deriveTokens({ accent }, highlight) {
         mix(accent, "#ffffff", 0.74),
         mix(accent, "#000000", 0.12),
       ),
-      ...highlightTokens(
-        highlight,
-        mix(highlight, "#ffffff", 0.9),
-        mix(highlight, "#ffffff", 0.74),
-        mix(highlight, "#000000", 0.12),
-      ),
+      ...highlightTokens(highlight, mix(highlight, "#ffffff", 0.9)),
       "bg-glow-1": mix(accent, "#ffffff", 0.9),
       "bg-glow-2": mix(accent, LIGHT_BG, 0.95),
     },
@@ -203,12 +195,7 @@ function deriveTokens({ accent }, highlight) {
         mix(accent, DARK_PANEL, 0.68),
         mix(accent, "#ffffff", 0.22),
       ),
-      ...highlightTokens(
-        highlight,
-        mix(highlight, DARK_PANEL, 0.85),
-        mix(highlight, DARK_PANEL, 0.68),
-        mix(highlight, "#ffffff", 0.22),
-      ),
+      ...highlightTokens(highlight, mix(highlight, DARK_PANEL, 0.85)),
       "bg-glow-1": `rgba(${r}, ${g}, ${b}, 0.13)`,
       "bg-glow-2": `rgba(${r}, ${g}, ${b}, 0.06)`,
     },

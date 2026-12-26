@@ -117,7 +117,7 @@ useBackHandler(() => open.value, onBack);
 }
 
 .sc-fullscreen-dialog__back:active {
-  background: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, var(--sc-on-primary) 16%, transparent);
 }
 
 .sc-fullscreen-dialog__title {
@@ -156,7 +156,7 @@ useBackHandler(() => open.value, onBack);
 }
 
 .sc-fullscreen-dialog__actions > :deep(button):active {
-  background: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, var(--sc-on-primary) 16%, transparent);
 }
 
 .sc-fullscreen-dialog__actions :deep(svg) {

@@ -353,7 +353,7 @@ onActivated(loadRecent);
 
 .ticker-content.on-image {
   align-items: flex-end;
-  color: #fff;
+  color: var(--sc-on-image);
 }
 
 .ticker-icon-wrap {
@@ -369,8 +369,8 @@ onActivated(loadRecent);
 }
 
 .ticker-content.on-image .ticker-icon-wrap {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
+  background: var(--sc-on-image-soft);
+  color: var(--sc-on-image);
 }
 
 .ticker-icon-wrap svg {

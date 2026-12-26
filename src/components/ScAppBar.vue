@@ -96,7 +96,7 @@ function onBack() {
 }
 
 .sc-appbar__back:active {
-  background: rgb(255 255 255 / 16%);
+  background: color-mix(in srgb, var(--sc-on-primary) 16%, transparent);
 }
 
 .sc-appbar__title {

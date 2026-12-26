@@ -192,9 +192,9 @@ async function onVersionTap() {
             <dt>{{ $t("about.info.dataDir") }}</dt>
             <dd class="about-cell-path">
               <span class="about-path">{{ info?.dataDir || "—" }}</span>
-              <button v-if="info?.dataDir" type="button" class="link-btn" @click="copy(info.dataDir)">
+              <ScButton variant="link" v-if="info?.dataDir" @click="copy(info.dataDir)">
                 {{ $t("common.action.copy") }}
-              </button>
+              </ScButton>
             </dd>
           </div>
         </dl>
@@ -265,9 +265,9 @@ async function onVersionTap() {
         </div>
         <p class="issue-login-hint">
           {{ $t("about.issue.loginHint") }}
-          <button type="button" class="link-btn" @click="open(ISSUES_URL)">
+          <ScButton variant="link" @click="open(ISSUES_URL)">
             {{ $t("about.issue.list") }}
-          </button>
+          </ScButton>
         </p>
       </div>
       <template #actions>

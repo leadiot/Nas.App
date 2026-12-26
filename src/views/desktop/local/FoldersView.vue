@@ -330,17 +330,17 @@ onDeactivated(stopStatusTimer);
       <template #cell-actions="{ row }">
         <div class="row-actions">
           <ScButton icon :title="$t('common.action.edit')" :aria-label="$t('common.action.edit')"
-            :disabled="busy || isRunning(row) || isManual(row)" @click="openEdit(row)">
+            :disabled="busy || isRunning(row) || isManual(row)" @click.stop="openEdit(row)">
             <ScIcon name="edit" />
           </ScButton>
           <ScButton icon :title="actionLabel(row, MANUAL.SCAN)" :aria-label="actionLabel(row, MANUAL.SCAN)"
             :loading="task(row).manual === MANUAL.SCAN" :aria-busy="task(row).manual === MANUAL.SCAN"
-            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click="run(row, 'scan')">
+            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click.stop="run(row, 'scan')">
             <ScIcon name="scan" />
           </ScButton>
           <ScButton icon :title="actionLabel(row, MANUAL.RUN)" :aria-label="actionLabel(row, MANUAL.RUN)"
             :loading="task(row).manual === MANUAL.RUN" :aria-busy="task(row).manual === MANUAL.RUN"
-            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click="run(row, 'sync')">
+            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click.stop="run(row, 'sync')">
             <ScIcon name="sync" />
           </ScButton>
         </div>

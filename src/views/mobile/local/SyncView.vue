@@ -268,10 +268,10 @@ onBeforeUnmount(() => {
   <ScPage ref="root" layout="flush" fill>
     <template #actions>
       <template v-if="active">
-        <button type="button" class="appbar-btn" :aria-label="$t('common.action.refresh')" :disabled="loading"
+        <ScButton variant="on-primary" icon :aria-label="$t('common.action.refresh')" :disabled="loading"
           @click="refresh">
           <ScIcon name="refresh" />
-        </button>
+        </ScButton>
       </template>
     </template>
 

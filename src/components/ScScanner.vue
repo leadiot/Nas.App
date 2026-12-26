@@ -195,16 +195,16 @@ onBeforeUnmount(cleanup);
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #fff;
+  color: var(--sc-on-image);
   pointer-events: none;
 }
 
 .sc-scanner__frame {
   width: min(64vw, 240px);
   aspect-ratio: 1;
-  border: 2px solid rgba(255, 255, 255, 0.85);
+  border: 2px solid color-mix(in srgb, var(--sc-on-image) 85%, transparent);
   border-radius: 12px;
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 9999px var(--sc-overlay-medium);
 }
 
 .sc-scanner__hint {
@@ -221,13 +221,13 @@ onBeforeUnmount(cleanup);
   margin-top: 12px;
   padding: 6px 12px;
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.65);
+  background: var(--sc-overlay-strong);
   font-size: 12px;
   text-align: center;
 }
 
 .sc-scanner__error {
-  background: rgba(214, 69, 69, 0.9);
+  background: color-mix(in srgb, var(--sc-error) 90%, transparent);
 }
 
 .sc-scanner__close {
@@ -241,8 +241,8 @@ onBeforeUnmount(cleanup);
   height: 44px;
   border: 0;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
+  background: var(--sc-overlay-strong);
+  color: var(--sc-on-image);
   pointer-events: auto;
 }
 

@@ -487,9 +487,9 @@ onBeforeUnmount(() => {
 
     <div v-if="filters.folderId" class="folder-filter">
       <span>{{ $t("sync.logs.folderFilter", { name: folderName(filters.folderId) }) }}</span>
-      <button type="button" class="link-btn" @click="clearFolderFilter">
+      <ScButton variant="link" @click="clearFolderFilter">
         {{ $t("common.option.all") }}
-      </button>
+      </ScButton>
     </div>
 
     <ScTable

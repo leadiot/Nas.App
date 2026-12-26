@@ -23,7 +23,7 @@ import { globalNotices } from "@/composables/useGlobalNotices";
 <template>
   <!-- 由 MobileLayout 渲染一次；页面用 usePageMeta 声明 title / back / actions -->
   <ScAppBar :title="meta.title" :show-back="meta.showBack" :actions="meta.actions" @back="onAppBarBack">
-    <template #actions><button type="button" class="appbar-btn">...</button></template>
+    <template #actions><ScButton variant="on-primary" icon>...</ScButton></template>
   </ScAppBar>
   <ScNoticeBar :items="globalNotices" />
 </template>`;
@@ -57,8 +57,8 @@ const propsInfo = [
     <div class="appbar-demo-frame">
       <ScAppBar title="示例页面" :show-back="showBack">
         <template #actions>
-          <button type="button" class="appbar-btn" aria-label="刷新"><ScIcon name="refresh" /></button>
-          <button type="button" class="appbar-btn" aria-label="更多"><ScIcon name="more" /></button>
+          <ScButton variant="on-primary" icon aria-label="刷新"><ScIcon name="refresh" /></ScButton>
+          <ScButton variant="on-primary" icon aria-label="更多"><ScIcon name="more" /></ScButton>
         </template>
       </ScAppBar>
       <ScNoticeBar :items="notices" />

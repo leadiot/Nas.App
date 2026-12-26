@@ -6,6 +6,7 @@
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
+import ScButton from "@/components/ScButton.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
@@ -97,12 +98,12 @@ onDeactivated(() => {
 <template>
   <ScPage ref="root" :title="title" :back="back" layout="flush" fill>
     <template #actions>
-      <button type="button" class="appbar-btn" :aria-label="$t('common.action.search')" @click="openSearch">
+      <ScButton variant="on-primary" icon :aria-label="$t('common.action.search')" @click="openSearch">
         <ScIcon name="search" />
-      </button>
-      <button type="button" class="appbar-btn" :aria-label="$t('common.action.refresh')" @click="load">
+      </ScButton>
+      <ScButton variant="on-primary" icon :aria-label="$t('common.action.refresh')" @click="load">
         <ScIcon name="refresh" />
-      </button>
+      </ScButton>
     </template>
 
     <ScPanel surface>

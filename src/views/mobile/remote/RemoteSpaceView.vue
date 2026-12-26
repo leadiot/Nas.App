@@ -313,18 +313,18 @@ function onRowClick(row) {
   <ScPage ref="root" layout="flush" fill>
     <template #actions>
       <template v-if="active">
-        <button v-if="space === 'secret'" type="button" class="appbar-btn" :disabled="busy"
+        <ScButton variant="on-primary" icon v-if="space === 'secret'" :disabled="busy"
           :title="$t('files.private.lock')" :aria-label="$t('files.private.lock')" @click="$emit('lock')">
           <ScIcon name="lock" />
-        </button>
-        <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.action.refresh')"
+        </ScButton>
+        <ScButton variant="on-primary" icon :disabled="loading" :title="$t('common.action.refresh')"
           :aria-label="$t('common.action.refresh')" @click="load">
           <ScIcon name="refresh" />
-        </button>
-        <button type="button" class="appbar-btn" :disabled="busy" :title="$t('files.action.newFolder')"
+        </ScButton>
+        <ScButton variant="on-primary" icon :disabled="busy" :title="$t('files.action.newFolder')"
           :aria-label="$t('files.action.newFolder')" @click="onCreate">
           <ScIcon name="add" />
-        </button>
+        </ScButton>
       </template>
     </template>
 

@@ -133,7 +133,7 @@ onBeforeUnmount(() => {
 }
 
 .sc-popup-menu__trigger:active {
-  background: rgb(255 255 255 / 16%);
+  background: color-mix(in srgb, var(--sc-on-primary) 16%, transparent);
 }
 
 .sc-popup-menu__trigger:disabled {

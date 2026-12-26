@@ -72,7 +72,7 @@ function onBodyClick(event) {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--sc-overlay-medium);
 }
 
 .privacy-dialog {

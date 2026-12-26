@@ -164,14 +164,14 @@ async function confirmClear() {
   <ScPage ref="root" layout="flush" fill>
     <template #actions>
       <template v-if="active">
-        <button type="button" class="appbar-btn" :disabled="loading" :title="$t('common.action.refresh')"
+        <ScButton variant="on-primary" icon :disabled="loading" :title="$t('common.action.refresh')"
           :aria-label="$t('common.action.refresh')" @click="load">
           <ScIcon name="refresh" />
-        </button>
-        <button type="button" class="appbar-btn" :disabled="busy || items.length === 0" :title="$t('files.trash.clear')"
+        </ScButton>
+        <ScButton variant="on-primary" icon :disabled="busy || items.length === 0" :title="$t('files.trash.clear')"
           :aria-label="$t('files.trash.clear')" @click="openClear">
           <ScIcon name="delete" />
-        </button>
+        </ScButton>
       </template>
     </template>
 
