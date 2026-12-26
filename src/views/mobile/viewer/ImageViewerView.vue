@@ -734,7 +734,7 @@ onBeforeUnmount(() => {
         <ScIcon name="skip_next" />
       </button>
       <button type="button" class="bar-btn" :aria-label="$t('viewer.image.rotate')" @click="rotate">
-        <ScIcon name="sync" />
+        <ScIcon name="rotate_right" />
       </button>
       <button
         type="button"

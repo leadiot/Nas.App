@@ -20,7 +20,7 @@ export const QUICK_ENTRIES = [
   { code: "totp", icon: "key", titleKey: "menu.app.totp", descKey: "quick.totp.desc", page: PAGE_KEYS.totp },
   // 音乐：歌单本地优先存储，同步走 music_sync；首页网格补位到 4×3 满格
   { code: "music", icon: "library_music", titleKey: "menu.app.music", descKey: "quick.music.desc", page: PAGE_KEYS.music },
-  { code: "more", icon: "more", titleKey: "common.action.more", descKey: "quick.more.desc", page: PAGE_KEYS.appList },
+  { code: "more", icon: "more_horiz", titleKey: "common.action.more", descKey: "quick.more.desc", page: PAGE_KEYS.appList },
 ];
 
 /** 首页网格展示的具体入口（「更多」已提升到头部右上角，不占网格位） */

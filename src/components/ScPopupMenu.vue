@@ -1,11 +1,11 @@
 <!--
  * ScPopupMenu —— sc 体系锚定弹出菜单（对齐 Android PopupMenu）。
- * 统一承载两类场景：移动端 appbar「更多」溢出菜单（内置 more 图标触发）、
+ * 统一承载两类场景：移动端 appbar「更多」溢出菜单（内置 more_vert 图标触发）、
  * 桌面工具栏导入/导出下拉菜单（#trigger 插槽自定义触发按钮）。
  * 组件只负责「开关 + 选中 + 发事件 + 关闭语义」，触发形态与业务动作交给页面：
  *   - #trigger 作用域 { open, toggle, bind }，bind 含 aria-haspopup / aria-expanded /
  *     disabled / onClick，页面用 v-bind="bind" 补齐自定义按钮的 ARIA 与开关；
- *   - 不传 #trigger 时渲染内置 more 图标按钮（移动端 appbar 品牌底，前景 --sc-on-primary）。
+ *   - 不传 #trigger 时渲染内置 more_vert 图标按钮（移动端 appbar 品牌底，前景 --sc-on-primary）。
  * 返回键经 useBackHandler 接管，外部点击与 Escape 由组件自行收起。
  * 弹出层是 --sc-surface 浅底 + --sc-on-surface 深色菜单项，z-index 95
  * （高于 ScFullscreenDialog 50、低于 ScDialog 100）；align 控制左右贴边，皮肤按 data-platform 差异化。
@@ -89,7 +89,7 @@ onBeforeUnmount(() => {
         :disabled="disabled"
         @click="toggle"
       >
-        <ScIcon name="menu" />
+        <ScIcon name="more_vert" />
       </button>
     </slot>
     <div v-if="open" class="sc-popup-menu__pop" role="menu">

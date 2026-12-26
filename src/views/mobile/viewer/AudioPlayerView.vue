@@ -259,7 +259,7 @@ onActivated(() => {
       <ScPopupMenu :items="timerItems" align="end" :aria-label="$t('app.audioPlayer.timer')" @select="setTimer">
         <template #trigger="{ bind }">
           <button type="button" class="bar-btn" v-bind="bind" :aria-label="$t('app.audioPlayer.timer')">
-            <ScIcon name="timer" />
+            <ScIcon name="schedule" />
           </button>
         </template>
       </ScPopupMenu>

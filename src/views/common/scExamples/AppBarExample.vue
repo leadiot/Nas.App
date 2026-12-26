@@ -58,7 +58,7 @@ const propsInfo = [
       <ScAppBar title="示例页面" :show-back="showBack">
         <template #actions>
           <ScButton variant="on-primary" icon aria-label="刷新"><ScIcon name="refresh" /></ScButton>
-          <ScButton variant="on-primary" icon aria-label="更多"><ScIcon name="more" /></ScButton>
+          <ScButton variant="on-primary" icon aria-label="更多"><ScIcon name="more_vert" /></ScButton>
         </template>
       </ScAppBar>
       <ScNoticeBar :items="notices" />

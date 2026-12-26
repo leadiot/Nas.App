@@ -565,7 +565,7 @@ defineExpose({ step, resetTransform });
             :title="$t('viewer.image.rotateLeft')"
             @click="rotateLeft"
           >
-            <ScIcon name="sync" style="transform: scaleX(-1)" />
+            <ScIcon name="rotate_left" />
           </button>
           <button
             type="button"
@@ -573,7 +573,7 @@ defineExpose({ step, resetTransform });
             :title="$t('viewer.image.rotateRight')"
             @click="rotateRight"
           >
-            <ScIcon name="sync" />
+            <ScIcon name="rotate_right" />
           </button>
           <span class="ip-sep"></span>
           <button

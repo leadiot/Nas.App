@@ -575,7 +575,7 @@ function onRowKeydown(event, row) {
               :aria-expanded="openRowId === row.id"
               @click.stop="onMoreClick(row)"
             >
-              <ScIcon name="more" />
+              <ScIcon name="more_horiz" />
             </button>
           </div>
         </ScSwipeRow>
