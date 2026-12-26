@@ -76,14 +76,6 @@ const FOLDER_COLUMNS = [
   { key: "name", label: "common.field.name", width: 180, value: (row) => row.name },
   { key: "status", label: "sync.logs.syncStatus", width: 190, class: "col-status", value: (row) => statusText(row) },
   { key: "pending", label: "sync.col.pending", width: 110, class: "col-count", value: (row) => pendingText(row) },
-  {
-    key: "localPath", label: "sync.folders.localDir", width: 200, class: "cell-path",
-    value: (row) => localPathText(row.localPath)
-  },
-  {
-    key: "remotePath", label: "sync.folders.remoteDir", width: 220, class: "cell-path",
-    value: (row) => `${nodeLabel(row.remoteNode)} ${row.remotePath}`
-  },
   { key: "sync", label: "sync.folders.syncDirection", width: 100, class: "col-type", value: (row) => syncModeText(row.sync) },
   { key: "inc", label: "sync.folders.syncPolicy", width: 90, class: "col-type", value: (row) => syncPolicyText(row) },
   { key: "feqType", label: "sync.col.frequency", width: 110, class: "col-type", value: (row) => syncFrequencyText(row) },
@@ -94,6 +86,14 @@ const FOLDER_COLUMNS = [
   {
     key: "error", label: "sync.tasks.error", width: 0, minWidth: 120, class: "cell-error",
     value: (row) => task(row).error || "—"
+  },
+  {
+    key: "localPath", label: "sync.folders.localDir", width: 200, class: "cell-path",
+    value: (row) => localPathText(row.localPath)
+  },
+  {
+    key: "remotePath", label: "sync.folders.remoteDir", width: 220, class: "cell-path",
+    value: (row) => `${nodeLabel(row.remoteNode)} ${row.remotePath}`
   },
   { key: "actions", label: "common.field.actions", width: 120, class: "col-actions" },
 ];
