@@ -491,7 +491,7 @@ pub async fn browser_open(app: AppHandle, url: String) -> AppResult<()> {
         return Ok(());
     }
 
-    let window = tauri::WebviewWindowBuilder::new(&app, "browser", tauri::WebviewUrl::External(url))
+    let _window = tauri::WebviewWindowBuilder::new(&app, "browser", tauri::WebviewUrl::External(url))
         .title("浏览器")
         .inner_size(1100.0, 760.0)
         .build()
@@ -499,7 +499,7 @@ pub async fn browser_open(app: AppHandle, url: String) -> AppResult<()> {
 
     // 内嵌浏览窗口是后创建的，需要单独套用开发者工具开关；失败只记日志，不影响开窗
     #[cfg(windows)]
-    if let Err(message) = apply_devtools(&window, window.label(), devtools_guard::is_allowed()) {
+    if let Err(message) = apply_devtools(&_window, _window.label(), devtools_guard::is_allowed()) {
         crate::logger::warn("devtools", format!("browser: {message}"));
     }
 
