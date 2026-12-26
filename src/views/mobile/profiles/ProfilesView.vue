@@ -450,9 +450,12 @@ async function handleLogout() {
           <ScListItem :title="$t('settings.appearance.accentColor')" @click="openPalette">
             <template #trailing>{{ paletteLabel }}</template>
           </ScListItem>
+          <!-- 强调色配置暂不显示：保留配色与自动避让逻辑，后续需要时恢复此项 -->
+          <!--
           <ScListItem :title="$t('settings.appearance.highlightColor')" @click="openHighlight">
             <template #trailing>{{ highlightLabel }}</template>
           </ScListItem>
+          -->
           <ScListItem :title="$t('settings.language.language')" @click="languageOpen = true">
             <template #trailing>{{ languageLabel }}</template>
           </ScListItem>
@@ -512,8 +515,11 @@ async function handleLogout() {
     <!-- 颜色选择 -->
     <ScChoiceDialog v-model:open="paletteOpen" :title="$t('settings.appearance.accentColor')" :items="PALETTE_ITEMS"
       :value="palettePreference" @select="choosePalette" />
+    <!-- 强调色选择弹层暂不显示，与上方设置项一同恢复 -->
+    <!--
     <ScChoiceDialog v-model:open="highlightOpen" :title="$t('settings.appearance.highlightColor')"
       :items="HIGHLIGHT_ITEMS" :value="highlightPreference" @select="chooseHighlight" />
+    -->
 
     <!-- 语言选择 -->
     <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language.language')" :items="LANGUAGE_ITEMS"

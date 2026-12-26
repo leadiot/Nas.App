@@ -150,8 +150,8 @@ onBeforeUnmount(stopTimer);
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <ScButton type="primary" @click="openCreate">{{ $t("app.totp.manual") }}</ScButton>
         <ScButton @click="openUri">{{ $t("app.totp.uri") }}</ScButton>
+        <ScButton type="primary" @click="openCreate">{{ $t("app.totp.manual") }}</ScButton>
         <ScButton type="danger" :disabled="!selected.length" @click="deleteOpen = true">{{ $t("common.action.delete") }}</ScButton>
       </div>
       <div class="toolbar-group">

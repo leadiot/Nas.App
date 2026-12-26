@@ -305,6 +305,8 @@ async function save() {
             </div>
           </div>
 
+          <!-- 强调色配置暂不显示：保留配色与自动避让逻辑，后续需要时恢复此设置行 -->
+          <!--
           <div class="setting-row">
             <div class="setting-text">
               <span class="setting-label">{{ $t("settings.appearance.highlightColor") }}</span>
@@ -327,6 +329,7 @@ async function save() {
               </ScSelect>
             </div>
           </div>
+          -->
 
           <div class="setting-row">
             <div class="setting-text">

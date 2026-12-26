@@ -54,9 +54,9 @@ const HANDLE_NEXT = {
 };
 
 const HANDLE_ICONS = {
-  [GTD_HANDLE.TODO]: "radio_button_unchecked",
-  [GTD_HANDLE.DOING]: "pending",
-  [GTD_HANDLE.DONE]: "task_alt",
+  [GTD_HANDLE.TODO]: "check_box_outline_blank",
+  [GTD_HANDLE.DOING]: "indeterminate_check_box_outline",
+  [GTD_HANDLE.DONE]: "check_box_outline",
 };
 
 const CRITICALITY_KEYS = {

@@ -7,13 +7,16 @@ import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import { goTo } from "@/navigate";
 import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
+
+// 桌面端未注册 2048 页面（见 desktopNav.js），从「全部应用」中排除；移动端保留
+const entries = ALL_APP_ENTRIES.filter((entry) => entry.code !== "game2048");
 </script>
 
 <template>
   <ScPage :title="$t('menu.app.list')">
-    <div v-if="ALL_APP_ENTRIES.length" class="app-grid">
+    <div v-if="entries.length" class="app-grid">
       <button
-        v-for="entry in ALL_APP_ENTRIES"
+        v-for="entry in entries"
         :key="entry.code"
         type="button"
         class="app-entry"
