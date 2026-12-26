@@ -207,12 +207,12 @@ function rowIconName(row) {
 
 function dirIconName(row) {
   if (row.dir === DIRECTION.UPLOAD) {
-    return "dir-upload";
+    return "cloud_upload";
   }
   if (row.dir === DIRECTION.DOWNLOAD) {
-    return "dir-download";
+    return "cloud_download";
   }
-  return "dir-none";
+  return "folder_off";
 }
 
 function dirColor(row) {

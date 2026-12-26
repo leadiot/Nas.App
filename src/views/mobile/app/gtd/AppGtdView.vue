@@ -29,9 +29,9 @@ const FILTERS = [
 ];
 
 const HANDLE_ICONS = {
-  [GTD_HANDLE.TODO]: "app-gtd-todo",
-  [GTD_HANDLE.DOING]: "app-gtd-doing",
-  [GTD_HANDLE.DONE]: "app-gtd-done",
+  [GTD_HANDLE.TODO]: "radio_button_unchecked",
+  [GTD_HANDLE.DOING]: "pending",
+  [GTD_HANDLE.DONE]: "task_alt",
 };
 
 const rows = ref([]);
@@ -276,7 +276,7 @@ onDeactivated(() => {
       <input ref="quickInputRef" v-model="draft" class="gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
         @keyup.enter="quickAdd" />
       <button type="button" class="gtd-add-btn" :aria-label="$t('common.action.add')" @click="quickAdd">
-        <ScIcon name="plus" />
+        <ScIcon name="add" />
       </button>
     </ScCard>
 
@@ -319,7 +319,7 @@ onDeactivated(() => {
     <!-- 空态：居中圆形图标 + 提示文案 -->
     <div v-else class="gtd-empty">
       <div class="gtd-empty-icon">
-        <ScIcon name="doc-text" />
+        <ScIcon name="description" />
       </div>
       <p>{{ emptyText }}</p>
     </div>

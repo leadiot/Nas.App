@@ -8,9 +8,9 @@ import ScIcon from "@/components/ScIcon.vue";
 import ScButton from "@/components/ScButton.vue";
 
 const rows = [
-  { id: 1, name: "项目计划书.pdf", path: "文档 / 工作", icon: "file", time: "10:24" },
-  { id: 2, name: "产品截图", path: "图片 / 设计", icon: "file", time: "昨天" },
-  { id: 3, name: "会议录音", path: "音频 / 归档", icon: "file", time: "周三" },
+  { id: 1, name: "项目计划书.pdf", path: "文档 / 工作", icon: "draft", time: "10:24" },
+  { id: 2, name: "产品截图", path: "图片 / 设计", icon: "draft", time: "昨天" },
+  { id: 3, name: "会议录音", path: "音频 / 归档", icon: "draft", time: "周三" },
 ];
 
 const state = ref("data");
@@ -56,7 +56,7 @@ const propsList = [
   { name: "divided", type: "boolean", default: "true", desc: "相邻行之间显示分隔线（cards 形态下忽略）" },
   { name: "variant", type: "string", default: '"rows"', desc: "rows 连续行 + 分隔线（行用 ScListItem）/ cards 独立卡片 + 12px 间隙（行用 ScCard flush）" },
   { name: "maxHeight", type: "string", default: '""', desc: "最大高度，超出纵向滚动" },
-  { name: "emptyIcon", type: "string", default: '"file"', desc: "空态图标名，传空串隐藏" },
+  { name: "emptyIcon", type: "string", default: '"draft"', desc: "空态图标名，传空串隐藏" },
   { name: "loading / empty", type: "slot", default: "—", desc: "自定义加载态 / 空态内容" },
   { name: "default", type: "slot", default: "—", desc: "列表行（通常放 ScListItem；移动端需左滑时放 ScSwipeRow 包裹 ScListItem）" },
 ];

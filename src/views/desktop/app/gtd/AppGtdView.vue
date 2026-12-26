@@ -54,9 +54,9 @@ const HANDLE_NEXT = {
 };
 
 const HANDLE_ICONS = {
-  [GTD_HANDLE.TODO]: "app-gtd-todo",
-  [GTD_HANDLE.DOING]: "app-gtd-doing",
-  [GTD_HANDLE.DONE]: "app-gtd-done",
+  [GTD_HANDLE.TODO]: "radio_button_unchecked",
+  [GTD_HANDLE.DOING]: "pending",
+  [GTD_HANDLE.DONE]: "task_alt",
 };
 
 const CRITICALITY_KEYS = {

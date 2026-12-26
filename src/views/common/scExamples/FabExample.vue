@@ -17,7 +17,7 @@ const menuItems = [
 const dialItems = [
   { key: "scan", label: "扫码添加", icon: "scan" },
   { key: "manual", label: "手动输入", icon: "edit" },
-  { key: "music", label: "音乐", icon: "music" },
+  { key: "music", label: "音乐", icon: "music_note" },
 ];
 
 const showFab = computed(() => mode.value !== "none");
@@ -40,17 +40,17 @@ const items = [
 <template>
   <!-- 纯按钮：不传 items，图标走默认槽 -->
   <ScFab aria-label="新增" @click="create">
-    <ScIcon name="plus" />
+    <ScIcon name="add" />
   </ScFab>
 
   <!-- 文字菜单：传 items，点击向上弹出 -->
   <ScFab :items="items" mode="menu" @select="onSelect">
-    <ScIcon name="plus" />
+    <ScIcon name="add" />
   </ScFab>
 
   <!-- Speed Dial：mode="dial"，圆形子按钮 + 标签 -->
   <ScFab :items="items" mode="dial" @select="onSelect">
-    <ScIcon name="plus" />
+    <ScIcon name="add" />
   </ScFab>
 </template>`;
 
@@ -90,13 +90,13 @@ const propsInfo = [
     <p v-if="lastSelected" class="demo-note">最近选择：{{ lastSelected }}</p>
 
     <ScFab v-if="showFab && !hasMenu" aria-label="新增" @click="lastSelected = 'click'">
-      <ScIcon name="plus" />
+      <ScIcon name="add" />
     </ScFab>
     <ScFab v-else-if="showFab && mode === 'menu'" :items="menuItems" mode="menu" @select="onSelect">
-      <ScIcon name="plus" />
+      <ScIcon name="add" />
     </ScFab>
     <ScFab v-else-if="showFab && mode === 'dial'" :items="dialItems" mode="dial" @select="onSelect">
-      <ScIcon name="plus" />
+      <ScIcon name="add" />
     </ScFab>
   </ScExampleBlock>
 </template>

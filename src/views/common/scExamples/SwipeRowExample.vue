@@ -43,7 +43,7 @@ const actions = [
       @action="onAction(row, $event)" @click="onRowClick(row)">
       <!-- 前景层只放展示骨架；点击事件统一绑在 ScSwipeRow 上 -->
       <ScListItem :title="row.name" :subtitle="row.meta" :arrow="false">
-        <template #icon><ScIcon name="file" /></template>
+        <template #icon><ScIcon name="draft" /></template>
       </ScListItem>
     </ScSwipeRow>
   </ScList>
@@ -71,7 +71,7 @@ const propsInfo = [
         <ScList>
           <ScSwipeRow v-for="row in rows" :key="row.id" :actions="actions" :width="80" @action="onAction">
             <ScListItem :title="row.name" :subtitle="row.meta" :arrow="false">
-              <template #icon><ScIcon name="file" /></template>
+              <template #icon><ScIcon name="draft" /></template>
             </ScListItem>
           </ScSwipeRow>
         </ScList>

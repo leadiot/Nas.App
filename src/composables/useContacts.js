@@ -22,7 +22,7 @@ const CACHE_KEY = "app.contacts.cache";
 const MIGRATION_KEY = "app.contacts.db_migrated";
 export const CONTACT_FIELD_GROUPS = [
   {
-    key: "phones", valueKey: "phone", label: "app.contacts.phone", icon: "phone", prefix: "tel:", defaultType: "MOBILE",
+    key: "phones", valueKey: "phone", label: "app.contacts.phone", icon: "call", prefix: "tel:", defaultType: "MOBILE",
     types: [["MOBILE", "app.contacts.typeMobile"], ["WORK", "app.contacts.typeWork"], ["HOME", "app.contacts.typeHome"], ["WORK_FAX", "app.contacts.typeWorkFax"], ["HOME_FAX", "app.contacts.typeHomeFax"], ["OTHER", "common.option.other"]],
   },
   {
@@ -30,7 +30,7 @@ export const CONTACT_FIELD_GROUPS = [
     types: [["HOME", "app.contacts.typePersonal"], ["WORK", "app.contacts.typeWork"], ["OTHER", "common.option.other"]],
   },
   {
-    key: "addresses", valueKey: "address", label: "app.contacts.address", icon: "location", prefix: "geo:0,0?q=", defaultType: "HOME",
+    key: "addresses", valueKey: "address", label: "app.contacts.address", icon: "location_on", prefix: "geo:0,0?q=", defaultType: "HOME",
     types: [["HOME", "app.contacts.typeHome"], ["WORK", "app.contacts.typeWork"], ["OTHER", "common.option.other"]],
   },
   {
@@ -38,7 +38,7 @@ export const CONTACT_FIELD_GROUPS = [
     types: [["WECHAT", "app.contacts.typeWechat"], ["QQ", "app.contacts.typeQq"], ["WEIBO", "app.contacts.typeWeibo"], ["OTHER", "common.option.other"]],
   },
   {
-    key: "dates", valueKey: "date", label: "app.contacts.dates", icon: "calendar", defaultType: "BIRTHDAY",
+    key: "dates", valueKey: "date", label: "app.contacts.dates", icon: "calendar_month", defaultType: "BIRTHDAY",
     types: [["BIRTHDAY", "app.contacts.typeBirthday"], ["LUNAR_BIRTHDAY", "app.contacts.typeLunarBirthday"], ["ANNIVERSARY", "app.contacts.typeAnniversary"]],
   },
 ];

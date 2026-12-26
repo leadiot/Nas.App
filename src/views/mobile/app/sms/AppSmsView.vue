@@ -231,7 +231,7 @@ onDeactivated(() => {
       </ScList>
     </ScPanel>
     <ScFab v-if="!selectMode && !editor && !detail" :aria-label="$t('app.sms.add')" @click="openCreate">
-      <ScIcon name="plus" />
+      <ScIcon name="add" />
     </ScFab>
     <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
 
@@ -244,7 +244,7 @@ onDeactivated(() => {
             <span class="sms-detail-label">{{ $t("app.sms.address") }}</span>
             <span class="sms-detail-value">{{ detail.address || "—" }}</span>
           </span>
-          <ScIcon name="chevron-right" :size="20" color="var(--sc-on-surface-variant)" />
+          <ScIcon name="chevron_right" :size="20" color="var(--sc-on-surface-variant)" />
         </a>
         <div class="sms-card-divider"></div>
         <div class="sms-detail-row">
@@ -283,7 +283,7 @@ onDeactivated(() => {
       </template>
       <ScCard bare class="sms-edit-row">
         <span class="sms-edit-icon">
-          <ScIcon name="phone" />
+          <ScIcon name="call" />
         </span>
         <input v-model="form.address" class="sms-input" inputmode="tel" :placeholder="$t('app.sms.address')" />
       </ScCard>
@@ -293,7 +293,7 @@ onDeactivated(() => {
           <ScIcon name="label" />
         </span>
         <span class="sms-type-value">{{ typeLabel(form.type) }}</span>
-        <ScIcon name="chevron-right" :size="20" color="var(--sc-on-surface-variant)" />
+        <ScIcon name="chevron_right" :size="20" color="var(--sc-on-surface-variant)" />
       </ScCard>
 
       <ScCard bare class="sms-body-card">

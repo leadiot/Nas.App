@@ -172,7 +172,7 @@ function chooseFile(event) {
     </div>
 
     <ScTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.contacts.empty')" @row-dblclick="openEdit">
-      <template #cell-name="{ row }"><span class="contact-name"><ScIcon name="app-contacts" :size="18" color="var(--sc-primary)" />{{ row.name || "—" }}</span></template>
+      <template #cell-name="{ row }"><span class="contact-name"><ScIcon name="contacts" :size="18" color="var(--sc-primary)" />{{ row.name || "—" }}</span></template>
       <template #cell-phone="{ row }">{{ contactPrimaryPhone(row) || "—" }}</template>
       <template #cell-email="{ row }">{{ contactPrimaryEmail(row) || "—" }}</template>
       <template #cell-company="{ row }">{{ row.company || "—" }}</template>
@@ -245,7 +245,7 @@ function chooseFile(event) {
             <div v-for="(item, index) in form[activeGroup.key]" :key="index" class="field-row">
               <ScSelect v-model="item.type"><option v-for="[value, label] in activeGroup.types" :key="value" :value="value">{{ $t(label) }}</option></ScSelect>
               <input v-model="item.value" class="input" :placeholder="$t(activeGroup.label)" />
-              <ScButton type="danger" v-if="form[activeGroup.key].length > 1" :aria-label="$t('common.action.delete')" @click="form[activeGroup.key].splice(index, 1)"><ScIcon name="trash" /></ScButton>
+              <ScButton type="danger" v-if="form[activeGroup.key].length > 1" :aria-label="$t('common.action.delete')" @click="form[activeGroup.key].splice(index, 1)"><ScIcon name="delete" /></ScButton>
             </div>
             <ScButton type="primary" @click="addField(activeGroup)">{{ $t("app.contacts.addField") }}</ScButton>
           </section>

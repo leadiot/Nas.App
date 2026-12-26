@@ -221,7 +221,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
 
         <label class="bind-field">
           <span>{{ $t("common.field.terminalCodes") }}</span>
-          <ScInput v-model="form.codes" prefix-icon="device" maxlength="12" :placeholder="$t('bind.form.codesPlaceholder')"
+          <ScInput v-model="form.codes" prefix-icon="devices" maxlength="12" :placeholder="$t('bind.form.codesPlaceholder')"
             autocomplete="off" />
         </label>
 

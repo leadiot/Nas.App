@@ -155,10 +155,10 @@ function onRemove(at) {
       <span class="au-count">{{ $t("app.audioPlayer.audioCount", { count: tracks.length }) }}</span>
       <span class="au-spacer"></span>
       <button type="button" class="au-btn" :title="$t('app.audioPlayer.topbarMode')" @click="setForm('topbar')">
-        <ScIcon name="chevron-right" :size="16" class="topbar-chevron" />
+        <ScIcon name="chevron_right" :size="16" class="topbar-chevron" />
       </button>
       <button type="button" class="au-btn" :title="$t('app.audioPlayer.miniMode')" @click="setForm('mini')">
-        <ScIcon name="chevron-right" :size="16" class="mini-chevron" />
+        <ScIcon name="chevron_right" :size="16" class="mini-chevron" />
       </button>
       <button type="button" class="au-close" :aria-label="$t('common.action.close')" @click="handleClose">
         <ScIcon name="close" />
@@ -176,7 +176,7 @@ function onRemove(at) {
         >
           <span class="au-track-index">{{ at + 1 }}</span>
           <span class="au-track-name">{{ track.name }}</span>
-          <ScIcon v-if="at === index" :name="playing ? 'pause' : 'play'" :size="16"
+          <ScIcon v-if="at === index" :name="playing ? 'pause' : 'play_arrow'" :size="16"
             color="var(--accent)" />
         </button>
         <ScButton
@@ -194,7 +194,7 @@ function onRemove(at) {
 
     <div class="au-bottom">
       <div class="au-info">
-        <span class="au-art"><ScIcon name="music" /></span>
+        <span class="au-art"><ScIcon name="music_note" /></span>
         <span class="au-meta">
           <span class="au-name" :title="title">{{ title }}</span>
           <span class="au-sub">
@@ -211,7 +211,7 @@ function onRemove(at) {
           :disabled="deleting"
           @click="deleteOpen = true"
         >
-          <ScIcon name="trash" />
+          <ScIcon name="delete" />
         </ScButton>
       </div>
 
@@ -233,7 +233,7 @@ function onRemove(at) {
           <ScIcon :name="modeIcon" />
         </button>
         <button type="button" class="au-btn" :title="$t('app.audioPlayer.prev')" @click="goPrev">
-          <ScIcon name="skip-previous" />
+          <ScIcon name="skip_previous" />
         </button>
         <button
           type="button"
@@ -241,10 +241,10 @@ function onRemove(at) {
           :title="playing ? $t('common.action.pause') : $t('common.action.play')"
           @click="togglePlay"
         >
-          <ScIcon :name="playing ? 'pause' : 'play'" />
+          <ScIcon :name="playing ? 'pause' : 'play_arrow'" />
         </button>
         <button type="button" class="au-btn" :title="$t('app.audioPlayer.next')" @click="goNext">
-          <ScIcon name="skip-next" />
+          <ScIcon name="skip_next" />
         </button>
         <button
           type="button"
@@ -253,14 +253,14 @@ function onRemove(at) {
           :title="isFavorite(currentTrack) ? $t('app.audioPlayer.unfavorite') : $t('app.audioPlayer.favorite')"
           @click="favorite"
         >
-          <ScIcon :name="isFavorite(currentTrack) ? 'favorite' : 'favorite-border'" />
+          <ScIcon name="favorite" :filled="isFavorite(currentTrack)" />
         </button>
         <button type="button" class="au-btn" :title="$t('app.music.addTo')" @click="pickerOpen = true">
-          <ScIcon name="app-music" />
+          <ScIcon name="library_music" />
         </button>
         <span class="au-spacer"></span>
         <button type="button" class="au-btn" :title="$t('app.audioPlayer.volume')" @click="toggleMute">
-          <ScIcon :name="volumePercent === 0 ? 'volume-off' : 'volume-up'" />
+          <ScIcon :name="volumePercent === 0 ? 'volume_off' : 'volume_up'" />
         </button>
         <ScSlider
           class="au-volume"

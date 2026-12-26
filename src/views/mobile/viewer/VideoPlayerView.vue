@@ -431,7 +431,7 @@ onBeforeUnmount(() => {
 
     <div class="top-bar" :class="{ hidden: fullscreen && !controlsVisible }">
       <button type="button" class="bar-btn" :aria-label="$t('common.action.back')" @click="close">
-        <ScIcon name="arrow-back" />
+        <ScIcon name="arrow_back" />
       </button>
       <span class="top-title" :title="sourceName">{{ sourceName }}</span>
     </div>
@@ -443,7 +443,7 @@ onBeforeUnmount(() => {
       :aria-label="$t('common.action.play')"
       @click="togglePlay"
     >
-      <ScIcon name="play" />
+      <ScIcon name="play_arrow" />
     </button>
 
     <div v-if="hint" class="hint">{{ hint }}</div>
@@ -467,7 +467,7 @@ onBeforeUnmount(() => {
         :aria-label="playing ? $t('common.action.pause') : $t('common.action.play')"
         @click="togglePlay"
       >
-        <ScIcon :name="playing ? 'pause' : 'play'" />
+        <ScIcon :name="playing ? 'pause' : 'play_arrow'" />
       </button>
       <button
         type="button"
@@ -475,7 +475,7 @@ onBeforeUnmount(() => {
         :aria-label="fullscreen ? $t('viewer.video.exitFullscreen') : $t('common.action.fullscreen')"
         @click="toggleFullscreen"
       >
-        <ScIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
+        <ScIcon :name="fullscreen ? 'fullscreen_exit' : 'fullscreen'" />
       </button>
     </div>
   </div>

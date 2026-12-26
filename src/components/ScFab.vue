@@ -3,7 +3,7 @@
  *
  * 两种形态（同一个组件，按 items 与 mode 配置，勿增实体）：
  *  1) 纯按钮（不传 items）：只固化右下角 fixed 定位、圆形尺寸、品牌色、阴影与图标尺寸；
- *     图标走默认槽（通常 <ScIcon name="plus" />），显隐(v-if)/aria-label/事件经 $attrs 透传。
+ *     图标走默认槽（通常 <ScIcon name="add" />），显隐(v-if)/aria-label/事件经 $attrs 透传。
  *  2) 弹出菜单（传 items）：点击主 FAB 向上弹出，选中发 @select(key)。
  *     - mode="menu"（默认）：文字菜单，对齐 ScPopupMenu 的浅底浅描边视觉；
  *     - mode="dial"：Speed Dial，一组圆形子按钮（图标 + 可选标签），对齐 Material FAB 速度拨号。

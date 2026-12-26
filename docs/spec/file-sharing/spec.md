@@ -177,8 +177,8 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 
 - 列/行：文件名、分享说明、可访问次数（已用 / 上限）、下载次数、到期时间、状态（有效/已过期/次数用尽/已撤销/文件已失效）、创建时间。
 - 操作：复制链接、打开链接、撤销（二次确认，成功后刷新列表）；可选「仅看有效」筛选与分页。
-- 桌面端按项目表格约定：一次只操作一条记录的「复制链接 / 打开预览」放行尾 `actions` 列（`common.field.actions` + `.row-actions`），用 `ScButton icon` + `ScIcon`（`copy` / `external`）并配 `:title`、`:aria-label` 悬停与无障碍提示；顶部工具栏只放「刷新」与批量「撤销」（支持批量，不放行尾）；移动端对应左滑动作（复制 / 打开 / 撤销）。
-- 远端空间桌面端同理：单文件的「分享」放行尾 `actions` 列（`share` 图标按钮），目录不显示该按钮；顶部工具栏不保留单选分享入口。
+- 桌面端按项目表格约定：一次只操作一条记录的「复制链接 / 打开预览」放行尾 `actions` 列（`common.field.actions` + `.row-actions`），用 `ScButton icon` + `ScIcon`（`content_copy` / `open_in_new`）并配 `:title`、`:aria-label` 悬停与无障碍提示；顶部工具栏只放「刷新」与批量「撤销」（支持批量，不放行尾）；移动端对应左滑动作（复制 / 打开 / 撤销）。
+- 远端空间桌面端同理：单文件的「分享」放行尾 `actions` 列（`send` 图标按钮），目录不显示该按钮；顶部工具栏不保留单选分享入口。
 - 列表数据来自服务端 `GET /Api/NasAppShare/Pages`，不落地本地库。
 
 ## 4. 遗漏问题审查（防返工清单）

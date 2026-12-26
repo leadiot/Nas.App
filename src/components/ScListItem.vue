@@ -43,7 +43,7 @@ defineProps({
       </slot>
     </span>
     <span v-if="$slots.trailing" class="sc-list-item__trailing"><slot name="trailing" /></span>
-    <ScIcon v-if="arrow" name="chevron-right" :size="16"
+    <ScIcon v-if="arrow" name="chevron_right" :size="16"
       color="var(--sc-on-surface-hint)" />
   </button>
 </template>

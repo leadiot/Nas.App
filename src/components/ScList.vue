@@ -24,7 +24,7 @@ defineProps({
   /** 最大高度，超出后纵向滚动（如首页最近文件 460px）；留空则不限制 */
   maxHeight: { type: String, default: "" },
   /** 空态图标名；传空字符串可隐藏图标 */
-  emptyIcon: { type: String, default: "file" },
+  emptyIcon: { type: String, default: "draft" },
 });
 </script>
 

@@ -313,7 +313,7 @@ onBeforeUnmount(() => {
         <div class="mobile-footer">
           <span class="ms-summary">{{ countText }}</span>
           <ScButton type="primary" :disabled="stack.length <= 1" @click="goUp">
-            <ScIcon name="go-up" />
+            <ScIcon name="arrow_upward" />
             <span>{{ $t("common.action.up") }}</span>
           </ScButton>
         </div>

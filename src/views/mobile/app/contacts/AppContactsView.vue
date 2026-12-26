@@ -218,18 +218,18 @@ const staticSections = computed(() => {
       key: "company",
       title: t("app.contacts.organization"),
       rows: [
-        { icon: "doc-office", label: t("app.contacts.company"), value: row.company },
-        { icon: "doc-text", label: t("app.contacts.jobTitle"), value: row.title },
-        { icon: "users", label: t("app.contacts.department"), value: row.department },
+        { icon: "article", label: t("app.contacts.company"), value: row.company },
+        { icon: "description", label: t("app.contacts.jobTitle"), value: row.title },
+        { icon: "group", label: t("app.contacts.department"), value: row.department },
       ],
     },
     {
       key: "personal",
       title: t("app.contacts.personal"),
       rows: [
-        { icon: "app-contacts", label: t("app.contacts.nickname"), value: row.nickname },
+        { icon: "contacts", label: t("app.contacts.nickname"), value: row.nickname },
         { icon: "globe", label: t("app.contacts.website"), value: row.website, website: true },
-        { icon: "doc-text", label: t("app.contacts.note"), value: row.note, multiline: true },
+        { icon: "description", label: t("app.contacts.note"), value: row.note, multiline: true },
       ],
     },
   ].map((section) => ({ ...section, rows: section.rows.filter((item) => text(item.value).trim()) }))
@@ -281,7 +281,7 @@ onDeactivated(() => {
               :checked="selected.includes(row.id)" @click.stop="toggleSelect(row)" />
           </template>
           <template #icon>
-            <ScIcon name="app-contacts" />
+            <ScIcon name="contacts" />
           </template>
           <span class="cell-title">{{ row.name }}</span>
           <span class="cell-meta">
@@ -299,7 +299,7 @@ onDeactivated(() => {
 
     <!-- 添加联系人按钮 -->
     <ScFab v-if="!selectMode && !editor && !detail" :aria-label="$t('app.contacts.add')" @click="openCreate">
-      <ScIcon name="plus" />
+      <ScIcon name="add" />
     </ScFab>
 
     <!-- 导入联系人按钮 -->
@@ -329,7 +329,7 @@ onDeactivated(() => {
                   <span class="contacts-detail-type">{{ typeLabel(group, item.type) }}</span>
                   <span class="contacts-detail-value">{{ item.value }}</span>
                 </span>
-                <ScIcon v-if="group.prefix" name="chevron-right" :size="20"
+                <ScIcon v-if="group.prefix" name="chevron_right" :size="20"
                   color="var(--sc-on-surface-variant)" />
               </component>
             </template>
@@ -350,7 +350,7 @@ onDeactivated(() => {
                 <span class="contacts-detail-type">{{ item.label }}</span>
                 <span class="contacts-detail-value" :class="{ multiline: item.multiline }">{{ item.value }}</span>
               </span>
-              <ScIcon v-if="item.website" name="chevron-right" :size="20"
+              <ScIcon v-if="item.website" name="chevron_right" :size="20"
                 color="var(--sc-on-surface-variant)" />
             </component>
           </template>
@@ -373,10 +373,10 @@ onDeactivated(() => {
         </button>
       </template>
       <div class="contacts-edit-avatar">
-        <ScIcon name="app-contacts" />
+        <ScIcon name="contacts" />
       </div>
       <ScCard bare class="contacts-name-card">
-        <ScIcon name="app-contacts" />
+        <ScIcon name="contacts" />
         <input v-model="form.name" :placeholder="$t('app.contacts.name')" maxlength="256" />
       </ScCard>
 
@@ -393,7 +393,7 @@ onDeactivated(() => {
               <input v-model="item.value" :placeholder="$t(group.label)" />
               <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.action.delete')"
                 @click="removeField(group, index)">
-                <ScIcon name="trash" />
+                <ScIcon name="delete" />
               </button>
             </div>
           </template>
@@ -407,15 +407,15 @@ onDeactivated(() => {
         <div class="contacts-section-title">{{ $t("app.contacts.organization") }}</div>
         <ScCard bare class="contacts-edit-card">
           <div class="contacts-static-input">
-            <ScIcon name="office" /><input v-model="form.company" :placeholder="$t('app.contacts.company')" />
+            <ScIcon name="work" /><input v-model="form.company" :placeholder="$t('app.contacts.company')" />
           </div>
           <div class="contacts-card-divider"></div>
           <div class="contacts-static-input">
-            <ScIcon name="doc-text" /><input v-model="form.title" :placeholder="$t('app.contacts.jobTitle')" />
+            <ScIcon name="description" /><input v-model="form.title" :placeholder="$t('app.contacts.jobTitle')" />
           </div>
           <div class="contacts-card-divider"></div>
           <div class="contacts-static-input">
-            <ScIcon name="users" /><input v-model="form.department" :placeholder="$t('app.contacts.department')" />
+            <ScIcon name="group" /><input v-model="form.department" :placeholder="$t('app.contacts.department')" />
           </div>
         </ScCard>
 
@@ -432,7 +432,7 @@ onDeactivated(() => {
                 <input v-model="item.value" :placeholder="$t(group.label)" />
                 <button v-if="index < form[group.key].length - 1" type="button" :aria-label="$t('common.action.delete')"
                   @click="removeField(group, index)">
-                  <ScIcon name="trash" />
+                  <ScIcon name="delete" />
                 </button>
               </div>
             </template>
@@ -444,7 +444,7 @@ onDeactivated(() => {
         <div class="contacts-section-title">{{ $t("app.contacts.personal") }}</div>
         <ScCard bare class="contacts-edit-card">
           <div class="contacts-static-input">
-            <ScIcon name="app-contacts" /><input v-model="form.nickname" :placeholder="$t('app.contacts.nickname')" />
+            <ScIcon name="contacts" /><input v-model="form.nickname" :placeholder="$t('app.contacts.nickname')" />
           </div>
           <div class="contacts-card-divider"></div>
           <div class="contacts-static-input">
@@ -453,7 +453,7 @@ onDeactivated(() => {
           </div>
           <div class="contacts-card-divider"></div>
           <div class="contacts-static-input contacts-note-input">
-            <ScIcon name="doc-text" /><textarea v-model="form.note" :placeholder="$t('app.contacts.note')"
+            <ScIcon name="description" /><textarea v-model="form.note" :placeholder="$t('app.contacts.note')"
               rows="4"></textarea>
           </div>
         </ScCard>
@@ -461,7 +461,7 @@ onDeactivated(() => {
 
       <button type="button" class="contacts-more-toggle" @click="moreExpanded = !moreExpanded">
         {{ $t(moreExpanded ? "app.contacts.hideMore" : "app.contacts.showMore") }}
-        <ScIcon name="chevron-right" :class="{ expanded: moreExpanded }" />
+        <ScIcon name="chevron_right" :class="{ expanded: moreExpanded }" />
       </button>
     </ScFullscreenDialog>
 

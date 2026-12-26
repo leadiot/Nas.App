@@ -286,12 +286,12 @@ function openDetail(row) {
 
 function dirIconName(item) {
   if (item.dir === DIRECTION.UPLOAD) {
-    return "dir-upload";
+    return "cloud_upload";
   }
   if (item.dir === DIRECTION.DOWNLOAD) {
-    return "dir-download";
+    return "cloud_download";
   }
-  return "dir-none";
+  return "folder_off";
 }
 
 function dirClass(item) {

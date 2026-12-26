@@ -252,7 +252,7 @@ onActivated(() => {
   <div class="audio-viewer">
     <header class="top-bar">
       <button type="button" class="bar-btn" :aria-label="$t('common.action.back')" @click="close">
-        <ScIcon name="arrow-back" />
+        <ScIcon name="arrow_back" />
       </button>
       <span class="top-title">{{ $t("app.audioPlayer.title") }}</span>
       <span v-if="timerText" class="timer-left">{{ $t("app.audioPlayer.timerActive", { time: timerText }) }}</span>
@@ -268,7 +268,7 @@ onActivated(() => {
     <div class="player-panel" :class="{ 'list-open': playlistVisible }" @touchstart="onPanelTouchStart"
       @touchend="onPanelTouchEnd">
       <div class="album-art">
-        <ScIcon name="music" />
+        <ScIcon name="music_note" />
         <div class="equalizer" :class="{ active: playing }" aria-hidden="true">
           <span v-for="(bar, i) in BARS" :key="i"
             :style="{ '--peak': bar.peak, '--dur': bar.duration, '--delay': bar.delay }" />
@@ -292,7 +292,7 @@ onActivated(() => {
           @pointerleave="cancelPress"
           @click="toggleFavorite"
         >
-          <ScIcon :name="favorited ? 'favorite' : 'favorite-border'" />
+          <ScIcon name="favorite" :filled="favorited" />
         </ScButton>
         <ScButton
           v-if="canDeleteCurrent"
@@ -304,7 +304,7 @@ onActivated(() => {
           :disabled="deleting"
           @click="askDeleteCurrent"
         >
-          <ScIcon name="trash" />
+          <ScIcon name="delete" />
         </ScButton>
       </div>
 
@@ -327,18 +327,18 @@ onActivated(() => {
           <ScIcon :name="modeIcon" />
         </button>
         <button type="button" class="bar-btn" :aria-label="$t('common.action.prev')" @click="prev">
-          <ScIcon name="skip-previous" />
+          <ScIcon name="skip_previous" />
         </button>
         <button type="button" class="play-btn" :aria-label="playing ? $t('common.action.pause') : $t('common.action.play')"
           @click="togglePlay">
-          <ScIcon :name="playing ? 'pause' : 'play'" />
+          <ScIcon :name="playing ? 'pause' : 'play_arrow'" />
         </button>
         <button type="button" class="bar-btn" :aria-label="$t('common.action.next')" @click="next">
-          <ScIcon name="skip-next" />
+          <ScIcon name="skip_next" />
         </button>
         <button type="button" class="bar-btn" :aria-label="$t('app.audioPlayer.playlist')"
           @click="playlistVisible = !playlistVisible">
-          <ScIcon name="format-list-bulleted" />
+          <ScIcon name="format_list_bulleted" />
         </button>
       </div>
       <p v-if="total > 1" class="queue-hint">

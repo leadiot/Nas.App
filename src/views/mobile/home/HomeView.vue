@@ -197,7 +197,7 @@ onActivated(loadRecent);
           <img v-if="card.image" :src="card.image" class="ticker-image" alt="" @error="onTickerImageError(index)" />
           <div v-if="!card.fullImage" class="ticker-content">
             <span class="ticker-icon-wrap">
-              <ScIcon :name="card.icon || 'file'" />
+              <ScIcon :name="card.icon || 'draft'" />
             </span>
             <span class="ticker-copy">
               <span class="ticker-label">{{ card.label }}</span>
@@ -217,7 +217,7 @@ onActivated(loadRecent);
         <ScButton type="primary" variant="text" size="small" :title="$t('quick.more.desc')"
           @click="openQuick(MORE_ENTRY)">
           {{ $t("common.action.more") }}
-          <ScIcon name="chevron-right" :size="14" />
+          <ScIcon name="chevron_right" :size="14" />
         </ScButton>
       </header>
       <div class="quick-grid">

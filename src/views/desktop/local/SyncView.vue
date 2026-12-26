@@ -256,7 +256,7 @@ onActivated(() => {
           </ScButton>
           <ScButton icon :title="$t('common.action.open')" :aria-label="$t('common.action.open')"
             @click.stop="openEntry(row)">
-            <ScIcon name="folder-open" />
+            <ScIcon name="folder_open" />
           </ScButton>
           <ScButton icon :title="$t('sync.quickRule.add')" :aria-label="$t('sync.quickRule.add')"
             @click.stop="openRule(row)">

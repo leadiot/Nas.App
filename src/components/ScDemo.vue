@@ -120,9 +120,9 @@ const rows = [
 ];
 
 const ICON_SAMPLES = [
-  "folder", "file", "search", "refresh", "plus", "close", "check", "download",
-  "edit", "trash", "share", "lock", "image", "music", "play", "phone",
-  "calendar", "users", "globe", "app-notes", "game", "scan", "github", "gitee",
+  "folder", "draft", "search", "refresh", "add", "close", "check", "download",
+  "edit", "delete", "send", "lock", "image", "music_note", "play_arrow", "call",
+  "calendar_month", "group", "globe", "notes", "gamepad", "scan", "github", "gitee",
 ];
 </script>
 
@@ -221,8 +221,8 @@ const ICON_SAMPLES = [
         <ScButton type="primary" size="small">小号</ScButton>
         <ScButton type="primary" loading>加载</ScButton>
         <ScButton type="danger" disabled>禁用</ScButton>
-        <ScButton type="primary" circle><ScIcon name="plus" /></ScButton>
-        <ScButton icon><ScIcon name="columns" /></ScButton>
+        <ScButton type="primary" circle><ScIcon name="add" /></ScButton>
+        <ScButton icon><ScIcon name="view_column" /></ScButton>
         <ScButton icon variant="text"><ScIcon name="close" /></ScButton>
       </div>
     </div>

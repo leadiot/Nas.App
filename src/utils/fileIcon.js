@@ -8,16 +8,16 @@
 import { FILE_KIND, FILE_TYPE } from "@/enums";
 import { mediaKind } from "./media";
 
-// 与文档库 DocLibraryView 的既有约定逐字一致：TEXT/LOGS/CODE 共用 doc-text。
+// 与文档库 DocLibraryView 的既有约定逐字一致：TEXT/LOGS/CODE 共用 description。
 export const KIND_ICON = {
-  [FILE_KIND.TEXT]: "doc-text",
-  [FILE_KIND.LOGS]: "doc-text",
-  [FILE_KIND.CODE]: "doc-text",
-  [FILE_KIND.IMAGE]: "doc-image",
-  [FILE_KIND.AUDIO]: "doc-audio",
-  [FILE_KIND.VIDEO]: "doc-video",
-  [FILE_KIND.OFFICE]: "doc-office",
-  [FILE_KIND.ARCHIVE]: "doc-archive",
+  [FILE_KIND.TEXT]: "description",
+  [FILE_KIND.LOGS]: "description",
+  [FILE_KIND.CODE]: "description",
+  [FILE_KIND.IMAGE]: "image",
+  [FILE_KIND.AUDIO]: "audio_file",
+  [FILE_KIND.VIDEO]: "video_file",
+  [FILE_KIND.OFFICE]: "article",
+  [FILE_KIND.ARCHIVE]: "folder_zip",
 };
 
 // 兜底扩展名表，对齐 sync/filter.rs 的 kind_of（office 优先于 text，
@@ -31,32 +31,32 @@ const ARCHIVE_EXT = ["zip", "rar", "7z", "tar", "gz", "bz2", "xz", "iso", "cab"]
 function iconByName(name) {
   const ext = String(name ?? "").split(".").pop()?.toLowerCase() ?? "";
   if (!ext) {
-    return "file";
+    return "draft";
   }
   if (OFFICE_EXT.includes(ext)) {
-    return "doc-office";
+    return "article";
   }
   if (ARCHIVE_EXT.includes(ext)) {
-    return "doc-archive";
+    return "folder_zip";
   }
   const kind = mediaKind(name);
   if (kind === "image") {
-    return "doc-image";
+    return "image";
   }
   if (kind === "audio") {
-    return "doc-audio";
+    return "audio_file";
   }
   if (kind === "video") {
-    return "doc-video";
+    return "video_file";
   }
   if (kind === "text") {
-    return "doc-text";
+    return "description";
   }
-  return "file";
+  return "draft";
 }
 
 /**
- * 取列表行的文件图标名：目录 → folder；优先服务端 kind，缺失按扩展名推断，未知 → file。
+ * 取列表行的文件图标名：目录 → folder；优先服务端 kind，缺失按扩展名推断，未知 → draft。
  * 目录识别兼容两种标记：远端/搜索用 type（=FILE_TYPE.DIR），本地浏览用 isDir（布尔）。
  * @param {{type?:number, isDir?:boolean, kind?:number, name?:string}} row
  * @returns {string}

@@ -53,7 +53,7 @@ const crumbItems = computed(() => crumbs.value.length > 1 ? crumbs.value.map((no
 
 // 图标映射统一收敛到 @/utils/fileIcon 的 KIND_ICON
 const rowIcon = computed(() => (row) =>
-  row.type === FILE_TYPE.DIR ? "folder" : KIND_ICON[Number(row.kind)] || "file",
+  row.type === FILE_TYPE.DIR ? "folder" : KIND_ICON[Number(row.kind)] || "draft",
 );
 
 function scrollToTop() {

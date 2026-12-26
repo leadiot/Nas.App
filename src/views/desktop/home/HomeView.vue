@@ -213,7 +213,7 @@ onActivated(loadRecent);
           <div v-if="card.image" class="ticker-shade" />
           <div v-if="!card.fullImage" class="ticker-content" :class="{ 'on-image': card.image }">
             <span class="ticker-icon-wrap">
-              <ScIcon :name="card.icon || 'file'" />
+              <ScIcon :name="card.icon || 'draft'" />
             </span>
             <span class="ticker-copy">
               <span v-if="card.label" class="ticker-label">{{ card.label }}</span>
@@ -225,7 +225,7 @@ onActivated(loadRecent);
       <div v-if="cards.length > 1" class="ticker-controls">
         <button type="button" class="ticker-arrow" :aria-label="$t('common.action.prev')"
           @click="scrollTicker(activeDot - 1)">
-          <ScIcon name="chevron-left" :size="16" />
+          <ScIcon name="chevron_left" :size="16" />
         </button>
         <div class="ticker-dots" aria-hidden="true">
           <button v-for="(_, index) in cards" :key="index" type="button" class="ticker-dot"
@@ -234,7 +234,7 @@ onActivated(loadRecent);
         </div>
         <button type="button" class="ticker-arrow" :aria-label="$t('common.action.next')"
           @click="scrollTicker(activeDot + 1)">
-          <ScIcon name="chevron-right" :size="16" />
+          <ScIcon name="chevron_right" :size="16" />
         </button>
       </div>
     </ScCard>
@@ -246,7 +246,7 @@ onActivated(loadRecent);
           <ScButton type="primary" variant="text" size="small" :title="$t('quick.more.desc')"
             @click="openQuick(MORE_ENTRY)">
             {{ $t("common.action.more") }}
-            <ScIcon name="chevron-right" :size="14" />
+            <ScIcon name="chevron_right" :size="14" />
           </ScButton>
         </header>
         <div class="quick-grid">
@@ -276,7 +276,7 @@ onActivated(loadRecent);
         <ScList :loading="loading" :empty="!recent.length" max-height="460px">
           <template #loading>{{ $t("home.recent.loading") }}</template>
           <template #empty>
-            <ScIcon name="file" :size="32" color="var(--sc-on-surface-hint)" />
+            <ScIcon name="draft" :size="32" color="var(--sc-on-surface-hint)" />
             <p>{{ $t("home.recent.empty") }}</p>
           </template>
           <ScListItem v-for="(row, index) in recent" :key="row.id || index" @click="openRecent(row)">

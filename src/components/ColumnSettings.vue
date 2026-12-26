@@ -52,7 +52,7 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
       :aria-label="title"
       @click="$emit('update:open', !open)"
     >
-      <ScIcon name="columns" />
+      <ScIcon name="view_column" />
     </ScButton>
     <div v-if="open" class="tool-popover column-panel">
       <div class="column-panel-head">
@@ -86,7 +86,7 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
             :disabled="index === 0"
             @click="$emit('move', index, -1)"
           >
-            <ScIcon name="arrow-up" />
+            <ScIcon name="arrow_upward" />
           </button>
           <button
             type="button"
@@ -94,7 +94,7 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
             :disabled="index === columns.length - 1"
             @click="$emit('move', index, 1)"
           >
-            <ScIcon name="arrow-down" />
+            <ScIcon name="arrow_downward" />
           </button>
           <input
             class="input width-input"

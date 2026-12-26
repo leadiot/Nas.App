@@ -20,10 +20,10 @@ import { pageOf } from "../shared";
 import "../app.css";
 
 const TABS = [
-  { kind: 0, label: "app.photo.month", icon: "calendar", list: "/NasDocImageDate/Pages", images: "/NasDocImageDate/Images" },
+  { kind: 0, label: "app.photo.month", icon: "calendar_month", list: "/NasDocImageDate/Pages", images: "/NasDocImageDate/Images" },
   { kind: 1, label: "app.photo.tag", icon: "label", list: "/NasDocImageTag/Pages", images: "/NasDocImageTag/Images" },
   { kind: 2, label: "app.photo.category", icon: "image", list: "/NasAppPhotoHeader/Pages", images: "/NasAppPhotoHeader/Images" },
-  { kind: 3, label: "app.photo.face", icon: "users", list: "/NasDocImageFaceGroup/Pages", images: "/NasDocImageFaceGroup/Images" },
+  { kind: 3, label: "app.photo.face", icon: "group", list: "/NasDocImageFaceGroup/Pages", images: "/NasDocImageFaceGroup/Images" },
 ];
 
 const SWIPE_ACTIONS = [
@@ -166,7 +166,7 @@ onDeactivated(() => {
     <template #actions>
       <template v-if="active && canManage">
       <button type="button" class="appbar-btn" :aria-label="$t('common.action.add')" @click="openCreate">
-        <ScIcon name="plus" />
+        <ScIcon name="add" />
       </button>
       </template>
     </template>

@@ -77,7 +77,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   - `ScPage fill` → 顶部工具栏（左侧操作按钮、右侧搜索）→ `ScTable` 撑满剩余高度 → 底部工具栏（左侧汇总 + 分页，右侧导出 / 列设置图标）。
   - 数据与分页用 `useTable`；列显隐 / 排序 / 宽度用 `useColumnSettings("xxx.columns", defaults)`；CSV/JSON 导出用 `useTableExport`，并按列设置顺序导出。
   - 一次只操作一条记录的动作（分享、复制链接、打开预览等）放表格末列 `actions`（`common.field.actions` + `.row-actions`），统一用 `ScButton icon` + `ScIcon` + `:title`/`:aria-label`（i18n 文案，悬停提示与无障碍），按钮 `@click.stop` 防止触发行勾选；列宽按图标数取 60 / 90 / 120（1 / 2 / 3 个）。顶部工具栏只保留刷新与批量操作（如批量撤销）；移动端对应左滑动作。
-  - `ScIcon` 图标集统一实心 24×24 路径（`fill: currentColor`），新增图标一律走实心风格：行尾 SVG 固定 16px，线性描边在此尺寸易发虚。
+  - `ScIcon` 图标名统一用 **Material Symbols 官方 `snake_case` 名称**（默认 rounded / FILL 1 实心，路径表 `components/scMaterialIcons.js` 自动生成、勿手改）；品牌等 Material 缺失的图标（`atomgit`/`github`/`gitee`/`qq`/`wechat`）在 `ScIcon.vue` 的 `CUSTOM_ICONS` 手写。空心态用 `:filled="false"`（目前仅 `favorite`）；不要再新增旧 kebab-case 名，dev 模式遇到未知图标会 `console.warn`。
   - 远端空间用 `useRemoteExplorer({ space })`，搜索通过 `key` 参数提交到后端；需要行尾操作列时传 `extraColumns`，只给支持的页面启用（如公共/设备空间，私密空间不加）。
 - 远端文件预览：
   - 图片用 `remoteMediaUrl(id)`（`Vf` → `/Api/NasFile/Vf/{id}`），音频 / 视频用 `remoteDownloadUrl(id)`（`Df` → `/Api/NasFile/Df/{id}`）；两者都是服务端直链、不需 `Authorization`，不要下载到本地或做本地代理。本地文件用 `convertFileSrc`。

@@ -180,11 +180,11 @@ onActivated(() => load(1, false));
           <div class="row-actions">
             <ScButton icon :title="$t('share.action.copy')" :aria-label="$t('share.action.copy')"
               @click.stop="copyRow(row)">
-              <ScIcon name="copy" />
+              <ScIcon name="content_copy" />
             </ScButton>
             <ScButton icon :title="$t('share.action.open')" :aria-label="$t('share.action.open')"
               @click.stop="openRow(row)">
-              <ScIcon name="external" />
+              <ScIcon name="open_in_new" />
             </ScButton>
           </div>
         </template>

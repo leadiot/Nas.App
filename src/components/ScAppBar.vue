@@ -50,7 +50,7 @@ function onBack() {
       :aria-label="$t('common.action.back')"
       @click="onBack"
     >
-      <ScIcon name="arrow-back" />
+      <ScIcon name="arrow_back" />
     </button>
     <h1 class="sc-appbar__title">{{ title }}</h1>
     <div class="sc-appbar__actions">

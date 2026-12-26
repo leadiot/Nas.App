@@ -170,7 +170,7 @@ async function confirmClear() {
         </button>
         <button type="button" class="appbar-btn" :disabled="busy || items.length === 0" :title="$t('files.trash.clear')"
           :aria-label="$t('files.trash.clear')" @click="openClear">
-          <ScIcon name="trash" />
+          <ScIcon name="delete" />
         </button>
       </template>
     </template>

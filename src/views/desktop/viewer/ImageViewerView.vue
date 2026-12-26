@@ -467,7 +467,7 @@ defineExpose({ step, resetTransform });
         :title="$t('common.action.prev')"
         @click="step(-1)"
       >
-        <ScIcon name="chevron-right" style="transform: scaleX(-1)" />
+        <ScIcon name="chevron_right" style="transform: scaleX(-1)" />
       </button>
 
       <div
@@ -500,7 +500,7 @@ defineExpose({ step, resetTransform });
           <span v-if="list.length > 1" class="ip-state-index">{{ index + 1 }} / {{ list.length }}</span>
         </div>
         <div v-else-if="failed" class="ip-state ip-state-error">
-          <ScIcon name="toast-alert" :size="40" color="var(--sc-on-surface-hint)" />
+          <ScIcon name="error" :size="40" color="var(--sc-on-surface-hint)" />
           <span>{{ $t("viewer.image.loadFailed") }}</span>
           <span v-if="current?.name" class="ip-state-name" :title="current.name">{{ current.name }}</span>
           <ScButton round class="retry-btn" @click="retryLoad">
@@ -517,7 +517,7 @@ defineExpose({ step, resetTransform });
         :title="$t('common.action.next')"
         @click="step(1)"
       >
-        <ScIcon name="chevron-right" />
+        <ScIcon name="chevron_right" />
       </button>
     </div>
 
@@ -531,7 +531,7 @@ defineExpose({ step, resetTransform });
             :title="$t('viewer.image.zoomOut')"
             @click="zoom(1 / 1.2)"
           >
-            <ScIcon name="zoom-out" />
+            <ScIcon name="zoom_out" />
           </button>
           <button
             type="button"
@@ -548,7 +548,7 @@ defineExpose({ step, resetTransform });
             :title="$t('viewer.image.zoomIn')"
             @click="zoom(1.2)"
           >
-            <ScIcon name="zoom-in" />
+            <ScIcon name="zoom_in" />
           </button>
           <button
             type="button"
@@ -556,7 +556,7 @@ defineExpose({ step, resetTransform });
             :title="fullscreen ? $t('viewer.image.exitFullscreen') : $t('common.action.fullscreen')"
             @click="toggleFullscreen"
           >
-            <ScIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
+            <ScIcon :name="fullscreen ? 'fullscreen_exit' : 'fullscreen'" />
           </button>
           <span class="ip-sep"></span>
           <button
@@ -565,7 +565,7 @@ defineExpose({ step, resetTransform });
             :title="$t('viewer.image.rotateLeft')"
             @click="rotateLeft"
           >
-            <ScIcon name="rotate" style="transform: scaleX(-1)" />
+            <ScIcon name="sync" style="transform: scaleX(-1)" />
           </button>
           <button
             type="button"
@@ -573,7 +573,7 @@ defineExpose({ step, resetTransform });
             :title="$t('viewer.image.rotateRight')"
             @click="rotateRight"
           >
-            <ScIcon name="rotate" />
+            <ScIcon name="sync" />
           </button>
           <span class="ip-sep"></span>
           <button
@@ -593,7 +593,7 @@ defineExpose({ step, resetTransform });
               :disabled="deleting"
               @click="deleteOpen = true"
             >
-              <ScIcon name="trash" />
+              <ScIcon name="delete" />
             </button>
           </template>
         </div>

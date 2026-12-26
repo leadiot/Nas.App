@@ -42,12 +42,12 @@ import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
   <ScBreadcrumb :items="crumbs" @select="goTo">
     <template #leading>
       <button class="sc-breadcrumb__nav" aria-label="返回上级" :disabled="level <= 0" @click="level--">
-        <ScIcon name="go-up" :size="18" />
+        <ScIcon name="arrow_upward" :size="18" />
       </button>
     </template>
     <template #trailing>
       <button class="sc-breadcrumb__nav" aria-label="回根目录" :disabled="level <= 0" @click="level = 0">
-        <ScIcon name="nav-home" :size="18" />
+        <ScIcon name="home" :size="18" />
       </button>
     </template>
   </ScBreadcrumb>
@@ -78,12 +78,12 @@ const propsInfo = [
       <ScBreadcrumb :items="items" aria-label="带导航按钮" @select="select">
         <template #leading>
           <button class="sc-breadcrumb__nav" aria-label="返回上级" :disabled="current <= 0" @click="current--">
-            <ScIcon name="go-up" :size="18" />
+            <ScIcon name="arrow_upward" :size="18" />
           </button>
         </template>
         <template #trailing>
           <button class="sc-breadcrumb__nav" aria-label="回根目录" :disabled="current <= 0" @click="current = 0">
-            <ScIcon name="nav-home" :size="18" />
+            <ScIcon name="home" :size="18" />
           </button>
         </template>
       </ScBreadcrumb>

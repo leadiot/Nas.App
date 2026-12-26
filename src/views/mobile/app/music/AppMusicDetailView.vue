@@ -204,7 +204,7 @@ onDeactivated(() => {
       <!-- 添加歌曲入口暂时隐藏：挑选交互方案未定，恢复时取消注释即可（openPicker / 候选弹层均已就绪） -->
       <!-- <template v-if="active">
         <button type="button" class="appbar-btn" :aria-label="$t('common.action.addFromFile')" @click="openPicker">
-          <ScIcon name="plus" />
+          <ScIcon name="add" />
         </button>
       </template> -->
     </template>
@@ -213,7 +213,7 @@ onDeactivated(() => {
       <ScSwipeRow v-for="(row, index) in rows" :key="row.id"
         :actions="SWIPE_ACTIONS" @action="requestDelete(row)" @click="play(index)">
         <ScListItem class="md-row">
-          <template #icon><ScIcon name="play" /></template>
+          <template #icon><ScIcon name="play_arrow" /></template>
           <span class="cell-title">{{ row.name || "—" }}</span>
           <span v-if="isLocal(row)" class="cell-meta">{{ $t("app.music.localFile") }}</span>
         </ScListItem>
@@ -230,7 +230,7 @@ onDeactivated(() => {
         <ScList :loading="pickerLoading && !candidates.length" :empty="!candidates.length && !pickerLoading"
           :divided="false">
           <ScListItem v-for="row in candidates" :key="row.id" @click="addSong(row)">
-            <template #icon><ScIcon name="music" /></template>
+            <template #icon><ScIcon name="music_note" /></template>
             <span class="cell-title">{{ row.name }}</span>
             <span class="cell-meta">
               {{ addedIds.has(String(row.id)) ? $t("app.music.added") : row.path || "—" }}

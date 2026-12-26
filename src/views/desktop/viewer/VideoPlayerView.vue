@@ -104,7 +104,7 @@ function handleClose() {
       <video v-show="!playFailed" ref="videoEl" class="video-stage" :src="playSrc" controls autoplay
         @error="onVideoError" />
       <div v-if="playFailed" class="vp-error">
-        <ScIcon name="play" class="vp-error-icon" />
+        <ScIcon name="play_arrow" class="vp-error-icon" />
         <p class="vp-error-title">{{ $t("viewer.video.error") }}</p>
         <p class="vp-error-hint">{{ $t("viewer.video.errorHint") }}</p>
         <ScButton type="primary" @click="retryPlay">

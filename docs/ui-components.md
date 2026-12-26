@@ -146,7 +146,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   `main.css` 的 `.btn*` 与列表页骨架 `.row-actions .sc-button.sc-button` 保留作兼容。
 - `ScFab`：**悬浮操作按钮**（对齐 Nas.Android `FloatingActionButton`），移动端 app 主操作。
   右下角 `fixed` 定位（`max(16px, safe-area)` + 避开 78px 底栏与 `--inset-bottom`）、56px 圆形、
-  品牌色 `--sc-secondary` + 白图标、阴影、26px 图标尺寸。图标走默认槽（通常 `<ScIcon name="plus" />`）。
+  品牌色 `--sc-secondary` + 白图标、阴影、26px 图标尺寸。图标走默认槽（通常 `<ScIcon name="add" />`）。
   **两种形态、同一组件（勿增实体），由 `items` / `mode` 配置**：
   - 纯按钮：不传 `items`，退化为单个 `button`；显隐（`v-if`）、`aria-label`、`disabled`、
     `@click` 全部经 `$attrs` 透传。原 `.ap-fab` 已删除；短信 / 联系人 / 便签三处即此形态。
@@ -330,9 +330,18 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 - 左滑行用 `:arrow="false"`（`ScListItem.arrow` 默认 `true`）。
 
 ### 图标：`ScIcon`
-统一图标组件，图标名保持不变，SVG 内联且颜色继承 `currentColor`；全项目一律用 `ScIcon`，
-兼容转发层已删除。`size` 设置显示尺寸：数字按 `px`，字符串按 CSS 尺寸（支持 `rem`、`em`、
-`var(--token)` 等）；`color` 覆盖图标颜色。两者都不传时沿用外部 CSS，保持既有布局不变。
+统一图标组件，SVG 内联且颜色继承 `currentColor`；全项目一律用 `ScIcon`，
+兼容转发层已删除。
+
+- **命名**：默认采用 **Material Symbols 官方 `snake_case` 名称**（rounded 风格、FILL 1 实心）。
+  路径表 `components/scMaterialIcons.js` 由 `@material-symbols/svg-400` 按需提取生成（自动生成，
+  勿手改），`viewBox="0 -960 960 960"`；Material 未收录的品牌/平台图标（`atomgit`、`github`、
+  `gitee`、`qq`、`wechat`）在 `ScIcon.vue` 的 `CUSTOM_ICONS` 手写（沿用各自 viewBox，如 `atomgit` 1024）。
+- **`filled`**（默认 `true`）对应 FILL 轴：`false` 取 FILL 0 路径（目前用于 `favorite` 空心态，
+  如 `<ScIcon name="favorite" :filled="isFavorite" />`）。
+- **`size`** 设置显示尺寸：数字按 `px`，字符串按 CSS 尺寸（支持 `rem`、`em`、`var(--token)` 等）；
+  **`color`** 覆盖图标颜色。两者都不传时沿用外部 CSS，保持既有布局不变。
+- dev 模式下访问未知图标名会在控制台输出 `[ScIcon] 未知图标：xxx` 告警，便于发现拼写错误或遗留旧名。
 
 ## 4. 迁移状态与兼容
 
@@ -634,7 +643,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 
 - **全屏 Activity 风格对话框收敛：`ScFullscreenDialog`**：讨论「是否需要全屏对话框、模拟标准 Activity 窗口
   且有返回按钮」时核查发现该能力**已存在**：`.ap-subview + .ap-subbar + .ap-subbody` 三件套
-  （`fixed inset:0; z-index:80`、品牌色 appbar、`ScIcon arrow-back`、滚动内容区），8 处用在 4 个 app 页，
+  （`fixed inset:0; z-index:80`、品牌色 appbar、`ScIcon arrow_back`、滚动内容区），8 处用在 4 个 app 页，
   且各页已用 `useBackHandler` 接入系统返回键；另有 `ScDialog`（遮罩卡片）、`.ap-dialog`（底部/居中弹层）、
   桌面 `.dialog-mask` 共四套并存。结论是「能力不缺，缺的是收敛」，用户选**方案 A**（新建独立组件，
   不给 `ScDialog` 加 `fullscreen` 变体、也不复用与 `mobileNav` 强耦合的 `ScPage`），并明确

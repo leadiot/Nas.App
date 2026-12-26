@@ -133,16 +133,16 @@ defineExpose({ focus: focusEditor });
       </ScSelect>
       <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.rtBold')" @mousedown.prevent="exec('bold')">
-        <ScIcon name="format-bold" />
+        <ScIcon name="format_bold" />
       </button>
       <button type="button" class="md-btn" :title="$t('common.format.italic')" @mousedown.prevent="exec('italic')">
-        <ScIcon name="format-italic" />
+        <ScIcon name="format_italic" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.rtUnderline')" @mousedown.prevent="exec('underline')">
-        <ScIcon name="format-underline" />
+        <ScIcon name="format_underlined" />
       </button>
       <button type="button" class="md-btn" :title="$t('common.format.strikethrough')" @mousedown.prevent="exec('strikeThrough')">
-        <ScIcon name="format-strike-through" />
+        <ScIcon name="format_strikethrough" />
       </button>
       <span class="note-toolbar-sep"></span>
       <label class="md-btn rt-color" :title="$t('app.notes.rtForeColor')" @mousedown="saveRange">
@@ -161,7 +161,7 @@ defineExpose({ focus: focusEditor });
         :title="$t('app.notes.rtAlignLeft')"
         @mousedown.prevent="exec('justifyLeft')"
       >
-        <ScIcon name="format-align-left" />
+        <ScIcon name="format_align_left" />
       </button>
       <button
         type="button"
@@ -169,7 +169,7 @@ defineExpose({ focus: focusEditor });
         :title="$t('app.notes.rtAlignCenter')"
         @mousedown.prevent="exec('justifyCenter')"
       >
-        <ScIcon name="format-align-center" />
+        <ScIcon name="format_align_center" />
       </button>
       <button
         type="button"
@@ -177,7 +177,7 @@ defineExpose({ focus: focusEditor });
         :title="$t('app.notes.rtAlignRight')"
         @mousedown.prevent="exec('justifyRight')"
       >
-        <ScIcon name="format-align-right" />
+        <ScIcon name="format_align_right" />
       </button>
       <span class="note-toolbar-sep"></span>
       <button
@@ -186,7 +186,7 @@ defineExpose({ focus: focusEditor });
         :title="$t('app.notes.rtUl')"
         @mousedown.prevent="exec('insertUnorderedList')"
       >
-        <ScIcon name="format-list-bulleted" />
+        <ScIcon name="format_list_bulleted" />
       </button>
       <button
         type="button"
@@ -194,7 +194,7 @@ defineExpose({ focus: focusEditor });
         :title="$t('app.notes.rtOl')"
         @mousedown.prevent="exec('insertOrderedList')"
       >
-        <ScIcon name="format-list-numbered" />
+        <ScIcon name="format_list_numbered" />
       </button>
       <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.rtUndo')" @mousedown.prevent="exec('undo')">
@@ -204,7 +204,7 @@ defineExpose({ focus: focusEditor });
         <ScIcon name="redo" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.rtClear')" @mousedown.prevent="exec('removeFormat')">
-        <ScIcon name="format-clear" />
+        <ScIcon name="format_clear" />
       </button>
     </div>
     <div

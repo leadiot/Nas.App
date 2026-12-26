@@ -58,7 +58,7 @@ useBackHandler(() => open.value, onBack);
         :aria-label="$t('common.action.back')"
         @click="onBack"
       >
-        <ScIcon name="arrow-back" />
+        <ScIcon name="arrow_back" />
       </button>
       <h1 class="sc-fullscreen-dialog__title"><slot name="title">{{ title }}</slot></h1>
       <div class="sc-fullscreen-dialog__actions"><slot name="actions" /></div>

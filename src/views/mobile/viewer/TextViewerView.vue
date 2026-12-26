@@ -197,7 +197,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
   <div class="tv-page">
     <header class="tv-bar">
       <button type="button" class="tv-back" :aria-label="$t('common.action.back')" @click="onBack">
-        <ScIcon name="arrow-back" />
+        <ScIcon name="arrow_back" />
       </button>
       <span class="tv-title" :title="title">{{ title }}</span>
       <div class="tv-actions">

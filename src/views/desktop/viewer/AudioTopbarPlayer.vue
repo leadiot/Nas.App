@@ -22,7 +22,7 @@ const progress = computed(() => {
     :title="`${name} — ${$t('app.audioPlayer.nowPlaying')}`"
     @click="openOverlay"
   >
-    <span class="tp-cover"><ScIcon name="music" :size="12" /></span>
+    <span class="tp-cover"><ScIcon name="music_note" :size="12" /></span>
     <span class="tp-name">{{ name }}</span>
     <span
       class="tp-ctrl"
@@ -30,9 +30,9 @@ const progress = computed(() => {
       :aria-label="state.playing ? $t('common.action.pause') : $t('common.action.play')"
       @click.stop="togglePlay"
     >
-      <ScIcon :name="state.playing ? 'pause' : 'play'" :size="13" color="#fff" />
+      <ScIcon :name="state.playing ? 'pause' : 'play_arrow'" :size="13" color="#fff" />
     </span>
-    <span class="tp-more"><ScIcon name="chevron-right" :size="14" color="#fff" class="tp-chevron" /></span>
+    <span class="tp-more"><ScIcon name="chevron_right" :size="14" color="#fff" class="tp-chevron" /></span>
     <span class="tp-prog" :style="{ width: `${progress}%` }"></span>
   </button>
 </template>

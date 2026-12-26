@@ -696,7 +696,7 @@ onBeforeUnmount(() => {
         <span v-if="total > 1" class="state-index">{{ indexText }}</span>
       </div>
       <div v-else-if="!nav && failed" class="state state-error">
-        <ScIcon name="toast-alert" :size="40" color="var(--sc-on-surface-hint)" />
+        <ScIcon name="error" :size="40" color="var(--sc-on-surface-hint)" />
         <span>{{ $t("viewer.image.loadFailed") }}</span>
         <span v-if="current?.name" class="state-name" :title="current.name">{{ current.name }}</span>
         <ScButton round class="retry-btn" @click="retryLoad">
@@ -708,7 +708,7 @@ onBeforeUnmount(() => {
 
     <div class="top-bar">
       <button type="button" class="bar-btn" :aria-label="$t('common.action.back')" @click="close">
-        <ScIcon name="arrow-back" />
+        <ScIcon name="arrow_back" />
       </button>
       <span class="iv-name" :title="current?.name || ''">{{ current?.name || "" }}</span>
       <span v-if="total > 1" class="counter">{{ indexText }}</span>
@@ -722,7 +722,7 @@ onBeforeUnmount(() => {
         :disabled="index <= 0"
         @click="step(-1)"
       >
-        <ScIcon name="skip-previous" />
+        <ScIcon name="skip_previous" />
       </button>
       <button
         type="button"
@@ -731,10 +731,10 @@ onBeforeUnmount(() => {
         :disabled="index >= total - 1"
         @click="step(1)"
       >
-        <ScIcon name="skip-next" />
+        <ScIcon name="skip_next" />
       </button>
       <button type="button" class="bar-btn" :aria-label="$t('viewer.image.rotate')" @click="rotate">
-        <ScIcon name="rotate" />
+        <ScIcon name="sync" />
       </button>
       <button
         type="button"
@@ -742,10 +742,10 @@ onBeforeUnmount(() => {
         :aria-label="fullscreen ? $t('viewer.image.exitFullscreen') : $t('common.action.fullscreen')"
         @click="toggleFullscreen"
       >
-        <ScIcon :name="fullscreen ? 'fullscreen-exit' : 'fullscreen'" />
+        <ScIcon :name="fullscreen ? 'fullscreen_exit' : 'fullscreen'" />
       </button>
       <button type="button" class="bar-btn" :aria-label="$t('common.action.share')" @click="share">
-        <ScIcon name="share" />
+        <ScIcon name="send" />
       </button>
       <button
         v-if="canDelete"
@@ -755,7 +755,7 @@ onBeforeUnmount(() => {
         :disabled="busy"
         @click="confirmOpen = true"
       >
-        <ScIcon name="trash" />
+        <ScIcon name="delete" />
       </button>
     </div>
 

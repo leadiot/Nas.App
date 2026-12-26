@@ -190,7 +190,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
     <template #actions>
       <template v-if="active && canManage()">
       <button type="button" class="appbar-btn" :aria-label="$t('common.action.addFromFile')" @click="openPicker">
-        <ScIcon name="plus" />
+        <ScIcon name="add" />
       </button>
       </template>
     </template>

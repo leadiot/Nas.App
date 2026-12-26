@@ -74,7 +74,7 @@ async function copyCode() {
       <h3 class="sc-example__label">
         {{ $t("scdemo.base.usage") }}
         <button type="button" class="sc-example__copy" @click="copyCode">
-          <ScIcon :name="copied ? 'check' : 'file'" />
+          <ScIcon :name="copied ? 'check' : 'draft'" />
           {{ copied ? $t("common.state.copied") : $t("scdemo.base.copy") }}
         </button>
       </h3>

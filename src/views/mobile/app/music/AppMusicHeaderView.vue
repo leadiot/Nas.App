@@ -160,7 +160,7 @@ onDeactivated(() => {
     <template #actions>
       <template v-if="active">
         <button type="button" class="appbar-btn" :aria-label="$t('common.action.add')" @click="openCreate">
-          <ScIcon name="plus" />
+          <ScIcon name="add" />
         </button>
         <ScPopupMenu :items="MENU_ITEMS" align="end" @select="onMenu" />
       </template>
@@ -171,7 +171,7 @@ onDeactivated(() => {
         @action="onSwipe(row, $event)" @click="openDetail(row)">
         <ScListItem class="mh-row">
           <template #icon>
-            <ScIcon :name="isDefault(row) ? 'favorite' : 'music'" />
+            <ScIcon :name="isDefault(row) ? 'favorite' : 'music_note'" />
           </template>
           <span class="cell-title">{{ row.name || "—" }}</span>
           <span class="cell-meta">{{ row.qty ?? 0 }} {{ $t("app.music.songs") }}</span>

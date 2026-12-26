@@ -121,7 +121,7 @@ const SECTION_DEFS = [
   {
     key: PAGE_KEYS.home,
     titleKey: "menu.nav.home",
-    icon: "nav-home",
+    icon: "home",
     pages: [PAGE_KEYS.home],
     // 搜索页、六类文档页与文档内打开的查看器都作为首页二级页压栈，返回回到首页
     extras: [
@@ -138,7 +138,7 @@ const SECTION_DEFS = [
   {
     key: PAGE_KEYS.folders,
     titleKey: "menu.nav.local",
-    icon: "nav-folders",
+    icon: "folder",
     pages: [PAGE_KEYS.folders],
     // 同步文件点开后按类型压入独立查看器页，返回回到文件列表（对齐原生 Activity 返回栈）
     extras: [PAGE_KEYS.sync, PAGE_KEYS.logs, ...VIEWER_KEYS],
@@ -146,7 +146,7 @@ const SECTION_DEFS = [
   {
     key: PAGE_KEYS.remote,
     titleKey: "menu.nav.remote",
-    icon: "nav-remote",
+    icon: "cloud",
     pages: [PAGE_KEYS.remote],
     // 设备 / 公共 / 私密 / 回收站里打开的图片、文本、音视频查看器同样作为本分区二级页，
     // 返回回到来源空间；缺少这些键会让 openMobilePage 回退到首页分区，返回错误地落到首页。
@@ -155,7 +155,7 @@ const SECTION_DEFS = [
   {
     key: PAGE_KEYS.mine,
     titleKey: "menu.nav.mine",
-    icon: "nav-mine",
+    icon: "person",
     pages: [PAGE_KEYS.mine],
     extras: [PAGE_KEYS.notes, PAGE_KEYS.gtd, PAGE_KEYS.about, PAGE_KEYS.scGallery, PAGE_KEYS.bind],
   },

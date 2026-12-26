@@ -27,10 +27,10 @@ import ScIcon from "@/components/ScIcon.vue";
 
   <!-- 圆角 / 圆形图标 -->
   <ScButton round>圆角</ScButton>
-  <ScButton circle><ScIcon name="plus" /></ScButton>
+  <ScButton circle><ScIcon name="add" /></ScButton>
 
   <!-- 图标按钮：等宽方形，可叠加 variant="text" 去掉描边 -->
-  <ScButton icon><ScIcon name="columns" /></ScButton>
+  <ScButton icon><ScIcon name="view_column" /></ScButton>
   <ScButton icon variant="text"><ScIcon name="close" /></ScButton>
   <ScButton block>块级</ScButton>
 </template>`;
@@ -67,8 +67,8 @@ const propsInfo = [
     <ScButton loading>加载中</ScButton>
     <ScButton disabled>禁用</ScButton>
     <ScButton round>圆角</ScButton>
-    <ScButton circle><ScIcon name="plus" /></ScButton>
-    <ScButton icon><ScIcon name="columns" /></ScButton>
+    <ScButton circle><ScIcon name="add" /></ScButton>
+    <ScButton icon><ScIcon name="view_column" /></ScButton>
     <ScButton icon variant="text"><ScIcon name="close" /></ScButton>
     <ScButton dashed>虚线</ScButton>
     <ScButton type="primary" block>块级按钮</ScButton>

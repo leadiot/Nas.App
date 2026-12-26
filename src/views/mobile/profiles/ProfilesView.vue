@@ -345,7 +345,7 @@ async function handleLogout() {
     <ScCard>
       <div class="profile">
         <span class="avatar">
-          <ScIcon name="avatar" />
+          <ScIcon name="person" />
         </span>
         <div class="profile-text">
           <p class="name">{{ displayName || "—" }}</p>
@@ -420,7 +420,7 @@ async function handleLogout() {
             <!-- 有新版本、待安装或下载失败待重试时右侧亮出信息图标 -->
             <template v-if="showUpdateHint" #trailing>
               <span class="update-hint">
-                <ScIcon name="toast-info" :size="18" color="var(--sc-primary)" />
+                <ScIcon name="info" :size="18" color="var(--sc-primary)" />
               </span>
             </template>
           </ScListItem>

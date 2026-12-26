@@ -55,7 +55,7 @@ function onVolumeInput(event) {
   <div v-if="currentTrack" class="mini-wrap">
     <div class="mini">
       <div class="mini-left">
-        <span class="cover"><ScIcon name="music" :size="20" color="#fff" /></span>
+        <span class="cover"><ScIcon name="music_note" :size="20" color="#fff" /></span>
         <span class="meta">
           <b :title="currentTrack.name">{{ currentTrack.name }}</b>
           <small>{{ $t("app.audioPlayer.nowPlaying") }} · {{ state.index + 1 }} / {{ state.tracks.length }}</small>
@@ -67,7 +67,7 @@ function onVolumeInput(event) {
             <ScIcon :name="modeIcon" :size="16" />
           </button>
           <button type="button" class="ib" :title="$t('app.audioPlayer.prev')" @click="goPrev">
-            <ScIcon name="skip-previous" :size="16" />
+            <ScIcon name="skip_previous" :size="16" />
           </button>
           <button
             type="button"
@@ -75,10 +75,10 @@ function onVolumeInput(event) {
             :title="state.playing ? $t('common.action.pause') : $t('common.action.play')"
             @click="togglePlay"
           >
-            <ScIcon :name="state.playing ? 'pause' : 'play'" :size="18" color="#fff" />
+            <ScIcon :name="state.playing ? 'pause' : 'play_arrow'" :size="18" color="#fff" />
           </button>
           <button type="button" class="ib" :title="$t('app.audioPlayer.next')" @click="goNext">
-            <ScIcon name="skip-next" :size="16" />
+            <ScIcon name="skip_next" :size="16" />
           </button>
           <button
             type="button"
@@ -87,7 +87,7 @@ function onVolumeInput(event) {
             :title="isFavorite(currentTrack) ? $t('app.audioPlayer.unfavorite') : $t('app.audioPlayer.favorite')"
             @click="favorite"
           >
-            <ScIcon :name="isFavorite(currentTrack) ? 'favorite' : 'favorite-border'" :size="16" />
+            <ScIcon name="favorite" :filled="isFavorite(currentTrack)" :size="16" />
           </button>
         </div>
         <div class="prog">
@@ -98,11 +98,11 @@ function onVolumeInput(event) {
       </div>
       <div class="mini-right">
         <button type="button" class="ib" :title="$t('app.audioPlayer.volume')" @click="toggleMute">
-          <ScIcon :name="volumePercent === 0 ? 'volume-off' : 'volume-up'" :size="16" />
+          <ScIcon :name="volumePercent === 0 ? 'volume_off' : 'volume_up'" :size="16" />
         </button>
         <ScSlider class="vol" :max="100" :model-value="volumePercent" :aria-label="$t('app.audioPlayer.volume')" @input="onVolumeInput" />
         <button type="button" class="ib expand" :title="$t('app.audioPlayer.title')" @click="openOverlay">
-          <ScIcon name="chevron-right" :size="16" class="expand-chevron" />
+          <ScIcon name="chevron_right" :size="16" class="expand-chevron" />
         </button>
       </div>
     </div>

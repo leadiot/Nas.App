@@ -56,34 +56,34 @@ function onInput(event) {
   <div class="md-wrap">
     <div class="note-toolbar">
       <button type="button" class="md-btn" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')">
-        <ScIcon name="format-bold" />
+        <ScIcon name="format_bold" />
       </button>
       <button type="button" class="md-btn" :title="$t('common.format.italic')" @click="wrapInline('*', '*')">
-        <ScIcon name="format-italic" />
+        <ScIcon name="format_italic" />
       </button>
       <button type="button" class="md-btn" :title="$t('common.format.strikethrough')" @click="wrapInline('~~', '~~')">
-        <ScIcon name="format-strike-through" />
+        <ScIcon name="format_strikethrough" />
       </button>
       <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.mdHeading')" @click="prefixLine('# ')">
-        <ScIcon name="format-title" />
+        <ScIcon name="title" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.mdQuote')" @click="prefixLine('> ')">
-        <ScIcon name="format-quote" />
+        <ScIcon name="format_quote" />
       </button>
       <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.mdList')" @click="prefixLine('- ')">
-        <ScIcon name="format-list-bulleted" />
+        <ScIcon name="format_list_bulleted" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.mdOrdered')" @click="prefixLine('1. ')">
-        <ScIcon name="format-list-numbered" />
+        <ScIcon name="format_list_numbered" />
       </button>
       <span class="note-toolbar-sep"></span>
       <button type="button" class="md-btn" :title="$t('app.notes.mdCode')" @click="wrapInline('`', '`')">
-        <ScIcon name="format-code" />
+        <ScIcon name="code" />
       </button>
       <button type="button" class="md-btn" :title="$t('app.notes.mdLink')" @click="wrapInline('[', '](https://)')">
-        <ScIcon name="format-link" />
+        <ScIcon name="add_link" />
       </button>
       <span class="md-spacer"></span>
       <button type="button" class="md-btn md-toggle" @click="previewMode = !previewMode">

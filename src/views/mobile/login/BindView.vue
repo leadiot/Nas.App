@@ -247,7 +247,7 @@ onBeforeUnmount(() => {
           </ScInputGroup>
         </label>
         <label class="bind-field">
-          <ScInput v-model="form.codes" prefix-icon="device" :placeholder="$t('bind.form.codesPlaceholder')" maxlength="12"
+          <ScInput v-model="form.codes" prefix-icon="devices" :placeholder="$t('bind.form.codesPlaceholder')" maxlength="12"
             autocapitalize="characters" autocomplete="off" />
         </label>
         <label class="bind-field" @keyup.enter="submit">

@@ -315,7 +315,7 @@ function onRowClick(row) {
         </button>
         <button type="button" class="appbar-btn" :disabled="busy" :title="$t('files.action.newFolder')"
           :aria-label="$t('files.action.newFolder')" @click="onCreate">
-          <ScIcon name="plus" />
+          <ScIcon name="add" />
         </button>
       </template>
     </template>
@@ -361,7 +361,7 @@ function onRowClick(row) {
         <div class="mobile-footer">
           <span class="mr-summary">{{ countText }}</span>
           <ScButton type="primary" :disabled="!canGoUp || loading" @click="onGoUp">
-            <ScIcon name="go-up" />
+            <ScIcon name="arrow_upward" />
             <span>{{ $t("common.action.up") }}</span>
           </ScButton>
         </div>

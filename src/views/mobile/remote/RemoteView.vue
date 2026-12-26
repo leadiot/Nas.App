@@ -11,10 +11,10 @@ import { openMobilePage } from "@/mobileNav";
 import { PAGE_KEYS } from "@/pageKeys";
 
 const entries = [
-  { key: PAGE_KEYS.devices, titleKey: "menu.space.devices", icon: "device" },
+  { key: PAGE_KEYS.devices, titleKey: "menu.space.devices", icon: "devices" },
   { key: PAGE_KEYS.public, titleKey: "common.space.public", icon: "globe" },
   { key: PAGE_KEYS.secret, titleKey: "common.space.secret", icon: "lock" },
-  { key: PAGE_KEYS.trash, titleKey: "menu.space.trash", icon: "trash" },
+  { key: PAGE_KEYS.trash, titleKey: "menu.space.trash", icon: "delete" },
 ];
 
 function open(key) {

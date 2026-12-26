@@ -321,7 +321,7 @@ onDeactivated(stopStatusTimer);
           </ScButton>
           <ScButton icon v-else class="start" :title="$t('sync.tasks.start')" :aria-label="$t('sync.tasks.start')"
             :disabled="busy" @click="run(row, 'start')">
-            <ScIcon name="play" />
+            <ScIcon name="play_arrow" />
           </ScButton>
         </div>
       </template>

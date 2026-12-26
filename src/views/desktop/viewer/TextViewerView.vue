@@ -253,22 +253,22 @@ watch(
           <ScButton icon variant="text" class="viewer-icon" :class="{ active: wrap }"
             :title="$t('common.option.wordWrap')" :aria-label="$t('common.option.wordWrap')"
             :aria-pressed="wrap" @click="wrap = !wrap">
-            <ScIcon name="wrap-text" />
+            <ScIcon name="wrap_text" />
           </ScButton>
           <ScButton icon variant="text" class="viewer-icon" :disabled="fontSize <= MIN_FONT"
             :title="$t('app.textviewer.zoomOut')" :aria-label="$t('app.textviewer.zoomOut')"
             @click="adjustFont(-1)">
-            <ScIcon name="zoom-out" />
+            <ScIcon name="zoom_out" />
           </ScButton>
           <ScButton icon variant="text" class="viewer-icon" :disabled="fontSize >= MAX_FONT"
             :title="$t('app.textviewer.zoomIn')" :aria-label="$t('app.textviewer.zoomIn')"
             @click="adjustFont(1)">
-            <ScIcon name="zoom-in" />
+            <ScIcon name="zoom_in" />
           </ScButton>
           <ScButton icon variant="text" class="viewer-icon" :disabled="!content"
             :title="$t('app.textviewer.copy')" :aria-label="$t('app.textviewer.copy')"
             @click="copyAll">
-            <ScIcon name="copy" />
+            <ScIcon name="content_copy" />
           </ScButton>
           <ScButton icon variant="text" class="viewer-icon" :title="$t('common.action.close')" :aria-label="$t('common.action.close')"
             @click="handleClose">

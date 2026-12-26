@@ -3,9 +3,9 @@ import ScExampleBlock from "@/components/ScExampleBlock.vue";
 import ScIcon from "@/components/ScIcon.vue";
 
 const ICON_SAMPLES = [
-  "folder", "file", "search", "refresh", "plus", "close", "check", "download",
-  "edit", "trash", "share", "lock", "image", "music", "play", "phone",
-  "calendar", "users", "globe", "app-notes", "game", "scan", "github", "gitee",
+  "folder", "draft", "search", "refresh", "add", "close", "check", "download",
+  "edit", "delete", "send", "lock", "image", "music_note", "play_arrow", "call",
+  "calendar_month", "group", "globe", "notes", "gamepad", "scan", "github", "gitee",
 ];
 
 const code = `<script setup>
@@ -19,12 +19,13 @@ import ScIcon from "@/components/ScIcon.vue";
   <ScIcon name="refresh" />
 
   <!-- size：数字按 px，字符串按 CSS 尺寸；color 覆盖 currentColor -->
-  <ScIcon name="plus" :size="24" color="var(--sc-primary)" />
+  <ScIcon name="add" :size="24" color="var(--sc-primary)" />
   <ScIcon name="check" size="2rem" color="var(--sc-success)" />
 </template>`;
 
 const propsInfo = [
-  { name: "name", type: "string", default: "必填", desc: "图标名（ScIcon 图标集中的名称）" },
+  { name: "name", type: "string", default: "必填", desc: "Material Symbols 名称（snake_case）；品牌图标见 CUSTOM_ICONS" },
+  { name: "filled", type: "boolean", default: "true", desc: "FILL 轴：false 取空心路径（目前用于 favorite）" },
   { name: "size", type: "number | string", default: "null", desc: "显示尺寸；数字按 px，字符串按 CSS 尺寸。不传沿用外部 CSS" },
   { name: "color", type: "string", default: '""', desc: "图标颜色；不传继承 currentColor" },
   { name: "class / style", type: "—", default: "—", desc: "仍可用于局部覆盖，属性不传时行为不变" },
@@ -34,12 +35,12 @@ const propsInfo = [
 <template>
   <ScExampleBlock
     title="ScIcon"
-    description="sc 体系图标，全项目统一引用，图标名保持不变。SVG 内联，颜色继承 currentColor。"
+    description="sc 体系图标，全项目统一引用。Material Symbols 命名（rounded / FILL 1），SVG 内联、颜色继承 currentColor。"
     :code="code"
     :props-info="propsInfo"
   >
     <div class="icon-props-demo">
-      <span><ScIcon name="plus" :size="20" color="var(--sc-primary)" /> size=20 / primary</span>
+      <span><ScIcon name="add" :size="20" color="var(--sc-primary)" /> size=20 / primary</span>
       <span><ScIcon name="check" size="2rem" color="var(--sc-success)" /> size=2rem / success</span>
       <span><ScIcon name="close" :size="28" color="var(--sc-error)" /> size=28 / error</span>
     </div>

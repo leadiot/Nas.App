@@ -29,7 +29,7 @@ const GITHUB_URL = "https://github.com/leadiot/nas.app";
 const linkItems = computed(() => [
   { tone: "site", icon: "globe", titleKey: "about.link.site", subtitle: SITE_URL, url: SITE_URL },
   { tone: "contact", icon: "chat", titleKey: "about.info.contact", subtitleKey: "about.info.qqGroup", url: "https://qm.qq.com/cgi-bin/qm/qr?k=&group_code=423358584" },
-  { tone: "issue", icon: "bug", titleKey: "about.issue.entry", subtitleKey: "about.issue.subtitle", action: "issue" },
+  { tone: "issue", icon: "bug_report", titleKey: "about.issue.entry", subtitleKey: "about.issue.subtitle", action: "issue" },
   { tone: "atomgit", icon: "atomgit", titleKey: "about.link.repoAtomGit", subtitle: ATOMGIT_URL, url: ATOMGIT_URL },
   { tone: "gitee", icon: "gitee", titleKey: "about.link.repoGitee", subtitle: GITEE_URL, url: GITEE_URL },
   { tone: "github", icon: "github", titleKey: "about.link.repoGithub", subtitle: GITHUB_URL, url: GITHUB_URL },
@@ -223,7 +223,7 @@ async function onVersionTap() {
               <span class="link-card-title">{{ $t(item.titleKey) }}</span>
               <span class="link-card-sub">{{ item.subtitle || $t(item.subtitleKey) }}</span>
             </span>
-            <ScIcon v-if="item.url" name="external" :size="16" color="var(--muted)" />
+            <ScIcon v-if="item.url" name="open_in_new" :size="16" color="var(--muted)" />
           </button>
         </div>
       </ScCard>

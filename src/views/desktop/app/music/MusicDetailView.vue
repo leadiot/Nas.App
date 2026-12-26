@@ -247,7 +247,7 @@ onDeactivated(() => {
         <div class="row-actions">
           <ScButton icon :title="$t('common.action.play')" :aria-label="$t('common.action.play')"
             @click.stop="playRow(row)">
-            <ScIcon name="play" />
+            <ScIcon name="play_arrow" />
           </ScButton>
           <ScButton icon type="danger" :title="$t('app.music.remove')" :aria-label="$t('app.music.remove')"
             @click.stop="selected = [row.id]; deleteOpen = true">
@@ -296,7 +296,7 @@ onDeactivated(() => {
             <ScButton icon :title="existingResIds.has(String(row.id)) ? $t('app.music.added') : $t('common.action.add')"
               :aria-label="existingResIds.has(String(row.id)) ? $t('app.music.added') : $t('common.action.add')"
               :disabled="existingResIds.has(String(row.id))" @click.stop="addSong(row)">
-              <ScIcon name="plus" />
+              <ScIcon name="add" />
             </ScButton>
           </div>
         </template>

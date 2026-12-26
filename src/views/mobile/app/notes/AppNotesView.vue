@@ -484,7 +484,7 @@ onDeactivated(() => {
       </ScPanel>
 
       <ScFab v-if="!selectMode" :aria-label="$t('app.notes.new')" @click="openCreate">
-        <ScIcon name="plus" />
+        <ScIcon name="add" />
       </ScFab>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
     </template>

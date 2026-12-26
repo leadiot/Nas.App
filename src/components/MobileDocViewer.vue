@@ -31,7 +31,7 @@ watch(
         :aria-label="$t('common.action.back')"
         @click="$emit('close')"
       >
-        <ScIcon name="arrow-back" />
+        <ScIcon name="arrow_back" />
       </button>
       <h1 class="doc-title">{{ title }}</h1>
     </header>

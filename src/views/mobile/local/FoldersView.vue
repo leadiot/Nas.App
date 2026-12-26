@@ -487,7 +487,7 @@ function onRowKeydown(event, row) {
         :aria-label="$t('sync.folders.create')"
         @click="onCreate"
       >
-        <ScIcon name="plus" />
+        <ScIcon name="add" />
       </button>
       <ScPopupMenu
         :items="MENU_ITEMS"
@@ -566,8 +566,8 @@ function onRowKeydown(event, row) {
               :aria-label="isRunning(row) ? $t('sync.tasks.stop') : $t('sync.tasks.start')"
               @click.stop="onWatchClick(row)"
             >
-              <ScIcon v-if="isRunning(row)" name="watch-pause" />
-              <ScIcon v-else name="watch-play" />
+              <ScIcon v-if="isRunning(row)" name="pause" />
+              <ScIcon v-else name="play_arrow" />
             </button>
 
             <button
@@ -601,7 +601,7 @@ function onRowKeydown(event, row) {
       <button v-if="editorItem?.id" type="button"
         :disabled="editorStatus?.watch === WATCH.RUNNING" :aria-label="$t('common.action.delete')"
         @click="editorRef?.askDelete()">
-        <ScIcon name="trash" />
+        <ScIcon name="delete" />
       </button>
     </template>
     <SyncFolderEditor ref="editorRef"

@@ -218,7 +218,7 @@ function backToList() {
 const addFab = ref(null);
 const ADD_ITEMS = [
   { key: "scan", labelKey: "app.totp.scan", icon: "scan" },
-  { key: "uri", labelKey: "app.totp.uri", icon: "format-link" },
+  { key: "uri", labelKey: "app.totp.uri", icon: "add_link" },
   { key: "manual", labelKey: "app.totp.manual", icon: "edit" },
 ];
 
@@ -525,7 +525,7 @@ onBeforeUnmount(() => {
         </ScList>
       </ScPanel>
       <ScFab ref="addFab" :aria-label="$t('app.totp.addTitle')" :items="ADD_ITEMS" mode="dial" @select="onAddSelect">
-        <ScIcon name="plus" />
+        <ScIcon name="add" />
       </ScFab>
     </template>
 
