@@ -192,18 +192,18 @@ function openLink() {
 .share-hint {
   margin: 0;
   font-size: 12px;
-  color: var(--sc-text-secondary, var(--sc-muted, #86909c));
+  color: var(--sc-on-surface-variant);
   line-height: 1.5;
 }
 
 .share-lan {
-  color: var(--sc-primary, #165dff);
+  color: var(--sc-primary);
 }
 
 .share-error {
   margin: 0;
   font-size: 12px;
-  color: var(--sc-error, #f53f3f);
+  color: var(--sc-error);
 }
 
 .share-url {

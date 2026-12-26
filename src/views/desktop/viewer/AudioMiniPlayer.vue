@@ -55,7 +55,7 @@ function onVolumeInput(event) {
   <div v-if="currentTrack" class="mini-wrap">
     <div class="mini">
       <div class="mini-left">
-        <span class="cover"><ScIcon name="music_note" :size="20" color="#fff" /></span>
+        <span class="cover"><ScIcon name="music_note" :size="20" color="var(--sc-on-brand)" /></span>
         <span class="meta">
           <b :title="currentTrack.name">{{ currentTrack.name }}</b>
           <small>{{ $t("app.audioPlayer.nowPlaying") }} · {{ state.index + 1 }} / {{ state.tracks.length }}</small>
@@ -75,7 +75,7 @@ function onVolumeInput(event) {
             :title="state.playing ? $t('common.action.pause') : $t('common.action.play')"
             @click="togglePlay"
           >
-            <ScIcon :name="state.playing ? 'pause' : 'play_arrow'" :size="18" color="#fff" />
+            <ScIcon :name="state.playing ? 'pause' : 'play_arrow'" :size="18" color="var(--sc-on-brand)" />
           </button>
           <button type="button" class="ib" :title="$t('app.audioPlayer.next')" @click="goNext">
             <ScIcon name="skip_next" :size="16" />
@@ -143,7 +143,7 @@ function onVolumeInput(event) {
   border-radius: 8px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #2b6de5, #6a4fd8);
+  background: linear-gradient(135deg, var(--accent), var(--brand));
 }
 .meta { display: flex; flex-direction: column; min-width: 0; }
 .meta b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -162,8 +162,8 @@ function onVolumeInput(event) {
   cursor: pointer;
 }
 .ib:hover { background: var(--hover); color: var(--text); }
-.ib.is-fav { color: #ef5b76; }
-.ib.main { width: 34px; height: 34px; background: var(--accent); color: #fff; }
+.ib.is-fav { color: var(--sc-favorite); }
+.ib.main { width: 34px; height: 34px; background: var(--accent); color: var(--sc-on-primary); }
 .expand-chevron { transform: rotate(-90deg); }
 .prog { display: flex; align-items: center; gap: 8px; }
 .time { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 32px; }

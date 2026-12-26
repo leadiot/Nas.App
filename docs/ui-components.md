@@ -337,13 +337,18 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   路径表 `components/scMaterialIcons.js` 由 `@material-symbols/svg-400` 按需提取生成（自动生成，
   勿手改），`viewBox="0 -960 960 960"`；Material 未收录的图标在 `ScIcon.vue` 的 `CUSTOM_ICONS` 手写：
   品牌/平台类（`atomgit`、`github`、`gitee`、`qq`、`wechat`，沿用各自 viewBox，如 `atomgit` 1024）、
-  补充的 Material Design Icons 通用图标（`file_image`、`file_table`、`note`、`sticker_check`、
-  `share_variant`，取自 `@mdi/js` 7.4.47，24×24 viewBox）及原有 2048 图标（`game`，1024 画布）。
+  补充的 Material Design Icons 通用图标（`file_image`、`file_table`、`note`、`sticker_check`，
+  取自 `@mdi/js` 7.4.47，24×24 viewBox）及原有 2048 图标（`game_2048`，1024 画布）。
 - **`filled`**（默认 `true`）对应 FILL 轴：`false` 取 FILL 0 路径（目前用于 `favorite` 空心态，
   如 `<ScIcon name="favorite" :filled="isFavorite" />`）。
 - **`size`** 设置显示尺寸：数字按 `px`，字符串按 CSS 尺寸（支持 `rem`、`em`、`var(--token)` 等）；
   **`color`** 覆盖图标颜色。两者都不传时沿用外部 CSS，保持既有布局不变。
 - dev 模式下访问未知图标名会在控制台输出 `[ScIcon] 未知图标：xxx` 告警，便于发现拼写错误或遗留旧名。
+
+### 色彩：`tokens.css` 与主题色板
+- 页面与组件不单独定义色值，优先复用主题变量：`--brand` / `--brand-soft` 为主题色（品牌色，与 Android primary 对齐），`--accent` / `--accent-soft` 为强调色（即 `--sc-primary` 系列，由 `palettes.js` 派生）；状态色、前景对比色、目录金色等语义令牌集中在 `styles/tokens.css` 的 `--sc-*`（如 `--sc-on-primary`、`--sc-on-secondary`、`--sc-folder`、`--sc-favorite`、`--sc-swipe-muted`、`--sc-immersive-bg`）。
+- 同步日志图标口径（桌面 / 移动一致）：文件类型列「文件」用主题色、「目录」用强调色；同步方向列「下载」用主题色、「上传」用强调色。
+- 例外：图片/视频遮罩、扫码遮罩、2048 棋盘等固定功能色不随主题切换，但需集中到 `tokens.css`，不在视图里散落 hex。
 
 ## 4. 迁移状态与兼容
 

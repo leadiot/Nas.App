@@ -149,7 +149,15 @@ onActivated(() => load(1, false));
 
 <template>
   <ScPage fill :title="$t('share.myShares')" :description="$t('share.description')">
-    <div class="toolbar">
+    <!-- 移动端：刷新移入宿主顶栏图标按钮；单条操作走左滑，无批量选择故不显示批量撤销 -->
+    <template #actions>
+      <button v-if="mobile" type="button" class="appbar-btn" :disabled="loading"
+        :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" @click="load(1, false)">
+        <ScIcon name="refresh" />
+      </button>
+    </template>
+
+    <div v-if="!mobile" class="toolbar">
       <div class="toolbar-group">
         <ScButton :disabled="loading" @click="load(1, false)">
           {{ $t("common.action.refresh") }}
@@ -262,6 +270,6 @@ onActivated(() => load(1, false));
 .share-meta {
   margin: 4px 0 0;
   font-size: 12px;
-  color: var(--sc-text-secondary, var(--sc-muted, #86909c));
+  color: var(--sc-on-surface-variant);
 }
 </style>

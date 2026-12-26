@@ -386,10 +386,11 @@ button {
 .btn-info,
 .btn-warning,
 .btn-danger {
-  color: #fff;
+  color: var(--btn-on);
 }
 
 .btn-success {
+  --btn-on: var(--on-success);
   --btn-type: var(--success);
   --btn-type-strong: var(--success);
   --btn-soft: var(--success-soft);
@@ -398,6 +399,7 @@ button {
 }
 
 .btn-info {
+  --btn-on: var(--on-info);
   --btn-type: var(--muted);
   --btn-type-strong: var(--text-soft);
   --btn-soft: var(--hover);
@@ -406,6 +408,7 @@ button {
 }
 
 .btn-warning {
+  --btn-on: var(--on-warning);
   --btn-type: var(--notice-text);
   --btn-type-strong: var(--notice-text);
   --btn-soft: var(--notice-soft);
@@ -414,6 +417,7 @@ button {
 }
 
 .btn-danger {
+  --btn-on: var(--on-danger);
   --btn-type: var(--danger);
   --btn-type-strong: var(--danger);
   --btn-soft: var(--danger-soft);
@@ -426,7 +430,6 @@ button {
 .btn-warning:not(:disabled):hover,
 .btn-danger:not(:disabled):hover {
   border-color: transparent;
-  color: #fff;
   filter: brightness(0.9);
 }
 
@@ -435,7 +438,6 @@ button {
 .btn-warning:not(:disabled):active,
 .btn-danger:not(:disabled):active {
   border-color: transparent;
-  color: #fff;
   filter: brightness(0.8);
 }
 
@@ -820,19 +822,21 @@ button {
   color: var(--accent);
 }
 
+/* 文件类型用主题色（--brand），目录用强调色（--accent） */
 .file-mark.doc {
-  background: var(--hover);
-  color: var(--text-soft);
+  background: var(--brand-soft);
+  color: var(--brand);
 }
 
+/* 同步方向：下载用主题色，上传用强调色 */
 .file-mark.up {
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .file-mark.down {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--brand-soft);
+  color: var(--brand);
 }
 
 .file-mark.none {

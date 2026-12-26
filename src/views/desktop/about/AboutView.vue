@@ -380,7 +380,7 @@ async function onVersionTap() {
   width: 36px;
   height: 36px;
   border-radius: 9px;
-  color: #fff;
+  color: var(--sc-on-brand);
 }
 
 .link-card-icon svg {
@@ -393,7 +393,7 @@ async function onVersionTap() {
 }
 
 .tone-atomgit .link-card-icon {
-  background: #d81e06;
+  background: var(--sc-brand-atomgit);
 }
 
 .tone-gitee .link-card-icon {

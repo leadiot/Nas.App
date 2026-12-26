@@ -427,7 +427,7 @@ onDeactivated(() => {
   border: 0;
   border-radius: 50%;
   background: var(--sc-secondary);
-  color: #ffffff;
+  color: var(--sc-on-secondary);
 }
 
 .gtd-add-btn:active {

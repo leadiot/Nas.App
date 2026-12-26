@@ -741,7 +741,7 @@ onBeforeUnmount(() => {
 }
 
 .table-body :deep(.failed) {
-  color: var(--danger, #d92d20);
+  color: var(--sc-error);
 }
 
 .dialog-field {

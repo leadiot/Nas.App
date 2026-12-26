@@ -621,7 +621,7 @@ defineExpose({ step, resetTransform });
   flex-direction: column;
   height: 100%;
   min-height: 320px;
-  background: #111418;
+  background: var(--sc-immersive-bg);
   color: #fff;
   overflow: hidden;
   outline: none;

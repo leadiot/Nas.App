@@ -108,7 +108,8 @@ onDeactivated(() => {
   closeOpenSwipe();
 });
 
-// 左滑操作：公共/设备空间含「分享」（总宽 320px），私密空间不含分享（240px）
+// 左滑操作：公共/设备空间含「分享」（总宽 320px），私密空间不含分享（240px）；
+// 与桌面端一致，目录不提供分享（原「分享」入口仅对文件展示）。
 const SWIPE_ACTIONS = computed(() => [
   { key: "detail", label: t("common.action.details"), variant: "muted" },
   ...(props.space !== "secret"
@@ -117,6 +118,13 @@ const SWIPE_ACTIONS = computed(() => [
   { key: "rename", label: t("common.action.rename") },
   { key: "delete", label: t("common.action.delete") },
 ]);
+
+function swipeActions(row) {
+  if (row.type !== FILE_TYPE.DIR) {
+    return SWIPE_ACTIONS.value;
+  }
+  return SWIPE_ACTIONS.value.filter((action) => action.key !== "share");
+}
 
 function onSwipeAction(row, key) {
   if (key === "detail") {
@@ -342,7 +350,7 @@ function onRowClick(row) {
         <template #empty>
           <p>{{ key ? $t("files.table.emptyFiltered") : $t("files.list.empty") }}</p>
         </template>
-        <ScSwipeRow v-for="row in items" :key="row.id" :actions="SWIPE_ACTIONS" @action="onSwipeAction(row, $event)"
+        <ScSwipeRow v-for="row in items" :key="row.id" :actions="swipeActions(row)" @action="onSwipeAction(row, $event)"
           @click="onRowClick(row)">
           <ScListItem class="mr-row" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'">
             <template #icon>

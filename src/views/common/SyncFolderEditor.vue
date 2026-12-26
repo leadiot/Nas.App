@@ -1436,7 +1436,7 @@ function chooseRemotePath() {
 }
 
 .picker-item.active {
-  background: var(--accent-soft, #e8f0fe);
+  background: var(--accent-soft);
   color: var(--accent);
 }
 

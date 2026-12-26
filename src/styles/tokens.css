@@ -67,6 +67,12 @@
   --sc-folder: #ffd700;
   --sc-brand-gitee: #c71d23;
   --sc-brand-github: #24292f;
+  --sc-brand-atomgit: #d81e06;
+  --sc-favorite: #ef5b76;
+  /* 左滑「详情」中性操作底色，与原生 #525252 对齐 */
+  --sc-swipe-muted: #525252;
+  /* 沉浸式查看器深色铺底（图片/音频/视频/预览页共用，不随明暗主题改变） */
+  --sc-immersive-bg: #171a20;
   /* 固定品牌蓝底上的勾/文字对比色（--brand 不随明暗主题切换，故此色固定） */
   --sc-on-brand: #ffffff;
 

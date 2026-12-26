@@ -239,7 +239,7 @@ usePageMeta(
   height: 100%;
   gap: 0;
   overflow: hidden;
-  background: #171a20;
+  background: var(--sc-immersive-bg);
 }
 
 .sc-page--immersive > .sc-page__body {

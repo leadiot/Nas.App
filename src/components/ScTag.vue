@@ -58,30 +58,32 @@ const classes = computed(() => [
 .sc-tag--primary {
   --tag-color: var(--sc-primary);
   --tag-soft: var(--sc-primary-soft);
+  --tag-on: var(--sc-on-primary);
 }
 .sc-tag--success {
   --tag-color: var(--sc-success);
   --tag-soft: var(--sc-success-soft);
+  --tag-on: var(--sc-on-success);
 }
 .sc-tag--warning {
   --tag-color: var(--sc-warning);
   --tag-soft: var(--sc-warning-soft);
+  --tag-on: var(--sc-on-warning);
 }
 .sc-tag--danger {
   --tag-color: var(--sc-error);
   --tag-soft: var(--sc-error-soft);
+  --tag-on: var(--sc-on-error);
 }
 .sc-tag--info {
   --tag-color: var(--sc-on-surface-hint);
   --tag-soft: var(--sc-hover);
+  --tag-on: var(--sc-on-info);
 }
 
 .sc-tag--solid {
   background: var(--tag-color);
-  color: #fff;
-}
-.sc-tag--solid.sc-tag--primary {
-  color: var(--sc-on-primary);
+  color: var(--tag-on);
 }
 .sc-tag--outline {
   border-color: var(--tag-color);

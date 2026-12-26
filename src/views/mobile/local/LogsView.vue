@@ -217,10 +217,10 @@ function dirIconName(row) {
 
 function dirColor(row) {
   if (row.dir === DIRECTION.UPLOAD) {
-    return "var(--danger)";
+    return "var(--accent)";
   }
   if (row.dir === DIRECTION.DOWNLOAD) {
-    return "var(--accent)";
+    return "var(--brand)";
   }
   return "var(--sc-on-surface-hint)";
 }
@@ -505,9 +505,8 @@ onBeforeUnmount(() => {
           <p>{{ $t("sync.logs.empty") }}</p>
         </template>
         <ScListItem v-for="row in items" :key="row.id"
-          class="ml-row" :class="{ selected: selectMode && isSelected(row), failed: isFailed(row) }"
-          :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" :aria-label="row.name"
-          @click="onRowClick(row)">
+          class="ml-row" :class="{ selected: selectMode && isSelected(row), failed: isFailed(row), dir: row.type === FILE_TYPE.DIR }"
+          :aria-label="row.name" @click="onRowClick(row)">
           <template #leading>
             <span v-if="selectMode" class="ml-check" :class="{ on: isSelected(row) }" aria-hidden="true">
               <ScIcon :name="isSelected(row) ? 'check' : 'circle'" />
@@ -746,6 +745,17 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+/* 文件类型图标：文件用主题色，目录用强调色（与桌面同步日志一致） */
+.ml-row :deep(.sc-list-item__icon) {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.ml-row.dir :deep(.sc-list-item__icon) {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .ml-dir {

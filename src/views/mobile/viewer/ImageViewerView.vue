@@ -745,7 +745,7 @@ onBeforeUnmount(() => {
         <ScIcon :name="fullscreen ? 'fullscreen_exit' : 'fullscreen'" />
       </button>
       <button type="button" class="bar-btn" :aria-label="$t('common.action.share')" @click="share">
-        <ScIcon name="send" />
+        <ScIcon name="share" />
       </button>
       <button
         v-if="canDelete"

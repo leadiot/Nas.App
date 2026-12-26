@@ -299,7 +299,7 @@ function onRemove(at) {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #1b1c1f;
+  background: var(--sc-immersive-bg);
   color: #fff;
 }
 
@@ -376,7 +376,7 @@ function onRemove(at) {
 .au-track-index { flex: none; width: 22px; color: #8d94a1; font-size: 12px; text-align: right; }
 .au-track-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .au-track-remove { flex: none; width: 28px; height: 28px; color: #8d94a1; }
-.au-track-remove:hover { color: #ef5b76; }
+.au-track-remove:hover { color: var(--sc-favorite); }
 .au-track-remove :deep(svg) { width: 14px; height: 14px; }
 
 .au-bottom {
@@ -421,7 +421,7 @@ function onRemove(at) {
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   gap: 8px;
-  background: #14161b;
+  background: var(--sc-immersive-bg);
   border-radius: 4px;
 }
 .au-time {
@@ -449,7 +449,7 @@ function onRemove(at) {
   cursor: pointer;
 }
 .au-btn:hover { background: rgba(255, 255, 255, 0.1); }
-.au-btn.is-fav { color: #ef5b76; }
+.au-btn.is-fav { color: var(--sc-favorite); }
 .au-btn :deep(svg) { width: 18px; height: 18px; }
 .topbar-chevron { transform: rotate(-90deg); }
 .mini-chevron { transform: rotate(90deg); }

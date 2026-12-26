@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
 /* 预览页：深色铺满可用区，隐藏滚动条，内容由查看器自行管理 */
 .host-body.immersive {
   overflow: hidden;
-  background: #171a20;
+  background: var(--sc-immersive-bg);
 }
 
 .tabbar {

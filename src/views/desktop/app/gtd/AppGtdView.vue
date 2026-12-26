@@ -827,7 +827,7 @@ onMounted(() => load());
   max-width: calc(100vw - 32px);
   padding: 20px;
   border-radius: 10px;
-  background: var(--sc-surface, #fff);
+  background: var(--sc-surface);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
 }
 

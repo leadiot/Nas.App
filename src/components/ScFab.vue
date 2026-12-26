@@ -149,7 +149,7 @@ defineExpose({
   border: 0;
   border-radius: 50%;
   background: var(--sc-secondary);
-  color: #fff;
+  color: var(--sc-on-secondary);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
   cursor: pointer;
 }

@@ -214,9 +214,9 @@ onBeforeUnmount(() => {
   background: var(--sc-error);
 }
 
-/* 详情类中性操作，与原生 #525252 对齐 */
+/* 详情类中性操作，与原生对齐，色值集中在 tokens.css */
 .sc-swipe__action.muted {
-  background: #525252;
+  background: var(--sc-swipe-muted);
 }
 
 .sc-swipe__front {

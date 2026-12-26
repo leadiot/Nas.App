@@ -566,7 +566,7 @@ function onRowKeydown(event, row) {
               :aria-label="isRunning(row) ? $t('sync.tasks.stop') : $t('sync.tasks.start')"
               @click.stop="onWatchClick(row)"
             >
-              <ScIcon v-if="isRunning(row)" name="pause" />
+              <ScIcon v-if="isRunning(row)" name="stop" />
               <ScIcon v-else name="play_arrow" />
             </button>
 
@@ -710,7 +710,7 @@ function onRowKeydown(event, row) {
   height: 40px;
   border-radius: 50%;
   background: var(--brand-soft);
-  color: #ffd700;
+  color: var(--sc-folder);
 }
 
 .mf-icon svg {
@@ -749,10 +749,6 @@ function onRowKeydown(event, row) {
   border-radius: 50%;
   background: var(--brand-soft);
   color: var(--text);
-}
-
-.mf-watch.running {
-  color: var(--accent);
 }
 
 .mf-watch svg {
