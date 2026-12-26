@@ -314,6 +314,7 @@ onActivated(() => {
           v-model="seekValue"
           class="seek"
           :max="duration || 0"
+          :step="0.1"
           :disabled="!duration"
           :aria-label="$t('common.action.play')"
           @input="onSeekInput"

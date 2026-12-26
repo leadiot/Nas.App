@@ -1,8 +1,8 @@
 <!--
  * 移动端视频播放器：对齐 Nas.Android VideoPlayerActivity 的交互——
- * 单文件播放、播放/暂停遮罩、自定义进度条、时长显示、全屏切换；
- * 单击播放/暂停、全屏下双击切换控件、长按左侧快退/右侧快进、返回先退全屏。
- * 另外补上原生缺失的屏幕常亮（Wake Lock），播放时保持屏幕点亮。
+ * 单文件播放、播放/暂停遮罩、自定义进度条、时长显示、横竖屏切换；
+ * 进入即沉浸全屏、单击播放/暂停、沉浸下双击切换控件、长按左侧快退/右侧快进、
+ * 返回恢复竖屏并退出。另外补上原生缺失的屏幕常亮（Wake Lock），播放时保持屏幕点亮。
 -->
 <script setup>
 import {
@@ -16,6 +16,7 @@ import {
   watch,
 } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { setScreenOrientation } from "@/api";
 import ScIcon from "@/components/ScIcon.vue";
 import ScSlider from "@/components/ScSlider.vue";
 import { showToast } from "@/composables/useToast";
@@ -24,7 +25,6 @@ import { goBack } from "@/mobileNav";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
 import { previewRequest } from "@/views/common/filePreview";
-import { useBackHandler } from "@/composables/useBackHandler";
 
 const pageEl = ref(null);
 const videoEl = ref(null);
@@ -33,12 +33,11 @@ const currentTime = ref(0);
 const duration = ref(0);
 const seekValue = ref(0);
 const seeking = ref(false);
+// 沉浸态：进入播放器即启用，驱动控件自动隐藏与返回键的 Esc 拦截
 const fullscreen = ref(false);
+const landscape = ref(false);
 const controlsVisible = ref(true);
 const hint = ref("");
-
-// 系统返回键：全屏时先退全屏，再由布局退页面
-useBackHandler(fullscreen, exitFullscreen);
 
 // 本地路径快照：与音频播放器同理，失活期间 previewFile 会被其它查看器改写，
 // 若 src 直接依赖全局 path，缓存的视频会被 load 成非视频地址并误报播放失败。
@@ -169,7 +168,7 @@ function scheduleHideControls() {
     clearTimeout(hideTimer);
     hideTimer = null;
   }
-  // 与原生一致：全屏播放 3 秒后自动隐藏控件，暂停时立即显示
+  // 与原生一致：沉浸播放 3 秒后自动隐藏控件，暂停时立即显示
   if (!fullscreen.value || !playing.value) {
     return;
   }
@@ -181,10 +180,13 @@ function scheduleHideControls() {
   }, 3000);
 }
 
-// —— 全屏 ——
+// —— 沉浸态：进入播放器即占满全屏并隐藏系统栏，无需手动点全屏 ——
 let nativeFullscreen = false;
 
-async function enterFullscreen() {
+async function enterImmersive() {
+  if (fullscreen.value) {
+    return;
+  }
   try {
     await pageEl.value?.requestFullscreen?.();
     nativeFullscreen = document.fullscreenElement === pageEl.value;
@@ -196,25 +198,15 @@ async function enterFullscreen() {
   showControls();
 }
 
-async function exitFullscreen() {
-  try {
-    if (nativeFullscreen && document.fullscreenElement) {
-      await document.exitFullscreen();
-    }
-  } catch {
-    // 已经退出时忽略
-  }
+function exitImmersive() {
+  // 先同步复位本地状态：Android WebView 上 document.exitFullscreen() 的 Promise 可能迟迟不 settle
+  const wasNative = nativeFullscreen && document.fullscreenElement;
   nativeFullscreen = false;
   fullscreen.value = false;
   delete document.body.dataset.viewerFullscreen;
   controlsVisible.value = true;
-}
-
-function toggleFullscreen() {
-  if (fullscreen.value) {
-    exitFullscreen();
-  } else {
-    enterFullscreen();
+  if (wasNative) {
+    document.exitFullscreen?.().catch(() => {});
   }
 }
 
@@ -227,7 +219,51 @@ function onFullscreenChange() {
   }
 }
 
-// —— 手势：单击播放/暂停、全屏双击切换控件、长按左右快退/快进 ——
+// —— 横竖屏切换：Android 走原生 DisplayPlugin，其余平台降级到 Web 方向锁 ——
+let orientationQuery = null;
+
+function onOrientationChange(event) {
+  landscape.value = event.matches;
+}
+
+async function applyOrientation(next) {
+  try {
+    const handled = await setScreenOrientation(next);
+    if (handled === true) {
+      landscape.value = next;
+      return;
+    }
+  } catch {
+    // 浏览器预览或原生桥未就绪时降级到 Web 能力
+  }
+  const orientation = screen.orientation;
+  if (next && orientation?.lock) {
+    try {
+      await orientation.lock("landscape");
+      landscape.value = true;
+      return;
+    } catch {
+      // Android WebView 普遍不支持 screen.orientation.lock
+    }
+  } else if (!next) {
+    orientation?.unlock?.();
+    landscape.value = false;
+    return;
+  }
+  showToast(t("viewer.video.orientationUnsupported"));
+}
+
+function toggleOrientation() {
+  void applyOrientation(!landscape.value);
+}
+
+function restoreOrientation() {
+  if (landscape.value) {
+    void applyOrientation(false);
+  }
+}
+
+// —— 手势：单击播放/暂停、沉浸下双击切换控件、长按左右快退/快进 ——
 let tapTimer = null;
 let lastTap = 0;
 let holdTimer = null;
@@ -286,13 +322,9 @@ function onTouchEnd() {
       tapTimer = null;
     }
     lastTap = 0;
-    // 原生：全屏下双击仅切换控件显隐，非全屏仍按播放/暂停处理
-    if (fullscreen.value) {
-      controlsVisible.value = !controlsVisible.value;
-      scheduleHideControls();
-    } else {
-      togglePlay();
-    }
+    // 与原生一致：沉浸播放下双击仅切换控件显隐
+    controlsVisible.value = !controlsVisible.value;
+    scheduleHideControls();
     return;
   }
   lastTap = now;
@@ -304,19 +336,16 @@ function onTouchEnd() {
 }
 
 function onKeydown(event) {
-  if (event.key === "Escape" && fullscreen.value) {
-    // 优先退全屏，返回列表由布局层处理；阻止冒泡避免同时退出页面
+  if (event.key === "Escape") {
     event.preventDefault();
     event.stopImmediatePropagation();
-    exitFullscreen();
+    close();
   }
 }
 
 function close() {
-  if (fullscreen.value) {
-    exitFullscreen();
-    return;
-  }
+  restoreOrientation();
+  exitImmersive();
   stopPlayback();
   if (!goBack()) {
     goTo(PAGE_KEYS.sync);
@@ -348,8 +377,8 @@ watch(src, () => {
   resetAndLoad();
 });
 
-// 不再监听全局 token；改为激活时按请求快照判断是否需要同步新文件。
 onActivated(() => {
+  void enterImmersive();
   const request = previewRequest();
   // 只有新打开的视频才替换源：图片/文本等查看器同样会递增 token，
   // 只比较 token 会在切回播放器时把非视频地址当成视频加载。
@@ -360,10 +389,8 @@ onActivated(() => {
   // 同一文件重新打开时 src 未变、不会触发上面 watch，这里手动重置并重新加载
   const sameSource = sourcePath.value === (request.path || "") && sourceName.value === (request.name || "");
   syncSource(request);
-  if (fullscreen.value) {
-    exitFullscreen();
-  }
-  controlsVisible.value = true;
+  restoreOrientation();
+  showControls();
   autoPlay = true;
   if (sameSource) {
     resetAndLoad();
@@ -373,9 +400,8 @@ onActivated(() => {
 // KeepAlive 缓存的播放器切到后台时必须停播并释放常亮锁，否则返回后仍会在后台播放。
 onDeactivated(() => {
   stopPlayback();
-  if (fullscreen.value) {
-    exitFullscreen();
-  }
+  restoreOrientation();
+  exitImmersive();
   if (tapTimer) {
     clearTimeout(tapTimer);
     tapTimer = null;
@@ -388,13 +414,23 @@ onDeactivated(() => {
 });
 
 onMounted(() => {
+  void enterImmersive();
   window.addEventListener("keydown", onKeydown);
   document.addEventListener("fullscreenchange", onFullscreenChange);
+  if (window.matchMedia) {
+    orientationQuery = window.matchMedia("(orientation: landscape)");
+    landscape.value = orientationQuery.matches;
+    orientationQuery.addEventListener?.("change", onOrientationChange);
+  }
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
   document.removeEventListener("fullscreenchange", onFullscreenChange);
+  orientationQuery?.removeEventListener?.("change", onOrientationChange);
+  orientationQuery = null;
+  restoreOrientation();
+  exitImmersive();
   stopPlayback();
   if (tapTimer) {
     clearTimeout(tapTimer);
@@ -403,7 +439,6 @@ onBeforeUnmount(() => {
     clearTimeout(hideTimer);
   }
   clearHold();
-  delete document.body.dataset.viewerFullscreen;
 });
 </script>
 
@@ -455,6 +490,7 @@ onBeforeUnmount(() => {
         class="seek"
         variant="dark"
         :max="duration || 0"
+        :step="0.1"
         :disabled="!duration"
         :aria-label="$t('common.action.play')"
         @input="onSeekInput"
@@ -472,10 +508,11 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="bar-btn"
-        :aria-label="fullscreen ? $t('viewer.video.exitFullscreen') : $t('common.action.fullscreen')"
-        @click="toggleFullscreen"
+        :aria-label="landscape ? $t('viewer.video.toPortrait') : $t('viewer.video.toLandscape')"
+        :title="landscape ? $t('viewer.video.toPortrait') : $t('viewer.video.toLandscape')"
+        @click="toggleOrientation"
       >
-        <ScIcon :name="fullscreen ? 'fullscreen_exit' : 'fullscreen'" />
+        <ScIcon name="screen_rotation_alt" />
       </button>
     </div>
   </div>

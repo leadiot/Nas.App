@@ -646,6 +646,12 @@ export function mobileInstallApk(path) {
   return invoke("mobile_install_apk", { path });
 }
 
+// 移动端屏幕方向：true 请求横屏，false 恢复系统默认方向；
+// 返回原生层是否已处理，非 Android 平台由前端降级到 Web 能力。
+export function setScreenOrientation(landscape) {
+  return invoke("set_screen_orientation", { landscape });
+}
+
 // 桌面端 portable 免安装版自更新：安装版走 tauri-plugin-updater，
 // portable 走下面这组命令（读 latest.json 的 portable 段 + 独立 helper 覆盖）。
 export function desktopIsPortable() {

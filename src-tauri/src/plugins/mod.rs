@@ -4,6 +4,7 @@
 //! 桌面端仅保留统一接口，便于上层以一致方式调用。
 
 pub mod contacts_plugin;
+pub mod display_plugin;
 pub mod media_plugin;
 pub mod network_plugin;
 pub mod sms_plugin;

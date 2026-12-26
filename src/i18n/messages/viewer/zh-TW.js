@@ -37,7 +37,9 @@ export default {
   // viewer.video
   "viewer.video.error": "影片播放失敗",
   "viewer.video.errorHint": "可能是檔案格式不受支援，或目前系統缺少影片解碼元件。",
-  "viewer.video.exitFullscreen": "退出全螢幕",
+  "viewer.video.toLandscape": "切換為橫向",
+  "viewer.video.toPortrait": "切換為直向",
+  "viewer.video.orientationUnsupported": "目前裝置不支援方向切換",
   "viewer.video.seekBack": "快退",
   "viewer.video.seekForward": "快進",
 };

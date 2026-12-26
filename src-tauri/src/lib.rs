@@ -188,6 +188,8 @@ pub fn run() {
         .plugin(plugins::storage_plugin::init())
         // 网络可用性桥：驱动「仅 WiFi 同步」闸门。
         .plugin(plugins::network_plugin::init())
+        // 屏幕方向桥：移动端视频播放器切换横竖屏。
+        .plugin(plugins::display_plugin::init())
         // Android 安装器桥：应用内更新下载完成后调起系统安装器。
         .plugin(plugins::updater_plugin::init());
     #[cfg(desktop)]
@@ -449,6 +451,7 @@ pub fn run() {
             #[cfg(desktop)]
             commands::autostart_set,
             commands::browser_open,
+            commands::set_screen_orientation,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
