@@ -50,6 +50,7 @@ class UpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     // 安装前校验：签名不一致时 Android 只会笼统报「未安装应用」，这里提前给出明确结论。
+    // 合规说明：仅查询本应用自身包信息与签名，不枚举/不读取用户的软件安装列表。
     @Command
     fun verifySignature(invoke: Invoke) {
         val path = invoke.getArgs().getString("path", null)

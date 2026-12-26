@@ -67,9 +67,9 @@ python3 scripts/check-store-readiness.py --apk release/android/Nas.App_2.2.46_an
 
 检查分组：A 版本与包名、B 签名、C 权限与隐私政策、D 资源、E 待人工准备清单、F APK 产物复核。分级含义：`PASS` 已满足、`WARN` 需人工确认或准备说明材料、`FAIL` 必须修复、`INFO` 仅提示（含仓库外材料清单）。退出码：有 `FAIL` 返回 2，`--strict` 下有 `WARN` 返回 1，否则 0。
 
-### 当前自检结果（2026-12-25，版本 2.2.46）
+### 当前自检结果（2026-12-27，版本 2.2.48）
 
-`PASS 10 / WARN 6 / FAIL 0 / 待人工准备 10`。已确认无误的：包名三处一致（`com.scm.nas`）、release 签名配置与 CI 密钥注入齐全、隐私政策 6 个必备章节齐全、首启同意弹窗已实现、图标资源存在、应用名「松果」可解析。
+`PASS 13 / WARN 6 / FAIL 0 / 待人工准备 10`。已确认无误的：包名三处一致（`com.scm.nas`）、release 签名配置与 CI 密钥注入齐全、隐私政策 6 个必备章节齐全、首启同意弹窗已实现、MAC 采集与政策明示一致、无未集成 SDK 虚假公示、SDK 链接无已知 404、图标资源存在、应用名「松果」可解析。
 
 **权限与隐私政策已对齐（原 FAIL 已修复）**
 
@@ -79,7 +79,25 @@ python3 scripts/check-store-readiness.py --apk release/android/Nas.App_2.2.46_an
 - 用途说明写明「仅用于用户主动配置的同步/相册备份目录、数据只传到用户自有 NAS、应用内更新需用户在系统界面确认」
 - 清掉 6 个 Manifest 未申请的历史遗留权限（`ACCESS_WIFI_STATE`、`CHANGE_WIFI_STATE`、`READ_CALL_LOG`、蓝牙系列），避免「公示与实际不符」
 
-**线上正文仍需同步**：`src/links.js` 指向 `www.c-nas.net/privacy.html`，部署站点上的文件需人工更新为同一版本。
+**线上正文仍需同步**：`src/links.js` 指向 `www.c-nas.net/privacy.html`，部署站点上的文件需人工更新为同一版本（必须与 `public/privacy.html` 逐字一致，审核员打开的是线上 URL，行为检测跑的是包内 URL）。
+
+### 场景 6 专项整改（违规收集个人信息 / SDK 链接错误）
+
+审核意见：明示 SDK 规则但未清晰明示 MAC 地址、软件安装列表的目的方式范围；OkHttp 隐私政策链接 `https://square.github.io/okhttp` 无法跳转或错误。
+
+**根因与已改代码**（`public/privacy.html`、`scripts/check-store-readiness.py`，新增 C9/C10/C11 自检）：
+
+1. `src-tauri/src/platform.rs::mac_address()` 通过 `mac_address` crate 读取第一块网卡 MAC，随 `api/session.rs::bind()` 的 `POST /Terminal/Bind` 上传；而旧政策却声明「ANDROID_ID」「不读取 MAC 地址」，**与实际行为完全相反**。现已在 2.1 如实明示 MAC 的目的（终端绑定与设备识别）、方式/范围（点击「开始绑定」时读取一次，仅本应用进程内缓存，仅传至用户自有 NAS，不上传第三方）、时机与接收方；2.2/2.3 与第四章同步消除矛盾表述，并删去并未采集的 ANDROID_ID、通话记录、Bugly 崩溃日志声明。
+2. 明确收集主体边界：MAC 是本应用自身在绑定场景读取，第三方 SDK 均不收集 MAC、不枚举软件安装列表；`UpdaterPlugin.kt` 仅调用 `getPackageInfo(activity.packageName, ...)` 读本应用自身签名用于更新包校验，不获取已安装应用列表。
+3. OkHttp / Okio 的链接由会重定向的 `https://squareup.com/legal/privacy` 改为实测 HTTP 200 的最终地址 `https://squareup.com/us/en/legal/general/privacy`；举证链接 `https://square.github.io/okhttp` 实测 HTTP 404。
+
+**必须人工完成的联动项**（否则复测仍会判同一问题）：
+
+- 把新版 `public/privacy.html` 部署到 `http://www.c-nas.net/privacy.html`，并同步 `dist/privacy.html`（构建自动复制）。
+- 在**全国 SDK 管理服务平台**及各渠道后台的第三方 SDK 清单中，把 OkHttp（以及 Okio）登记的隐私政策链接同步改为上述可访问地址；平台登记与 App 内公示不一致同样会被判「链接错误」。
+- 政策中其余 `github.com` / `developer.android.com` 链接在国内网络下常超时，若复测报链接不可达，需一并替换为可访问的官方地址或向审核方说明；同时核对平台登记链接。
+- 若检测机构坚持报「软件安装列表」，需向其索取调用栈/所属 SDK 包名，并确认送审 APK 确由本仓库当前代码构建（旧包若含 Bugly 等 SDK 会读取应用列表，与本仓库源码不符）。
+- 若希望从根上消除 MAC 采集风险，需先与服务端确认 `/Terminal/Bind` 的 `mac` 字段能否弃用或改用服务端生成的终端标识，再移除 `platform.rs` 的 `mac_address()` 调用并同步修改政策。
 
 **需确认或准备说明材料（WARN，均为策略性事项，非代码缺陷）**
 

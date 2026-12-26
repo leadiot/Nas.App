@@ -249,6 +249,62 @@ def check_permissions_and_privacy():
     else:
         add("FAIL", "C8", "缺少首启隐私政策同意弹窗")
 
+    # C9：实际采集的 MAC 地址必须在政策中以「目的 / 方式 / 范围 / 时机 / 接收方」明示，
+    # 且与「不读取 MAC」「ANDROID_ID」等历史文案不冲突（国内应用市场场景 6 高频驳回点）。
+    platform_rs = read(ROOT / "src-tauri" / "src" / "platform.rs")
+    session_rs = read(ROOT / "src-tauri" / "src" / "api" / "session.rs")
+    collects_mac = "get_mac_address()" in platform_rs and "mac_address()" in session_rs
+    mac_disclosed = (
+        "设备 MAC 地址（设备标识）" in privacy
+        and "POST /Terminal/Bind" in privacy
+        and "收集主体边界明示" in privacy
+    )
+    if collects_mac:
+        if mac_disclosed:
+            add("PASS", "C9", "MAC 地址收集已如实明示",
+                "platform.rs + api/session.rs 在终端绑定时读取 MAC，政策 2.1 与第四章已清晰明示目的/方式/范围")
+        else:
+            add("FAIL", "C9", "MAC 地址采集未在隐私政策中如实明示",
+                "代码通过 mac_address::get_mac_address() 读取 MAC 并随 /Terminal/Bind 上传",
+                "需在 2.1 明示 MAC 的目的、方式、范围、时机与接收方，并区分本应用自身收集与第三方 SDK 收集；"
+                "同时删除「不读取 MAC 地址」「仅读 ANDROID_ID」等与代码矛盾的表述")
+    else:
+        add("PASS" if "设备 MAC 地址（设备标识）" not in privacy else "WARN",
+            "C9", "MAC 地址采集与政策一致性",
+            "代码未读取 MAC 地址" if "设备 MAC 地址（设备标识）" not in privacy else "代码未读 MAC，但政策声明采集 MAC",
+            "若政策宣称采集而代码不采集，需同步修订政策，避免公示与实际不符")
+
+    # C10：第三方 SDK 公示里的未集成 SDK 与失效隐私政策链接（场景 6 另一高频驳回点）。
+    files_to_scan = [
+        ROOT / "src-tauri" / "Cargo.toml",
+        ROOT / "src-tauri" / "gen" / "android" / "app" / "build.gradle.kts",
+    ]
+    android_src = ROOT / "src-tauri" / "gen" / "android" / "app" / "src"
+    files_to_scan += [p for p in android_src.rglob("*")
+                      if p.is_file() and p.suffix in {".kt", ".java", ".xml"}]
+    bugly_in_code = any(
+        "bugly" in p.read_text(encoding="utf-8", errors="ignore").lower()
+        for p in files_to_scan if p.is_file()
+    )
+    if "Bugly Android" in privacy and not bugly_in_code:
+        add("FAIL", "C10", "隐私政策公示了未集成的 Bugly SDK",
+            "代码与依赖中均无 Bugly，政策仍声明其收集崩溃日志",
+            "删除 Bugly 行与相关崩溃日志声明，避免公示与实际行为不符")
+    else:
+        add("PASS", "C10", "无未集成 SDK 的虚假公示")
+
+    sdk_links = re.findall(r'<a href="([^"]+)"', privacy)
+    broken_links = [u for u in sdk_links if u.rstrip("/") == "https://square.github.io/okhttp"]
+    if broken_links:
+        add("FAIL", "C11", "SDK 隐私政策链接失效",
+            "OkHttp: https://square.github.io/okhttp（实测 HTTP 404）",
+            "替换为可正常访问的官方隐私声明（如 https://squareup.com/us/en/legal/general/privacy），"
+            "并同步修改全国 SDK 管理服务平台与各应用市场后台登记的链接")
+    else:
+        add("PASS", "C11", "SDK 隐私政策链接无已知失效地址", f"共 {len(sdk_links)} 条外链",
+            "上架前仍需逐条实测；github.com / developer.android.com 在部分国内网络环境可能超时，"
+            "需与平台登记链接保持一致")
+
 
 def check_resources_and_materials():
     icons = list((ANDROID / "app" / "src" / "main" / "res").glob("mipmap-*/ic_launcher.*"))
