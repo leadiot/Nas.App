@@ -67,8 +67,8 @@ export function expiryFromPreset(preset, customMs = 0) {
   return found ? (found.ms > 0 ? Date.now() + found.ms : 0) : 0;
 }
 
-export function createShare(resId, maxUses = 0, expireTime = 0) {
-  return remoteShareCreate(String(resId), maxUses, expireTime);
+export function createShare(resId, maxUses = 0, expireTime = 0, note = "") {
+  return remoteShareCreate(String(resId), maxUses, expireTime, note);
 }
 
 export function fetchShares(page = 1, limit = 50) {

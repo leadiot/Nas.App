@@ -131,6 +131,8 @@ const SECTION_DEFS = [
       PAGE_KEYS.notes,
       PAGE_KEYS.gtd,
       ...APP_KEYS,
+      // 分享管理：从「全部应用」页压栈进入，归属首页分区以便返回
+      PAGE_KEYS.shares,
     ],
   },
   {
@@ -155,7 +157,7 @@ const SECTION_DEFS = [
     titleKey: "menu.nav.mine",
     icon: "nav-mine",
     pages: [PAGE_KEYS.mine],
-    extras: [PAGE_KEYS.notes, PAGE_KEYS.gtd, PAGE_KEYS.shares, PAGE_KEYS.about, PAGE_KEYS.scGallery, PAGE_KEYS.bind],
+    extras: [PAGE_KEYS.notes, PAGE_KEYS.gtd, PAGE_KEYS.about, PAGE_KEYS.scGallery, PAGE_KEYS.bind],
   },
 ];
 

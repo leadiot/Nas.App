@@ -447,6 +447,7 @@ pub async fn remote_share_create(
     res_id: String,
     max_uses: i64,
     expire_time: i64,
+    note: Option<String>,
 ) -> AppResult<api::ShareCreateResult> {
     let info = require_terminal(state.inner())?;
     let res_id = parse_i64(&res_id, "文件编号")?;
@@ -456,8 +457,12 @@ pub async fn remote_share_create(
     if expire_time < 0 {
         return Err(AppError::Api("有效期限不合法".to_string()));
     }
+    let note = note.unwrap_or_default().trim().to_string();
+    if note.chars().count() > 200 {
+        return Err(AppError::Api("分享说明不能超过 200 字".to_string()));
+    }
 
-    api::share_create(&state.http, &info, res_id, max_uses, expire_time).await
+    api::share_create(&state.http, &info, res_id, max_uses, expire_time, note).await
 }
 
 /// 查询我的分享列表。

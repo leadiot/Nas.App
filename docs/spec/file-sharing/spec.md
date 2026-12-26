@@ -24,7 +24,7 @@
 
 ### 2.1 数据模型
 
-新增 `NasAppShareDao` / `nas_app_share` 表（从属 App 模块：`Nas.Dao/App`、`Nas.Dto/App`、`Nas.Server/App/Share`，命名空间 `Com.Scm.Nas.App`），客户端**不新增本地表、不递增 `DB_VER`**（分享状态全在服务端）。服务端 `NasDbHelper.VER` 升至 15，`nas-upgrade.sql` 追加 Ver:15 建表与索引脚本（`IDX_nas_app_share_token` 唯一索引、`IDX_nas_app_share_user_id`），新库由 `CreateTable` + 升级脚本共用同一表结构。
+新增 `NasAppShareDao` / `nas_app_share` 表（从属 App 模块：`Nas.Dao/App`、`Nas.Dto/App`、`Nas.Server/App/Share`，命名空间 `Com.Scm.Nas.App`），客户端**不新增本地表、不递增 `DB_VER`**（分享状态全在服务端）。服务端 `NasDbHelper.VER` 升至 17，`nas-upgrade.sql` 追加 Ver:15 建表与索引脚本（`IDX_nas_app_share_token` 唯一索引、`IDX_nas_app_share_user_id`）及 Ver:17 增加 `note` 列（Ver:16 已被占用且无对应 DML，故跳过），新库由 `CreateTable` + 升级脚本共用同一表结构。
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -36,6 +36,7 @@
 | `visit_count` | int | 已访问次数，受 `max_uses` 约束 |
 | `download_count` | int | 下载次数，仅统计不参与限制 |
 | `expire_time` | long | 毫秒时间戳，0 表示永久；以服务端时钟为准 |
+| `note` | string | 选填分享说明，最多 200 字，展示给被分享人 |
 | `create_time` | long | 毫秒时间戳 |
 | `row_status` | int | 正常 / 撤销（软删，沿用服务端现有枚举） |
 
@@ -45,26 +46,26 @@
 
 服务端分**两个载体**，不能全部塞进 `NasAppShareService`（理由见 2.7）：
 
-- `Nas.Server/App/Share` 新增 `NasAppShareService : ApiService`：按 `DynamicWebApiConvention` 去掉 `Service` 后缀自动映射 `/Api/NasAppShare/...`，承载管理接口，返回统一 JSON 信封。
+- `Nas.Server/App/Share` 新增 `NasAppShareService : ApiService`：遵循 `DynamicWebApiConvention` 约定，去掉 `Service` 后缀、按方法名去 `Async` 与动词前缀自动映射 `/Api/NasAppShare/...`，**三个方法均不加方法级 `[HttpGet]`/`[HttpPost]` 属性路由**（否则约定路由 `NormalizeSelectorRoutes` 会与属性模板拼接出 `/Pages/Pages` 等重复路径）。其中 `AddAsync`/`UpdateAsync` 动作名恰为动词关键字，约定路由省略动作段，统一为 `/Api/NasAppShare`，以 HTTP 方法（POST/PUT）区分。
 - `Nas.Net/Controllers` 新增 `NasShareController : ApiController`：真实 Controller，承载匿名落地页与文件流，类级 `[AllowAnonymous]` + 动作级 `[NoJsonResult]`。
 
 | 载体 | 动作 | 路由 | 鉴权 | 入参 | 返回 |
 | --- | --- | --- | --- | --- | --- |
-| `NasAppShareService` | `AddAsync` | `POST /Api/NasAppShare/Add` | 终端 `Authorization` | `{ resId, maxUses, expireTime }` | `{ id, token, url }` |
-| `NasAppShareService` | `GetPagesAsync` | `GET /Api/NasAppShare/Pages?page&limit` | 终端 `Authorization` | 当前用户过滤 | `{ Items, TotalItems, TotalPages }`，每项含 `id, res_id, file_name, url, max_uses, visit_count, download_count, expire_time, create_time, row_status, state` |
+| `NasAppShareService` | `AddAsync` | `POST /Api/NasAppShare` | 终端 `Authorization` | `{ resId, maxUses, expireTime, note }` | `{ id, token, url }` |
+| `NasAppShareService` | `GetPagesAsync` | `GET /Api/NasAppShare/Pages?page&limit` | 终端 `Authorization` | 当前用户过滤 | `{ Items, TotalItems, TotalPages }`，每项含 `id, res_id, file_name, note, url, max_uses, visit_count, download_count, expire_time, create_time, row_status, state` |
 | `NasAppShareService` | `RevokeAsync` | `POST /Api/NasAppShare/Revoke` | 终端 `Authorization` | `{ ids: [...] }` | `true` |
 
 请求体属性按 ASP.NET Core 默认 camelCase 绑定（`ResId` ↔ `resId`）；响应 DTO 字段沿用服务端小写下划线风格，客户端 Rust 用 `serde(alias)` 同时兼容驼峰与下划线。
-| `NasShareController` | `View` | `GET /Api/NasShare/View/{token}` | `[AllowAnonymous]` | token | 从 HTML 模板渲染轻量落地页（文件名、大小、预览/下载按钮、失效提示），**不经过 Vue SPA** |
-| `NasShareController` | `Df` | `GET /Api/NasShare/Df/{token}`（可带 `?download=1`） | `[AllowAnonymous]` | token + 票据 | `PhysicalFile(..., enableRangeProcessing: true)` 流式返回 |
+| `NasShareController` | `View` | `GET /Api/NasShare/View/{token}` | `[AllowAnonymous]` | token | 从 HTML 模板渲染轻量落地页（文件名、大小、分享说明、预览/下载按钮、失效提示），**不经过 Vue SPA** |
+| `NasShareController` | `Df` | `GET /Api/NasShare/Df/{token}`（可带 `?download=true`，兼容 `1`） | `[AllowAnonymous]` | token + 票据 | `PhysicalFile(..., enableRangeProcessing: true)` 流式返回 |
 
-`NasAppShareService` 去掉 `Service` 后缀后 ControllerName 为 `NasAppShare`（`/Api/NasAppShare`），`NasShareController` 的 ControllerName 为 `NasShare`（`/Api/NasShare`），两者前缀不同、不会撞路由；都避开 `wwwroot` 静态目录，保证 `UseStaticFiles()` 不抢先命中。落地页里的预览、下载按钮分别指向 `/Api/NasShare/Df/{token}` 与 `/Api/NasShare/Df/{token}?download=1`。
+`NasAppShareService` 去掉 `Service` 后缀后 ControllerName 为 `NasAppShare`（`/Api/NasAppShare`），`NasShareController` 的 ControllerName 为 `NasShare`（`/Api/NasShare`），两者前缀不同、不会撞路由；都避开 `wwwroot` 静态目录，保证 `UseStaticFiles()` 不抢先命中。落地页里的预览、下载按钮分别指向 `/Api/NasShare/Df/{token}` 与 `/Api/NasShare/Df/{token}?download=true`。
 
 `state` 为服务端计算出的展示状态：`1 有效 / 2 已过期 / 3 次数用尽 / 4 已撤销 / 5 文件已失效`，客户端只做映射展示，不自行推算。
 
 **DAO 不冗余 `file_name` 与 `state` 列**：`state` 依赖时间、访问次数、`row_status` 及文件当前是否存活，属派生值，落库必然需要同步任务或重算，反而产生双写来源；`file_name` 按「`res_id` 实时引用、展示当前文件名」的决策读取 `nas_res_file`，列表页按 `resIds` 一次批量查询（无 N+1），落地页本就需要解析文件路径与大小。两者只出现在响应 DTO `NasAppShareDto` 中。若后续改为「分享时文件名快照」，再单独加 `file_name` 一列即可（不改 `state`）。
 
-**落地页 HTML 由运行时模板渲染**：`Nas.Net/data/share/view.html` 与 `invalid.html`（发布包对应 `release/Nas.Web/data/share/`）通过 `NasAppShareTemplate` 按内容根目录下的 `data/share` 读取并缓存（按文件修改时间自动热加载），以单次正则替换 `{{SHARE:KEY}}` 占位符注入已完成 HTML 编码的值；模板作为运行数据文件而非编译资源（不动 `Nas.Net.csproj`），改版式/文案/多语言无需重新编译，也避开 `wwwroot` 静态目录。注意 `Env.dataUri = /data` 会把 `data/` 映射为静态目录，故模板只允许包含占位符与样式，不得写入任何凭据或敏感信息。
+**落地页 HTML 由运行时模板渲染**：模板源文件为 `Nas.Net/data/share/view.html` 与 `invalid.html`；`NasAppShareTemplate` 按系统配置的 `Env.dataDir`（`$dataDir/share/*.html`，经 `EnvConfig.GetDataPath("share")` 解析）读取并缓存（按文件修改时间自动热加载），以单次正则替换 `{{SHARE:KEY}}` 占位符注入已完成 HTML 编码的值，模板缺失时记录错误并回退到内置极简 HTML。模板作为运行数据文件而非编译资源（不动 `Nas.Net.csproj`）：发布时由 `scripts/release.ps1` 把 `Nas.Net/data` 拷贝到发布目录 `data/`（生产 `Env.dataDir = data`）；开发期 `Env.dataDir = D:/data`，需同步到 `D:/data/share/`。注意 `Env.dataUri = /data` 会把 `data/` 映射为静态目录，故模板只允许包含占位符与样式，不得写入任何凭据或敏感信息。
 
 ### 2.3 访问次数与访问票据（核心）
 
@@ -78,7 +79,7 @@
 
 - 校验顺序：`token 存在 → row_status → 资源存在且未删除 → expire_time → 剩余次数`。
 - 资源按 `res_id` 实时读取：文件被重命名/移动后链接仍有效，落地页与 `Content-Disposition` 使用**当前文件名**；文件被软删、移入回收站或物理删除后即失效（`state = 5`）。
-- 支持 `Range / 206`、`ETag`、`Last-Modified`、`Content-Length`；按扩展名返回正确 `Content-Type`；图片/音视频 `Content-Disposition: inline`，`?download=1` 时一律 `attachment`。
+- 支持 `Range / 206`、`ETag`、`Last-Modified`、`Content-Length`；按扩展名返回正确 `Content-Type`；图片/音视频 `Content-Disposition: inline`，`?download=true`（兼容 `1`）时一律 `attachment`。
 - 文件名含中文或特殊字符时按 RFC 5987 设置 `filename*=UTF-8''...`；下载文件名取纯文件名部分，防路径穿越。
 - 失效页区分「链接不存在 / 已撤销 / 已过期 / 次数用尽 / 文件已删除」，返回对应 HTTP 状态（404 / 410 / 403），不泄露其他资源信息。
 - 落地页响应头加 `Referer-Policy: no-referrer`，避免 token 通过 Referer 外泄。
@@ -130,12 +131,12 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 | 层 | 文件 | 改动 |
 | --- | --- | --- |
 | Rust API | 新增 `src-tauri/src/api/share.rs`；`api.rs` 加 `mod` / `pub use` | `share_create` / `share_list` / `share_revoke`；`url` 由服务端返回，不自行拼 |
-| Rust 命令 | `commands/remote.rs`；`lib.rs` 的 `invoke_handler` | `remote_share_create` / `remote_share_list` / `remote_share_revoke`，id 一律字符串 + `parse_i64` |
+| Rust 命令 | `commands/remote.rs`；`lib.rs` 的 `invoke_handler` | `remote_share_create` / `remote_share_list` / `remote_share_revoke`，id 一律字符串 + `parse_i64`，`note` 选填且 ≤200 字 |
 | 前端 API | `src/api/index.js` | 导出 `remoteShareCreate` / `remoteShareList` / `remoteShareRevoke` |
-| 页面注册 | `pageKeys.js`（`shares`）、`desktopNav.js`、`mobileNav.js`（`mine` 分区 `extras`）与 `ProfilesView.vue` | 桌面侧边菜单与移动端「我的」均可进入「我的分享」 |
+| 页面注册 | `pageKeys.js`（`shares`）、`views/common/quickEntries.js`（`ALL_APP_ENTRIES`）、`desktopNav.js`（`desktopPages`）、`mobileNav.js`（`home` 分区 `extras`） | 双端统一从「全部应用」列表进入「我的分享」，首页网格、桌面侧边菜单与移动端「我的」均不单独放入口 |
 | 通用逻辑 | 新增 `composables/useFileShare.js` | 有效期预设、状态文案映射、复制链接（含 fallback）、系统浏览器打开 |
-| 创建弹窗 | 新增 `views/common/FileShareDialog.vue` | `ScDialog` + `ScInput` + `ScSelect` + 自定义到期时间，成功后切结果态 |
-| 管理页 | 新增 `views/common/SharesView.vue` | `ScPage` + 桌面 `ScTable` / 移动 `ScList` + `ScSwipeRow`，共用 composable |
+| 创建弹窗 | 新增 `views/common/FileShareDialog.vue` | `ScDialog` + `ScInput` + `ScSelect` + 自定义到期时间 + 选填分享说明（含可见性提示），成功后切结果态 |
+| 管理页 | 新增 `views/common/SharesView.vue` | `ScPage` + 桌面 `ScTable` / 移动 `ScList` + `ScSwipeRow`，展示分享说明，共用 composable |
 | 入口 | `views/desktop/remote/{Public,Device}View.vue`、`views/mobile/remote/RemoteSpaceView.vue` | 选中 1 个文件时加「分享」按钮/左滑动作 |
 | 文案 | 新增 `i18n/messages/share/{zh-CN,zh-TW,en}.js`，聚合进三个 `locales/*.js` | zh-CN / zh-TW / en |
 
@@ -150,8 +151,8 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 | `Nas.Server/App/Share/Dvo/NasAppShareDvo.cs` | 创建请求/响应与撤销请求 DTO |
 | `Nas.Net/Controllers/NasShareController.cs` | `[AllowAnonymous]` + `[NoJsonResult]` 的 `View` / `Df` |
 | `Nas.Server/App/Share/NasAppShareTemplate.cs` | 模板加载、修改时间热重载与 `{{SHARE:KEY}}` 单次占位符渲染 |
-| `Nas.Net/data/share/view.html`、`invalid.html` 与 `release/Nas.Web/data/share/` 同名副本 | 落地页与失效页 HTML 模板，运行时数据文件，不编译为资源、不复制到 bin |
-| `Nas.Dao/Helper/NasDbHelper.cs`、`Nas.Net/init/sql/nas-upgrade.sql`（及两处 release 副本） | `VER` 14→15，建表与索引迁移 |
+| `Nas.Net/data/share/view.html`、`invalid.html` | 落地页与失效页 HTML 模板，运行时数据文件，不编译为资源、不复制到 bin；发布时随 `Nas.Net/data` 拷贝，运行时按 `Env.dataDir/share` 读取 |
+| `Nas.Dao/Helper/NasDbHelper.cs`、`Nas.Net/init/sql/nas-upgrade.sql`（及两处 release 副本） | `VER` 14→17，建表、索引与 `note` 列迁移 |
 | `Nas.Net/appsettings.json` | `Share:BaseUrl` 配置项 |
 
 ### 3.2 入口与权限矩阵
@@ -199,7 +200,7 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 | 15 | 客户端用 `localhost` 绑定导致手机打不开链接 | `url` 只由服务端按 `ShareBaseUrl` 生成，客户端不拼接 | 服务端 + 客户端 |
 | 16 | 用哪个浏览器打开分享链接 | 用系统浏览器 / `openUrl`（`@tauri-apps/plugin-opener`），**不用 `browser_open` 内嵌窗口**（Android WebView 混合内容与能力限制） | 客户端 |
 | 17 | 中文/特殊字符文件名下载乱码或路径穿越 | RFC 5987 `filename*`，取纯文件名部分 | 服务端 |
-| 18 | 图片预览与文件下载的响应形态 | 图片/音视频 `inline`，`?download=1` 强制 `attachment` | 服务端 |
+| 18 | 图片预览与文件下载的响应形态 | 图片/音视频 `inline`，`?download=true`（兼容 `1`） 强制 `attachment` | 服务端 |
 | 19 | token 是否出现在日志 / Referer | 日志脱敏 token 段，落地页 `Referer-Policy: no-referrer` | 双端 |
 | 20 | 微信等渠道服务端预抓取缩略图消耗次数 | 一期接受（无 Cookie 的抓取视为一次访问）；如后续需精确统计再加提取码或 UA 过滤 | 服务端 |
 | 21 | 服务端尚无分享接口时入口是否暴露 | 入口随服务端上线一起开放；联调阶段可用 `GET /Api/NasAppShare/Status` 能力探测或先隐藏入口，避免用户点击报 404 | 客户端 |
@@ -213,6 +214,10 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 | 29 | Service 与 Controller 路由冲突 | `NasAppShareService` 映射 `/Api/NasAppShare`、`NasShareController` 映射 `/Api/NasShare`，前缀不同不冲突 | 服务端 |
 | 30 | `nas_app_share` 是否冗余 `file_name` / `state` | **不加**：`state` 是派生值、`file_name` 按 `res_id` 实时读取；两者仅在 `NasAppShareDto` 输出 | 服务端 |
 | 31 | 落地页 HTML 内联在 C# 中难以维护 | 抽为 `data/share/*.html` 运行时模板（不编译为资源），单次占位符替换 + 编码值注入，修改时间热重载；不含敏感信息（`Env.dataUri=/data` 可静态访问） | 服务端 |
+| 32 | `download=1` 被 ASP.NET Core `bool` 绑定判为 400 | `DfAsync` 参数改 `string`，`ParseBool` 兼容 `true/1/yes/on`，落地页生成 `?download=true` | 服务端 |
+| 33 | HTTP 明文下载触发浏览器安全提示；HTTPS 反向代理后 `Request.IsHttps` 为 false | `ScmStartup.ConfigureMiddleware` 在 `UseHttpsRedirection` 之前启用 `UseForwardedHeaders`（`XForwardedFor/Proto/Host`），默认信任本机回环代理，其它机器通过 `ForwardedHeaders:TrustedProxies` 配置 IP/CIDR；`Share:BaseUrl` 配 `https://...` 即可生效 | 服务端 |
+| 34 | 分享说明对匿名访问者可见，可能被误填敏感信息或构造 XSS | 选填单行 ≤200 字（前后端双重校验），弹窗明示「所有拿到链接的人可见」；落地页经 `Html()` 编码后注入 `{{SHARE:NOTE}}`，模板单次替换不二次扫描；不默认展示分享人姓名 | 双端 |
+| 35 | `VER=16` 已可能被占用且无对应脚本，新增列会被版本判定跳过 | 递增至 `VER=17`，`note` 列写入 Ver:17 迁移块，保证数据库处于 14/15/16 时均能执行 | 服务端 |
 
 ## 5. 一期不做 / 后续扩展
 
@@ -224,7 +229,7 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 
 ## 6. 上线前置条件与验收清单
 
-前置：服务端部署含本次改动的构建（`VER=15` 自动建 `nas_app_share` 表与索引、`NasAppShareService` 3 个管理接口、`NasShareController` 的 `View` / `Df`），配置 `appsettings.json` 的 `Share:BaseUrl`（含服务端端口，如 `http://192.168.1.10:9999`）并确认监听 `0.0.0.0`。
+前置：服务端部署含本次改动的构建（`VER=17` 自动建 `nas_app_share` 表、索引及 `note` 列、`NasAppShareService` 3 个管理接口、`NasShareController` 的 `View` / `Df`），配置 `appsettings.json` 的 `Share:BaseUrl`（含服务端端口，如 `http://192.168.1.10:9999` 或 HTTPS 域名）并确认监听 `0.0.0.0`；公网部署建议前置 HTTPS 反向代理，代理在其它机器时配置 `ForwardedHeaders:TrustedProxies`。
 
 1. 公共/设备空间选中 1 个文件 → 创建分享（设次数 2、有效期 1 天）→ 返回链接。
 2. 局域网另一台设备打开链接：图片可预览、文件可下载；链接内重复刷新预览与下载不额外扣次数；刷新落地页扣 1 次；第 3 次打开显示「次数用尽」。

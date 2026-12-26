@@ -23,6 +23,7 @@ pub struct ShareEntry {
     pub res_id: String,
     #[serde(alias = "file_name")]
     pub file_name: String,
+    pub note: String,
     pub url: String,
     #[serde(alias = "max_uses", deserialize_with = "super::de::i64_or_string")]
     pub max_uses: i64,
@@ -46,6 +47,7 @@ struct ShareCreateBody {
     res_id: i64,
     max_uses: i64,
     expire_time: i64,
+    note: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -54,19 +56,21 @@ struct ShareRevokeBody {
     ids: Vec<i64>,
 }
 
-/// 创建分享：POST /Api/NasAppShare/Add
+/// 创建分享：POST /Api/NasAppShare（AddAsync 约定路由省略动作段）
 pub async fn share_create(
     http: &reqwest::Client,
     info: &TerminalInfo,
     res_id: i64,
     max_uses: i64,
     expire_time: i64,
+    note: String,
 ) -> AppResult<ShareCreateResult> {
-    let url = api_url(&info.host, "/NasAppShare/Add");
+    let url = api_url(&info.host, "/NasAppShare");
     let body = ShareCreateBody {
         res_id,
         max_uses,
         expire_time,
+        note,
     };
     post_json(http, &url, &body, Some(info)).await
 }

@@ -33,6 +33,7 @@ const mobile = isMobile();
 
 const COLUMNS = [
   { key: "fileName", label: "share.table.fileName" },
+  { key: "note", label: "share.table.note" },
   { key: "visits", label: "share.table.visits" },
   { key: "downloads", label: "share.table.downloads" },
   { key: "expire", label: "share.table.expire" },
@@ -172,6 +173,9 @@ onActivated(() => load(1, false));
         <template #cell-fileName="{ row }">
           <span class="share-name" :title="row.fileName">{{ row.fileName }}</span>
         </template>
+        <template #cell-note="{ row }">
+          <span class="share-note" :title="row.note">{{ row.note || "—" }}</span>
+        </template>
         <template #cell-visits="{ row }">{{ formatVisits(row) }}</template>
         <template #cell-downloads="{ row }">{{ row.downloadCount || 0 }}</template>
         <template #cell-expire="{ row }">{{ formatExpiry(row.expireTime) }}</template>
@@ -203,6 +207,7 @@ onActivated(() => load(1, false));
           <template #trailing>
             <ScTag :type="stateTone(row.state)">{{ $t(stateLabelKey(row.state)) }}</ScTag>
           </template>
+          <p v-if="row.note" class="share-meta share-note">{{ row.note }}</p>
           <p class="share-meta">{{ formatVisits(row) }} · {{ $t("share.table.downloads") }} {{ row.downloadCount || 0 }}</p>
           <p class="share-meta">{{ $t("share.table.expire") }}：{{ formatExpiry(row.expireTime) }}</p>
         </ScListItem>
@@ -232,6 +237,15 @@ onActivated(() => load(1, false));
 }
 
 .share-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.share-note {
   display: inline-block;
   max-width: 100%;
   overflow: hidden;

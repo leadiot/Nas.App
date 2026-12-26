@@ -60,7 +60,6 @@ const BASE_MENU_GROUPS = [
       { key: PAGE_KEYS.public, titleKey: "common.space.public", component: PublicDesktopView },
       { key: PAGE_KEYS.secret, titleKey: "common.space.secret", component: SecretDesktopView },
       { key: PAGE_KEYS.trash, titleKey: "menu.space.trash", component: TrashDesktopView },
-      { key: PAGE_KEYS.shares, titleKey: "share.myShares", component: SharesView },
     ],
   },
   {
@@ -111,6 +110,8 @@ const desktopPages = [
   { key: PAGE_KEYS.docArchive, titleKey: "doc.archive.title", component: DocArchiveView },
   // 全部应用：桌面端自有列表页，分发目标与移动端共用快捷入口路由表
   { key: PAGE_KEYS.appList, titleKey: "menu.app.list", component: AppListView },
+  // 分享管理：从「全部应用」列表进入，不占侧边菜单
+  { key: PAGE_KEYS.shares, titleKey: "share.myShares", component: SharesView },
   { key: PAGE_KEYS.contacts, titleKey: "menu.app.contacts", component: AppContactsView },
   { key: PAGE_KEYS.sms, titleKey: "menu.app.sms", component: AppSmsView },
   { key: PAGE_KEYS.totp, titleKey: "menu.app.totp", component: AppTotpView },

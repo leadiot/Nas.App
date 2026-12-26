@@ -382,16 +382,6 @@ async function handleLogout() {
       </ScCard>
     </section>
 
-    <!-- 文件分享 -->
-    <section class="group">
-      <h2 class="group-title">{{ $t("share.title") }}</h2>
-      <ScCard flush>
-        <ScList :divided="false">
-          <ScListItem :title="$t('share.myShares')" @click="openPage('shares')" />
-        </ScList>
-      </ScCard>
-    </section>
-
     <!-- 一般设置 -->
     <section class="group">
       <h2 class="group-title">{{ $t("common.option.general") }}</h2>

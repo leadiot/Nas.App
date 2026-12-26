@@ -1,6 +1,6 @@
 /**
  * 创建文件分享弹窗（桌面 / 移动共用）。
- * 表单态填写可访问次数与有效期限，提交成功后切到结果态展示服务端生成的链接。
+ * 表单态填写可访问次数、有效期限与选填分享说明，提交成功后切到结果态展示服务端生成的链接。
  */
 <script setup>
 import { ref, watch } from "vue";
@@ -31,6 +31,7 @@ const step = ref("form");
 const maxUsesText = ref("");
 const preset = ref("day7");
 const customDate = ref("");
+const note = ref("");
 const busy = ref(false);
 const error = ref("");
 const result = ref(null);
@@ -43,6 +44,7 @@ watch(open, (value) => {
     maxUsesText.value = "";
     preset.value = "day7";
     customDate.value = "";
+    note.value = "";
     error.value = "";
     result.value = null;
   }
@@ -75,9 +77,15 @@ async function submit() {
     expireTime = expiryFromPreset(preset.value);
   }
 
+  const shareNote = note.value.trim();
+  if (shareNote.length > 200) {
+    error.value = t("share.error.invalidNote");
+    return;
+  }
+
   busy.value = true;
   try {
-    result.value = await createShare(props.file.id, maxUses, expireTime);
+    result.value = await createShare(props.file.id, maxUses, expireTime, shareNote);
     step.value = "result";
     emit("created", result.value);
   } catch (e) {
@@ -120,6 +128,12 @@ function openLink() {
         <span>{{ $t("share.field.customExpire") }}</span>
         <input v-model="customDate" class="input" type="datetime-local" />
       </label>
+
+      <label class="share-field">
+        <span>{{ $t("share.field.note") }}</span>
+        <ScInput v-model="note" maxlength="200" :placeholder="$t('share.field.notePlaceholder')" />
+      </label>
+      <p class="share-hint">{{ $t("share.hint.noteRule") }}</p>
 
       <p class="share-hint share-lan">{{ $t("share.hint.lanOnly") }}</p>
       <p v-if="error" class="share-error">{{ error }}</p>

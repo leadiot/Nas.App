@@ -35,4 +35,6 @@ export const ALL_APP_ENTRIES = [
   // { code: "photo", icon: "image", titleKey: "menu.app.photo", page: PAGE_KEYS.photo },
   // { code: "calllog", icon: "app-calllog", titleKey: "menu.app.calllog", page: PAGE_KEYS.calllog },
   { code: "game2048", icon: "game", titleKey: "menu.app.game2048", page: PAGE_KEYS.game2048 },
+  // 分享管理：仅作为全部应用入口，不占首页 4×3 网格
+  { code: "shares", icon: "share", titleKey: "share.myShares", page: PAGE_KEYS.shares },
 ];

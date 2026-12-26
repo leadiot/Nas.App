@@ -1,7 +1,7 @@
 export default {
   "share.title": "File Sharing",
   "share.myShares": "My Shares",
-  "share.description": "Create a LAN link with an access limit and expiration",
+  "share.description": "Create a LAN link with an access limit, expiration, and optional note",
 
   "share.action.create": "Share",
   "share.action.copy": "Copy Link",
@@ -12,6 +12,8 @@ export default {
   "share.field.maxUsesPlaceholder": "0 or empty for unlimited",
   "share.field.expire": "Expires",
   "share.field.customExpire": "Custom expiration",
+  "share.field.note": "Note (optional)",
+  "share.field.notePlaceholder": "Context for the recipient, e.g. contents or purpose",
 
   "share.preset.day1": "1 day",
   "share.preset.day7": "7 days",
@@ -20,6 +22,7 @@ export default {
   "share.preset.custom": "Custom",
 
   "share.hint.countRule": "Opening the share link counts once; previews and downloads within the same visit are not counted again.",
+  "share.hint.noteRule": "This note is shown on the share page to everyone with the link. Do not include sensitive information.",
   "share.hint.lanOnly": "This link is only reachable on the local network. Send it to devices on the same network.",
   "share.hint.copySuccess": "Link copied",
   "share.hint.created": "Share created",
@@ -35,6 +38,7 @@ export default {
   "share.state.fileMissing": "File unavailable",
 
   "share.table.fileName": "File Name",
+  "share.table.note": "Note",
   "share.table.visits": "Visits",
   "share.table.downloads": "Downloads",
   "share.table.expire": "Expires",
@@ -48,5 +52,6 @@ export default {
 
   "share.error.invalidUses": "Maximum visits must be an integer from 0 to 999999",
   "share.error.invalidExpire": "Expiration must be in the future",
+  "share.error.invalidNote": "Note cannot exceed 200 characters",
   "share.error.selectFile": "Select a file first",
 };

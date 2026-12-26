@@ -234,8 +234,8 @@ export function trashClear(ids) {
 }
 
 // 文件分享：链接由服务端按 ShareBaseUrl 生成，客户端不自行拼接。
-export function remoteShareCreate(resId, maxUses = 0, expireTime = 0) {
-  return invoke("remote_share_create", { resId: String(resId), maxUses, expireTime });
+export function remoteShareCreate(resId, maxUses = 0, expireTime = 0, note = "") {
+  return invoke("remote_share_create", { resId: String(resId), maxUses, expireTime, note });
 }
 
 export function remoteShareList(page = 1, limit = 50) {
