@@ -64,22 +64,21 @@ const {
   confirmDialog,
   formatSize,
   formatTime,
-} = useRemoteExplorer({ space });
+} = useRemoteExplorer({
+  space,
+  extraColumns: [
+    { key: "actions", label: "common.field.actions", width: 100, class: "col-actions" },
+  ],
+});
 
 const columnPanelOpen = ref(false);
 
-// 分享：仅选中 1 个文件时可用（目录不可分享）
+// 分享：单条文件操作，入口放在行尾（目录不可分享）
 const shareOpen = ref(false);
 const shareTarget = ref(null);
-const canShare = computed(
-  () =>
-    selectedIds.value.length === 1 &&
-    items.value.some((item) => item.id === selectedIds.value[0] && item.type !== FILE_TYPE.DIR),
-);
 
-function openShare() {
-  if (!canShare.value) return;
-  const row = items.value.find((item) => item.id === selectedIds.value[0]);
+function openShare(row) {
+  if (!row || row.type === FILE_TYPE.DIR) return;
   shareTarget.value = { id: row.id, name: row.name };
   shareOpen.value = true;
 }
@@ -181,9 +180,6 @@ onMounted(async () => {
         <ScButton type="primary" :disabled="busy" @click="openCreate">
           {{ $t("files.action.newFolder") }}
         </ScButton>
-        <ScButton :disabled="busy || !canShare" @click="openShare">
-          {{ $t("share.action.create") }}
-        </ScButton>
         <!-- 重命名/删除入口临时隐藏：待产品确认后移除 v-if 即可恢复，对话框逻辑保留 -->
         <ScButton :disabled="busy || selectedIds.length !== 1" @click="openRename" v-if="false">
           {{ $t("common.action.rename") }}
@@ -227,6 +223,13 @@ onMounted(async () => {
         {{ row.type === FILE_TYPE.DIR ? "—" : formatSize(row.size) }}
       </template>
       <template #cell-modified="{ row }">{{ formatTime(row) }}</template>
+      <template #cell-actions="{ row }">
+        <div v-if="row.type !== FILE_TYPE.DIR" class="row-actions">
+          <ScButton @click.stop="openShare(row)">
+            {{ $t("share.action.create") }}
+          </ScButton>
+        </div>
+      </template>
     </ScTable>
 
     <div class="toolbar table-footer">

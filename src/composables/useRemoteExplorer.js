@@ -39,9 +39,16 @@ const COLUMN_DEFAULTS = [
  * @param {() => string} [options.secret] 私密空间令牌读取函数
  * @param {() => void} [options.onUnauthorized] 收到 401 时的回调（如重新锁定）
  * @param {boolean} [options.append] 追加模式：移动端触底加载，不分页
+ * @param {Array} [options.extraColumns] 附加列（如桌面端行尾操作列），按空间启用，不影响私密空间
  */
 export function useRemoteExplorer(options = {}) {
-  const { space, secret = () => "", onUnauthorized, append = false } = options;
+  const {
+    space,
+    secret = () => "",
+    onUnauthorized,
+    append = false,
+    extraColumns = [],
+  } = options;
 
   const stack = ref([{ id: "", name: "" }]);
   const keyword = ref("");
@@ -229,7 +236,10 @@ export function useRemoteExplorer(options = {}) {
     return new Date(Number(item.modifyTime)).toLocaleString();
   }
 
-  const columnConfig = useColumnSettings(`${space}.columns`, COLUMN_DEFAULTS);
+  const columnConfig = useColumnSettings(`${space}.columns`, [
+    ...COLUMN_DEFAULTS,
+    ...extraColumns,
+  ]);
 
   return {
     // 目录栈

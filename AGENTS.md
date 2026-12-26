@@ -76,7 +76,8 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   - 骨架样式（`.toolbar-group`、`.table-body`、`.table-footer`、`.footer-tools`、`.search-group/.search-input/.search-btn`、`.export-menu/.menu-item`、`.row-actions`、`.path-row/.path-input`、`.link-btn`、`.notice.success`）已提取到 `styles/main.css` 末尾的"列表页骨架"，视图内不要再抄一份 scoped 副本；只在需要差异（如更宽的搜索框）时写局部覆盖。
   - `ScPage fill` → 顶部工具栏（左侧操作按钮、右侧搜索）→ `ScTable` 撑满剩余高度 → 底部工具栏（左侧汇总 + 分页，右侧导出 / 列设置图标）。
   - 数据与分页用 `useTable`；列显隐 / 排序 / 宽度用 `useColumnSettings("xxx.columns", defaults)`；CSV/JSON 导出用 `useTableExport`，并按列设置顺序导出。
-  - 远端空间用 `useRemoteExplorer({ space })`，搜索通过 `key` 参数提交到后端。
+  - 一次只操作一条记录的动作（分享、复制链接、打开预览等）放表格末列 `actions`（`common.field.actions` + `.row-actions`，按钮 `@click.stop`），顶部工具栏只保留刷新与批量操作（如批量撤销）；移动端对应左滑动作。
+  - 远端空间用 `useRemoteExplorer({ space })`，搜索通过 `key` 参数提交到后端；需要行尾操作列时传 `extraColumns`，只给支持的页面启用（如公共/设备空间，私密空间不加）。
 - 远端文件预览：
   - 图片用 `remoteMediaUrl(id)`（`Vf` → `/Api/NasFile/Vf/{id}`），音频 / 视频用 `remoteDownloadUrl(id)`（`Df` → `/Api/NasFile/Df/{id}`）；两者都是服务端直链、不需 `Authorization`，不要下载到本地或做本地代理。本地文件用 `convertFileSrc`。
   - 跨端共享的 `openFile.js`、移动端 `RemoteSpaceView` / 文档库 / 音乐详情已按上面分流；桌面 `PublicView.vue` 沿用单一 `Vf` 地址，不要改 desktop。

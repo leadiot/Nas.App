@@ -39,6 +39,7 @@ const COLUMNS = [
   { key: "expire", label: "share.table.expire" },
   { key: "status", label: "share.table.status" },
   { key: "created", label: "share.table.created" },
+  { key: "actions", label: "common.field.actions", width: 160, class: "col-actions" },
 ];
 
 const SWIPE_ACTIONS = [
@@ -62,9 +63,6 @@ usePageToast({ error, notice });
 
 const canPrev = computed(() => page.value > 1);
 const canNext = computed(() => items.value.length < totalItems.value);
-const selectedRows = computed(() =>
-  items.value.filter((item) => selectedIds.value.includes(item.id)),
-);
 
 async function load(targetPage = 1, append = false) {
   if (loading.value) return;
@@ -155,12 +153,6 @@ onActivated(() => load(1, false));
         <ScButton :disabled="loading" @click="load(1, false)">
           {{ $t("common.action.refresh") }}
         </ScButton>
-        <ScButton :disabled="selectedRows.length !== 1" @click="copyRow(selectedRows[0])">
-          {{ $t("share.action.copy") }}
-        </ScButton>
-        <ScButton :disabled="selectedRows.length !== 1" @click="openRow(selectedRows[0])">
-          {{ $t("share.action.open") }}
-        </ScButton>
         <ScButton type="danger" :disabled="selectedIds.length === 0" @click="askRevoke(selectedIds)">
           {{ $t("share.action.revoke") }}
         </ScButton>
@@ -183,6 +175,12 @@ onActivated(() => load(1, false));
           <ScTag :type="stateTone(row.state)">{{ $t(stateLabelKey(row.state)) }}</ScTag>
         </template>
         <template #cell-created="{ row }">{{ formatShareTime(row.createTime) }}</template>
+        <template #cell-actions="{ row }">
+          <div class="row-actions">
+            <ScButton @click.stop="copyRow(row)">{{ $t("share.action.copy") }}</ScButton>
+            <ScButton @click.stop="openRow(row)">{{ $t("share.action.open") }}</ScButton>
+          </div>
+        </template>
       </ScTable>
 
       <div class="toolbar table-footer">

@@ -137,7 +137,7 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 | 通用逻辑 | 新增 `composables/useFileShare.js` | 有效期预设、状态文案映射、复制链接（含 fallback）、系统浏览器打开 |
 | 创建弹窗 | 新增 `views/common/FileShareDialog.vue` | `ScDialog` + `ScInput` + `ScSelect` + 自定义到期时间 + 选填分享说明（含可见性提示），成功后切结果态 |
 | 管理页 | 新增 `views/common/SharesView.vue` | `ScPage` + 桌面 `ScTable` / 移动 `ScList` + `ScSwipeRow`，展示分享说明，共用 composable |
-| 入口 | `views/desktop/remote/{Public,Device}View.vue`、`views/mobile/remote/RemoteSpaceView.vue` | 选中 1 个文件时加「分享」按钮/左滑动作 |
+| 入口 | `views/desktop/remote/{Public,Device}View.vue`、`composables/useRemoteExplorer.js`、`views/mobile/remote/RemoteSpaceView.vue` | 桌面端行尾 `actions` 列提供单文件「分享」按钮（通过 `extraColumns` 仅给公共/设备空间启用，私密空间无此列）；移动端左滑动作提供「分享」 |
 | 文案 | 新增 `i18n/messages/share/{zh-CN,zh-TW,en}.js`，聚合进三个 `locales/*.js` | zh-CN / zh-TW / en |
 
 服务端实际落地文件（`D:\workspace\Git\Nas.Net`）：
@@ -175,8 +175,10 @@ UseDefaultFiles(index.html) → UseStaticFiles(wwwroot) → UseRouting()
 
 ### 3.4 「我的分享」页
 
-- 列/行：文件名、可访问次数（已用 / 上限）、下载次数、到期时间、状态（有效/已过期/次数用尽/已撤销/文件已失效）、创建时间。
+- 列/行：文件名、分享说明、可访问次数（已用 / 上限）、下载次数、到期时间、状态（有效/已过期/次数用尽/已撤销/文件已失效）、创建时间。
 - 操作：复制链接、打开链接、撤销（二次确认，成功后刷新列表）；可选「仅看有效」筛选与分页。
+- 桌面端按项目表格约定：一次只操作一条记录的「复制链接 / 打开预览」放行尾 `actions` 列（`common.field.actions` + `.row-actions`），顶部工具栏只放「刷新」与批量「撤销」（支持批量，不放行尾）；移动端对应左滑动作（复制 / 打开 / 撤销）。
+- 远端空间桌面端同理：单文件的「分享」放行尾 `actions` 列，目录不显示该按钮；顶部工具栏不保留单选分享入口。
 - 列表数据来自服务端 `GET /Api/NasAppShare/Pages`，不落地本地库。
 
 ## 4. 遗漏问题审查（防返工清单）
