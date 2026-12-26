@@ -1,19 +1,34 @@
 <!--
  * ScSwipeRow —— 移动端左滑操作行（sc 体系，对应 Nas.Android *SwipeCallback）。
- * 只平移前景层，操作按钮均分宽度、吸附阈值为总宽一半，同一时刻只允许一行展开。
+ * 只平移前景层，操作按钮等宽、吸附阈值为总宽一半，同一时刻只允许一行展开。
+ * 按钮统一「图标 + 小字」上下排布，图标由 key 集中映射，action.icon 可覆盖；
  * 类名与配色统一走 sc-* 令牌；touch 手势由本组件自管。
  * 同步目录、同步文件、远端空间与各 app 列表统一复用本组件。
  -->
 <script setup>
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { swipeState } from "@/composables/useSwipe";
+import { dismissSwipeHint, maybeShowSwipeHint } from "@/composables/useSwipeHint";
+
+/** 左滑操作图标的集中映射；action.icon 可按需覆盖（如同步目录的「日志」用 article）。 */
+const ACTION_ICONS = {
+  detail: "description",
+  logs: "article",
+  rule: "rule",
+  edit: "edit",
+  delete: "delete",
+  remove: "delete",
+  share: "share",
+  rename: "drive_file_rename",
+};
 
 const props = defineProps({
   // 单个操作按钮宽度（px），总宽度 = width × actions.length
-  width: { type: Number, default: 80 },
+  width: { type: Number, default: 68 },
   // 是否显示分隔线（cards 形态下忽略）
   divided: { type: Boolean, default: false },
-  // { key, label, variant }；variant 缺省时 delete 按危险色、其余按品牌色
+  // { key, label, variant, icon }；variant 缺省时 delete 按危险色、其余按品牌色
   actions: { type: Array, default: () => [] },
 });
 const emit = defineEmits(["action", "click", "open", "close"]);
@@ -31,6 +46,10 @@ const opened = computed(() => offset.value !== 0);
 
 function variantOf(action) {
   return action.variant || (action.key === "delete" ? "danger" : "brand");
+}
+
+function iconOf(action) {
+  return action.icon || ACTION_ICONS[action.key] || "";
 }
 
 function close() {
@@ -108,6 +127,8 @@ function onEnd() {
   if (offset.value < -totalWidth.value / 2) {
     offset.value = -totalWidth.value;
     swipeState.close = close;
+    // 用户已自行完成左滑，无需再看一次性引导
+    dismissSwipeHint();
     emit("open");
   } else {
     close();
@@ -131,6 +152,8 @@ function onAction(action) {
 }
 
 defineExpose({ open, close, toggle });
+
+onMounted(maybeShowSwipeHint);
 
 onBeforeUnmount(() => {
   if (swipeState.close === close) {
@@ -156,9 +179,12 @@ onBeforeUnmount(() => {
         :class="variantOf(action)"
         :style="{ width: `${width}px` }"
         :tabindex="offset === 0 ? -1 : 0"
+        :aria-label="action.label"
+        :title="action.label"
         @click="onAction(action)"
       >
-        {{ action.label }}
+        <ScIcon v-if="iconOf(action)" :name="iconOf(action)" :size="20" />
+        <span class="sc-swipe__label">{{ action.label }}</span>
       </button>
     </div>
     <div
@@ -201,9 +227,23 @@ onBeforeUnmount(() => {
 
 .sc-swipe__action {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 2px;
   border: 0;
   color: var(--sc-on-primary);
-  font-size: var(--sc-font-md);
+  font-size: var(--sc-font-xs);
+  line-height: 1.2;
+}
+
+.sc-swipe__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sc-swipe__action.brand {

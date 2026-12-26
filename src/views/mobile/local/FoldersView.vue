@@ -283,25 +283,9 @@ onDeactivated(() => {
 });
 // 「日志 / 编辑」两项操作，总宽 160px，与原生 CfgFolderSwipeCallback 对齐
 const SWIPE_ACTIONS = computed(() => [
-  { key: "detail", label: t("common.action.logs"), variant: "muted" },
+  { key: "detail", label: t("common.action.logs"), variant: "muted", icon: "article" },
   { key: "edit", label: t("common.action.edit") },
 ]);
-
-const openRowId = ref(null);
-// 「更多」按钮通过组件实例展开对应行，与左滑手势等价
-const rowRefs = new Map();
-
-function setRowRef(id, el) {
-  if (el) {
-    rowRefs.set(id, el);
-  } else {
-    rowRefs.delete(id);
-  }
-}
-
-function toggleSwipe(row) {
-  rowRefs.get(row.id)?.toggle();
-}
 
 // 移动端行宽有限，时间只保留必要精度，避免「最近同步 2026/11/27 2…」这种截断。
 function formatRowTime(value) {
@@ -453,11 +437,6 @@ function onWatchClick(row) {
   toggleWatch(row);
 }
 
-function onMoreClick(row) {
-  // 点击右侧更多按钮与左滑等价，供不便使用手势的场景展开操作菜单
-  toggleSwipe(row);
-}
-
 function onRowKeydown(event, row) {
   // 内部按钮自行处理回车/空格，只有焦点落在行本身时才打开同步文件
   if (event.target !== event.currentTarget) {
@@ -465,10 +444,6 @@ function onRowKeydown(event, row) {
   }
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
-    if (openRowId.value === row.id) {
-      closeOpenSwipe();
-      return;
-    }
     openView(row);
   }
 }
@@ -516,15 +491,12 @@ function onRowKeydown(event, row) {
         <ScSwipeRow
           v-for="row in displayRows"
           :key="row.id"
-          :ref="(el) => setRowRef(row.id, el)"
           :actions="SWIPE_ACTIONS"
           @action="onSwipeAction(row, $event)"
           @click="onRowClick(row)"
-          @open="openRowId = row.id"
-          @close="openRowId = null"
           :divided="true"
         >
-          <!-- 行内含 watch / more 两个按钮，不能用 ScListItem（其根节点是 button）。
+          <!-- 行内含 watch 按钮，不能用 ScListItem（其根节点是 button）。
                分隔线由 ScList 统一提供，本行只补布局与点击态。 -->
           <div
             class="mf-row-front"
@@ -568,15 +540,6 @@ function onRowKeydown(event, row) {
               <ScIcon v-else name="play_arrow" />
             </button>
 
-            <button
-              type="button"
-              class="mf-more"
-              :aria-label="$t('sync.folders.moreActions')"
-              :aria-expanded="openRowId === row.id"
-              @click.stop="onMoreClick(row)"
-            >
-              <ScIcon name="more_horiz" />
-            </button>
           </div>
         </ScSwipeRow>
       </ScList>
@@ -756,34 +719,6 @@ function onRowKeydown(event, row) {
 
 .mf-watch:disabled {
   opacity: 0.5;
-}
-
-.mf-more {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
-}
-
-.mf-more svg {
-  width: 18px;
-  height: 18px;
-}
-
-.mf-more:active {
-  background: var(--hover);
-}
-
-.mf-more:focus-visible {
-  outline: 2px solid var(--sc-primary);
-  outline-offset: -2px;
 }
 
 /* 弹窗的纵向布局与滚动由 ScDialog 的 .sc-dialog__content 提供；

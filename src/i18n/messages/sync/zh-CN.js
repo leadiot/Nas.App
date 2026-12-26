@@ -43,6 +43,7 @@ export default {
 
   // sync.quickRule（同步文件快捷添加排除规则）
   "sync.quickRule.add": "添加过滤规则",
+  "sync.quickRule.filter": "过滤",
   "sync.quickRule.ext": "排除扩展名",
   "sync.quickRule.name": "排除文件名",
   "sync.quickRule.path": "排除路径",
@@ -167,7 +168,6 @@ export default {
   "sync.folders.localPathPlaceholder": "例如 D:\\Nas",
   "sync.folders.maxSize": "启用最大文件大小限制",
   "sync.folders.minSize": "启用最小文件大小限制",
-  "sync.folders.moreActions": "更多操作",
   "sync.folders.namePlaceholder": "留空则使用本地目录名",
   "sync.folders.noSubdirs": "当前目录没有子文件夹",
   "sync.folders.openFolder": "同步目录",

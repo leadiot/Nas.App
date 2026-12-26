@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScAppBar from "@/components/ScAppBar.vue";
 import ScNoticeBar from "@/components/ScNoticeBar.vue";
+import ScSwipeHint from "@/components/ScSwipeHint.vue";
 import ScToast from "@/components/ScToast.vue";
 import { pageMetaState, pageTitleOverride } from "@/composables/pageMeta";
 import { globalNotices } from "@/composables/useGlobalNotices";
@@ -178,6 +179,8 @@ onBeforeUnmount(() => {
     <div style="height: var(--inset-bottom);"></div>
 
     <ScToast />
+
+    <ScSwipeHint />
 
     <UpdateDialog />
 

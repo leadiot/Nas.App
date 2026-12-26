@@ -43,6 +43,7 @@ export default {
 
   // sync.quickRule (quick exclusion rules from sync file rows)
   "sync.quickRule.add": "Add filter rule",
+  "sync.quickRule.filter": "Filter",
   "sync.quickRule.ext": "Exclude this extension",
   "sync.quickRule.name": "Exclude this file name",
   "sync.quickRule.path": "Exclude this path",
@@ -167,7 +168,6 @@ export default {
   "sync.folders.localPathPlaceholder": "e.g. D:\\Nas",
   "sync.folders.maxSize": "Enable maximum file size",
   "sync.folders.minSize": "Enable minimum file size",
-  "sync.folders.moreActions": "More actions",
   "sync.folders.namePlaceholder": "Leave blank to use the local folder name",
   "sync.folders.noSubdirs": "No subfolders in this folder",
   "sync.folders.openFolder": "Sync folder",

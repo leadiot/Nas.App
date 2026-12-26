@@ -114,6 +114,8 @@ export default {
   "common.action.export": "匯出",
   "common.action.exportFile": "匯出到檔案",
   "common.action.fullscreen": "全螢幕",
+  "common.action.gotIt": "知道了",
+  "common.hint.swipeActions": "左滑清單項目可查看更多操作",
   "common.action.help": "使用說明",
   "common.action.hideToTray": "隱藏到托盤",
   "common.action.import": "匯入",

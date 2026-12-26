@@ -1,5 +1,5 @@
 <!--
- * 远端空间移动端列表：原生行样式，左滑露出「详情 / 重命名 / 删除」，
+ * 远端空间移动端列表：原生行样式，左滑露出「详情 / 分享」（更名 / 删除暂隐藏，方案待定），
  * 点目录进入、点文件预览；目录内底部固定「返回上层」。
  -->
 <script setup>
@@ -114,15 +114,13 @@ onDeactivated(() => {
   closeOpenSwipe();
 });
 
-// 左滑操作：公共/设备空间含「分享」（总宽 320px），私密空间不含分享（240px）；
-// 与桌面端一致，目录不提供分享（原「分享」入口仅对文件展示）。
+// 左滑操作：公共/设备空间含「分享」（总宽 136px），私密空间不含分享（68px）；
+// 与桌面端一致，目录不提供分享。更名 / 删除暂隐藏（方案待定），相关函数保留便于恢复。
 const SWIPE_ACTIONS = computed(() => [
   { key: "detail", label: t("common.action.details"), variant: "muted" },
   ...(props.space !== "secret"
     ? [{ key: "share", label: t("share.action.create") }]
     : []),
-  { key: "rename", label: t("common.action.rename") },
-  { key: "delete", label: t("common.action.delete") },
 ]);
 
 function swipeActions(row) {
@@ -137,10 +135,6 @@ function onSwipeAction(row, key) {
     openDetail(row);
   } else if (key === "share") {
     openShareFor(row);
-  } else if (key === "rename") {
-    openRenameFor(row);
-  } else if (key === "delete") {
-    openDeleteFor(row);
   }
 }
 
@@ -199,6 +193,7 @@ async function onShareChoice(key) {
   }
 }
 
+// 暂隐藏：远端更名 / 删除方案待定，恢复时在 SWIPE_ACTIONS 与 onSwipeAction 重新挂载即可。
 function openRenameFor(row) {
   closeOpenSwipe();
   selectRow(row);

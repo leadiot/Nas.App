@@ -114,6 +114,8 @@ export default {
   "common.action.export": "Export",
   "common.action.exportFile": "Export to file",
   "common.action.fullscreen": "Fullscreen",
+  "common.action.gotIt": "Got it",
+  "common.hint.swipeActions": "Swipe left on a row for more actions",
   "common.action.help": "Help",
   "common.action.hideToTray": "Hide to tray",
   "common.action.import": "Import",

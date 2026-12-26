@@ -36,10 +36,10 @@ import { joinLocalPath, recordAccess } from "@/views/common/openFile";
 import { useBackHandler } from "@/composables/useBackHandler";
 
 // 左滑动作：文件项「加规则 / 详情」，目录项「加规则」（对齐桌面行操作）。
-const DIR_SWIPE_ACTIONS = computed(() => [{ key: "rule", label: t("sync.quickRule.add") }]);
+const DIR_SWIPE_ACTIONS = computed(() => [{ key: "rule", label: t("sync.quickRule.filter") }]);
 const DOC_SWIPE_ACTIONS = computed(() => [
   { key: "detail", label: t("common.action.details") },
-  { key: "rule", label: t("sync.quickRule.add") },
+  { key: "rule", label: t("sync.quickRule.filter") },
 ]);
 
 const root = ref(null);
@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
         </template>
         <!-- width 是单个动作宽度；文件两个动作合计 176px -->
         <ScSwipeRow v-for="entry in entries" :key="entry.path"
-          :actions="entry.isDir ? DIR_SWIPE_ACTIONS : DOC_SWIPE_ACTIONS" :width="88"
+          :actions="entry.isDir ? DIR_SWIPE_ACTIONS : DOC_SWIPE_ACTIONS"
           @action="(key) => onSwipeAction(entry, key)" @click="onRowClick(entry)">
           <ScListItem class="ms-row" :aria-label="rowAriaLabel(entry)" :icon-tone="entry.isDir ? 'folder' : 'default'">
             <template #icon>

@@ -281,8 +281,9 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 
 ### 平台专属
 - `ScTable`（桌面）：数据表格，列定义 + 数据驱动（columns/rows/modelValue/selectable 等），样式 scoped 且走 sc 令牌。
-- `ScSwipeRow`（移动）：左滑操作行，`width`（单按钮宽度，默认 80）、`actions`（`{ key, label, variant }`，
-  `variant` 缺省时 delete 用危险色、其余用品牌色）、`action/click/open/close` 事件与
+- `ScSwipeRow`（移动）：左滑操作行，`width`（单按钮宽度，默认 68）、`actions`（`{ key, label, variant, icon }`，
+  `variant` 缺省时 delete 用危险色、其余用品牌色；按钮统一「图标 + 小字」上下排布，图标由组件内 `ACTION_ICONS`
+  按 `key` 集中映射，`icon` 可覆盖，`label` 兼作 `aria-label`/`title`）、`action/click/open/close` 事件与
   `open/close/toggle` 暴露方法；touch 手势自管，靠 `composables/useSwipe` 的 `swipeState` 单例保证同一时刻只有一行展开。
 - `ScLoadMore`（移动）：上滑加载更多的**尾部触底组件**，`loading`（请求中）、`hasMore`（还有下一页）、
   `count`（已加载条数，为 0 时只保留观察哨兵、不渲染文案）与 `@load` 事件；`#default` 槽可覆盖
@@ -332,6 +333,8 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   会透传后冒泡到 `.sc-swipe__front` 的 `onFrontClick`，导致业务触发两次。
 - `@action` 参数是 `action.key`（字符串），不是 action 对象；用 `@action="onAction(row, $event)"` 接 key。
 - 左滑行用 `:arrow="false"`（`ScListItem.arrow` 默认 `true`）。
+- 左滑按钮统一图标 + 小字，宽度沿用组件默认 68px，各页面不再单独覆盖 `:width`；新增动作时优先在 `ScSwipeRow` 的 `ACTION_ICONS` 补图标映射，语义特殊时用 `action.icon` 覆盖。
+- 左滑提示统一由 `MobileLayout` 挂载的 `ScSwipeHint` 做一次性引导：`ScSwipeRow` 首次挂载时经 `useSwipeHint` 延迟弹出，点「知道了」或自行展开一次左滑后写入 `nas.swipe_hint_shown` 不再出现；行尾不常驻左滑提示图标（同步目录原 `more_horiz` 等价入口已移除，仅保留启停按钮）。
 
 ### 图标：`ScIcon`
 统一图标组件，SVG 内联且颜色继承 `currentColor`；全项目一律用 `ScIcon`，
