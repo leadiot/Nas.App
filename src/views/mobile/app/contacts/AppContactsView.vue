@@ -507,7 +507,7 @@ onDeactivated(() => {
 .contacts-empty {
   border: 0;
   background: transparent;
-  color: var(--sc-secondary);
+  color: var(--sc-primary);
   font-size: 16px;
   text-align: center;
   cursor: pointer;
@@ -618,8 +618,8 @@ onDeactivated(() => {
   height: 72px;
   margin: 12px auto 16px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--sc-secondary-soft), var(--sc-surface));
-  color: var(--sc-secondary);
+  background: linear-gradient(135deg, var(--sc-primary-soft), var(--sc-surface));
+  color: var(--sc-primary);
 }
 
 .contacts-edit-avatar svg {
@@ -679,8 +679,8 @@ onDeactivated(() => {
   border: 0;
   border-radius: 14px;
   outline: none;
-  background: var(--sc-secondary-soft);
-  color: var(--sc-secondary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
   font-size: 12px;
   font-weight: 700;
 }
@@ -759,8 +759,8 @@ onDeactivated(() => {
   margin-top: 16px;
   border: 0;
   border-radius: 8px;
-  background: var(--sc-secondary-soft);
-  color: var(--sc-secondary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
   font-size: 14px;
   font-weight: 700;
 }

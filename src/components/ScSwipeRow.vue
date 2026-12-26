@@ -207,7 +207,7 @@ onBeforeUnmount(() => {
 }
 
 .sc-swipe__action.brand {
-  background: var(--sc-secondary);
+  background: var(--sc-primary);
 }
 
 .sc-swipe__action.danger {

@@ -85,15 +85,15 @@ useBackHandler(() => open.value, onBack);
 }
 
 /* 顶栏骨架与全局 ScAppBar 保持一致（字体 / padding / 前景），仅保留全屏窗口特有
-   的层级与 #actions 圆形外观；品牌底前景沿用 --sc-on-secondary。 */
+   的层级与 #actions 圆形外观；品牌底前景沿用 --sc-on-primary。 */
 .sc-fullscreen-dialog__appbar {
   display: flex;
   flex: none;
   align-items: center;
   height: calc(56px + var(--inset-top));
   padding: var(--inset-top) var(--sc-space-4) 0;
-  background: var(--sc-secondary);
-  color: var(--sc-on-secondary);
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
 }
 
 .sc-fullscreen-dialog__back {

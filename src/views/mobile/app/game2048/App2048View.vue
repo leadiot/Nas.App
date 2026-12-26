@@ -258,8 +258,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
   min-width: 0;
   padding: 8px 12px;
   border-radius: 10px;
-  background: var(--sc-secondary);
-  color: #ffffff;
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
 }
 
 .score-label {
@@ -351,8 +351,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
   min-height: 46px;
   border: 0;
   border-radius: 23px;
-  background: var(--sc-secondary);
-  color: #ffffff;
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
   font-size: 15px;
   font-weight: 600;
 }

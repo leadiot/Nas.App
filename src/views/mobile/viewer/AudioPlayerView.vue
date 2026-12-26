@@ -399,14 +399,14 @@ onActivated(() => {
   gap: 4px;
   height: calc(48px + var(--inset-top));
   padding: var(--inset-top) 8px 0;
-  background: var(--sc-secondary);
+  background: var(--sc-primary);
 }
 
 .top-title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: #ffffff;
+  color: var(--sc-on-primary);
   font-size: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -414,7 +414,7 @@ onActivated(() => {
 
 .timer-left {
   flex: none;
-  color: #ffffff;
+  color: var(--sc-on-primary);
   font-size: 12px;
   opacity: 0.9;
 }
@@ -434,7 +434,7 @@ onActivated(() => {
 }
 
 .top-bar .bar-btn {
-  color: #ffffff;
+  color: var(--sc-on-primary);
 }
 
 .bar-btn.small {
@@ -477,9 +477,9 @@ onActivated(() => {
   margin-bottom: 20px;
   overflow: hidden;
   border-radius: 16px;
-  background: linear-gradient(135deg, var(--sc-secondary), var(--sc-secondary-soft));
-  color: #ffffff;
-  box-shadow: 0 10px 28px rgba(26, 104, 184, 0.24);
+  background: linear-gradient(135deg, var(--sc-primary), var(--sc-primary-soft));
+  color: var(--sc-on-primary);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--sc-primary) 24%, transparent);
 }
 
 .list-open .album-art {
@@ -649,9 +649,9 @@ onActivated(() => {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--sc-secondary);
-  color: #ffffff;
-  box-shadow: 0 6px 16px rgba(26, 104, 184, 0.32);
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--sc-primary) 32%, transparent);
 }
 
 .play-btn svg {
@@ -708,8 +708,8 @@ onActivated(() => {
 }
 
 .song-row.active {
-  background: var(--sc-secondary-soft);
-  color: var(--sc-secondary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .song-index {

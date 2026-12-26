@@ -337,8 +337,8 @@ onActivated(loadRecent);
   height: 40px;
   padding: 4px;
   border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .ticker-icon-wrap svg {
@@ -388,7 +388,7 @@ onActivated(loadRecent);
 }
 
 .ticker-dot.active {
-  background: var(--accent);
+  background: var(--sc-primary);
 }
 
 .quick-card {
@@ -442,8 +442,8 @@ onActivated(loadRecent);
   height: 40px;
   padding: 4px;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--accent-soft), var(--accent-border));
-  color: var(--accent);
+  background: linear-gradient(135deg, var(--sc-primary-soft), var(--sc-primary-border));
+  color: var(--sc-primary);
 }
 
 .quick-icon svg {

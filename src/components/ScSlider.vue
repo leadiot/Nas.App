@@ -84,7 +84,7 @@ function onInput(event) {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--sc-slider-fill, var(--sc-secondary)) var(--sc-slider-percent, 0%),
+    var(--sc-slider-fill, var(--sc-primary)) var(--sc-slider-percent, 0%),
     var(--sc-slider-track, var(--sc-outline)) var(--sc-slider-percent, 0%)
   );
 }
@@ -95,7 +95,7 @@ function onInput(event) {
   margin-top: calc((var(--sc-slider-track-height, 6px) - var(--sc-slider-thumb-size, 12px)) / 2);
   border: 0;
   border-radius: 50%;
-  background: var(--sc-slider-thumb, var(--sc-secondary));
+  background: var(--sc-slider-thumb, var(--sc-primary));
   appearance: none;
   -webkit-appearance: none;
 }
@@ -105,7 +105,7 @@ function onInput(event) {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--sc-slider-fill, var(--sc-secondary)) var(--sc-slider-percent, 0%),
+    var(--sc-slider-fill, var(--sc-primary)) var(--sc-slider-percent, 0%),
     var(--sc-slider-track, var(--sc-outline)) var(--sc-slider-percent, 0%)
   );
 }
@@ -115,10 +115,10 @@ function onInput(event) {
   height: var(--sc-slider-thumb-size, 12px);
   border: 0;
   border-radius: 50%;
-  background: var(--sc-slider-thumb, var(--sc-secondary));
+  background: var(--sc-slider-thumb, var(--sc-primary));
 }
 
-/* 深色播放器：白色滑块 + 半透明轨道 + 主题色填充（--sc-primary 即 --accent） */
+/* 深色播放器：白色滑块 + 半透明轨道 + 主题色填充 */
 .sc-slider--dark {
   --sc-slider-track: rgba(255, 255, 255, 0.2);
   --sc-slider-fill: var(--sc-primary);

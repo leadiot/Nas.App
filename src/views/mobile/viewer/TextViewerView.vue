@@ -250,8 +250,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
   gap: 4px;
   height: calc(56px + var(--inset-top));
   padding: var(--inset-top) 8px 0;
-  background: var(--sc-secondary);
-  color: var(--sc-on-secondary);
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
   box-shadow: var(--sc-shadow-sm);
 }
 

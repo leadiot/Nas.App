@@ -364,7 +364,7 @@ onActivated(() => {
 
 .kind-hint {
   margin: 10px 0 0;
-  color: var(--accent);
+  color: var(--sc-primary);
   font-size: 12px;
 }
 
@@ -381,7 +381,7 @@ onActivated(() => {
 }
 
 .search-form:focus-within {
-  border-color: var(--accent);
+  border-color: var(--sc-primary);
 }
 
 
@@ -429,7 +429,7 @@ onActivated(() => {
 .text-button {
   border: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--sc-primary);
   font-size: 13px;
   cursor: pointer;
 }
@@ -456,8 +456,8 @@ onActivated(() => {
 }
 
 .history-chip:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--sc-primary);
+  color: var(--sc-primary);
 }
 
 .search-tip {

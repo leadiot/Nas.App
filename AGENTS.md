@@ -43,7 +43,7 @@ src/
   components/           ScPage / ScAppBar（宿主顶栏）/ ScNoticeBar（全局状态通知）/ ScBreadcrumb（路径导航）/ ScButton / ScFab / ScProgress / ScSlider / ScInput / ScInputGroup / ScSelect / ScDialog / ScDrawer / ScChoiceDialog / ScCard / ScList + ScListItem / ScSwitch / ScTabs / ScSegmented / ScPopupMenu / ScTag / ScToast / ScTable / ScLoadMore /
                         ScSwipeRow / ScFullscreenDialog / ScScanner / ScIcon / ScExampleBlock（示例块）/ ScDemo（预览）
   views/common/scExamples/  应用内组件示例页（ScGalleryView + 每组件一个示例 SFC + registry.js）
-  styles/tokens.css     sc-* 结构令牌（品牌色令牌由 palettes.js 派生）
+  styles/tokens.css     sc-* 结构令牌（主题色与强调色令牌由 palettes.js 派生）
   composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast、useSwipe、pageMeta（页面元数据注册中心 + 动态标题）、useGlobalNotices（全局持续通知）
   views/
     desktop/            home/ local/ remote/ viewer/ settings/ about/ login/
@@ -78,7 +78,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
   - 数据与分页用 `useTable`；列显隐 / 排序 / 宽度用 `useColumnSettings("xxx.columns", defaults)`；CSV/JSON 导出用 `useTableExport`，并按列设置顺序导出。
   - 一次只操作一条记录的动作（分享、复制链接、打开预览等）放表格末列 `actions`（`common.field.actions` + `.row-actions`），统一用 `ScButton icon` + `ScIcon` + `:title`/`:aria-label`（i18n 文案，悬停提示与无障碍），按钮 `@click.stop` 防止触发行勾选；列宽按图标数取 60 / 90 / 120（1 / 2 / 3 个）。顶部工具栏只保留刷新与批量操作（如批量撤销）；移动端对应左滑动作。
   - `ScIcon` 图标名统一用 **snake_case 名称**（默认 Material Symbols 官方名，rounded / FILL 1 实心，路径表 `components/scMaterialIcons.js` 自动生成、勿手改）；Material Symbols 缺失的图标在 `ScIcon.vue` 的 `CUSTOM_ICONS` 手写，包括品牌类（`atomgit`/`github`/`gitee`/`qq`/`wechat`）、补充的 MDI 通用图标（`file_image`/`file_table`/`note`/`sticker_check`，源自 `@mdi/js` 24×24）与原 2048 图标（`game_2048`，1024 画布）。空心态用 `:filled="false"`（目前仅 `favorite`）；不要再新增旧 kebab-case 名，dev 模式遇到未知图标会 `console.warn`。
-  - 色彩约定：优先复用主题变量，不要在页面里单独定义色值——`--brand` / `--brand-soft` 是主题色（品牌色），`--accent` / `--accent-soft` 是强调色（`--sc-primary` 同源），状态色与结构色一律用 `tokens.css` 的 `--sc-*` 语义令牌（如 `--sc-error`、`--sc-on-primary`、`--sc-on-secondary`、`--sc-folder`）。同步日志两端图标口径一致：文件类型图标中「文件」用主题色、「目录」用强调色；同步方向图标中「下载」用主题色、「上传」用强调色（`.file-mark.doc/down` 用 `--brand*`，`.file-mark.dir/up` 用 `--accent*`；移动端 `LogsView` 行图标与 `dirColor` 同规则）。仅图片/视频遮罩、扫码遮罩、游戏棋盘的固定功能色允许例外，需集中到 `tokens.css`（如 `--sc-immersive-bg`、`--sc-swipe-muted`、`--sc-favorite`、品牌色）。
+  - 色彩约定：主题色与强调色均由用户独立选择、全局统一生效（`palettes.js` 的 `paletteSeeds` / `highlightSeeds`，配置存 `ui.palette` / `ui.highlight`，桌面设置与移动「我的 → 外观」各一项；两色色相环最小夹角 < 60° 时禁用冲突项并在切换主题色时自动避让）。优先复用令牌，不要在页面里单独定义色值：`--sc-primary` / `--sc-on-primary` 是唯一主色族（顶栏、主按钮、选中态，旧 `--accent*` / `--brand*` / `--sc-secondary*` 已删除）；`--sc-highlight*` / `--sc-on-highlight` 为强调色（与主题色并列的分类高亮）；`--sc-error` / `--sc-warning` / `--sc-success` 等是固定状态语义色，不随换肤变化、不参与分类，只随明暗模式调亮度。同步日志两端图标口径一致：文件类型图标中「文件」用主题色、「目录」用强调色；同步方向图标中「下载」用主题色、「上传」用强调色（`.file-mark.doc/down` 用 `--sc-primary*`，`.file-mark.dir/up` 用 `--sc-highlight*`；移动端 `LogsView` 行图标与 `dirColor` 同规则）。仅图片/视频遮罩、扫码遮罩、游戏棋盘的固定功能色允许例外，需集中到 `tokens.css`（如 `--sc-immersive-bg`、`--sc-swipe-muted`、`--sc-favorite`、品牌色）。
   - 远端空间用 `useRemoteExplorer({ space })`，搜索通过 `key` 参数提交到后端；需要行尾操作列时传 `extraColumns`，只给支持的页面启用（如公共/设备空间，私密空间不加）。
 - 远端文件预览：
   - 图片用 `remoteMediaUrl(id)`（`Vf` → `/Api/NasFile/Vf/{id}`），音频 / 视频用 `remoteDownloadUrl(id)`（`Df` → `/Api/NasFile/Df/{id}`）；两者都是服务端直链、不需 `Authorization`，不要下载到本地或做本地代理。本地文件用 `convertFileSrc`。
@@ -147,7 +147,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 ## 代码风格
 
 - 注释与提交说明使用中文；只为不直观的逻辑写注释，不复述代码。
-- 视图内样式使用 `<style scoped>`，颜色/边框/字号优先使用 `:root` 变量（`--panel`、`--border`、`--muted`、`--accent` 等），避免硬编码色值。
+- 视图内样式使用 `<style scoped>`，颜色/边框/字号优先使用 `:root` 变量（`--panel`、`--border`、`--muted`、`--sc-primary` 等），避免硬编码色值。
 - 修改尽量小而聚焦：不顺手重构无关代码，不新增未使用的抽象。
 
 ## 提交前检查

@@ -38,7 +38,7 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
 }
 
 .app-item:active {
-  background: var(--sc-secondary-soft);
+  background: var(--sc-primary-soft);
 }
 
 .app-icon {
@@ -49,8 +49,8 @@ import { ALL_APP_ENTRIES } from "@/views/common/quickEntries";
   width: 40px;
   height: 40px;
   border-radius: var(--sc-radius-md);
-  background: var(--sc-secondary-soft);
-  color: var(--sc-secondary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .app-icon svg {

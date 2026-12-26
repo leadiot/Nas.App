@@ -187,7 +187,7 @@ async function saveFile() {
 }
 
 .editor-state {
-  color: var(--accent);
+  color: var(--sc-primary);
 }
 
 .editor-hint {

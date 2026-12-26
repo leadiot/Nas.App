@@ -1,32 +1,47 @@
 /**
- * 界面主题色板：控制品牌色与强调色，与明暗模式（theme.js）相互独立。
+ * 界面配色：主题色（主色）与强调色（对比高亮色）各自独立可选，与明暗模式（theme.js）相互独立。
  *
- * 色板只声明两个易读的种子值：accent（主色）与 brand（品牌色，与原生 Android 主题的
- * primary 对齐）。其余变体（soft / border / strong / 光晕 / 前景对比色）由 deriveTokens
- * 按浅色与深色两套自动派生，并写入动态 <style id="nas-palette">。
+ * - 主题色来自 paletteSeeds：驱动 --sc-primary / --sc-on-primary 系列，
+ *   覆盖顶栏、主按钮、选中态与焦点等交互主色（四组别名同值）。
+ * - 强调色来自 highlightSeeds：驱动 --sc-highlight* 系列，专用于与主题色并列的分类区分
+ *   （如同步日志中的目录与上传），必须与主题色拉开色相，保证醒目。
+ * - 两者均由 deriveTokens 按浅色与深色派生 soft / border / strong / 前景对比色，
+ *   写入动态 <style id="nas-palette">，全局统一生效。
  *
- * 新增色板只需在 paletteSeeds 追加一行，再在 paletteOptions 追加一项并补齐文案，
- * 不再需要手写 CSS 变量块。未登记的取值会回落到默认色板，避免配置被改坏后失去配色。
+ * 新增色值只需在对应 seeds 追加一行、在 options 追加一项并补齐文案；
+ * 未登记的取值回落到默认色，避免配置被改坏后失去配色。
  */
 import { ref } from "vue";
 import { applyNativeTheme } from "@/platform";
 
-const STORAGE_KEY = "nas.palette";
+const PALETTE_STORAGE_KEY = "nas.palette";
+const HIGHLIGHT_STORAGE_KEY = "nas.highlight";
 const STYLE_ID = "nas-palette";
 const DARK_PANEL = "#1a1f26";
 const LIGHT_BG = "#f3f5f8";
-/** 强调色上承载深色文字时使用的近黑色。 */
+/** 主色/强调色上承载深色文字时使用的近黑色。 */
 const INK = "#1f2430";
+/** 两色色相环最小夹角小于该值即视为冲突，无法醒目区分。 */
+export const CONFLICT_HUE_DEG = 60;
 
 export const DEFAULT_PALETTE = "china";
+export const DEFAULT_HIGHLIGHT = "orange";
 
-/** 色板种子：accent 决定整套强调色，brand 用于顶栏等品牌区域。 */
+/** 主题色种子：单一主色决定顶栏与交互控件的配色。 */
 export const paletteSeeds = {
-  china: { accent: "#2b6de5", brand: "#1a68b8" },
-  red: { accent: "#c62828", brand: "#c62828" },
-  purple: { accent: "#6e3aa8", brand: "#6a3c8e" },
-  sky: { accent: "#0284c7", brand: "#0369a1" },
-  emerald: { accent: "#047857", brand: "#065f46" },
+  china: { accent: "#2b6de5" },
+  red: { accent: "#c62828" },
+  purple: { accent: "#6e3aa8" },
+  sky: { accent: "#0284c7" },
+  emerald: { accent: "#047857" },
+};
+
+/** 强调色种子：与主题色拉开色相的高亮色，避开 error 红与 success 绿的语义区。 */
+export const highlightSeeds = {
+  orange: "#d97706",
+  teal: "#0d9488",
+  violet: "#7c3aed",
+  rose: "#db2777",
 };
 
 export const paletteOptions = [
@@ -37,21 +52,30 @@ export const paletteOptions = [
   { value: "emerald", labelKey: "settings.appearance.accentColorEmerald" },
 ];
 
-const VALID = new Set(paletteOptions.map((item) => item.value));
+export const highlightOptions = [
+  { value: "orange", labelKey: "settings.appearance.highlightOrange" },
+  { value: "teal", labelKey: "settings.appearance.highlightTeal" },
+  { value: "violet", labelKey: "settings.appearance.highlightViolet" },
+  { value: "rose", labelKey: "settings.appearance.highlightRose" },
+];
 
-function readCache() {
+const VALID_PALETTE = new Set(paletteOptions.map((item) => item.value));
+const VALID_HIGHLIGHT = new Set(highlightOptions.map((item) => item.value));
+
+function readCache(key, valid, fallback) {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return VALID.has(saved) ? saved : DEFAULT_PALETTE;
+    const saved = localStorage.getItem(key);
+    return valid.has(saved) ? saved : fallback;
   } catch {
-    return DEFAULT_PALETTE;
+    return fallback;
   }
 }
 
-/** 当前色板，供设置项展示与选择。 */
-export const palettePreference = ref(readCache());
+/** 当前主题色与强调色，供设置项展示与选择。 */
+export const palettePreference = ref(readCache(PALETTE_STORAGE_KEY, VALID_PALETTE, DEFAULT_PALETTE));
+export const highlightPreference = ref(readCache(HIGHLIGHT_STORAGE_KEY, VALID_HIGHLIGHT, DEFAULT_HIGHLIGHT));
 
-/* ===== 颜色计算：只在 sRGB 内混色与调整 HSL 明度，不引入额外依赖 ===== */
+/* ===== 颜色计算：只在 sRGB 内混色与取色相，不引入额外依赖 ===== */
 
 function hexToRgb(hex) {
   const value = hex.replace("#", "");
@@ -71,17 +95,13 @@ function mix(hex, target, ratio) {
   return rgbToHex(from.map((v, i) => v * (1 - ratio) + to[i] * ratio));
 }
 
-function hexToHsl(hex) {
+/** 取色相（0~360°），用于判断主题色与强调色是否过于接近。 */
+function hueOf(hex) {
   const [r, g, b] = hexToRgb(hex).map((v) => v / 255);
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (max === min) {
-    return [0, 0, l * 100];
-  }
-
   const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  if (d === 0) return 0;
   let h;
   if (max === r) {
     h = (g - b) / d + (g < b ? 6 : 0);
@@ -90,40 +110,29 @@ function hexToHsl(hex) {
   } else {
     h = (r - g) / d + 4;
   }
-  return [h * 60, s * 100, l * 100];
+  return h * 60;
 }
 
-function hslToHex(h, s, l) {
-  const sat = s / 100;
-  const light = l / 100;
-  const c = (1 - Math.abs(2 * light - 1)) * sat;
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-  const m = light - c / 2;
-  let rgb;
-  if (h < 60) {
-    rgb = [c, x, 0];
-  } else if (h < 120) {
-    rgb = [x, c, 0];
-  } else if (h < 180) {
-    rgb = [0, c, x];
-  } else if (h < 240) {
-    rgb = [0, x, c];
-  } else if (h < 300) {
-    rgb = [x, 0, c];
-  } else {
-    rgb = [c, 0, x];
+/** 色相环上的最小夹角（0~180°）。 */
+export function hueDistance(hexA, hexB) {
+  const d = Math.abs(hueOf(hexA) - hueOf(hexB)) % 360;
+  return Math.min(d, 360 - d);
+}
+
+/** 主题色与强调色是否过于接近、无法醒目区分。 */
+export function isHighlightConflict(palette, highlight) {
+  const a = paletteSeeds[palette]?.accent;
+  const b = highlightSeeds[highlight];
+  return !a || !b || hueDistance(a, b) < CONFLICT_HUE_DEG;
+}
+
+/** 选出与主题色不冲突的强调色：优先保留原值，否则按选项顺序取第一个可用色。 */
+export function resolveHighlight(palette, highlight) {
+  if (VALID_HIGHLIGHT.has(highlight) && !isHighlightConflict(palette, highlight)) {
+    return highlight;
   }
-  return rgbToHex(rgb.map((v) => (v + m) * 255));
-}
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-/** 深色界面上的主色需要提亮才够醒目，同时保持色相不变。 */
-function accentForDark(accent) {
-  const [h, s, l] = hexToHsl(accent);
-  return hslToHex(h, clamp(s + 10, 55, 85), clamp(l + 15, 60, 70));
+  return highlightOptions.find((item) => !isHighlightConflict(palette, item.value))?.value
+    ?? DEFAULT_HIGHLIGHT;
 }
 
 function relativeLuminance(hex) {
@@ -140,24 +149,14 @@ function contrastOn(background, foreground) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-/** 强调色上的前景色：白字或深色字里对比度更高者，等价于 Android 的 colorOnPrimary。 */
+/** 实色底上的前景色：白字或深色字里对比度更高者。 */
 function foregroundOn(background) {
   return contrastOn(background, "#ffffff") >= contrastOn(background, INK) ? "#ffffff" : INK;
 }
 
-/**
- * 把一个强调色派生为「旧变量名 + sc-* 语义名」两组令牌。
- * 旧名（accent-*）供迁移期未改的页面使用；sc-primary-* 供 Sc 组件使用。
- * 两组取自同一批计算值，保证新旧组件在任意色板下配色完全一致。
- */
-function accentTokens(accent, soft, border, strong) {
+/** 把主色派生为唯一的 sc-primary 令牌族，顶栏与交互控件同色。 */
+function primaryTokens(accent, soft, border, strong) {
   return {
-    accent,
-    "accent-soft": soft,
-    "accent-border": border,
-    "accent-strong": strong,
-    "accent-contrast": foregroundOn(accent),
-    // Android primary 通道：primary / onPrimary / primaryContainer
     "sc-primary": accent,
     "sc-primary-soft": soft,
     "sc-primary-border": border,
@@ -166,52 +165,62 @@ function accentTokens(accent, soft, border, strong) {
   };
 }
 
-/** 由一个主色派生整套强调色变量，浅色与深色各一套。 */
-function deriveTokens({ accent, brand }) {
-  const darkAccent = accentForDark(accent);
+/** 强调色令牌：与主题色并列的分类高亮，独立于状态语义色。 */
+function highlightTokens(highlight, soft, border, strong) {
+  return {
+    "sc-highlight": highlight,
+    "sc-highlight-soft": soft,
+    "sc-highlight-border": border,
+    "sc-highlight-strong": strong,
+    "sc-on-highlight": foregroundOn(highlight),
+  };
+}
 
-  const lightAccent = accentTokens(
-    accent,
-    mix(accent, "#ffffff", 0.9),
-    mix(accent, "#ffffff", 0.74),
-    mix(accent, "#000000", 0.12),
-  );
-  const darkAccentTokens = accentTokens(
-    darkAccent,
-    mix(darkAccent, DARK_PANEL, 0.85),
-    mix(darkAccent, DARK_PANEL, 0.68),
-    mix(darkAccent, "#ffffff", 0.22),
-  );
-
+/** 由主题色与强调色派生整套令牌；浅色与深色只调整 soft / border / strong 的混色目标。 */
+function deriveTokens({ accent }, highlight) {
+  const [r, g, b] = hexToRgb(accent);
   return {
     light: {
-      ...lightAccent,
-      brand,
-      // 品牌底（顶栏）的前景独立于主色前景：brand 在明暗主题下都是深色种子，
-      // 而 accent 在深色主题会提亮，直接用 accent-contrast 会得到深色字、几乎看不见。
-      "brand-contrast": foregroundOn(brand),
-      "brand-soft": mix(brand, "#ffffff", 0.88),
-      "sc-secondary": brand,
-      "sc-secondary-soft": mix(brand, "#ffffff", 0.88),
+      ...primaryTokens(
+        accent,
+        mix(accent, "#ffffff", 0.9),
+        mix(accent, "#ffffff", 0.74),
+        mix(accent, "#000000", 0.12),
+      ),
+      ...highlightTokens(
+        highlight,
+        mix(highlight, "#ffffff", 0.9),
+        mix(highlight, "#ffffff", 0.74),
+        mix(highlight, "#000000", 0.12),
+      ),
       "bg-glow-1": mix(accent, "#ffffff", 0.9),
       "bg-glow-2": mix(accent, LIGHT_BG, 0.95),
     },
     dark: {
-      ...darkAccentTokens,
-      brand,
-      "brand-contrast": foregroundOn(brand),
-      "brand-soft": mix(brand, DARK_PANEL, 0.8),
-      "sc-secondary": brand,
-      "sc-secondary-soft": mix(brand, DARK_PANEL, 0.8),
-      "bg-glow-1": `rgba(${hexToRgb(accent).join(", ")}, 0.13)`,
-      "bg-glow-2": `rgba(${hexToRgb(accent).join(", ")}, 0.06)`,
+      ...primaryTokens(
+        accent,
+        mix(accent, DARK_PANEL, 0.85),
+        mix(accent, DARK_PANEL, 0.68),
+        mix(accent, "#ffffff", 0.22),
+      ),
+      ...highlightTokens(
+        highlight,
+        mix(highlight, DARK_PANEL, 0.85),
+        mix(highlight, DARK_PANEL, 0.68),
+        mix(highlight, "#ffffff", 0.22),
+      ),
+      "bg-glow-1": `rgba(${r}, ${g}, ${b}, 0.13)`,
+      "bg-glow-2": `rgba(${r}, ${g}, ${b}, 0.06)`,
     },
   };
 }
 
-/** 生成色板样式：选择器带 [data-palette]，优先级高于 main.css 里的默认值。 */
-function paletteCss(palette) {
-  const { light, dark } = deriveTokens(paletteSeeds[palette]);
+/** 生成配色样式：选择器带 [data-palette]，优先级高于 main.css 里的默认值。 */
+function paletteCss(palette, highlight) {
+  const { light, dark } = deriveTokens(
+    paletteSeeds[palette],
+    highlightSeeds[highlight],
+  );
   const block = (tokens) =>
     Object.entries(tokens)
       .map(([name, value]) => `  --${name}: ${value};`)
@@ -223,7 +232,7 @@ function paletteCss(palette) {
   ].join("\n");
 }
 
-/** 把当前明暗与主色同步给 Android 壳层的原生主题，桌面端与浏览器预览没有该桥接。 */
+/** 把当前明暗与两色同步给 Android 壳层的原生主题，桌面端与浏览器预览没有该桥接。 */
 export function syncNativeTheme() {
   if (typeof document === "undefined") {
     return;
@@ -233,7 +242,8 @@ export function syncNativeTheme() {
   applyNativeTheme({
     dark: document.documentElement.dataset.theme === "dark",
     accent: seed.accent,
-    brand: seed.brand,
+    brand: seed.accent,
+    highlight: highlightSeeds[highlightPreference.value] ?? highlightSeeds[DEFAULT_HIGHLIGHT],
   });
 }
 
@@ -242,13 +252,22 @@ function cspNonce() {
   return document.querySelector("style[nonce], script[nonce]")?.getAttribute("nonce") ?? "";
 }
 
-/** 应用色板：写入根节点 data-palette 与派生样式，同时缓存到 localStorage 供下次启动先行点亮。 */
-export function applyPalette(value = palettePreference.value) {
-  const palette = VALID.has(value) ? value : DEFAULT_PALETTE;
+/**
+ * 应用配色：主题色与强调色冲突时自动避让，写入根节点属性与派生样式，并缓存到 localStorage。
+ * 返回实际生效的 { palette, highlight }，供设置页同步持久化自动避让后的值。
+ */
+export function applyPalette(
+  value = palettePreference.value,
+  highlight = highlightPreference.value,
+) {
+  const palette = VALID_PALETTE.has(value) ? value : DEFAULT_PALETTE;
+  const resolvedHighlight = resolveHighlight(palette, highlight);
   palettePreference.value = palette;
+  highlightPreference.value = resolvedHighlight;
 
   if (typeof document !== "undefined") {
     document.documentElement.dataset.palette = palette;
+    document.documentElement.dataset.highlight = resolvedHighlight;
     let style = document.getElementById(STYLE_ID);
     const nonce = cspNonce();
     if (!style) {
@@ -259,21 +278,33 @@ export function applyPalette(value = palettePreference.value) {
     } else if (nonce && !style.getAttribute("nonce")) {
       style.setAttribute("nonce", nonce);
     }
-    style.textContent = paletteCss(palette);
+    style.textContent = paletteCss(palette, resolvedHighlight);
   }
 
   try {
-    localStorage.setItem(STORAGE_KEY, palette);
+    localStorage.setItem(PALETTE_STORAGE_KEY, palette);
+    localStorage.setItem(HIGHLIGHT_STORAGE_KEY, resolvedHighlight);
   } catch {
     // 存储不可用时仅在当前会话生效
   }
 
   syncNativeTheme();
-  return palette;
+  return { palette, highlight: resolvedHighlight };
+}
+
+/** 单独切换强调色（冲突时自动避让），返回实际生效的强调色。 */
+export function applyHighlight(value) {
+  return applyPalette(palettePreference.value, value).highlight;
 }
 
 /** 色板展示名，供设置项复用。 */
 export function paletteLabel(value) {
   const option = paletteOptions.find((item) => item.value === value);
   return option?.labelKey ?? "settings.appearance.accentColorChinaBlue";
+}
+
+/** 强调色展示名，供设置项复用。 */
+export function highlightLabel(value) {
+  const option = highlightOptions.find((item) => item.value === value);
+  return option?.labelKey ?? "settings.appearance.highlightOrange";
 }

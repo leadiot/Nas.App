@@ -8,18 +8,20 @@ Android 的语义色命名，做到一套组件、两端（桌面 / 移动）复
 
 ```
 src/styles/tokens.css     sc-* 结构令牌（表面/前景/描边/圆角/间距/字号/动效）
-src/palettes.js           sc-* 品牌色令牌（primary/secondary）由色板种子派生，注入 <style>
+src/palettes.js           主题色与强调色令牌由两组种子派生，注入 <style>
 src/components/Sc*.vue    sc 组件（页面壳 / 基础控件 / 平台专属）
 src/components/ScDemo.vue 组件预览台（开发期 /sc-demo.html）
 src/views/common/scExamples/  应用内组件示例页（每个组件一个独立示例 SFC）
 ```
 
 - **令牌层**：`tokens.css` 只定义静态结构令牌，并以旧变量为来源（`--sc-surface: var(--panel)`），
-  保证新旧组件在同一主题下配色一致；品牌色令牌 `--sc-primary*` / `--sc-secondary*` 在
-  `palettes.js` 中随色板派生，运行时覆盖兜底值。旧变量（`--accent*` / `--brand*` / `--panel` 等）全部保留。
+  保证新旧组件在同一主题下配色一致；主题色令牌 `--sc-primary*` / `--sc-on-primary` 与强调色令牌
+  `--sc-highlight*` / `--sc-on-highlight` 在 `palettes.js` 中分别由 `paletteSeeds` / `highlightSeeds`
+  派生，运行时覆盖 `main.css` 的兜底值（旧变量 `--accent*` / `--brand*` / `--sc-secondary*` 已移除）。
+  用户可在设置中独立选择两色，色相环最小夹角 < 60° 的选项禁用，切换主题色导致冲突时自动避让（`resolveHighlight`）。
 - **Android 单向映射**：原生 `colors.xml` 用 `primary_500` / `text_primary` 等语义键，
-  `syncNativeTheme()` 只把 `accent` / `brand` 两个种子传给壳层，原生自行派生其余颜色；
-  Web 侧不反向读取原生颜色。两端从同一套种子出发，各自派生。
+  `syncNativeTheme()` 把主题色与强调色种子传给壳层（payload 带 `accent` / `brand` / `highlight`），
+  原生自行派生其余颜色；Web 侧不反向读取原生颜色。
 
 ## 2. 命名与令牌
 
@@ -30,10 +32,10 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 | 主文字 | `--sc-on-surface` | text_primary | `--text` |
 | 次文字 | `--sc-on-surface-variant` | text_secondary | `--text-soft` |
 | 弱提示 | `--sc-on-surface-hint` | text_hint | `--muted` |
-| 主色 | `--sc-primary` | primary | `--accent` |
-| 主色前景 | `--sc-on-primary` | onPrimary | `--accent-contrast` |
-| 品牌色 | `--sc-secondary` | primary（顶栏） | `--brand` |
-| 品牌底前景 | `--sc-on-secondary` | onPrimary（顶栏文字/图标） | `--brand-contrast` |
+| 主题色（顶栏与交互控件共用） | `--sc-primary` | primary | — |
+| 主题色前景 | `--sc-on-primary` | onPrimary | — |
+| 强调色 | `--sc-highlight` / `--sc-highlight-soft` | — | — |
+| 强调色前景 | `--sc-on-highlight` | — | — |
 | 描边 | `--sc-outline` | border_color | `--border` |
 | 错误/成功/警告 | `--sc-error` / `--sc-success` / `--sc-warning` | error/success/warning | `--danger` 等 |
 
@@ -146,7 +148,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   `main.css` 的 `.btn*` 与列表页骨架 `.row-actions .sc-button.sc-button` 保留作兼容。
 - `ScFab`：**悬浮操作按钮**（对齐 Nas.Android `FloatingActionButton`），移动端 app 主操作。
   右下角 `fixed` 定位（`max(16px, safe-area)` + 避开 78px 底栏与 `--inset-bottom`）、56px 圆形、
-  品牌色 `--sc-secondary` + 白图标、阴影、26px 图标尺寸。图标走默认槽（通常 `<ScIcon name="add" />`）。
+  主题色 `--sc-primary` + 白图标、阴影、26px 图标尺寸。图标走默认槽（通常 `<ScIcon name="add" />`）。
   **两种形态、同一组件（勿增实体），由 `items` / `mode` 配置**：
   - 纯按钮：不传 `items`，退化为单个 `button`；显隐（`v-if`）、`aria-label`、`disabled`、
     `@click` 全部经 `$attrs` 透传。原 `.ap-fab` 已删除；短信 / 联系人 / 便签三处即此形态。
@@ -172,7 +174,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 - `ScSlider`：**可拖动滑杆**，原生 `input[type=range]` 的皮肤统一层，与 `ScProgress` 读写分离
   （前者是输入控件、原生 `role=slider` + 键盘操作；后者是只读 `role=progressbar` 指示器）。
   `v-model` + `min/max/step/disabled`，`variant="light"`（默认，sc 令牌）/ `"dark"`（深色播放器：
-  半透明轨道 + 白滑块 + `--sc-primary` 填充，即旧 `--accent`）；`@input/@change/aria-*` 经 `$attrs`
+  半透明轨道 + 白滑块 + `--sc-primary` 填充）；`@input/@change/aria-*` 经 `$attrs`
   透传到原生 input，保留移动端音视频「拖动中 + 松手提交」的两阶段 seek 逻辑。
   外观可用 `--sc-slider-track / --sc-slider-fill / --sc-slider-thumb / --sc-slider-track-height /
   --sc-slider-thumb-size / --sc-slider-height` 覆盖；双引擎伪元素样式内聚在组件里。
@@ -297,8 +299,8 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   供页面保留命名空间类，页面规则需写 `:deep(.sc-fullscreen-dialog__body.xxx)` 提高特异性）、
   `#actions` / `#footer` 槽与 `@close` / `@back`。
   **不接管 `mobileNav` / Activity 栈**；返回箭头与系统返回键统一经 `useBackHandler(() => open, onBack)`，
-  函数型 `back` 完全交由页面处理（与 `ScPage.onBack` 一致）。appbar 走 `--sc-secondary` /
-  `--sc-on-secondary`，根背景 `--sc-background`，不复制旧 `.ap-subbar` 的 `#ffffff` / `--brand` 硬编码。
+  函数型 `back` 完全交由页面处理（与 `ScPage.onBack` 一致）。  appbar 走 `--sc-primary` /
+  `--sc-on-primary`，根背景 `--sc-background`，不复制旧 `.ap-subbar` 的 `#ffffff` 硬编码。
   **收敛已完成**：移动端 `.ap-dialog` 手写弹层（含表单 / 选择器 / 底部弹层）全量迁到 `ScDialog`，
   需要完整窗口与返回按钮的 8 个子视图用本组件；`ScDialog` 遮罩 100 高于本组件的 50，
   「全屏编辑器 → 未保存确认」等叠加场景仍成立。
@@ -346,8 +348,8 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 - dev 模式下访问未知图标名会在控制台输出 `[ScIcon] 未知图标：xxx` 告警，便于发现拼写错误或遗留旧名。
 
 ### 色彩：`tokens.css` 与主题色板
-- 页面与组件不单独定义色值，优先复用主题变量：`--brand` / `--brand-soft` 为主题色（品牌色，与 Android primary 对齐），`--accent` / `--accent-soft` 为强调色（即 `--sc-primary` 系列，由 `palettes.js` 派生）；状态色、前景对比色、目录金色等语义令牌集中在 `styles/tokens.css` 的 `--sc-*`（如 `--sc-on-primary`、`--sc-on-secondary`、`--sc-folder`、`--sc-favorite`、`--sc-swipe-muted`、`--sc-immersive-bg`）。
-- 同步日志图标口径（桌面 / 移动一致）：文件类型列「文件」用主题色、「目录」用强调色；同步方向列「下载」用主题色、「上传」用强调色。
+- 页面与组件不单独定义色值，优先复用主题变量：`--sc-primary` / `--sc-on-primary` 为用户选择的主题色（顶栏与交互控件共用）；`--sc-highlight*` / `--sc-on-highlight` 为用户选择的强调色（与主题色并列的分类高亮）；状态色、前景对比色、功能固定色等语义令牌集中在 `styles/tokens.css` 的 `--sc-*`（如 `--sc-error`、`--sc-warning`、`--sc-folder`、`--sc-favorite`、`--sc-swipe-muted`、`--sc-immersive-bg`）。两色独立存 `ui.palette` / `ui.highlight`，色相太近时禁用冲突项并自动避让，保证任意色板组合下都能醒目区分；状态色固定语义、不随换肤变化，只随明暗模式调亮度。
+- 同步日志图标口径（桌面 / 移动一致）：文件类型列「文件」用主题色（`--sc-primary`）、「目录」用强调色（`--sc-highlight`）；同步方向列「下载」用主题色、「上传」用 `--sc-highlight`。
 - 例外：图片/视频遮罩、扫码遮罩、2048 棋盘等固定功能色不随主题切换，但需集中到 `tokens.css`，不在视图里散落 hex。
 
 ## 4. 迁移状态与兼容
@@ -445,8 +447,9 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   恒为白色，实测 5.62～7.93:1），与旧 `MobileLayout` 的 `.title { color:#fff }` 对齐。
   `.sc-page--mobile .sc-page__actions :deep(button)` 的硬编码 `#fff` 也换成同一令牌
   （后续因溢出菜单问题收窄为 `> :deep(button)`，见 §4「顶栏溢出菜单文案空白」）。
-  `--sc-on-primary` 仍服务于 `ScButton` / `ScTag` / `ScSwipeRow`（它们的底是 `--sc-primary`，
-  深色主题下为提亮后的 accent，深色文字才是正确对比色）。
+  `--sc-on-primary` 仍服务于 `ScButton` / `ScTag` / `ScSwipeRow`（它们的底是 `--sc-primary`）。
+  注：后续色板收敛为单一主色并移除 `--accent*` / `--brand*` / `--sc-secondary*` 后，
+  顶栏与交互控件统一走 `--sc-primary` / `--sc-on-primary`，上述双色对比度问题已不复存在。
 - **文档库六类顶栏 `title` / `back` 显式化**：移动端 `views/mobile/doc/DocLibraryView.vue` 新增
   `title`（`String`）与 `back`（`[Boolean, Function]`，默认 `undefined`）两个 prop，透传为
   `<ScPage :title="title" :back="back">`；六个分类薄封装页（text / image / audio / video / office / archive）

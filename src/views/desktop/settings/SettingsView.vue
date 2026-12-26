@@ -15,7 +15,15 @@ import { getConfig, saveConfig, autostartGet, autostartSet } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
 import { isMobile } from "@/platform";
 import { errorCode, errorText } from "@/utils/format";
-import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
+import {
+  applyHighlight,
+  applyPalette,
+  highlightOptions,
+  highlightPreference,
+  isHighlightConflict,
+  paletteOptions,
+  palettePreference,
+} from "@/palettes";
 import { loadPreferences, updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
 import { showToast } from "@/composables/useToast";
@@ -53,6 +61,7 @@ const autostart = ref(false);
 const autostartError = ref("");
 const themeError = ref("");
 const paletteError = ref("");
+const highlightError = ref("");
 const addressDialogOpen = ref(false);
 const switchingHost = ref(false);
 
@@ -137,20 +146,46 @@ async function changeTheme(event) {
   }
 }
 
-// 界面主题同样即时生效：切换后立即保存，失败时回滚到原色板
+// 主题色与强调色均即时生效：切换后立即保存，冲突时自动避让，失败时回滚到原配色
 async function changePalette(event) {
   const value = event.target.value;
-  const previous = palettePreference.value;
+  const previousPalette = palettePreference.value;
+  const previousHighlight = highlightPreference.value;
   paletteError.value = "";
-  applyPalette(value);
-  form.ui.palette = value;
+  highlightError.value = "";
+  const applied = applyPalette(value);
+  const highlightChanged = applied.highlight !== previousHighlight;
+  form.ui.palette = applied.palette;
+  if (highlightChanged) form.ui.highlight = applied.highlight;
 
   try {
-    await updateConfig({ ui: { palette: value } });
+    await updateConfig(
+      highlightChanged
+        ? { ui: { palette: applied.palette, highlight: applied.highlight } }
+        : { ui: { palette: applied.palette } },
+    );
   } catch (e) {
-    applyPalette(previous);
-    form.ui.palette = previous;
+    applyPalette(previousPalette, previousHighlight);
+    form.ui.palette = previousPalette;
+    if (highlightChanged) form.ui.highlight = previousHighlight;
     paletteError.value = errorText(e);
+  }
+}
+
+async function changeHighlight(event) {
+  const value = event.target.value;
+  const previous = highlightPreference.value;
+  if (value === previous) return;
+  highlightError.value = "";
+  const applied = applyHighlight(value);
+  form.ui.highlight = applied;
+
+  try {
+    await updateConfig({ ui: { highlight: applied } });
+  } catch (e) {
+    applyHighlight(previous);
+    form.ui.highlight = previous;
+    highlightError.value = errorText(e);
   }
 }
 
@@ -265,6 +300,29 @@ async function save() {
               <ScSelect :model-value="palettePreference" @change="changePalette">
                 <option v-for="option in paletteOptions" :key="option.value" :value="option.value">
                   {{ $t(option.labelKey) }}
+                </option>
+              </ScSelect>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-label">{{ $t("settings.appearance.highlightColor") }}</span>
+              <span class="setting-desc">{{ $t("settings.appearance.highlightColorHint") }}</span>
+              <span v-if="highlightError" class="setting-message error">{{ highlightError }}</span>
+            </div>
+            <div class="setting-control">
+              <ScSelect :model-value="highlightPreference" @change="changeHighlight">
+                <option
+                  v-for="option in highlightOptions"
+                  :key="option.value"
+                  :value="option.value"
+                  :disabled="isHighlightConflict(palettePreference, option.value)"
+                >
+                  {{ $t(option.labelKey) }}
+                  <template v-if="isHighlightConflict(palettePreference, option.value)">
+                    — {{ $t("settings.appearance.highlightColorConflict") }}
+                  </template>
                 </option>
               </ScSelect>
             </div>

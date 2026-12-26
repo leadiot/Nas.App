@@ -228,7 +228,7 @@ function pick(item) {
 }
 
 .scan-item__btn:hover {
-  border-color: var(--sc-accent, var(--accent));
+  border-color: var(--sc-primary);
 }
 
 .scan-item__name {

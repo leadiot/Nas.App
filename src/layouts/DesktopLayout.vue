@@ -272,7 +272,7 @@ async function handleLogout() {
   height: 48px;
   padding: 0 16px 0 0;
   border-bottom: 1px solid rgba(0, 0, 0, 0.14);
-  background: var(--brand);
+  background: var(--sc-primary);
   flex: none;
 }
 
@@ -464,8 +464,8 @@ async function handleLogout() {
 }
 
 .nav-item.active {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
   font-weight: 600;
 }
 
@@ -511,8 +511,8 @@ async function handleLogout() {
 
 .tab.active {
   background: var(--panel);
-  color: var(--accent);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--sc-primary);
+  box-shadow: inset 0 -2px 0 var(--sc-primary);
 }
 
 .tab-close {

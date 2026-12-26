@@ -148,8 +148,8 @@ defineExpose({
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--sc-secondary);
-  color: var(--sc-on-secondary);
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
   cursor: pointer;
 }
@@ -222,7 +222,7 @@ defineExpose({
 .sc-fab__menu-item :deep(svg) {
   width: 18px;
   height: 18px;
-  color: var(--sc-secondary);
+  color: var(--sc-primary);
 }
 
 .sc-fab__menu-item:disabled {
@@ -265,7 +265,7 @@ defineExpose({
   border: 1px solid var(--sc-outline);
   border-radius: 50%;
   background: var(--sc-surface);
-  color: var(--sc-secondary);
+  color: var(--sc-primary);
   box-shadow: var(--sc-shadow-md);
   cursor: pointer;
 }
@@ -277,7 +277,7 @@ defineExpose({
 }
 
 .sc-fab__dial-btn:hover:not(:disabled) {
-  background: var(--sc-secondary-soft);
+  background: var(--sc-primary-soft);
 }
 
 .sc-fab__dial-btn:disabled {

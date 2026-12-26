@@ -2,7 +2,7 @@
    通用列表 / 弹窗 / 输入框骨架已提取至 styles/mobile.css；页面壳统一用 ScPage。 */
 
 .ap-code {
-  color: var(--sc-secondary);
+  color: var(--sc-primary);
   font-size: 19px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -68,7 +68,7 @@
   flex: none;
   width: 18px;
   height: 18px;
-  accent-color: var(--sc-secondary);
+  accent-color: var(--sc-primary);
 }
 
 .ap-avatar {
@@ -79,8 +79,8 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--sc-secondary);
-  color: #fff;
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
   font-size: 17px;
   font-weight: 700;
 }
@@ -94,7 +94,7 @@
 .ap-tabs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  background: var(--sc-secondary);
+  background: var(--sc-primary);
 }
 
 .ap-tabs button {
@@ -102,12 +102,12 @@
   min-height: 44px;
   border: 0;
   background: transparent;
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, var(--sc-on-primary) 85%, transparent);
   font-size: 14px;
 }
 
 .ap-tabs button.active {
-  color: #fff;
+  color: var(--sc-on-primary);
   font-weight: 600;
 }
 
@@ -117,7 +117,7 @@
   bottom: 0;
   left: 12px;
   height: 2px;
-  background: #fff;
+  background: var(--sc-on-primary);
   content: "";
 }
 
@@ -184,8 +184,8 @@
   height: 44px;
   border: 0;
   border-radius: 50%;
-  background: var(--sc-secondary);
-  color: #fff;
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
 }
 
 .ap-add-circle svg {
@@ -265,6 +265,6 @@
 .ap-detail-row svg {
   width: 18px;
   height: 18px;
-  color: var(--sc-secondary);
+  color: var(--sc-primary);
 }
 

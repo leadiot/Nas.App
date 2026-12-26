@@ -394,7 +394,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
 
 .bind-agree input {
   margin-top: 2px;
-  accent-color: var(--accent);
+  accent-color: var(--sc-primary);
 }
 
 .bind-agree-text {

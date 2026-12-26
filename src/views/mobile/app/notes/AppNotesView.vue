@@ -592,7 +592,7 @@ onDeactivated(() => {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  color: var(--sc-secondary);
+  color: var(--sc-primary);
   font-size: 16px;
 }
 

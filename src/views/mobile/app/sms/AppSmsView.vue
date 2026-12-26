@@ -364,7 +364,7 @@ onDeactivated(() => {
 .sms-empty {
   border: 0;
   background: transparent;
-  color: var(--sc-secondary);
+  color: var(--sc-primary);
   font-size: 16px;
   text-align: center;
   cursor: pointer;
@@ -458,8 +458,8 @@ onDeactivated(() => {
   height: 36px;
   padding: 8px;
   border-radius: 50%;
-  background: var(--sc-secondary-soft);
-  color: var(--sc-secondary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .sms-input {
@@ -538,8 +538,8 @@ onDeactivated(() => {
 }
 
 .sms-type-item.active {
-  background: var(--sc-secondary-soft);
-  color: var(--sc-secondary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
   font-weight: 700;
 }
 

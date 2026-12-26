@@ -15,7 +15,7 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #ffffff;
+  color: var(--sc-on-primary);
 }
 
 .appbar-btn svg {
@@ -24,7 +24,7 @@
 }
 
 .appbar-btn:active {
-  background: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, var(--sc-on-primary) 16%, transparent);
 }
 
 .appbar-btn:disabled {
@@ -64,7 +64,7 @@
 }
 
 .mobile-row-front:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--sc-primary);
   outline-offset: -2px;
 }
 
@@ -133,12 +133,12 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--accent);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .cell-icon.dir {
-  color: #ffd700;
+  color: var(--sc-folder);
 }
 
 .cell-icon svg {
@@ -154,14 +154,14 @@
   min-height: 16px;
   padding: 0 6px;
   border-radius: 4px;
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
   font-size: 10px;
   line-height: 16px;
 }
 
 .cell-tag.solid {
-  color: #ffffff;
+  color: var(--sc-on-primary);
 }
 
 /* 行首竖向色条：父级需 position: relative（.sc-card--bare / .ap-row / li.mobile-row） */
@@ -179,11 +179,11 @@
 }
 
 .cell-rail.brand {
-  background: var(--brand);
+  background: var(--sc-primary);
 }
 
 .cell-rail.accent {
-  background: var(--accent);
+  background: var(--sc-highlight);
 }
 
 /* ── 空状态与列表尾部提示 ── */
@@ -210,8 +210,8 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--brand-soft);
-  color: #ffd700;
+  background: var(--sc-primary-soft);
+  color: var(--sc-folder);
 }
 
 .mobile-empty-icon svg {
@@ -300,9 +300,9 @@
 }
 
 .ap-chip.active {
-  border-color: var(--brand);
-  background: var(--brand-soft);
-  color: var(--brand);
+  border-color: var(--sc-primary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
   font-weight: 600;
 }
 

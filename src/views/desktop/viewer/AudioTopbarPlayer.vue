@@ -62,7 +62,7 @@ const progress = computed(() => {
   border-radius: 5px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--accent-strong), var(--brand));
+  background: linear-gradient(135deg, var(--sc-primary-strong), var(--sc-primary));
   color: #fff;
 }
 .tp-name {

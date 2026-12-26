@@ -217,10 +217,10 @@ function dirIconName(row) {
 
 function dirColor(row) {
   if (row.dir === DIRECTION.UPLOAD) {
-    return "var(--accent)";
+    return "var(--sc-highlight)";
   }
   if (row.dir === DIRECTION.DOWNLOAD) {
-    return "var(--brand)";
+    return "var(--sc-primary)";
   }
   return "var(--sc-on-surface-hint)";
 }
@@ -749,13 +749,13 @@ onBeforeUnmount(() => {
 
 /* 文件类型图标：文件用主题色，目录用强调色（与桌面同步日志一致） */
 .ml-row :deep(.sc-list-item__icon) {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .ml-row.dir :deep(.sc-list-item__icon) {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--sc-highlight-soft);
+  color: var(--sc-highlight);
 }
 
 .ml-dir {

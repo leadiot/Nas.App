@@ -406,8 +406,8 @@ onBeforeUnmount(() => {
 }
 
 .bind-agree-box:checked {
-  border-color: var(--brand);
-  background: var(--brand);
+  border-color: var(--sc-primary);
+  background: var(--sc-primary);
 }
 
 .bind-agree-box:checked::after {
@@ -417,13 +417,13 @@ onBeforeUnmount(() => {
   top: 1px;
   width: 5px;
   height: 9px;
-  border: solid var(--sc-on-brand);
+  border: solid var(--sc-on-primary);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
 
 .bind-agree-box:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--brand) 40%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--sc-primary) 40%, transparent);
   outline-offset: 2px;
 }
 
@@ -438,7 +438,7 @@ onBeforeUnmount(() => {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--brand);
+  color: var(--sc-primary);
   font: inherit;
   line-height: inherit;
   text-decoration: none;
@@ -473,7 +473,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--brand);
+  color: var(--sc-primary);
 }
 
 
@@ -497,7 +497,7 @@ onBeforeUnmount(() => {
 .bind-help {
   border: 0;
   background: transparent;
-  color: var(--brand);
+  color: var(--sc-primary);
   font-size: 14px;
   padding: 4px 0;
 }

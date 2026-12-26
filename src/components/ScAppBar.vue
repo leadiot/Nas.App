@@ -70,9 +70,9 @@ function onBack() {
   flex: none;
   height: calc(56px + var(--inset-top));
   padding: var(--inset-top) var(--sc-space-4) 0;
-  background: var(--sc-secondary);
+  background: var(--sc-primary);
   /* 品牌底的前景必须与 secondary 配对，用 on-primary 会在深色主题取到深色字 */
-  color: var(--sc-on-secondary);
+  color: var(--sc-on-primary);
 }
 
 .sc-appbar__back {
@@ -123,6 +123,6 @@ function onBack() {
 /* 顶栏工具按钮在品牌底上强制浅色前景。只取直接子级：ScPopupMenu 的
    触发按钮与菜单项都是孙级，菜单仍是浅底深字，不会白底白字。 */
 .sc-appbar__actions > :deep(button) {
-  color: var(--sc-on-secondary);
+  color: var(--sc-on-primary);
 }
 </style>

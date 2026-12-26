@@ -364,7 +364,7 @@ async function onVersionTap() {
 }
 
 .link-card:hover:not(:disabled) {
-  border-color: var(--brand);
+  border-color: var(--sc-primary);
   background: var(--hover);
 }
 
@@ -380,7 +380,7 @@ async function onVersionTap() {
   width: 36px;
   height: 36px;
   border-radius: 9px;
-  color: var(--sc-on-brand);
+  color: var(--sc-on-primary);
 }
 
 .link-card-icon svg {
@@ -389,7 +389,7 @@ async function onVersionTap() {
 }
 
 .tone-site .link-card-icon {
-  background: var(--brand);
+  background: var(--sc-primary);
 }
 
 .tone-atomgit .link-card-icon {
@@ -405,7 +405,7 @@ async function onVersionTap() {
 }
 
 .tone-contact .link-card-icon {
-  background: var(--accent);
+  background: var(--sc-primary);
 }
 
 .tone-issue .link-card-icon {

@@ -403,7 +403,7 @@ onDeactivated(stopStatusTimer);
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--brand);
+  color: var(--sc-primary);
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -417,7 +417,7 @@ onDeactivated(stopStatusTimer);
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--brand);
+  color: var(--sc-primary);
   cursor: pointer;
   font-variant-numeric: tabular-nums;
 }
@@ -448,7 +448,7 @@ onDeactivated(stopStatusTimer);
 }
 
 .task-status .start {
-  color: var(--brand);
+  color: var(--sc-primary);
 }
 
 .task-status .stop {

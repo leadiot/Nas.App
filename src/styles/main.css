@@ -73,36 +73,40 @@
 
 /*
  * ===== 界面主题色板 =====
- * 色板只负责品牌色与强调色，中性色与明暗结构由上面的 :root / 深色块决定。
+ * 色板只负责主色，中性色与明暗结构由上面的 :root / 深色块决定。
  * 这里只保留默认色板（中国蓝）的取值：首屏在 JS 应用色板前先点亮界面，也作为注入失败时的兜底。
  * 其余色板由 src/palettes.js 从主色派生后写入 <style id="nas-palette">，
  * 选择器 :root[data-palette] / :root[data-palette][data-theme="dark"] 优先级更高，无需在此重复。
  */
 :root {
-  --accent: #2b6de5;
-  --accent-soft: #e9f0ff;
-  --accent-border: #c9d8f5;
-  --accent-strong: #1f5bcb;
-  /* 强调色上的前景色，由色板按对比度派生，浅色板下为白色 */
-  --accent-contrast: #ffffff;
-  /* 与原生 Android 主题的 primary 对齐，移动端顶栏使用 */
-  --brand: #1a68b8;
-  /* 品牌底前景兜底：palettes.js 会按色板覆盖；缺注入时不能回退继承近黑色文本 */
-  --brand-contrast: #ffffff;
-  --brand-soft: #e0edf8;
+  /* 主色默认值（中国蓝），运行时由 palettes.js 按用户选择覆盖 */
+  --sc-primary: #2b6de5;
+  --sc-primary-soft: #e9f0ff;
+  --sc-primary-border: #c9d8f5;
+  --sc-primary-strong: #1f5bcb;
+  /* 主色上的前景色，由色板按对比度派生，浅色板下为白色 */
+  --sc-on-primary: #ffffff;
+  /* 强调色默认值（琥珀橙），运行时由 palettes.js 按用户选择覆盖 */
+  --sc-highlight: #d97706;
+  --sc-highlight-soft: #fbf1e6;
+  --sc-highlight-border: #f5dcbe;
+  --sc-highlight-strong: #bf6905;
+  --sc-on-highlight: #1f2430;
   --bg-glow-1: #eaf1fe;
   --bg-glow-2: #eef3f9;
 }
 
 :root[data-theme="dark"] {
-  --accent: #5b8dee;
-  --accent-soft: #1f2b41;
-  --accent-border: #31456b;
-  --accent-strong: #7aa4f2;
-  --accent-contrast: #1f2430;
-  --brand: #1a68b8;
-  --brand-contrast: #ffffff;
-  --brand-soft: #1c2f47;
+  --sc-primary: #2b6de5;
+  --sc-primary-soft: #1d2b43;
+  --sc-primary-border: #1f3863;
+  --sc-primary-strong: #5a8deb;
+  --sc-on-primary: #ffffff;
+  --sc-highlight: #d97706;
+  --sc-highlight-soft: #372c21;
+  --sc-highlight-border: #573b1c;
+  --sc-highlight-strong: #e1953d;
+  --sc-on-highlight: #1f2430;
   --bg-glow-1: rgba(43, 109, 229, 0.12);
   --bg-glow-2: rgba(43, 109, 229, 0.06);
 }
@@ -174,7 +178,7 @@
 .md-body blockquote {
   margin: 10px 0;
   padding: 2px 0 2px 12px;
-  border-left: 3px solid var(--accent-border);
+  border-left: 3px solid var(--sc-primary-border);
   color: var(--text-soft);
 }
 
@@ -204,7 +208,7 @@
 }
 
 .md-body a {
-  color: var(--accent);
+  color: var(--sc-primary);
   text-decoration: underline;
 }
 
@@ -261,8 +265,8 @@
 }
 
 .md-btn:not(:disabled):active {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .md-btn:disabled {
@@ -349,36 +353,36 @@ button {
 }
 
 .btn:not(:disabled):hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--sc-primary);
+  color: var(--sc-primary);
 }
 
 .btn:not(:disabled):active {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--sc-primary);
+  color: var(--sc-primary);
   transform: translateY(1px);
 }
 
 /* 默认按钮直接使用 .btn；类型类采用 btn-primary / btn-success 等命名。 */
 .btn-primary {
-  --btn-type: var(--accent);
-  --btn-type-strong: var(--accent-strong);
-  --btn-soft: var(--accent-soft);
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast);
+  --btn-type: var(--sc-primary);
+  --btn-type-strong: var(--sc-primary-strong);
+  --btn-soft: var(--sc-primary-soft);
+  border-color: var(--sc-primary);
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
 }
 
 .btn-primary:not(:disabled):hover {
-  border-color: var(--accent-strong);
-  background: var(--accent-strong);
-  color: var(--accent-contrast);
+  border-color: var(--sc-primary-strong);
+  background: var(--sc-primary-strong);
+  color: var(--sc-on-primary);
 }
 
 .btn-primary:not(:disabled):active {
-  border-color: var(--accent-strong);
-  background: var(--accent-strong);
-  color: var(--accent-contrast);
+  border-color: var(--sc-primary-strong);
+  background: var(--sc-primary-strong);
+  color: var(--sc-on-primary);
   filter: brightness(0.88);
 }
 
@@ -497,16 +501,16 @@ button {
 }
 
 .btn-plain:not(:disabled):hover {
-  border-color: var(--btn-type-strong, var(--accent));
+  border-color: var(--btn-type-strong, var(--sc-primary));
   background: var(--btn-soft, var(--panel));
-  color: var(--btn-type-strong, var(--accent));
+  color: var(--btn-type-strong, var(--sc-primary));
   filter: none;
 }
 
 .btn-plain:not(:disabled):active {
-  border-color: var(--btn-type-strong, var(--accent));
+  border-color: var(--btn-type-strong, var(--sc-primary));
   background: var(--btn-soft, var(--panel));
-  color: var(--btn-type-strong, var(--accent));
+  color: var(--btn-type-strong, var(--sc-primary));
   filter: brightness(0.96);
 }
 
@@ -684,7 +688,7 @@ button {
 
 .input:focus,
 .select:focus {
-  border-color: var(--accent);
+  border-color: var(--sc-primary);
 }
 
 .checkbox {
@@ -775,14 +779,14 @@ button {
 }
 
 .chip:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--sc-primary);
+  color: var(--sc-primary);
 }
 
 .chip.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: var(--sc-primary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 /* =================== 文件列表 =================== */
@@ -817,26 +821,26 @@ button {
   font-weight: 700;
 }
 
+/* 文件类型：文件用主题色，目录用强调色 */
 .file-mark.dir {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--sc-highlight-soft);
+  color: var(--sc-highlight);
 }
 
-/* 文件类型用主题色（--brand），目录用强调色（--accent） */
 .file-mark.doc {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 /* 同步方向：下载用主题色，上传用强调色 */
 .file-mark.up {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--sc-highlight-soft);
+  color: var(--sc-highlight);
 }
 
 .file-mark.down {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .file-mark.none {
@@ -992,7 +996,7 @@ button {
   padding: 0;
   border: none;
   background: none;
-  color: var(--accent);
+  color: var(--sc-primary);
   font-size: inherit;
   cursor: pointer;
 }

@@ -304,8 +304,8 @@ const ICON_SAMPLES = [
     <!-- 锚定弹出菜单 -->
     <div class="demo-section">
       <h2>ScPopupMenu</h2>
-      <div class="demo-row" style="justify-content: flex-start; gap: 12px; padding: 4px 8px; border-radius: var(--sc-radius-md); background: var(--sc-secondary)">
-        <span style="color: var(--sc-on-secondary); font-size: var(--sc-font-lg)">应用标题（内置触发）</span>
+      <div class="demo-row" style="justify-content: flex-start; gap: 12px; padding: 4px 8px; border-radius: var(--sc-radius-md); background: var(--sc-primary)">
+        <span style="color: var(--sc-on-primary); font-size: var(--sc-font-lg)">应用标题（内置触发）</span>
         <ScPopupMenu :items="demoMenuItems" align="end" @select="demoMenuKey = $event" />
       </div>
       <div class="demo-row" style="justify-content: flex-start; margin-top: 12px">

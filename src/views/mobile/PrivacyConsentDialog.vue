@@ -120,7 +120,7 @@ function onBodyClick(event) {
 }
 
 .privacy-link {
-  color: var(--brand);
+  color: var(--sc-primary);
   text-decoration: none;
   cursor: pointer;
 }

@@ -353,7 +353,7 @@ watch(
 .viewer-actions .viewer-icon.active,
 .viewer-actions .viewer-icon.active:not(:disabled):hover {
   background: rgba(0, 0, 0, 0.06);
-  color: var(--accent);
+  color: var(--sc-primary);
 }
 
 .viewer-actions .viewer-icon :deep(svg) {

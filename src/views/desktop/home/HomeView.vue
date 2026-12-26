@@ -364,8 +364,8 @@ onActivated(loadRecent);
   width: 52px;
   height: 52px;
   border-radius: 12px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .ticker-content.on-image .ticker-icon-wrap {
@@ -423,8 +423,8 @@ onActivated(loadRecent);
 }
 
 .ticker-arrow:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--sc-primary);
+  color: var(--sc-primary);
 }
 
 .ticker-dots {
@@ -445,7 +445,7 @@ onActivated(loadRecent);
 }
 
 .ticker-dot.active {
-  background: var(--accent);
+  background: var(--sc-primary);
   transform: scale(1.25);
 }
 
@@ -503,7 +503,7 @@ onActivated(loadRecent);
 
 .quick-entry:hover {
   background: var(--hover);
-  border-color: var(--accent-border);
+  border-color: var(--sc-primary-border);
   transform: translateY(-1px);
 }
 
@@ -515,8 +515,8 @@ onActivated(loadRecent);
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent-soft), var(--accent-border));
-  color: var(--accent);
+  background: linear-gradient(135deg, var(--sc-primary-soft), var(--sc-primary-border));
+  color: var(--sc-primary);
 }
 
 
@@ -565,7 +565,7 @@ onActivated(loadRecent);
 
 
 button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--sc-primary);
   outline-offset: 2px;
 }
 

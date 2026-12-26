@@ -191,8 +191,8 @@ function lock() {
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: var(--sc-secondary-soft);
-  color: var(--sc-secondary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .secret-badge svg {

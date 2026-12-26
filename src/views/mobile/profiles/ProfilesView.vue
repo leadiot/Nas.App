@@ -25,7 +25,15 @@ import { runtimeConfig } from "@/runtime";
 import { HELP_URL } from "@/links";
 import { openMobilePage } from "@/mobileNav";
 import { logout, session, switchServer } from "@/session";
-import { applyPalette, paletteOptions, palettePreference } from "@/palettes";
+import {
+  applyHighlight,
+  applyPalette,
+  highlightOptions,
+  highlightPreference,
+  isHighlightConflict,
+  paletteOptions,
+  palettePreference,
+} from "@/palettes";
 import { preferences, updateConfig } from "@/preferences";
 import { applyTheme, themePreference } from "@/theme";
 import { errorCode, errorText } from "@/utils/format";
@@ -59,6 +67,9 @@ const themeError = ref("");
 const paletteOpen = ref(false);
 const paletteSaving = ref(false);
 const paletteError = ref("");
+const highlightOpen = ref(false);
+const highlightSaving = ref(false);
+const highlightError = ref("");
 const languageOpen = ref(false);
 const imageSwipeOpen = ref(false);
 const imageSwipeSaving = ref(false);
@@ -79,7 +90,7 @@ const hostError = ref("");
 
 useBackHandler(doc, () => { doc.value = null; });
 
-usePageToast({ themeError, paletteError, imageSwipeError, syncError, hostError, notice });
+usePageToast({ themeError, paletteError, highlightError, imageSwipeError, syncError, hostError, notice });
 
 async function onServerSelected(host) {
   switchingHost.value = true;
@@ -129,6 +140,10 @@ const paletteLabel = computed(() => {
   const option = paletteOptions.find((item) => item.value === palettePreference.value);
   return t(option?.labelKey ?? "settings.appearance.accentColorChinaBlue");
 });
+const highlightLabel = computed(() => {
+  const option = highlightOptions.find((item) => item.value === highlightPreference.value);
+  return t(option?.labelKey ?? "settings.appearance.highlightOrange");
+});
 const languageLabel = computed(() => {
   const option = localeOptions.find((item) => item.value === localePreference.value);
   return option ? (option.label ?? t(option.labelKey)) : t("settings.language.followSystem");
@@ -143,6 +158,11 @@ const PALETTE_ITEMS = paletteOptions.map((option) => ({
   key: option.value,
   labelKey: option.labelKey,
 }));
+const HIGHLIGHT_ITEMS = computed(() => highlightOptions.map((option) => ({
+  key: option.value,
+  labelKey: option.labelKey,
+  disabled: isHighlightConflict(palettePreference.value, option.value),
+})));
 const LANGUAGE_ITEMS = localeOptions.map((option) => ({
   key: option.value,
   labelKey: option.labelKey,
@@ -197,19 +217,56 @@ async function choosePalette(value) {
     return;
   }
 
-  const previous = palettePreference.value;
+  const previousPalette = palettePreference.value;
+  const previousHighlight = highlightPreference.value;
   paletteError.value = "";
-  applyPalette(value);
+  highlightError.value = "";
+  const applied = applyPalette(value);
+  const highlightChanged = applied.highlight !== previousHighlight;
   paletteSaving.value = true;
 
   try {
-    await updateConfig({ ui: { palette: value } });
+    await updateConfig(
+      highlightChanged
+        ? { ui: { palette: applied.palette, highlight: applied.highlight } }
+        : { ui: { palette: applied.palette } },
+    );
     paletteOpen.value = false;
   } catch (error) {
-    applyPalette(previous);
+    applyPalette(previousPalette, previousHighlight);
     paletteError.value = errorText(error);
   } finally {
     paletteSaving.value = false;
+  }
+}
+
+function openHighlight() {
+  highlightError.value = "";
+  highlightOpen.value = true;
+}
+
+async function chooseHighlight(value) {
+  if (highlightSaving.value) {
+    return;
+  }
+  if (value === highlightPreference.value) {
+    highlightOpen.value = false;
+    return;
+  }
+
+  const previous = highlightPreference.value;
+  highlightError.value = "";
+  const applied = applyHighlight(value);
+  highlightSaving.value = true;
+
+  try {
+    await updateConfig({ ui: { highlight: applied } });
+    highlightOpen.value = false;
+  } catch (error) {
+    applyHighlight(previous);
+    highlightError.value = errorText(error);
+  } finally {
+    highlightSaving.value = false;
   }
 }
 
@@ -393,6 +450,9 @@ async function handleLogout() {
           <ScListItem :title="$t('settings.appearance.accentColor')" @click="openPalette">
             <template #trailing>{{ paletteLabel }}</template>
           </ScListItem>
+          <ScListItem :title="$t('settings.appearance.highlightColor')" @click="openHighlight">
+            <template #trailing>{{ highlightLabel }}</template>
+          </ScListItem>
           <ScListItem :title="$t('settings.language.language')" @click="languageOpen = true">
             <template #trailing>{{ languageLabel }}</template>
           </ScListItem>
@@ -452,6 +512,8 @@ async function handleLogout() {
     <!-- 颜色选择 -->
     <ScChoiceDialog v-model:open="paletteOpen" :title="$t('settings.appearance.accentColor')" :items="PALETTE_ITEMS"
       :value="palettePreference" @select="choosePalette" />
+    <ScChoiceDialog v-model:open="highlightOpen" :title="$t('settings.appearance.highlightColor')"
+      :items="HIGHLIGHT_ITEMS" :value="highlightPreference" @select="chooseHighlight" />
 
     <!-- 语言选择 -->
     <ScChoiceDialog v-model:open="languageOpen" :title="$t('settings.language.language')" :items="LANGUAGE_ITEMS"

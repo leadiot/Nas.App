@@ -709,7 +709,7 @@ function onRowKeydown(event, row) {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--brand-soft);
+  background: var(--sc-primary-soft);
   color: var(--sc-folder);
 }
 
@@ -747,7 +747,7 @@ function onRowKeydown(event, row) {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--brand-soft);
+  background: var(--sc-primary-soft);
   color: var(--text);
 }
 
@@ -784,7 +784,7 @@ function onRowKeydown(event, row) {
 }
 
 .mf-more:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--sc-primary);
   outline-offset: -2px;
 }
 

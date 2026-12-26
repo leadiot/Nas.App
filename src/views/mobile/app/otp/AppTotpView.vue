@@ -649,7 +649,7 @@ onBeforeUnmount(() => {
 .totp-empty {
   border: 0;
   background: transparent;
-  color: var(--sc-secondary);
+  color: var(--sc-primary);
   font-size: 16px;
   cursor: pointer;
 }
@@ -698,7 +698,7 @@ onBeforeUnmount(() => {
 
 .totp-code {
   margin-top: 20px;
-  color: var(--sc-secondary);
+  color: var(--sc-primary);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 40px;
   font-weight: 700;
@@ -761,7 +761,7 @@ onBeforeUnmount(() => {
 }
 
 .totp-input:focus {
-  border-color: var(--sc-secondary);
+  border-color: var(--sc-primary);
 }
 
 .totp-secret {

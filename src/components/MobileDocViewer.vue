@@ -65,7 +65,7 @@ watch(
   align-items: center;
   height: calc(56px + var(--inset-top));
   padding: var(--inset-top) 16px 0;
-  background: var(--brand);
+  background: var(--sc-primary);
 }
 
 .doc-back {
@@ -80,7 +80,7 @@ watch(
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #ffffff;
+  color: var(--sc-on-primary);
 }
 
 .doc-back svg {
@@ -89,7 +89,7 @@ watch(
 }
 
 .doc-back:active {
-  background: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, var(--sc-on-primary) 16%, transparent);
 }
 
 .doc-title {
@@ -98,7 +98,7 @@ watch(
   font-size: 20px;
   font-weight: 500;
   letter-spacing: 0.2px;
-  color: #ffffff;
+  color: var(--sc-on-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -41,7 +41,7 @@ export async function loadPreferences() {
     // 只认两个合法值，未知值回退到默认「上下滑动」。
     preferences.imageSwipe = ui.image_swipe === "horizontal" ? "horizontal" : "vertical";
     applyTheme(ui.theme);
-    applyPalette(ui.palette);
+    applyPalette(ui.palette, ui.highlight);
   } catch {
     // 预览环境或配置不可读时不阻断启动
   }

@@ -54,7 +54,7 @@ const percent = computed(() => {
 .sc-progress__fill {
   display: block;
   height: 100%;
-  background: var(--sc-progress-fill, var(--sc-secondary));
+  background: var(--sc-progress-fill, var(--sc-primary));
   transition: width var(--sc-progress-transition, 0.9s linear);
 }
 

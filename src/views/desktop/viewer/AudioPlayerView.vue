@@ -177,7 +177,7 @@ function onRemove(at) {
           <span class="au-track-index">{{ at + 1 }}</span>
           <span class="au-track-name">{{ track.name }}</span>
           <ScIcon v-if="at === index" :name="playing ? 'pause' : 'play_arrow'" :size="16"
-            color="var(--accent)" />
+            color="var(--sc-primary)" />
         </button>
         <ScButton
           icon

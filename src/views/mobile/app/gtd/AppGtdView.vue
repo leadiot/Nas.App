@@ -426,8 +426,8 @@ onDeactivated(() => {
   height: 44px;
   border: 0;
   border-radius: 50%;
-  background: var(--sc-secondary);
-  color: var(--sc-on-secondary);
+  background: var(--sc-primary);
+  color: var(--sc-on-primary);
 }
 
 .gtd-add-btn:active {
@@ -466,8 +466,8 @@ onDeactivated(() => {
 }
 
 .gtd-chip.active {
-  border-color: var(--sc-secondary);
-  color: var(--sc-secondary);
+  border-color: var(--sc-primary);
+  color: var(--sc-primary);
 }
 
 /* ── 任务卡片列表：RecyclerView paddingTop 2dp + paddingBottom 8dp ── */
@@ -508,7 +508,7 @@ onDeactivated(() => {
 }
 
 .gtd-check.h1 {
-  color: var(--sc-secondary);
+  color: var(--sc-primary);
 }
 
 .gtd-check.h2 {
@@ -586,8 +586,8 @@ onDeactivated(() => {
   width: 88px;
   height: 88px;
   border-radius: 50%;
-  background: var(--sc-secondary-soft);
-  color: var(--sc-secondary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
 }
 
 .gtd-empty-icon svg {

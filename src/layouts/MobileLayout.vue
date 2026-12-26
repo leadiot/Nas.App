@@ -227,9 +227,9 @@ onBeforeUnmount(() => {
 }
 
 .segment.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: var(--sc-primary);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary);
   font-weight: 600;
 }
 
@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
 }
 
 .tab.active {
-  color: var(--accent);
+  color: var(--sc-primary);
   font-weight: 600;
 }
 </style>
