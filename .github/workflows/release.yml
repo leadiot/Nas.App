@@ -156,6 +156,23 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # GitHub Actions 出口 IP 共享，Maven Central / Gradle Plugin Portal 常返回 429，
+      # 且 Gradle 会因首个仓库报错而禁用该仓库，导致 :buildSrc 解析连锁失败。
+      # 仅在 CI 的 GRADLE_USER_HOME 注入镜像优先配置，不改项目内 Gradle 文件。
+      - name: 配置 Gradle 镜像与依赖缓存
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp .github/gradle/mirrors.init.gradle "$HOME/.gradle/init.d/mirrors.init.gradle"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/gen/android/**/*.gradle.kts', 'src-tauri/gen/android/settings.gradle', 'src-tauri/gen/android/gradle.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - uses: android-actions/setup-android@v4
 
       - name: 安装 Android SDK 与 NDK
@@ -199,13 +216,37 @@ jobs:
 
       - name: 打包（universal APK + arm64 专用 APK + universal AAB）
         run: |
+          # 镜像偶发限流或同步延迟时自动重试，避免整个发布被 429 中断。
+          run_build() {
+            local desc="$1"; shift
+            local log="$RUNNER_TEMP/${desc}.log"
+            for attempt in 1 2 3; do
+              echo "=== $desc（第 $attempt/3 次）==="
+              set +e
+              "$@" 2>&1 | tee "$log"
+              local status=${PIPESTATUS[0]}
+              set -e
+              if [ "$status" -eq 0 ]; then
+                return 0
+              fi
+              if grep -qE 'Received status code 429|429 Too Many Requests' "$log" && [ "$attempt" -lt 3 ]; then
+                echo "::warning::检测到仓库限流（429），$((attempt * 20))s 后重试 $desc"
+                # 失败结果也可能被配置缓存记住，重试前清掉以免重放失败
+                find "$HOME/.gradle/caches" -type d -name 'configuration-cache' -exec rm -rf {} + 2>/dev/null || true
+                sleep "$((attempt * 20))"
+                continue
+              fi
+              return "$status"
+            done
+          }
+
           # universal APK + AAB 一次构建完成；--apk 与 --aab 可同时传，
           # 省掉一次完整的前端 + Gradle 流水线。
-          npm run tauri -- android build --ci --apk --aab
+          run_build universal npm run tauri -- android build --ci --apk --aab
           # split-per-abi 只构建需要的 aarch64：之前 4 个 ABI 里另外 3 个产物会被整理步骤丢掉，
           # 限定 --target 后不再白编译。x86/x86_64 真机占比极低（模拟器用 universal 也能装），
           # arm 老设备由 universal 兜底。这里不传 --aab，universal AAB 已在上面产出。
-          npm run tauri -- android build --ci --apk --split-per-abi --target aarch64
+          run_build arm64 npm run tauri -- android build --ci --apk --split-per-abi --target aarch64
 
       - name: 整理产物
         run: |
