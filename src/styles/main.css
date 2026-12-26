@@ -921,6 +921,14 @@ button {
   padding: 0 8px;
   font-size: 12px;
 }
+/* 行尾图标按钮与文字按钮等高，覆盖上面的 padding / height */
+.row-actions .sc-button.sc-button--icon.sc-button--icon {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+}
 
 /* 列表页搜索框：拼合外观（无缝隙 / 接缝无圆角 / 聚焦抬层级）由 ScInputGroup 提供，
    这里只给原生 input 一个默认宽度；独立搜索页的 .search-input 是各自的 scoped 类，不在此列。 */

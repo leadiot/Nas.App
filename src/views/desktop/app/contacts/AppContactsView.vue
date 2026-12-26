@@ -56,7 +56,7 @@ const columns = [
   { key: "company", label: "app.contacts.company", width: 160 },
   { key: "title", label: "app.contacts.jobTitle", width: 140 },
   { key: "source", label: "common.field.source", width: 90 },
-  { key: "actions", label: "common.field.actions", width: 126 },
+  { key: "actions", label: "common.field.actions", width: 90, class: "col-actions" },
 ];
 const filteredRows = computed(() => {
   const search = key.value.toLowerCase();
@@ -180,8 +180,14 @@ function chooseFile(event) {
       <template #cell-source="{ row }">{{ row.source || "—" }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <ScButton @click.stop="openEdit(row)">{{ $t("common.action.edit") }}</ScButton>
-          <ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.action.delete") }}</ScButton>
+          <ScButton icon :title="$t('common.action.edit')" :aria-label="$t('common.action.edit')"
+            @click.stop="openEdit(row)">
+            <ScIcon name="edit" />
+          </ScButton>
+          <ScButton icon type="danger" :title="$t('common.action.delete')" :aria-label="$t('common.action.delete')"
+            @click.stop="selected = [row.id]; deleteOpen = true">
+            <ScIcon name="delete" />
+          </ScButton>
         </div>
       </template>
     </ScTable>

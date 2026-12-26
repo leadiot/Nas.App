@@ -1,6 +1,7 @@
 <!-- 桌面端短信：可筛选、勾选的表格与弹窗编辑，不复用移动端视图。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ScSelect from "@/components/ScSelect.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, ref, watch } from "vue";
@@ -34,7 +35,7 @@ const columns = [
   { key: "type", label: "common.field.type", width: 100 },
   { key: "date", label: "app.sms.date", width: 180 },
   { key: "source", label: "common.field.source", width: 90 },
-  { key: "actions", label: "common.field.actions", width: 126 },
+  { key: "actions", label: "common.field.actions", width: 90, class: "col-actions" },
 ];
 const filteredRows = computed(() => {
   const search = key.value.toLowerCase();
@@ -91,7 +92,18 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
       <template #cell-type="{ row }">{{ smsTypeLabel(row.type) }}</template>
       <template #cell-date="{ row }">{{ formatShortTime(row.date) }}</template>
       <template #cell-source="{ row }">{{ row.source || "—" }}</template>
-      <template #cell-actions="{ row }"><div class="row-actions"><ScButton @click.stop="openEdit(row)">{{ $t("common.action.edit") }}</ScButton><ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.action.delete") }}</ScButton></div></template>
+      <template #cell-actions="{ row }">
+        <div class="row-actions">
+          <ScButton icon :title="$t('common.action.edit')" :aria-label="$t('common.action.edit')"
+            @click.stop="openEdit(row)">
+            <ScIcon name="edit" />
+          </ScButton>
+          <ScButton icon type="danger" :title="$t('common.action.delete')" :aria-label="$t('common.action.delete')"
+            @click.stop="selected = [row.id]; deleteOpen = true">
+            <ScIcon name="delete" />
+          </ScButton>
+        </div>
+      </template>
     </ScTable>
     <div class="toolbar table-footer">
       <div class="toolbar-group">

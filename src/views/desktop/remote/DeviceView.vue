@@ -67,7 +67,7 @@ const {
 } = useRemoteExplorer({
   space,
   extraColumns: [
-    { key: "actions", label: "common.field.actions", width: 100, class: "col-actions" },
+    { key: "actions", label: "common.field.actions", width: 60, class: "col-actions" },
   ],
 });
 
@@ -224,8 +224,9 @@ onMounted(async () => {
       <template #cell-modified="{ row }">{{ formatTime(row) }}</template>
       <template #cell-actions="{ row }">
         <div v-if="row.type !== FILE_TYPE.DIR" class="row-actions">
-          <ScButton @click.stop="openShare(row)">
-            {{ $t("share.action.create") }}
+          <ScButton icon :title="$t('share.action.create')" :aria-label="$t('share.action.create')"
+            @click.stop="openShare(row)">
+            <ScIcon name="share" />
           </ScButton>
         </div>
       </template>

@@ -1,6 +1,7 @@
 <!-- 桌面端歌单曲目：与移动端共用本地歌单，播放走远端直链或本地路径。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref, watch } from "vue";
@@ -19,7 +20,7 @@ const PAGE_SIZE = 10;
 const columns = [
   { key: "name", label: "common.field.name", width: 300 },
   { key: "source", label: "app.music.source", width: 110 },
-  { key: "actions", label: "common.field.actions", width: 150 },
+  { key: "actions", label: "common.field.actions", width: 90, class: "col-actions" },
 ];
 
 const audio = useAudioPlayer();
@@ -244,9 +245,13 @@ onDeactivated(() => {
       </template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <ScButton @click.stop="playRow(row)">{{ $t("common.action.play") }}</ScButton>
-          <ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">
-            {{ $t("app.music.remove") }}
+          <ScButton icon :title="$t('common.action.play')" :aria-label="$t('common.action.play')"
+            @click.stop="playRow(row)">
+            <ScIcon name="play" />
+          </ScButton>
+          <ScButton icon type="danger" :title="$t('app.music.remove')" :aria-label="$t('app.music.remove')"
+            @click.stop="selected = [row.id]; deleteOpen = true">
+            <ScIcon name="delete" />
           </ScButton>
         </div>
       </template>
@@ -282,14 +287,18 @@ onDeactivated(() => {
       <ScTable :columns="[
         { key: 'name', label: 'common.field.name', width: 360 },
         { key: 'path', label: 'common.field.path', width: 260 },
-        { key: 'actions', label: 'common.field.actions', width: 100 },
+        { key: 'actions', label: 'common.field.actions', width: 60, class: 'col-actions' },
       ]" :rows="candidates" :loading="pickerLoading" :empty-text="$t('app.music.noAudio')">
         <template #cell-name="{ row }">{{ row.name || "—" }}</template>
         <template #cell-path="{ row }">{{ row.path || "—" }}</template>
         <template #cell-actions="{ row }">
-          <ScButton :disabled="existingResIds.has(String(row.id))" @click.stop="addSong(row)">
-            {{ existingResIds.has(String(row.id)) ? $t("app.music.added") : $t("common.action.add") }}
-          </ScButton>
+          <div class="row-actions">
+            <ScButton icon :title="existingResIds.has(String(row.id)) ? $t('app.music.added') : $t('common.action.add')"
+              :aria-label="existingResIds.has(String(row.id)) ? $t('app.music.added') : $t('common.action.add')"
+              :disabled="existingResIds.has(String(row.id))" @click.stop="addSong(row)">
+              <ScIcon name="plus" />
+            </ScButton>
+          </div>
         </template>
       </ScTable>
       <div class="toolbar table-footer">

@@ -1,6 +1,7 @@
 <!-- 桌面端动态口令：表格直接展示实时口令，支持复制与弹窗编辑。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ScSelect from "@/components/ScSelect.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
@@ -41,7 +42,7 @@ const columns = [
   { key: "account", label: "app.totp.account", width: 210 },
   { key: "code", label: "app.totp.copy", width: 170 },
   { key: "remaining", label: "app.totp.period", width: 120 },
-  { key: "actions", label: "common.field.actions", width: 126 },
+  { key: "actions", label: "common.field.actions", width: 90, class: "col-actions" },
 ];
 const filteredRows = computed(() => {
   const search = key.value.toLowerCase();
@@ -165,7 +166,18 @@ onBeforeUnmount(stopTimer);
       <template #cell-account="{ row }">{{ row.account || "—" }}</template>
       <template #cell-code="{ row }"><button type="button" class="code" :title="$t('app.totp.copy')" @click.stop="copyCode(row)">{{ formatCode(codes[String(row.id)] || "") || "—" }}</button></template>
       <template #cell-remaining="{ row }">{{ $t("app.totp.remaining", { count: remainingSeconds(row, now) }) }}</template>
-      <template #cell-actions="{ row }"><div class="row-actions"><ScButton @click.stop="openEdit(row)">{{ $t("common.action.edit") }}</ScButton><ScButton type="danger" @click.stop="selected = [row.id]; deleteOpen = true">{{ $t("common.action.delete") }}</ScButton></div></template>
+      <template #cell-actions="{ row }">
+        <div class="row-actions">
+          <ScButton icon :title="$t('common.action.edit')" :aria-label="$t('common.action.edit')"
+            @click.stop="openEdit(row)">
+            <ScIcon name="edit" />
+          </ScButton>
+          <ScButton icon type="danger" :title="$t('common.action.delete')" :aria-label="$t('common.action.delete')"
+            @click.stop="selected = [row.id]; deleteOpen = true">
+            <ScIcon name="delete" />
+          </ScButton>
+        </div>
+      </template>
     </ScTable>
     <div class="toolbar table-footer">
       <div class="toolbar-group">

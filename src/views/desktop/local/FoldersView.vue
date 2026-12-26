@@ -95,7 +95,7 @@ const FOLDER_COLUMNS = [
     key: "error", label: "sync.tasks.error", width: 0, minWidth: 120, class: "cell-error",
     value: (row) => task(row).error || "—"
   },
-  { key: "actions", label: "common.field.actions", width: 260, class: "col-actions" },
+  { key: "actions", label: "common.field.actions", width: 120, class: "col-actions" },
 ];
 
 const { columns, visibleColumns, load: loadColumns, toggle: toggleColumn, move: moveColumn,
@@ -327,14 +327,20 @@ onDeactivated(stopStatusTimer);
       </template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <ScButton :disabled="busy || isRunning(row) || isManual(row)" @click="openEdit(row)">{{ $t("common.action.edit") }}
+          <ScButton icon :title="$t('common.action.edit')" :aria-label="$t('common.action.edit')"
+            :disabled="busy || isRunning(row) || isManual(row)" @click="openEdit(row)">
+            <ScIcon name="edit" />
           </ScButton>
-          <ScButton :loading="task(row).manual === MANUAL.SCAN" :aria-busy="task(row).manual === MANUAL.SCAN"
-            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click="run(row, 'scan')">{{
-              actionLabel(row, MANUAL.SCAN) }}</ScButton>
-          <ScButton :loading="task(row).manual === MANUAL.RUN" :aria-busy="task(row).manual === MANUAL.RUN"
-            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click="run(row, 'sync')">{{
-              actionLabel(row, MANUAL.RUN) }}</ScButton>
+          <ScButton icon :title="actionLabel(row, MANUAL.SCAN)" :aria-label="actionLabel(row, MANUAL.SCAN)"
+            :loading="task(row).manual === MANUAL.SCAN" :aria-busy="task(row).manual === MANUAL.SCAN"
+            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click="run(row, 'scan')">
+            <ScIcon name="scan" />
+          </ScButton>
+          <ScButton icon :title="actionLabel(row, MANUAL.RUN)" :aria-label="actionLabel(row, MANUAL.RUN)"
+            :loading="task(row).manual === MANUAL.RUN" :aria-busy="task(row).manual === MANUAL.RUN"
+            :disabled="busy || isManual(row) || task(row).watch === WATCH.STOPPED" @click="run(row, 'sync')">
+            <ScIcon name="sync" />
+          </ScButton>
         </div>
       </template>
     </ScTable>

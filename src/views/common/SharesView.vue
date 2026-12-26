@@ -4,6 +4,7 @@
 <script setup>
 import { computed, onActivated, onMounted, ref } from "vue";
 import ScButton from "@/components/ScButton.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScInput from "@/components/ScInput.vue";
 import ScList from "@/components/ScList.vue";
@@ -39,7 +40,7 @@ const COLUMNS = [
   { key: "expire", label: "share.table.expire" },
   { key: "status", label: "share.table.status" },
   { key: "created", label: "share.table.created" },
-  { key: "actions", label: "common.field.actions", width: 160, class: "col-actions" },
+  { key: "actions", label: "common.field.actions", width: 90, class: "col-actions" },
 ];
 
 const SWIPE_ACTIONS = [
@@ -177,8 +178,14 @@ onActivated(() => load(1, false));
         <template #cell-created="{ row }">{{ formatShareTime(row.createTime) }}</template>
         <template #cell-actions="{ row }">
           <div class="row-actions">
-            <ScButton @click.stop="copyRow(row)">{{ $t("share.action.copy") }}</ScButton>
-            <ScButton @click.stop="openRow(row)">{{ $t("share.action.open") }}</ScButton>
+            <ScButton icon :title="$t('share.action.copy')" :aria-label="$t('share.action.copy')"
+              @click.stop="copyRow(row)">
+              <ScIcon name="copy" />
+            </ScButton>
+            <ScButton icon :title="$t('share.action.open')" :aria-label="$t('share.action.open')"
+              @click.stop="openRow(row)">
+              <ScIcon name="external" />
+            </ScButton>
           </div>
         </template>
       </ScTable>

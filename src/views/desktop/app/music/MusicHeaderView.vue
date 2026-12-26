@@ -1,6 +1,7 @@
 <!-- 桌面端音乐歌单：本地优先存储，同步走 musicSync（对应服务端 NasSyncMusic* 接口）。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScSwitch from "@/components/ScSwitch.vue";
@@ -21,7 +22,7 @@ const columns = [
   { key: "name", label: "app.music.name", width: 260 },
   { key: "qty", label: "app.music.songs", width: 100 },
   { key: "isDefault", label: "app.music.default", width: 100 },
-  { key: "actions", label: "common.field.actions", width: 180 },
+  { key: "actions", label: "common.field.actions", width: 120, class: "col-actions" },
 ];
 
 const rows = ref([]);
@@ -202,10 +203,17 @@ onDeactivated(() => {
       </template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <ScButton @click.stop="openDetail(row)">{{ $t("common.action.open") }}</ScButton>
-          <ScButton @click.stop="openEdit(row)">{{ $t("common.action.edit") }}</ScButton>
-          <ScButton v-if="!isDefault(row)" type="danger" @click.stop="requestDelete(row)">
-            {{ $t("common.action.delete") }}
+          <ScButton icon :title="$t('common.action.open')" :aria-label="$t('common.action.open')"
+            @click.stop="openDetail(row)">
+            <ScIcon name="info" />
+          </ScButton>
+          <ScButton icon :title="$t('common.action.edit')" :aria-label="$t('common.action.edit')"
+            @click.stop="openEdit(row)">
+            <ScIcon name="edit" />
+          </ScButton>
+          <ScButton v-if="!isDefault(row)" icon type="danger" :title="$t('common.action.delete')"
+            :aria-label="$t('common.action.delete')" @click.stop="requestDelete(row)">
+            <ScIcon name="delete" />
           </ScButton>
         </div>
       </template>

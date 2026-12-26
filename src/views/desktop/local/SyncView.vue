@@ -74,7 +74,7 @@ const columns = [
   { key: "type", label: "common.field.type", width: 100, class: "col-type" },
   { key: "size", label: "common.field.size", width: 110, class: "col-size" },
   { key: "modified", label: "common.field.modified", width: 170, class: "col-time" },
-  { key: "actions", label: "common.field.actions", width: 150, class: "col-actions" },
+  { key: "actions", label: "common.field.actions", width: 120, class: "col-actions" },
 ];
 
 // 行尾「加规则」按钮只负责打开共用弹窗，规则写入与删除确认由 QuickRuleDialog 处理。
@@ -250,9 +250,16 @@ onActivated(() => {
       <template #cell-modified="{ row }">{{ formatTime(row.modifyTime) }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <ScButton v-if="!row.isDir" @click.stop="detail = row">{{ $t("common.action.details") }}</ScButton>
-          <ScButton @click.stop="openEntry(row)">{{ $t("common.action.open") }}</ScButton>
-          <ScButton :title="$t('sync.quickRule.add')" @click.stop="openRule(row)">
+          <ScButton v-if="!row.isDir" icon :title="$t('common.action.details')"
+            :aria-label="$t('common.action.details')" @click.stop="detail = row">
+            <ScIcon name="info" />
+          </ScButton>
+          <ScButton icon :title="$t('common.action.open')" :aria-label="$t('common.action.open')"
+            @click.stop="openEntry(row)">
+            <ScIcon name="folder-open" />
+          </ScButton>
+          <ScButton icon :title="$t('sync.quickRule.add')" :aria-label="$t('sync.quickRule.add')"
+            @click.stop="openRule(row)">
             <ScIcon name="rule" />
           </ScButton>
         </div>

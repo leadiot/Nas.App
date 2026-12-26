@@ -152,7 +152,7 @@ const COLUMN_DEFAULTS = [
     width: 180,
     value: (row) => formatTime(row),
   },
-  { key: "actions", label: "common.field.actions", width: 100, class: "col-actions" },
+  { key: "actions", label: "common.field.actions", width: 60, class: "col-actions" },
 ];
 
 const {
@@ -324,8 +324,9 @@ onBeforeUnmount(() => {
       <template #cell-deletedAt="{ row }">{{ formatTime(row) }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <ScButton @click.stop="detail = row">
-            {{ $t("common.action.details") }}
+          <ScButton icon :title="$t('common.action.details')" :aria-label="$t('common.action.details')"
+            @click.stop="detail = row">
+            <ScIcon name="info" />
           </ScButton>
         </div>
       </template>
