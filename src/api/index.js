@@ -36,34 +36,62 @@ export function getRuntimeInfo() {
   return invoke("runtime_info");
 }
 
+/** 用户维护的后缀 → 文件类型规则（来自服务端 scm_res_ext）。 */
+export function resExtRules() {
+  return invoke("res_ext_rules");
+}
+
+// 照片库强类型契约：group 为 date / tag / album / faceGroup
+export function photoGroups(group, page = 1, limit = 50, key = "") {
+  return invoke("photo_groups", { group, page, limit, key });
+}
+
+export function photoGroupImages(group, id, fallbackValue = "", page = 1, limit = 30) {
+  return invoke("photo_group_images", { group, id, fallbackValue, page, limit });
+}
+
+export function photoAllImages(page = 1, limit = 30, key = "") {
+  return invoke("photo_all_images", { page, limit, key });
+}
+
+export function photoSearch(filter) {
+  return invoke("photo_search", { filter });
+}
+
+export function photoAlbumCreate(namec) {
+  return invoke("photo_album_create", { namec });
+}
+
+export function photoAlbumRename(id, namec) {
+  return invoke("photo_album_rename", { id, namec });
+}
+
+export function photoAlbumDelete(ids) {
+  return invoke("photo_album_delete", { ids });
+}
+
+export function photoAlbumAdd(headerId, resId, namec) {
+  return invoke("photo_album_add", { headerId, resId, namec });
+}
+
+export function photoAlbumRemove(ids) {
+  return invoke("photo_album_remove", { ids });
+}
+
+export function photoAlbumRemoveRes(headerId, resIds) {
+  return invoke("photo_album_remove_res", { headerId, resIds });
+}
+
+export function photoFaceGroupRename(id, namec) {
+  return invoke("photo_face_group_rename", { id, namec });
+}
+
 /**
- * 移动端「应用」包通用请求：path 为服务端 /Api 下的相对路径。
- * 对应 Nas.Android ScmActivity.getDataAsync/postDataAsync/... 的统一入口。
+ * 缩略图地址：服务端补齐 /Api/NasFile/Vt/{id} 后改回返回 Vt 链接；
+ * 当前直接返回 Vf 原图，加载失败时由网格逐项回退。
  */
-export function appRequest(method, path, { query, body } = {}) {
-  return invoke("app_request", {
-    method,
-    path,
-    query: query ?? null,
-    body: body ?? null,
-  });
-}
-
-/** 同步 Pull：time 为上次同步基线，分页拉到不足 limit 为止。 */
-export function syncPull(kind, time = 0, page = 1, limit = 100) {
-  return appRequest("GET", `/NasSync${kind}/Pull`, {
-    query: { time: String(time), page: String(page), limit: String(limit) },
-  });
-}
-
-/** 同步 Push：逐条上传变更记录，返回服务端回写结果。 */
-export function syncPush(kind, record) {
-  return appRequest("POST", `/NasSync${kind}/Push`, { body: record });
-}
-
-/** 服务端文件数据接口（需鉴权），返回 base64 或文本由调用方按需处理。 */
-export function appFileData(id) {
-  return appRequest("GET", `/NasFile/vf/${id}`);
+export function photoThumbUrl(resId) {
+  return remoteMediaUrl(resId);
 }
 
 // 首页信息条：Rust 代理远端 JSON 并缓存图片，WebView 只读取本地文件

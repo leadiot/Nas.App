@@ -8,7 +8,12 @@ import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
-import { appRequest } from "@/api";
+import {
+  photoGroups,
+  photoAlbumCreate,
+  photoAlbumRename,
+  photoAlbumDelete,
+} from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
@@ -16,14 +21,13 @@ import { PAGE_KEYS } from "@/pageKeys";
 import { setMobileTitle } from "@/mobileNav";
 import { openAppDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
-import { pageOf } from "../shared";
 import "../app.css";
 
 const TABS = [
-  { kind: 0, label: "app.photo.month", icon: "calendar_month", list: "/NasDocImageDate/Pages", images: "/NasDocImageDate/Images" },
-  { kind: 1, label: "app.photo.tag", icon: "label", list: "/NasDocImageTag/Pages", images: "/NasDocImageTag/Images" },
-  { kind: 2, label: "app.photo.category", icon: "image", list: "/NasAppPhotoHeader/Pages", images: "/NasAppPhotoHeader/Images" },
-  { kind: 3, label: "app.photo.face", icon: "group", list: "/NasDocImageFaceGroup/Pages", images: "/NasDocImageFaceGroup/Images" },
+  { kind: 0, label: "app.photo.month", icon: "calendar_month", group: "date" },
+  { kind: 1, label: "app.photo.tag", icon: "label", group: "tag" },
+  { kind: 2, label: "app.photo.category", icon: "image", group: "album" },
+  { kind: 3, label: "app.photo.face", icon: "group", group: "faceGroup" },
 ];
 
 const SWIPE_ACTIONS = [
@@ -56,10 +60,7 @@ async function load(reset = false) {
   }
   loading.value = true;
   try {
-    const data = await appRequest("GET", current().list, {
-      query: { page: String(page.value), limit: "50" },
-    });
-    const result = pageOf(data);
+    const result = await photoGroups(current().group, page.value, 50);
     rows.value = reset ? result.items : [...rows.value, ...result.items];
     totalPages.value = result.totalPages;
   } catch (e) {
@@ -88,7 +89,13 @@ function displayName(row) {
 
 function openImages(row) {
   setMobileTitle(displayName(row));
-  openAppDetail("photo", { headerId: row.id, name: displayName(row), url: current().images });
+  openAppDetail("photo", {
+    headerId: row.id,
+    name: displayName(row),
+    group: current().group,
+    // 月份分组在演示服务端按 date 过滤，本地源码按 id(shoot_date) 过滤，两者都带上
+    date: tab.value === 0 ? row.date || displayName(row) : displayName(row),
+  });
   goTo(PAGE_KEYS.photoImages);
 }
 
@@ -110,9 +117,9 @@ async function save() {
   }
   try {
     if (form.value.id) {
-      await appRequest("PUT", "/NasAppPhotoHeader", { body: { id: form.value.id, namec: name } });
+      await photoAlbumRename(form.value.id, name);
     } else {
-      await appRequest("POST", "/NasAppPhotoHeader", { body: { namec: name } });
+      await photoAlbumCreate(name);
     }
     dialog.value = null;
     notice.value = t("common.state.saved");
@@ -129,7 +136,7 @@ function requestDelete(row) {
 
 async function confirmDelete() {
   try {
-    await appRequest("DELETE", "/NasAppPhotoHeader", { query: { ids: String(form.value.id) } });
+    await photoAlbumDelete([String(form.value.id)]);
     dialog.value = null;
     selectTab(2);
   } catch (e) {

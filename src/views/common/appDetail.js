@@ -5,14 +5,16 @@ export const appDetail = reactive({
   kind: "",
   headerId: "",
   name: "",
-  url: "",
+  group: "",
+  date: "",
   token: 0,
 });
 
-export function openAppDetail(kind, { headerId = "", name = "", url = "" } = {}) {
+export function openAppDetail(kind, { headerId = "", name = "", group = "", date = "" } = {}) {
   appDetail.kind = kind;
   appDetail.headerId = String(headerId);
   appDetail.name = name || "";
-  appDetail.url = url || "";
+  appDetail.group = group || "";
+  appDetail.date = date || "";
   appDetail.token += 1;
 }

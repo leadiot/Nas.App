@@ -13,7 +13,7 @@ import { usePageToast } from "@/composables/useToast";
 import { FILE_KIND } from "@/enums";
 import { t } from "@/i18n";
 import { appDetail } from "@/views/common/appDetail";
-import { asArray } from "@/views/mobile/app/shared";
+import { asArray } from "@/utils/array";
 import { errorText } from "@/utils/format";
 
 const PAGE_SIZE = 10;

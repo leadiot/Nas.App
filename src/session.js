@@ -8,6 +8,7 @@ import {
   terminalStatus,
 } from "@/api";
 import { errorCode, errorText } from "@/utils/format";
+import { clearFileTypeRules, loadFileTypeRules } from "@/utils/fileTypeRules";
 import { t } from "@/i18n";
 
 /**
@@ -74,6 +75,7 @@ export async function bootstrap() {
     if (info.offline_ok) {
       session.offline = true;
       session.phase = "ready";
+      loadFileTypeRules();
       verifyInBackground();
       return;
     }
@@ -82,6 +84,7 @@ export async function bootstrap() {
     try {
       session.info = await withTimeout(terminalRefresh(), STARTUP_VERIFY_MS);
       session.phase = "ready";
+      loadFileTypeRules();
     } catch (error) {
       // 黑名单：只有服务端明确判定凭证失效(401/403)才回绑定页。
       if (errorCode(error) === "unauthorized") {
@@ -105,6 +108,7 @@ export async function bind(payload) {
   session.info = info;
 
   await folderConfigSync();
+  loadFileTypeRules(true);
   session.phase = "ready";
 }
 
@@ -112,6 +116,7 @@ export async function logout() {
   try {
     await terminalLogout();
   } finally {
+    clearFileTypeRules();
     session.info = null;
     session.phase = "bind";
   }
@@ -122,5 +127,6 @@ export async function logout() {
 export async function switchServer(host) {
   const result = await serverSwitchHost(host);
   session.info = result.info;
+  loadFileTypeRules(true);
   return { verifyWarning: Boolean(result.verifyWarning) };
 }

@@ -7,7 +7,13 @@ import ScListItem from "@/components/ScListItem.vue";
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
-import { appRequest, docList, remoteMediaUrl } from "@/api";
+import {
+  photoGroupImages,
+  photoAlbumAdd,
+  photoAlbumRemoveRes,
+  docList,
+  remoteMediaUrl,
+} from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { FILE_KIND } from "@/enums";
 import { t } from "@/i18n";
@@ -16,7 +22,7 @@ import { setMobileTitle } from "@/mobileNav";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 import { appDetail } from "@/views/common/appDetail";
 import { errorText } from "@/utils/format";
-import { asArray, pageOf } from "../shared";
+import { asArray } from "../shared";
 import "../app.css";
 
 const rows = ref([]);
@@ -34,10 +40,15 @@ usePageToast({ error, notice });
 let longPressTimer = null;
 let suppressClick = false;
 
-const canManage = () => appDetail.url === "/NasAppPhotoHeader/Images";
+const canManage = () => appDetail.group === "album";
+
+// 服务端返回 snake_case 的 res_id；id 是分析记录主键，不可用于预览/删除/分享
+function resIdOf(row) {
+  return String(row.res_id || row.resId || "");
+}
 
 async function load(reset = false) {
-  if (!appDetail.url || loading.value) {
+  if (!appDetail.group || loading.value) {
     return;
   }
   if (reset) {
@@ -47,16 +58,19 @@ async function load(reset = false) {
   }
   loading.value = true;
   try {
-    const data = await appRequest("GET", appDetail.url, {
-      query: { id: String(appDetail.headerId), page: String(page.value), limit: "50" },
-    });
-    const result = pageOf(data);
+    const result = await photoGroupImages(
+      appDetail.group,
+      appDetail.headerId,
+      appDetail.date,
+      page.value,
+      50,
+    );
     rows.value = reset ? result.items : [...rows.value, ...result.items];
     totalPages.value = result.totalPages;
     const next = { ...urls.value };
     await Promise.all(
       rows.value.map(async (row) => {
-        const id = row.resId ?? row.id;
+        const id = resIdOf(row);
         if (id && !next[id]) {
           try {
             next[id] = await remoteMediaUrl(id);
@@ -83,7 +97,7 @@ async function loadMore() {
 }
 
 function nameOf(row) {
-  return row.namec || row.name || `#${row.resId ?? row.id}`;
+  return row.namec || row.name || `#${resIdOf(row)}`;
 }
 
 function openImage(index) {
@@ -92,7 +106,7 @@ function openImage(index) {
     return;
   }
   const entries = rows.value.map((row) => ({
-    path: urls.value[row.resId ?? row.id] || "",
+    path: urls.value[resIdOf(row)] || "",
     name: nameOf(row),
   }));
   setMobileTitle(entries[index].name);
@@ -127,13 +141,7 @@ async function openPicker() {
 
 async function addImage(row) {
   try {
-    await appRequest("POST", "/NasAppPhotoDetail", {
-      body: {
-        headerId: Number(appDetail.headerId),
-        resId: Number(row.id),
-        namec: row.name,
-      },
-    });
+    await photoAlbumAdd(appDetail.headerId, row.id, row.name);
     dialog.value = null;
     await load(true);
   } catch (e) {
@@ -144,7 +152,7 @@ async function addImage(row) {
 async function confirmDelete() {
   const row = dialog.value;
   try {
-    await appRequest("DELETE", "/NasAppPhotoDetail", { query: { ids: String(row.id) } });
+    await photoAlbumRemoveRes(appDetail.headerId, [resIdOf(row)]);
     dialog.value = null;
     await load(true);
   } catch (e) {
@@ -209,7 +217,7 @@ onBeforeUnmount(() => clearTimeout(longPressTimer));
         @touchcancel="onTileUp"
         @contextmenu.prevent="canManage() && (dialog = row)"
       >
-        <img v-if="urls[row.resId ?? row.id]" :src="urls[row.resId ?? row.id]" :alt="nameOf(row)" loading="lazy" />
+        <img v-if="urls[resIdOf(row)]" :src="urls[resIdOf(row)]" :alt="nameOf(row)" loading="lazy" />
         <ScIcon v-else name="image" />
       </button>
     </div>

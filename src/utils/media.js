@@ -1,4 +1,6 @@
-/** 内置预览支持的扩展名分类，桌面与移动端共用。 */
+import { serverPreviewKind } from "./fileTypeRules";
+
+/** 内置预览支持的扩展名分类，桌面与移动端共用（服务端规则未命中时兜底）。 */
 export const IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"];
 export const AUDIO_EXT = ["mp3", "wav", "flac", "aac", "ogg", "m4a", "wma"];
 export const VIDEO_EXT = ["mp4", "mkv", "webm", "mov", "avi", "flv", "wmv", "m4v"];
@@ -10,6 +12,10 @@ export const TEXT_EXT = [
 ];
 
 export function mediaKind(name) {
+  const byRule = serverPreviewKind(name);
+  if (byRule) {
+    return byRule;
+  }
   const ext = String(name ?? "").split(".").pop()?.toLowerCase() ?? "";
   if (IMAGE_EXT.includes(ext)) {
     return "image";

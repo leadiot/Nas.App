@@ -7,6 +7,7 @@
  */
 import { FILE_KIND, FILE_TYPE } from "@/enums";
 import { mediaKind } from "./media";
+import { kindOfExt } from "./fileTypeRules";
 
 // 与文档库 DocLibraryView 的既有约定逐字一致：TEXT/LOGS/CODE 共用 description。
 export const KIND_ICON = {
@@ -29,6 +30,10 @@ const OFFICE_EXT = [
 const ARCHIVE_EXT = ["zip", "rar", "7z", "tar", "gz", "bz2", "xz", "iso", "cab"];
 
 function iconByName(name) {
+  const byRule = KIND_ICON[kindOfExt(name)];
+  if (byRule) {
+    return byRule;
+  }
   const ext = String(name ?? "").split(".").pop()?.toLowerCase() ?? "";
   if (!ext) {
     return "draft";

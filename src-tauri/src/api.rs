@@ -7,10 +7,12 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 mod contacts;
 mod discovery;
 mod files;
+mod file_types;
 mod gtd;
 mod music;
 mod notes;
 mod otp;
+mod photo;
 mod session;
 mod share;
 mod sms;
@@ -23,10 +25,12 @@ pub use contacts::*;
 pub use discovery::ServerIdentity;
 pub use discovery::{identity, protocol_supported, server_id_of};
 pub use files::*;
+pub use file_types::*;
 pub use gtd::*;
 pub use music::*;
 pub use notes::*;
 pub use otp::*;
+pub use photo::*;
 pub use session::*;
 pub use share::*;
 pub use sms::*;
@@ -213,6 +217,25 @@ mod de {
         }
     }
 
+    /// 兼容坐标等浮点字段以字符串下发的情况。
+    pub fn f64_or_string<'de, D>(deserializer: D) -> Result<f64, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum FloatLoose {
+            Num(f64),
+            Text(String),
+        }
+
+        match Option::<FloatLoose>::deserialize(deserializer)? {
+            Some(FloatLoose::Num(value)) => Ok(value),
+            Some(FloatLoose::Text(text)) => text.parse().map_err(serde::de::Error::custom),
+            None => Ok(0.0),
+        }
+    }
+
     /// 雪花 id 等大整数统一按字符串返回，避免 JS 精度丢失。
     pub fn text<'de, D>(deserializer: D) -> Result<String, D::Error>
     where
@@ -372,6 +395,25 @@ async fn put_json_ok<B: Serialize>(
     auth: &TerminalInfo,
 ) -> AppResult<()> {
     let response = send_json(http, reqwest::Method::PUT, url, body, Some(auth)).await?;
+    response_ok(response).await
+}
+
+/// 仅校验 DELETE 请求是否成功，忽略返回数据。
+async fn delete_ok(
+    http: &reqwest::Client,
+    url: &str,
+    query: &[(&str, String)],
+    auth: &TerminalInfo,
+) -> AppResult<()> {
+    log_request("DELETE", url, Some(auth), &log_query(query));
+    let response = http
+        .delete(url)
+        .header(TOKEN_NAME, build_authorization(auth))
+        .query(query)
+        .send()
+        .await
+        .map_err(AppError::from_reqwest)?;
+
     response_ok(response).await
 }
 

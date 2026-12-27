@@ -36,11 +36,9 @@ const AppSmsView = page(() => import("@/views/desktop/app/sms/AppSmsView.vue"));
 const AppTotpView = page(() => import("@/views/desktop/app/otp/AppTotpView.vue"));
 const MusicHeaderView = page(() => import("@/views/desktop/app/music/MusicHeaderView.vue"));
 const MusicDetailView = page(() => import("@/views/desktop/app/music/MusicDetailView.vue"));
-// 「全部应用」分发到的原生 app 子页目前只有移动端实现，桌面端沿用移动端页面打开
-// const AppCallLogView = page(() => import("@/views/mobile/app/calllog/AppCallLogView.vue"));
-// const AppPhotoAlbumsView = page(() => import("@/views/mobile/app/photo/AppPhotoAlbumsView.vue"));
-// const AppPhotoImagesView = page(() => import("@/views/mobile/app/photo/AppPhotoImagesView.vue"));
-// const App2048View = page(() => import("@/views/mobile/app/game2048/App2048View.vue"));
+// 「全部应用」分发到的相册由桌面端独立实现，不复用移动端视图
+const AppPhotoAlbumsView = page(() => import("@/views/desktop/app/photo/AppPhotoAlbumsView.vue"));
+const AppPhotoImagesView = page(() => import("@/views/desktop/app/photo/AppPhotoImagesView.vue"));
 
 const BASE_MENU_GROUPS = [
   {
@@ -119,8 +117,8 @@ const desktopPages = [
   { key: PAGE_KEYS.music, titleKey: "menu.app.music", component: MusicHeaderView },
   { key: PAGE_KEYS.musicDetail, titleKey: "app.music.songs", component: MusicDetailView },
   // { key: PAGE_KEYS.calllog, titleKey: "menu.app.calllog", component: AppCallLogView },
-  // { key: PAGE_KEYS.photo, titleKey: "menu.app.photo", component: AppPhotoAlbumsView },
-  // { key: PAGE_KEYS.photoImages, titleKey: "app.photo.images", component: AppPhotoImagesView },
+  { key: PAGE_KEYS.photo, titleKey: "menu.app.photo", component: AppPhotoAlbumsView },
+  { key: PAGE_KEYS.photoImages, titleKey: "app.photo.images", component: AppPhotoImagesView },
   // { key: PAGE_KEYS.game2048, titleKey: "menu.app.game2048", component: App2048View },
 ];
 
