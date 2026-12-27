@@ -52,7 +52,7 @@ const propsInfo = [
 </script>
 
 <template>
-  <ScExampleBlock title="ScPopupMenu" description="sc 体系锚定弹出菜单（对齐 Android PopupMenu），统一移动 appbar「更多」溢出菜单与桌面工具栏下拉菜单。触发形态由页面指定：不传 #trigger 时用内置 more 图标按钮，传 #trigger 时用自定义按钮（v-bind=&quot;bind&quot; 补齐 ARIA 与开关）。组件只管开关、选中与关闭语义，业务动作走 @select；返回键、外部点击、Escape 内聚，样式全走 sc 令牌。"
+  <ScExampleBlock title="ScPopupMenu" description="sc 体系锚定弹出菜单（对齐 Android PopupMenu），统一移动 appbar「更多」溢出菜单与桌面工具栏下拉菜单。触发形态由页面指定：不传 #trigger 时用内置 more 图标按钮，传 #trigger 时用自定义按钮（v-bind=&quot;bind&quot; 补齐 ARIA 与开关）。组件只管开关、选中与关闭语义，业务动作走 @select；返回键、外部点击、Escape 与全应用互斥内聚，样式全走 sc 令牌。"
     :code="code" :props-info="propsInfo">
     <div style="display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 420px">
       <div style="display: inline-flex; align-items: center; gap: 12px; padding: 4px 8px; border-radius: var(--sc-radius-md); background: var(--sc-primary)">

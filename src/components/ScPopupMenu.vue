@@ -6,10 +6,16 @@
  *   - #trigger 作用域 { open, toggle, bind }，bind 含 aria-haspopup / aria-expanded /
  *     disabled / onClick，页面用 v-bind="bind" 补齐自定义按钮的 ARIA 与开关；
  *   - 不传 #trigger 时渲染内置 more_vert 图标按钮（移动端 appbar 品牌底，前景 --sc-on-primary）。
- * 返回键经 useBackHandler 接管，外部点击与 Escape 由组件自行收起。
+ * 返回键经 useBackHandler 接管，外部点击与 Escape 由组件自行收起；
+ * 全应用互斥：同一时刻只允许一个 ScPopupMenu 展开，避免网格中多组菜单并存。
  * 弹出层是 --sc-surface 浅底 + --sc-on-surface 深色菜单项，z-index 95
  * （高于 ScFullscreenDialog 50、低于 ScDialog 100）；align 控制左右贴边，皮肤按 data-platform 差异化。
  -->
+<script>
+// 模块级单例：组件根节点 @click.stop 会阻断冒泡，外部点击监听收不到
+// 「点另一个菜单按钮」的事件，因此由打开方主动收起已展开的菜单。
+let activeClose = null;
+</script>
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -40,9 +46,13 @@ const emit = defineEmits(["select"]);
 const open = ref(false);
 const root = ref(null);
 
-useBackHandler(open, () => {
+function close() {
+  if (!open.value) return;
   open.value = false;
-});
+  if (activeClose === close) activeClose = null;
+}
+
+useBackHandler(open, close);
 
 /** 交给 #trigger 作用域：自定义按钮 v-bind 后即可获得 ARIA 与开关能力。 */
 const bind = computed(() => ({
@@ -54,23 +64,29 @@ const bind = computed(() => ({
 
 function toggle() {
   if (props.disabled) return;
-  open.value = !open.value;
+  if (open.value) {
+    close();
+    return;
+  }
+  activeClose?.();
+  open.value = true;
+  activeClose = close;
 }
 
 function choose(item) {
   if (item.disabled) return;
-  open.value = false;
+  close();
   emit("select", item.key);
 }
 
 function onDocumentClick(event) {
   if (!open.value) return;
   if (root.value?.contains(event.target)) return;
-  open.value = false;
+  close();
 }
 
 function onKeydown(event) {
-  if (event.key === "Escape") open.value = false;
+  if (event.key === "Escape") close();
 }
 
 onMounted(() => {
@@ -78,6 +94,7 @@ onMounted(() => {
   document.addEventListener("keydown", onKeydown);
 });
 onBeforeUnmount(() => {
+  close();
   document.removeEventListener("click", onDocumentClick);
   document.removeEventListener("keydown", onKeydown);
 });

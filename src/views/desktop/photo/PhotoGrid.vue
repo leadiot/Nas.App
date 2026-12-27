@@ -163,6 +163,11 @@ function labelOf(item, index) {
   border-color: var(--sc-primary-border);
 }
 
+/* 展开菜单的卡片抬到最上层，避免菜单被相邻卡片盖住 */
+.photo-card:has(.sc-popup-menu__pop) {
+  z-index: 30;
+}
+
 .photo-card--selected {
   border-color: var(--sc-primary);
 }
