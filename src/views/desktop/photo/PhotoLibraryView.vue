@@ -1,0 +1,755 @@
+<!-- 桌面端照片库：首页快捷入口进入，分组卡片 + 缩略图网格 + 智能筛选 + 详情抽屉。 -->
+<script setup>
+import ScButton from "@/components/ScButton.vue";
+import ScDialog from "@/components/ScDialog.vue";
+import ScIcon from "@/components/ScIcon.vue";
+import ScPage from "@/components/ScPage.vue";
+import ScTabs from "@/components/ScTabs.vue";
+import { computed, onActivated, onDeactivated, onMounted, reactive, ref, watch } from "vue";
+import {
+  photoGroups,
+  remoteMediaUrl,
+} from "@/api";
+import {
+  fileMetaCaps,
+  createTag,
+  deleteTag,
+  loadFileRemark,
+  loadFileTags,
+  renameTag,
+} from "@/composables/useFileMeta";
+import {
+  PHOTO_TABS,
+  photoIntent,
+  requestCityFilter,
+  requestPersonGroup,
+  usePhotoLibrary,
+} from "@/composables/usePhotoLibrary";
+import {
+  photoName,
+  photoParseStatus,
+  usePhotoActions,
+} from "@/composables/usePhotoActions";
+import { toastError, toastSuccess } from "@/composables/useToast";
+import { t } from "@/i18n";
+import { goTo } from "@/navigate";
+import { PAGE_KEYS } from "@/pageKeys";
+import { openFilePreview } from "@/views/common/filePreview";
+import FileShareDialog from "@/views/common/FileShareDialog.vue";
+import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
+import { errorText } from "@/utils/format";
+import PhotoFilterPanel from "./PhotoFilterPanel.vue";
+import PhotoGrid from "./PhotoGrid.vue";
+import PhotoInfoDialog from "./PhotoInfoDialog.vue";
+
+const lib = usePhotoLibrary();
+const actions = usePhotoActions();
+const state = lib.state;
+
+const keyword = ref("");
+const showFilter = ref(false);
+const badges = reactive({});
+const albums = ref([]);
+const dialog = ref(null);
+const form = reactive({ id: "", namec: "" });
+const metaTarget = ref([]);
+const metaOpen = ref(false);
+const infoItem = ref(null);
+const infoOpen = ref(false);
+const shareTarget = ref(null);
+const shareOpen = ref(false);
+const active = ref(false);
+const pickerReturn = ref(false);
+let searchTimer = null;
+let handledIntent = photoIntent.token;
+
+const tabItems = computed(() => PHOTO_TABS.map((item) => ({ key: item.key, labelKey: item.labelKey })));
+const currentTab = computed(() => PHOTO_TABS.find((item) => item.key === state.tab) ?? PHOTO_TABS[0]);
+const selectedCount = computed(() => state.selected.size);
+const inAlbum = computed(() => state.tab === "album" && lib.inGroup.value);
+const canManageGroups = computed(() => state.tab === "album" || state.tab === "tag" || (state.tab === "faceGroup" && !lib.inGroup.value));
+const canShowFilter = computed(() => state.tab === "all" && !lib.inGroup.value);
+
+function groupIcon() {
+  return (
+    { date: "calendar_month", tag: "label", album: "image", faceGroup: "group" }[state.tab] ?? "image"
+  );
+}
+
+function groupDisplay(row) {
+  return lib.groupLabel(row) || t("photo.group.unnamedFace", { id: row.id });
+}
+
+function onKeywordInput() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => lib.setKeyword(keyword.value), 300);
+}
+
+function onSelectTab(key) {
+  showFilter.value = false;
+  lib.setTab(key);
+}
+
+/** 对当前页限量加载标签/备注角标，避免一次拉取过多请求。 */
+async function loadBadges() {
+  const ids = state.photos.map((item) => String(item.resId)).filter(Boolean);
+  if (!ids.length || (!fileMetaCaps.tags && !fileMetaCaps.remark)) {
+    Object.keys(badges).forEach((key) => delete badges[key]);
+    return;
+  }
+  const result = {};
+  const runLimited = async (list, worker) => {
+    let cursor = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(6, list.length) }, async () => {
+        while (cursor < list.length) {
+          await worker(list[cursor++]);
+        }
+      }),
+    );
+  };
+  await runLimited(ids, async (id) => {
+    const entry = (result[id] ??= {});
+    if (fileMetaCaps.tags) {
+      const list = await loadFileTags(id).catch(() => []);
+      entry.tagged = Array.isArray(list) && list.length > 0;
+    }
+    if (fileMetaCaps.remark) {
+      const remark = await loadFileRemark(id).catch(() => "");
+      entry.remark = Boolean(remark);
+    }
+  });
+  Object.keys(badges).forEach((key) => delete badges[key]);
+  Object.assign(badges, result);
+}
+
+watch(() => state.photos, loadBadges, { deep: false });
+
+function openViewer(item, index) {
+  const url = lib.thumbUrl(String(item.resId)) || remoteMediaUrl(String(item.resId));
+  const entries = state.photos.map((photo) => ({
+    ...photo,
+    kind: "image",
+    path: lib.thumbUrl(String(photo.resId)) || remoteMediaUrl(String(photo.resId)),
+    name: photoName(photo),
+    resId: String(photo.resId),
+    local: false,
+  }));
+  openFilePreview(entries[index] ?? { ...item, kind: "image", path: url, resId: String(item.resId), local: false }, entries);
+  goTo(PAGE_KEYS.imageViewer);
+}
+
+function openMeta(ids) {
+  metaTarget.value = [...new Set(ids.map(String).filter(Boolean))];
+  metaOpen.value = true;
+}
+
+function openInfo(item) {
+  infoItem.value = item;
+  infoOpen.value = true;
+}
+
+function openShare(item) {
+  shareTarget.value = { id: String(item.resId), name: photoName(item) };
+  shareOpen.value = true;
+}
+
+async function loadAlbums() {
+  try {
+    const result = await photoGroups("album", 1, 100);
+    albums.value = result.items ?? [];
+  } catch (e) {
+    toastError(errorText(e));
+  }
+}
+
+function openNameDialog(mode, row = null) {
+  pickerReturn.value = mode === "createAlbum" && dialog.value === "pickAlbum";
+  form.id = row ? String(row.id) : "";
+  form.namec = row ? groupDisplay(row) : "";
+  dialog.value = mode;
+}
+
+function openDeleteDialog(mode, row) {
+  form.id = String(row.id);
+  form.namec = groupDisplay(row);
+  dialog.value = mode;
+}
+
+async function saveName() {
+  const name = form.namec.trim();
+  if (!name) {
+    toastError(t("photo.group.albumName"));
+    return;
+  }
+  let ok = false;
+  if (dialog.value === "createAlbum") {
+    ok = await actions.createAlbum(name);
+  } else if (dialog.value === "createTag") {
+    ok = await createTag(name).then(() => true).catch((e) => { toastError(errorText(e)); return false; });
+    if (ok) toastSuccess(t("photo.notice.tagCreated"));
+  } else if (dialog.value === "renameAlbum") {
+    ok = await actions.renameAlbum(form.id, name);
+  } else if (dialog.value === "renameTag") {
+    ok = await renameTag(form.id, name).then(() => true).catch((e) => { toastError(errorText(e)); return false; });
+    if (ok) toastSuccess(t("photo.notice.tagRenamed"));
+  } else if (dialog.value === "renameFace") {
+    ok = await actions.renameFaceGroup(form.id, name);
+  }
+  if (ok) {
+    dialog.value = null;
+    if (pickerReturn.value) {
+      pickerReturn.value = false;
+      await openAlbumPicker(metaTarget.value);
+    } else {
+      lib.refresh();
+    }
+  }
+}
+
+async function confirmDelete() {
+  let ok = false;
+  if (dialog.value === "deleteAlbum") {
+    ok = await actions.deleteAlbum(form.id);
+  } else if (dialog.value === "deleteTag") {
+    ok = await deleteTag([form.id]).then(() => true).catch((e) => { toastError(errorText(e)); return false; });
+    if (ok) toastSuccess(t("photo.notice.tagDeleted"));
+  }
+  if (ok) {
+    dialog.value = null;
+    lib.backToGroups();
+  }
+}
+
+async function openAlbumPicker(ids) {
+  await loadAlbums();
+  metaTarget.value = [...new Set(ids.map(String).filter(Boolean))];
+  dialog.value = "pickAlbum";
+}
+
+async function chooseAlbum(album) {
+  const ok = await actions.addToAlbum(album.id, metaTarget.value, album.namec || album.name || "");
+  if (ok) {
+    dialog.value = null;
+    lib.clearSelect();
+  }
+}
+
+async function confirmRemoveAlbum() {
+  const ok = await actions.removeFromAlbum(String(state.activeGroup?.id ?? ""), metaTarget.value);
+  if (ok) {
+    dialog.value = null;
+    lib.hideLocal(metaTarget.value);
+  }
+}
+
+async function confirmDeletePhotos() {
+  const ok = await actions.deletePhotos(metaTarget.value);
+  if (ok) {
+    dialog.value = null;
+    lib.hideLocal(metaTarget.value);
+  }
+}
+
+function onGridAction({ key, item }) {
+  const ids = [String(item.resId)];
+  if (key === "open") {
+    openViewer(item, state.photos.findIndex((photo) => photo.resId === item.resId));
+  } else if (key === "info") {
+    openInfo(item);
+  } else if (key === "meta") {
+    openMeta(ids);
+  } else if (key === "addAlbum") {
+    openAlbumPicker(ids);
+  } else if (key === "removeAlbum") {
+    metaTarget.value = ids;
+    dialog.value = "removeAlbum";
+  } else if (key === "share") {
+    openShare(item);
+  } else if (key === "wallpaper") {
+    actions.applyWallpaper(item.resId, photoName(item));
+  } else if (key === "delete") {
+    metaTarget.value = ids;
+    dialog.value = "deletePhotos";
+  }
+}
+
+function onBatchAction(type) {
+  const ids = lib.selectedIds.value;
+  if (!ids.length) {
+    return;
+  }
+  if (type === "addAlbum") {
+    openAlbumPicker(ids);
+  } else if (type === "meta") {
+    openMeta(ids);
+  } else if (type === "delete") {
+    metaTarget.value = ids;
+    dialog.value = "deletePhotos";
+  } else if (type === "removeAlbum") {
+    metaTarget.value = ids;
+    dialog.value = "removeAlbum";
+  }
+}
+
+function viewCity(city) {
+  infoOpen.value = false;
+  requestCityFilter(city);
+  applyIntent();
+}
+
+function viewPerson() {
+  infoOpen.value = false;
+  requestPersonGroup();
+  applyIntent();
+}
+
+function applyIntent() {
+  if (handledIntent === photoIntent.token) {
+    return;
+  }
+  handledIntent = photoIntent.token;
+  if (photoIntent.person) {
+    lib.setTab("faceGroup");
+  } else if (photoIntent.city) {
+    showFilter.value = false;
+    lib.setTab("all");
+    lib.applyFilter({ key: photoIntent.city });
+  }
+}
+
+function locateDir() {
+  infoOpen.value = false;
+  goTo(PAGE_KEYS.devices);
+}
+
+onMounted(() => {
+  active.value = true;
+  lib.state.tab === "all" ? lib.loadPhotos(true) : lib.loadGroups(true);
+  applyIntent();
+});
+onActivated(() => {
+  if (!active.value) {
+    active.value = true;
+    lib.refresh();
+  }
+  applyIntent();
+});
+onDeactivated(() => {
+  active.value = false;
+});
+</script>
+
+<template>
+  <ScPage :title="$t('photo.library.title')" layout="fill">
+    <template #actions>
+      <div class="pl-toolbar">
+        <input
+          v-model="keyword"
+          class="pl-search"
+          type="search"
+          :placeholder="$t('photo.action.search')"
+          @input="onKeywordInput"
+          @keyup.enter="lib.setKeyword(keyword)"
+        />
+        <ScButton v-if="canShowFilter" :type="showFilter ? 'primary' : 'default'" @click="showFilter = !showFilter">
+          {{ $t("photo.action.filter") }}
+        </ScButton>
+        <ScButton @click="lib.refresh()">
+          <ScIcon name="refresh" />
+          {{ $t("photo.action.refresh") }}
+        </ScButton>
+        <ScButton @click="lib.toggleSelectMode()">
+          {{ state.selectMode ? $t("photo.action.cancelSelect") : $t("photo.action.select") }}
+        </ScButton>
+        <ScButton v-if="state.tab === 'album' && !lib.inGroup.value" type="primary" @click="openNameDialog('createAlbum')">
+          <ScIcon name="add" />
+          {{ $t("photo.group.newAlbum") }}
+        </ScButton>
+        <ScButton v-if="state.tab === 'tag' && !lib.inGroup.value && fileMetaCaps.tags" type="primary" @click="openNameDialog('createTag')">
+          <ScIcon name="add" />
+          {{ $t("photo.group.newTag") }}
+        </ScButton>
+      </div>
+    </template>
+
+    <div class="pl-body">
+      <div class="pl-head">
+        <ScTabs
+          :model-value="state.tab"
+          :items="tabItems"
+          :aria-label="$t('photo.library.title')"
+          @change="onSelectTab"
+        />
+        <ScButton v-if="lib.inGroup.value" variant="text" @click="lib.backToGroups()">
+          {{ $t("photo.group.back") }}
+        </ScButton>
+      </div>
+
+      <div v-if="state.error" class="pl-error">{{ state.error }}</div>
+
+      <PhotoFilterPanel
+        v-if="showFilter && canShowFilter"
+        :filter="state.filter"
+        @apply="lib.applyFilter"
+        @reset="lib.resetFilter"
+      />
+
+      <!-- 分组卡片列表 -->
+      <div v-if="lib.showingGroups.value" class="pl-groups">
+        <div v-if="state.groupLoading && !state.groups.length" class="pl-state">{{ $t("common.state.loading") }}</div>
+        <div v-else-if="!state.groups.length" class="pl-state">{{ $t("photo.group.empty") }}</div>
+        <div v-else class="pl-group-grid">
+          <div
+            v-for="row in state.groups"
+            :key="String(row.id)"
+            class="pl-group-card"
+            @click="lib.openGroup(row)"
+          >
+            <img v-if="row.cover" class="pl-group-card__cover" :src="row.cover" loading="lazy" alt="" />
+            <span v-else class="pl-group-card__icon"><ScIcon :name="groupIcon()" /></span>
+            <span class="pl-group-card__body">
+              <span class="pl-group-card__name">{{ groupDisplay(row) }}</span>
+              <span class="pl-group-card__meta">{{ row.qty }} {{ $t("photo.group.photos") }}</span>
+            </span>
+            <span v-if="canManageGroups" class="pl-group-card__actions" @click.stop>
+              <ScButton
+                v-if="state.tab === 'album' || state.tab === 'tag' || state.tab === 'faceGroup'"
+                variant="text"
+                icon
+                :aria-label="$t('photo.group.rename')"
+                @click="openNameDialog(state.tab === 'album' ? 'renameAlbum' : state.tab === 'tag' ? 'renameTag' : 'renameFace', row)"
+              >
+                <ScIcon name="edit" />
+              </ScButton>
+              <ScButton
+                v-if="state.tab === 'album' || state.tab === 'tag'"
+                variant="text"
+                icon
+                :aria-label="$t('photo.group.delete')"
+                @click="openDeleteDialog(state.tab === 'album' ? 'deleteAlbum' : 'deleteTag', row)"
+              >
+                <ScIcon name="delete" />
+              </ScButton>
+            </span>
+          </div>
+        </div>
+        <div v-if="lib.hasMoreGroups.value" class="pl-more">
+          <ScButton :disabled="state.groupLoading" @click="lib.loadMoreGroups()">
+            {{ $t("common.action.more") }}
+          </ScButton>
+        </div>
+      </div>
+
+      <!-- 照片网格 -->
+      <div v-else class="pl-photos">
+        <div v-if="state.photoLoading && !state.photos.length" class="pl-state">{{ $t("common.state.loading") }}</div>
+        <div v-else-if="!state.photos.length" class="pl-state">
+          <p>{{ $t("photo.empty.title") }}</p>
+          <p class="pl-state__hint">{{ $t("photo.empty.hint") }}</p>
+        </div>
+        <PhotoGrid
+          v-else
+          :photos="state.photos"
+          :selected="state.selected"
+          :select-mode="state.selectMode"
+          :thumb-url="lib.thumbUrl"
+          :fallback-url="lib.fallbackUrl"
+          :parse-status="photoParseStatus"
+          :in-album="inAlbum"
+          :badges="badges"
+          @open="({ item, index }) => openViewer(item, index)"
+          @select="lib.toggleSelect"
+          @action="onGridAction"
+        />
+        <div v-if="lib.hasMorePhotos.value" class="pl-more">
+          <ScButton :disabled="state.photoLoading" @click="lib.loadMorePhotos()">
+            {{ $t("common.action.more") }}
+          </ScButton>
+        </div>
+      </div>
+
+      <!-- 批量选择操作条 -->
+      <div v-if="state.selectMode" class="pl-selection-bar">
+        <span class="pl-selection-bar__count">{{ selectedCount }} {{ $t("photo.group.photos") }}</span>
+        <ScButton variant="text" @click="lib.selectAll()">{{ $t("photo.action.selectAll") }}</ScButton>
+        <ScButton @click="onBatchAction('addAlbum')">{{ $t("photo.action.addAlbum") }}</ScButton>
+        <ScButton v-if="lib.inGroup.value && state.tab === 'album'" @click="onBatchAction('removeAlbum')">
+          {{ $t("photo.action.removeAlbum") }}
+        </ScButton>
+        <ScButton v-if="fileMetaCaps.tags || fileMetaCaps.remark" @click="onBatchAction('meta')">
+          {{ $t("photo.action.meta") }}
+        </ScButton>
+        <ScButton type="danger" @click="onBatchAction('delete')">{{ $t("photo.action.delete") }}</ScButton>
+        <ScButton variant="text" @click="lib.toggleSelectMode(false)">{{ $t("photo.action.cancelSelect") }}</ScButton>
+      </div>
+    </div>
+
+    <!-- 命名 / 删除 / 加入相册 / 移出相册 / 删除原文件弹层 -->
+    <ScDialog
+      :open="['createAlbum', 'createTag', 'renameAlbum', 'renameTag', 'renameFace'].includes(dialog)"
+      :title="
+        dialog === 'createAlbum'
+          ? $t('photo.group.newAlbum')
+          : dialog === 'createTag'
+            ? $t('photo.group.newTag')
+            : $t('photo.group.rename')
+      "
+      @close="dialog = null"
+    >
+      <label class="pl-field">
+        <span>{{ state.tab === 'tag' ? $t('photo.group.tagName') : state.tab === 'faceGroup' ? $t('photo.group.faceName') : $t('photo.group.albumName') }}</span>
+        <input v-model="form.namec" @keyup.enter="saveName" />
+      </label>
+      <template #actions>
+        <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="primary" @click="saveName">{{ $t("common.action.save") }}</ScButton>
+      </template>
+    </ScDialog>
+
+    <ScDialog
+      :open="['deleteAlbum', 'deleteTag', 'removeAlbum', 'deletePhotos'].includes(dialog)"
+      :title="
+        dialog === 'deletePhotos'
+          ? $t('photo.action.delete')
+          : dialog === 'removeAlbum'
+            ? $t('photo.action.removeAlbum')
+            : $t('photo.group.delete')
+      "
+      @close="dialog = null"
+    >
+      <p class="pl-hint">
+        {{ dialog === 'deletePhotos'
+          ? $t('photo.action.deleteHint', { count: metaTarget.length })
+          : dialog === 'removeAlbum'
+            ? $t('photo.action.removeAlbumHint', { name: lib.groupLabel(state.activeGroup) })
+            : dialog === 'deleteTag'
+              ? $t('photo.group.deleteTagHint', { name: form.namec })
+              : $t('photo.group.deleteHint', { name: form.namec }) }}
+      </p>
+      <template #actions>
+        <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="danger" @click="dialog === 'deletePhotos' ? confirmDeletePhotos() : dialog === 'removeAlbum' ? confirmRemoveAlbum() : confirmDelete()">
+          {{ $t("common.action.confirm") }}
+        </ScButton>
+      </template>
+    </ScDialog>
+
+    <ScDialog :open="dialog === 'pickAlbum'" :title="$t('photo.album.picker')" @close="dialog = null">
+      <div v-if="!albums.length" class="pl-state">{{ $t("photo.album.empty") }}</div>
+      <div v-else class="pl-album-list">
+        <button
+          v-for="album in albums"
+          :key="String(album.id)"
+          type="button"
+          class="pl-album-item"
+          @click="chooseAlbum(album)"
+        >
+          {{ album.namec || album.name }}
+        </button>
+      </div>
+      <template #actions>
+        <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="primary" @click="openNameDialog('createAlbum')">{{ $t("photo.group.newAlbum") }}</ScButton>
+      </template>
+    </ScDialog>
+
+    <FileMetaDialog v-model:open="metaOpen" :res-ids="metaTarget" @changed="lib.refresh()" />
+    <PhotoInfoDialog
+      v-model:open="infoOpen"
+      :item="infoItem"
+      @view-city="viewCity"
+      @view-person="viewPerson"
+      @locate-dir="locateDir"
+    />
+    <FileShareDialog v-model:open="shareOpen" :file="shareTarget" />
+  </ScPage>
+</template>
+
+<style scoped>
+.pl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pl-search {
+  width: 200px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--sc-outline);
+  border-radius: 6px;
+  background: var(--sc-surface);
+  color: var(--sc-on-surface);
+  font-size: 13px;
+}
+
+.pl-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 24px;
+}
+
+.pl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pl-error {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--sc-error-container);
+  color: var(--sc-on-error-container);
+  font-size: 13px;
+}
+
+.pl-state {
+  padding: 48px 0;
+  color: var(--sc-on-surface-hint);
+  text-align: center;
+}
+
+.pl-state__hint {
+  font-size: 12px;
+}
+
+.pl-group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.pl-group-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--sc-outline);
+  border-radius: 10px;
+  background: var(--sc-surface);
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.pl-group-card:hover {
+  border-color: var(--sc-primary-border);
+  background: var(--hover);
+}
+
+.pl-group-card__cover,
+.pl-group-card__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--sc-primary-container);
+  color: var(--sc-on-primary-container);
+  object-fit: cover;
+}
+
+.pl-group-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pl-group-card__name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-group-card__meta {
+  color: var(--sc-on-surface-hint);
+  font-size: 12px;
+}
+
+.pl-group-card__actions {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+
+.pl-more {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+
+.pl-selection-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--sc-outline);
+  border-radius: 10px;
+  background: var(--sc-surface);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.pl-selection-bar__count {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.pl-field input {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--sc-outline);
+  border-radius: 6px;
+  background: var(--sc-surface);
+  color: var(--sc-on-surface);
+}
+
+.pl-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.pl-album-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.pl-album-item {
+  padding: 10px 12px;
+  border: 1px solid var(--sc-outline);
+  border-radius: 6px;
+  background: var(--sc-surface);
+  color: var(--sc-on-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pl-album-item:hover {
+  border-color: var(--sc-primary-border);
+  background: var(--hover);
+}
+</style>
