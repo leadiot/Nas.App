@@ -100,6 +100,8 @@ function toItem(raw) {
     }
   }
   return {
+    // 保留后台解析字段（exifJson / shootTime / city / faceCount 等），供照片信息弹窗展示
+    ...raw,
     name: raw?.name || baseName(path),
     src,
     path,

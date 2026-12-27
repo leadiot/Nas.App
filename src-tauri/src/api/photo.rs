@@ -59,6 +59,8 @@ pub struct PhotoGroupItem {
     pub namec: String,
     #[serde(deserialize_with = "super::de::i64_or_string")]
     pub qty: i64,
+    #[serde(alias = "face_id", deserialize_with = "super::de::text")]
+    pub face_id: String,
     pub cover: String,
     #[serde(rename = "type", deserialize_with = "super::de::i64_or_string")]
     pub group_type: i64,
@@ -533,6 +535,16 @@ mod tests {
         assert_eq!(body["namec"], "旅行");
         assert!(body.get("headerId").is_none());
         assert!(body.get("resId").is_none());
+    }
+
+    #[test]
+    fn parses_face_group_face_id() {
+        let groups: PageResult<PhotoGroupItem> = serde_json::from_str(
+            r#"{"totalItems":"1","totalPages":"1","items":[{"id":"1","namec":"张三","qty":3,"face_id":"2136961539889041408"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(groups.items[0].face_id, "2136961539889041408");
+        assert_eq!(groups.items[0].namec, "张三");
     }
 
     #[test]

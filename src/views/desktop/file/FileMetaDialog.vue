@@ -23,7 +23,7 @@ const single = computed(() => ids.value.length === 1);
 
 <template>
   <ScDialog
-    v-model="open"
+    v-model:open="open"
     :title="$t('files.meta.title')"
     width="520px"
     @close="open = false"

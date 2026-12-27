@@ -15,6 +15,7 @@
 | 管理动作 | 查看、加入/移出相册、**手动打/删 TAG、写备注（文件级通用能力）**、批量选删、设为壁纸、分享；删除原文件（软删进回收站） |
 | 解析能力 | 展示后台 EXIF / GPS / 主色 / 人脸解析结果，支持智能筛选、照片详情、人像分组与重命名；人脸框叠加与地点聚合按服务端接口就绪情况分阶段 |
 | 缩略图（已落地） | 服务端 `GET /Api/NasFile/Vt/{id}` 输出 360px WebP（质量 80，保留透明），存量 `.jpg/.png` 首次访问按原图重编码；客户端网格走 `Vt`，404 逐项回退 `Vf` 原图，查看器始终 `Vf` |
+| 人脸裁剪图（已落地） | 后台分析输出 160×160 WebP（质量 80，保留 Alpha）到 `nas/faces/{userCodes}/{image_id}_{n}.webp`；`GET /Api/NasFile/Face/{faceId}` 优先 WebP，命中存量 JPG 或缓存缺失时按人脸框从原图重编码并原子落盘、清理旧文件 |
 | 服务端协同项 | 缩略图端点、人脸列表接口、人脸封面赋值、月份 `type` 过滤；与客户端解耦，不阻塞 T1~T6 |
 | 远期 AI 能力 | 仅规划与架构预留，**短期不实现**（见 §7） |
 | 文件类型判定（前置） | 复用 `scm_res_ext` 让用户维护「后缀 → kind」映射，替换两端硬编码；`kind=41` 协议口径不变（见 `docs/spec/file-metadata/spec.md` §7） |
@@ -36,7 +37,7 @@
 | 月份 | `/NasDocImageDate/Pages` | `/NasDocImageDate/Images` | `id`, `date`（如 `2026-12`）, `qty` |
 | 标签（**调整为文件级**） | `GET /NasResTag/List`（标签字典） | `GET /NasResFileTag/Files?kind=41`（文件级关联） | `id`, `namec`, `qty`；详见 `docs/spec/file-metadata/spec.md` |
 | 自建相册 | `/NasAppPhotoHeader/Pages` | `/NasAppPhotoHeader/Images` | `id`, `namec`, `qty`, `cover` |
-| 人像 | `/NasDocImageFaceGroup/Pages` | `/NasDocImageFaceGroup/Images` | `id`, `namec`, `qty` |
+| 人像 | `/NasDocImageFaceGroup/Pages` | `/NasDocImageFaceGroup/Images` | `id`, `namec`, `qty`, `face_id`（默认展示人脸） |
 | 全部照片 | `GET /NasResFile/Pages?opt=2&kind=41&dir_id=0` | 同左 | `FileEntry` 现有结构 |
 
 `/Images` 的 `NasDocImageDvo` 条目字段：`id`（`nas_doc_image` 分析记录主键，**不是文件 resId**）、`res_id`（`nas_res_file.id`，用于 Vf 预览、软删、分享、壁纸）、`dir_id`、`path`（服务端物理路径）、`name`、`size`、`width`、`height`、`shoot_time`、`shoot_date`、`exif_json`、`handle`、`result`、`update_time` 等。
@@ -100,11 +101,11 @@
 | --- | --- | --- | --- |
 | 拍摄时间 | `shoot_time`、`shoot_date`（拍摄月）、`create_date`（上传月），预聚合在 `nas_doc_image_date`（`type` 1/2/3） | `/NasDocImageDate/Pages`、`/NasDocImage/GetMonthStat`、`/NasDocImage/GetListCat`；`/Images` 条目随附 `shoot_time` | 月份分组、详情展示；注意 `/NasDocImageDate/Pages` 源码未过滤 `type`，拍摄月与上传月会混排 |
 | 拍摄地址 | EXIF GPS → `GeocoderService` 逆地址 → `country` / `province` / `city` / `address` / `location`、`lng` / `lat` | 随 `NasDocImageDvo` 直接下发（`/Images` 条目） | 地点分组、详情地址与坐标、跳转城市筛选 |
-| 人脸识别 | UltraFace 检测 + ArcFace 512 维特征，余弦相似度 ≥ 0.6 自动聚类；`nas_doc_image_face` 存 `confidence`、`box_x/y/width/height`（原图百分比坐标）、`face_image` 裁剪图；`nas_doc_image_face_group` 存 `namec`（可手动命名）、`qty`、`cover`、`face_id` | `/NasDocImageFaceGroup/Pages`、`/NasDocImageFaceGroup/Images`、`PUT /NasDocImageFaceGroup`（重命名） | 人像分组、人物 chip、人脸框叠加（需补 `/NasDocImageFace/List`）；`cover` 在 `NasDocImageFaceGroupDao` 中从未赋值，需降级为组内代表照片 Vf 链接 |
+| 人脸识别 | UltraFace 检测 + ArcFace 512 维特征，余弦相似度 ≥ 0.6 自动聚类；`nas_doc_image_face` 存 `confidence`、`box_x/y/width/height`、`face_image` 裁剪图（160×160 WebP，质量 80，保留 Alpha；`nas/faces/{userCodes}/{image_id}_{n}.webp`，兼容并按需重编码存量 `.jpg`）；`nas_doc_image_face_group` 存 `namec`（可手动命名）、`qty`、`face_id`（默认展示人脸）、`cover`（未启用） | `/NasDocImageFaceGroup/Pages`、`/NasDocImageFaceGroup/Images`、`PUT /NasDocImageFaceGroup`（重命名 / 切换 `face_id`）、`GET /Api/NasFile/Face/{faceId}`（WebP 人脸裁剪图） | 人像分组头像（客户端按 `face_id` 拼 `/NasFile/Face/{faceId}`）、人物 chip、人脸框叠加（需补 `/NasDocImageFace/List`）；组内多张人脸默认展示 `face_id`，后续可人工切换 |
 | 主色与画质 | `exif_json`（相机参数）、`width` / `height` / `ratio` / `format`、`color_count`、`handle` / `result` / `error_message`；`nas_doc_image_color(hex/name/percentage)` | `/Images` 条目随附主字段；`/NasDocImage/Pages` 支持 `colors`、`formats`、`ratios`、`from_size/to_size`、`prop/order` | 详情信息抽屉、解析中/失败角标、智能筛选 |
 | 目录归属 | `dir_id`、`path` | 随 `NasDocImageDvo` 下发 | 「在远端目录中定位」，同时用于私密空间过滤 |
 
-已确认的服务端能力边界（不改服务端即可实现的部分）：`/NasDocImage/Pages` 的 `SearchRequest` 已支持 `cat`（`sd` 拍摄日期 / `cd` 上传日期 / `md` 月份 / `tag`）、`cat_id`、`colors`、`formats`、`ratios`、`from_size`、`to_size`、`start_date`、`end_date`、`key`、`prop`、`order`；人脸方面仅支持分组重命名，**不支持手动合并 / 拆分人脸分组**。
+已确认的服务端能力边界（不改服务端即可实现的部分）：`/NasDocImage/Pages` 的 `SearchRequest` 已支持 `cat`（`sd` 拍摄日期 / `cd` 上传日期 / `md` 月份 / `tag`）、`cat_id`、`colors`、`formats`、`ratios`、`from_size`、`to_size`、`start_date`、`end_date`、`key`、`prop`、`order`；人脸方面支持分组重命名与 `face_id` 切换默认展示人脸，**不支持手动合并 / 拆分人脸分组**。
 
 ## 3. 现有代码问题（本次需一并修复）
 
@@ -164,7 +165,7 @@
 **1. 分组入口层**
 - 「月份」增加**拍摄日期 / 上传日期**口径切换，默认拍摄日期。因 `/NasDocImageDate/Pages` 未过滤 `type`，优先改用 `/NasDocImage/GetListCat` 取已分类树，或由服务端补 `type` 参数。
 - 新增「地点」分组（T7）：按 `province / city` 聚合，首版为**城市列表 + 照片数量**，点击进入该城市照片网格；**不做地图底图**，避免地图合规与额外依赖。
-- 「人像」分组展示 `namec`（未命名显示「未命名人像 #n」）、`qty`、封面，支持重命名（服务端 `PUT /NasDocImageFaceGroup` 已有）；封面缺失时降级为组内代表照片 Vf 直链。
+- 「人像」分组展示 `namec`（未命名显示「未命名人像 #n」）、`qty`、封面头像，支持重命名（服务端 `PUT /NasDocImageFaceGroup` 已有）。同一人可能识别出多张人脸，默认头像取分组 `face_id` 指向的那张，客户端按 `face_id` 拼 `GET /Api/NasFile/Face/{faceId}`；后续可人工修改 `face_id` 切换默认展示人脸，`cover` 字段暂不启用。
 - 「标签」分组展示文件级 TAG 字典（`nas_res_tag`），点击进该标签下的图片网格（`kind=41`）；新建/重命名/删除字典与给照片打标签统一调用 `docs/spec/file-metadata/spec.md` 定义的**本端**文件级元数据界面组件（桌面 `views/desktop/file/`、移动 `views/mobile/file/`），各端只维护一套，不跨端共用。
 
 **2. 智能筛选层（T6，零服务端改动）**
@@ -223,6 +224,7 @@
 - **多语言错误状态口径（2026-12-27 约定，完整契约见 `docs/spec/api-state-contract.md`）**：服务端不向多语言客户端返回中文提示，`code` 收敛为成功/失败二元标记（200 / 1000），`state` 为唯一业务语义载体；统一抛 `BusinessException(NasApiState.Xxx)`（`Scm.Net` 已将 `StateBusinessException` 合并入 `BusinessException`，按 `api.state.` 前缀自动填 `State`），保留鉴权键 `api.state.unauthorized` / `api.state.forbidden` 由客户端识别为登录态失效。客户端 `ApiEnvelope.state` / `AppError.state` 透传状态键，`errorText()` 按 `src/i18n/messages/common/` 三语渲染；相册相关 4 个服务（`PhotoDetail` / `PhotoHeader` / `DocImageFaceGroup` / `ResTag`）已完成状态化改造。当前 `Nas.Net/Libs/net11.0` 预编译 DLL 尚无 `State` 字段，故由 `Message` 兼容承载状态键，DLL 对齐后自动升级；历史中文异常与 `code = 401/403` 仅作旧服务端兼容回退。后端改进计划见 `D:/workspace/Git/Nas.Net/Docs/improvement-plan.md` IMP-01。
 - **月份类型混排**（见 2.6）：`/NasDocImageDate/Pages` 未按 `type` 过滤，拍摄月与上传月会混在一起，需改用 `/NasDocImage/GetListCat` 或请服务端补 `type` 参数。
 - **人脸封面与手动合并缺失**（见 2.6）：`NasDocImageFaceGroupDao.cover` 从未赋值，且服务端仅支持分组重命名，不支持合并/拆分人脸；客户端需降级展示，误分场景暂无法自助修复。
+- **桌面弹层显隐绑定踩坑**：`ScDialog` / `ScFullscreenDialog` / `ScActionSheet` 等统一用 `defineModel("open")`，必须用 `v-model:open` 或 `:open` + `@update:open`；误写 `v-model="open"` 会绑到 `modelValue`，点击按钮后弹窗静默不显示（无报错）。桌面 `PhotoInfoDialog.vue` 与 `FileMetaDialog.vue` 曾因此导致预览器「照片信息 / 标签与备注」按钮无响应，已修正；桌面 `ImageViewerView.vue::toItem` 同步保留原始解析字段（`exifJson` / `shootTime` / `city` / `faceCount` 等）供信息弹窗展示。
 
 ## 7. 远期 AI 能力规划（短期不实现）
 

@@ -12,7 +12,7 @@ import {
   photoSearch,
 } from "@/api";
 import { session } from "@/session";
-import { photoOriginalUrl, photoThumbUrl } from "@/utils/remoteUrl";
+import { photoFaceUrl, photoOriginalUrl, photoThumbUrl } from "@/utils/remoteUrl";
 
 export const PHOTO_TABS = Object.freeze([
   { key: "all", labelKey: "photo.tab.all" },
@@ -174,7 +174,13 @@ export function usePhotoLibrary() {
       if (seq !== requestSeq.groups) {
         return;
       }
-      state.groups = reset ? result.items : [...state.groups, ...result.items];
+      // 人像分组封面取 face_group.face_id 指向的人脸裁剪图；人工修改 face_id 后刷新即生效
+      const items = (result.items ?? []).map((row) =>
+        state.tab === "faceGroup"
+          ? { ...row, cover: photoFaceUrl(session.info?.host, row.faceId) || row.cover }
+          : row,
+      );
+      state.groups = reset ? items : [...state.groups, ...items];
       state.groupTotalPages = Math.max(1, Number(result.totalPages) || 1);
     } catch (e) {
       if (seq === requestSeq.groups) {

@@ -30,3 +30,13 @@ export function photoOriginalUrl(host, resId) {
   }
   return remoteFileUrl(host, `/NasFile/Vf/${encodeURIComponent(id)}`);
 }
+
+/** 人像分组默认头像（face_group.face_id 对应的人脸裁剪图，WebP 保留 Alpha）。 */
+export function photoFaceUrl(host, faceId) {
+  const id = String(faceId ?? "").trim();
+  if (!id || id === "0") {
+    return "";
+  }
+  // ?v=2 绕过旧版 JPEG 人脸图在 WebView 中的缓存
+  return remoteFileUrl(host, `/NasFile/Face/${encodeURIComponent(id)}?v=2`);
+}

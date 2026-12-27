@@ -57,7 +57,7 @@ watch(
 
 <template>
   <ScDialog
-    v-model="open"
+    v-model:open="open"
     :title="$t('photo.info.title')"
     width="520px"
     @close="open = false"
