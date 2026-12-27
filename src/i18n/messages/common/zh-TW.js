@@ -569,4 +569,22 @@ export default {
   "settings.window.closeActionQuit": "結束程式",
   "settings.window.remember": "記住視窗位置與大小",
   "settings.window.rememberHint": "啟動時恢復上次的視窗位置與大小。",
+
+  // api.state.*：服務端只回傳狀態鍵，前端依當前語系渲染
+  "api.state.unauthorized": "登入狀態已失效，請重新登入",
+  "api.state.forbidden": "無權存取此資源",
+  "api.state.invalid_param": "請求參數無效",
+  "api.state.duplicate": "記錄已存在",
+  "api.state.not_found": "記錄不存在",
+  "api.state.business_error": "操作失敗，請稍後重試",
+  "api.state.invalid_name": "名稱長度需在 1~64 字之間",
+  "api.state.response.data_missing": "伺服器未回傳有效資料，請稍後重試",
+  "api.state.photo.album.duplicate": "已存在相同名稱的相簿",
+  "api.state.photo.album.invalid": "相簿不存在或已失效",
+  "api.state.photo.detail.duplicate": "該照片已存在於此相簿中",
+  "api.state.photo.detail.invalid": "無效的相簿或照片",
+  "api.state.photo.face_group.duplicate": "已存在相同名稱的人像分組",
+  "api.state.photo.face_group.invalid": "人像分組不存在或已失效",
+  "api.state.photo.tag.duplicate": "已存在相同名稱的標籤",
+  "api.state.photo.tag.invalid": "標籤不存在或已失效",
 };

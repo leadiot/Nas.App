@@ -80,8 +80,8 @@ struct TagRename {
     namec: String,
 }
 
+/// 服务端 DTO 为 snake_case，请求体不使用 camelCase 转换。
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct FileTagBody {
     res_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -91,7 +91,6 @@ struct FileTagBody {
 }
 
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct FileRemarkBody {
     res_id: String,
     remark: String,
@@ -389,8 +388,8 @@ mod tests {
             namec: None,
         };
         let json = serde_json::to_value(&by_id).unwrap();
-        assert_eq!(json["resId"], "1");
-        assert_eq!(json["tagId"], "2");
+        assert_eq!(json["res_id"], "1");
+        assert_eq!(json["tag_id"], "2");
         assert!(json.get("namec").is_none());
 
         let by_name = FileTagBody {
@@ -400,6 +399,6 @@ mod tests {
         };
         let json = serde_json::to_value(&by_name).unwrap();
         assert_eq!(json["namec"], "新标签");
-        assert!(json.get("tagId").is_none());
+        assert!(json.get("tag_id").is_none());
     }
 }

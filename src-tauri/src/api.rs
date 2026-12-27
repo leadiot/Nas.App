@@ -54,9 +54,27 @@ const CODE_UNAUTHORIZED: i32 = 401;
 const CODE_FORBIDDEN: i32 = 403;
 
 /// 鉴权失败单独归类，后台任务据此刷新令牌而不是当成普通错误。
+/// 面向多语言场景的业务状态键前缀。服务端只返回状态键，前端按当前语种渲染。
+pub(crate) const API_STATE_PREFIX: &str = "api.state.";
+/// 保留状态键：客户端据此映射鉴权失效并触发刷新令牌/重新绑定。
+pub(crate) const API_STATE_UNAUTHORIZED: &str = "api.state.unauthorized";
+pub(crate) const API_STATE_FORBIDDEN: &str = "api.state.forbidden";
+
+fn is_auth_state(state: &str) -> bool {
+    matches!(state, API_STATE_UNAUTHORIZED | API_STATE_FORBIDDEN)
+}
+
 fn auth_error(code: i32) -> Option<AppError> {
     matches!(code, CODE_UNAUTHORIZED | CODE_FORBIDDEN)
-        .then(|| AppError::Unauthorized("登录状态已失效".to_string()))
+        .then(|| AppError::Unauthorized(format!("{API_STATE_PREFIX}unauthorized")))
+}
+
+/// 从响应信封的 state 字段或 message 中提取业务状态键。
+/// 兼容 Nas.Net 当前依赖的旧版 Scm.Common（无 State 字段，Message 直接承载状态键）。
+fn extract_state(text: Option<&str>) -> Option<String> {
+    let text = text?.trim();
+    text.starts_with(API_STATE_PREFIX)
+        .then(|| text.split_whitespace().next().unwrap_or(text).to_string())
 }
 
 /// HTTP 状态码错误。
@@ -76,13 +94,21 @@ fn status_error(status: reqwest::StatusCode, text: &str) -> AppError {
     })
 }
 
-/// 信封错误，鉴权失败优先。
-fn envelope_error(code: i32, message: Option<String>) -> AppError {
+/// 信封错误：code 只表达成功/失败（200 成功，非 200 失败），
+/// 具体业务结果与鉴权类信号一律由状态键决定；旧服务端 code 401/403 与中文 message 仅作兼容回退。
+fn envelope_error(code: i32, state: Option<String>, message: Option<String>) -> AppError {
+    if let Some(state) = extract_state(state.as_deref()).or_else(|| extract_state(message.as_deref())) {
+        return if is_auth_state(&state) {
+            AppError::Unauthorized(state)
+        } else {
+            AppError::Api(state)
+        };
+    }
     auth_error(code).unwrap_or_else(|| {
         AppError::Api(
             message
                 .filter(|msg| !msg.is_empty())
-                .unwrap_or_else(|| format!("接口返回错误码 {code}")),
+                .unwrap_or_else(|| format!("{API_STATE_PREFIX}business_error")),
         )
     })
 }
@@ -187,13 +213,15 @@ fn log_query(query: &[(&str, String)]) -> String {
         .join("&")
 }
 
-/// 统一响应信封。
+/// 统一响应信封。state 为机器可读的业务状态键（多语言场景优先使用）。
 #[derive(Debug, Deserialize)]
 pub struct ApiEnvelope<T> {
     #[serde(default)]
     pub code: i32,
     #[serde(default)]
     pub message: Option<String>,
+    #[serde(default)]
+    pub state: Option<String>,
     pub data: Option<T>,
 }
 
@@ -373,7 +401,7 @@ async fn response_ok(response: reqwest::Response) -> AppResult<()> {
         .map_err(|e| AppError::Http(format!("响应解析失败: {e}（HTTP {status}）")))?;
 
     if envelope.code != CODE_OK {
-        return Err(envelope_error(envelope.code, envelope.message));
+        return Err(envelope_error(envelope.code, envelope.state, envelope.message));
     }
 
     Ok(())
@@ -491,12 +519,13 @@ pub fn build_authorization(info: &TerminalInfo) -> String {
 
 fn unwrap_envelope<T>(value: ApiEnvelope<T>) -> AppResult<T> {
     if value.code != CODE_OK {
-        return Err(envelope_error(value.code, value.message));
+        return Err(envelope_error(value.code, value.state, value.message));
     }
 
-    value
-        .data
-        .ok_or_else(|| AppError::Api("接口未返回数据".to_string()))
+    // 跨端非空数据契约：服务端成功响应应给出 {} / [] / 具体对象，缺失时按状态键报错
+    value.data.ok_or_else(|| {
+        AppError::Api(format!("{API_STATE_PREFIX}response.data_missing"))
+    })
 }
 
 async fn read_envelope<T: DeserializeOwned>(response: reqwest::Response) -> AppResult<T> {
@@ -511,7 +540,7 @@ async fn read_envelope_opt(response: reqwest::Response) -> AppResult<serde_json:
         .map_err(|e| AppError::Http(format!("响应解析失败: {e}（HTTP {status}）")))?;
 
     if envelope.code != CODE_OK {
-        return Err(envelope_error(envelope.code, envelope.message));
+        return Err(envelope_error(envelope.code, envelope.state, envelope.message));
     }
 
     Ok(envelope.data.unwrap_or(serde_json::Value::Null))
@@ -694,9 +723,51 @@ mod auth_tests {
             AppError::Http(_)
         ));
         assert!(matches!(
-            envelope_error(CODE_FORBIDDEN, Some("无权限".to_string())),
+            envelope_error(CODE_FORBIDDEN, None, Some("无权限".to_string())),
             AppError::Unauthorized(_)
         ));
-        assert!(matches!(envelope_error(500, None), AppError::Api(_)));
+        assert!(matches!(envelope_error(500, None, None), AppError::Api(_)));
+
+        // 状态键优先来自 state 字段，兼容旧版服务端直接放在 message 中
+        let error = envelope_error(
+            500,
+            Some("api.state.photo.album.duplicate".into()),
+            Some("已存在相同名称的相册！".into()),
+        );
+        assert_eq!(error.state(), Some("api.state.photo.album.duplicate"));
+        let error = envelope_error(
+            500,
+            None,
+            Some("api.state.photo.detail.invalid".into()),
+        );
+        assert_eq!(error.state(), Some("api.state.photo.detail.invalid"));
+        let error = envelope_error(CODE_UNAUTHORIZED, None, None);
+        assert_eq!(error.state(), Some("api.state.unauthorized"));
+
+        // 新契约：code 仅表达成功/失败，鉴权类信号由保留 state 决定
+        assert!(matches!(
+            envelope_error(1000, Some(API_STATE_UNAUTHORIZED.into()), None),
+            AppError::Unauthorized(_)
+        ));
+        assert!(matches!(
+            envelope_error(1000, None, Some(API_STATE_FORBIDDEN.into())),
+            AppError::Unauthorized(_)
+        ));
+        assert!(matches!(
+            envelope_error(CODE_UNAUTHORIZED, Some("api.state.photo.album.duplicate".into()), None),
+            AppError::Api(_)
+        ));
+    }
+
+    #[test]
+    fn missing_data_reports_state_key() {
+        let envelope: ApiEnvelope<serde_json::Value> =
+            serde_json::from_str(r#"{"code":200,"message":"","data":null}"#).unwrap();
+        let error = unwrap_envelope(envelope).unwrap_err();
+        assert_eq!(error.state(), Some("api.state.response.data_missing"));
+
+        let empty: ApiEnvelope<serde_json::Value> =
+            serde_json::from_str(r#"{"code":200,"data":{}}"#).unwrap();
+        assert_eq!(unwrap_envelope(empty).unwrap(), serde_json::json!({}));
     }
 }

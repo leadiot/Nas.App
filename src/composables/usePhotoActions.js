@@ -4,6 +4,7 @@
  */
 import {
   photoAlbumAdd,
+  photoAlbumDetails,
   photoAlbumCreate,
   photoAlbumDelete,
   photoAlbumRemove,
@@ -17,11 +18,11 @@ import { toastError, toastSuccess } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
 
-async function run(action, successKey) {
+async function run(action, successKey, successParams) {
   try {
     await action();
     if (successKey) {
-      toastSuccess(t(successKey));
+      toastSuccess(t(successKey, successParams));
     }
     return true;
   } catch (e) {
@@ -112,7 +113,7 @@ export function usePhotoActions() {
     return run(() => photoFaceGroupRename(id, namec), "photo.notice.faceRenamed");
   }
 
-  /** 加入相册：服务端 namec 必填，按 resId + headerId 去重。 */
+  /** 加入相册：服务端 namec 必填，按 resId + headerId 去重；已存在的照片自动跳过。 */
   function addToAlbum(headerId, resIds, namec) {
     const ids = [...new Set(resIds.map(String).filter(Boolean))];
     if (!headerId || !ids.length) {
@@ -120,11 +121,24 @@ export function usePhotoActions() {
     }
     return run(
       async () => {
+        let existing = new Set();
+        try {
+          const details = await photoAlbumDetails(headerId);
+          existing = new Set(
+            (details ?? []).map((item) => String(item?.resId ?? item?.res_id ?? "")).filter(Boolean),
+          );
+        } catch {
+          // 预查失败不阻断加入，由服务端幂等兜底
+        }
         for (const resId of ids) {
+          if (existing.has(resId)) {
+            continue;
+          }
           await photoAlbumAdd(headerId, resId, namec || "");
         }
       },
       "photo.notice.added",
+      { name: String(namec || "").trim() || String(headerId) },
     );
   }
 

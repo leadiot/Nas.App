@@ -301,8 +301,9 @@ struct AlbumRename {
     namec: String,
 }
 
+/// 服务端 NasAppPhotoDetailDto 字段为 snake_case，且 MVC 未启用下划线命名策略，
+/// 故请求体必须原样发送 header_id / res_id，否则会被绑定为 0 而静默写入错误关联。
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct AlbumAdd {
     header_id: String,
     res_id: String,
@@ -474,11 +475,11 @@ pub async fn photo_auto_tags(
         .collect())
 }
 
-/// 校验写操作名称。
-pub fn validate_name(name: &str, label: &str) -> AppResult<String> {
+/// 校验写操作名称；只返回状态键，由前端按当前语种渲染。
+pub fn validate_name(name: &str) -> AppResult<String> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 64 {
-        return Err(AppError::Api(format!("{label}长度需在 1~64 字之间")));
+        return Err(AppError::Api(format!("{}invalid_name", super::API_STATE_PREFIX)));
     }
     Ok(name.to_string())
 }
@@ -517,6 +518,21 @@ mod tests {
             r"D:\C-SCM\Nas\Net\data\nas\X0001030\Devices\T200\Secretary\a.jpg"
         ));
         assert!(!is_secret_path(""));
+    }
+
+    #[test]
+    fn album_add_body_uses_server_snake_case_keys() {
+        let body = serde_json::to_value(AlbumAdd {
+            header_id: "1001".into(),
+            res_id: "2002".into(),
+            namec: "旅行".into(),
+        })
+        .unwrap();
+        assert_eq!(body["header_id"], "1001");
+        assert_eq!(body["res_id"], "2002");
+        assert_eq!(body["namec"], "旅行");
+        assert!(body.get("headerId").is_none());
+        assert!(body.get("resId").is_none());
     }
 
     #[test]

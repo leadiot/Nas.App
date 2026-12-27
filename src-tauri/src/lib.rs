@@ -324,6 +324,7 @@ pub fn run() {
             commands::photo_album_add,
             commands::photo_album_remove,
             commands::photo_album_remove_res,
+            commands::photo_album_details,
             commands::photo_face_group_rename,
             commands::photo_auto_tags,
             commands::file_meta_capabilities,

@@ -569,4 +569,22 @@ export default {
   "settings.window.closeActionQuit": "Quit app",
   "settings.window.remember": "Remember window position and size",
   "settings.window.rememberHint": "Restore the last window position and size on launch.",
+
+  // api.state.*: servers return machine-readable state keys only; clients render per locale
+  "api.state.unauthorized": "Session expired. Please sign in again.",
+  "api.state.forbidden": "You do not have permission to access this resource",
+  "api.state.invalid_param": "Invalid request parameters",
+  "api.state.duplicate": "The record already exists",
+  "api.state.not_found": "The record does not exist",
+  "api.state.business_error": "Operation failed. Please try again later.",
+  "api.state.invalid_name": "Name must be 1 to 64 characters",
+  "api.state.response.data_missing": "No data returned by the server. Please try again later.",
+  "api.state.photo.album.duplicate": "An album with this name already exists",
+  "api.state.photo.album.invalid": "Album not found or unavailable",
+  "api.state.photo.detail.duplicate": "This photo is already in the album",
+  "api.state.photo.detail.invalid": "Invalid album or photo",
+  "api.state.photo.face_group.duplicate": "A face group with this name already exists",
+  "api.state.photo.face_group.invalid": "Face group not found or unavailable",
+  "api.state.photo.tag.duplicate": "A tag with this name already exists",
+  "api.state.photo.tag.invalid": "Tag not found or unavailable",
 };

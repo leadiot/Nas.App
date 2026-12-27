@@ -72,17 +72,32 @@ impl AppError {
     pub fn is_network(&self) -> bool {
         matches!(self, AppError::Network(_))
     }
+
+    /// 机器可读的业务状态键（api.state.*），供前端按当前语种渲染。
+    /// 仅 Api / Unauthorized 可能携带，其余变体返回 None。
+    pub fn state(&self) -> Option<&str> {
+        match self {
+            AppError::Api(msg) | AppError::Unauthorized(msg) => msg
+                .trim()
+                .split_whitespace()
+                .next()
+                .filter(|s| s.starts_with(crate::api::API_STATE_PREFIX)),
+            _ => None,
+        }
+    }
 }
 
-/// 序列化为 { code, message }：错误码供前端分支处理，message 沿用 Display 文案。
+/// 序列化为 { code, message, state }：code 供前端分支处理，state 供多语言渲染，
+/// message 沿用 Display 文案（含中文前缀，兼容旧版前端与日志）。
 impl Serialize for AppError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        let mut state = serializer.serialize_struct("AppError", 2)?;
+        let mut state = serializer.serialize_struct("AppError", 3)?;
         state.serialize_field("code", self.code())?;
         state.serialize_field("message", &self.to_string())?;
+        state.serialize_field("state", &self.state())?;
         state.end()
     }
 }
@@ -119,5 +134,11 @@ mod tests {
 
         let value = serde_json::to_value(AppError::Io("磁盘已满".into())).unwrap();
         assert_eq!(value["code"], "io");
+        assert!(value["state"].is_null());
+
+        let value = serde_json::to_value(AppError::Api("api.state.photo.album.duplicate".into()))
+            .unwrap();
+        assert_eq!(value["code"], "api");
+        assert_eq!(value["state"], "api.state.photo.album.duplicate");
     }
 }

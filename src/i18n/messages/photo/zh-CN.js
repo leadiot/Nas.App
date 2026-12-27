@@ -93,7 +93,7 @@ export default {
   "photo.notice.tagCreated": "标签已创建",
   "photo.notice.tagRenamed": "标签已更名",
   "photo.notice.tagDeleted": "标签已删除（原文件未删除）",
-  "photo.notice.added": "已加入相册",
+  "photo.notice.added": "已加入相册「{name}」",
   "photo.notice.removed": "已移出相册（原照片未删除）",
   "photo.notice.deleted": "照片已移入回收站",
   "photo.notice.wallpaper": "壁纸已设置",

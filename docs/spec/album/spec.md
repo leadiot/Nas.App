@@ -73,13 +73,14 @@
   | `2136961752129212416` | JPEG 1080×1920 | 1,267,500 B | 同上 |
 
 - **后台缩略图生成（已落地）**（源码 `Nas.Server/Config/ThumbnailConfig.cs`、`Nas.Image/ImageAnalyzer.cs`、`Nas.Server/Doc/ImageAnalysis/ImageAnalysisService.cs`、`Nas.Net/Controllers/NasFileController.cs`）：
-  - 后台图片分析流水线在解析 EXIF / 颜色 / 人脸之前生成缩略图，输出路径 `{ThumbPath}/{res_id}.webp`（默认 `thumbs/{res_id}.webp`）；生成成功后清理同 `res_id` 的旧 `{res_id}.jpg` / `{res_id}.png`。
+  - 后台图片分析流水线在解析 EXIF / 颜色 / 人脸之前生成缩略图，输出路径 `{ThumbPath}/{userCodes}/{res_id}.webp`（默认 `nas/thumbs/X0001030/{res_id}.webp`）；生成成功后清理同 `res_id` 的旧 `{res_id}.jpg` / `{res_id}.png` 及存量扁平目录缓存。
+  - **派生缓存目录口径（2026-12-27 确认）**：缩略图 `nas/thumbs/{userCodes}/`、人脸裁剪图 `nas/faces/{userCodes}/`、同步目录过滤规则 `nas/rules/{userCodes}/` 统一为「全局缓存根 + 用户分桶」，**不放入 `nas/{userCodes}/` 用户文件目录**，避免同名目录冲突与缓存被当作用户文件同步/备份；`user_codes` 经白名单校验防路径穿越。存量扁平文件按访问渐进迁移（缩略图重编码、规则首次读取迁移、人脸重新分析或重置时清理）。
   - 尺寸与编码：`ThumbSize = 360`（最大边不超过 360px 按比例缩放，不放大），`ThumbQuality = 80` 的 **WebP（方案 A）**（`ImageAnalyzer.GenerateThumbnailInternal` 按输出扩展名选择 WebP/JPEG/PNG 编码器；`.webp` 与 `.png` 保留 Alpha 通道，仅 `.jpg/.jpeg` 转 RGB24）；配置节 `Thumbnail` 可调 `ThumbSize` / `ThumbQuality` / `FitWidth` / `ThumbPath`。
   - 选用 WebP 的依据：Tauri 2 的 WebView2（最低 86.0.616.0）、Android System WebView（`minSdkVersion = 24`）、WebKitGTK（2.0+）均完整支持静态与透明 WebP；caniuse 全球支持率约 97.3%。客户端无需 `<picture>` 或能力探测。
   - 缩略图生成失败只记日志，不影响后续分析与原文件。
 - **HTTP 端点（已落地）**：`NasFileController` 新增 `[NoJsonResult] [HttpGet("vt/{id}")]`（`GET /Api/NasFile/Vt/{id}`）：
   - 仅对 `kind = Image(41)` 且 `row_status = Enabled` 的文件提供缩略图，其余回退 `Vf`；
-  - 读取优先级 `{id}.webp` → 用 `ImageAnalyzer.CreateThumbnail` 从原图实时生成并原子落盘 `.webp` → 生成失败回退存量 `{id}.jpg` / `{id}.png` → 最后回退 `ViewFileAsync(id)` 原图；
+  - 读取优先级 `{userCodes}/{id}.webp` → 用 `ImageAnalyzer.CreateThumbnail` 从原图实时生成并原子落盘到用户分桶目录 `.webp`（成功后清理存量扁平缓存）→ 生成失败回退存量用户分桶或全局根的 `{id}.jpg` / `{id}.png` → 最后回退 `ViewFileAsync(id)` 原图；
   - **存量迁移不改名**：JPEG 字节流改名 `.webp` 会以 `image/webp` 返回导致解码失败，且旧 `.jpg` 中含透明 PNG 转 JPEG 产生的黑底图；改为首次访问时按原图重新编码 WebP 覆盖生成，客户端无需清理动作。
   - `Content-Type` 按实际文件设为 `image/webp` / `image/jpeg` / `image/png`，带 `Cache-Control: public, max-age=86400`，支持 Range。
   - 实测 1600×1200 RGBA PNG → 360×270 WebP（质量 80）透明像素 `Alpha=0` 保留、不透明像素 `Alpha=255`，小图不放大；透明通道支持率与静态 WebP 一致（caniuse `webp-alpha` 同为约 97.3%）。
@@ -216,8 +217,10 @@
 - **写接口未在演示服务验证**：为避免污染演示数据，本次只做只读探测；`POST/PUT/DELETE` 需在自有服务端或专用测试账号上按 2.3 逐条验证。
 - **服务端 `qty` 计数缺陷**（见 2.3）：相册卡片数量以实际图片列表为准，不依赖 `qty`。
 - **私密空间排除口径**：基于路径空间段过滤，若用户自定义目录名含 `Secret` 需补充更严格的空间判定（可结合 `NasResFile` 空间前缀）。
-- **存量缩略图按访问渐进迁移**（见 2.4）：旧 `.jpg` / `.png` 不会被改后缀或优先沿用，首次访问 `Vt` 时从原图重编码为 360px WebP 并原子落盘；若需一次性清理旧文件，可重跑图片分析（会同时清理同 `res_id` 旧缓存）或删除 `thumbs/*.jpg`、`thumbs/*.png`。
-- **数据模型外键口径备忘（2026-12-27 确认，维持现状）**：`nas_app_photo_detail` 存 `header_id + res_id`，`res_id` 指向 `nas_res_file.id`（**不是** `nas_doc_image.id`，表中无 `image_id` 字段）。`nas_doc_image.res_id` 同样指向 `nas_res_file.id`，其主键 `id` 才是 `image_id`，下游分析表 `nas_doc_image_color/face/tag` 才用 `image_id` 关联。排查「加入相册成功但相册内不显示」时，注意 `NasAppPhotoHeaderService.GetImagesAsync` 以 `nas_doc_image` 为数据源（按 `detail.res_id` 反查 `nas_doc_image.res_id`），分析未完成或失败的照片会被过滤；后续若需显示未分析照片，应改该查询为以 `nas_res_file` 为源左连 `nas_doc_image`，而不是改 `photo_detail` 外键。`nas_doc_image.res_id` 仅有普通索引 `IDX_NAS_DOC_IMAGE_RES_ID`，无唯一约束（业务上按 `res_id` 1:1 查/建）。
+- **存量缩略图按访问渐进迁移**（见 2.4）：旧 `.jpg` / `.png` 不会被改后缀或优先沿用，首次访问 `Vt` 时从原图重编码为 360px WebP 并原子落盘到 `thumbs/{userCodes}/`，同时清理全局根下的扁平旧文件；若需一次性清理旧文件，可重跑图片分析或删除 `thumbs/*.jpg`、`thumbs/*.png` 与旧 `thumbs/*.webp`。人脸裁剪图与过滤规则同样兼容存量扁平目录（规则首次读取自动迁移，人脸在重置/重新分析时删除旧图）。
+- **数据模型外键口径备忘（2026-12-27 确认，维持现状）**：`nas_app_photo_detail` 存 `header_id + res_id`，`res_id` 指向 `nas_res_file.id`（**不是** `nas_doc_image.id`，表中无 `image_id` 字段）。`nas_doc_image.res_id` 同样指向 `nas_res_file.id`，其主键 `id` 才是 `image_id`，下游分析表 `nas_doc_image_color/face/tag` 才用 `image_id` 关联。`nas_doc_image.res_id` 仅有普通索引 `IDX_NAS_DOC_IMAGE_RES_ID`，无唯一约束（业务上按 `res_id` 1:1 查/建）。此前 `NasAppPhotoHeaderService.GetImagesAsync` 以 `nas_doc_image` 为源，导致未分析照片加入相册后不显示；现已改为以 `nas_res_file` 为源左补 `nas_doc_image` 解析字段，未分析照片也能显示（`id=0`、`handle=Done`、`result=None`），无需改 `photo_detail` 外键。
+- **写接口字段命名口径（2026-12-27 修复）**：Scm.Net / Nas.Net 动态 WebApi 的 DTO 均为 snake_case（`header_id`、`res_id`、`tag_id` 等），且 MVC 未启用 camelCase↔下划线映射（`NewtonJsonSetup` 未设 `ContractResolver`）。客户端 POST/PUT 请求体必须原样发送下划线键，禁止对含下划线字段的结构体加 `#[serde(rename_all = "camelCase")]`——否则 `headerId`/`resId` 会被绑定为 0，静默写入 `nas_app_photo_detail(header_id=0, res_id=0)` 并使重复加入误报「已存在」，目标相册却无变化。已修正 `AlbumAdd`、`FileTagBody`、`FileRemarkBody`、`ShareCreateBody`，并在 `NasAppPhotoDetailService.AddAsync` 增加 `header_id <= 0 || res_id <= 0` 校验。存量脏数据可清理：`DELETE FROM nas_app_photo_detail WHERE header_id <= 0 OR res_id <= 0;`。
+- **多语言错误状态口径（2026-12-27 约定，完整契约见 `docs/spec/api-state-contract.md`）**：服务端不向多语言客户端返回中文提示，`code` 收敛为成功/失败二元标记（200 / 1000），`state` 为唯一业务语义载体；统一抛 `BusinessException(NasApiState.Xxx)`（`Scm.Net` 已将 `StateBusinessException` 合并入 `BusinessException`，按 `api.state.` 前缀自动填 `State`），保留鉴权键 `api.state.unauthorized` / `api.state.forbidden` 由客户端识别为登录态失效。客户端 `ApiEnvelope.state` / `AppError.state` 透传状态键，`errorText()` 按 `src/i18n/messages/common/` 三语渲染；相册相关 4 个服务（`PhotoDetail` / `PhotoHeader` / `DocImageFaceGroup` / `ResTag`）已完成状态化改造。当前 `Nas.Net/Libs/net11.0` 预编译 DLL 尚无 `State` 字段，故由 `Message` 兼容承载状态键，DLL 对齐后自动升级；历史中文异常与 `code = 401/403` 仅作旧服务端兼容回退。后端改进计划见 `D:/workspace/Git/Nas.Net/Docs/improvement-plan.md` IMP-01。
 - **月份类型混排**（见 2.6）：`/NasDocImageDate/Pages` 未按 `type` 过滤，拍摄月与上传月会混在一起，需改用 `/NasDocImage/GetListCat` 或请服务端补 `type` 参数。
 - **人脸封面与手动合并缺失**（见 2.6）：`NasDocImageFaceGroupDao.cover` 从未赋值，且服务端仅支持分组重命名，不支持合并/拆分人脸；客户端需降级展示，误分场景暂无法自助修复。
 

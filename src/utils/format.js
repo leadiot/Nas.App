@@ -1,9 +1,12 @@
 /**
  * 通用格式化与错误展示工具。
  */
+import { t } from "@/i18n";
 
-/** 将异常转为可展示的文本；兼容 Tauri 返回的结构化错误 { code, message }。 */
-export function errorText(error) {
+const API_STATE_PREFIX = "api.state.";
+
+/** 原始错误文本，不做本地化（兼容 Error / 结构化错误 / 字符串）。 */
+function errorTextRaw(error) {
   if (error instanceof Error) {
     return error.message;
   }
@@ -11,6 +14,31 @@ export function errorText(error) {
     return error.message;
   }
   return String(error);
+}
+
+/** 从结构化错误 { code, message, state } 中提取机器可读的业务状态键。 */
+export function errorState(error) {
+  const direct =
+    error && typeof error === "object" && typeof error.state === "string"
+      ? error.state.trim()
+      : "";
+  if (direct.startsWith(API_STATE_PREFIX)) {
+    return direct.split(/\s+/)[0];
+  }
+  const match = errorTextRaw(error).match(/(api\.state\.[A-Za-z0-9_.]+)/);
+  return match ? match[1] : "";
+}
+
+/** 将异常转为可展示文本：优先按业务状态键本地化，未命中时回退原始文案（兼容旧服务端）。 */
+export function errorText(error) {
+  const state = errorState(error);
+  if (state) {
+    const localized = t(state);
+    if (localized !== state) {
+      return localized;
+    }
+  }
+  return errorTextRaw(error);
 }
 
 /** 结构化错误中的稳定错误码；普通 Error / 字符串返回空串。 */

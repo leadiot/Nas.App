@@ -41,8 +41,8 @@ pub struct ShareEntry {
     pub state: i64,
 }
 
+/// 服务端 NasAppShareDto 为 snake_case，请求体不使用 camelCase 转换。
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct ShareCreateBody {
     res_id: i64,
     max_uses: i64,

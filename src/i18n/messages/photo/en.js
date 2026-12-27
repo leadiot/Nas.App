@@ -93,7 +93,7 @@ export default {
   "photo.notice.tagCreated": "Tag created",
   "photo.notice.tagRenamed": "Tag renamed",
   "photo.notice.tagDeleted": "Tag deleted (original files kept)",
-  "photo.notice.added": "Added to album",
+  "photo.notice.added": "Added to album \"{name}\"",
   "photo.notice.removed": "Removed from album (original photos kept)",
   "photo.notice.deleted": "Moved to recycle bin",
   "photo.notice.wallpaper": "Wallpaper set",

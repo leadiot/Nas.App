@@ -87,6 +87,10 @@ export function photoAlbumRemoveRes(headerId, resIds) {
   return invoke("photo_album_remove_res", { headerId, resIds });
 }
 
+export function photoAlbumDetails(headerId) {
+  return invoke("photo_album_details", { headerId: String(headerId) });
+}
+
 export function photoFaceGroupRename(id, namec) {
   return invoke("photo_face_group_rename", { id, namec });
 }

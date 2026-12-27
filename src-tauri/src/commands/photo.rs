@@ -84,7 +84,7 @@ pub async fn photo_album_create(
     namec: String,
 ) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
-    let namec = api::validate_name(&namec, "相册名称")?;
+    let namec = api::validate_name(&namec)?;
     api::photo_album_create(&state.http, &info, &namec).await
 }
 
@@ -96,7 +96,7 @@ pub async fn photo_album_rename(
     namec: String,
 ) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
-    let namec = api::validate_name(&namec, "相册名称")?;
+    let namec = api::validate_name(&namec)?;
     api::photo_album_rename(&state.http, &info, id.trim(), &namec).await
 }
 
@@ -149,6 +149,17 @@ pub async fn photo_album_remove_res(
     api::photo_album_remove_res(&state.http, &info, header_id.trim(), &res_ids).await
 }
 
+/// 查询指定相册的关联明细（用于加入前跳过已存在照片）。
+#[tauri::command]
+pub async fn photo_album_details(
+    state: tauri::State<'_, AppState>,
+    header_id: String,
+) -> AppResult<Vec<api::PhotoAlbumDetail>> {
+    let info = require_terminal(state.inner())?;
+    parse_ids(&[header_id.clone()])?;
+    api::photo_album_details(&state.http, &info, header_id.trim()).await
+}
+
 /// 人像分组重命名。
 #[tauri::command]
 pub async fn photo_face_group_rename(
@@ -157,7 +168,7 @@ pub async fn photo_face_group_rename(
     namec: String,
 ) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
-    let namec = api::validate_name(&namec, "人像名称")?;
+    let namec = api::validate_name(&namec)?;
     api::photo_face_group_rename(&state.http, &info, id.trim(), &namec).await
 }
 

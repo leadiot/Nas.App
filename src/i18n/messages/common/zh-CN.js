@@ -569,4 +569,22 @@ export default {
   "settings.window.closeActionQuit": "退出程序",
   "settings.window.remember": "记住窗口位置与大小",
   "settings.window.rememberHint": "启动时恢复上次的窗口位置与大小。",
+
+  // api.state.*：服务端只返回状态键，前端按当前语种渲染
+  "api.state.unauthorized": "登录状态已失效，请重新登录",
+  "api.state.forbidden": "无权访问此资源",
+  "api.state.invalid_param": "请求参数无效",
+  "api.state.duplicate": "记录已存在",
+  "api.state.not_found": "记录不存在",
+  "api.state.business_error": "操作失败，请稍后重试",
+  "api.state.invalid_name": "名称长度需在 1~64 字之间",
+  "api.state.response.data_missing": "服务端未返回有效数据，请稍后重试",
+  "api.state.photo.album.duplicate": "已存在相同名称的相册",
+  "api.state.photo.album.invalid": "相册不存在或已失效",
+  "api.state.photo.detail.duplicate": "该照片已存在于此相册中",
+  "api.state.photo.detail.invalid": "无效的相册或照片",
+  "api.state.photo.face_group.duplicate": "已存在相同名称的人像分组",
+  "api.state.photo.face_group.invalid": "人像分组不存在或已失效",
+  "api.state.photo.tag.duplicate": "已存在相同名称的标签",
+  "api.state.photo.tag.invalid": "标签不存在或已失效",
 };
