@@ -24,6 +24,12 @@ const props = defineProps({
     default: "start",
     validator: (v) => ["start", "end"].includes(v),
   },
+  /** 弹出方向：bottom 向下（默认），top 向上（底部锚定的菜单用，避免被容器裁掉） */
+  placement: {
+    type: String,
+    default: "bottom",
+    validator: (v) => ["bottom", "top"].includes(v),
+  },
   /** 内置触发按钮的无障碍名称，默认取 $t('common.field.actions') */
   ariaLabel: { type: String, default: "" },
   /** 禁用触发按钮（同时透传给 #trigger 的 bind） */
@@ -78,7 +84,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="sc-popup-menu" :class="`sc-popup-menu--${align}`" @click.stop>
+  <div
+    ref="root"
+    class="sc-popup-menu"
+    :class="[`sc-popup-menu--${align}`, `sc-popup-menu--${placement}`]"
+    @click.stop
+  >
     <slot name="trigger" :open="open" :toggle="toggle" :bind="bind">
       <button
         type="button"
@@ -164,6 +175,11 @@ onBeforeUnmount(() => {
 
 .sc-popup-menu--end .sc-popup-menu__pop {
   right: 0;
+}
+
+.sc-popup-menu--top .sc-popup-menu__pop {
+  top: auto;
+  bottom: calc(100% + 2px);
 }
 
 .sc-popup-menu__pop button {

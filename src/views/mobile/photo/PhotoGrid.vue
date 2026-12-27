@@ -15,6 +15,7 @@ const props = defineProps({
 
 const emit = defineEmits(["open", "select", "longpress"]);
 const broken = reactive(new Set());
+const useFallback = reactive(new Set());
 let pressTimer = null;
 let pressPoint = null;
 let suppressClick = false;
@@ -24,6 +25,9 @@ function srcOf(item) {
   if (broken.has(id)) {
     return "";
   }
+  if (useFallback.has(id)) {
+    return props.fallbackUrl(id) || "";
+  }
   return props.thumbUrl(id) || props.fallbackUrl(id);
 }
 
@@ -31,9 +35,8 @@ function onImageError(item) {
   const id = String(item.resId ?? "");
   const first = props.thumbUrl(id);
   const fallback = props.fallbackUrl(id);
-  if (first && fallback && first !== fallback && !broken.has(`${id}:retry`)) {
-    broken.add(`${id}:retry`);
-    broken.add(id);
+  if (first && fallback && first !== fallback && !useFallback.has(id)) {
+    useFallback.add(id);
     return;
   }
   broken.add(id);

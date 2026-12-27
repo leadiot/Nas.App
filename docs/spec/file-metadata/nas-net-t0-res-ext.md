@@ -5,7 +5,7 @@
 > 日期：2026-12-27
 > 关联规格：`docs/spec/file-metadata/spec.md` §7、`docs/spec/album/spec.md` P0
 > 对应客户端任务：T10（可维护文件类型映射，前置能力）
-> 状态：**Scm.Net（仅 CRUD 校验）与 Nas.Net（默认规则预置、读取分类缓存、存量 `kind` 重算）均已落地并通过构建与落库验证**；框架 DLL 发布与客户端侧离线快照 / 移除内置兜底待实施
+> 状态：**Scm.Net（仅 CRUD 校验）、Nas.Net（默认规则预置、读取分类缓存、存量 `kind` 重算）与 Nas.App 客户端配套（§4.1 离线快照、移除内置兜底、同步引擎接入）均已落地并通过构建/单测验证**；剩余框架 DLL 发布与后台按钮对接、真机联调
 
 ## 1. 目的与范围
 
@@ -123,20 +123,20 @@ flowchart LR
 
 | 客户端文件 | 现状 |
 | --- | --- |
-| `src-tauri/src/api/file_types.rs` | `res_ext_rules()` 固定请求 `/Api/ScmResExt/List`，DTO `ResExtRule { id, kind, codec, namec, mime, sign }` |
-| `src/utils/fileTypeRules.js` | `codec` 去点转小写、过滤 `kind > 0`；服务端规则优先，未命中回退内置 `IMAGE_EXT / AUDIO_EXT / VIDEO_EXT / TEXT_EXT`；启动时拉取并缓存，切换服务器/登出时清空 |
+| `src-tauri/src/api/file_types.rs` | `res_ext_rules()` 固定请求 `/Api/ScmResExt/List`，DTO `ResExtRule { id, kind, codec, namec, mime, sign }`；返回 `{ rules, stale }`，内置进程缓存与按 `host + server_id` 隔离的离线快照 |
+| `src/utils/fileTypeRules.js` | `codec` 去点转小写、去重、过滤 `kind > 0`；缓存服务端规则并暴露 `rulesStale()`；启动/绑定/切服/联网恢复时全量拉取，登出时经 `res_ext_rules_clear` 清空内存与快照；无规则按「未知」处理 |
 | `src/enums.js::FILE_KIND` | 协议常量基线不变，相册仍以 `kind = 41` 查询，不受映射维护影响 |
 
-**刷新时序**：后台修改规则后，客户端需要重启应用或重新绑定/切换服务器才会重新拉取规则（本期未做即时刷新入口；触发时机补齐方案与「不做增量同步服务」的取舍见 §4.2）。
+**刷新时序**：全量拉取、全量替换；后台改规则后无需重启，客户端在联网恢复（`verifyInBackground()` 成功）、重新启动、重新绑定或切换服务器时自动刷新覆盖快照。无主动推送与增量协议，取舍见 §4.2。
 
-### 4.1 客户端配套待办（消除多份内置兜底冲突）
+### 4.1 客户端配套（已落地，消除多份内置兜底冲突）
 
-当前客户端存在 `media.js`、`fileIcon.js`、`sync/filter.rs::kind_of` 与服务端 `NasHelper.Rules` 共 4 份内置后缀表，口径并不一致（如 `.txt` 服务端 `Text(30)`、Rust `filter.rs` `Office(50)`；`.raw` 服务端原无、Rust `Image(41)`）。在 Nas.Net 已预置 148 条默认规则后，应收敛为单一规则源：
+改造前客户端存在 `media.js`、`fileIcon.js`、`sync/filter.rs::kind_of` 与服务端 `NasHelper.Rules` 共 4 份内置后缀表，口径并不一致（如 `.txt` 服务端 `Text(30)`、Rust `filter.rs` `Office(50)`；`.raw` 服务端原无、Rust `Image(41)`）。现已收敛为服务端单一规则源：
 
-1. **离线快照**：每次 `/Api/ScmResExt/List` 成功时将全量规则落盘（按 `host + server_id` 隔离，`logout` 清除）；离线启动时按「服务端最新 → 本地快照（stale）→ 内置兜底」降级，`verifyInBackground()` 联网成功后自动强制刷新覆盖快照；
-2. **移除客户端内置表**：删除 `media.js` / `fileIcon.js` 的三处内置后缀表，无快照时按「未知」处理（图标 `draft`、不预览分流、本地同步分类不命中）；
-3. **同步引擎接入**：`src-tauri/src/sync/filter.rs::kind_of` 改为优先读同一份规则缓存，内置 `extensions_for_kind` 仅作无规则时的兜底，使本地分类过滤与服务端 `kind` 同源；
-4. **发布顺序**：先发布 Scm.Net 的 CRUD 校验 DLL 与 Nas.Net 默认规则预置（启动自动补齐 `scm_res_ext`），确认 `/Api/ScmResExt/List` 返回默认规则后，再发客户端移除内置表的版本。
+1. **离线快照（已落地）**：`api/file_types.rs` 在 `/Api/ScmResExt/List` 成功时原子写盘到 `data_dir/res_ext_rules-<hash>.json`（按 `host + server_id` 隔离，key 加 host 归一化）；请求失败时按「同 key 进程缓存 → 同 key 磁盘快照」降级并返回 `stale=true`，无快照返回空数组且不抛错，不阻塞离线启动。`session.js::verifyInBackground()` 联网成功后调用 `loadFileTypeRules(true)` 强制全量刷新覆盖快照；`logout` 同时经 `res_ext_rules_clear` 与 `terminal_logout` 清除缓存与快照；切换服务器使用新 key，不会串用旧服务器快照。
+2. **移除客户端内置表（已落地）**：删除 `media.js` 的 `IMAGE_EXT / AUDIO_EXT / VIDEO_EXT / TEXT_EXT` 与 `fileIcon.js` 的 `OFFICE_EXT / ARCHIVE_EXT`；`mediaKind()` 直接走 `serverPreviewKind()`，`iconByName()` 仅按 `KIND_ICON[kindOfExt(name)]` 取图标，无规则时按「未知」处理（图标 `draft`、不预览分流）。
+3. **同步引擎接入（已落地）**：`lib.rs::setup` 注入快照目录；`sync/filter.rs::kind_of` 优先调用 `api::file_types::kind_of_ext()` 读同一份进程缓存/快照，内置 `extensions_for_kind` 仅作无规则时的兜底，使本地分类过滤与服务端 `kind` 同源。
+4. **发布顺序**：必须先发布 Scm.Net CRUD 校验 DLL 与 Nas.Net 默认规则预置（启动自动补齐 `scm_res_ext`、确认 `/Api/ScmResExt/List` 返回 148 条默认规则），再发客户端移除内置表的版本；否则在线规则为空会导致预览分流与图标全面退化为未知。
 
 ### 4.2 同步协议取舍：不做增量同步服务
 

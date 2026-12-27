@@ -47,6 +47,8 @@ async function verifyInBackground() {
   try {
     session.info = await terminalRefresh();
     session.offline = false;
+    // 离线放行期间规则可能来自本地快照，联网恢复后立即强制全量覆盖。
+    loadFileTypeRules(true);
   } catch (error) {
     if (errorCode(error) === "unauthorized") {
       session.error = errorText(error);

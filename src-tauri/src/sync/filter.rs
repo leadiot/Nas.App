@@ -228,11 +228,15 @@ pub(crate) fn extensions_for_kind(cat: i32) -> &'static [&'static str] {
     }
 }
 
-/// 按扩展名归类。
+/// 按扩展名归类：优先服务端 scm_res_ext 规则缓存，与服务端 kind 同源；
+/// 无规则时回退内置分类表，保证离线且无快照时本地同步仍可工作。
 pub fn kind_of(name: &str) -> i32 {
     let ext = extension(name);
     if ext.is_empty() {
         return kind::NONE;
+    }
+    if let Some(kind) = crate::api::file_types::kind_of_ext(&ext) {
+        return kind;
     }
     for cat in [
         kind::IMAGE,

@@ -240,6 +240,9 @@ pub fn run() {
                 .build()
                 .expect("Failed to create HTTP client");
 
+            // 后缀规则离线快照与 info.json 同目录，供同步引擎与离线启动共用。
+            api::file_types::set_snapshot_dir(data_dir.clone());
+
             // 同步引擎使用用户配置的分片大小与并发数，不再写死 5 MB / 4。
             let app_config = config::load(&config_dir);
             let chunk_size = (app_config.sync.chunk_size_mb.max(1) as u64) * 1024 * 1024;
@@ -310,6 +313,7 @@ pub fn run() {
             commands::local_ipv4_addresses,
             commands::server_switch_host,
             commands::res_ext_rules,
+            commands::res_ext_rules_clear,
             commands::photo_groups,
             commands::photo_group_images,
             commands::photo_all_images,

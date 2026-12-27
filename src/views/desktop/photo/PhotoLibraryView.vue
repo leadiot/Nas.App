@@ -6,10 +6,7 @@ import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScTabs from "@/components/ScTabs.vue";
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref, watch } from "vue";
-import {
-  photoGroups,
-  remoteMediaUrl,
-} from "@/api";
+import { photoGroups } from "@/api";
 import {
   fileMetaCaps,
   createTag,
@@ -126,11 +123,12 @@ async function loadBadges() {
 watch(() => state.photos, loadBadges, { deep: false });
 
 function openViewer(item, index) {
-  const url = lib.thumbUrl(String(item.resId)) || remoteMediaUrl(String(item.resId));
+  const url = lib.fallbackUrl(String(item.resId));
+  // 查看器始终使用 Vf 原图，网格才走 Vt 缩略图
   const entries = state.photos.map((photo) => ({
     ...photo,
     kind: "image",
-    path: lib.thumbUrl(String(photo.resId)) || remoteMediaUrl(String(photo.resId)),
+    path: lib.fallbackUrl(String(photo.resId)),
     name: photoName(photo),
     resId: String(photo.resId),
     local: false,

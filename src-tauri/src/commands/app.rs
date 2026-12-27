@@ -410,6 +410,7 @@ pub async fn terminal_refresh(
 /// 退出登录，保留主机地址。
 #[tauri::command]
 pub fn terminal_logout(state: tauri::State<'_, AppState>) -> AppResult<()> {
+    crate::api::file_types::clear_cache();
     if let Some(mut info) = crate::session::load_cached(&state.data_dir) {
         info.clear_token();
         info.save(&state.data_dir)?;

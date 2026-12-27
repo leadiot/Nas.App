@@ -10,9 +10,9 @@ import {
   photoGroupImages,
   photoGroups,
   photoSearch,
-  photoThumbUrl,
-  remoteMediaUrl,
 } from "@/api";
+import { session } from "@/session";
+import { photoOriginalUrl, photoThumbUrl } from "@/utils/remoteUrl";
 
 export const PHOTO_TABS = Object.freeze([
   { key: "all", labelKey: "photo.tab.all" },
@@ -136,20 +136,22 @@ export function usePhotoLibrary() {
     return groupLabel(row);
   }
 
-  /** 缩略图地址缓存；当前 photoThumbUrl 返回 Vf 原图，服务端 Vt 就绪后自动切换。 */
+  /** 缩略图地址缓存（按 host + resId 隔离，切换服务器不串用）。 */
   function thumbUrl(resId) {
     const id = String(resId ?? "");
     if (!id) {
       return "";
     }
-    if (!urlCache.has(id)) {
-      urlCache.set(id, photoThumbUrl(id));
+    const key = `${session.info?.host ?? ""}|${id}`;
+    if (!urlCache.has(key)) {
+      urlCache.set(key, photoThumbUrl(session.info?.host, id));
     }
-    return urlCache.get(id);
+    return urlCache.get(key);
   }
 
+  /** 查看器原图 / 缩略图 404 回退地址（Vf）。 */
   function fallbackUrl(resId) {
-    return remoteMediaUrl(resId);
+    return photoOriginalUrl(session.info?.host, resId);
   }
 
   function clearHidden() {

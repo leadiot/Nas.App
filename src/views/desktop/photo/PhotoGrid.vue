@@ -22,11 +22,15 @@ const props = defineProps({
 
 const emit = defineEmits(["open", "select", "action"]);
 const broken = ref(new Set());
+const useFallback = ref(new Set());
 
 function srcOf(item) {
   const id = String(item.resId ?? "");
   if (broken.value.has(id)) {
     return "";
+  }
+  if (useFallback.value.has(id)) {
+    return props.fallbackUrl(id) || "";
   }
   return props.thumbUrl(id) || props.fallbackUrl(id);
 }
@@ -35,9 +39,8 @@ function onImageError(item) {
   const id = String(item.resId ?? "");
   const first = props.thumbUrl(id);
   const fallback = props.fallbackUrl(id);
-  if (first && fallback && first !== fallback && !broken.value.has(`${id}:retry`)) {
-    broken.value.add(`${id}:retry`);
-    broken.value.add(id);
+  if (first && fallback && first !== fallback && !useFallback.value.has(id)) {
+    useFallback.value.add(id);
     return;
   }
   broken.value.add(id);
@@ -115,7 +118,12 @@ function labelOf(item, index) {
       </span>
 
       <div class="photo-card__menu" @click.stop>
-        <ScPopupMenu :items="menuItems(item)" align="end" @select="(key) => onMenu(key, item)">
+        <ScPopupMenu
+          :items="menuItems(item)"
+          align="end"
+          placement="top"
+          @select="(key) => onMenu(key, item)"
+        >
           <template #trigger="{ bind }">
             <ScButton v-bind="bind" variant="text" icon :aria-label="$t('common.field.actions')">
               <ScIcon name="more_vert" />
@@ -141,7 +149,7 @@ function labelOf(item, index) {
   display: flex;
   flex-direction: column;
   aspect-ratio: 1 / 1;
-  overflow: hidden;
+  /* 不能 overflow: hidden：行内弹出菜单会被卡片裁剪，圆角改由内容自身承担。 */
   border: 2px solid transparent;
   border-radius: 8px;
   background: var(--sc-surface-variant);
@@ -149,7 +157,9 @@ function labelOf(item, index) {
   transition: border-color 150ms ease, transform 150ms ease;
 }
 
-.photo-card:hover {
+.photo-card:hover,
+.photo-card:focus-within {
+  z-index: 20;
   border-color: var(--sc-primary-border);
 }
 
@@ -162,6 +172,7 @@ function labelOf(item, index) {
   height: 100%;
   object-fit: cover;
   display: block;
+  border-radius: 6px;
 }
 
 .photo-card__broken {
@@ -169,6 +180,7 @@ function labelOf(item, index) {
   flex: 1;
   align-items: center;
   justify-content: center;
+  border-radius: 6px;
   color: var(--sc-on-surface-hint);
 }
 
@@ -220,7 +232,8 @@ function labelOf(item, index) {
 }
 
 .photo-card:hover .photo-card__menu,
-.photo-card__menu:focus-within {
+.photo-card__menu:focus-within,
+.photo-card:has(.sc-popup-menu__pop) .photo-card__menu {
   opacity: 1;
 }
 
@@ -237,6 +250,7 @@ function labelOf(item, index) {
   right: 0;
   bottom: 0;
   left: 0;
+  border-radius: 0 0 6px 6px;
   padding: 14px 8px 5px;
   overflow: hidden;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.65));

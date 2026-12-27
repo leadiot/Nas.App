@@ -9,7 +9,7 @@ import ScPage from "@/components/ScPage.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScTabs from "@/components/ScTabs.vue";
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref, watch } from "vue";
-import { photoGroups, remoteMediaUrl } from "@/api";
+import { photoGroups } from "@/api";
 import {
   fileMetaCaps,
   createTag,
@@ -137,10 +137,11 @@ function onSelectTab(key) {
 }
 
 function openViewer(item, index) {
+  // 查看器始终使用 Vf 原图，网格才走 Vt 缩略图
   const entries = state.photos.map((photo) => ({
     ...photo,
     kind: "image",
-    path: lib.thumbUrl(String(photo.resId)) || remoteMediaUrl(String(photo.resId)),
+    path: lib.fallbackUrl(String(photo.resId)),
     name: photoName(photo),
     resId: String(photo.resId),
     local: false,

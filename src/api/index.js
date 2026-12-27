@@ -36,9 +36,14 @@ export function getRuntimeInfo() {
   return invoke("runtime_info");
 }
 
-/** 用户维护的后缀 → 文件类型规则（来自服务端 scm_res_ext）。 */
+/** 用户维护的后缀 → 文件类型规则，返回 { rules, stale }（stale 表示来自离线快照）。 */
 export function resExtRules() {
   return invoke("res_ext_rules");
+}
+
+/** 登出时清除本地规则缓存与离线快照。 */
+export function resExtRulesClear() {
+  return invoke("res_ext_rules_clear");
 }
 
 // 相册强类型契约：group 为 date / tag / album / faceGroup
@@ -88,14 +93,6 @@ export function photoFaceGroupRename(id, namec) {
 
 export function photoAutoTags(imageId) {
   return invoke("photo_auto_tags", { imageId: String(imageId) });
-}
-
-/**
- * 缩略图地址：服务端补齐 /Api/NasFile/Vt/{id} 后改回返回 Vt 链接；
- * 当前直接返回 Vf 原图，加载失败时由网格逐项回退。
- */
-export function photoThumbUrl(resId) {
-  return remoteMediaUrl(resId);
 }
 
 // 文件级 TAG 与备注说明（作用于 res_id，覆盖所有远端文件类型）

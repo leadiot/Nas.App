@@ -8,7 +8,7 @@ mod contacts;
 mod discovery;
 mod files;
 mod file_meta;
-mod file_types;
+pub mod file_types;
 mod gtd;
 mod music;
 mod notes;
