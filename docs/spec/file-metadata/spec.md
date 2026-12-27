@@ -158,3 +158,4 @@ nas_res_file_meta (
 - 新增 `src/composables/useFileTypeRules.js`（或并入 `src/api/index.js`）：启动时拉取 `ScmResExt/List` 并缓存，导出 `kindOf(name)`、`iconOf(row)`、`previewKind(name)`；`src/utils/media.js` 与 `src/utils/fileIcon.js` 改为「服务端规则优先、内置列表兜底」，不再各自写死一份。
 - 照片库 `kind=41` 口径不变：用户把新后缀映射到 Image 后，新同步的照片自然进入照片库与后台图片分析队列。
 - 管理入口延用服务端后台「后缀管理」，客户端本期不另做维护页；规格文档同步说明该配置入口位置。
+- 给 Nas.Net 服务端的完整改造说明见 `docs/spec/file-metadata/nas-net-t0-res-ext.md`（含现状核对、表约束、接口契约、存量重算与验收清单）。

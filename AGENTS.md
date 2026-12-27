@@ -51,13 +51,14 @@ src/
                         ScSwipeRow / ScFullscreenDialog / ScScanner / ScIcon / ScExampleBlock（示例块）/ ScDemo（预览）
   views/common/scExamples/  应用内组件示例页（ScGalleryView + 每组件一个示例 SFC + registry.js）
   styles/tokens.css     sc-* 结构令牌（主题色与强调色令牌由 palettes.js 派生）
-  composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast、useSwipe、pageMeta（页面元数据注册中心 + 动态标题）、useGlobalNotices（全局持续通知）
+  composables/          useTable、useRemoteExplorer、useColumnSettings、useTableExport、useToast、useSwipe、pageMeta（页面元数据注册中心 + 动态标题）、useGlobalNotices（全局持续通知）、usePhotoLibrary / usePhotoActions（照片库共享逻辑与动作口径）、useFileMeta（文件级 TAG/备注能力缓存与批量操作）
+  utils/                fileTypeRules.js（服务端 scm_res_ext 规则优先、内置兜底）、media.js、fileIcon.js
   views/
-    desktop/            home/ local/ remote/ viewer/ settings/ about/ login/
-    mobile/             home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/
+    desktop/            home/ local/ remote/ viewer/ settings/ about/ login/ photo/ file/（照片库与文件元数据界面按端隔离）
+    mobile/             home/ local/ remote/ doc/ app/ viewer/ search/ profiles/ login/ photo/ file/
     common/             filePreview.js、appDetail.js、quickEntries.js 等跨端共享状态
     addons/             GtdView、NotesView、TextpadView
-  i18n/messages/        按命名空间拆分的 {common,files,sync,notes,gtd,viewer,...}/{zh-CN,zh-TW,en}.js
+  i18n/messages/        按命名空间拆分的 {common,files,sync,notes,gtd,viewer,photo,...}/{zh-CN,zh-TW,en}.js
   styles/main.css       主题变量与全局控件样式
 
 src-tauri/src/
@@ -77,6 +78,7 @@ docs/spec/p3..p9/       各阶段需求与任务文档
 
 - 统一 `<script setup>` + Composition API，`@/` 指向 `src/`；不使用 Element Plus 等 UI 框架。按钮一律用 `ScButton`（`.btn` 与 `.icon-btn` 系列已全量迁移，图标按钮用 `icon` prop，旧 `.btn*` 全局类仅作兼容保留），其余复用 `components/` 与 `styles/main.css` 的全局类（`.input`、`.toolbar`、`.dialog-mask`、`.dialog` 等）。
 - **Sc 组件体系（新建页面一律使用）**：组件名与样式变量/类名统一 `sc` 前缀（`ScXxx` / `sc-* / --sc-*`）。页面壳用 `ScPage`（标题方案 A 每页传 `title`，`layout=normal|fill|flush|immersive`，槽 `#actions/#body/#footer`；移动端 appbar/分段/全局通知由宿主 `MobileLayout` 统一渲染 `ScAppBar`/`ScNoticeBar`，`ScPage` 通过 `usePageMeta` 只声明元数据、不再用 Teleport；`.mobile-page`、`ownAppbar` 开关与 `FLUSH_PAGE_KEYS` 静态表已删除，未用 ScPage 的 home/search 由 `meta.padding` 兜底，查看器用 `meta.chrome="none"`），基础控件 `ScButton/ScFab/ScProgress/ScSlider/ScInput/ScInputGroup/ScDialog/ScChoiceDialog/ScCard/ScList + ScListItem/ScSwitch/ScTabs/ScSegmented/ScPopupMenu/ScTag/ScToast`，平台专属 `ScTable`（桌面）/`ScSwipeRow`、`ScLoadMore`、`ScFullscreenDialog`、`ScScanner`（移动），图标 `ScIcon`（兼容转发层已删除，全项目统一引用）。颜色只用 `sc-*` 令牌：结构令牌在 `styles/tokens.css`，品牌令牌由 `palettes.js` 按色板派生；Android 语义色单向映射，`syncNativeTheme` 只传 accent/brand 种子。完整规范与迁移状态见 `docs/ui-components.md`，预览 dev 访问 `/sc-demo.html`。应用内另有正式可达的组件示例页（pageKey `scGallery`，桌面「系统」菜单 / 移动端「我的」进入）：`views/common/scExamples/ScGalleryView.vue` 聚合，每个组件一个独立示例 SFC，统一用 `ScExampleBlock`（说明 + 实时演示 + 可复制代码 + Props），清单元数据见 `scExamples/registry.js`；新增示例在此登记并补三语 `scdemo.*` 文案。
+- **双端界面隔离**：照片库与文件级 TAG / 备注等功能，桌面界面放 `views/desktop/photo|file/`、移动界面放 `views/mobile/photo|file/`，各自实现网格、弹层与交互，禁止 `desktopNav.js` 引用 `views/mobile/**`、禁止 `mobileNav.js` 引用 `views/desktop/**`，也不在 `views/common/` 放跨端共用界面；仅共享 Rust 契约层、`src/api/index.js`、composable、i18n、纯工具与状态模型。入口统一走首页快捷入口 /「全部应用」（`photoLibrary`），不占桌面侧边菜单；规格见 `docs/spec/photo-library/spec.md` 与 `docs/spec/file-metadata/spec.md`。
 - **移动端列表页范式**：`ScPage(layout="fill")` → `ScPanel surface`（唯一滚动层）→ `ScList`（内建 loading / empty，行用 `ScListItem` 或 `ScSwipeRow`）→ `ScLoadMore`；顶栏按钮只写在 `#actions`（由宿主 `ScAppBar` 经 `pageMeta` 渲染，不要再加 `active` 守卫 / Teleport），溢出菜单用 `ScPopupMenu`；页面级持续状态提示一律 `pushNotice` 注册到全局 `ScNoticeBar`，并在 `onDeactivated` / `onBeforeUnmount` 用 `dismissNotice` 撤销，不要在内容区自绘横幅（范例 `views/mobile/local/FoldersView.vue`）。
 - 页面注册：先在 `src/pageKeys.js` 定义 key；桌面端页面在 `src/desktopNav.js` 注册（侧边菜单项或 `desktopPages` 非菜单页），新增菜单项时同步补齐三套 `menu.*` 文案；移动端页面在 `src/mobileNav.js` 的 `MOBILE_PAGES` 注册，并登记到对应分区的 `pages`/`extras`。两端表互相独立，`goTo` 按平台解析，key 写错不会跨端兜底。`MobileLayout.vue` 等只从 `pageKeys.js` 取值，不要再写死页面 key。约定：`secret`（不是 private）、`trash`、`folders`、`sync`、`logs`。
 - 列表型页面（远端空间、回收站、同步日志、同步管理、同步任务）沿用统一布局：

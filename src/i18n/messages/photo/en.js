@@ -1,5 +1,5 @@
 export default {
-  "photo.library.title": "Photo Library",
+  "photo.library.title": "Albums",
   "photo.tab.all": "All Photos",
   "photo.tab.date": "Months",
   "photo.tab.tag": "Tags",

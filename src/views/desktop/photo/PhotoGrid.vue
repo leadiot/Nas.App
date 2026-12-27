@@ -87,7 +87,6 @@ function labelOf(item, index) {
       class="photo-card"
       :class="{ 'photo-card--selected': selected.has(String(item.resId)) }"
       @click="onClick(item, index)"
-      @contextmenu.prevent="onClick(item, index)"
     >
       <img
         v-if="srcOf(item)"
@@ -97,10 +96,10 @@ function labelOf(item, index) {
         loading="lazy"
         @error="onImageError(item)"
       />
-      <span v-else class="photo-card__broken"><ScIcon name="broken_image" /></span>
+      <span v-else class="photo-card__broken"><ScIcon name="image" /></span>
 
       <span v-if="selectMode" class="photo-card__check" aria-hidden="true">
-        <ScIcon v-if="selected.has(String(item.resId))" name="check_box" />
+        <ScIcon v-if="selected.has(String(item.resId))" name="check_box_outline" />
         <ScIcon v-else name="check_box_outline_blank" />
       </span>
 
@@ -112,7 +111,7 @@ function labelOf(item, index) {
           {{ $t("photo.status.failed") }}
         </span>
         <ScIcon v-if="badges[String(item.resId)]?.tagged" name="label" class="photo-card__mark" />
-        <ScIcon v-if="badges[String(item.resId)]?.remark" name="note" class="photo-card__mark" />
+        <ScIcon v-if="badges[String(item.resId)]?.remark" name="description" class="photo-card__mark" />
       </span>
 
       <div class="photo-card__menu" @click.stop>

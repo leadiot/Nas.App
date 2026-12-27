@@ -1,6 +1,6 @@
 # 照片库功能规格
 
-> 状态：规格已确认，待实现
+> 状态：批次 1~3 客户端已落地（T1/T2/T3/T4/T6/T8/T9/T10），待真机联调与服务协同；T7 暂缓
 > 日期：2026-12-27
 > 范围：Nas.App（Tauri 2 + Rust + Vue 3）双端同步上线；对接 Nas.Net 服务端现有相册接口；文件级 TAG 与备注属跨文件通用能力，见 `docs/spec/file-metadata/spec.md`
 
@@ -104,18 +104,18 @@
 
 ## 3. 现有代码问题（本次需一并修复）
 
-`src/views/mobile/app/photo/AppPhotoAlbumsView.vue` 与 `AppPhotoImagesView.vue` 是从 Nas.Android 移植但未打通的半成品，原先在 `desktopNav.js`、`mobileNav.js`、`quickEntries.js` 全部注释禁用；预览阶段曾临时放开入口并加白名单 `app_request` 桥接，**批次 1 已移除桥接、改为调用强类型 `photo*` 命令**，批次 3 再按新设计重构双端页面。原移植代码曾有两个真实 bug：
+`src/views/mobile/app/photo/AppPhotoAlbumsView.vue` 与 `AppPhotoImagesView.vue` 是从 Nas.Android 移植但未打通的半成品，原先在 `desktopNav.js`、`mobileNav.js`、`quickEntries.js` 全部注释禁用；预览阶段曾临时放开入口并加白名单 `app_request` 桥接，批次 1 已移除桥接、改为调用强类型 `photo*` 命令，**批次 3 已删除旧移植页并以双端独立的新照片库页面替换**。原移植代码曾有两个真实 bug：
 
 1. `openImages(row)` 把 `id: row.id` 传给 `/Images`，对自建相册是正确的，但对月份分组（本地源码口径）应为 `date` 记录 id，且演示服务端口径下需传 `date=<月份>`；`AppPhotoImagesView.vue` 统一传 `id` 导致在演示服务上取不到图。
 2. `AppPhotoImagesView.vue` 用 `row.resId ?? row.id` 取图片标识，而服务端返回 `snake_case` 的 `res_id`，`row.resId` 恒为 undefined，最终退化到 `NasDocImageDvo.id`（分析记录主键），用于 Vf 预览 / 删除 / 分享会指向错误资源。
 
-此外 `/NasAppPhotoHeader/Images` 只返回 `NasDocImageDvo`（`id` 为分析记录主键、`res_id` 为文件编号），不含 `detail.id`；「移出相册」须先查 `GET /NasAppPhotoDetail/List?header_id=` 反查关联明细再 `DELETE`，已封装为 `photo_album_remove_res`。**批次 1 已将桌面端界面拆为 `src/views/desktop/app/photo/` 独立实现，移动端保留 `src/views/mobile/app/photo/`，两端不再互相引用 `.vue` 视图**；批次 3 在此基础上按新设计分别重构双端页面。
+此外 `/NasAppPhotoHeader/Images` 只返回 `NasDocImageDvo`（`id` 为分析记录主键、`res_id` 为文件编号），不含 `detail.id`；「移出相册」须先查 `GET /NasAppPhotoDetail/List?header_id=` 反查关联明细再 `DELETE`，已封装为 `photo_album_remove_res`。批次 1 先将桌面端界面拆为独立实现，批次 3 已删除两端 `views/{desktop,mobile}/app/photo/` 旧移植页，改为 `views/desktop/photo/` 与 `views/mobile/photo/` 两套独立界面，互不引用 `.vue`。
 
 ## 4. 客户端设计
 
 ### 4.1 后端 Rust 层
 
-- 新增 `src-tauri/src/api/photo.rs`：强类型 DTO（`PhotoGroup`, `PhotoItem`, `PhotoHeader`, `PhotoDetail`）+ 请求函数（`photo_groups`, `photo_group_images`, `photo_albums`, `photo_album_images`, `photo_album_create`, `photo_album_rename`, `photo_album_delete`, `photo_album_add`, `photo_album_remove`），统一经 `api.rs` 的 `get_query` / `post_json` / `put_json_ok` 发请求，遵循脱敏与 `de` 兼容规则。
+- 已实现 `src-tauri/src/api/photo.rs`：强类型 DTO（`PhotoGroupItem`, `PhotoItem`, `PhotoAlbumDetail`, `PhotoSearchFilter`, `PhotoAutoTagItem`）+ 请求函数（`photo_groups`, `photo_group_images`, `photo_all_images`, `photo_search`, `photo_album_*`, `photo_face_group_rename`, `photo_auto_tags`），统一经 `api.rs` 的 `get_query` / `post_json_ok` / `put_json_ok` / `delete_ok` 发请求，遵循脱敏与 `de` 兼容规则；`photo_auto_tags` 读 `/NasDocImageTag/image/{imageId}` 只读自动标签，不可用返回空数组。
 - 新增 `src-tauri/src/commands/photo.rs`：`#[tauri::command] pub async fn` 薄封装，参数校验（`parse_i64`、名称非空与长度限制），返回 `AppResult<T>`；在 `lib.rs::invoke_handler` 注册。
 - `src/api/index.js` 增加 `photo*` 封装并统一导出；**不实现**通用 `app_request` 任意路径转发。
 
@@ -125,15 +125,15 @@
 
 **仅共享非界面逻辑**：
 
-- `src/composables/usePhotoLibrary.js`：封装分组 tab 切换、分页加载、URL 缓存 Map（`resId -> Vf URL`）、按 `path` 排除私密空间、选择态（`Set<resId>`）、操作后刷新与 `deletedKeys` 本地隐藏；2.2 的双策略回退由后端完成，前端只传 `id` 与 `name/date`。
-- `src/composables/usePhotoActions.js`：集中「加入/移出相册、批量选删、设为壁纸、分享、删除原文件」的确认文案与调用，避免双端口径漂移。
+- 已实现 `src/composables/usePhotoLibrary.js`：分组 tab 切换、分页加载、URL 缓存 Map（`resId -> thumbUrl`）、按 `path` 排除私密空间兜底、选择态（`Set<resId>`）、`hidden` 本地隐藏、可扩展筛选参数 `emptyPhotoFilter()`（含远期 AI 字段 `similarTo` / `semanticQuery`）与跨页跳转意图 `photoIntent` / `requestCityFilter` / `requestPersonGroup`；2.2 的双策略回退由后端完成，前端只传 `id` 与 `name/date`。
+- 已实现 `src/composables/usePhotoActions.js`：集中相册 CRUD、加入/移出相册、批量软删、设为壁纸的确认文案与调用，并提供 `photoParseStatus` / `parseExifFields` / `photoLocationText` 解析辅助，避免双端口径漂移。
 - 共享范围还包括 Rust 契约层、`src/api/index.js`、i18n 文案、纯工具函数与状态模型（如 `appDetail.js`），这些均不是界面代码。
 
 ### 4.3 页面与导航
 
-- `src/pageKeys.js` 新增 `photoLibrary`（保留已注释的 `photo` / `photoImages` 不动，避免与历史 key 冲突）。
-- 桌面 `src/desktopNav.js`：**不加入侧边菜单 `BASE_MENU_GROUPS`**，只在 `desktopPages` 注册 `photoLibrary`（便于快捷入口按 `findDesktopPage` 解析）；`quickEntries.js` 首页快捷入口 / 全部应用列表均加入 `photoLibrary`。`mobileNav.js`：`MOBILE_PAGES` 注册 + 首页分区 `extras` 加入 `photoLibrary` 与 `VIEWER_KEYS` 已覆盖的查看器回退。
-- 双端页面结构一致：顶部分组 `ScTabs`（全部照片 / 月份 / 标签 / 分类 / 人像）+ 搜索 + 「新建相册 / 选择 / 刷新」操作 → 缩略图网格 → 底部选择操作条；点击照片进现有图片查看器，传入当前分组已加载列表作为翻页队列。
+- `src/pageKeys.js` 已新增 `photoLibrary`（保留 `photo` / `photoImages` 常量不动，避免历史 key 冲突；`APP_PAGE_KEYS` 切到 `photoLibrary`）。
+- 桌面 `src/desktopNav.js`：**不加入侧边菜单 `BASE_MENU_GROUPS`**，只在 `desktopPages` 注册 `photoLibrary`；`quickEntries.js` 的 `ALL_APP_ENTRIES` 以 `photoLibrary` 替换旧 `photo` 入口（首页 4×3 网格保持不变，通过「更多 → 全部应用」进入）。`mobileNav.js`：`MOBILE_PAGES` 注册 `photoLibrary`，首页分区 `extras` 通过 `APP_PAGE_KEYS` 自动包含。
+- 双端页面结构一致：顶部分组 `ScTabs`（全部照片 / 月份 / 标签 / 分类 / 人像）+ 搜索 + 「筛选 / 选择 / 刷新 / 新建相册」操作 → 缩略图网格 → 底部选择操作条；点击照片进现有图片查看器，传入当前分组已加载列表作为翻页队列。
 - 相册分组（分类）左滑（移动）/ 行尾菜单（桌面）提供「重命名 / 删除相册」；相册内照片长按或右键提供「移出相册 / 加入相册」。
 - 管理动作矩阵（桌面用 `ScDialog` / `FileShareDialog`，移动用 `ScDialog` / `ScActionSheet`）：
 
@@ -182,11 +182,11 @@
 ## 5. 落地任务拆分
 
 1. **T1 后端契约层**：`api/photo.rs` + `commands/photo.rs` + `lib.rs` 注册 + `src/api/index.js` 导出；`cargo test --lib` 覆盖 DTO 解析（字符串 Long、snake_case 别名）与分组回退策略。
-2. **T2 共享逻辑与动作口径**：`usePhotoLibrary.js`、`usePhotoActions.js`；补 `photo.*` 三语文案（zh-CN / zh-TW / en）。网格组件不在 `views/common` 共用，由 T3 / T4 各端独立实现。
-3. **T3 桌面页面与导航**：`desktopNav.js`、`quickEntries.js`、`views/desktop/photo/` 下独立网格与 `PhotoLibraryView.vue` + 相册选择 / 确认 / 分享弹层。
-4. **T4 移动页面与导航**：`mobileNav.js`、`views/mobile/photo/` 下独立网格与 `PhotoLibraryView.vue` + `ScActionSheet` / `ScLoadMore` / 左滑动作；清理 `views/mobile/app/photo/` 旧移植页或改为薄转发。
-5. **T5 联调与文档**：`npm run tauri dev` 双端实测（分组切换、加入/移出、批量软删、分享、壁纸、私密空间排除、筛选与详情面板）、`npm run build`、`cargo check`、`cargo test --lib`；同步 `AGENTS.md`、`README.md`、`README.en.md`、`CHANGELOG.md`「未发布」。
-6. **T6 智能筛选 + 照片详情面板**（零服务端改动，可并入 T2/T3/T4）：筛选面板映射 `/NasDocImage/Pages` 参数、解析中/失败角标、查看器「信息」抽屉（EXIF / GPS / 主色 / 尺寸 / 人物 chip / 目录定位）与地点、人物跳转。
+2. **T2 共享逻辑与动作口径（已完成）**：`usePhotoLibrary.js`、`usePhotoActions.js`、`src/i18n/messages/photo/{zh-CN,zh-TW,en}.js`。网格组件不在 `views/common` 共用，由 T3 / T4 各端独立实现。
+3. **T3 桌面页面与导航（已完成）**：`desktopNav.js`、`quickEntries.js`、`views/desktop/photo/` 下 `PhotoLibraryView.vue`、`PhotoGrid.vue`、`PhotoFilterPanel.vue`、`PhotoInfoDialog.vue` + 桌面 `FileMetaDialog` / `FileShareDialog`；双端图片查看器加入「信息」按钮。
+4. **T4 移动页面与导航（已完成）**：`mobileNav.js`、`views/mobile/photo/` 下 `PhotoLibraryView.vue`、`PhotoGrid.vue`、`PhotoFilterDialog.vue`、`PhotoInfoDialog.vue` + `ScActionSheet` / `ScLoadMore` / 长按动作；已删除两端 `views/{desktop,mobile}/app/photo/` 旧移植页。
+5. **T5 联调与文档（待真机）**：`npm run tauri dev` 双端实测（分组切换、加入/移出、批量软删、分享、壁纸、私密空间排除、筛选与详情面板）、`npm run build`、`cargo check`、`cargo test --lib`；同步 `AGENTS.md`、`README.md`、`README.en.md`、`CHANGELOG.md`「未发布」。
+6. **T6 智能筛选 + 照片详情面板（已完成）**：筛选面板映射 `/NasDocImage/Pages` 参数、解析中/失败角标、查看器「信息」抽屉（EXIF / GPS / 尺寸 / 人物数量 / 自动标签 / 目录定位）与地点、人物跳转（经 `photoIntent` 跨页传入）。
 7. **T7 人脸框叠加 + 地点聚合**（依赖 T0 服务端协同项）：服务端补齐后启用查看器画框、人像命名/取消分组与城市聚合分组。
 8. **T8 文件级 TAG 通用能力**（见 `docs/spec/file-metadata/spec.md`）：服务端关联表与接口 → Rust `api/file_meta.rs` / `commands/file_meta.rs` → 桌面与移动**各自**的 `FileTagsEditor.vue` / `FileMetaDialog.vue` → 各端所有文件类型入口 → 照片库标签分组切换数据源。
 9. **T9 文件备注说明（本期与 T8 一起落地）**（见 `docs/spec/file-metadata/spec.md`）：独立元数据表与接口 → `file_remark_get/set` → 各端独立的 `FileRemarkEditor.vue` → 与同端 T8 共用弹层与入口。
@@ -205,7 +205,7 @@
 | P2 | 人脸合并 / 拆分（可选） | 服务端仅支持分组重命名，误分无法自助修复；补手动合并 / 移出分组接口 | 首版不提供入口 |
 | **P0** | **文件级 TAG 关联表与接口**（T8 依赖） | 复用已有 `nas_res_tag` 字典，新增 `nas_res_file_tag(res_id, tag_id, source)` 表与 `GET/POST/DELETE /NasResFileTag`；维护 `qty`；删除标签时清理关联 | 客户端先完成契约与 UI，入口按能力开关隐藏 |
 | **P0** | **文件备注表与接口**（T9 依赖） | 新增独立表 `nas_res_file_meta(res_id, remark)` 与 `GET/PUT /NasResFileMeta`；**不改 `nas_res_file` 主表**，避免影响 `ver` 与同步语义 | 与 T8 共用弹层与入口，本期一起落地 |
-| **P0** | **`scm_res_ext` 接入与类型重算**（T10 依赖） | `NasHelper` 改为查表优先 + 内置兜底 + 缓存；开放 `GET /Api/ScmResExt/List`；提供存量 `nas_res_file.kind` 重算动作 | 客户端拉规则表替换写死的后缀映射，`kind=41` 口径不变 |
+| **P0** | **`scm_res_ext` 接入与类型重算**（T10 依赖） | `NasHelper` 改为查表优先 + 内置兜底 + 缓存；开放 `GET /Api/ScmResExt/List`；提供存量 `nas_res_file.kind` 重算动作（详见 `docs/spec/file-metadata/nas-net-t0-res-ext.md`） | 客户端拉规则表替换写死的后缀映射，`kind=41` 口径不变 |
 
 ## 6. 风险与待联调项
 
@@ -248,7 +248,7 @@
 1. **独立向量表**：新建 `nas_doc_image_embedding(res_id, model_name, dim, vector BLOB, version, update_time)`，与 `nas_doc_image` 通过 `res_id` 关联；模型升级后按 `version` 增量重算，不污染原分析表。人脸 `feature_vector` 可逐步迁到同一套向量管理。
 2. **检索规模**：SQLite 内存内余弦相似度暴力检索在万级照片可接受；十万级再引入 `sqlite-vec` / USearch，接口签名保持一致，客户端无感。
 3. **缩略图即推理输入**：T0 落地的 320~400px 缩略图可直接作为 CLIP / OCR / 分类模型输入，避免解码几十 MB 原图；后台队列按模型分级排队并限流。
-4. **客户端参数抽象**：`usePhotoLibrary.js` 的筛选条件设计为可扩展参数对象，后续新增 `similarTo`、`semanticQuery`、`duplicateOnly`、`qualityMin` 等字段时只加参数与后端命令，不改页面骨架；筛选面板预留对应入口位（短期不渲染）。
+4. **客户端参数抽象（已落地）**：`usePhotoLibrary.js` 的 `emptyPhotoFilter()` 已包含 `similarTo` / `semanticQuery` 预留字段，后续新增 `duplicateOnly`、`qualityMin` 等时只加参数与后端命令，不改页面骨架；筛选面板预留对应入口位（短期不渲染）。
 5. **设置位预留**：设置中预留「AI 分析开关 / 仅本机模型 / 隐私模式」，为 L3 的云模型授权留位置；AI 自动标签与 AI 生成备注分别复用 T8 的 `nas_res_file_tag(source=2)` 与 T9 的 `nas_res_file_meta.remark`，不新建第二套元数据表（详见 `docs/spec/file-metadata/spec.md` §6）。
 
 ### 7.4 隐私与算力边界（硬约束）

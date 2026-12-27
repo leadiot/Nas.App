@@ -1,5 +1,5 @@
 export default {
-  "photo.library.title": "照片庫",
+  "photo.library.title": "相簿",
   "photo.tab.all": "全部照片",
   "photo.tab.date": "月份",
   "photo.tab.tag": "標籤",

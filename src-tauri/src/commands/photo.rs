@@ -166,10 +166,7 @@ pub async fn photo_face_group_rename(
 pub async fn photo_auto_tags(
     state: tauri::State<'_, AppState>,
     image_id: String,
-) -> Vec<String> {
-    let info = match require_terminal(state.inner()) {
-        Ok(info) => info,
-        Err(_) => return Vec::new(),
-    };
+) -> AppResult<Vec<String>> {
+    let info = require_terminal(state.inner())?;
     api::photo_auto_tags(&state.http, &info, image_id.trim()).await
 }

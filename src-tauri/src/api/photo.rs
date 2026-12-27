@@ -458,20 +458,20 @@ pub async fn photo_auto_tags(
     http: &reqwest::Client,
     info: &TerminalInfo,
     image_id: &str,
-) -> Vec<String> {
+) -> AppResult<Vec<String>> {
     let image_id = image_id.trim();
     if image_id.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let url = api_url(&info.host, &format!("/NasDocImageTag/image/{image_id}"));
-    match get_query::<Vec<PhotoAutoTagItem>>(http, &url, &[], info).await {
-        Ok(items) => items
-            .into_iter()
-            .map(|item| item.namec.trim().to_string())
-            .filter(|name| !name.is_empty())
-            .collect(),
-        Err(_) => Vec::new(),
-    }
+    let items: Vec<PhotoAutoTagItem> = get_query(http, &url, &[], info)
+        .await
+        .unwrap_or_default();
+    Ok(items
+        .into_iter()
+        .map(|item| item.namec.trim().to_string())
+        .filter(|name| !name.is_empty())
+        .collect())
 }
 
 /// 校验写操作名称。

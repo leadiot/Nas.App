@@ -27,8 +27,8 @@ const AppTotpView = page(() => import("@/views/mobile/app/otp/AppTotpView.vue"))
 // const AppCallLogView = page(() => import("@/views/mobile/app/calllog/AppCallLogView.vue"));
 const AppMusicHeaderView = page(() => import("@/views/mobile/app/music/AppMusicHeaderView.vue"));
 const AppMusicDetailView = page(() => import("@/views/mobile/app/music/AppMusicDetailView.vue"));
-const AppPhotoAlbumsView = page(() => import("@/views/mobile/app/photo/AppPhotoAlbumsView.vue"));
-const AppPhotoImagesView = page(() => import("@/views/mobile/app/photo/AppPhotoImagesView.vue"));
+// 照片库：移动端独立实现，仅从首页快捷入口 /「全部应用」进入
+const PhotoLibraryView = page(() => import("@/views/mobile/photo/PhotoLibraryView.vue"));
 const App2048View = page(() => import("@/views/mobile/app/game2048/App2048View.vue"));
 const ImageViewer = page(() => import("@/views/mobile/viewer/ImageViewerView.vue"));
 const TextViewer = page(() => import("@/views/mobile/viewer/TextViewerView.vue"));
@@ -94,8 +94,7 @@ const MOBILE_PAGES = {
   // [PAGE_KEYS.calllog]: { titleKey: "menu.app.calllog", component: AppCallLogView },
   [PAGE_KEYS.music]: { titleKey: "menu.app.music", component: AppMusicHeaderView },
   [PAGE_KEYS.musicDetail]: { titleKey: "app.music.songs", component: AppMusicDetailView },
-  [PAGE_KEYS.photo]: { titleKey: "menu.app.photo", component: AppPhotoAlbumsView },
-  [PAGE_KEYS.photoImages]: { titleKey: "app.photo.images", component: AppPhotoImagesView },
+  [PAGE_KEYS.photoLibrary]: { titleKey: "photo.library.title", component: PhotoLibraryView },
   [PAGE_KEYS.game2048]: { titleKey: "menu.app.game2048", component: App2048View },
 };
 

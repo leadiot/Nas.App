@@ -56,6 +56,21 @@ export function emptyPhotoFilter() {
   };
 }
 
+/** 跨页跳转意图：从查看器详情面板点地点/人物时带入照片库，非界面代码。 */
+export const photoIntent = reactive({ city: "", person: false, token: 0 });
+
+export function requestCityFilter(city) {
+  photoIntent.city = String(city ?? "");
+  photoIntent.person = false;
+  photoIntent.token += 1;
+}
+
+export function requestPersonGroup() {
+  photoIntent.city = "";
+  photoIntent.person = true;
+  photoIntent.token += 1;
+}
+
 export function hasActiveFilter(filter) {
   return [
     "cat",

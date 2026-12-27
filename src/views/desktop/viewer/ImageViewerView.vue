@@ -24,6 +24,8 @@ import { t } from "@/i18n";
 import { activeTab, closeTab } from "@/tabs";
 import { fileMetaCaps } from "@/composables/useFileMeta";
 import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
+import PhotoInfoDialog from "@/views/desktop/photo/PhotoInfoDialog.vue";
+import { requestCityFilter, requestPersonGroup } from "@/composables/usePhotoLibrary";
 
 const props = defineProps({
   // 图片列表：字符串路径/URL，或 { path | url | src, name, id?, resId?, local? }
@@ -56,6 +58,7 @@ const pageImages = computed(() => {
   }
   if (previewFile.entries.length) {
     return previewFile.entries.map((item) => ({
+      ...item,
       path: item.path,
       name: item.name,
       resId: item.resId,
@@ -238,6 +241,7 @@ const metaResId = computed(() => {
   return item && !item.local && item.resId ? String(item.resId) : "";
 });
 const metaOpen = ref(false);
+const photoInfoOpen = ref(false);
 const deleting = ref(false);
 const deleteOpen = ref(false);
 
@@ -600,6 +604,15 @@ defineExpose({ step, resetTransform });
           >
             <ScIcon name="label" />
           </button>
+          <button
+            v-if="metaResId"
+            type="button"
+            class="ip-tool"
+            :title="$t('photo.action.info')"
+            @click="photoInfoOpen = true"
+          >
+            <ScIcon name="info" />
+          </button>
           <template v-if="canDelete">
             <span class="ip-sep"></span>
             <button
@@ -629,6 +642,13 @@ defineExpose({ step, resetTransform });
     </ScDialog>
 
     <FileMetaDialog v-model:open="metaOpen" :res-ids="metaResId ? [metaResId] : []" :file-name="current?.name || ''" />
+    <PhotoInfoDialog
+      v-model:open="photoInfoOpen"
+      :item="current"
+      @view-city="(city) => { photoInfoOpen = false; requestCityFilter(city); goTo(PAGE_KEYS.photoLibrary); }"
+      @view-person="() => { photoInfoOpen = false; requestPersonGroup(); goTo(PAGE_KEYS.photoLibrary); }"
+      @locate-dir="() => { photoInfoOpen = false; goTo(PAGE_KEYS.devices); }"
+    />
   </div>
 </template>
 

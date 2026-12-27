@@ -54,6 +54,7 @@ export const PAGE_KEYS = Object.freeze({
   musicDetail: "musicDetail",
   photo: "photo",
   photoImages: "photoImages",
+  photoLibrary: "photoLibrary",
   game2048: "game2048",
 });
 
@@ -87,8 +88,7 @@ export const APP_PAGE_KEYS = Object.freeze([
   PAGE_KEYS.calllog,
   PAGE_KEYS.music,
   PAGE_KEYS.musicDetail,
-  PAGE_KEYS.photo,
-  PAGE_KEYS.photoImages,
+  PAGE_KEYS.photoLibrary,
   PAGE_KEYS.game2048,
 ]);
 

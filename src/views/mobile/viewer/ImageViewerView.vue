@@ -23,6 +23,8 @@ import { errorText } from "@/utils/format";
 import { previewFile, removePreviewEntry, setPreviewIndex } from "@/views/common/filePreview";
 import { fileMetaCaps } from "@/composables/useFileMeta";
 import FileMetaDialog from "@/views/mobile/file/FileMetaDialog.vue";
+import PhotoInfoDialog from "@/views/mobile/photo/PhotoInfoDialog.vue";
+import { requestCityFilter, requestPersonGroup } from "@/composables/usePhotoLibrary";
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 8;
@@ -79,6 +81,7 @@ const canDelete = computed(() => canDeleteRemote.value || Boolean(current.value 
 const canShareRemote = computed(() => Boolean(current.value && !current.value.local && current.value.resId));
 const metaResId = computed(() => (canShareRemote.value ? String(current.value.resId) : ""));
 const metaOpen = ref(false);
+const photoInfoOpen = ref(false);
 const shareItems = [
   { key: "link", labelKey: "share.action.shareLink", hintKey: "share.hint.shareLinkDesc", icon: "link" },
   { key: "file", labelKey: "share.action.shareFile", hintKey: "share.hint.shareFileDesc", icon: "download" },
@@ -723,6 +726,15 @@ onBeforeUnmount(() => {
         <ScIcon name="label" />
       </button>
       <button
+        v-if="metaResId"
+        type="button"
+        class="bar-btn"
+        :aria-label="$t('photo.action.info')"
+        @click="photoInfoOpen = true"
+      >
+        <ScIcon name="info" />
+      </button>
+      <button
         v-if="canDelete"
         type="button"
         class="bar-btn danger"
@@ -759,6 +771,13 @@ onBeforeUnmount(() => {
     />
 
     <FileMetaDialog v-model:open="metaOpen" :res-ids="metaResId ? [metaResId] : []" :file-name="current?.name || ''" />
+    <PhotoInfoDialog
+      v-model:open="photoInfoOpen"
+      :item="current"
+      @view-city="(city) => { photoInfoOpen = false; requestCityFilter(city); goTo(PAGE_KEYS.photoLibrary); }"
+      @view-person="() => { photoInfoOpen = false; requestPersonGroup(); goTo(PAGE_KEYS.photoLibrary); }"
+      @locate-dir="() => { photoInfoOpen = false; goTo(PAGE_KEYS.devices); }"
+    />
   </div>
 </template>
 
