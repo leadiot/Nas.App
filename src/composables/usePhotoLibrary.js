@@ -1,5 +1,5 @@
 /**
- * 照片库共享逻辑层（无界面代码）：分组 / 图片分页、缩略图 URL 缓存、
+ * 相册共享逻辑层（无界面代码）：分组 / 图片分页、缩略图 URL 缓存、
  * 私密空间兜底过滤、选择态与删除后本地隐藏。
  *
  * 双端页面各自持有实例，只复用数据与请求口径，不共用任何 .vue 界面。
@@ -56,7 +56,7 @@ export function emptyPhotoFilter() {
   };
 }
 
-/** 跨页跳转意图：从查看器详情面板点地点/人物时带入照片库，非界面代码。 */
+/** 跨页跳转意图：从查看器详情面板点地点/人物时带入相册，非界面代码。 */
 export const photoIntent = reactive({ city: "", person: false, token: 0 });
 
 export function requestCityFilter(city) {

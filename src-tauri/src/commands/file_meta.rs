@@ -84,7 +84,7 @@ pub async fn file_tag_list(
     api::file_tag_list(&state.http, &info, &res_id).await
 }
 
-/// 按标签查文件；照片库传 `kind = 41`。
+/// 按标签查文件；相册传 `kind = 41`。
 #[tauri::command]
 pub async fn file_tagged_files(
     state: tauri::State<'_, AppState>,

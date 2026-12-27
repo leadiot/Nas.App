@@ -1,4 +1,4 @@
-<!-- 移动端照片库：首页快捷入口进入，ScTabs + 3 列网格 + ScLoadMore + 长按动作表。 -->
+<!-- 移动端相册：首页快捷入口进入，ScTabs + 3 列网格 + ScLoadMore + 长按动作表。 -->
 <script setup>
 import ScActionSheet from "@/components/ScActionSheet.vue";
 import ScButton from "@/components/ScButton.vue";

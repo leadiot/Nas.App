@@ -239,7 +239,7 @@ pub async fn file_tag_list(
     Ok(parse_list::<FileTagRef>(value))
 }
 
-/// 按标签查文件（照片库传 `kind = 41`）。
+/// 按标签查文件（相册传 `kind = 41`）。
 pub async fn file_tagged_files(
     http: &reqwest::Client,
     info: &TerminalInfo,

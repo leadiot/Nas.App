@@ -154,7 +154,7 @@ export async function detachTags(refs) {
   }
 }
 
-/** 查询按标签过滤的文件（照片库传 kind=41）。 */
+/** 查询按标签过滤的文件（相册传 kind=41）。 */
 export async function loadTaggedFiles(tagId, kind = null, page = 1, limit = 30) {
   return fileTaggedFiles(tagId, kind, page, limit);
 }

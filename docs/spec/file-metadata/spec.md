@@ -2,12 +2,12 @@
 
 > 状态：客户端契约层与双端独立界面已落地（批次 2），服务端 T0 接口待 Nas.Net 侧实现后自动启用
 > 日期：2026-12-27
-> 范围：Nas.App（Tauri 2 + Rust + Vue 3）双端；适用于**所有远端文件类型**（图片、文档、音视频、压缩包等），与照片库共享同一套标签体系
-> 关联规格：`docs/spec/photo-library/spec.md`（照片库为文件级 TAG 的消费方之一）
+> 范围：Nas.App（Tauri 2 + Rust + Vue 3）双端；适用于**所有远端文件类型**（图片、文档、音视频、压缩包等），与相册共享同一套标签体系
+> 关联规格：`docs/spec/album/spec.md`（相册为文件级 TAG 的消费方之一）
 
 ## 1. 定位与决策
 
-标签（TAG）和备注说明不是照片库专属能力，而是**文件级通用元数据**。照片库的「标签」分组只是这套元数据在 `kind = 41`（图片）上的视图；桌面与移动端的远端文件浏览、文件预览查看器同样可打标签与写备注。
+标签（TAG）和备注说明不是相册专属能力，而是**文件级通用元数据**。相册的「标签」分组只是这套元数据在 `kind = 41`（图片）上的视图；桌面与移动端的远端文件浏览、文件预览查看器同样可打标签与写备注。
 
 | 项 | 结论 |
 | --- | --- |
@@ -69,7 +69,7 @@ nas_res_file_meta (
 | 重命名标签 | `PUT /Api/NasResTag` | `{ id, namec }` | **已存在**，改名后所有关联文件自动同步显示 |
 | 删除标签 | `DELETE /Api/NasResTag?ids=` | 逗号分隔 id | **已存在**，服务端需同时清理关联行（当前未做） |
 | 查单文件标签 | `GET /Api/NasResFileTag/List?resId=` | `resId` | 返回 `id, tagId, namec, source` |
-| 按标签查文件 | `GET /Api/NasResFileTag/Files?tagId=&page=&limit=&kind=` | `tagId`, `kind` 可选 | 照片库传 `kind=41`；需支持分页与私密空间路径过滤 |
+| 按标签查文件 | `GET /Api/NasResFileTag/Files?tagId=&page=&limit=&kind=` | `tagId`, `kind` 可选 | 相册传 `kind=41`；需支持分页与私密空间路径过滤 |
 | 给文件打标签 | `POST /Api/NasResFileTag` | `{ resId, tagId }` 或 `{ resId, namec }` | 后者支持「输入新标签并直接打标」；幂等，已存在则跳过 |
 | 移除文件标签 | `DELETE /Api/NasResFileTag?ids=` | 关联记录 id 逗号分隔 | **只解除关联，不删原文件、不删字典标签** |
 | 查文件备注 | `GET /Api/NasResFileMeta?resId=` | `resId` | 返回 `remark` |
@@ -101,21 +101,21 @@ nas_res_file_meta (
 | 远端文件列表（设备 / 公共 / 私密空间） | 行尾菜单 / 右键「标签与备注」 | 长按 / `ScSwipeRow` 左滑「标签与备注」 |
 | 批量操作条 | 选中多项后「批量打标签」 | 选中多项后「批量打标签」 |
 | 文件预览查看器（图片 / 文本 / 音视频） | 顶栏「标签与备注」按钮 / 右侧信息栏 | 顶栏「更多信息」→ 标签与备注 |
-| 照片库网格与详情抽屉 | 桌面端 `views/desktop/file/` 弹层 | 移动端 `views/mobile/file/` 弹层 |
+| 相册网格与详情抽屉 | 桌面端 `views/desktop/file/` 弹层 | 移动端 `views/mobile/file/` 弹层 |
 
-打标签与写备注**只改元数据**，绝不触发重命名、移动或删除原文件；**明确覆盖私密空间文件**（设备 / 公共 / 私密 / 回收站均可用），按用户当前解锁状态访问，标签与备注同样遵守空间权限。这与照片库「排除私密空间」的口径互不冲突：照片库是公开照片视图，文件级元数据是全空间能力。
+打标签与写备注**只改元数据**，绝不触发重命名、移动或删除原文件；**明确覆盖私密空间文件**（设备 / 公共 / 私密 / 回收站均可用），按用户当前解锁状态访问，标签与备注同样遵守空间权限。这与相册「排除私密空间」的口径互不冲突：相册是公开照片视图，文件级元数据是全空间能力。
 
-### 4.4 照片库联动调整
+### 4.4 相册联动调整
 
-- 照片库「标签」分组的数据源从 `NasDocImageTag` 切换为文件级 `GET /NasResFileTag/Files?kind=41`，标签分组列表取 `GET /NasResTag/List`，保证与远端文件视图的标签口径一致。
+- 相册「标签」分组的数据源从 `NasDocImageTag` 切换为文件级 `GET /NasResFileTag/Files?kind=41`，标签分组列表取 `GET /NasResTag/List`，保证与远端文件视图的标签口径一致。
 - 图片分析产生的 `nas_doc_image_tag` 仅在照片详情抽屉中作为「自动标签」只读展示，可与手动文件标签并列，但不参与手动增删。
-- 照片库「分类（自建相册）」保持独立：相册（`NasAppPhotoHeader`）解决「按相册归类」，TAG 解决「跨文件类型的多维标记」，两者互补不合并。
+- 相册「分类（自建相册）」保持独立：相册（`NasAppPhotoHeader`）解决「按相册归类」，TAG 解决「跨文件类型的多维标记」，两者互补不合并。
 
 ## 5. 任务与分期
 
 | 任务 | 内容 | 依赖 |
 | --- | --- | --- |
-| **T8 文件级 TAG 通用能力** | 服务端 `nas_res_file_tag` 表与接口（T0）→ Rust `api/file_meta.rs` + `commands/file_meta.rs` + `src/api/index.js` → 桌面与移动**各自**的 `FileTagsEditor.vue` / `FileMetaDialog.vue` → 各端远端列表、批量操作条、查看器入口 → 照片库标签分组切换数据源 → 三语文案 | T0 标签关联表与接口 |
+| **T8 文件级 TAG 通用能力** | 服务端 `nas_res_file_tag` 表与接口（T0）→ Rust `api/file_meta.rs` + `commands/file_meta.rs` + `src/api/index.js` → 桌面与移动**各自**的 `FileTagsEditor.vue` / `FileMetaDialog.vue` → 各端远端列表、批量操作条、查看器入口 → 相册标签分组切换数据源 → 三语文案 | T0 标签关联表与接口 |
 | **T9 文件备注说明（本期落地）** | 服务端 `nas_res_file_meta` 表与接口（T0）→ `file_remark_get/set` → 各端独立的 `FileRemarkEditor.vue` → 与同端 T8 共用弹层与入口；列表角标与摘要展示 | T0 备注表与接口 |
 | **T10 可维护文件类型映射（前置）** | 复用 `scm_res_ext`，服务端 `NasHelper` 改为查表优先 + 内置兜底、开放只读接口、提供存量 `kind` 重算；客户端去掉写死的后缀映射（见 §7） | T0 `scm_res_ext` 接入 |
 
@@ -123,7 +123,7 @@ nas_res_file_meta (
 
 ## 6. 与远期 AI 规划的衔接
 
-- `docs/spec/photo-library/spec.md` §7 L2「自动场景 / 物体标签」产出的标签写入 `nas_res_file_tag` 且 `source = 2`，与用户手动标签（`source = 1`）共用同一套字典与视图，前端chip区分「自动 / 手动」，用户可一键采纳或移除。
+- `docs/spec/album/spec.md` §7 L2「自动场景 / 物体标签」产出的标签写入 `nas_res_file_tag` 且 `source = 2`，与用户手动标签（`source = 1`）共用同一套字典与视图，前端chip区分「自动 / 手动」，用户可一键采纳或移除。
 - §7 L3「VLM 相册助手 / 自动生成描述」产出的文字写入 `nas_res_file_meta.remark`（或独立 `ai_summary` 字段），在备注面板中标注来源；同样遵守「只建议不自动覆盖用户手写备注」。
 - 标签字典和备注均为文件级，AI 能力不局限于照片，后续可扩展到文档、音视频的自动标签与内容摘要。
 
@@ -156,6 +156,6 @@ nas_res_file_meta (
 
 - `src/enums.js::FILE_KIND` 保留为协议常量基线（服务端筛选仍用 `kind = 41` 等数值）。
 - 新增 `src/composables/useFileTypeRules.js`（或并入 `src/api/index.js`）：启动时拉取 `ScmResExt/List` 并缓存，导出 `kindOf(name)`、`iconOf(row)`、`previewKind(name)`；`src/utils/media.js` 与 `src/utils/fileIcon.js` 改为「服务端规则优先、内置列表兜底」，不再各自写死一份。
-- 照片库 `kind=41` 口径不变：用户把新后缀映射到 Image 后，新同步的照片自然进入照片库与后台图片分析队列。
+- 相册 `kind=41` 口径不变：用户把新后缀映射到 Image 后，新同步的照片自然进入相册与后台图片分析队列。
 - 管理入口延用服务端后台「后缀管理」，客户端本期不另做维护页；规格文档同步说明该配置入口位置。
 - 给 Nas.Net 服务端的完整改造说明见 `docs/spec/file-metadata/nas-net-t0-res-ext.md`（含现状核对、表约束、接口契约、存量重算与验收清单）。

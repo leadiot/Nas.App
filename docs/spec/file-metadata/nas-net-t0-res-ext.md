@@ -3,7 +3,7 @@
 > 交付对象：Scm.Net 框架团队、Nas.Net 服务端团队
 > 提出方：Nas.App 客户端
 > 日期：2026-12-27
-> 关联规格：`docs/spec/file-metadata/spec.md` §7、`docs/spec/photo-library/spec.md` P0
+> 关联规格：`docs/spec/file-metadata/spec.md` §7、`docs/spec/album/spec.md` P0
 > 对应客户端任务：T10（可维护文件类型映射，前置能力）
 > 状态：**Scm.Net（仅 CRUD 校验）与 Nas.Net（默认规则预置、读取分类缓存、存量 `kind` 重算）均已落地并通过构建与落库验证**；框架 DLL 发布与客户端侧离线快照 / 移除内置兜底待实施
 
@@ -108,7 +108,7 @@ flowchart LR
 
 ### 3.6 下游调用点确认（无需改动）
 
-`NasFolderService.GetFileKind` 与三处 `NasHelper.IsImage(ext)` 均直接依赖 `NasHelper`，按 3.3 改造后自动生效：把 `.heic` / `.raw` 等映射到 `Image(41)` 后，新同步照片会自然进入照片库与后台图片分析队列。
+`NasFolderService.GetFileKind` 与三处 `NasHelper.IsImage(ext)` 均直接依赖 `NasHelper`，按 3.3 改造后自动生效：把 `.heic` / `.raw` 等映射到 `Image(41)` 后，新同步照片会自然进入相册与后台图片分析队列。
 
 ### 3.7 预置业务默认规则（Nas.Net 已落地，Scm.Net 不参与）
 
@@ -125,7 +125,7 @@ flowchart LR
 | --- | --- |
 | `src-tauri/src/api/file_types.rs` | `res_ext_rules()` 固定请求 `/Api/ScmResExt/List`，DTO `ResExtRule { id, kind, codec, namec, mime, sign }` |
 | `src/utils/fileTypeRules.js` | `codec` 去点转小写、过滤 `kind > 0`；服务端规则优先，未命中回退内置 `IMAGE_EXT / AUDIO_EXT / VIDEO_EXT / TEXT_EXT`；启动时拉取并缓存，切换服务器/登出时清空 |
-| `src/enums.js::FILE_KIND` | 协议常量基线不变，照片库仍以 `kind = 41` 查询，不受映射维护影响 |
+| `src/enums.js::FILE_KIND` | 协议常量基线不变，相册仍以 `kind = 41` 查询，不受映射维护影响 |
 
 **刷新时序**：后台修改规则后，客户端需要重启应用或重新绑定/切换服务器才会重新拉取规则（本期未做即时刷新入口；触发时机补齐方案与「不做增量同步服务」的取舍见 §4.2）。
 
@@ -163,7 +163,7 @@ flowchart LR
 2. **新文件判定**：同步一个 `.heic` 文件 → `nas_res_file.kind = 41`，且进入图片分析队列；
 3. **存量重算**：调用 `/Api/NasResFile/RecalcKind` → 旧 `.heic` 文件 `kind` 变为 `41`，`ver` 与同步状态不变；后台「后缀管理」页按钮待对接；
 4. **覆盖与回退**：新增 `log → 32` 覆盖内置的 Text，新 `.log` 归 Code；禁用/删除该规则后 `.log` 回到内置判定；
-5. **客户端联动**：客户端重启后规则生效，图片预览分流与照片库 `kind=41` 口径一致。
+5. **客户端联动**：客户端重启后规则生效，图片预览分流与相册 `kind=41` 口径一致。
 
 ## 6. 风险与注意事项
 

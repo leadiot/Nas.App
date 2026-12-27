@@ -36,7 +36,7 @@ const AppSmsView = page(() => import("@/views/desktop/app/sms/AppSmsView.vue"));
 const AppTotpView = page(() => import("@/views/desktop/app/otp/AppTotpView.vue"));
 const MusicHeaderView = page(() => import("@/views/desktop/app/music/MusicHeaderView.vue"));
 const MusicDetailView = page(() => import("@/views/desktop/app/music/MusicDetailView.vue"));
-// 照片库：桌面端独立实现，仅从首页快捷入口 /「全部应用」进入，不占侧边菜单
+// 相册：桌面端独立实现，仅从首页快捷入口 /「全部应用」进入，不占侧边菜单
 const PhotoLibraryView = page(() => import("@/views/desktop/photo/PhotoLibraryView.vue"));
 
 const BASE_MENU_GROUPS = [

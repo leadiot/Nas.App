@@ -1,4 +1,4 @@
-<!-- 桌面端照片库：首页快捷入口进入，分组卡片 + 缩略图网格 + 智能筛选 + 详情抽屉。 -->
+<!-- 桌面端相册：首页快捷入口进入，分组卡片 + 缩略图网格 + 智能筛选 + 详情抽屉。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";

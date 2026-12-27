@@ -31,7 +31,7 @@ export const MORE_ENTRY = QUICK_ENTRIES.find((entry) => entry.code === "more");
 
 export const ALL_APP_ENTRIES = [
   ...QUICK_ENTRIES.filter((entry) => entry.code !== "more"),
-  // 照片库：仅从「更多 / 全部应用」快捷入口进入，不占桌面侧边菜单
+  // 相册：仅从「更多 / 全部应用」快捷入口进入，不占桌面侧边菜单
   { code: "photoLibrary", icon: "image", titleKey: "photo.library.title", page: PAGE_KEYS.photoLibrary },
   // { code: "calllog", icon: "call_log", titleKey: "menu.app.calllog", page: PAGE_KEYS.calllog },
   { code: "game2048", icon: "game_2048", titleKey: "menu.app.game2048", page: PAGE_KEYS.game2048 },

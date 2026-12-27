@@ -41,7 +41,7 @@ export function resExtRules() {
   return invoke("res_ext_rules");
 }
 
-// 照片库强类型契约：group 为 date / tag / album / faceGroup
+// 相册强类型契约：group 为 date / tag / album / faceGroup
 export function photoGroups(group, page = 1, limit = 50, key = "") {
   return invoke("photo_groups", { group, page, limit, key });
 }
