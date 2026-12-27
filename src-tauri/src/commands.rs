@@ -8,6 +8,7 @@ mod contacts;
 mod discovery;
 #[cfg(desktop)]
 mod desktop;
+mod file_meta;
 mod file_types;
 mod gtd;
 mod home;
@@ -27,6 +28,7 @@ pub use contacts::*;
 pub use discovery::*;
 #[cfg(desktop)]
 pub use desktop::*;
+pub use file_meta::*;
 pub use file_types::*;
 pub use gtd::*;
 pub use home::*;

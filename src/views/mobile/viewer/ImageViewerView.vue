@@ -21,6 +21,8 @@ import { PAGE_KEYS } from "@/pageKeys";
 import { preferences } from "@/preferences";
 import { errorText } from "@/utils/format";
 import { previewFile, removePreviewEntry, setPreviewIndex } from "@/views/common/filePreview";
+import { fileMetaCaps } from "@/composables/useFileMeta";
+import FileMetaDialog from "@/views/mobile/file/FileMetaDialog.vue";
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 8;
@@ -75,6 +77,8 @@ const canDelete = computed(() => canDeleteRemote.value || Boolean(current.value 
 
 // 远端带 resId 的图片可走统一分享链路（链接 / 文件本体）；其余走系统文件分享或 Web Share 降级。
 const canShareRemote = computed(() => Boolean(current.value && !current.value.local && current.value.resId));
+const metaResId = computed(() => (canShareRemote.value ? String(current.value.resId) : ""));
+const metaOpen = ref(false);
 const shareItems = [
   { key: "link", labelKey: "share.action.shareLink", hintKey: "share.hint.shareLinkDesc", icon: "link" },
   { key: "file", labelKey: "share.action.shareFile", hintKey: "share.hint.shareFileDesc", icon: "download" },
@@ -710,6 +714,15 @@ onBeforeUnmount(() => {
         <ScIcon name="share" />
       </button>
       <button
+        v-if="(fileMetaCaps.tags || fileMetaCaps.remark) && metaResId"
+        type="button"
+        class="bar-btn"
+        :aria-label="$t('files.meta.title')"
+        @click="metaOpen = true"
+      >
+        <ScIcon name="label" />
+      </button>
+      <button
         v-if="canDelete"
         type="button"
         class="bar-btn danger"
@@ -744,6 +757,8 @@ onBeforeUnmount(() => {
       :busy-text="$t('share.hint.preparing')"
       @select="onShareChoice"
     />
+
+    <FileMetaDialog v-model:open="metaOpen" :res-ids="metaResId ? [metaResId] : []" :file-name="current?.name || ''" />
   </div>
 </template>
 

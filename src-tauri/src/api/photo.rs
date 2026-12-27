@@ -445,6 +445,35 @@ pub async fn photo_face_group_rename(
     .await
 }
 
+/// 图片分析产生的只读自动标签（ nas_doc_image_tag ）。
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PhotoAutoTagItem {
+    #[serde(alias = "namec")]
+    pub namec: String,
+}
+
+/// 按分析记录 id 读取自动标签；服务端未就绪时返回空列表，不阻塞详情展示。
+pub async fn photo_auto_tags(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    image_id: &str,
+) -> Vec<String> {
+    let image_id = image_id.trim();
+    if image_id.is_empty() {
+        return Vec::new();
+    }
+    let url = api_url(&info.host, &format!("/NasDocImageTag/image/{image_id}"));
+    match get_query::<Vec<PhotoAutoTagItem>>(http, &url, &[], info).await {
+        Ok(items) => items
+            .into_iter()
+            .map(|item| item.namec.trim().to_string())
+            .filter(|name| !name.is_empty())
+            .collect(),
+        Err(_) => Vec::new(),
+    }
+}
+
 /// 校验写操作名称。
 pub fn validate_name(name: &str, label: &str) -> AppResult<String> {
     let name = name.trim();

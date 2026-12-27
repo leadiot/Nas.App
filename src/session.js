@@ -9,6 +9,7 @@ import {
 } from "@/api";
 import { errorCode, errorText } from "@/utils/format";
 import { clearFileTypeRules, loadFileTypeRules } from "@/utils/fileTypeRules";
+import { clearFileMetaCaps, loadFileMetaCaps } from "@/composables/useFileMeta";
 import { t } from "@/i18n";
 
 /**
@@ -76,6 +77,7 @@ export async function bootstrap() {
       session.offline = true;
       session.phase = "ready";
       loadFileTypeRules();
+      loadFileMetaCaps();
       verifyInBackground();
       return;
     }
@@ -85,6 +87,7 @@ export async function bootstrap() {
       session.info = await withTimeout(terminalRefresh(), STARTUP_VERIFY_MS);
       session.phase = "ready";
       loadFileTypeRules();
+      loadFileMetaCaps();
     } catch (error) {
       // 黑名单：只有服务端明确判定凭证失效(401/403)才回绑定页。
       if (errorCode(error) === "unauthorized") {
@@ -109,6 +112,7 @@ export async function bind(payload) {
 
   await folderConfigSync();
   loadFileTypeRules(true);
+  loadFileMetaCaps(true);
   session.phase = "ready";
 }
 
@@ -117,6 +121,7 @@ export async function logout() {
     await terminalLogout();
   } finally {
     clearFileTypeRules();
+    clearFileMetaCaps();
     session.info = null;
     session.phase = "bind";
   }
@@ -128,5 +133,6 @@ export async function switchServer(host) {
   const result = await serverSwitchHost(host);
   session.info = result.info;
   loadFileTypeRules(true);
+  loadFileMetaCaps(true);
   return { verifyWarning: Boolean(result.verifyWarning) };
 }

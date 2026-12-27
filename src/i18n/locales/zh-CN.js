@@ -6,5 +6,6 @@ import addons from "../messages/addons/zh-CN.js";
 import app from "../messages/app/zh-CN.js";
 import viewer from "../messages/viewer/zh-CN.js";
 import share from "../messages/share/zh-CN.js";
+import photo from "../messages/photo/zh-CN.js";
 
-export default { ...common, ...files, ...sync, ...addons, ...app, ...viewer, ...share };
+export default { ...common, ...files, ...sync, ...addons, ...app, ...viewer, ...share, ...photo };

@@ -31,6 +31,8 @@ import { mediaKind } from "@/utils/media";
 import { fileIconName } from "@/utils/fileIcon";
 import { useBackHandler } from "@/composables/useBackHandler";
 import { shareFileViaSystem, shareLinkViaSystem } from "@/composables/useFileShare";
+import { fileMetaCaps } from "@/composables/useFileMeta";
+import FileMetaDialog from "@/views/mobile/file/FileMetaDialog.vue";
 
 const SHARE_SHEET_ITEMS = [
   { key: "link", labelKey: "share.action.shareLink", hintKey: "share.hint.shareLinkDesc", icon: "link" },
@@ -118,6 +120,9 @@ onDeactivated(() => {
 // 与桌面端一致，目录不提供分享。更名 / 删除暂隐藏（方案待定），相关函数保留便于恢复。
 const SWIPE_ACTIONS = computed(() => [
   { key: "detail", label: t("common.action.details"), variant: "muted" },
+  ...(fileMetaCaps.tags || fileMetaCaps.remark
+    ? [{ key: "meta", label: t("files.meta.title") }]
+    : []),
   ...(props.space !== "secret"
     ? [{ key: "share", label: t("share.action.create") }]
     : []),
@@ -127,15 +132,29 @@ function swipeActions(row) {
   if (row.type !== FILE_TYPE.DIR) {
     return SWIPE_ACTIONS.value;
   }
-  return SWIPE_ACTIONS.value.filter((action) => action.key !== "share");
+  return SWIPE_ACTIONS.value.filter((action) => action.key !== "share" && action.key !== "meta");
 }
 
 function onSwipeAction(row, key) {
   if (key === "detail") {
     openDetail(row);
+  } else if (key === "meta") {
+    openMeta(row);
   } else if (key === "share") {
     openShareFor(row);
   }
+}
+
+// 文件级标签与备注（移动全屏弹层，覆盖私密空间）
+const metaOpen = ref(false);
+const metaIds = ref([]);
+const metaName = ref("");
+
+function openMeta(row) {
+  infoRow.value = null;
+  metaIds.value = [String(row.id)];
+  metaName.value = row.name;
+  metaOpen.value = true;
 }
 
 // 详情
@@ -428,6 +447,10 @@ function onRowClick(row) {
         <dd>{{ infoPath }}</dd>
       </dl>
       <template #actions>
+        <ScButton v-if="(fileMetaCaps.tags || fileMetaCaps.remark) && infoRow?.type !== FILE_TYPE.DIR"
+          @click="openMeta(infoRow)">
+          {{ $t("files.meta.title") }}
+        </ScButton>
         <ScButton @click="infoRow = null">
           {{ $t("common.action.close") }}
         </ScButton>
@@ -454,6 +477,7 @@ function onRowClick(row) {
       @select="onShareChoice"
     />
 
+    <FileMetaDialog v-model:open="metaOpen" :res-ids="metaIds" :file-name="metaName" @changed="load" />
   </ScPage>
 </template>
 

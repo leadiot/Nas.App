@@ -1,0 +1,377 @@
+/**
+ * 照片库共享逻辑层（无界面代码）：分组 / 图片分页、缩略图 URL 缓存、
+ * 私密空间兜底过滤、选择态与删除后本地隐藏。
+ *
+ * 双端页面各自持有实例，只复用数据与请求口径，不共用任何 .vue 界面。
+ */
+import { computed, reactive } from "vue";
+import {
+  photoAllImages,
+  photoGroupImages,
+  photoGroups,
+  photoSearch,
+  photoThumbUrl,
+  remoteMediaUrl,
+} from "@/api";
+
+export const PHOTO_TABS = Object.freeze([
+  { key: "all", labelKey: "photo.tab.all" },
+  { key: "date", labelKey: "photo.tab.date" },
+  { key: "tag", labelKey: "photo.tab.tag" },
+  { key: "album", labelKey: "photo.tab.album" },
+  { key: "faceGroup", labelKey: "photo.tab.face" },
+]);
+
+const PAGE_LIMIT = 30;
+const GROUP_LIMIT = 50;
+
+function isSecretPath(path) {
+  return String(path ?? "")
+    .split(/[\\/]/)
+    .some((segment) => segment.toLowerCase() === "secret");
+}
+
+function isVisible(item) {
+  return Boolean(item?.resId) && !isSecretPath(item?.path);
+}
+
+/** 空筛选条件；新增 AI 检索字段时在此扩展，不改页面骨架。 */
+export function emptyPhotoFilter() {
+  return {
+    cat: "",
+    catId: "",
+    colors: "",
+    formats: "",
+    ratios: "",
+    fromSize: null,
+    toSize: null,
+    startDate: "",
+    endDate: "",
+    key: "",
+    prop: "",
+    order: "",
+    // 远期 AI 检索预留字段（服务端就绪后由 photo_search 透传）
+    similarTo: "",
+    semanticQuery: "",
+  };
+}
+
+export function hasActiveFilter(filter) {
+  return [
+    "cat",
+    "catId",
+    "colors",
+    "formats",
+    "ratios",
+    "startDate",
+    "endDate",
+    "key",
+    "prop",
+    "order",
+    "similarTo",
+    "semanticQuery",
+  ].some((key) => String(filter[key] ?? "").trim() !== "") ||
+    filter.fromSize != null ||
+    filter.toSize != null;
+}
+
+export function usePhotoLibrary() {
+  const state = reactive({
+    tab: "all",
+    groups: [],
+    groupPage: 1,
+    groupTotalPages: 1,
+    groupLoading: false,
+    groupKeyword: "",
+    // 当前进入的分组卡片；为空表示展示分组卡片列表
+    activeGroup: null,
+    photos: [],
+    photoPage: 1,
+    photoTotalPages: 1,
+    photoTotal: 0,
+    photoLoading: false,
+    keyword: "",
+    filter: emptyPhotoFilter(),
+    filterApplied: false,
+    selectMode: false,
+    selected: new Set(),
+    hidden: new Set(),
+    error: "",
+  });
+
+  const urlCache = new Map();
+  const requestSeq = { groups: 0, photos: 0 };
+
+  const inGroup = computed(() => state.activeGroup !== null && state.tab !== "all");
+  const showingGroups = computed(() => state.tab !== "all" && !inGroup.value);
+  const selectedIds = computed(() => [...state.selected]);
+  const hasMoreGroups = computed(() => state.groupPage < state.groupTotalPages);
+  const hasMorePhotos = computed(() => state.photoPage < state.photoTotalPages);
+  const isProcessing = (item) => Boolean(item?.handle) && item.handle !== 4;
+  const isFailed = (item) => Boolean(item?.handle) && item.handle === 4 && item.result > 2;
+
+  function groupLabel(row) {
+    return row?.namec || row?.name || row?.date || row?.title || "";
+  }
+
+  function groupFallback(row) {
+    if (state.tab === "date") {
+      return row?.date || groupLabel(row);
+    }
+    return groupLabel(row);
+  }
+
+  /** 缩略图地址缓存；当前 photoThumbUrl 返回 Vf 原图，服务端 Vt 就绪后自动切换。 */
+  function thumbUrl(resId) {
+    const id = String(resId ?? "");
+    if (!id) {
+      return "";
+    }
+    if (!urlCache.has(id)) {
+      urlCache.set(id, photoThumbUrl(id));
+    }
+    return urlCache.get(id);
+  }
+
+  function fallbackUrl(resId) {
+    return remoteMediaUrl(resId);
+  }
+
+  function clearHidden() {
+    state.hidden.clear();
+  }
+
+  async function loadGroups(reset = false) {
+    if (state.tab === "all" || state.groupLoading) {
+      return;
+    }
+    const seq = ++requestSeq.groups;
+    if (reset) {
+      state.groupPage = 1;
+      state.groups = [];
+    }
+    state.groupLoading = true;
+    state.error = "";
+    try {
+      const result = await photoGroups(state.tab, state.groupPage, GROUP_LIMIT, state.groupKeyword);
+      if (seq !== requestSeq.groups) {
+        return;
+      }
+      state.groups = reset ? result.items : [...state.groups, ...result.items];
+      state.groupTotalPages = Math.max(1, Number(result.totalPages) || 1);
+    } catch (e) {
+      if (seq === requestSeq.groups) {
+        state.error = String(e?.message ?? e);
+      }
+    } finally {
+      if (seq === requestSeq.groups) {
+        state.groupLoading = false;
+      }
+    }
+  }
+
+  async function loadMoreGroups() {
+    if (state.groupLoading || !hasMoreGroups.value) {
+      return;
+    }
+    state.groupPage += 1;
+    await loadGroups();
+  }
+
+  /** 拉取图片网格：全部照片支持搜索与智能筛选，分组内按双策略回退由 Rust 处理。 */
+  async function loadPhotos(reset = false) {
+    if (state.photoLoading || (state.tab !== "all" && !state.activeGroup)) {
+      return;
+    }
+    const seq = ++requestSeq.photos;
+    if (reset) {
+      state.photoPage = 1;
+      state.photos = [];
+      state.selected.clear();
+    }
+    state.photoLoading = true;
+    state.error = "";
+    try {
+      let result;
+      if (state.tab === "all" || !state.activeGroup) {
+        if (state.filterApplied) {
+          const filter = {
+            ...state.filter,
+            page: state.photoPage,
+            limit: PAGE_LIMIT,
+          };
+          if (!filter.key && state.keyword.trim()) {
+            filter.key = state.keyword.trim();
+          }
+          result = await photoSearch(filter);
+        } else {
+          result = await photoAllImages(state.photoPage, PAGE_LIMIT, state.keyword.trim());
+        }
+      } else {
+        result = await photoGroupImages(
+          state.tab,
+          String(state.activeGroup.id),
+          groupFallback(state.activeGroup),
+          state.photoPage,
+          PAGE_LIMIT,
+        );
+      }
+      if (seq !== requestSeq.photos) {
+        return;
+      }
+      const items = (result.items ?? []).filter(isVisible).filter((item) => !state.hidden.has(String(item.resId)));
+      state.photos = reset ? items : [...state.photos, ...items];
+      state.photoTotalPages = Math.max(1, Number(result.totalPages) || 1);
+      state.photoTotal = Math.max(0, Number(result.totalItems) || 0);
+    } catch (e) {
+      if (seq === requestSeq.photos) {
+        state.error = String(e?.message ?? e);
+      }
+    } finally {
+      if (seq === requestSeq.photos) {
+        state.photoLoading = false;
+      }
+    }
+  }
+
+  async function loadMorePhotos() {
+    if (state.photoLoading || !hasMorePhotos.value) {
+      return;
+    }
+    state.photoPage += 1;
+    await loadPhotos();
+  }
+
+  function setTab(key) {
+    if (state.tab === key) {
+      return;
+    }
+    state.tab = key;
+    state.activeGroup = null;
+    state.selected.clear();
+    state.selectMode = false;
+    state.error = "";
+    if (key === "all") {
+      state.filterApplied = false;
+      loadPhotos(true);
+    } else {
+      loadGroups(true);
+    }
+  }
+
+  function openGroup(row) {
+    state.activeGroup = row;
+    state.selected.clear();
+    state.selectMode = false;
+    loadPhotos(true);
+  }
+
+  function backToGroups() {
+    state.activeGroup = null;
+    state.selected.clear();
+    state.selectMode = false;
+    if (state.tab === "all") {
+      loadPhotos(true);
+    } else {
+      loadGroups(true);
+    }
+  }
+
+  function setKeyword(value) {
+    state.keyword = String(value ?? "");
+    if (state.inGroup) {
+      // 分组内不支持服务端关键字过滤，仅全部照片生效
+      return;
+    }
+    loadPhotos(true);
+  }
+
+  function applyFilter(patch) {
+    state.filter = { ...emptyPhotoFilter(), ...state.filter, ...patch };
+    state.filterApplied = hasActiveFilter(state.filter);
+    state.activeGroup = null;
+    loadPhotos(true);
+  }
+
+  function resetFilter() {
+    state.filter = emptyPhotoFilter();
+    state.filterApplied = false;
+    loadPhotos(true);
+  }
+
+  function toggleSelectMode(enabled) {
+    state.selectMode = enabled ?? !state.selectMode;
+    if (!state.selectMode) {
+      state.selected.clear();
+    }
+  }
+
+  function toggleSelect(resId) {
+    const id = String(resId ?? "");
+    if (!id) {
+      return;
+    }
+    if (state.selected.has(id)) {
+      state.selected.delete(id);
+    } else {
+      state.selected.add(id);
+    }
+  }
+
+  function selectAll() {
+    state.photos.forEach((item) => state.selected.add(String(item.resId)));
+  }
+
+  function clearSelect() {
+    state.selected.clear();
+  }
+
+  /** 删除或移出后本地隐藏，避免整页重载丢失滚动位置。 */
+  function hideLocal(resIds) {
+    (resIds ?? []).forEach((id) => state.hidden.add(String(id)));
+    state.photos = state.photos.filter((item) => !state.hidden.has(String(item.resId)));
+    state.selected.clear();
+    state.selectMode = false;
+  }
+
+  function refresh() {
+    clearHidden();
+    if (state.tab === "all" || inGroup.value) {
+      loadPhotos(true);
+    } else {
+      loadGroups(true);
+    }
+  }
+
+  return {
+    state,
+    urlCache,
+    inGroup,
+    showingGroups,
+    selectedIds,
+    hasMoreGroups,
+    hasMorePhotos,
+    isProcessing,
+    isFailed,
+    groupLabel,
+    groupFallback,
+    thumbUrl,
+    fallbackUrl,
+    loadGroups,
+    loadMoreGroups,
+    loadPhotos,
+    loadMorePhotos,
+    setTab,
+    openGroup,
+    backToGroups,
+    setKeyword,
+    applyFilter,
+    resetFilter,
+    toggleSelectMode,
+    toggleSelect,
+    selectAll,
+    clearSelect,
+    hideLocal,
+    refresh,
+  };
+}

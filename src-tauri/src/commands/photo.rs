@@ -160,3 +160,16 @@ pub async fn photo_face_group_rename(
     let namec = api::validate_name(&namec, "人像名称")?;
     api::photo_face_group_rename(&state.http, &info, id.trim(), &namec).await
 }
+
+/// 读取图片分析产生的只读自动标签，接口不可用时返回空数组。
+#[tauri::command]
+pub async fn photo_auto_tags(
+    state: tauri::State<'_, AppState>,
+    image_id: String,
+) -> Vec<String> {
+    let info = match require_terminal(state.inner()) {
+        Ok(info) => info,
+        Err(_) => return Vec::new(),
+    };
+    api::photo_auto_tags(&state.http, &info, image_id.trim()).await
+}

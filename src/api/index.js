@@ -86,12 +86,65 @@ export function photoFaceGroupRename(id, namec) {
   return invoke("photo_face_group_rename", { id, namec });
 }
 
+export function photoAutoTags(imageId) {
+  return invoke("photo_auto_tags", { imageId: String(imageId) });
+}
+
 /**
  * 缩略图地址：服务端补齐 /Api/NasFile/Vt/{id} 后改回返回 Vt 链接；
  * 当前直接返回 Vf 原图，加载失败时由网格逐项回退。
  */
 export function photoThumbUrl(resId) {
   return remoteMediaUrl(resId);
+}
+
+// 文件级 TAG 与备注说明（作用于 res_id，覆盖所有远端文件类型）
+export function fileMetaCapabilities() {
+  return invoke("file_meta_capabilities");
+}
+
+export function fileTagDict(key = "") {
+  return invoke("file_tag_dict", { key });
+}
+
+export function fileTagCreate(namec) {
+  return invoke("file_tag_create", { namec });
+}
+
+export function fileTagRename(id, namec) {
+  return invoke("file_tag_rename", { id, namec });
+}
+
+export function fileTagDelete(ids) {
+  return invoke("file_tag_delete", { ids });
+}
+
+export function fileTagList(resId) {
+  return invoke("file_tag_list", { resId: String(resId) });
+}
+
+export function fileTaggedFiles(tagId, kind = null, page = 1, limit = 30) {
+  return invoke("file_tagged_files", { tagId: String(tagId), kind, page, limit });
+}
+
+export function fileTagAdd(resId, tagId) {
+  return invoke("file_tag_add", { resId: String(resId), tagId: String(tagId) });
+}
+
+export function fileTagAddByName(resId, namec) {
+  return invoke("file_tag_add_by_name", { resId: String(resId), namec });
+}
+
+export function fileTagRemove(ids) {
+  return invoke("file_tag_remove", { ids });
+}
+
+export function fileRemarkGet(resId) {
+  return invoke("file_remark_get", { resId: String(resId) });
+}
+
+export function fileRemarkSet(resId, remark) {
+  return invoke("file_remark_set", { resId: String(resId), remark });
 }
 
 // 首页信息条：Rust 代理远端 JSON 并缓存图片，WebView 只读取本地文件

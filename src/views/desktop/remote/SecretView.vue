@@ -13,6 +13,8 @@ import ScIcon from "@/components/ScIcon.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScPage from "@/components/ScPage.vue";
 import SecretLockCard from "@/views/desktop/remote/SecretLockCard.vue";
+import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
+import { fileMetaCaps } from "@/composables/useFileMeta";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { useFilePreview } from "@/composables/useFilePreview";
@@ -71,9 +73,31 @@ const {
   space,
   secret: () => token.value,
   onUnauthorized: () => lock(),
+  extraColumns: [
+    { key: "actions", label: "common.field.actions", width: 96, class: "col-actions" },
+  ],
 });
 
 const columnPanelOpen = ref(false);
+
+// 文件级标签与备注（私密空间按解锁状态同样可用）
+const metaOpen = ref(false);
+const metaIds = ref([]);
+const metaName = ref("");
+
+function openMeta(row) {
+  metaIds.value = [String(row.id)];
+  metaName.value = row.name;
+  metaOpen.value = true;
+}
+
+function openBatchMeta() {
+  metaIds.value = items.value
+    .filter((row) => selectedIds.value.includes(row.id) && row.type !== FILE_TYPE.DIR)
+    .map((row) => String(row.id));
+  metaName.value = "";
+  metaOpen.value = true;
+}
 
 // 桌面宽屏保留完整层级、不折叠（任意一级均可点击回跳）；首级显示空间名
 const crumbItems = computed(() => stack.value.map((node, index) => ({
@@ -191,6 +215,9 @@ function lock() {
           <ScButton type="primary" :disabled="busy" @click="openCreate">
             {{ $t("files.action.newFolder") }}
           </ScButton>
+          <ScButton v-if="fileMetaCaps.tags && selectedIds.length" :disabled="busy" @click="openBatchMeta">
+            {{ $t("files.meta.addTag") }}
+          </ScButton>
           <!-- 重命名/删除入口临时隐藏：待产品确认后移除 v-if 即可恢复，对话框逻辑保留 -->
           <ScButton :disabled="busy || selectedIds.length !== 1" @click="openRename" v-if="false">
             {{ $t("common.action.rename") }}
@@ -233,6 +260,13 @@ function lock() {
           {{ row.type === FILE_TYPE.DIR ? "—" : formatSize(row.size) }}
         </template>
         <template #cell-modified="{ row }">{{ formatTime(row) }}</template>
+        <template #cell-actions="{ row }">
+          <div v-if="row.type !== FILE_TYPE.DIR && (fileMetaCaps.tags || fileMetaCaps.remark)" class="row-actions">
+            <ScButton icon :title="$t('files.meta.title')" :aria-label="$t('files.meta.title')" @click.stop="openMeta(row)">
+              <ScIcon name="label" />
+            </ScButton>
+          </div>
+        </template>
       </ScTable>
 
       <div class="toolbar table-footer">
@@ -292,6 +326,7 @@ function lock() {
 
       <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
         :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" @delete="load" />
+      <FileMetaDialog v-model:open="metaOpen" :res-ids="metaIds" :file-name="metaName" @changed="load" />
     </template>
   </ScPage>
 </template>

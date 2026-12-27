@@ -1,6 +1,6 @@
 # 文件级 TAG 与备注说明规格
 
-> 状态：方案已确认，待实现
+> 状态：客户端契约层与双端独立界面已落地（批次 2），服务端 T0 接口待 Nas.Net 侧实现后自动启用
 > 日期：2026-12-27
 > 范围：Nas.App（Tauri 2 + Rust + Vue 3）双端；适用于**所有远端文件类型**（图片、文档、音视频、压缩包等），与照片库共享同一套标签体系
 > 关联规格：`docs/spec/photo-library/spec.md`（照片库为文件级 TAG 的消费方之一）
@@ -84,6 +84,7 @@ nas_res_file_meta (
 - 新增 `src-tauri/src/api/file_meta.rs`：强类型 DTO（`ResTag`, `FileTagRef`, `FileRemark`）+ 请求函数（`file_tag_dict`, `file_tag_create`, `file_tag_rename`, `file_tag_delete`, `file_tag_list`, `file_tagged_files`, `file_tag_add`, `file_tag_remove`, `file_remark_get`, `file_remark_set`），全部走 `api.rs` 的统一封装，遵循 `de::text` / `de::i64_or_string` 兼容规则。
 - 新增 `src-tauri/src/commands/file_meta.rs`：`#[tauri::command]` 薄封装，参数校验（`resId` 非空、标签名 1~32 字、备注 ≤ 1000 字），返回 `AppResult<T>`；在 `lib.rs::invoke_handler` 注册。
 - `src/api/index.js` 增加 `fileTag*` / `fileRemark*` 封装并统一导出；**不实现**通用 `app_request`。
+- 已落地（批次 2）：`api/file_meta.rs` + `commands/file_meta.rs` 共 12 个命令，含 `file_meta_capabilities`（按路由是否返回 JSON 探测 T0 端点，未就绪时入口隐藏）、`session.js` 启动/绑定/切换服务器/登出时刷新或清空能力缓存、共享 `src/composables/useFileMeta.js` 与三语 `files.meta.*` 文案。
 
 ### 4.2 双端独立 UI 组件（界面代码分开）
 

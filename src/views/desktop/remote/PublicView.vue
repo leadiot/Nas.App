@@ -13,6 +13,8 @@ import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import FileShareDialog from "@/views/common/FileShareDialog.vue";
+import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
+import { fileMetaCaps } from "@/composables/useFileMeta";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { useFilePreview } from "@/composables/useFilePreview";
@@ -67,7 +69,7 @@ const {
 } = useRemoteExplorer({
   space,
   extraColumns: [
-    { key: "actions", label: "common.field.actions", width: 60, class: "col-actions" },
+    { key: "actions", label: "common.field.actions", width: 96, class: "col-actions" },
   ],
 });
 
@@ -81,6 +83,25 @@ function openShare(row) {
   if (!row || row.type === FILE_TYPE.DIR) return;
   shareTarget.value = { id: row.id, name: row.name };
   shareOpen.value = true;
+}
+
+// 文件级标签与备注（覆盖私密空间，仅改元数据）
+const metaOpen = ref(false);
+const metaIds = ref([]);
+const metaName = ref("");
+
+function openMeta(row) {
+  metaIds.value = [String(row.id)];
+  metaName.value = row.name;
+  metaOpen.value = true;
+}
+
+function openBatchMeta() {
+  metaIds.value = items.value
+    .filter((row) => selectedIds.value.includes(row.id) && row.type !== FILE_TYPE.DIR)
+    .map((row) => String(row.id));
+  metaName.value = "";
+  metaOpen.value = true;
 }
 
 // 桌面宽屏保留完整层级、不折叠（任意一级均可点击回跳）；首级显示空间名
@@ -180,6 +201,9 @@ onMounted(async () => {
         <ScButton type="primary" :disabled="busy" @click="openCreate">
           {{ $t("files.action.newFolder") }}
         </ScButton>
+        <ScButton v-if="fileMetaCaps.tags && selectedIds.length" :disabled="busy" @click="openBatchMeta">
+          {{ $t("files.meta.addTag") }}
+        </ScButton>
         <!-- 重命名/删除入口临时隐藏：待产品确认后移除 v-if 即可恢复，对话框逻辑保留 -->
         <ScButton :disabled="busy || selectedIds.length !== 1" @click="openRename" v-if="false">
           {{ $t("common.action.rename") }}
@@ -225,6 +249,10 @@ onMounted(async () => {
       <template #cell-modified="{ row }">{{ formatTime(row) }}</template>
       <template #cell-actions="{ row }">
         <div v-if="row.type !== FILE_TYPE.DIR" class="row-actions">
+          <ScButton v-if="fileMetaCaps.tags || fileMetaCaps.remark" icon :title="$t('files.meta.title')"
+            :aria-label="$t('files.meta.title')" @click.stop="openMeta(row)">
+            <ScIcon name="label" />
+          </ScButton>
           <ScButton icon :title="$t('share.action.create')" :aria-label="$t('share.action.create')"
             @click.stop="openShare(row)">
             <ScIcon name="share" />
@@ -292,5 +320,6 @@ onMounted(async () => {
       :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" @delete="load" />
 
     <FileShareDialog v-model:open="shareOpen" :file="shareTarget" />
+    <FileMetaDialog v-model:open="metaOpen" :res-ids="metaIds" :file-name="metaName" @changed="load" />
   </ScPage>
 </template>

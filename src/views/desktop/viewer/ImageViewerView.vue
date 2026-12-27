@@ -22,6 +22,8 @@ import { toastError, toastSuccess } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 import { t } from "@/i18n";
 import { activeTab, closeTab } from "@/tabs";
+import { fileMetaCaps } from "@/composables/useFileMeta";
+import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
 
 const props = defineProps({
   // 图片列表：字符串路径/URL，或 { path | url | src, name, id?, resId?, local? }
@@ -231,6 +233,11 @@ const canDeleteLocal = computed(() => {
   return Boolean(props.deletable && item && item.local && item.path);
 });
 const canDelete = computed(() => canDeleteRemote.value || canDeleteLocal.value);
+const metaResId = computed(() => {
+  const item = current.value;
+  return item && !item.local && item.resId ? String(item.resId) : "";
+});
+const metaOpen = ref(false);
 const deleting = ref(false);
 const deleteOpen = ref(false);
 
@@ -584,6 +591,15 @@ defineExpose({ step, resetTransform });
           >
             <ScIcon name="wallpaper" />
           </button>
+          <button
+            v-if="(fileMetaCaps.tags || fileMetaCaps.remark) && metaResId"
+            type="button"
+            class="ip-tool"
+            :title="$t('files.meta.title')"
+            @click="metaOpen = true"
+          >
+            <ScIcon name="label" />
+          </button>
           <template v-if="canDelete">
             <span class="ip-sep"></span>
             <button
@@ -611,6 +627,8 @@ defineExpose({ step, resetTransform });
         </ScButton>
       </template>
     </ScDialog>
+
+    <FileMetaDialog v-model:open="metaOpen" :res-ids="metaResId ? [metaResId] : []" :file-name="current?.name || ''" />
   </div>
 </template>
 
