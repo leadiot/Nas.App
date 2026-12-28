@@ -37,8 +37,8 @@ import { PAGE_KEYS } from "@/pageKeys";
 import FileShareDialog from "@/views/common/FileShareDialog.vue";
 import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
 import { errorText } from "@/utils/format";
-import PhotoFilterPanel from "./AppPhotoFilterPanel.vue";
-import PhotoGrid from "./AppPhotoGrid.vue";
+import PhotoFilterPanel from "./PhotoFilterPanel.vue";
+import PhotoGrid from "./PhotoGrid.vue";
 import PhotoInfoDialog from "./PhotoInfoDialog.vue";
 
 const lib = usePhotoLibrary();

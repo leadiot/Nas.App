@@ -56,8 +56,13 @@ useBackHandler(() => props.open, () => emit("close"));
 
 <template>
   <aside v-if="open" class="iv-info" :aria-label="$t('photo.info.title')">
-    <header class="iv-info__head">
-      <h3 class="iv-info__title">{{ $t("photo.info.title") }}</h3>
+    <div class="iv-info__tabs-row">
+      <ScTabs
+        v-model="activeTab"
+        class="iv-info__tabs"
+        :items="tabs"
+        :aria-label="$t('photo.info.title')"
+      />
       <button
         type="button"
         class="iv-info__close"
@@ -66,14 +71,7 @@ useBackHandler(() => props.open, () => emit("close"));
       >
         <ScIcon name="close" />
       </button>
-    </header>
-
-    <ScTabs
-      v-model="activeTab"
-      class="iv-info__tabs"
-      :items="tabs"
-      :aria-label="$t('photo.info.title')"
-    />
+    </div>
 
     <div class="iv-info__body">
       <PhotoInfoContent
@@ -105,6 +103,25 @@ useBackHandler(() => props.open, () => emit("close"));
 
 <style scoped>
 .iv-info {
+  /* 侧栏局部深色令牌：比预览底色 #171a20 略亮以形成层次，Teleport 弹窗不受影响 */
+  color-scheme: dark;
+  --sc-surface: #1e222a;
+  --sc-surface-variant: #262c36;
+  --sc-on-surface: #e7eaf0;
+  --sc-on-surface-variant: #b0b8c4;
+  --sc-on-surface-hint: #8b95a4;
+  --sc-outline: #343c49;
+  --sc-outline-strong: #b0b8c4;
+  --sc-hover: #2f3744;
+  --sc-primary: #75a8ff;
+  --sc-primary-soft: #22375a;
+  --sc-primary-border: #3a5b93;
+  --sc-primary-strong: #96beff;
+  --sc-on-primary: #12161b;
+  --sc-primary-container: #22375a;
+  --sc-on-primary-container: #d6e5ff;
+  --sc-focus-ring: #75a8ff;
+
   display: flex;
   flex: none;
   flex-direction: column;
@@ -116,21 +133,22 @@ useBackHandler(() => props.open, () => emit("close"));
   box-shadow: var(--sc-shadow-lg);
 }
 
-.iv-info__head {
+/* TAB 行与唯一关闭按钮同排，去掉独立标题栏，避免双层顶栏。 */
+.iv-info__tabs-row {
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: calc(var(--inset-top) + 10px) 10px 10px 16px;
+  padding: calc(var(--inset-top) + 10px) 10px 0 12px;
+  border-bottom: 1px solid var(--sc-outline);
 }
 
-/* 移动端 ScTabs 全局样式去下划线并居中，侧栏内恢复左对齐与分隔线。 */
+/* 移动端 ScTabs 全局样式去下划线并居中，侧栏内恢复左对齐。 */
 .iv-info .iv-info__tabs {
-  flex: none;
+  flex: 1;
+  min-width: 0;
   justify-content: flex-start;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--sc-outline);
+  padding: 0 0 8px;
+  border-bottom: 0;
 }
 
 .iv-info .iv-info__tabs :deep(.sc-tabs__item) {
@@ -138,18 +156,13 @@ useBackHandler(() => props.open, () => emit("close"));
   font-size: 14px;
 }
 
-.iv-info__title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
 .iv-info__close {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -163,8 +176,8 @@ useBackHandler(() => props.open, () => emit("close"));
 }
 
 .iv-info__close :deep(svg) {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .iv-info__body {

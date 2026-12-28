@@ -145,11 +145,12 @@ function openViewer(item, index) {
     ...photo,
     kind: "image",
     path: lib.fallbackUrl(String(photo.resId)),
+    photoPath: photo.path,
     name: photoName(photo),
     resId: String(photo.resId),
     local: false,
   }));
-  openFilePreview(entries[index] ?? { ...item, kind: "image", resId: String(item.resId), local: false }, entries);
+  openFilePreview(entries[index] ?? { ...item, kind: "image", photoPath: item.path, resId: String(item.resId), local: false }, entries);
   goTo(PAGE_KEYS.imageViewer);
 }
 

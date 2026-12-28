@@ -1,7 +1,6 @@
 <!-- 桌面端照片查看器右侧信息栏：按 信息 / 标签 / 备注 / AI 分 TAB 展示，随当前照片切换而更新。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
-import ScIcon from "@/components/ScIcon.vue";
 import ScTabs from "@/components/ScTabs.vue";
 import { computed, ref, watch } from "vue";
 import { fileMetaCaps, loadFileRemark } from "@/composables/useFileMeta";
@@ -14,7 +13,7 @@ const props = defineProps({
   /** 备注对话框保存成功后递增，用于刷新侧栏只读备注。 */
   remarkVersion: { type: Number, default: 0 },
 });
-const emit = defineEmits(["close", "viewLocation", "viewPerson", "locateDir", "editRemark"]);
+const emit = defineEmits(["viewLocation", "viewPerson", "locateDir", "editRemark"]);
 
 const ids = computed(() => (props.resId ? [String(props.resId)] : []));
 const activeTab = ref("info");
@@ -49,18 +48,6 @@ watch(tabs, (list) => {
 
 <template>
   <aside class="ip-info" :aria-label="$t('photo.info.title')">
-    <header class="ip-info__head">
-      <h3 class="ip-info__title">{{ $t("photo.info.title") }}</h3>
-      <button
-        type="button"
-        class="ip-info__close"
-        :aria-label="$t('common.action.close')"
-        @click="emit('close')"
-      >
-        <ScIcon name="close" />
-      </button>
-    </header>
-
     <ScTabs
       v-model="activeTab"
       class="ip-info__tabs"
@@ -98,6 +85,25 @@ watch(tabs, (list) => {
 
 <style scoped>
 .ip-info {
+  /* 侧栏局部深色令牌：比预览底色 #171a20 略亮以形成层次，Teleport 弹窗不受影响 */
+  color-scheme: dark;
+  --sc-surface: #1e222a;
+  --sc-surface-variant: #262c36;
+  --sc-on-surface: #e7eaf0;
+  --sc-on-surface-variant: #b0b8c4;
+  --sc-on-surface-hint: #8b95a4;
+  --sc-outline: #343c49;
+  --sc-outline-strong: #b0b8c4;
+  --sc-hover: #2f3744;
+  --sc-primary: #75a8ff;
+  --sc-primary-soft: #22375a;
+  --sc-primary-border: #3a5b93;
+  --sc-primary-strong: #96beff;
+  --sc-on-primary: #12161b;
+  --sc-primary-container: #22375a;
+  --sc-on-primary-container: #d6e5ff;
+  --sc-focus-ring: #75a8ff;
+
   display: flex;
   flex: none;
   flex-direction: column;
@@ -110,52 +116,13 @@ watch(tabs, (list) => {
   color: var(--sc-on-surface);
 }
 
-.ip-info__head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  height: 52px;
-  padding: 0 12px 0 16px;
-}
-
 .ip-info .ip-info__tabs {
   flex: none;
-  padding: 0 12px;
+  padding: 8px 12px 0;
 }
 
 .ip-info .ip-info__tabs :deep(.sc-tabs__item) {
   font-size: 13px;
-}
-
-.ip-info__title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.ip-info__close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--sc-on-surface-variant);
-  cursor: pointer;
-}
-
-.ip-info__close:hover {
-  background: var(--sc-hover);
-}
-
-.ip-info__close :deep(svg) {
-  width: 18px;
-  height: 18px;
 }
 
 .ip-info__body {

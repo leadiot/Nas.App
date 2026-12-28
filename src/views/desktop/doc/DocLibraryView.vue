@@ -82,12 +82,19 @@ function ensureUrl(row) {
 
 const viewerImages = computed(() => {
   if (viewerState.value?.kind !== "image") return [];
-  return viewerState.value.rows.map((row) => ({
-    name: row.name,
-    url: mediaUrls.get(row.id) || "",
-    id: String(row.id ?? ""),
-    resId: String(row.id ?? ""),
-  }));
+  return viewerState.value.rows.map((row) => {
+    const url = mediaUrls.get(row.id) || "";
+    // 透传原始行字段（size / path 等），path 给播放器显示原图，photoPath 保留服务器虚拟路径。
+    return {
+      ...row,
+      name: row.name,
+      url,
+      path: url,
+      photoPath: row.path,
+      id: String(row.id ?? ""),
+      resId: String(row.id ?? ""),
+    };
+  });
 });
 
 function viewerAudiosFromRows(rows) {

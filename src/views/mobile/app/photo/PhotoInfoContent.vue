@@ -13,6 +13,11 @@ const emit = defineEmits(["viewLocation", "viewPerson", "locateDir"]);
 
 const autoTags = ref([]);
 const item = computed(() => props.item ?? null);
+// 查看器会把 path 用作图片地址，服务器虚拟路径另存 photoPath；独立信息对话框仍直接用 path。
+const photoPath = computed(() => {
+  const path = String(item.value?.photoPath ?? item.value?.path ?? "").trim();
+  return /^https?:\/\//i.test(path) ? "" : path;
+});
 const exif = computed(() => parseExifFields(item.value?.exifJson));
 const location = computed(() => photoLocationText(item.value));
 const shootTime = computed(() => {
@@ -28,7 +33,15 @@ const resolution = computed(() => {
   const h = Number(item.value?.height) || 0;
   return w && h ? `${w} × ${h}` : "";
 });
-const format = computed(() => photoName(item.value).split(".").pop()?.toUpperCase() ?? "");
+const format = computed(() => {
+  const name = photoName(item.value);
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot + 1).toUpperCase() : "";
+});
+const sizeText = computed(() => {
+  const value = Number(item.value?.size) || 0;
+  return value > 0 ? formatSize(value) : "";
+});
 const coords = computed(() => {
   const lng = Number(item.value?.lng) || 0;
   const lat = Number(item.value?.lat) || 0;
@@ -70,7 +83,7 @@ watch(
       </div>
       <div v-if="location" class="pic-row">
         <dt>{{ $t("photo.info.location") }}</dt>
-        <dd>
+        <dd class="pic-stack">
           <span>{{ location }}</span>
           <ScButton v-if="item.location" variant="text" @click="onViewLocation">
             {{ $t("photo.action.viewLocation") }}
@@ -85,13 +98,17 @@ watch(
         <dt>{{ $t("photo.info.resolution") }}</dt>
         <dd>{{ resolution }}</dd>
       </div>
-      <div v-if="format || item.size" class="pic-row">
-        <dt>{{ $t("photo.info.format") }} / {{ $t("photo.info.size") }}</dt>
-        <dd>{{ [format, item.size ? formatSize(item.size) : ""].filter(Boolean).join(" · ") }}</dd>
+      <div v-if="format" class="pic-row">
+        <dt>{{ $t("photo.info.format") }}</dt>
+        <dd>{{ format }}</dd>
+      </div>
+      <div v-if="sizeText" class="pic-row">
+        <dt>{{ $t("photo.info.size") }}</dt>
+        <dd>{{ sizeText }}</dd>
       </div>
       <div v-if="Number(item.faceCount) > 0" class="pic-row">
         <dt>{{ $t("photo.info.people") }}</dt>
-        <dd>
+        <dd class="pic-stack">
           <span>{{ item.faceCount }}</span>
           <ScButton variant="text" @click="emit('viewPerson')">
             {{ $t("photo.action.viewPerson") }}
@@ -102,10 +119,10 @@ watch(
         <dt>{{ $t("photo.info.parseError") }}</dt>
         <dd>{{ item.errorMessage }}</dd>
       </div>
-      <div v-if="item.path" class="pic-row">
+      <div v-if="photoPath" class="pic-row">
         <dt>{{ $t("photo.info.dir") }}</dt>
-        <dd>
-          <span class="pic-path" :title="item.path">{{ item.path }}</span>
+        <dd class="pic-stack">
+          <span class="pic-path" :title="photoPath">{{ photoPath }}</span>
           <ScButton variant="text" @click="emit('locateDir', item)">
             {{ $t("photo.action.locateDir") }}
           </ScButton>
@@ -113,11 +130,12 @@ watch(
       </div>
     </dl>
 
-    <section v-if="exif.length" class="pic-section">
-      <h4>{{ $t("photo.info.camera") }}</h4>
-      <div class="pic-exif">
+    <section class="pic-section">
+      <h4>{{ $t("photo.info.exif") }}</h4>
+      <div v-if="exif.length" class="pic-exif">
         <span v-for="field in exif" :key="field.label" class="pic-exif__item">{{ field.label }}: {{ field.value }}</span>
       </div>
+      <p v-else class="pic-exif-empty">{{ $t("photo.info.noExif") }}</p>
     </section>
 
     <section v-if="autoTags.length" class="pic-section">
@@ -176,10 +194,25 @@ watch(
   font-size: 11px;
 }
 
+/* 动作按钮换行左对齐，避免与地点或长路径挤在同一行。 */
+.pic-stack {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .pic-path {
+  display: block;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pic-exif-empty {
+  margin: 0;
+  color: var(--sc-on-surface-hint);
+  font-size: 12px;
 }
 
 .pic-section h4 {

@@ -46,13 +46,16 @@ const suggestions = computed(() => {
   );
 });
 
-async function load() {
+/** silent=true 时保留现有 chips 布局，待响应返回后一次性替换数据，避免增删标签时闪动。 */
+async function load(silent = false) {
   if (!ids.value.length) {
     union.value = [];
     byId.value = {};
     return;
   }
-  loading.value = true;
+  if (!silent) {
+    loading.value = true;
+  }
   try {
     const [tags, batch] = await Promise.all([
       loadTagDict().catch(() => []),
@@ -64,7 +67,9 @@ async function load() {
   } catch (e) {
     toastError(errorText(e));
   } finally {
-    loading.value = false;
+    if (!silent) {
+      loading.value = false;
+    }
   }
 }
 
@@ -84,7 +89,7 @@ async function addTag(tag) {
   try {
     await attachTag(ids.value, tag, byId.value);
     keyword.value = "";
-    await load();
+    await load(true);
     emit("changed");
   } catch (e) {
     toastError(errorText(e));
@@ -111,7 +116,7 @@ async function removeTag(tag) {
   busy.value = true;
   try {
     await detachTags(refs);
-    await load();
+    await load(true);
     emit("changed");
   } catch (e) {
     toastError(errorText(e));
@@ -120,7 +125,7 @@ async function removeTag(tag) {
   }
 }
 
-watch(() => props.resIds.join(","), load, { immediate: true });
+watch(() => props.resIds.join(","), () => load(), { immediate: true });
 </script>
 
 <template>
@@ -166,8 +171,16 @@ watch(() => props.resIds.join(","), load, { immediate: true });
             :disabled="busy"
             clearable
           />
-          <ScButton type="primary" native-type="submit" :disabled="busy || !keyword.trim()">
-            {{ $t("files.meta.addTag") }}
+          <ScButton
+            type="primary"
+            native-type="submit"
+            icon
+            class="fm-tags__add-btn"
+            :disabled="busy || !keyword.trim()"
+            :title="$t('files.meta.addTag')"
+            :aria-label="$t('files.meta.addTag')"
+          >
+            <ScIcon name="add" :size="16" />
           </ScButton>
         </ScInputGroup>
       </form>
@@ -298,6 +311,14 @@ watch(() => props.resIds.join(","), load, { immediate: true });
 
 .fm-tags__group :deep(.sc-input) {
   flex: 1;
+}
+
+/* 图标按钮与输入框等高，避免拼合处高低不齐 */
+.fm-tags__add-btn {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
 }
 
 .fm-tags__suggest {

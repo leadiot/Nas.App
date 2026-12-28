@@ -427,7 +427,6 @@ defineExpose({ step, resetTransform });
   </div>
 
   <div v-else class="image-player" :class="{ fullscreen }" tabindex="0" @keydown="onKeydown">
-    <div class="ip-main">
     <div class="ip-top">
       <span class="ip-counter">（{{ index + 1 }} / {{ list.length }}）</span>
       <span class="ip-name" :title="current?.name">{{ current?.name }}</span>
@@ -436,6 +435,8 @@ defineExpose({ step, resetTransform });
       </button>
     </div>
 
+    <div class="ip-body">
+    <div class="ip-main">
     <div class="ip-stage">
       <button
         type="button"
@@ -594,12 +595,12 @@ defineExpose({ step, resetTransform });
       :item="current"
       :res-id="metaResId"
       :remark-version="remarkVersion"
-      @close="infoSidebarOpen = false"
       @edit-remark="remarkDialogOpen = true"
       @view-location="(payload) => { requestLocationFilter(payload?.location, payload?.locationId); jumpTo(PAGE_KEYS.photoLibrary); }"
       @view-person="() => { requestPersonGroup(); jumpTo(PAGE_KEYS.photoLibrary); }"
       @locate-dir="() => jumpTo(PAGE_KEYS.devices)"
     />
+    </div>
 
     <FileMetaDialog
       v-model:open="remarkDialogOpen"
@@ -626,7 +627,7 @@ defineExpose({ step, resetTransform });
 .image-player {
   position: relative;
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   height: 100%;
   min-height: 320px;
   background: var(--sc-immersive-bg);
@@ -644,6 +645,15 @@ defineExpose({ step, resetTransform });
   height: auto;
   min-height: 0;
   border-radius: 0;
+}
+
+/* 顶栏横跨全宽，图片区与信息侧栏在下方并排，共用一个关闭按钮。 */
+.ip-body {
+  display: flex;
+  flex: 1;
+  flex-direction: row;
+  min-width: 0;
+  min-height: 0;
 }
 
 .ip-main {

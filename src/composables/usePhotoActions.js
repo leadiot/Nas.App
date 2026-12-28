@@ -45,7 +45,7 @@ export function photoParseStatus(item) {
   return "";
 }
 
-/** 解析 exif_json 字符串为可读的相机参数条目。 */
+/** 解析 exif_json 字符串为可读的 EXIF 条目；覆盖服务端 ExifData 全部标量字段并兼容常见别名。 */
 export function parseExifFields(exifJson) {
   const text = String(exifJson ?? "").trim();
   if (!text) {
@@ -57,25 +57,58 @@ export function parseExifFields(exifJson) {
   } catch {
     return [{ label: "EXIF", value: text.slice(0, 200) }];
   }
-  if (!obj || typeof obj !== "object") {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
     return [];
   }
+
+  const byLower = new Map(Object.entries(obj).map(([key, value]) => [key.toLowerCase(), value]));
   const fields = [];
+  const usedKeys = new Set();
+  const usedLabels = new Set();
   const mapping = [
     ["Make", "photo.info.cameraMake"],
     ["Model", "photo.info.cameraModel"],
+    ["LensModel", "photo.info.lensModel"],
     ["DateTimeOriginal", "photo.info.shootTime"],
+    ["DateTimeDigitized", "photo.info.digitizedTime"],
+    ["DateTime", "photo.info.exifTime"],
     ["FNumber", "photo.info.aperture"],
     ["ExposureTime", "photo.info.exposure"],
+    ["ISO", "photo.info.iso"],
     ["ISOSpeedRatings", "photo.info.iso"],
     ["FocalLength", "photo.info.focalLength"],
     ["Orientation", "photo.info.orientation"],
+    ["ImageWidth", "photo.info.imageWidth"],
+    ["ImageHeight", "photo.info.imageHeight"],
+    ["Software", "photo.info.software"],
+    ["Artist", "photo.info.artist"],
+    ["Copyright", "photo.info.copyright"],
   ];
   for (const [raw, labelKey] of mapping) {
-    const value = obj[raw] ?? obj[raw.toLowerCase()];
-    if (value !== undefined && value !== null && value !== "") {
-      fields.push({ label: t(labelKey), value: String(value) });
+    const key = raw.toLowerCase();
+    if (usedLabels.has(labelKey)) {
+      continue;
     }
+    const value = byLower.get(key);
+    if (value === undefined || value === null || value === "" || typeof value === "object") {
+      continue;
+    }
+    usedKeys.add(key);
+    usedLabels.add(labelKey);
+    fields.push({ label: t(labelKey), value: String(value) });
+  }
+
+  // 未知标量字段兜底展示，跳过 Gps 等对象与曝光分数分子/分母的内部字段。
+  const skip = new Set(["exposuretimenumerator", "exposuretimedenominator"]);
+  for (const [key, value] of Object.entries(obj)) {
+    const lower = key.toLowerCase();
+    if (usedKeys.has(lower) || skip.has(lower) || value === null || value === undefined || value === "") {
+      continue;
+    }
+    if (typeof value === "object") {
+      continue;
+    }
+    fields.push({ label: key, value: String(value) });
   }
   return fields;
 }

@@ -109,16 +109,26 @@ export function useFilePreview(options = {}) {
     return viewer.value.rows.map((row) => {
       const url = mediaUrls.get(`${rowKey(row)}:image`) || "";
       if (isRemote(row)) {
-        // 透传 id/resId，供图片查看器的「设为壁纸」等需要文件编号的能力使用；
+        // 透传原始行全部字段（size / exifJson / location 等），供信息侧栏展示；
         // resId 优先于 id：访问历史行的 id 是历史记录编号，不能当文件编号用。
+        // path 给播放器显示原图，photoPath 保留服务端虚拟路径。
         return {
+          ...row,
           name: row.name,
           url,
+          path: url,
+          photoPath: row.path,
           id: String(row.resId ?? row.id ?? ""),
           resId: String(row.resId ?? ""),
         };
       }
-      return { name: row.name, path: url, local: true };
+      return {
+        ...row,
+        name: row.name,
+        path: url,
+        photoPath: String(row.realPath || row.path || ""),
+        local: true,
+      };
     });
   });
 
