@@ -201,7 +201,7 @@ pub async fn photo_group_images(
     if group == PhotoGroupKind::Tag {
         let tag_url = api_url(&info.host, group.images_path());
         let mut tag_query = base.clone();
-        tag_query.push(("tagId", id.to_string()));
+        tag_query.push(("tag_id", id.to_string()));
         tag_query.push(("kind", "41".to_string()));
         if let Ok(result) = get_query::<PageResult<PhotoItem>>(http, &tag_url, &tag_query, info).await
         {

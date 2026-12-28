@@ -77,13 +77,13 @@ nas_res_file_meta (
 | 查文件备注 | `GET /Api/NasResFileMeta?res_id=` | `res_id` | 返回 `remark` |
 | 保存文件备注 | `PUT /Api/NasResFileMeta` | `{ res_id, remark }` | 空串表示清空；长度上限 1000 |
 
-> 查询参数过渡：服务端动态 WebApi 目前按 C# 方法参数名绑定（`resId` / `tagId`），客户端在服务端按 IMP-03-b 补齐 `[FromQuery(Name = "res_id")]` 等别名前继续传旧名；**请求体与响应字段现已是 snake_case**。
+> 查询参数已收敛：文件标签列表、文件备注查询的 `res_id` 与按标签查文件的 `tag_id` 均按 IMP-03-b 成对迁移完成（服务端 `[FromQuery(Name = "res_id"/"tag_id")]` + 客户端 `file_meta.rs` / `photo.rs` 同批切换，需两端同批更新）。**请求体、查询参数与响应字段现均为 snake_case**。
 
 **落地口径补充**：
-- `GET /Api/NasResFileTag/List?resId=` 在 `resId` 缺省时返回 `[]`（供客户端能力探测）；`POST /Api/NasResFileTag` 对 `(res_id, tag_id)` 幂等，传 `namec` 时自动建字典，`source` 默认 1（手动）、支持 2（自动）。
+- `GET /Api/NasResFileTag/List?res_id=` 在 `res_id` 缺省时返回 `[]`（供客户端能力探测）；`POST /Api/NasResFileTag` 对 `(res_id, tag_id)` 幂等，传 `namec` 时自动建字典，`source` 默认 1（手动）、支持 2（自动）。
 - `GET /Api/NasResFileTag/Files` 排除 `/secret` 私密空间与已删除文件，支持 `kind`（相册传 41）与分页，同时下发 `id` 与 `res_id` 以兼容相册 `PhotoItem` 与文件级 `TaggedFile`。
 - `DELETE /Api/NasResFileTag?ids=` 与 `NasResTagService.DeleteAsync` 分别维护字典 `qty` 与清理孤儿关联；`NasResTagService.UpdateAsync` 只更新 `namec`，避免重命名清零 `qty`。
-- `GET /Api/NasResFileMeta?resId=` 无记录时返回 `{ res_id, remark: "", update_time: 0 }`，遵循跨端非空数据契约；业务错误统一抛 `BusinessException(NasApiState.*)` 状态键，不下发中文文本。
+- `GET /Api/NasResFileMeta?res_id=` 无记录时返回 `{ res_id, remark: "", update_time: 0 }`，遵循跨端非空数据契约；业务错误统一抛 `BusinessException(NasApiState.*)` 状态键，不下发中文文本。
 
 **删除原文件时的清理**：软删 `nas_res_file` 后，标签关联与备注可保留（回收站恢复后元数据不丢），或由服务端在彻底清空回收站时级联清理 `nas_res_file_tag` / `nas_res_file_meta`；客户端不主动删除元数据。
 

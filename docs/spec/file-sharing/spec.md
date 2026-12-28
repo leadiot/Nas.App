@@ -51,11 +51,11 @@
 
 | 载体 | 动作 | 路由 | 鉴权 | 入参 | 返回 |
 | --- | --- | --- | --- | --- | --- |
-| `NasAppShareService` | `AddAsync` | `POST /Api/NasAppShare` | 终端 `Authorization` | `{ resId, maxUses, expireTime, note }` | `{ id, token, url }` |
-| `NasAppShareService` | `GetPagesAsync` | `GET /Api/NasAppShare/Pages?page&limit` | 终端 `Authorization` | 当前用户过滤 | `{ Items, TotalItems, TotalPages }`，每项含 `id, res_id, file_name, note, url, max_uses, visit_count, download_count, expire_time, create_time, row_status, state` |
+| `NasAppShareService` | `AddAsync` | `POST /Api/NasAppShare` | 终端 `Authorization` | `{ res_id, max_uses, expire_time, note }` | `{ id, token, url }` |
+| `NasAppShareService` | `GetPagesAsync` | `GET /Api/NasAppShare/Pages?page&limit` | 终端 `Authorization` | 当前用户过滤 | `{ items, total_items, total_pages }`，每项含 `id, res_id, file_name, note, url, max_uses, visit_count, download_count, expire_time, create_time, row_status, state` |
 | `NasAppShareService` | `RevokeAsync` | `POST /Api/NasAppShare/Revoke` | 终端 `Authorization` | `{ ids: [...] }` | `true` |
 
-请求体属性按 ASP.NET Core 默认 camelCase 绑定（`ResId` ↔ `resId`）；响应 DTO 字段沿用服务端小写下划线风格，客户端 Rust 用 `serde(alias)` 同时兼容驼峰与下划线。
+请求体与响应 `data` 字段均遵循 `docs/spec/api-snake-case-contract.md`：`NewtonJsonSetup` 未启用 camelCase ↔ 下划线映射，请求 DTO 属性名必须为 snake_case（`res_id`、`max_uses`、`expire_time`、`ids`），客户端 Rust 的 `ShareCreateBody` / `ShareRevokeBody` 原样发送下划线键；`AddAsync` 对 `res_id <= 0` 直接报错，避免字段漂移导致静默绑定为 0。
 | `NasShareController` | `View` | `GET /Api/NasShare/View/{token}` | `[AllowAnonymous]` | token | 从 HTML 模板渲染轻量落地页（文件名、大小、分享说明、预览/下载按钮、失效提示），**不经过 Vue SPA** |
 | `NasShareController` | `Df` | `GET /Api/NasShare/Df/{token}`（可带 `?download=true`，兼容 `1`） | `[AllowAnonymous]` | token + 票据 | `PhysicalFile(..., enableRangeProcessing: true)` 流式返回 |
 

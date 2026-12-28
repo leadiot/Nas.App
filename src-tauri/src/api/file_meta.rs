@@ -235,7 +235,7 @@ pub async fn file_tag_list(
 ) -> AppResult<Vec<FileTagRef>> {
     let url = api_url(&info.host, "/NasResFileTag/List");
     let value: serde_json::Value =
-        get_query(http, &url, &[("resId", res_id.to_string())], info).await?;
+        get_query(http, &url, &[("res_id", res_id.to_string())], info).await?;
     Ok(parse_list::<FileTagRef>(value))
 }
 
@@ -250,7 +250,7 @@ pub async fn file_tagged_files(
 ) -> AppResult<PageResult<TaggedFile>> {
     let url = api_url(&info.host, "/NasResFileTag/Files");
     let mut query = vec![
-        ("tagId", tag_id.to_string()),
+        ("tag_id", tag_id.to_string()),
         ("page", page.to_string()),
         ("limit", limit.to_string()),
     ];
@@ -320,7 +320,7 @@ pub async fn file_remark_get(
 ) -> AppResult<FileRemark> {
     let url = api_url(&info.host, "/NasResFileMeta");
     let value: Option<FileRemark> =
-        get_query(http, &url, &[("resId", res_id.to_string())], info).await?;
+        get_query(http, &url, &[("res_id", res_id.to_string())], info).await?;
     Ok(value.unwrap_or(FileRemark {
         res_id: res_id.to_string(),
         ..Default::default()

@@ -178,7 +178,7 @@ onActivated(() => load(1, false));
           @keyup.enter="applySearch" @keyup.esc="clearSearch" />
         <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
       </ScInputGroup>
-      <ScButton :variant="mobile ? 'on-primary' : 'text'" icon :disabled="loading"
+      <ScButton :variant="mobile ? 'on-primary' : ''" icon :disabled="loading"
         :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" @click="load(1, false)">
         <ScIcon name="refresh" />
       </ScButton>
@@ -238,8 +238,8 @@ onActivated(() => load(1, false));
       </div>
     </div>
 
-    <ScList v-else :loading="loading && items.length === 0" :empty="!loading && items.length === 0"
-      :divided="false">
+    <ScList v-else class="shares-mobile-list" :loading="loading && items.length === 0"
+      :empty="!loading && items.length === 0" :divided="false">
       <template #empty>
         <p>{{ $t("share.hint.empty") }}</p>
       </template>
@@ -270,6 +270,12 @@ onActivated(() => load(1, false));
 </template>
 
 <style scoped>
+/* 移动端仅数据列表贴边，抵消 ScPage normal 的上、左右页边衬；空态与加载更多仍保留页边衬 */
+.shares-mobile-list {
+  margin-top: calc(-1 * var(--sc-space-3));
+  margin-inline: calc(-1 * var(--sc-space-4));
+}
+
 .shares-desktop {
   display: flex;
   flex-direction: column;

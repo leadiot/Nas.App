@@ -58,7 +58,7 @@
 | 新建相册 | `POST /Api/NasAppPhotoHeader` | `{ namec }` | 服务端重名报「已存在相同名称的音乐列表！」（复制音乐模块文案），前端需本地校验并重报清晰文案 |
 | 相册更名 | `PUT /Api/NasAppPhotoHeader` | `{ id, namec }` | 仅更新 `namec` |
 | 删除相册 | `DELETE /Api/NasAppPhotoHeader?ids=...` | 逗号分隔 id | 只删相册记录，不动原文件 |
-| 加入相册 | `POST /Api/NasAppPhotoDetail` | `{ headerId, resId, namec }` | `namec` 为 `[Required]`，按 `res_id + header_id` 去重 |
+| 加入相册 | `POST /Api/NasAppPhotoDetail` | `{ header_id, res_id, namec }` | `namec` 为 `[Required]`，按 `res_id + header_id` 去重 |
 | 移出相册 | `DELETE /Api/NasAppPhotoDetail?ids=...` | `detail.id` 逗号分隔 | 只删关联记录，**不删原文件** |
 
 服务端已知缺陷（客户端规避，不改服务端）：`NasAppPhotoDetailService.DeleteAsync` 在删除后调用 `UpdateHeaderQtyAsync(id)` 时误传 `detail.id` 而非 `header_id`，导致相册 `qty` 计数不准；因此相册列表的 `qty` 仅作参考，进入相册后以实际 `/Images` 返回的 `totalItems` 为准。
