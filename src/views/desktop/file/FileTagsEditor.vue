@@ -250,8 +250,12 @@ watch(() => props.resIds.join(","), () => load(), { immediate: true });
 .fm-tags__chips {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   gap: 8px;
   min-height: 32px;
+  /* 标签过多时列表内滚动，避免撑开标签对话框 */
+  max-height: 160px;
+  overflow-y: auto;
   padding: 8px;
   border: 1px solid var(--sc-outline);
   border-radius: var(--sc-radius-sm);

@@ -3,6 +3,7 @@
  */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScSelect from "@/components/ScSelect.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -330,15 +331,16 @@ onBeforeUnmount(() => {
 
     <div class="note-layout" tabindex="-1" @keydown.ctrl.s.prevent="saveNow" @keydown.ctrl.n.prevent="createNote">
       <aside class="note-list">
-        <div class="note-search">
+        <ScInputGroup class="note-search">
           <input
             v-model="keyword"
             class="input"
+            type="search"
             :placeholder="$t('app.notes.searchPlaceholder')"
             @keyup.enter="search"
           />
-          <ScButton :disabled="loading" @click="search">{{ $t("app.notes.query") }}</ScButton>
-        </div>
+          <ScButton :disabled="loading" @click="search">{{ $t("common.action.search") }}</ScButton>
+        </ScInputGroup>
 
         <div class="note-items">
           <p v-if="loading" class="note-empty">{{ $t("common.state.loading") }}</p>
@@ -465,14 +467,12 @@ onBeforeUnmount(() => {
 
 .note-search {
   display: flex;
-  gap: 8px;
   padding: 12px;
   border-bottom: 1px solid var(--sc-outline);
 }
 
-.note-search .input {
+.note-search > .input {
   flex: 1;
-  min-width: 0;
 }
 
 .note-items {

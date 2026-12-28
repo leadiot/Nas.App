@@ -5,7 +5,9 @@
  * 组件只负责「开关 + 选中 + 发事件 + 关闭语义」，触发形态与业务动作交给页面：
  *   - #trigger 作用域 { open, toggle, bind }，bind 含 aria-haspopup / aria-expanded /
  *     disabled / onClick，页面用 v-bind="bind" 补齐自定义按钮的 ARIA 与开关；
- *   - 不传 #trigger 时渲染内置 more_vert 图标按钮（移动端 appbar 品牌底，前景 --sc-on-primary）。
+ *   - 不传 #trigger 时渲染内置 more_vert 图标按钮：桌面端与
+ *     ScButton variant="text" icon（刷新等工具栏图标按钮）同规格 30×30 / 16px 图标，
+ *     移动端 appbar 品牌底保持 40×40 圆形 / 22px 图标 / --sc-on-primary。
  * 返回键经 useBackHandler 接管，外部点击与 Escape 由组件自行收起；
  * 全应用互斥：同一时刻只允许一个 ScPopupMenu 展开，避免网格中多组菜单并存。
  * 弹出层是 --sc-surface 浅底 + --sc-on-surface 深色菜单项，z-index 95
@@ -141,27 +143,33 @@ onBeforeUnmount(() => {
   display: inline-flex;
 }
 
+/* 桌面默认：与 ScButton variant="text" icon 同规格，保证工具栏图标按钮视觉一致 */
 .sc-popup-menu__trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
+  border: 1px solid transparent;
+  border-radius: var(--sc-radius-sm);
   background: transparent;
-  color: var(--sc-on-primary);
+  color: var(--sc-on-surface-variant);
   cursor: pointer;
 }
 
 .sc-popup-menu__trigger svg {
-  width: 22px;
-  height: 22px;
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
 
-.sc-popup-menu__trigger:active {
-  background: color-mix(in srgb, var(--sc-on-primary) 16%, transparent);
+.sc-popup-menu__trigger:hover:not(:disabled),
+.sc-popup-menu__trigger:active:not(:disabled) {
+  background: var(--sc-hover);
+  color: var(--sc-on-surface);
 }
 
 .sc-popup-menu__trigger:disabled {
@@ -242,6 +250,27 @@ onBeforeUnmount(() => {
   border-top: 4px solid currentColor;
   border-right: 4px solid transparent;
   border-left: 4px solid transparent;
+}
+
+[data-platform="mobile"] .sc-popup-menu > .sc-popup-menu__trigger {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--sc-on-primary);
+}
+
+[data-platform="mobile"] .sc-popup-menu > .sc-popup-menu__trigger svg {
+  width: 22px;
+  height: 22px;
+}
+
+[data-platform="mobile"] .sc-popup-menu > .sc-popup-menu__trigger:hover:not(:disabled),
+[data-platform="mobile"] .sc-popup-menu > .sc-popup-menu__trigger:active:not(:disabled) {
+  background: color-mix(in srgb, var(--sc-on-primary) 16%, transparent);
+  color: var(--sc-on-primary);
 }
 
 [data-platform="mobile"] .sc-popup-menu__pop {

@@ -222,7 +222,6 @@ export default {
   "app.notes.priorityImportant": "重要",
   "app.notes.priorityNormal": "一般",
   "app.notes.priorityUrgent": "緊急",
-  "app.notes.query": "查詢",
   "app.notes.rtAlignCenter": "置中",
   "app.notes.rtAlignLeft": "靠左對齊",
   "app.notes.rtAlignRight": "靠右對齊",

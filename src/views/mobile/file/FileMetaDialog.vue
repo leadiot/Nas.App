@@ -1,7 +1,7 @@
-<!-- 移动端文件元数据全屏弹层：mode=tags / remark 分别打开标签窗口与备注窗口。 -->
+<!-- 移动端文件元数据普通对话框：mode=tags / remark 分别打开标签窗口与备注窗口。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
-import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
+import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import { computed, ref, watch } from "vue";
 import { fileMetaCaps } from "@/composables/useFileMeta";
@@ -51,7 +51,12 @@ async function saveRemark() {
 </script>
 
 <template>
-  <ScFullscreenDialog v-model:open="open" :title="$t(title)">
+  <ScDialog
+    v-model:open="open"
+    :title="$t(title)"
+    width="min(420px, calc(100vw - 32px))"
+    @close="open = false"
+  >
     <div class="mf-dialog">
       <div v-if="fileName" class="mf-dialog__file" :title="fileName">
         <ScIcon name="description" :size="16" />
@@ -79,8 +84,11 @@ async function saveRemark() {
       />
     </div>
 
-    <template #footer>
-      <div v-if="!isTags" class="mf-dialog__footer">
+    <template #actions>
+      <template v-if="isTags">
+        <ScButton type="primary" @click="open = false">{{ $t("common.action.close") }}</ScButton>
+      </template>
+      <template v-else>
         <ScButton @click="open = false">{{ $t("common.action.cancel") }}</ScButton>
         <ScButton
           type="primary"
@@ -90,9 +98,9 @@ async function saveRemark() {
         >
           {{ $t("common.action.save") }}
         </ScButton>
-      </div>
+      </template>
     </template>
-  </ScFullscreenDialog>
+  </ScDialog>
 </template>
 
 <style scoped>
@@ -100,7 +108,8 @@ async function saveRemark() {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 16px;
+  max-height: 62vh;
+  overflow-y: auto;
 }
 
 .mf-dialog__file {
@@ -130,11 +139,4 @@ async function saveRemark() {
   font-size: 13px;
 }
 
-.mf-dialog__footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 12px 16px calc(var(--inset-bottom) + 12px);
-  border-top: 1px solid var(--sc-outline);
-}
 </style>

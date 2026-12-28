@@ -222,7 +222,6 @@ export default {
   "app.notes.priorityImportant": "重要",
   "app.notes.priorityNormal": "普通",
   "app.notes.priorityUrgent": "紧急",
-  "app.notes.query": "查询",
   "app.notes.rtAlignCenter": "居中",
   "app.notes.rtAlignLeft": "左对齐",
   "app.notes.rtAlignRight": "右对齐",

@@ -279,9 +279,11 @@ onDeactivated(() => {
           {{ $t("files.table.summary", { total: pickerTotal, selected: 0 }) }}
         </span>
         <div class="toolbar-group">
-          <input v-model="pickerKey" class="input" type="search" :placeholder="$t('common.placeholder.search')"
-            @keyup.enter="applyPickerSearch" @keyup.esc="pickerKey = ''; applyPickerSearch()" />
-          <ScButton @click="applyPickerSearch">{{ $t("common.action.search") }}</ScButton>
+          <ScInputGroup>
+            <input v-model="pickerKey" class="input" type="search" :placeholder="$t('common.placeholder.search')"
+              @keyup.enter="applyPickerSearch" @keyup.esc="pickerKey = ''; applyPickerSearch()" />
+            <ScButton @click="applyPickerSearch">{{ $t("common.action.search") }}</ScButton>
+          </ScInputGroup>
         </div>
       </div>
       <ScTable :columns="[

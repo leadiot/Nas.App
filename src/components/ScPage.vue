@@ -133,7 +133,7 @@ usePageMeta(
     <header v-if="showHeader" class="sc-page__header">
       <div class="sc-page__head-top">
         <div class="sc-page__heading">
-          <h1>{{ displayTitle }}</h1>
+          <h1><slot name="title">{{ displayTitle }}</slot></h1>
           <p v-if="description">{{ description }}</p>
         </div>
         <div class="sc-page__actions">

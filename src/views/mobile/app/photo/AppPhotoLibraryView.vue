@@ -70,6 +70,8 @@ const filterOpen = ref(false);
 const shareBusy = ref(false);
 const active = ref(false);
 const pickerReturn = ref(false);
+/** 「更多」暂隐藏，直接显示「备注」；后续扩展批量动作时置 true 即可恢复。 */
+const SHOW_BATCH_MORE = false;
 let searchTimer = null;
 let handledIntent = photoIntent.token;
 
@@ -648,11 +650,8 @@ onDeactivated(() => {
               <ScIcon name="label" :size="22" :filled="false" />
               <span>{{ $t("photo.action.tags") }}</span>
             </button>
-            <button type="button" class="mp-sel-action mp-sel-action--danger" :disabled="!selectedCount" @click="onBatchAction('delete')">
-              <ScIcon name="delete" :size="22" :filled="false" />
-              <span>{{ $t("photo.action.delete") }}</span>
-            </button>
             <button
+              v-if="SHOW_BATCH_MORE"
               type="button"
               class="mp-sel-action"
               :disabled="!selectedCount || !batchMoreItems.length"
@@ -660,6 +659,20 @@ onDeactivated(() => {
             >
               <ScIcon name="more_horiz" :size="22" :filled="false" />
               <span>{{ $t("common.action.more") }}</span>
+            </button>
+            <button
+              v-else
+              type="button"
+              class="mp-sel-action"
+              :disabled="selectedCount !== 1 || !fileMetaCaps.remark"
+              @click="onBatchAction('remark')"
+            >
+              <ScIcon name="description" :size="22" :filled="false" />
+              <span>{{ $t("photo.action.remark") }}</span>
+            </button>
+            <button type="button" class="mp-sel-action mp-sel-action--danger" :disabled="!selectedCount" @click="onBatchAction('delete')">
+              <ScIcon name="delete" :size="22" :filled="false" />
+              <span>{{ $t("photo.action.delete") }}</span>
             </button>
           </div>
         </div>
@@ -746,6 +759,7 @@ onDeactivated(() => {
       @close="sheet = null"
     />
     <ScActionSheet
+      v-if="SHOW_BATCH_MORE"
       :open="sheet === 'batchMore'"
       :title="$t('photo.action.moreActions')"
       :items="batchMoreItems"

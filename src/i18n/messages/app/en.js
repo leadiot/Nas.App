@@ -222,7 +222,6 @@ export default {
   "app.notes.priorityImportant": "Important",
   "app.notes.priorityNormal": "Normal",
   "app.notes.priorityUrgent": "Urgent",
-  "app.notes.query": "Search",
   "app.notes.rtAlignCenter": "Align center",
   "app.notes.rtAlignLeft": "Align left",
   "app.notes.rtAlignRight": "Align right",

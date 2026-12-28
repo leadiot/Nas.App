@@ -417,10 +417,10 @@
     <h2>入口与底栏口径</h2>
     <div><b>1. 底栏默认不显示，分组内显示分组名 + 返回</b>：分组卡片态与「全部」照片网格态无底栏；进入某个分组后底栏左侧显示分组名称、右侧「返回分组列表」。</div>
     <div><b>2. 「选择」收进顶栏 ⋮ 菜单</b>：仅照片网格态可用（分组卡片态不显示），点击后与原有选择模式一致，底栏出现固定双层操作栏。</div>
-    <div><b>3. 选择态底栏分两层</b>：状态行「取消 / 已选 N 张 / 全选」，动作行固定 4 格「加入相册 / 标签 / 删除原文件 / 更多」，低频项收进「更多」。</div>
+    <div><b>3. 选择态底栏分两层</b>：状态行「取消 / 已选 N 张 / 全选」，动作行固定 4 格「加入相册 / 标签 / 备注 / 删除」；「更多」暂隐藏，后续扩展时恢复。</div>
     <ul>
       <li><b>顶栏返回</b>：先收起弹层或退出选择，再离开相册页</li>
-      <li><b>底栏「返回分组列表」</b>：分组内常态上移一级；选择态可从「更多」进入</li>
+      <li><b>底栏「返回分组列表」</b>：分组内常态上移一级</li>
       <li><b>系统返回键</b>：弹层 → 选择 → 分组 → 离开相册，逐级退</li>
     </ul>
   </aside>
@@ -453,6 +453,7 @@ const SVG = {
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>',
   album: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-6 6"/></svg>',
   tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>',
+  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
   more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -538,8 +539,8 @@ function renderFooter() {
     <div class="sel-actions">
       <button class="sel-action" data-batch="album" ${has ? "" : "disabled"}>${SVG.album}<span>加入相册</span></button>
       <button class="sel-action" data-batch="tags" ${has ? "" : "disabled"}>${SVG.tag}<span>标签</span></button>
-      <button class="sel-action danger" data-batch="delete" ${has ? "" : "disabled"}>${SVG.trash}<span>删除原文件</span></button>
-      <button class="sel-action" data-batch="more" ${has ? "" : "disabled"}>${SVG.more}<span>更多</span></button>
+      <button class="sel-action" data-batch="remark" ${s.selected.size === 1 ? "" : "disabled"}>${SVG.note}<span>备注</span></button>
+      <button class="sel-action danger" data-batch="delete" ${has ? "" : "disabled"}>${SVG.trash}<span>删除</span></button>
     </div>`;
 }
 
@@ -574,10 +575,10 @@ function renderSheet() {
     ];
   } else if (s.sheet === "photoActions") {
     title = "照片操作";
-    items = ["照片信息", "加入相册", "标签", "备注", "分享", "设为壁纸", "删除原文件"];
+    items = ["照片信息", "加入相册", "标签", "备注", "分享", "设为壁纸", "删除"];
   }
   sheet.innerHTML = `<div class="sheet__title">${title}</div>` +
-    items.map((label) => `<button class="sheet__item ${label === "删除原文件" ? "danger" : ""}" data-sheet="${label}">${label}</button>`).join("") +
+    items.map((label) => `<button class="sheet__item ${label === "删除" ? "danger" : ""}" data-sheet="${label}">${label}</button>`).join("") +
     `<button class="sheet__item cancel" data-sheet="__cancel">取消</button>`;
 }
 
@@ -642,7 +643,7 @@ el("phone").addEventListener("click", (e) => {
   const batch = t.closest("[data-batch]");
   if (batch) {
     const b = batch.dataset.batch;
-    if (b === "more") { s.sheet = "batchMore"; render(); }
+    if (b === "remark") { toast(s.selected.size === 1 ? "备注 · 单张" : "备注仅支持选中 1 张"); }
     else { toast(`${batch.textContent.trim()} · 已选 ${s.selected.size} 张`); }
     return;
   }

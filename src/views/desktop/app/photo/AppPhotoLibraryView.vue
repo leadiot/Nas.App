@@ -4,6 +4,7 @@ import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScTabs from "@/components/ScTabs.vue";
@@ -98,6 +99,8 @@ const shareTarget = ref(null);
 const shareOpen = ref(false);
 const active = ref(false);
 const pickerReturn = ref(false);
+/** 「更多」暂隐藏，显示「备注」；后续扩展批量动作时置 true 即可恢复。 */
+const SHOW_BATCH_MORE = false;
 let searchTimer = null;
 let handledIntent = photoIntent.token;
 
@@ -105,10 +108,31 @@ const tabItems = computed(() => PHOTO_TABS.map((item) => ({ key: item.key, label
 const currentTab = computed(() => PHOTO_TABS.find((item) => item.key === state.tab) ?? PHOTO_TABS[0]);
 const selectedCount = computed(() => state.selected.size);
 const inAlbum = computed(() => state.tab === "album" && lib.inGroup.value);
+const activeGroupLabel = computed(() => (lib.inGroup.value ? lib.groupFallback(state.activeGroup) : ""));
 const canManageGroups = computed(() => state.tab === "album" || state.tab === "tag" || (state.tab === "faceGroup" && !lib.inGroup.value));
 const canShowFilter = computed(() => state.tab === "all" && !lib.inGroup.value);
 const canSelect = computed(() => lib.canSelect.value);
 const isAllSelected = computed(() => selectedCount.value > 0 && selectedCount.value >= state.photos.length);
+/** 顶栏 ⋮ 菜单：收敛选择、筛选与新建入口，工具栏宽度保持恒定。 */
+const moreItems = computed(() => {
+  const items = [];
+  if (canSelect.value) {
+    items.push({
+      key: "select",
+      labelKey: state.selectMode ? "photo.action.cancelSelect" : "photo.action.select",
+    });
+  }
+  if (canShowFilter.value) {
+    items.push({ key: "filter", labelKey: "photo.action.filter" });
+  }
+  if (state.tab === "album" && !lib.inGroup.value) {
+    items.push({ key: "createAlbum", labelKey: "photo.group.newAlbum" });
+  }
+  if (state.tab === "tag" && !lib.inGroup.value && fileMetaCaps.tags) {
+    items.push({ key: "createTag", labelKey: "photo.group.newTag" });
+  }
+  return items;
+});
 /** 选择条「更多」只收纳低频与条件项，动作行固定 4 格不跳动。 */
 const batchMoreItems = computed(() => {
   const items = [];
@@ -136,9 +160,32 @@ function onKeywordInput() {
   searchTimer = setTimeout(() => lib.setKeyword(keyword.value), 300);
 }
 
+function submitSearch() {
+  clearTimeout(searchTimer);
+  lib.setKeyword(keyword.value);
+}
+
+function clearSearch() {
+  clearTimeout(searchTimer);
+  keyword.value = "";
+  lib.setKeyword("");
+}
+
 function onSelectTab(key) {
   showFilter.value = false;
   lib.setTab(key);
+}
+
+function onMore(key) {
+  if (key === "select") {
+    lib.toggleSelectMode();
+  } else if (key === "filter") {
+    showFilter.value = !showFilter.value;
+  } else if (key === "createAlbum") {
+    openNameDialog("createAlbum");
+  } else if (key === "createTag") {
+    openNameDialog("createTag");
+  }
 }
 
 /** 对当前页限量加载标签/备注角标，避免一次拉取过多请求。 */
@@ -403,49 +450,48 @@ onDeactivated(() => {
 
 <template>
   <ScPage :title="$t('photo.library.title')" layout="fill">
+    <template #title>
+      {{ $t("photo.library.title") }}
+      <template v-if="lib.inGroup.value">
+        <span class="pl-crumb__sep">/</span>
+        <button type="button" class="pl-crumb__link" @click="lib.backToGroups()">{{ activeGroupLabel }}</button>
+      </template>
+    </template>
+
     <template #actions>
       <div class="pl-toolbar">
-        <input
-          v-model="keyword"
-          class="pl-search"
-          type="search"
-          :placeholder="$t('photo.action.search')"
-          @input="onKeywordInput"
-          @keyup.enter="lib.setKeyword(keyword)"
-        />
-        <ScButton v-if="canShowFilter" :type="showFilter ? 'primary' : 'default'" @click="showFilter = !showFilter">
-          {{ $t("photo.action.filter") }}
-        </ScButton>
-        <ScButton @click="lib.refresh()">
+        <ScInputGroup>
+          <input
+            v-model="keyword"
+            class="input"
+            type="search"
+            :placeholder="$t('photo.action.search')"
+            @input="onKeywordInput"
+            @keyup.enter="submitSearch"
+            @keyup.esc="clearSearch"
+          />
+          <ScButton @click="submitSearch">{{ $t("common.action.search") }}</ScButton>
+        </ScInputGroup>
+        <ScButton
+          variant="text"
+          icon
+          :title="$t('photo.action.refresh')"
+          :aria-label="$t('photo.action.refresh')"
+          @click="lib.refresh()"
+        >
           <ScIcon name="refresh" />
-          {{ $t("photo.action.refresh") }}
         </ScButton>
-        <ScButton v-if="canSelect" @click="lib.toggleSelectMode()">
-          {{ state.selectMode ? $t("photo.action.cancelSelect") : $t("photo.action.select") }}
-        </ScButton>
-        <ScButton v-if="state.tab === 'album' && !lib.inGroup.value" type="primary" @click="openNameDialog('createAlbum')">
-          <ScIcon name="add" />
-          {{ $t("photo.group.newAlbum") }}
-        </ScButton>
-        <ScButton v-if="state.tab === 'tag' && !lib.inGroup.value && fileMetaCaps.tags" type="primary" @click="openNameDialog('createTag')">
-          <ScIcon name="add" />
-          {{ $t("photo.group.newTag") }}
-        </ScButton>
+        <ScPopupMenu :items="moreItems" align="end" @select="onMore" />
       </div>
     </template>
 
     <div class="pl-body">
-      <div class="pl-head">
-        <ScTabs
-          :model-value="state.tab"
-          :items="tabItems"
-          :aria-label="$t('photo.library.title')"
-          @change="onSelectTab"
-        />
-        <ScButton v-if="lib.inGroup.value" variant="text" @click="lib.backToGroups()">
-          {{ $t("photo.group.back") }}
-        </ScButton>
-      </div>
+      <ScTabs
+        :model-value="state.tab"
+        :items="tabItems"
+        :aria-label="$t('photo.library.title')"
+        @change="onSelectTab"
+      />
 
       <div v-if="state.error" class="pl-error">{{ state.error }}</div>
 
@@ -530,24 +576,22 @@ onDeactivated(() => {
         </div>
       </div>
 
-      <!-- 批量选择操作条：状态行 + 固定 4 格动作行，低频项收进「更多」 -->
+      <!-- 批量选择操作条：桌面宽屏单行，常驻「备注」，「更多」预留后续扩展 -->
       <div v-if="state.selectMode" class="pl-selection-bar">
         <div class="pl-selection-bar__status">
-          <ScButton variant="text" @click="lib.toggleSelectMode(false)">{{ $t("photo.action.cancelSelect") }}</ScButton>
           <span class="pl-selection-bar__count">{{ selectedCount }} {{ $t("photo.group.photos") }}</span>
           <ScButton variant="text" @click="toggleSelectAll">
             {{ isAllSelected ? $t("photo.action.cancelSelectAll") : $t("photo.action.selectAll") }}
           </ScButton>
+          <ScButton variant="text" @click="lib.toggleSelectMode(false)">{{ $t("photo.action.cancelSelect") }}</ScButton>
         </div>
         <div class="pl-selection-bar__actions">
           <ScButton :disabled="!selectedCount" @click="onBatchAction('addAlbum')">{{ $t("photo.action.addAlbum") }}</ScButton>
           <ScButton :disabled="!selectedCount || !fileMetaCaps.tags" @click="onBatchAction('tags')">
             {{ $t("photo.action.tags") }}
           </ScButton>
-          <ScButton type="danger" :disabled="!selectedCount" @click="onBatchAction('delete')">
-            {{ $t("photo.action.delete") }}
-          </ScButton>
           <ScPopupMenu
+            v-if="SHOW_BATCH_MORE"
             :items="batchMoreItems"
             align="end"
             placement="top"
@@ -558,11 +602,17 @@ onDeactivated(() => {
               <ScButton v-bind="bind">{{ $t("common.action.more") }}</ScButton>
             </template>
           </ScPopupMenu>
+          <ScButton v-else :disabled="selectedCount !== 1 || !fileMetaCaps.remark" @click="onBatchAction('remark')">
+            {{ $t("photo.action.remark") }}
+          </ScButton>
+          <ScButton type="danger" :disabled="!selectedCount" @click="onBatchAction('delete')">
+            {{ $t("photo.action.delete") }}
+          </ScButton>
         </div>
       </div>
     </div>
 
-    <!-- 命名 / 删除 / 加入相册 / 移出相册 / 删除原文件弹层 -->
+    <!-- 命名 / 删除 / 加入相册 / 移出相册 / 删除照片弹层 -->
     <ScDialog
       :open="['createAlbum', 'createTag', 'renameAlbum', 'renameTag', 'renameFace'].includes(dialog)"
       :title="
@@ -664,15 +714,23 @@ onDeactivated(() => {
   flex-wrap: wrap;
 }
 
-.pl-search {
-  width: 200px;
-  min-height: 34px;
-  padding: 4px 10px;
-  border: 1px solid var(--sc-outline);
-  border-radius: 6px;
-  background: var(--sc-surface);
-  color: var(--sc-on-surface);
-  font-size: 13px;
+.pl-crumb__sep {
+  margin: 0 6px;
+  color: var(--sc-on-surface-hint);
+  font-weight: 400;
+}
+
+.pl-crumb__link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--sc-primary-strong);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pl-crumb__link:hover {
+  text-decoration: underline;
 }
 
 .pl-body {
@@ -680,13 +738,6 @@ onDeactivated(() => {
   flex-direction: column;
   gap: 14px;
   padding-bottom: 24px;
-}
-
-.pl-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .pl-error {
@@ -775,6 +826,13 @@ onDeactivated(() => {
   display: inline-flex;
   flex: none;
   gap: 2px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.pl-group-card:hover .pl-group-card__actions,
+.pl-group-card:focus-within .pl-group-card__actions {
+  opacity: 1;
 }
 
 .pl-more {
@@ -786,35 +844,31 @@ onDeactivated(() => {
 .pl-selection-bar {
   position: sticky;
   bottom: 0;
+  /* 高于照片卡片 hover(20) / 展开菜单(30)，避免鼠标经过照片时卡片盖住选择栏 */
+  z-index: 35;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   margin-top: 8px;
+  padding: 8px 14px;
   border: 1px solid var(--sc-outline);
   border-radius: 10px;
   background: var(--sc-surface);
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
 }
 
-.pl-selection-bar__status {
+.pl-selection-bar__status,
+.pl-selection-bar__actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: 6px 14px;
 }
 
 .pl-selection-bar__count {
   font-size: 13px;
   font-weight: 600;
-}
-
-.pl-selection-bar__actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-top: 1px solid var(--sc-outline);
 }
 
 .pl-field {
