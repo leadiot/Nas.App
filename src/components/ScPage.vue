@@ -172,6 +172,7 @@ usePageMeta(
 /* ===== 桌面外观：文档式页头 ===== */
 .sc-page__header {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: var(--sc-space-3);
 }
@@ -218,9 +219,14 @@ usePageMeta(
   padding: var(--sc-space-3) var(--sc-space-4) var(--sc-space-4);
 }
 
+/* 双端 fill 布局的内容滚动层：页头/页脚固定，仅 body 内部滚动，
+   宿主 .view / .host-body 保留 overflow-y:auto 仅作非 fill 页的兜底。 */
 .sc-page__body--fill {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* 贴边与沉浸：去掉内边距 */

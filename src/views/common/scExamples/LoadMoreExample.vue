@@ -65,7 +65,7 @@ const propsInfo = [
 <template>
   <ScExampleBlock
     title="ScLoadMore"
-    description="移动端上滑加载更多（平台专属）。内部自持哨兵并调用 composables/useLoadMore，以最近的 .sc-panel__body（未用 ScPanel 时退回宿主 .host-body）滚动容器为 root、提前 240px 触发 @load；加载中 / 没有更多数据了两态文案走 i18n。ScList 保持不变，页面只需把业务请求放进 @load。"
+    description="移动端上滑加载更多（平台专属）。内部自持哨兵并调用 composables/useLoadMore，以最近的 .sc-panel__body / .sc-page__body（再退回宿主 .host-body）滚动容器为 root、提前 240px 触发 @load；加载中 / 没有更多数据了两态文案走 i18n。ScList 保持不变，页面只需把业务请求放进 @load。"
     :code="code"
     :props-info="propsInfo"
   >

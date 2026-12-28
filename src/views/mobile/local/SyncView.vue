@@ -116,10 +116,11 @@ async function loadDir() {
 }
 
 function scrollToTop() {
-  // 宿主 chrome 方案后滚动层是 ScPanel 的 .sc-panel__body（旧 .view 已删除），
-  // 未用 ScPanel 时退回宿主 .host-body。
+  // 滚动层优先 ScPanel 的 .sc-panel__body，其次 ScPage(fill) 的 .sc-page__body，最后退回宿主 .host-body。
   const el = root.value?.$el;
-  (el?.querySelector(".sc-panel__body") || el?.closest(".host-body"))?.scrollTo({ top: 0 });
+  (el?.querySelector(".sc-panel__body") ||
+    el?.querySelector(".sc-page__body") ||
+    el?.closest(".host-body"))?.scrollTo({ top: 0 });
 }
 
 function enter(entry) {
