@@ -33,10 +33,10 @@ const AppListView = page(() => import("@/views/desktop/app/AppListView.vue"));
 const AppContactsView = page(() => import("@/views/desktop/app/contacts/AppContactsView.vue"));
 const AppSmsView = page(() => import("@/views/desktop/app/sms/AppSmsView.vue"));
 const AppTotpView = page(() => import("@/views/desktop/app/otp/AppTotpView.vue"));
-const MusicHeaderView = page(() => import("@/views/desktop/app/music/MusicHeaderView.vue"));
-const MusicDetailView = page(() => import("@/views/desktop/app/music/MusicDetailView.vue"));
+const AppMusicHeaderView = page(() => import("@/views/desktop/app/music/AppMusicHeaderView.vue"));
+const AppMusicDetailView = page(() => import("@/views/desktop/app/music/AppMusicDetailView.vue"));
 // 相册：桌面端独立实现，仅从首页快捷入口 /「全部应用」进入，不占侧边菜单
-const PhotoLibraryView = page(() => import("@/views/desktop/photo/PhotoLibraryView.vue"));
+const PhotoLibraryView = page(() => import("@/views/desktop/app/photo/AppPhotoLibraryView.vue"));
 
 const BASE_MENU_GROUPS = [
   {
@@ -111,8 +111,8 @@ const desktopPages = [
   { key: PAGE_KEYS.sms, titleKey: "menu.app.sms", component: AppSmsView },
   { key: PAGE_KEYS.totp, titleKey: "menu.app.totp", component: AppTotpView },
   // 音乐歌单：桌面端自有列表/曲目页，曲目页通过 appDetail 接收当前歌单
-  { key: PAGE_KEYS.music, titleKey: "menu.app.music", component: MusicHeaderView },
-  { key: PAGE_KEYS.musicDetail, titleKey: "app.music.songs", component: MusicDetailView },
+  { key: PAGE_KEYS.music, titleKey: "menu.app.music", component: AppMusicHeaderView },
+  { key: PAGE_KEYS.musicDetail, titleKey: "app.music.songs", component: AppMusicDetailView },
   // { key: PAGE_KEYS.calllog, titleKey: "menu.app.calllog", component: AppCallLogView },
   { key: PAGE_KEYS.photoLibrary, titleKey: "photo.library.title", component: PhotoLibraryView },
   // { key: PAGE_KEYS.game2048, titleKey: "menu.app.game2048", component: App2048View },

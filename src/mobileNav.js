@@ -28,7 +28,7 @@ const AppTotpView = page(() => import("@/views/mobile/app/otp/AppTotpView.vue"))
 const AppMusicHeaderView = page(() => import("@/views/mobile/app/music/AppMusicHeaderView.vue"));
 const AppMusicDetailView = page(() => import("@/views/mobile/app/music/AppMusicDetailView.vue"));
 // 相册：移动端独立实现，仅从首页快捷入口 /「全部应用」进入
-const PhotoLibraryView = page(() => import("@/views/mobile/photo/PhotoLibraryView.vue"));
+const PhotoLibraryView = page(() => import("@/views/mobile/app/photo/AppPhotoLibraryView.vue"));
 const App2048View = page(() => import("@/views/mobile/app/game2048/App2048View.vue"));
 const ImageViewer = page(() => import("@/views/mobile/viewer/ImageViewerView.vue"));
 const TextViewer = page(() => import("@/views/mobile/viewer/TextViewerView.vue"));

@@ -114,7 +114,7 @@
 1. `openImages(row)` 把 `id: row.id` 传给 `/Images`，对自建相册是正确的，但对月份分组（本地源码口径）应为 `date` 记录 id，且演示服务端口径下需传 `date=<月份>`；`AppPhotoImagesView.vue` 统一传 `id` 导致在演示服务上取不到图。
 2. `AppPhotoImagesView.vue` 用 `row.resId ?? row.id` 取图片标识，而服务端返回 `snake_case` 的 `res_id`，`row.resId` 恒为 undefined，最终退化到 `NasDocImageDvo.id`（分析记录主键），用于 Vf 预览 / 删除 / 分享会指向错误资源。
 
-此外 `/NasAppPhotoHeader/Images` 只返回 `NasDocImageDvo`（`id` 为分析记录主键、`res_id` 为文件编号），不含 `detail.id`；「移出相册」须先查 `GET /NasAppPhotoDetail/List?header_id=` 反查关联明细再 `DELETE`，已封装为 `photo_album_remove_res`。批次 1 先将桌面端界面拆为独立实现，批次 3 已删除两端 `views/{desktop,mobile}/app/photo/` 旧移植页，改为 `views/desktop/photo/` 与 `views/mobile/photo/` 两套独立界面，互不引用 `.vue`。
+此外 `/NasAppPhotoHeader/Images` 只返回 `NasDocImageDvo`（`id` 为分析记录主键、`res_id` 为文件编号），不含 `detail.id`；「移出相册」须先查 `GET /NasAppPhotoDetail/List?header_id=` 反查关联明细再 `DELETE`，已封装为 `photo_album_remove_res`。批次 1 先将桌面端界面拆为独立实现，批次 3 已删除两端 `app/photo/` 旧移植页，改为两套独立界面；现相册界面归入 `views/desktop/app/photo/` 与 `views/mobile/app/photo/`（组件统一 `AppPhoto*.vue` 命名），互不引用 `.vue`。
 
 ## 4. 客户端设计
 
@@ -126,7 +126,7 @@
 
 ### 4.2 共享逻辑层与双端界面隔离
 
-**界面代码按端完全分开**：桌面端放 `src/views/desktop/photo/`，移动端放 `src/views/mobile/photo/`；各自实现网格、操作条、弹层与筛选面板，**禁止跨端 import `.vue` 视图**（`desktopNav.js` 不得引用 `views/mobile/**`，`mobileNav.js` 不得引用 `views/desktop/**`），也不在 `views/common/` 下放跨端共用界面。两端交互形态按平台独立设计：桌面用自适应列数网格 + 右键菜单 / `ScDialog` / `ScPopupMenu`，移动用 3~4 列网格 + `ScActionSheet` / `ScLoadMore` / `ScSwipeRow` / 长按。
+**界面代码按端完全分开**：桌面端放 `src/views/desktop/app/photo/`，移动端放 `src/views/mobile/app/photo/`，文件统一以 `AppPhoto` 开头；各自实现网格、操作条、弹层与筛选面板，**禁止跨端 import `.vue` 视图**（`desktopNav.js` 不得引用 `views/mobile/**`，`mobileNav.js` 不得引用 `views/desktop/**`），也不在 `views/common/` 下放跨端共用界面。两端交互形态按平台独立设计：桌面用自适应列数网格 + 右键菜单 / `ScDialog` / `ScPopupMenu`，移动用 3~4 列网格 + `ScActionSheet` / `ScLoadMore` / `ScSwipeRow` / 长按。
 
 **仅共享非界面逻辑**：
 
@@ -188,8 +188,8 @@
 
 1. **T1 后端契约层**：`api/photo.rs` + `commands/photo.rs` + `lib.rs` 注册 + `src/api/index.js` 导出；`cargo test --lib` 覆盖 DTO 解析（字符串 Long、snake_case 别名）与分组回退策略。
 2. **T2 共享逻辑与动作口径（已完成）**：`usePhotoLibrary.js`、`usePhotoActions.js`、`src/i18n/messages/photo/{zh-CN,zh-TW,en}.js`。网格组件不在 `views/common` 共用，由 T3 / T4 各端独立实现。
-3. **T3 桌面页面与导航（已完成）**：`desktopNav.js`、`quickEntries.js`、`views/desktop/photo/` 下 `PhotoLibraryView.vue`、`PhotoGrid.vue`、`PhotoFilterPanel.vue`、`PhotoInfoDialog.vue` + 桌面 `FileMetaDialog` / `FileShareDialog`；双端图片查看器加入「信息」按钮。
-4. **T4 移动页面与导航（已完成）**：`mobileNav.js`、`views/mobile/photo/` 下 `PhotoLibraryView.vue`、`PhotoGrid.vue`、`PhotoFilterDialog.vue`、`PhotoInfoDialog.vue` + `ScActionSheet` / `ScLoadMore` / 长按动作；已删除两端 `views/{desktop,mobile}/app/photo/` 旧移植页。
+3. **T3 桌面页面与导航（已完成）**：`desktopNav.js`、`quickEntries.js`、`views/desktop/app/photo/` 下 `AppPhotoLibraryView.vue`、`PhotoGrid.vue`、`PhotoFilterPanel.vue`、`PhotoInfoDialog.vue`、`PhotoInfoContent.vue` + 桌面 `FileMetaDialog` / `FileShareDialog`；双端图片查看器加入「信息」按钮。
+4. **T4 移动页面与导航（已完成）**：`mobileNav.js`、`views/mobile/app/photo/` 下 `AppPhotoLibraryView.vue`、`PhotoGrid.vue`、`PhotoFilterDialog.vue`、`PhotoInfoDialog.vue`、`PhotoInfoContent.vue` + `ScActionSheet` / `ScLoadMore` / 长按动作。
 5. **T5 联调与文档（待真机）**：`npm run tauri dev` 双端实测（分组切换、加入/移出、批量软删、分享、壁纸、私密空间排除、筛选与详情面板）、`npm run build`、`cargo check`、`cargo test --lib`；同步 `AGENTS.md`、`README.md`、`README.en.md`、`CHANGELOG.md`「未发布」。
 6. **T6 智能筛选 + 照片详情面板（已完成）**：筛选面板映射 `/NasDocImage/Pages` 参数、解析中/失败角标、查看器「信息」抽屉（EXIF / GPS / 尺寸 / 人物数量 / 自动标签 / 目录定位）与地点、人物跳转（经 `photoIntent` 跨页传入）。
 7. **T7 人脸框叠加 + 地点聚合**（地点聚合已完成）：`nas_doc_image_location` 表 + `NasDocImageLocationHelper` 计数维护与 Ver:19 升级回填，`NasDocImageLocationService` 支持统计、按 `id` 查图与 `PUT` 改名/改封面；客户端 `PhotoGroupKind::Location` + `photo.tab.location` 双端「地点」Tab，封面取 `coverResId`；人脸框叠加与误分合并仍待服务端接口。
