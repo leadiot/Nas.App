@@ -46,6 +46,21 @@ const EXTERNAL = /^(https?:|data:|blob:|file:)/i;
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 8;
 
+/** 视觉宽高在 90°/270° 时互换，返回让旋转后的图片完整落入视口所需的相对 scale（≤1）。 */
+function fitScaleFor(box, view, degrees) {
+  const bw = box.w;
+  const bh = box.h;
+  const vw = view.w;
+  const vh = view.h;
+  if (!bw || !bh || !vw || !vh) {
+    return 1;
+  }
+  const rotated = Math.abs(Math.round(degrees / 90)) % 2 === 1;
+  const w = rotated ? bh : bw;
+  const h = rotated ? bw : bh;
+  return Math.min(vw / w, vh / h, 1);
+}
+
 const sourceImages = computed(() => props.images);
 const activeIndex = computed(() => props.defaultIndex);
 
@@ -168,6 +183,7 @@ function setLoading(value, immediate = false) {
 function onImageLoad() {
   setLoading(false);
   failed.value = false;
+  applyFitChange();
 }
 
 function onImageError() {
@@ -187,6 +203,8 @@ function retryLoad() {
 }
 
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
   if (loadingTimer) {
     clearTimeout(loadingTimer);
     loadingTimer = null;
@@ -222,8 +240,60 @@ const dragging = ref(false);
 const fullscreen = ref(false);
 const toolbarVisible = ref(true);
 const viewport = ref(null);
+const imageEl = ref(null);
+// 图片未旋转时的布局盒与视口尺寸（均不受 transform 影响），用于旋转后重新计算适配倍率。
+const box = ref({ w: 0, h: 0 });
+const view = ref({ w: 0, h: 0 });
 let dragStart = null;
 let pointerDown = null;
+
+const fitScale = computed(() => fitScaleFor(box.value, view.value, rotation.value));
+
+function captureSizes() {
+  view.value = {
+    w: viewport.value?.clientWidth || 0,
+    h: viewport.value?.clientHeight || 0,
+  };
+  box.value = {
+    w: imageEl.value?.offsetWidth || 0,
+    h: imageEl.value?.offsetHeight || 0,
+  };
+}
+
+function clampScale(value) {
+  const rounded = Number(value.toFixed(3));
+  // 适配态保留精确 fitScale，避免四舍五入误差影响「是否处于适应窗口态」的判断。
+  if (Math.abs(rounded - fitScale.value) < 0.0005) {
+    return fitScale.value;
+  }
+  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, rounded));
+}
+
+// 视口（全屏 / 侧栏开合 / 窗口缩放）或图片布局尺寸变化时同步适配：
+// 处于适应窗口态则直接跟到新 fit，已放大则保留相对放大倍率。
+function applyFitChange() {
+  const prev = fitScale.value;
+  captureSizes();
+  const next = fitScale.value;
+  if (!next || Math.abs(next - prev) < 0.0005) {
+    return;
+  }
+  const atFit = Math.abs(scale.value - prev) < 0.001;
+  scale.value = clampScale(atFit ? next : (scale.value * next) / prev);
+  panX.value = 0;
+  panY.value = 0;
+}
+
+let resizeObserver = null;
+watch(viewport, (el) => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  if (typeof ResizeObserver !== "undefined" && el) {
+    resizeObserver = new ResizeObserver(applyFitChange);
+    resizeObserver.observe(el);
+  }
+  captureSizes();
+}, { immediate: true });
 
 const imageStyle = computed(() => ({
   transform: `translate(${panX.value}px, ${panY.value}px) scale(${scale.value}) rotate(${rotation.value}deg)`,
@@ -232,9 +302,9 @@ const imageStyle = computed(() => ({
 const zoomPercent = computed(() => `${Math.round(scale.value * 100)}%`);
 
 function resetTransform() {
-  scale.value = 1;
   // 归到最近的整圈（视觉上等同 0°），避免复位时反向空转一整圈
   rotation.value = Math.round(rotation.value / 360) * 360;
+  scale.value = fitScale.value;
   panX.value = 0;
   panY.value = 0;
 }
@@ -256,8 +326,7 @@ function zoom(factor) {
     return;
   }
 
-  const next = scale.value * factor;
-  scale.value = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number(next.toFixed(3))));
+  scale.value = clampScale(scale.value * factor);
 }
 
 function onWheel(event) {
@@ -265,16 +334,25 @@ function onWheel(event) {
 }
 
 // 旋转角度持续累加、不取模：取模会让 270°→360° 变成 270°→0°，过渡动画反向回绕。
-function rotateLeft() {
-  if (current.value) {
-    rotation.value -= 90;
+// 旋转 90°/270° 后长宽互换，按新旧 fit 比例同步缩放，避免长图只露出一部分。
+function rotateBy(delta) {
+  if (!current.value) {
+    return;
   }
+  const prevFit = fitScale.value;
+  rotation.value += delta;
+  const nextFit = fitScale.value;
+  scale.value = clampScale(prevFit && nextFit ? (scale.value * nextFit) / prevFit : scale.value);
+  panX.value = 0;
+  panY.value = 0;
+}
+
+function rotateLeft() {
+  rotateBy(-90);
 }
 
 function rotateRight() {
-  if (current.value) {
-    rotation.value += 90;
-  }
+  rotateBy(90);
 }
 
 function toggleToolbar() {
@@ -282,7 +360,7 @@ function toggleToolbar() {
 }
 
 function startDrag(event) {
-  if (!current.value || scale.value <= 1) {
+  if (!current.value || scale.value <= fitScale.value) {
     return;
   }
 
@@ -461,6 +539,7 @@ defineExpose({ step, resetTransform });
         <img
           v-if="currentSrc && !failed"
           :key="currentSrc"
+          ref="imageEl"
           class="ip-image"
           :src="currentSrc"
           :class="{ 'image-loading': showLoading }"

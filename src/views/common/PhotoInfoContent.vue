@@ -217,12 +217,12 @@ watch(
   min-width: 0;
 }
 
+/* 长路径完整展示并自动换行，避免被单行省略截断。 */
 .pic-path {
   display: block;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .pic-section h4 {

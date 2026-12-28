@@ -25,8 +25,22 @@ import FileMetaDialog from "@/views/mobile/file/FileMetaDialog.vue";
 import PhotoInfoSidebar from "@/views/mobile/viewer/PhotoInfoSidebar.vue";
 import { requestLocationFilter, requestPersonGroup } from "@/composables/usePhotoLibrary";
 
-const MIN_SCALE = 1;
 const MAX_SCALE = 8;
+
+/** 视觉宽高在 90°/270° 时互换，返回让旋转后的图片完整落入视口所需的相对 scale（≤1）。 */
+function fitScaleFor(box, view, degrees) {
+  const bw = box.w;
+  const bh = box.h;
+  const vw = view.w;
+  const vh = view.h;
+  if (!bw || !bh || !vw || !vh) {
+    return 1;
+  }
+  const rotated = Math.abs(Math.round(degrees / 90)) % 2 === 1;
+  const w = rotated ? bh : bw;
+  const h = rotated ? bw : bh;
+  return Math.min(vw / w, vh / h, 1);
+}
 const SWIPE_THRESHOLD = 56;
 const DOUBLE_TAP_MS = 300;
 const SWIPE_ANIM_MS = 240;
@@ -154,6 +168,7 @@ function setLoading(value, immediate = false) {
 function onImageLoad() {
   setLoading(false);
   failed.value = false;
+  applyFitChange();
 }
 
 function onImageError() {
@@ -196,6 +211,57 @@ const peekFailed = ref(false);
 const dragging = ref(false);
 const angles = ref({});
 const angle = computed(() => angles.value[current.value?.path] ?? 0);
+const imageEl = ref(null);
+// 图片未旋转时的布局盒与视口尺寸（均不受 transform 影响），用于旋转后重新计算适配倍率。
+const box = ref({ w: 0, h: 0 });
+const view = ref({ w: 0, h: 0 });
+const fitScale = computed(() => fitScaleFor(box.value, view.value, angle.value));
+
+function captureSizes() {
+  view.value = {
+    w: stage.value?.clientWidth || 0,
+    h: stage.value?.clientHeight || 0,
+  };
+  box.value = {
+    w: imageEl.value?.offsetWidth || 0,
+    h: imageEl.value?.offsetHeight || 0,
+  };
+}
+
+function clampScale(value) {
+  const rounded = Number(value.toFixed(3));
+  const fit = fitScale.value;
+  // 适配态保留精确 fitScale，保证 scale === fitScale 的手势判断成立。
+  if (rounded <= fit || Math.abs(rounded - fit) < 0.0005) {
+    return fit;
+  }
+  return Math.min(MAX_SCALE, rounded);
+}
+
+// 视口或图片布局尺寸变化时同步适配：适应窗口态直接跟到新 fit，放大态保留相对倍率。
+function applyFitChange() {
+  const prev = fitScale.value;
+  captureSizes();
+  const next = fitScale.value;
+  if (!next || Math.abs(next - prev) < 0.0005) {
+    return;
+  }
+  const atFit = Math.abs(scale.value - prev) < 0.001;
+  scale.value = clampScale(atFit ? next : (scale.value * next) / prev);
+  panX.value = 0;
+  panY.value = 0;
+}
+
+let resizeObserver = null;
+watch(stage, (el) => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  if (typeof ResizeObserver !== "undefined" && el) {
+    resizeObserver = new ResizeObserver(applyFitChange);
+    resizeObserver.observe(el);
+  }
+  captureSizes();
+}, { immediate: true });
 
 // 系统配置 ui.image_swipe：vertical（默认，上下）/ horizontal（水平），
 // preferences.js 启动时载入，设置页改动后同一响应式状态立即生效。
@@ -256,23 +322,25 @@ const peekStyle = computed(() => {
   const off = peekOffset();
   const tx = swipeAxis.value === "x" ? off : 0;
   const ty = swipeAxis.value === "y" ? off : 0;
+  const fit = fitScaleFor(box.value, view.value, peekAngle.value);
   return {
-    transform: `translate3d(${tx}px, ${ty}px, 0) rotate(${peekAngle.value}deg)`,
+    transform: `translate3d(${tx}px, ${ty}px, 0) scale(${fit}) rotate(${peekAngle.value}deg)`,
   };
 });
 
 function clampPan() {
-  const width = stage.value?.clientWidth ?? 0;
-  const height = stage.value?.clientHeight ?? 0;
-  const maxX = Math.max(0, ((scale.value - 1) * width) / 2);
-  const maxY = Math.max(0, ((scale.value - 1) * height) / 2);
+  const rotated = Math.abs(Math.round(angle.value / 90)) % 2 === 1;
+  const displayedW = (rotated ? box.value.h : box.value.w) * scale.value;
+  const displayedH = (rotated ? box.value.w : box.value.h) * scale.value;
+  const maxX = Math.max(0, (displayedW - (stage.value?.clientWidth ?? 0)) / 2);
+  const maxY = Math.max(0, (displayedH - (stage.value?.clientHeight ?? 0)) / 2);
   panX.value = Math.max(-maxX, Math.min(maxX, panX.value));
   panY.value = Math.max(-maxY, Math.min(maxY, panY.value));
 }
 
 function setScale(next) {
-  scale.value = Math.max(MIN_SCALE, Math.min(MAX_SCALE, Number(next.toFixed(3))));
-  if (scale.value === MIN_SCALE) {
+  scale.value = clampScale(next);
+  if (scale.value === fitScale.value) {
     panX.value = 0;
     panY.value = 0;
   }
@@ -283,7 +351,7 @@ let navTimer = null;
 let snapTimer = null;
 
 function resetTransform() {
-  scale.value = 1;
+  scale.value = fitScale.value;
   panX.value = 0;
   panY.value = 0;
   swipeOffset.value = 0;
@@ -367,7 +435,7 @@ function rotate() {
     return;
   }
   const path = current.value.path;
-  // 与原生一致：只改内存中的角度，不写回文件；旋转后重置缩放
+  // 与原生一致：只改内存中的角度，不写回文件；旋转后回到新角度的适应窗口
   angles.value = { ...angles.value, [path]: (angle.value + 90) % 360 };
   resetTransform();
 }
@@ -411,7 +479,7 @@ function onTouchStart(event) {
       moved: false,
       axis: null,
     };
-    dragging.value = scale.value > MIN_SCALE;
+    dragging.value = scale.value > fitScale.value;
   }
 }
 
@@ -437,7 +505,7 @@ function onTouchMove(event) {
     gesture.axis = dominant === swipeAxis.value ? swipeAxis.value : "none";
     gesture.moved = true;
   }
-  if (scale.value > MIN_SCALE) {
+  if (scale.value > fitScale.value) {
     panX.value = gesture.panX + dx;
     panY.value = gesture.panY + dy;
     clampPan();
@@ -448,7 +516,7 @@ function onTouchMove(event) {
 }
 
 function toggleZoom() {
-  setScale(scale.value > MIN_SCALE ? MIN_SCALE : 2.5);
+  setScale(scale.value > fitScale.value ? fitScale.value : fitScale.value * 2.5);
 }
 
 function onTouchEnd(event) {
@@ -456,7 +524,7 @@ function onTouchEnd(event) {
     if (event.touches.length < 2) {
       pinch = null;
       gesture = null;
-      if (scale.value === MIN_SCALE) {
+      if (scale.value === fitScale.value) {
         resetTransform();
       }
     }
@@ -472,7 +540,7 @@ function onTouchEnd(event) {
   dragging.value = false;
 
   if (moved) {
-    if (scale.value === MIN_SCALE && axis === swipeAxis.value) {
+    if (scale.value === fitScale.value && axis === swipeAxis.value) {
       const delta = swipeOffset.value;
       // 左滑 / 上滑（delta < 0）切到下一张，右滑 / 下滑回到上一张。
       if (Math.abs(delta) > SWIPE_THRESHOLD) {
@@ -624,6 +692,8 @@ async function removeCurrent() {
 }
 
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
   if (tapTimer) {
     clearTimeout(tapTimer);
     tapTimer = null;
@@ -659,6 +729,7 @@ onBeforeUnmount(() => {
       />
       <img
         v-if="src && !failed"
+        ref="imageEl"
         class="image"
         :class="{ 'image-loading': showLoading, 'image-snapping': snapping, 'image-navigating': navAnimating }"
         :src="src"
