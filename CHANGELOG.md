@@ -34,6 +34,8 @@
 - 相册删除按钮文案「删除原文件」统一调整为「删除」（三语同步），删除确认提示仅保留「移入回收站」说明，避免与原图物理删除混淆；单张与批量选择态「更多」暂隐藏，直接显示「备注」按钮（仅选中 1 张时可用）。
 - 桌面端搜索组件统一（除独立的 `SearchView` 全局搜索页外）：以文本文档等列表页的 `ScInputGroup` + `input.input[type=search]` + `ScButton`（`common.action.search`）为基准，收敛相册（原裸 `.pl-search`）、便签（原 `.note-search` 与「查询」按钮）与音乐选曲弹窗（原无拼合容器），桌面端 15 处搜索框风格一致；清理不再使用的 `app.notes.query` 三语键。
 - 单张与批量打标签、写备注统一使用普通对话框：移动端 `FileMetaDialog` 由 `ScFullscreenDialog` 全屏弹层改为 `ScDialog` 居中卡片（与桌面端一致），标签窗口补「关闭」按钮、备注窗口保留「取消 / 保存」确认落盘，内容区限制 62vh 独立滚动，返回键由 `ScDialog` 统一接管。
+- 照片信息组件双端共用：桌面与移动端的 `PhotoInfoDialog`、`PhotoInfoContent` 合并到 `src/views/common/`，信息对话框统一为普通 `ScDialog`（宽 `min(520px, calc(100vw - 32px))`、内容 62vh 独立滚动、底部「关闭」按钮），信息内容以桌面端布局与样式为准，避免双端字段与 EXIF 展示再次跑偏。
+- 底部操作表 `ScActionSheet` 增加高度约束：整面板 `max-height: 80dvh`（兼容回退 `80vh`），标题与「取消」固定、仅选项列表区独立滚动（`overscroll-behavior: contain`），相册较多时「加入相册」不再把标题顶出屏幕。
 
 ### 修复
 - 修复桌面相册选择态鼠标经过照片时照片卡片盖住底部选择栏：卡片 hover / 展开菜单的 `z-index`（20 / 30）高于 `position: sticky` 的选择栏，给 `.pl-selection-bar` 补 `z-index: 35`，使其始终位于照片网格之上、弹层之下。

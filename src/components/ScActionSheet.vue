@@ -82,6 +82,8 @@ useBackHandler(() => open.value, requestClose);
   flex-direction: column;
   width: 100%;
   max-width: 520px;
+  max-height: 80vh;
+  max-height: 80dvh;
   padding: 16px 16px calc(12px + env(safe-area-inset-bottom));
   border-radius: var(--sc-radius-lg) var(--sc-radius-lg) 0 0;
   background: var(--sc-surface);
@@ -90,6 +92,7 @@ useBackHandler(() => open.value, requestClose);
 }
 
 .sc-sheet__head {
+  flex: none;
   padding: 0 var(--sc-space-2) var(--sc-space-3);
 }
 
@@ -119,9 +122,14 @@ useBackHandler(() => open.value, requestClose);
 
 .sc-sheet__list {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--sc-space-1);
+  min-height: 0;
   padding: var(--sc-space-1) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   border-top: 1px solid var(--sc-outline);
   border-bottom: 1px solid var(--sc-outline);
 }
@@ -181,6 +189,7 @@ useBackHandler(() => open.value, requestClose);
 }
 
 .sc-sheet__cancel {
+  flex: none;
   width: 100%;
   min-height: 44px;
   margin-top: var(--sc-space-2);

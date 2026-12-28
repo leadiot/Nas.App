@@ -1,4 +1,4 @@
-<!-- 移动端照片解析信息内容：供独立照片信息全屏页与查看器信息侧栏共用，不含标签/备注编辑。 -->
+<!-- 公共照片解析信息内容：供双端照片信息对话框与查看器信息侧栏共用，不含标签/备注编辑。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -15,7 +15,7 @@ const emit = defineEmits(["viewLocation", "viewPerson", "locateDir"]);
 const autoTags = ref([]);
 const exifOpen = ref(false);
 const item = computed(() => props.item ?? null);
-// 查看器会把 path 用作图片地址，服务器虚拟路径另存 photoPath；独立信息对话框仍直接用 path。
+// 弹层预览会把 path 用作图片地址，服务器虚拟路径另存 photoPath；独立信息对话框仍直接用 path。
 const photoPath = computed(() => {
   const path = String(item.value?.photoPath ?? item.value?.path ?? "").trim();
   return /^https?:\/\//i.test(path) ? "" : path;
@@ -34,11 +34,6 @@ const modified = computed(() => {
   const value = Number(item.value?.updateTime) || 0;
   return value > 0 ? formatDateTime(value) : "";
 });
-const resolution = computed(() => {
-  const w = Number(item.value?.width) || 0;
-  const h = Number(item.value?.height) || 0;
-  return w && h ? `${w} × ${h}` : "";
-});
 const format = computed(() => {
   const name = photoName(item.value);
   const dot = name.lastIndexOf(".");
@@ -47,6 +42,11 @@ const format = computed(() => {
 const sizeText = computed(() => {
   const value = Number(item.value?.size) || 0;
   return value > 0 ? formatSize(value) : "";
+});
+const resolution = computed(() => {
+  const w = Number(item.value?.width) || 0;
+  const h = Number(item.value?.height) || 0;
+  return w && h ? `${w} × ${h}` : "";
 });
 const coords = computed(() => {
   const lng = Number(item.value?.lng) || 0;
@@ -175,12 +175,12 @@ watch(
 .pic-body {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .pic-name {
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -188,16 +188,14 @@ watch(
 .pic-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
 }
 
-/* 与桌面端信息区一致：左标签、右内容两列对齐，窄屏用更紧凑的标签列宽。 */
 .pic-row {
   display: grid;
-  grid-template-columns: 92px 1fr;
+  grid-template-columns: 80px 1fr;
   gap: 8px;
-  align-items: start;
   font-size: 13px;
 }
 
@@ -210,11 +208,11 @@ watch(
   overflow-wrap: anywhere;
 }
 
-/* 动作按钮换行左对齐，避免与地点或长路径挤在同一行。 */
+/* 动作按钮独占一行，避免长路径或地点把操作挤到右侧。 */
 .pic-stack {
   display: flex;
-  align-items: flex-start;
   flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
   min-width: 0;
 }
@@ -242,7 +240,7 @@ watch(
   border: 0;
   background: transparent;
   color: var(--sc-on-surface);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -253,11 +251,11 @@ watch(
 }
 
 .pic-exif__count {
-  padding: 1px 8px;
+  padding: 1px 6px;
   border-radius: 10px;
   background: var(--sc-surface-variant);
   color: var(--sc-on-surface-variant);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
 }
 
@@ -280,8 +278,8 @@ watch(
 }
 
 .pic-chip {
-  padding: 4px 8px;
-  border-radius: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
   background: var(--sc-surface-variant);
   color: var(--sc-on-surface-variant);
   font-size: 12px;

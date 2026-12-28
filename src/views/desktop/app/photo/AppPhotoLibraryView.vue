@@ -41,7 +41,7 @@ import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
 import { errorText } from "@/utils/format";
 import PhotoFilterPanel from "./PhotoFilterPanel.vue";
 import PhotoGrid from "./PhotoGrid.vue";
-import PhotoInfoDialog from "./PhotoInfoDialog.vue";
+import PhotoInfoDialog from "@/views/common/PhotoInfoDialog.vue";
 
 const lib = usePhotoLibrary();
 const actions = usePhotoActions();

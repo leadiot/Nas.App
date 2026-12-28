@@ -7,7 +7,7 @@ import { computed, ref, watch } from "vue";
 import { useBackHandler } from "@/composables/useBackHandler";
 import { fileMetaCaps, loadFileRemark } from "@/composables/useFileMeta";
 import FileTagsEditor from "@/views/mobile/file/FileTagsEditor.vue";
-import PhotoInfoContent from "@/views/mobile/app/photo/PhotoInfoContent.vue";
+import PhotoInfoContent from "@/views/common/PhotoInfoContent.vue";
 
 const props = defineProps({
   open: { type: Boolean, default: false },

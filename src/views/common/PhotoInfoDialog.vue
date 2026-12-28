@@ -1,4 +1,4 @@
-<!-- 桌面端照片信息独立对话框：只展示后台解析结果与 EXIF，标签/备注在查看器信息侧栏或各自窗口维护。 -->
+<!-- 公共照片信息独立对话框：只展示后台解析结果与 EXIF，标签/备注在查看器信息侧栏或各自窗口维护。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -15,7 +15,7 @@ const emit = defineEmits(["viewLocation", "viewPerson", "locateDir"]);
   <ScDialog
     v-model:open="open"
     :title="$t('photo.info.title')"
-    width="520px"
+    width="min(420px, calc(100vw - 32px))"
     @close="open = false"
   >
     <div class="pi-body">

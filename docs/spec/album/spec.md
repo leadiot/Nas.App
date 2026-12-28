@@ -188,8 +188,8 @@
 
 1. **T1 后端契约层**：`api/photo.rs` + `commands/photo.rs` + `lib.rs` 注册 + `src/api/index.js` 导出；`cargo test --lib` 覆盖 DTO 解析（字符串 Long、snake_case 别名）与分组回退策略。
 2. **T2 共享逻辑与动作口径（已完成）**：`usePhotoLibrary.js`、`usePhotoActions.js`、`src/i18n/messages/photo/{zh-CN,zh-TW,en}.js`。网格组件不在 `views/common` 共用，由 T3 / T4 各端独立实现。
-3. **T3 桌面页面与导航（已完成）**：`desktopNav.js`、`quickEntries.js`、`views/desktop/app/photo/` 下 `AppPhotoLibraryView.vue`、`PhotoGrid.vue`、`PhotoFilterPanel.vue`、`PhotoInfoDialog.vue`、`PhotoInfoContent.vue` + 桌面 `FileMetaDialog` / `FileShareDialog`；双端图片查看器加入「信息」按钮。
-4. **T4 移动页面与导航（已完成）**：`mobileNav.js`、`views/mobile/app/photo/` 下 `AppPhotoLibraryView.vue`、`PhotoGrid.vue`、`PhotoFilterDialog.vue`、`PhotoInfoDialog.vue`、`PhotoInfoContent.vue` + `ScActionSheet` / `ScLoadMore` / 长按动作。
+3. **T3 桌面页面与导航（已完成）**：`desktopNav.js`、`quickEntries.js`、`views/desktop/app/photo/` 下 `AppPhotoLibraryView.vue`、`PhotoGrid.vue`、`PhotoFilterPanel.vue` + 桌面 `FileMetaDialog` / `FileShareDialog`；照片信息对话框与内容已合并到 `views/common/PhotoInfoDialog.vue`、`PhotoInfoContent.vue` 双端共用；双端图片查看器加入「信息」按钮。
+4. **T4 移动页面与导航（已完成）**：`mobileNav.js`、`views/mobile/app/photo/` 下 `AppPhotoLibraryView.vue`、`PhotoGrid.vue`、`PhotoFilterDialog.vue` + `ScActionSheet` / `ScLoadMore` / 长按动作；`PhotoInfoDialog` / `PhotoInfoContent` 复用 `views/common/` 公共组件。
 5. **T5 联调与文档（待真机）**：`npm run tauri dev` 双端实测（分组切换、加入/移出、批量软删、分享、壁纸、私密空间排除、筛选与详情面板）、`npm run build`、`cargo check`、`cargo test --lib`；同步 `AGENTS.md`、`README.md`、`README.en.md`、`CHANGELOG.md`「未发布」。
 6. **T6 智能筛选 + 照片详情面板（已完成）**：筛选面板映射 `/NasDocImage/Pages` 参数、解析中/失败角标、查看器「信息」抽屉（EXIF / GPS / 尺寸 / 人物数量 / 自动标签 / 目录定位）与地点、人物跳转（经 `photoIntent` 跨页传入）。
 7. **T7 人脸框叠加 + 地点聚合**（地点聚合已完成）：`nas_doc_image_location` 表 + `NasDocImageLocationHelper` 计数维护与 Ver:19 升级回填，`NasDocImageLocationService` 支持统计、按 `id` 查图与 `PUT` 改名/改封面；客户端 `PhotoGroupKind::Location` + `photo.tab.location` 双端「地点」Tab，封面取 `coverResId`；人脸框叠加与误分合并仍待服务端接口。
@@ -224,7 +224,7 @@
 - **多语言错误状态口径（2026-12-27 约定，完整契约见 `docs/spec/api-state-contract.md`）**：服务端不向多语言客户端返回中文提示，`code` 收敛为成功/失败二元标记（200 / 1000），`state` 为唯一业务语义载体；统一抛 `BusinessException(NasApiState.Xxx)`（`Scm.Net` 已将 `StateBusinessException` 合并入 `BusinessException`，按 `api.state.` 前缀自动填 `State`），保留鉴权键 `api.state.unauthorized` / `api.state.forbidden` 由客户端识别为登录态失效。客户端 `ApiEnvelope.state` / `AppError.state` 透传状态键，`errorText()` 按 `src/i18n/messages/common/` 三语渲染；相册相关 4 个服务（`PhotoDetail` / `PhotoHeader` / `DocImageFaceGroup` / `ResTag`）已完成状态化改造。当前 `Nas.Net/Libs/net11.0` 预编译 DLL 尚无 `State` 字段，故由 `Message` 兼容承载状态键，DLL 对齐后自动升级；历史中文异常与 `code = 401/403` 仅作旧服务端兼容回退。后端改进计划见 `D:/workspace/Git/Nas.Net/Docs/improvement-plan.md` IMP-01。
 - **月份类型混排**（见 2.6）：`/NasDocImageDate/Pages` 未按 `type` 过滤，拍摄月与上传月会混在一起，需改用 `/NasDocImage/GetListCat` 或请服务端补 `type` 参数。
 - **人脸封面与手动合并缺失**（见 2.6）：`NasDocImageFaceGroupDao.cover` 从未赋值，且服务端仅支持分组重命名，不支持合并/拆分人脸；客户端需降级展示，误分场景暂无法自助修复。
-- **桌面弹层显隐绑定踩坑**：`ScDialog` / `ScFullscreenDialog` / `ScActionSheet` 等统一用 `defineModel("open")`，必须用 `v-model:open` 或 `:open` + `@update:open`；误写 `v-model="open"` 会绑到 `modelValue`，点击按钮后弹窗静默不显示（无报错）。桌面 `PhotoInfoDialog.vue` 与 `FileMetaDialog.vue` 曾因此导致预览器「照片信息 / 标签与备注」按钮无响应，已修正；桌面 `ImageViewerView.vue::toItem` 同步保留原始解析字段（`exifJson` / `shootTime` / `city` / `faceCount` 等）供信息弹窗展示。
+- **桌面弹层显隐绑定踩坑**：`ScDialog` / `ScFullscreenDialog` / `ScActionSheet` 等统一用 `defineModel("open")`，必须用 `v-model:open` 或 `:open` + `@update:open`；误写 `v-model="open"` 会绑到 `modelValue`，点击按钮后弹窗静默不显示（无报错）。公共 `PhotoInfoDialog.vue` 与桌面 `FileMetaDialog.vue` 曾因此导致预览器「照片信息 / 标签与备注」按钮无响应，已修正；桌面 `ImageViewerView.vue::toItem` 同步保留原始解析字段（`exifJson` / `shootTime` / `city` / `faceCount` 等）供信息弹窗展示。
 
 ## 7. 远期 AI 能力规划（短期不实现）
 

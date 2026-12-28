@@ -102,7 +102,7 @@ nas_res_file_meta (
 
 - **桌面端 `src/views/desktop/file/`**：`FileTagsEditor.vue`（打开即加载并展示已打标签，chip 上的关闭按钮直接解除关联；`ScInputGroup` 拼合输入与「添加标签」，下方给「快速标签」快捷添加；支持单文件与批量打标，批量场景隐藏「已添加标签」列表仅保留输入与快速标签，无「管理标签」入口，也不展示「仅修改元数据」提示）、`FileRemarkEditor.vue`（默认可编辑的多行文本框，不自动保存，通过 `defineExpose({ save })` 由对话框按钮触发落盘；支持 `readonly` 只读展示）、`FileMetaDialog.vue`（`ScDialog`，按 `mode="tags" | "remark"` 分别打开独立标签窗口与备注窗口，备注模式底部为「取消 / 保存」，点保存才写入，取消/关闭丢弃草稿；每次打开重新挂载编辑器拉取最新数据）。
 - **移动端 `src/views/mobile/file/`**：同名组件各自实现，交互形态按平台设计，同样采用「已打标签 chip + 关闭移除 + `ScInputGroup` 添加」与「备注默认可编辑、由对话框保存按钮确认落盘」口径，`FileMetaDialog.vue` 的备注模式用 `#footer` 放「取消 / 保存」。
-- **照片信息与查看器侧栏（双端各自实现）**：`views/{desktop,mobile}/app/photo/PhotoInfoContent.vue` 只渲染后台解析结果与 EXIF，由独立对话框 `PhotoInfoDialog.vue`（相册「信息」入口）与查看器侧栏 `views/{desktop,mobile}/viewer/PhotoInfoSidebar.vue` 共用；侧栏用 `ScTabs` 按「信息 / 标签 / 备注 / AI（灰显占位）」分 TAB，随当前照片切换而更新，查看器底栏/工具栏的「照片信息」按钮切换侧栏显隐；「备注」TAB 只做只读展示 +「编辑备注」按钮，点击打开备注对话框，保存后以 `remarkVersion` 刷新只读内容，桌面另转发 `metaChanged` 刷新相册网格备注角标。
+- **照片信息与查看器侧栏（双端共用信息组件）**：`views/common/PhotoInfoContent.vue`（以桌面端布局与样式为准）只渲染后台解析结果与 EXIF，由公共独立对话框 `views/common/PhotoInfoDialog.vue`（普通 `ScDialog`，相册「信息」入口）与双端查看器侧栏 `views/{desktop,mobile}/viewer/PhotoInfoSidebar.vue` 共用；侧栏用 `ScTabs` 按「信息 / 标签 / 备注 / AI（灰显占位）」分 TAB，随当前照片切换而更新，查看器底栏/工具栏的「照片信息」按钮切换侧栏显隐；「备注」TAB 只做只读展示 +「编辑备注」按钮，点击打开备注对话框，保存后以 `remarkVersion` 刷新只读内容，桌面另转发 `metaChanged` 刷新相册网格备注角标。
 - 共享窗口状态 composable：`src/composables/useFileMetaWindow.js`（`tagsOpen` / `remarkOpen` 各自独立、共享目标 `metaIds`；备注仅单文件可用）。
 - 列表标识：两端各自在文件表格 / 网格的有标签或备注条目上显示小图标角标，桌面鼠标悬停、移动长按显示摘要。
 

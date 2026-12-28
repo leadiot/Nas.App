@@ -5,7 +5,7 @@ import ScTabs from "@/components/ScTabs.vue";
 import { computed, ref, watch } from "vue";
 import { fileMetaCaps, loadFileRemark } from "@/composables/useFileMeta";
 import FileTagsEditor from "@/views/desktop/file/FileTagsEditor.vue";
-import PhotoInfoContent from "@/views/desktop/app/photo/PhotoInfoContent.vue";
+import PhotoInfoContent from "@/views/common/PhotoInfoContent.vue";
 
 const props = defineProps({
   item: { type: Object, default: null },
