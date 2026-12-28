@@ -57,6 +57,14 @@
 - 修复桌面照片列表可同时弹出多组行内菜单：`ScPopupMenu` 增加全应用互斥，打开新菜单时自动收起旧菜单；展开菜单的卡片提升层级，避免被相邻卡片遮挡。
 - 修复桌面相册页头「更多」⋮ 图标不可见且与刷新按钮不一致：`ScPopupMenu` 内置触发按钮原先固定使用 `--sc-on-primary`（白色），在移动端品牌色顶栏可见、在桌面浅色页头隐身；改为按 `data-platform` 区分皮肤，桌面端对齐 `ScButton variant="text" icon` 规格（30×30 圆角、16px 图标、`--sc-on-surface-variant` 前景与 `--sc-hover` 反馈），移动端保持 40×40 圆形、22px 图标与 `--sc-on-primary`。
 
+## 2026-12-28 改进总结
+
+- **桌面端页头与交互统一**：16 个列表页页头统一为「搜索（`ScInputGroup`）+ 图标刷新 + ⋮ 菜单」，原 `#actions` 操作收进 `ScPopupMenu`，`.toolbar` 其余组件位置保持不变；刷新统一为重新加载当前列表，「同步」作为独立动作入菜单。`ScPopupMenu` 扩展 `divider` / `danger`，内置 ⋮ 触发按钮直接复用 `ScButton`（桌面 `icon`、移动 `variant="on-primary" icon`），并补 `platform` 属性，与刷新按钮完全同源；相册与待办页刷新按钮统一为 `ScButton icon`。
+- **待办 / 便签 / 我的分享**：待办快速添加框改用 `ScInputGroup` +「添加」文字按钮；待办与便签页改 `layout="fill"`，页头固定、内容内部滚动，便签高度自适应且笔记列表默认隐藏滚动条。我的分享桌面端增加页内搜索、刷新移入页头、分页栏补齐总数/已选/页码；移动端仅数据列表区域（上、左右）贴边，空态与「没有更多数据了」保留页面页边衬。
+- **相册布局与交互定稿**：移动端分组态纯浏览、选择入口收进 ⋮ 菜单、底栏仅在分组内显示分组名与「返回分组」、选择态双层栏；桌面端标题层级可点击返回、工具栏收敛为搜索 + 刷新 + ⋮、选择条改单行并提高层级避免被照片卡片盖住。删除文案统一为「删除」（软删进回收站），「更多」暂隐藏并直接显示「备注」；标签列表限高内部滚动，单张/批量打标与备注统一普通对话框，照片信息组件双端共用，`ScActionSheet` 补高度约束，`ScPage layout="fill"` 双端页头固定、body 内部滚动。
+- **分享问题修复与跨端契约收敛**：修复创建分享报「文件不存在或不允许分享！」——服务端请求 DTO（`NasAppShareAddRequest` / `NasAppShareRevokeRequest` / `NasDownloadAddRequest`）统一改为 snake_case 并补非零 ID 校验，细化分享失败原因提示；查询参数 `resId` → `res_id`、`tagId` → `tag_id` 由服务端 `[FromQuery(Name)]` 与客户端成对迁移，客户端请求体与查询键已全部 snake_case（需客户端与 Nas.Net 服务同批更新）。
+- **搜索与公共组件细节**：桌面端 15 处搜索框（除全局 `SearchView`）统一 `ScInputGroup` 风格，清理无用三语键；`ScPage #actions` 支持换行。
+
 ## v2.2.48
 
 ## v2.2.47
