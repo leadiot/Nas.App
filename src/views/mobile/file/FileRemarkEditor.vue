@@ -1,24 +1,27 @@
-<!-- 移动端文件备注编辑器：默认可编辑，输入后自动保存，无保存/取消按钮。 -->
+<!-- 移动端文件备注编辑器：默认可编辑，由外部对话框的「保存」按钮确认落盘，不自动保存。 -->
 <script setup>
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { loadFileRemark, saveFileRemark } from "@/composables/useFileMeta";
 import { toastError } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 
 const props = defineProps({
   resId: { type: [String, Number], default: "" },
+  /** 外部传入展示值（跳过加载），保存仍按 resId 落盘。 */
   remark: { type: String, default: null },
+  /** 只读展示模式（侧栏备注 TAB 用），编辑请打开备注对话框。 */
+  readonly: { type: Boolean, default: false },
   showTitle: { type: Boolean, default: true },
 });
 const emit = defineEmits(["saved"]);
 
 const loading = ref(false);
+const saving = ref(false);
 const value = ref("");
 const original = ref("");
 const status = ref("");
 
-let timer = null;
-let queue = Promise.resolve();
+const dirty = computed(() => !props.readonly && value.value !== original.value);
 
 async function load() {
   if (!props.resId || props.remark !== null) {
@@ -30,6 +33,7 @@ async function load() {
   try {
     value.value = await loadFileRemark(props.resId);
     original.value = value.value;
+    status.value = "";
   } catch (e) {
     toastError(errorText(e));
   } finally {
@@ -37,136 +41,120 @@ async function load() {
   }
 }
 
-function scheduleSave() {
-  status.value = "";
-  if (timer) {
-    clearTimeout(timer);
+/** 由对话框「保存」按钮调用；无改动直接返回 true，失败返回 false 供对话框保持打开。 */
+async function save() {
+  if (props.readonly || !props.resId || loading.value || saving.value) {
+    return true;
   }
-  timer = setTimeout(() => {
-    timer = null;
-    commit();
-  }, 600);
-}
-
-function commit() {
-  commitTo(props.resId, value.value);
-}
-
-/** 串行落盘，避免连续输入时后一次保存先于前一次完成。 */
-function commitTo(resId, text) {
-  if (timer) {
-    clearTimeout(timer);
-    timer = null;
+  if (!dirty.value) {
+    return true;
   }
-  if (!resId || loading.value || text === original.value) {
-    return;
-  }
+  saving.value = true;
   status.value = "saving";
-  queue = queue
-    .catch(() => {})
-    .then(async () => {
-      await saveFileRemark(resId, text);
-      if (String(props.resId) === String(resId) && value.value === text) {
-        original.value = text;
-        status.value = "saved";
-      }
-      emit("saved", text);
-    })
-    .catch((e) => {
-      if (String(props.resId) === String(resId)) {
-        status.value = "";
-      }
-      toastError(errorText(e));
-    });
+  try {
+    await saveFileRemark(props.resId, value.value);
+    original.value = value.value;
+    status.value = "saved";
+    emit("saved", value.value);
+    return true;
+  } catch (e) {
+    status.value = "error";
+    toastError(errorText(e));
+    return false;
+  } finally {
+    saving.value = false;
+  }
 }
 
 watch(
   () => [String(props.resId ?? ""), props.remark],
-  async (next, prev) => {
-    if (prev && prev[0] && prev[0] !== next[0] && value.value !== original.value) {
-      commitTo(prev[0], value.value);
-    }
-    await load();
-  },
+  () => load(),
   { immediate: true },
 );
 
-onBeforeUnmount(() => {
-  if (timer) {
-    clearTimeout(timer);
-    timer = null;
-    commit();
-  }
-});
+defineExpose({ save, dirty, load });
 </script>
 
 <template>
-  <div class="mf-remark">
-    <h4 v-if="showTitle" class="mf-remark__title">{{ $t("files.meta.remark") }}</h4>
+  <div class="fm-remark">
+    <h4 v-if="showTitle" class="fm-remark__title">{{ $t("files.meta.remark") }}</h4>
     <textarea
       v-model="value"
-      class="mf-remark__input"
+      class="fm-remark__input"
+      :class="{ 'is-readonly': readonly }"
       rows="6"
       :placeholder="$t('files.meta.remarkPlaceholder')"
+      :readonly="readonly"
       :disabled="loading"
-      @input="scheduleSave"
-      @blur="commit"
     />
-    <div class="mf-remark__foot">
-      <span class="mf-remark__hint">{{ $t("files.meta.charCount", { count: value.length }) }}</span>
-      <span v-if="status" class="mf-remark__status">
-        {{ $t(status === "saving" ? "files.meta.saving" : "files.meta.autoSaved") }}
+    <div class="fm-remark__foot">
+      <span class="fm-remark__hint">{{ $t("files.meta.charCount", { count: value.length }) }}</span>
+      <span v-if="status === 'saving'" class="fm-remark__status">
+        {{ $t("files.meta.saving") }}
+      </span>
+      <span v-else-if="status === 'error'" class="fm-remark__status is-error">
+        {{ $t("files.meta.saveFailed") }}
       </span>
     </div>
   </div>
 </template>
 
 <style scoped>
-.mf-remark {
+.fm-remark {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
-.mf-remark__title {
+.fm-remark__title {
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 
-.mf-remark__input {
+.fm-remark__input {
   width: 100%;
   box-sizing: border-box;
-  min-height: 140px;
   padding: 10px 12px;
   border: 1px solid var(--sc-outline);
   border-radius: 8px;
   background: var(--sc-surface);
   color: var(--sc-on-surface);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
+  resize: vertical;
 }
 
-.mf-remark__input:focus {
+.fm-remark__input:focus {
   outline: none;
   border-color: var(--sc-focus-ring);
 }
 
-.mf-remark__foot {
+.fm-remark__input.is-readonly {
+  background: var(--sc-surface-variant);
+  color: var(--sc-on-surface-variant);
+  resize: none;
+}
+
+.fm-remark__foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.mf-remark__hint {
+.fm-remark__hint {
   color: var(--sc-on-surface-hint);
   font-size: 12px;
 }
 
-.mf-remark__status {
+.fm-remark__status {
   color: var(--sc-primary);
   font-size: 12px;
+}
+
+.fm-remark__status.is-error {
+  color: var(--sc-error);
 }
 </style>

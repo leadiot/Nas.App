@@ -1,5 +1,6 @@
 <!-- 桌面端相册：首页快捷入口进入，分组卡片 + 缩略图网格 + 智能筛选 + 详情抽屉。 -->
 <script setup>
+import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -16,6 +17,7 @@ import {
   renameTag,
 } from "@/composables/useFileMeta";
 import { useFileMetaWindow } from "@/composables/useFileMetaWindow";
+import { useFilePreview } from "@/composables/useFilePreview";
 import {
   PHOTO_TABS,
   photoIntent,
@@ -32,7 +34,6 @@ import { toastError, toastSuccess } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
-import { openFilePreview } from "@/views/common/filePreview";
 import FileShareDialog from "@/views/common/FileShareDialog.vue";
 import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
 import { errorText } from "@/utils/format";
@@ -43,6 +44,45 @@ import PhotoInfoDialog from "./PhotoInfoDialog.vue";
 const lib = usePhotoLibrary();
 const actions = usePhotoActions();
 const state = lib.state;
+
+// 图片预览弹层：与首页/搜索/远端等桌面界面一致，复用全局 useFilePreview + FilePreviewOverlay。
+// 查看器始终取 Vf 原图（网格才走 Vt 缩略图）；透传后台解析字段供信息侧栏展示。
+const {
+  viewer,
+  viewerImages,
+  viewerAudios,
+  viewerSrc,
+  textContent,
+  textName,
+  textLoading,
+  openMedia,
+  closeViewer,
+} = useFilePreview({
+  getSiblings: () =>
+    state.photos.map((photo) => ({
+      ...photo,
+      name: photoName(photo),
+      resId: String(photo.resId),
+      local: false,
+    })),
+  kindOf: () => "image",
+  rowKey: (row) => String(row.resId),
+  resolveUrl: (row) => lib.fallbackUrl(String(row.resId)),
+  isRemote: () => true,
+  onError: (message) => toastError(message),
+});
+
+// viewerImages 仅保留 name/url/id/resId，合并回原始照片条目以保留 EXIF、地点、人像等解析字段。
+// path 给播放器显示原图，photoPath 保留服务器目录供侧栏定位；id 保留分析记录 id 供自动标签查询。
+const viewerPhotos = computed(() => {
+  const rows = viewer.value?.rows ?? [];
+  return viewerImages.value.map((image, index) => {
+    const row = rows[index];
+    return row
+      ? { ...row, url: image.url, path: image.url, photoPath: row.path, id: row.id ?? image.id }
+      : image;
+  });
+});
 
 const keyword = ref("");
 const showFilter = ref(false);
@@ -122,19 +162,8 @@ async function loadBadges() {
 
 watch(() => state.photos, loadBadges, { deep: false });
 
-function openViewer(item, index) {
-  const url = lib.fallbackUrl(String(item.resId));
-  // 查看器始终使用 Vf 原图，网格才走 Vt 缩略图
-  const entries = state.photos.map((photo) => ({
-    ...photo,
-    kind: "image",
-    path: lib.fallbackUrl(String(photo.resId)),
-    name: photoName(photo),
-    resId: String(photo.resId),
-    local: false,
-  }));
-  openFilePreview(entries[index] ?? { ...item, kind: "image", path: url, resId: String(item.resId), local: false }, entries);
-  goTo(PAGE_KEYS.imageViewer);
+function openViewer(item) {
+  openMedia(item);
 }
 
 function openMeta(ids, mode) {
@@ -251,7 +280,7 @@ async function confirmDeletePhotos() {
 function onGridAction({ key, item }) {
   const ids = [String(item.resId)];
   if (key === "open") {
-    openViewer(item, state.photos.findIndex((photo) => photo.resId === item.resId));
+    openViewer(item);
   } else if (key === "info") {
     openInfo(item);
   } else if (key === "tags" || key === "remark") {
@@ -458,7 +487,7 @@ onDeactivated(() => {
           :parse-status="photoParseStatus"
           :in-album="inAlbum"
           :badges="badges"
-          @open="({ item, index }) => openViewer(item, index)"
+          @open="({ item }) => openViewer(item)"
           @select="lib.toggleSelect"
           @action="onGridAction"
         />
@@ -567,6 +596,18 @@ onDeactivated(() => {
       @locate-dir="locateDir"
     />
     <FileShareDialog v-model:open="shareOpen" :file="shareTarget" />
+    <FilePreviewOverlay
+      :viewer="viewer"
+      :viewer-images="viewerPhotos"
+      :viewer-audios="viewerAudios"
+      :viewer-src="viewerSrc"
+      :text-content="textContent"
+      :text-name="textName"
+      :text-loading="textLoading"
+      @close="closeViewer"
+      @delete="lib.refresh()"
+      @meta-changed="loadBadges"
+    />
   </ScPage>
 </template>
 

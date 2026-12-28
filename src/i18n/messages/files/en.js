@@ -89,7 +89,7 @@ export default {
   "files.meta.noRemark": "No remark",
   "files.meta.remarkPlaceholder": "Enter a remark (up to 1000 characters)",
   "files.meta.saving": "Saving…",
-  "files.meta.autoSaved": "Saved automatically",
+  "files.meta.saveFailed": "Failed to save",
   "files.meta.batchHint": "{count} files selected. Metadata only; original files are untouched.",
   "files.meta.unavailable": "File tags and remarks are not enabled on the server",
   "files.meta.autoTag": "Auto Tags",

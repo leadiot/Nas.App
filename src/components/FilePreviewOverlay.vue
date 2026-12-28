@@ -21,7 +21,7 @@ const props = defineProps({
   deletable: { type: Boolean, default: true },
 });
 
-const emit = defineEmits(["close", "delete"]);
+const emit = defineEmits(["close", "delete", "metaChanged"]);
 const audio = useAudioPlayer();
 let audioQueueId = "";
 
@@ -51,9 +51,10 @@ watch(
 <template>
   <div v-if="viewer" class="viewer-mask" @click.self="emit('close')">
     <div class="viewer-box">
-      <ImageViewerView v-if="viewer.kind === 'image'" class="viewer-player" :images="viewerImages"
+      <ImageViewerView v-if="viewer.kind === 'image'" class="viewer-player-image" :images="viewerImages"
         :default-index="viewer.index" :deletable="deletable" @close="emit('close')"
-        @delete="emit('delete', $event)" />
+        @delete="emit('delete', $event)"
+        @meta-changed="emit('metaChanged')" />
       <div v-else-if="viewer.kind === 'text'" class="viewer-player text-stage">
         <p v-if="textLoading" class="viewer-loading">{{ $t("common.state.loading") }}</p>
         <TextViewerView v-else :text="textContent" :name="textName" @close="emit('close')" />
@@ -88,6 +89,14 @@ watch(
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-height: 0;
+}
+
+/* 图片播放器自带 row 布局（图片区 + 右侧信息栏），不要套用上面的 column。 */
+.viewer-player-image {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 

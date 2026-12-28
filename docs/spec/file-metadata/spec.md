@@ -100,9 +100,9 @@ nas_res_file_meta (
 
 **桌面端与移动端界面代码完全分开**，各自维护一套文件元数据界面，禁止跨端 import `.vue` 视图、也不在 `views/common/` 放共用界面；仅共享 Rust 契约层、`src/api/index.js`、composable 逻辑、i18n 与纯工具函数（如 `src/utils/fileTypeRules.js`）。
 
-- **桌面端 `src/views/desktop/file/`**：`FileTagsEditor.vue`（打开即加载并展示已打标签，chip 上的关闭按钮直接解除关联；`ScInputGroup` 拼合输入与「添加标签」，下方给「快速标签」快捷添加；支持单文件与批量打标，批量场景隐藏「已添加标签」列表仅保留输入与快速标签，无「管理标签」入口，也不展示「仅修改元数据」提示）、`FileRemarkEditor.vue`（默认可编辑的多行文本框，输入防抖 600ms / 失焦 / 关闭时自动保存，无保存取消按钮）、`FileMetaDialog.vue`（`ScDialog`，按 `mode="tags" | "remark"` 分别打开独立标签窗口与备注窗口，每次打开重新挂载编辑器拉取最新数据）。
-- **移动端 `src/views/mobile/file/`**：同名组件各自实现，交互形态按平台设计，同样采用「已打标签 chip + 关闭移除 + `ScInputGroup` 添加」与「备注默认可编辑、自动保存」口径，`FileMetaDialog.vue` 按 `mode` 分窗口打开。
-- **照片信息与查看器侧栏（双端各自实现）**：`views/{desktop,mobile}/photo/PhotoInfoContent.vue` 只渲染后台解析结果与 EXIF，由独立对话框 `PhotoInfoDialog.vue`（相册「信息」入口）与查看器侧栏 `views/{desktop,mobile}/viewer/PhotoInfoSidebar.vue` 共用；侧栏同时展示照片信息、标签信息与备注信息，随当前照片切换而更新，查看器底栏/工具栏的「照片信息」按钮切换侧栏显隐，不再分别弹三个窗口。
+- **桌面端 `src/views/desktop/file/`**：`FileTagsEditor.vue`（打开即加载并展示已打标签，chip 上的关闭按钮直接解除关联；`ScInputGroup` 拼合输入与「添加标签」，下方给「快速标签」快捷添加；支持单文件与批量打标，批量场景隐藏「已添加标签」列表仅保留输入与快速标签，无「管理标签」入口，也不展示「仅修改元数据」提示）、`FileRemarkEditor.vue`（默认可编辑的多行文本框，不自动保存，通过 `defineExpose({ save })` 由对话框按钮触发落盘；支持 `readonly` 只读展示）、`FileMetaDialog.vue`（`ScDialog`，按 `mode="tags" | "remark"` 分别打开独立标签窗口与备注窗口，备注模式底部为「取消 / 保存」，点保存才写入，取消/关闭丢弃草稿；每次打开重新挂载编辑器拉取最新数据）。
+- **移动端 `src/views/mobile/file/`**：同名组件各自实现，交互形态按平台设计，同样采用「已打标签 chip + 关闭移除 + `ScInputGroup` 添加」与「备注默认可编辑、由对话框保存按钮确认落盘」口径，`FileMetaDialog.vue` 的备注模式用 `#footer` 放「取消 / 保存」。
+- **照片信息与查看器侧栏（双端各自实现）**：`views/{desktop,mobile}/photo/PhotoInfoContent.vue` 只渲染后台解析结果与 EXIF，由独立对话框 `PhotoInfoDialog.vue`（相册「信息」入口）与查看器侧栏 `views/{desktop,mobile}/viewer/PhotoInfoSidebar.vue` 共用；侧栏用 `ScTabs` 按「信息 / 标签 / 备注 / AI（灰显占位）」分 TAB，随当前照片切换而更新，查看器底栏/工具栏的「照片信息」按钮切换侧栏显隐；「备注」TAB 只做只读展示 +「编辑备注」按钮，点击打开备注对话框，保存后以 `remarkVersion` 刷新只读内容，桌面另转发 `metaChanged` 刷新相册网格备注角标。
 - 共享窗口状态 composable：`src/composables/useFileMetaWindow.js`（`tagsOpen` / `remarkOpen` 各自独立、共享目标 `metaIds`；备注仅单文件可用）。
 - 列表标识：两端各自在文件表格 / 网格的有标签或备注条目上显示小图标角标，桌面鼠标悬停、移动长按显示摘要。
 
@@ -114,7 +114,7 @@ nas_res_file_meta (
 | --- | --- | --- |
 | 远端文件列表（设备 / 公共 / 私密 / 回收站） | 行尾「标签」「备注」两个图标按钮 | `ScSwipeRow` 左滑「标签」「备注」两项、详情弹层两个按钮 |
 | 批量操作条 | 选中多项后「批量打标签」 | 选中多项后「批量打标签」 |
-| 文件预览查看器（图片） | 底栏「照片信息」按钮切换右侧信息栏（照片信息 + 标签 + 备注） | 底栏「照片信息」按钮切换右侧信息栏（照片信息 + 标签 + 备注） |
+| 文件预览查看器（图片） | 底栏「照片信息」按钮切换右侧信息 TAB 栏（信息 / 标签 / 备注只读 + 编辑备注按钮 / AI） | 底栏「照片信息」按钮切换右侧信息 TAB 栏（同桌面口径） |
 | 相册网格与信息对话框 | 卡片 `⋮` 菜单「标签」「备注」「信息」三项、选择条按能力显示；「信息」以独立对话框仅展示照片信息 | 长按菜单 / 选择条「标签」「备注」「信息」三项；「信息」以独立全屏页仅展示照片信息 |
 
 打标签与写备注**只改元数据**，绝不触发重命名、移动或删除原文件；**明确覆盖私密空间文件**（设备 / 公共 / 私密 / 回收站均可用），按用户当前解锁状态访问，标签与备注同样遵守空间权限。这与相册「排除私密空间」的口径互不冲突：相册是公开照片视图，文件级元数据是全空间能力。
@@ -130,7 +130,7 @@ nas_res_file_meta (
 | 任务 | 内容 | 依赖 |
 | --- | --- | --- |
 | **T8 文件级 TAG 通用能力** | 服务端 `nas_res_file_tag` 表与接口（T0）→ Rust `api/file_meta.rs` + `commands/file_meta.rs` + `src/api/index.js` → 桌面与移动**各自**的 `FileTagsEditor.vue` / `FileMetaDialog.vue` → 各端远端列表、批量操作条、查看器入口 → 相册标签分组切换数据源 → 三语文案 | T0 标签关联表与接口 |
-| **T9 文件备注说明（本期落地）** | 服务端 `nas_res_file_meta` 表与接口（T0）→ `file_remark_get/set` → 各端独立的 `FileRemarkEditor.vue`（默认可编辑、自动保存）→ 与同端 T8 共用 `FileMetaDialog.vue` 组件但按 `mode` 分独立窗口与菜单入口；列表角标与摘要展示 | T0 备注表与接口 |
+| **T9 文件备注说明（本期落地）** | 服务端 `nas_res_file_meta` 表与接口（T0）→ `file_remark_get/set` → 各端独立的 `FileRemarkEditor.vue`（默认可编辑、对话框保存按钮显式落盘）→ 与同端 T8 共用 `FileMetaDialog.vue` 组件但按 `mode` 分独立窗口与菜单入口；列表角标与摘要展示 | T0 备注表与接口 |
 | **T10 可维护文件类型映射（前置）** | 复用 `scm_res_ext`，服务端 `NasHelper` 改为查表优先 + 内置兜底、开放只读接口、提供存量 `kind` 重算；客户端去掉写死的后缀映射（见 §7） | T0 `scm_res_ext` 接入 |
 
 **降级策略**：服务端 T0 未就绪前，客户端可先完成 Rust 契约层、双端界面组件与三语文案，但入口按服务端能力开关隐藏；`scm_res_ext` 为空时一律回退内置规则，保证与当前行为一致。

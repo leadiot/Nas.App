@@ -4,7 +4,7 @@
 
 桌面端 `ImageViewerView.vue`（`src/views/desktop/viewer/ImageViewerView.vue`）当前为「顶栏 + 单图区」结构，所有操作按钮挤在顶部。用户提供参考图（`d:\MyDoc\Desktop\QQ_1796363976086.png`，类 Windows 照片的暗色全屏查看器），要求按该布局重做，并新增「设为壁纸」能力。
 
-`ImageViewerView.vue` 被四处复用：桌面弹层 `FilePreviewOverlay.vue`、桌面文档库 `DocLibraryView.vue`、桌面独立页签（`desktopNav.js`，无 `images` prop，从全局 `previewFile` 取数据）、移动端 `RemoteSpaceView.vue`（以 `images` prop 嵌入）。改版需兼顾这四种用法，且移动端有独立的页签版查看器 `src/views/mobile/viewer/ImageViewerView.vue`（不在本次范围）。
+`ImageViewerView.vue` 目前被三处复用（均由调用方传入 `images` / `defaultIndex`）：桌面弹层 `FilePreviewOverlay.vue`、桌面文档库 `DocLibraryView.vue`、移动端 `RemoteSpaceView.vue`（以 `images` prop 嵌入）。原「桌面独立页签（`desktopNav.js`，无 `images` prop，从全局 `previewFile` 取数据）」用法已随图片预览统一为弹层而移除；移动端另有独立的查看器页面 `src/views/mobile/viewer/ImageViewerView.vue`（不在本次范围）。
 
 ## 目标
 
@@ -55,15 +55,15 @@
 
 - `defineEmits` 增加 `close`（原有 `change` 保留）。
 - `toItem(raw)` 返回对象增加 `id`、`resId`、`path`、`local` 字段（原值被丢弃，壁纸需要透传）。
-- `pageImages`（页签模式，从 `previewFile` 取数）映射时保留 `resId`、`local`。
+- `sourceImages` 直接取 `props.images`（页签模式 `pageImages` / `previewFile` 已移除）。
 - 新增 `toolbarVisible = ref(true)`。
-- `handleBack()`：`props.images.length` 为真（弹层 / 移动嵌入）→ `emit('close')`；否则（桌面页签模式）→ 关闭当前活动页签 `closeTab(activeTab.value?.id)`。
+- `handleClose()` → `emit('close')`；侧栏联动跳转通过 `jumpTo()` 先 `emit('close')` 再 `goTo()`。
 - `toggleToolbar()`：切换 `toolbarVisible`。
 - 点击切换底栏：在 viewport 的 `pointerdown` 记录起点，`pointermove` 位移 > 5px 标记为拖拽，`pointerup` 时若非拖拽则 `toggleToolbar()`（不依赖 `@click`，避免拖拽后误触发）。
 - `rotateLeft()`（rotation −90）、`rotateRight()`（rotation +90），替换原有单一 `rotate`。
 - `zoomPercent` computed：`Math.round(scale * 100) + '%'`；点击百分比复位到 100%（调 `resetTransform`）。
 - `setWallpaper()`：`current.local` 为真 → `setWallpaperFromPath(current.path, current.name)`；否则取 `current.id || current.resId` → `setWallpaper(id, name)`；成功 `toastSuccess`，失败 `toastError(errorText(e))`。
-- `onKeydown` 增加 `Escape` → `handleBack()`（与外层 Esc 监听互补，幂等）。
+- `onKeydown` 增加 `Escape` → `handleClose()`（与外层 Esc 监听互补，幂等）。
 - 壁纸按钮在移动端隐藏：`v-if="!isMobile"`（`@/platform` 导出 `isMobile`），因移动端不注册 `set_wallpaper` 命令。
 - `defineExpose` 保持 `{ step, resetTransform }` 不变。
 
@@ -179,7 +179,7 @@ commands::set_wallpaper,
 2. 后端：`cargo check`（cwd `d:\workspace\Git\Nas.App\src-tauri`）编译通过、无新增告警。
 3. 手工（`npm run tauri dev`）：
    - 桌面远端 / 文档库 / 本地双击图片 → 新布局顶栏、侧箭头、底栏正确显示。
-   - 顶栏返回 / Esc → 关闭弹层；页签模式返回 → 关闭当前页签。
+   - 顶栏返回 / Esc → 关闭弹层；信息侧栏跳转地点 / 人像 / 目录 → 先关闭弹层再进目标页。
    - 点击图片 → 底栏隐藏；再点 → 显示；拖拽平移不误触发。
    - 缩放百分比随缩放更新；点击百分比复位 100%。
    - 左 / 右旋转生效且切换图片复位。

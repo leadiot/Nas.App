@@ -21,6 +21,7 @@ import { PAGE_KEYS } from "@/pageKeys";
 import { preferences } from "@/preferences";
 import { errorText } from "@/utils/format";
 import { previewFile, removePreviewEntry, setPreviewIndex } from "@/views/common/filePreview";
+import FileMetaDialog from "@/views/mobile/file/FileMetaDialog.vue";
 import PhotoInfoSidebar from "@/views/mobile/viewer/PhotoInfoSidebar.vue";
 import { requestLocationFilter, requestPersonGroup } from "@/composables/usePhotoLibrary";
 
@@ -79,6 +80,8 @@ const canDelete = computed(() => canDeleteRemote.value || Boolean(current.value 
 const canShareRemote = computed(() => Boolean(current.value && !current.value.local && current.value.resId));
 const metaResId = computed(() => (canShareRemote.value ? String(current.value.resId) : ""));
 const infoSidebarOpen = ref(false);
+const remarkDialogOpen = ref(false);
+const remarkVersion = ref(0);
 const shareItems = [
   { key: "link", labelKey: "share.action.shareLink", hintKey: "share.hint.shareLinkDesc", icon: "link" },
   { key: "file", labelKey: "share.action.shareFile", hintKey: "share.hint.shareFileDesc", icon: "download" },
@@ -743,10 +746,19 @@ onBeforeUnmount(() => {
       :open="infoSidebarOpen"
       :item="current"
       :res-id="metaResId"
+      :remark-version="remarkVersion"
       @close="infoSidebarOpen = false"
+      @edit-remark="remarkDialogOpen = true"
       @view-location="(payload) => { infoSidebarOpen = false; requestLocationFilter(payload?.location, payload?.locationId); goTo(PAGE_KEYS.photoLibrary); }"
       @view-person="() => { infoSidebarOpen = false; requestPersonGroup(); goTo(PAGE_KEYS.photoLibrary); }"
       @locate-dir="() => { infoSidebarOpen = false; goTo(PAGE_KEYS.devices); }"
+    />
+
+    <FileMetaDialog
+      v-model:open="remarkDialogOpen"
+      mode="remark"
+      :res-ids="metaResId ? [metaResId] : []"
+      @changed="remarkVersion += 1"
     />
 
     <ScDialog v-model:open="confirmOpen" :title="$t('common.action.delete')">

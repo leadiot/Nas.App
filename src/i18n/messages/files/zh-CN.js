@@ -89,7 +89,7 @@ export default {
   "files.meta.noRemark": "暂无备注",
   "files.meta.remarkPlaceholder": "输入备注说明（最多 1000 字）",
   "files.meta.saving": "保存中…",
-  "files.meta.autoSaved": "已自动保存",
+  "files.meta.saveFailed": "保存失败",
   "files.meta.batchHint": "当前选中 {count} 个文件，仅修改元数据，不改动原文件",
   "files.meta.unavailable": "服务端暂未启用文件标签与备注",
   "files.meta.autoTag": "自动标签",

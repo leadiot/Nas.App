@@ -249,7 +249,7 @@ watch(
       <div class="viewer-box">
         <ImageViewerView
           v-if="viewerState.kind === 'image'"
-          class="viewer-player"
+          class="viewer-player-image"
           :images="viewerImages"
           :default-index="viewerState.index"
           @close="onPlayerClose"
@@ -298,6 +298,13 @@ watch(
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-height: 0;
+}
+/* 图片播放器自带 row 布局（图片区 + 右侧信息栏），不套 column。 */
+.viewer-player-image {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 .text-stage {

@@ -82,6 +82,12 @@ export default {
   "photo.info.noData": "暂无解析数据",
   "photo.info.parseError": "解析失败原因",
 
+  "photo.sidebar.tab.info": "信息",
+  "photo.sidebar.tab.tags": "标签",
+  "photo.sidebar.tab.remark": "备注",
+  "photo.sidebar.tab.ai": "AI",
+  "photo.sidebar.editRemark": "编辑备注",
+
   "photo.empty.title": "暂无照片",
   "photo.empty.hint": "更换分组或清除筛选条件后重试",
 

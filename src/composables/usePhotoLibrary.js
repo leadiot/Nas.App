@@ -16,10 +16,10 @@ import { photoFaceUrl, photoOriginalUrl, photoThumbUrl } from "@/utils/remoteUrl
 
 export const PHOTO_TABS = Object.freeze([
   { key: "all", labelKey: "photo.tab.all" },
+  { key: "album", labelKey: "photo.tab.album" },
+  { key: "tag", labelKey: "photo.tab.tag" },
   { key: "date", labelKey: "photo.tab.date" },
   { key: "location", labelKey: "photo.tab.location" },
-  { key: "tag", labelKey: "photo.tab.tag" },
-  { key: "album", labelKey: "photo.tab.album" },
   { key: "faceGroup", labelKey: "photo.tab.face" },
 ]);
 

@@ -82,6 +82,12 @@ export default {
   "photo.info.noData": "No analysis data",
   "photo.info.parseError": "Analysis error",
 
+  "photo.sidebar.tab.info": "Info",
+  "photo.sidebar.tab.tags": "Tags",
+  "photo.sidebar.tab.remark": "Remark",
+  "photo.sidebar.tab.ai": "AI",
+  "photo.sidebar.editRemark": "Edit remark",
+
   "photo.empty.title": "No photos",
   "photo.empty.hint": "Try another group or clear the filters",
 

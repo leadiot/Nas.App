@@ -2,6 +2,7 @@ import { accessHistoryAdd, remoteDownloadUrl, remoteMediaUrl, syncFolderList } f
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { setMobileTitle } from "@/mobileNav";
+import { isMobile } from "@/platform";
 import { goTo } from "@/navigate";
 import { errorText } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
@@ -73,7 +74,8 @@ export async function recordAccess(input) {
 
 /**
  * 打开首页/搜索页中的条目：本地文件直接读路径，远端文件经 Rust 代理取内容或预览地址。
- * 与文档库保持一致：四类文件跳独立查看器，其它类型提示不支持；无论成功与否都写入访问历史。
+ * 移动端四类文件跳独立查看器页面；桌面端预览一律走 FilePreviewOverlay 弹层，此处只记录访问历史
+ * 并对不支持类型给出提示，不再打开「文件预览」标签页。无论成功与否都写入访问历史。
  */
 export async function openHomeFile(item, folders = []) {
   const kind = normalizeKind(item.kind, item.name);
@@ -114,6 +116,11 @@ export async function openHomeFile(item, folders = []) {
 
   if (!viewer) {
     showToast(t("doc.base.unsupported"));
+    return;
+  }
+
+  // 桌面端由 useFilePreview + FilePreviewOverlay 弹层接管，此处不得再开标签页
+  if (!isMobile()) {
     return;
   }
 

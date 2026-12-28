@@ -13,6 +13,8 @@ const emit = defineEmits(["viewLocation", "viewPerson", "locateDir"]);
 
 const autoTags = ref([]);
 const item = computed(() => props.item ?? null);
+// 弹层预览会把 path 用作图片地址，服务器目录另存 photoPath；独立信息对话框仍直接用 path。
+const photoPath = computed(() => String(item.value?.photoPath ?? item.value?.path ?? ""));
 const exif = computed(() => parseExifFields(item.value?.exifJson));
 const location = computed(() => photoLocationText(item.value));
 const shootTime = computed(() => {
@@ -105,10 +107,10 @@ watch(
         <dt>{{ $t("photo.info.parseError") }}</dt>
         <dd>{{ item.errorMessage }}</dd>
       </div>
-      <div v-if="item.path" class="pic-row">
+      <div v-if="photoPath" class="pic-row">
         <dt>{{ $t("photo.info.dir") }}</dt>
         <dd class="pic-link-row">
-          <span class="pic-path" :title="item.path">{{ item.path }}</span>
+          <span class="pic-path" :title="photoPath">{{ photoPath }}</span>
           <ScButton variant="text" @click="emit('locateDir', item)">
             {{ $t("photo.action.locateDir") }}
           </ScButton>

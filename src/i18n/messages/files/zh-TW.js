@@ -89,7 +89,7 @@ export default {
   "files.meta.noRemark": "暫無備註",
   "files.meta.remarkPlaceholder": "輸入備註說明（最多 1000 字）",
   "files.meta.saving": "儲存中…",
-  "files.meta.autoSaved": "已自動儲存",
+  "files.meta.saveFailed": "儲存失敗",
   "files.meta.batchHint": "目前選取 {count} 個檔案，僅修改中繼資料，不變動原檔案",
   "files.meta.unavailable": "伺服器尚未啟用檔案標籤與備註",
   "files.meta.autoTag": "自動標籤",

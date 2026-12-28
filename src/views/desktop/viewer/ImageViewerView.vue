@@ -1,7 +1,5 @@
 /**
- * 图片播放器
- * 作为通用组件使用时传入 images / defaultIndex；
- * 作为页面打开（搜索结果/最近更新）时从全局预览请求取图片与当前索引。
+ * 图片播放器（桌面端预览弹层内部组件）：由调用方传入 images / defaultIndex。
  *
  * 布局：顶栏（返回 / 文件名 / 索引）、中区（上一张 / 图片 / 下一张）、
  * 底栏（缩放 / 全屏 / 左右旋转 / 设为壁纸 / 删除）；点击图片切换底栏显隐。
@@ -16,12 +14,11 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import ScIcon from "@/components/ScIcon.vue";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
-import { previewFile, removePreviewEntry } from "@/views/common/filePreview";
 import { localDelete, remoteDelete, setWallpaper as apiSetWallpaper, setWallpaperFromPath } from "@/api";
 import { toastError, toastSuccess } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 import { t } from "@/i18n";
-import { activeTab, closeTab } from "@/tabs";
+import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
 import PhotoInfoSidebar from "@/views/desktop/viewer/PhotoInfoSidebar.vue";
 import { requestLocationFilter, requestPersonGroup } from "@/composables/usePhotoLibrary";
 
@@ -43,33 +40,14 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["change", "close", "delete"]);
+const emit = defineEmits(["change", "close", "delete", "metaChanged"]);
 
 const EXTERNAL = /^(https?:|data:|blob:|file:)/i;
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 8;
 
-// 未传 images（页签页面方式打开）时使用全局预览请求：同层列表为空则退化为单张打开项。
-const pageImages = computed(() => {
-  if (previewFile.kind !== "image") {
-    return [];
-  }
-  if (previewFile.entries.length) {
-    return previewFile.entries.map((item) => ({
-      ...item,
-      path: item.path,
-      name: item.name,
-      resId: item.resId,
-      local: item.local,
-    }));
-  }
-  return previewFile.path
-    ? [{ path: previewFile.path, name: previewFile.name, resId: previewFile.resId, local: previewFile.local }]
-    : [];
-});
-
-const sourceImages = computed(() => (props.images.length ? props.images : pageImages.value));
-const activeIndex = computed(() => (props.images.length ? props.defaultIndex : previewFile.index));
+const sourceImages = computed(() => props.images);
+const activeIndex = computed(() => props.defaultIndex);
 
 function baseName(path) {
   return String(path).split(/[\\/]/).pop() || String(path);
@@ -144,16 +122,6 @@ watch(
       index.value = clamp(activeIndex.value);
     } else if (index.value > length - 1) {
       index.value = Math.max(0, length - 1);
-    }
-  },
-);
-
-// 页签复用：再次打开另一张图片时 token 变化，跟随最新请求的索引。
-watch(
-  () => previewFile.token,
-  () => {
-    if (!props.images.length) {
-      index.value = clamp(previewFile.index);
     }
   },
 );
@@ -241,6 +209,8 @@ const metaResId = computed(() => {
   return item && !item.local && item.resId ? String(item.resId) : "";
 });
 const infoSidebarOpen = ref(false);
+const remarkDialogOpen = ref(false);
+const remarkVersion = ref(0);
 const deleting = ref(false);
 const deleteOpen = ref(false);
 
@@ -363,14 +333,14 @@ function onPointerUp(event) {
 }
 
 function handleClose() {
-  if (props.images.length) {
-    emit("close");
-    return;
-  }
-  // 页签页面模式：关闭当前活动页签
-  if (activeTab.value) {
-    closeTab(activeTab.value.id);
-  }
+  emit("close");
+}
+
+/** 侧栏联动跳转：先关闭预览弹层，避免遮罩挡住目标页。 */
+function jumpTo(pageKey) {
+  infoSidebarOpen.value = false;
+  emit("close");
+  goTo(pageKey);
 }
 
 function toggleFullscreen() {
@@ -413,13 +383,10 @@ async function removeCurrent() {
     deleteOpen.value = false;
     toastSuccess(t("viewer.image.deleted"));
 
-    // 本地隐藏 + 向上抛事件；页签页面模式再同步全局预览状态。
+    // 本地隐藏 + 向上抛事件，供父层刷新数据源。
     const at = index.value;
     deletedKeys.value = [...deletedKeys.value, itemKey(item)];
     emit("delete", { item, index: at });
-    if (!props.images.length) {
-      removePreviewEntry(at);
-    }
     if (!list.value.length) {
       handleClose();
       return;
@@ -457,7 +424,6 @@ defineExpose({ step, resetTransform });
 <template>
   <div v-if="!hasImages" class="viewer-empty-page">
     <p>{{ $t("files.preview.noFile") }}</p>
-    <ScButton @click="goTo(PAGE_KEYS.folders)">{{ $t("menu.space.folders") }}</ScButton>
   </div>
 
   <div v-else class="image-player" :class="{ fullscreen }" tabindex="0" @keydown="onKeydown">
@@ -627,10 +593,19 @@ defineExpose({ step, resetTransform });
       v-if="infoSidebarOpen"
       :item="current"
       :res-id="metaResId"
+      :remark-version="remarkVersion"
       @close="infoSidebarOpen = false"
-      @view-location="(payload) => { infoSidebarOpen = false; requestLocationFilter(payload?.location, payload?.locationId); goTo(PAGE_KEYS.photoLibrary); }"
-      @view-person="() => { infoSidebarOpen = false; requestPersonGroup(); goTo(PAGE_KEYS.photoLibrary); }"
-      @locate-dir="() => { infoSidebarOpen = false; goTo(PAGE_KEYS.devices); }"
+      @edit-remark="remarkDialogOpen = true"
+      @view-location="(payload) => { requestLocationFilter(payload?.location, payload?.locationId); jumpTo(PAGE_KEYS.photoLibrary); }"
+      @view-person="() => { requestPersonGroup(); jumpTo(PAGE_KEYS.photoLibrary); }"
+      @locate-dir="() => jumpTo(PAGE_KEYS.devices)"
+    />
+
+    <FileMetaDialog
+      v-model:open="remarkDialogOpen"
+      mode="remark"
+      :res-ids="metaResId ? [metaResId] : []"
+      @changed="remarkVersion += 1; emit('metaChanged')"
     />
 
     <ScDialog v-model:open="deleteOpen" :title="$t('common.action.delete')">
