@@ -1,6 +1,6 @@
 <!--
  * 移动端图片浏览器：对齐 Nas.Android ImageViewerActivity 的交互——
- * 满屏黑底、按系统配置选择上下（默认）或左右滑动翻页、顶部文件名与「n / total」、底部上一张/下一张/旋转/分享/删除，
+ * 满屏黑底、按系统配置选择上下（默认）或左右滑动翻页、顶部文件名与「n / total」、底部上一张/下一张/旋转/分享/更多（照片信息、删除），
  * 单击切换上下工具栏，双击与捏合缩放、放大后拖拽平移；加载中给出转圈、文件名与序号提示。
  * 同目录图片列表由 common/filePreview 单例提供，返回后列表页由 KeepAlive 保留目录层级。
 -->
@@ -11,6 +11,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { localDelete, remoteDelete, systemShareFile } from "@/api";
 import { shareFileViaSystem, shareLinkViaSystem } from "@/composables/useFileShare";
 import { showToast, toastError } from "@/composables/useToast";
@@ -96,6 +97,23 @@ const metaResId = computed(() => (canShareRemote.value ? String(current.value.re
 const infoSidebarOpen = ref(false);
 const remarkDialogOpen = ref(false);
 const remarkVersion = ref(0);
+const moreItems = computed(() => [
+  ...(metaResId.value ? [{ key: "info", labelKey: "photo.action.info" }] : []),
+  ...(canDelete.value
+    ? [
+        ...(metaResId.value ? [{ key: "more-divider", divider: true }] : []),
+        { key: "delete", labelKey: "common.action.delete", danger: true, disabled: busy.value },
+      ]
+    : []),
+]);
+
+function onMoreSelect(key) {
+  if (key === "info") {
+    infoSidebarOpen.value = !infoSidebarOpen.value;
+  } else if (key === "delete") {
+    confirmOpen.value = true;
+  }
+}
 const shareItems = [
   { key: "link", labelKey: "share.action.shareLink", hintKey: "share.hint.shareLinkDesc", icon: "link" },
   { key: "file", labelKey: "share.action.shareFile", hintKey: "share.hint.shareFileDesc", icon: "download" },
@@ -789,27 +807,25 @@ onBeforeUnmount(() => {
       <button type="button" class="bar-btn" :aria-label="$t('common.action.share')" @click="openShare">
         <ScIcon name="share" />
       </button>
-      <button
-        v-if="metaResId"
-        type="button"
-        class="bar-btn"
-        :class="{ active: infoSidebarOpen }"
-        :aria-label="$t('photo.action.info')"
-        :aria-pressed="infoSidebarOpen"
-        @click="infoSidebarOpen = !infoSidebarOpen"
+      <ScPopupMenu
+        v-if="moreItems.length"
+        :items="moreItems"
+        align="end"
+        placement="top"
+        :aria-label="$t('common.field.actions')"
+        @select="onMoreSelect"
       >
-        <ScIcon name="info" />
-      </button>
-      <button
-        v-if="canDelete"
-        type="button"
-        class="bar-btn danger"
-        :aria-label="$t('common.action.delete')"
-        :disabled="busy"
-        @click="confirmOpen = true"
-      >
-        <ScIcon name="delete" />
-      </button>
+        <template #trigger="{ bind }">
+          <button
+            type="button"
+            class="bar-btn"
+            :class="{ active: infoSidebarOpen }"
+            v-bind="bind"
+          >
+            <ScIcon name="more_vert" />
+          </button>
+        </template>
+      </ScPopupMenu>
     </div>
     </div>
 
