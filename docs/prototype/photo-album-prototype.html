@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>移动端相册交互原型</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-alt: #eef0f4;
+    --text: #1b1f24;
+    --muted: #6b7280;
+    --line: #e3e6ec;
+    --primary: #2563eb;
+    --primary-soft: #e8f0fe;
+    --danger: #d93838;
+    --danger-soft: #fdecec;
+    --shadow: 0 8px 32px rgba(20, 30, 50, 0.12);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px 32px;
+  }
+  .stage-head {
+    width: 100%;
+    max-width: 760px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stage-head h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  .stage-head p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  .stage-actions { display: flex; gap: 8px; }
+  .stage-btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .stage-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .stage-layout { display: flex; align-items: flex-start; gap: 24px; flex-wrap: wrap; justify-content: center; }
+  .phone {
+    width: 390px;
+    height: 780px;
+    background: var(--surface);
+    border-radius: 22px;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .appbar {
+    flex: none;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    flex: none;
+  }
+  .icon-btn:hover { background: var(--surface-alt); }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .appbar-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .head { flex: none; padding: 10px 16px 10px; border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .tab.active { color: var(--primary); background: var(--primary-soft); font-weight: 600; }
+  .search {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .search input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    padding: 0 10px;
+    height: 40px;
+    font-size: 13px;
+    background: transparent;
+    color: var(--text);
+  }
+  .search button {
+    flex: none;
+    border: none;
+    background: var(--primary);
+    color: #fff;
+    font-size: 13px;
+    padding: 0 16px;
+    cursor: pointer;
+  }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; }
+  .footer { flex: none; border-top: 1px solid var(--line); background: var(--surface); }
+  .footer.hidden { display: none; }
+  .normal-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 16px;
+    min-height: 56px;
+  }
+  .normal-bar__name {
+    overflow: hidden;
+    flex: 1;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .normal-bar__back {
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    padding: 8px 0;
+  }
+  .normal-bar__back svg { width: 16px; height: 16px; }
+  .btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 8px;
+    min-height: 36px;
+    padding: 0 16px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .sel-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    font-size: 13px;
+  }
+  .sel-status__count { font-weight: 600; }
+  .sel-status__link, .sel-status__cancel {
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    cursor: pointer;
+    padding: 6px 0;
+    color: var(--text);
+  }
+  .sel-status__link { color: var(--primary); }
+  .sel-actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--line);
+    padding: 6px 4px;
+  }
+  .sel-action {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 11px;
+    padding: 6px 2px;
+    cursor: pointer;
+  }
+  .sel-action svg { width: 22px; height: 22px; }
+  .sel-action.danger { color: var(--danger); }
+  .sel-action:disabled { color: var(--muted); opacity: 0.45; cursor: default; }
+  .group-list { display: flex; flex-direction: column; gap: 10px; }
+  .group-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    cursor: pointer;
+  }
+  .group-card:hover { border-color: var(--primary); }
+  .group-cover {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    flex: none;
+    background: var(--primary-soft);
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .group-card__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .group-card__name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .group-card__meta { font-size: 12px; color: var(--muted); }
+  .group-card__ops { display: flex; gap: 2px; }
+  .photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .photo {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 6px;
+    border: 2px solid transparent;
+    background: var(--surface-alt);
+    overflow: hidden;
+    cursor: pointer;
+    user-select: none;
+  }
+  .photo.selected { border-color: var(--primary); }
+  .photo__fill { width: 100%; height: 100%; display: flex; align-items: flex-end; padding: 6px; font-size: 11px; color: rgba(0,0,0,0.55); }
+  .photo__check {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border: 1.5px solid #fff;
+    background: rgba(0,0,0,0.34);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+  }
+  .photo__check.on { background: var(--primary); border-color: var(--primary); }
+  .photo__check svg { width: 13px; height: 13px; }
+  .empty { padding: 60px 0; text-align: center; color: var(--muted); font-size: 13px; }
+  .sheet-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.36);
+    display: flex;
+    align-items: flex-end;
+    z-index: 20;
+  }
+  .sheet-mask.hidden { display: none; }
+  .sheet {
+    width: 100%;
+    background: var(--surface);
+    border-radius: 16px 16px 0 0;
+    padding: 12px 0 16px;
+  }
+  .sheet__title { padding: 4px 16px 10px; font-size: 13px; color: var(--muted); text-align: center; }
+  .sheet__item {
+    display: block;
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 13px 20px;
+    font-size: 14px;
+    color: var(--text);
+    text-align: center;
+    cursor: pointer;
+  }
+  .sheet__item:hover { background: var(--surface-alt); }
+  .sheet__item.danger { color: var(--danger); }
+  .sheet__item.cancel { border-top: 8px solid var(--surface-alt); color: var(--muted); }
+  .popup {
+    position: absolute;
+    top: 48px;
+    right: 10px;
+    z-index: 25;
+    min-width: 150px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.14);
+    padding: 4px;
+  }
+  .popup.hidden { display: none; }
+  .popup button {
+    display: block;
+    width: 100%;
+    border: none;
+    background: transparent;
+    text-align: left;
+    padding: 9px 12px;
+    font-size: 13px;
+    color: var(--text);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .popup button:hover { background: var(--surface-alt); }
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 140px;
+    transform: translateX(-50%);
+    background: rgba(28, 32, 40, 0.88);
+    color: #fff;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    z-index: 30;
+    pointer-events: none;
+    max-width: 86%;
+    text-align: center;
+  }
+  .toast.hidden { display: none; }
+  .notes {
+    width: 280px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--muted);
+  }
+  .notes h2 { margin: 0 0 8px; font-size: 14px; color: var(--text); }
+  .notes ul { margin: 6px 0 0; padding-left: 18px; }
+  .notes b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="stage-head">
+  <div>
+    <h1>移动端相册 · 交互原型</h1>
+    <p>可点击体验：切 TAB、进分组、选择、全选、返回、更多；右侧「模拟系统返回」对应 Android 返回键</p>
+  </div>
+  <div class="stage-actions">
+    <button class="stage-btn" id="sysBack">模拟系统返回</button>
+    <button class="stage-btn" id="reset">重置原型</button>
+  </div>
+</div>
+
+<div class="stage-layout">
+  <div class="phone" id="phone">
+    <header class="appbar">
+      <button class="icon-btn" id="appbarBack" aria-label="返回">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="appbar-title" id="appbarTitle">相册</div>
+      <button class="icon-btn" id="moreMenu" aria-label="更多">
+        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+      </button>
+    </header>
+
+    <div class="popup hidden" id="popup"></div>
+
+    <div class="head">
+      <div class="tabs" id="tabs"></div>
+      <form class="search" id="searchForm">
+        <input id="keyword" type="search" placeholder="搜索照片" />
+        <button type="submit">搜索</button>
+      </form>
+    </div>
+
+    <div class="scroll" id="scroll"></div>
+
+    <div class="footer" id="footer"></div>
+
+    <div class="sheet-mask hidden" id="sheetMask">
+      <div class="sheet" id="sheet"></div>
+    </div>
+    <div class="toast hidden" id="toast"></div>
+  </div>
+
+  <aside class="notes">
+    <h2>入口与底栏口径</h2>
+    <div><b>1. 底栏默认不显示，分组内显示分组名 + 返回</b>：分组卡片态与「全部」照片网格态无底栏；进入某个分组后底栏左侧显示分组名称、右侧「返回分组列表」。</div>
+    <div><b>2. 「选择」收进顶栏 ⋮ 菜单</b>：仅照片网格态可用（分组卡片态不显示），点击后与原有选择模式一致，底栏出现固定双层操作栏。</div>
+    <div><b>3. 选择态底栏分两层</b>：状态行「取消 / 已选 N 张 / 全选」，动作行固定 4 格「加入相册 / 标签 / 删除原文件 / 更多」，低频项收进「更多」。</div>
+    <ul>
+      <li><b>顶栏返回</b>：先收起弹层或退出选择，再离开相册页</li>
+      <li><b>底栏「返回分组列表」</b>：分组内常态上移一级；选择态可从「更多」进入</li>
+      <li><b>系统返回键</b>：弹层 → 选择 → 分组 → 离开相册，逐级退</li>
+    </ul>
+  </aside>
+</div>
+
+<script>
+const TABS = [
+  { key: "all", label: "全部" },
+  { key: "album", label: "相册" },
+  { key: "tag", label: "标签" },
+  { key: "date", label: "月份" },
+  { key: "location", label: "地点" },
+  { key: "faceGroup", label: "人像" },
+];
+const GROUPS = {
+  album: ["我的旅行", "家人合影", "2026 夏日", "风景收藏"],
+  tag: ["风景", "家人", "美食", "建筑"],
+  date: ["2026-12", "2026-11", "2026-10", "2026-09"],
+  location: ["深圳", "北京", "杭州", "成都"],
+  faceGroup: ["家人", "朋友", "同事"],
+};
+const COVERS = ["IMG", "JPG", "WEBP", "PNG", "HEIC", "RAW"];
+const PHOTO_COLORS = ["#dce7f7", "#f4e3d7", "#e2efdf", "#e9e2f5", "#f6e8c9", "#d9ecec", "#f2dfe6", "#e2e6ef", "#e8edd8", "#f0e0da", "#dce9f2", "#ede5d4"];
+const PHOTO_NAMES = ["IMG_0001", "IMG_0002", "IMG_0003", "IMG_0004", "IMG_0005", "IMG_0006", "IMG_0007", "IMG_0008", "IMG_0009", "IMG_0010", "IMG_0011", "IMG_0012"];
+
+const s = { tab: "all", inGroup: null, selectMode: false, selected: new Set(), sheet: null, popup: false, keyword: "", toastTimer: null };
+const el = (id) => document.getElementById(id);
+
+const SVG = {
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>',
+  album: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-6 6"/></svg>',
+  tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>',
+};
+
+function toast(msg) {
+  const node = el("toast");
+  node.textContent = msg;
+  node.classList.remove("hidden");
+  clearTimeout(s.toastTimer);
+  s.toastTimer = setTimeout(() => node.classList.add("hidden"), 1600);
+}
+function showingGroups() { return s.tab !== "all" && !s.inGroup; }
+function allSelected() { return s.selected.size > 0 && s.selected.size >= PHOTO_NAMES.length; }
+
+function render() {
+  el("appbarTitle").textContent = s.inGroup ? `相册 / ${s.inGroup}` : "相册";
+  el("moreMenu").style.visibility = s.selectMode ? "hidden" : "visible";
+  el("keyword").placeholder = showingGroups() ? "搜索分组" : "搜索照片";
+
+  el("tabs").innerHTML = TABS.map((item) =>
+    `<button class="tab ${s.tab === item.key ? "active" : ""}" data-tab="${item.key}">${item.label}</button>`
+  ).join("");
+
+  renderScroll();
+  renderFooter();
+  renderPopup();
+  renderSheet();
+}
+
+function renderScroll() {
+  const kw = s.keyword.trim().toLowerCase();
+  if (showingGroups()) {
+    const names = (GROUPS[s.tab] || []).filter((n) => n.toLowerCase().includes(kw));
+    el("scroll").innerHTML = names.length
+      ? `<div class="group-list">${names.map((name, i) => `
+          <div class="group-card" data-group="${name}">
+            <div class="group-cover">${COVERS[i % COVERS.length]}</div>
+            <div class="group-card__text">
+              <div class="group-card__name">${name}</div>
+              <div class="group-card__meta">${12 + i * 7} 张</div>
+            </div>
+            <div class="group-card__ops">
+              <button class="icon-btn" data-op="rename" title="重命名">✎</button>
+              <button class="icon-btn" data-op="delete" title="删除">✕</button>
+            </div>
+          </div>`).join("")}</div>`
+      : `<div class="empty">没有匹配的分组</div>`;
+    return;
+  }
+  const names = PHOTO_NAMES.filter((n) => n.toLowerCase().includes(kw));
+  el("scroll").innerHTML = names.length
+    ? `<div class="photo-grid">${names.map((name, i) => `
+        <div class="photo ${s.selected.has(name) ? "selected" : ""}" data-photo="${name}">
+          <div class="photo__fill" style="background:${PHOTO_COLORS[i % PHOTO_COLORS.length]}">${name}</div>
+          ${s.selectMode ? `<span class="photo__check ${s.selected.has(name) ? "on" : ""}">${s.selected.has(name) ? SVG.check : ""}</span>` : ""}
+        </div>`).join("")}</div>`
+    : `<div class="empty">没有匹配的照片</div>`;
+}
+
+function renderFooter() {
+  const footer = el("footer");
+  if (showingGroups() || (!s.selectMode && !s.inGroup)) {
+    footer.classList.add("hidden");
+    footer.innerHTML = "";
+    return;
+  }
+  footer.classList.remove("hidden");
+  if (!s.selectMode) {
+    footer.innerHTML = `<div class="normal-bar">
+      <span class="normal-bar__name">${s.inGroup}</span>
+      <button class="normal-bar__back" data-act="backGroup">${SVG.back} 返回分组列表</button>
+    </div>`;
+    return;
+  }
+  const has = s.selected.size > 0;
+  footer.innerHTML = `
+    <div class="sel-status">
+      <button class="sel-status__cancel" data-act="cancelSelect">取消</button>
+      <span class="sel-status__count">已选 ${s.selected.size} 张</span>
+      <button class="sel-status__link" data-act="selectAll">${allSelected() ? "取消全选" : "全选"}</button>
+    </div>
+    <div class="sel-actions">
+      <button class="sel-action" data-batch="album" ${has ? "" : "disabled"}>${SVG.album}<span>加入相册</span></button>
+      <button class="sel-action" data-batch="tags" ${has ? "" : "disabled"}>${SVG.tag}<span>标签</span></button>
+      <button class="sel-action danger" data-batch="delete" ${has ? "" : "disabled"}>${SVG.trash}<span>删除原文件</span></button>
+      <button class="sel-action" data-batch="more" ${has ? "" : "disabled"}>${SVG.more}<span>更多</span></button>
+    </div>`;
+}
+
+function renderPopup() {
+  const popup = el("popup");
+  if (!s.popup) { popup.classList.add("hidden"); return; }
+  popup.classList.remove("hidden");
+  const items = [
+    "刷新",
+    !showingGroups() ? "选择" : null,
+    s.tab === "all" ? "智能筛选" : null,
+    s.tab === "album" ? "新建相册" : null,
+    s.tab === "tag" ? "新建标签" : null,
+  ].filter(Boolean);
+  popup.innerHTML = items.map((label) => `<button data-menu="${label}">${label}</button>`).join("");
+}
+
+function renderSheet() {
+  const mask = el("sheetMask");
+  const sheet = el("sheet");
+  if (!s.sheet) { mask.classList.add("hidden"); return; }
+  mask.classList.remove("hidden");
+  let title = "";
+  let items = [];
+  if (s.sheet === "batchMore") {
+    title = "更多操作";
+    items = [
+      ...(s.selected.size === 1 ? ["备注"] : []),
+      ...(s.tab === "album" && s.inGroup ? ["移出相册"] : []),
+      "分享", "设为壁纸",
+      ...(s.inGroup ? ["返回分组列表"] : []),
+    ];
+  } else if (s.sheet === "photoActions") {
+    title = "照片操作";
+    items = ["照片信息", "加入相册", "标签", "备注", "分享", "设为壁纸", "删除原文件"];
+  }
+  sheet.innerHTML = `<div class="sheet__title">${title}</div>` +
+    items.map((label) => `<button class="sheet__item ${label === "删除原文件" ? "danger" : ""}" data-sheet="${label}">${label}</button>`).join("") +
+    `<button class="sheet__item cancel" data-sheet="__cancel">取消</button>`;
+}
+
+function exitSelect() { s.selectMode = false; s.selected.clear(); }
+function backToGroups() { s.inGroup = null; exitSelect(); s.keyword = ""; el("keyword").value = ""; }
+function closeOverlays() { s.popup = false; if (s.sheet) { s.sheet = null; return true; } return false; }
+
+function onAppBarBack() {
+  if (closeOverlays()) { render(); return; }
+  if (s.selectMode) { exitSelect(); render(); toast("已退出选择模式"); return; }
+  toast("离开相册 → 回到来源页（首页 / 全部应用）");
+}
+function onSystemBack() {
+  if (closeOverlays()) { render(); return; }
+  if (s.selectMode) { exitSelect(); render(); toast("系统返回：退出选择模式"); return; }
+  if (s.inGroup) { backToGroups(); render(); toast("系统返回：回到分组列表"); return; }
+  toast("系统返回：离开相册 → 回到来源页");
+}
+
+el("appbarBack").addEventListener("click", onAppBarBack);
+el("sysBack").addEventListener("click", onSystemBack);
+el("reset").addEventListener("click", () => {
+  Object.assign(s, { tab: "all", inGroup: null, selectMode: false, sheet: null, popup: false, keyword: "" });
+  s.selected.clear(); el("keyword").value = ""; render(); toast("已重置");
+});
+el("moreMenu").addEventListener("click", () => { s.popup = !s.popup; render(); });
+el("searchForm").addEventListener("submit", (e) => { e.preventDefault(); s.keyword = el("keyword").value; document.activeElement.blur(); render(); });
+el("keyword").addEventListener("input", (e) => { s.keyword = e.target.value; render(); });
+
+el("phone").addEventListener("click", (e) => {
+  const t = e.target;
+  const tab = t.closest("[data-tab]");
+  if (tab) {
+    s.tab = tab.dataset.tab; s.inGroup = null; exitSelect(); s.sheet = null; s.popup = false;
+    s.keyword = ""; el("keyword").value = ""; render(); return;
+  }
+  const group = t.closest("[data-group]");
+  if (group) {
+    if (t.closest("[data-op]")) { toast("分组重命名 / 删除"); return; }
+    s.inGroup = group.dataset.group; s.keyword = ""; el("keyword").value = ""; render(); return;
+  }
+  const photo = t.closest("[data-photo]");
+  if (photo) {
+    if (suppressClick) { suppressClick = false; return; }
+    const name = photo.dataset.photo;
+    if (s.selectMode) {
+      s.selected.has(name) ? s.selected.delete(name) : s.selected.add(name);
+    } else {
+      toast("打开照片预览（长按可出单张动作表）");
+    }
+    render(); return;
+  }
+  const act = t.closest("[data-act]");
+  if (act) {
+    const a = act.dataset.act;
+    if (a === "enterSelect") { s.selectMode = true; render(); }
+    else if (a === "cancelSelect") { exitSelect(); render(); }
+    else if (a === "backGroup") { backToGroups(); render(); }
+    else if (a === "selectAll") { allSelected() ? s.selected.clear() : PHOTO_NAMES.forEach((n) => s.selected.add(n)); render(); }
+    return;
+  }
+  const batch = t.closest("[data-batch]");
+  if (batch) {
+    const b = batch.dataset.batch;
+    if (b === "more") { s.sheet = "batchMore"; render(); }
+    else { toast(`${batch.textContent.trim()} · 已选 ${s.selected.size} 张`); }
+    return;
+  }
+  const menu = t.closest("[data-menu]");
+  if (menu) {
+    const label = menu.dataset.menu;
+    s.popup = false;
+    if (label === "选择") { s.selectMode = true; render(); toast("已进入选择模式"); }
+    else { render(); toast(`菜单：${label}`); }
+    return;
+  }
+  const sheetBtn = t.closest("[data-sheet]");
+  if (sheetBtn) {
+    const label = sheetBtn.dataset.sheet;
+    s.sheet = null;
+    render();
+    if (label === "返回分组列表") { backToGroups(); render(); }
+    else if (label !== "__cancel") toast(`执行：${label}`);
+    return;
+  }
+  if (!t.closest(".popup") && s.popup) { s.popup = false; render(); }
+});
+
+let pressTimer = null;
+let suppressClick = false;
+el("phone").addEventListener("pointerdown", (e) => {
+  const photo = e.target.closest("[data-photo]");
+  if (!photo || s.selectMode) return;
+  clearTimeout(pressTimer);
+  pressTimer = setTimeout(() => { suppressClick = true; s.sheet = "photoActions"; render(); }, 450);
+});
+["pointerup", "pointermove", "pointerleave", "pointercancel"].forEach((evt) =>
+  el("phone").addEventListener(evt, () => clearTimeout(pressTimer))
+);
+
+render();
+</script>
+</body>
+</html>

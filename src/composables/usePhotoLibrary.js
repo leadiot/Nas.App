@@ -122,6 +122,8 @@ export function usePhotoLibrary() {
 
   const inGroup = computed(() => state.activeGroup !== null && state.tab !== "all");
   const showingGroups = computed(() => state.tab !== "all" && !inGroup.value);
+  /** 只有照片网格允许选择；分组卡片列表是纯浏览态，无选择入口与底栏。 */
+  const canSelect = computed(() => !showingGroups.value);
   const selectedIds = computed(() => [...state.selected]);
   const hasMoreGroups = computed(() => state.groupPage < state.groupTotalPages);
   const hasMorePhotos = computed(() => state.photoPage < state.photoTotalPages);
@@ -280,6 +282,7 @@ export function usePhotoLibrary() {
     }
     state.tab = key;
     state.activeGroup = null;
+    state.groupKeyword = "";
     state.selected.clear();
     state.selectMode = false;
     state.error = "";
@@ -293,6 +296,7 @@ export function usePhotoLibrary() {
 
   function openGroup(row) {
     state.activeGroup = row;
+    state.groupKeyword = "";
     state.selected.clear();
     state.selectMode = false;
     loadPhotos(true);
@@ -300,6 +304,7 @@ export function usePhotoLibrary() {
 
   function backToGroups() {
     state.activeGroup = null;
+    state.groupKeyword = "";
     state.selected.clear();
     state.selectMode = false;
     if (state.tab === "all") {
@@ -311,11 +316,19 @@ export function usePhotoLibrary() {
 
   function setKeyword(value) {
     state.keyword = String(value ?? "");
-    if (state.inGroup) {
+    if (inGroup.value) {
       // 分组内不支持服务端关键字过滤，仅全部生效
       return;
     }
     loadPhotos(true);
+  }
+
+  /** 分组卡片态按名称搜索分组，口径与照片搜索一致。 */
+  function setGroupKeyword(value) {
+    state.groupKeyword = String(value ?? "");
+    if (showingGroups.value) {
+      loadGroups(true);
+    }
   }
 
   function applyFilter(patch) {
@@ -332,7 +345,11 @@ export function usePhotoLibrary() {
   }
 
   function toggleSelectMode(enabled) {
-    state.selectMode = enabled ?? !state.selectMode;
+    const next = enabled ?? !state.selectMode;
+    if (next && !canSelect.value) {
+      return;
+    }
+    state.selectMode = next;
     if (!state.selectMode) {
       state.selected.clear();
     }
@@ -380,6 +397,7 @@ export function usePhotoLibrary() {
     urlCache,
     inGroup,
     showingGroups,
+    canSelect,
     selectedIds,
     hasMoreGroups,
     hasMorePhotos,
@@ -397,6 +415,7 @@ export function usePhotoLibrary() {
     openGroup,
     backToGroups,
     setKeyword,
+    setGroupKeyword,
     applyFilter,
     resetFilter,
     toggleSelectMode,

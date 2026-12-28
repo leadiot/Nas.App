@@ -5,6 +5,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScTabs from "@/components/ScTabs.vue";
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref, watch } from "vue";
 import { photoGroups } from "@/api";
@@ -106,6 +107,19 @@ const selectedCount = computed(() => state.selected.size);
 const inAlbum = computed(() => state.tab === "album" && lib.inGroup.value);
 const canManageGroups = computed(() => state.tab === "album" || state.tab === "tag" || (state.tab === "faceGroup" && !lib.inGroup.value));
 const canShowFilter = computed(() => state.tab === "all" && !lib.inGroup.value);
+const canSelect = computed(() => lib.canSelect.value);
+const isAllSelected = computed(() => selectedCount.value > 0 && selectedCount.value >= state.photos.length);
+/** 选择条「更多」只收纳低频与条件项，动作行固定 4 格不跳动。 */
+const batchMoreItems = computed(() => {
+  const items = [];
+  if (fileMetaCaps.remark && selectedCount.value === 1) {
+    items.push({ key: "remark", labelKey: "photo.action.remark" });
+  }
+  if (inAlbum.value) {
+    items.push({ key: "removeAlbum", labelKey: "photo.action.removeAlbum" });
+  }
+  return items;
+});
 
 function groupIcon() {
   return (
@@ -257,7 +271,7 @@ async function chooseAlbum(album) {
   const ok = await actions.addToAlbum(album.id, metaTarget.value, album.namec || album.name || "");
   if (ok) {
     dialog.value = null;
-    lib.clearSelect();
+    lib.toggleSelectMode(false);
   }
 }
 
@@ -300,6 +314,14 @@ function onGridAction({ key, item }) {
   }
 }
 
+function toggleSelectAll() {
+  if (isAllSelected.value) {
+    lib.clearSelect();
+  } else {
+    lib.selectAll();
+  }
+}
+
 function onBatchAction(type) {
   const ids = lib.selectedIds.value;
   if (!ids.length) {
@@ -313,6 +335,16 @@ function onBatchAction(type) {
     metaTarget.value = ids;
     dialog.value = "deletePhotos";
   } else if (type === "removeAlbum") {
+    metaTarget.value = ids;
+    dialog.value = "removeAlbum";
+  }
+}
+
+function onBatchMore(key) {
+  const ids = lib.selectedIds.value;
+  if (key === "remark") {
+    openMeta(ids, "remark");
+  } else if (key === "removeAlbum") {
     metaTarget.value = ids;
     dialog.value = "removeAlbum";
   }
@@ -388,7 +420,7 @@ onDeactivated(() => {
           <ScIcon name="refresh" />
           {{ $t("photo.action.refresh") }}
         </ScButton>
-        <ScButton @click="lib.toggleSelectMode()">
+        <ScButton v-if="canSelect" @click="lib.toggleSelectMode()">
           {{ state.selectMode ? $t("photo.action.cancelSelect") : $t("photo.action.select") }}
         </ScButton>
         <ScButton v-if="state.tab === 'album' && !lib.inGroup.value" type="primary" @click="openNameDialog('createAlbum')">
@@ -498,22 +530,35 @@ onDeactivated(() => {
         </div>
       </div>
 
-      <!-- 批量选择操作条 -->
+      <!-- 批量选择操作条：状态行 + 固定 4 格动作行，低频项收进「更多」 -->
       <div v-if="state.selectMode" class="pl-selection-bar">
-        <span class="pl-selection-bar__count">{{ selectedCount }} {{ $t("photo.group.photos") }}</span>
-        <ScButton variant="text" @click="lib.selectAll()">{{ $t("photo.action.selectAll") }}</ScButton>
-        <ScButton @click="onBatchAction('addAlbum')">{{ $t("photo.action.addAlbum") }}</ScButton>
-        <ScButton v-if="lib.inGroup.value && state.tab === 'album'" @click="onBatchAction('removeAlbum')">
-          {{ $t("photo.action.removeAlbum") }}
-        </ScButton>
-        <ScButton v-if="fileMetaCaps.tags" @click="onBatchAction('tags')">
-          {{ $t("photo.action.tags") }}
-        </ScButton>
-        <ScButton v-if="fileMetaCaps.remark && selectedCount === 1" @click="onBatchAction('remark')">
-          {{ $t("photo.action.remark") }}
-        </ScButton>
-        <ScButton type="danger" @click="onBatchAction('delete')">{{ $t("photo.action.delete") }}</ScButton>
-        <ScButton variant="text" @click="lib.toggleSelectMode(false)">{{ $t("photo.action.cancelSelect") }}</ScButton>
+        <div class="pl-selection-bar__status">
+          <ScButton variant="text" @click="lib.toggleSelectMode(false)">{{ $t("photo.action.cancelSelect") }}</ScButton>
+          <span class="pl-selection-bar__count">{{ selectedCount }} {{ $t("photo.group.photos") }}</span>
+          <ScButton variant="text" @click="toggleSelectAll">
+            {{ isAllSelected ? $t("photo.action.cancelSelectAll") : $t("photo.action.selectAll") }}
+          </ScButton>
+        </div>
+        <div class="pl-selection-bar__actions">
+          <ScButton :disabled="!selectedCount" @click="onBatchAction('addAlbum')">{{ $t("photo.action.addAlbum") }}</ScButton>
+          <ScButton :disabled="!selectedCount || !fileMetaCaps.tags" @click="onBatchAction('tags')">
+            {{ $t("photo.action.tags") }}
+          </ScButton>
+          <ScButton type="danger" :disabled="!selectedCount" @click="onBatchAction('delete')">
+            {{ $t("photo.action.delete") }}
+          </ScButton>
+          <ScPopupMenu
+            :items="batchMoreItems"
+            align="end"
+            placement="top"
+            :disabled="!selectedCount || !batchMoreItems.length"
+            @select="onBatchMore"
+          >
+            <template #trigger="{ bind }">
+              <ScButton v-bind="bind">{{ $t("common.action.more") }}</ScButton>
+            </template>
+          </ScPopupMenu>
+        </div>
       </div>
     </div>
 
@@ -647,8 +692,8 @@ onDeactivated(() => {
 .pl-error {
   padding: 10px 12px;
   border-radius: 6px;
-  background: var(--sc-error-container);
-  color: var(--sc-on-error-container);
+  background: var(--sc-error-soft);
+  color: var(--sc-error);
   font-size: 13px;
 }
 
@@ -742,20 +787,34 @@ onDeactivated(() => {
   position: sticky;
   bottom: 0;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
   margin-top: 8px;
-  padding: 10px 14px;
   border: 1px solid var(--sc-outline);
   border-radius: 10px;
   background: var(--sc-surface);
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
 }
 
+.pl-selection-bar__status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+}
+
 .pl-selection-bar__count {
   font-size: 13px;
   font-weight: 600;
+}
+
+.pl-selection-bar__actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--sc-outline);
 }
 
 .pl-field {
