@@ -2,13 +2,14 @@
  * 图片播放器（桌面端预览弹层内部组件）：由调用方传入 images / defaultIndex。
  *
  * 布局：顶栏（返回 / 文件名 / 索引）、中区（上一张 / 图片 / 下一张）、
- * 底栏（缩放 / 全屏 / 左右旋转 / 设为壁纸 / 删除）；点击图片切换底栏显隐。
+ * 底栏（缩放 / 实际比例读数 / 1:1 实际大小与适应窗口切换 / 左右旋转 / 分享 / 更多：全屏、壁纸、信息、删除）；点击图片切换底栏显隐。
  * 删除：本地走 localDelete（白名单 + 幂等），远端走统一 remoteDelete（软删除），
  * 均先弹确认框；删除后从当前列表移除并向上抛 delete 事件供父层刷新数据源。
  */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import ScIcon from "@/components/ScIcon.vue";
@@ -19,6 +20,7 @@ import { toastError, toastSuccess } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 import { t } from "@/i18n";
 import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
+import FileShareDialog from "@/views/common/FileShareDialog.vue";
 import PhotoInfoSidebar from "@/views/desktop/viewer/PhotoInfoSidebar.vue";
 import { requestLocationFilter, requestPersonGroup } from "@/composables/usePhotoLibrary";
 
@@ -231,6 +233,43 @@ const remarkDialogOpen = ref(false);
 const remarkVersion = ref(0);
 const deleting = ref(false);
 const deleteOpen = ref(false);
+const shareOpen = ref(false);
+const shareTarget = ref(null);
+// 桌面端分享复用公共 FileShareDialog（与桌面相册/文件列表一致），仅远端带 resId 的照片可用。
+const canShareRemote = computed(() => {
+  const item = current.value;
+  return Boolean(item && !item.local && item.resId);
+});
+const moreItems = computed(() => [
+  { key: "fullscreen", labelKey: fullscreen.value ? "viewer.image.exitFullscreen" : "common.action.fullscreen" },
+  { key: "more-divider", divider: true },
+  { key: "wallpaper", labelKey: "viewer.image.setWallpaper" },
+  ...(metaResId.value ? [{ key: "info", labelKey: "photo.action.info" }] : []),
+  ...(canDelete.value
+    ? [{ key: "delete-divider", divider: true }, { key: "delete", labelKey: "common.action.delete", danger: true, disabled: deleting.value }]
+    : []),
+]);
+
+function openShare() {
+  const item = current.value;
+  if (!canShareRemote.value) {
+    return;
+  }
+  shareTarget.value = { id: String(item.resId), name: item.name || "" };
+  shareOpen.value = true;
+}
+
+function onMoreSelect(key) {
+  if (key === "fullscreen") {
+    toggleFullscreen();
+  } else if (key === "wallpaper") {
+    setWallpaper();
+  } else if (key === "info") {
+    infoSidebarOpen.value = !infoSidebarOpen.value;
+  } else if (key === "delete") {
+    deleteOpen.value = true;
+  }
+}
 
 const scale = ref(1);
 const rotation = ref(0);
@@ -241,13 +280,26 @@ const fullscreen = ref(false);
 const toolbarVisible = ref(true);
 const viewport = ref(null);
 const imageEl = ref(null);
-// 图片未旋转时的布局盒与视口尺寸（均不受 transform 影响），用于旋转后重新计算适配倍率。
+// 图片未旋转时的布局盒、视口尺寸与原图像素尺寸（均不受 transform 影响）。
 const box = ref({ w: 0, h: 0 });
 const view = ref({ w: 0, h: 0 });
+const natural = ref({ w: 0, h: 0 });
 let dragStart = null;
 let pointerDown = null;
 
 const fitScale = computed(() => fitScaleFor(box.value, view.value, rotation.value));
+// scale=1 时 CSS 布局盒相对原图像素的比例（contain 保持长宽比，取较大值避开另一边取整误差）。
+// 旋转 90°/270° 视觉宽高互换但该比值不变，因此 100% 恒等于 1 原图像素对应 1 CSS 像素。
+const pixelRatio = computed(() => {
+  const { w: nw, h: nh } = natural.value;
+  const { w: bw, h: bh } = box.value;
+  if (!nw || !nh || !bw || !bh) {
+    return 1;
+  }
+  return Math.min(1, Math.max(bw / nw, bh / nh));
+});
+// 大图需放宽倍率上限才能放大到 1:1（另留 50% 余量）；小图仍保留至少 MAX_SCALE 倍放大。
+const maxScale = computed(() => Math.max(MAX_SCALE, Math.min(100, Math.ceil(1.5 / pixelRatio.value))));
 
 function captureSizes() {
   view.value = {
@@ -258,6 +310,10 @@ function captureSizes() {
     w: imageEl.value?.offsetWidth || 0,
     h: imageEl.value?.offsetHeight || 0,
   };
+  natural.value = {
+    w: imageEl.value?.naturalWidth || 0,
+    h: imageEl.value?.naturalHeight || 0,
+  };
 }
 
 function clampScale(value) {
@@ -266,7 +322,7 @@ function clampScale(value) {
   if (Math.abs(rounded - fitScale.value) < 0.0005) {
     return fitScale.value;
   }
-  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, rounded));
+  return Math.min(maxScale.value, Math.max(MIN_SCALE, rounded));
 }
 
 // 视口（全屏 / 侧栏开合 / 窗口缩放）或图片布局尺寸变化时同步适配：
@@ -299,14 +355,38 @@ const imageStyle = computed(() => ({
   transform: `translate(${panX.value}px, ${panY.value}px) scale(${scale.value}) rotate(${rotation.value}deg)`,
 }));
 
-const zoomPercent = computed(() => `${Math.round(scale.value * 100)}%`);
+// 显示实际像素比例：100% = 原图 1:1；未加载出自然尺寸时暂按相对适应窗口的倍率显示。
+const zoomPercent = computed(() => `${Math.round(scale.value * pixelRatio.value * 100)}%`);
+const atActualSize = computed(() => Math.abs(scale.value * pixelRatio.value - 1) < 0.005);
+
+// 回到当前角度的适应窗口，保留旋转角度，避免切换 1:1 时把用户调好的角度转回去。
+function fitToWindow() {
+  scale.value = fitScale.value;
+  panX.value = 0;
+  panY.value = 0;
+}
 
 function resetTransform() {
   // 归到最近的整圈（视觉上等同 0°），避免复位时反向空转一整圈
   rotation.value = Math.round(rotation.value / 360) * 360;
-  scale.value = fitScale.value;
+  fitToWindow();
+}
+
+function showActualSize() {
+  if (!current.value) {
+    return;
+  }
+  scale.value = clampScale(1 / pixelRatio.value);
   panX.value = 0;
   panY.value = 0;
+}
+
+function toggleActualSize() {
+  if (atActualSize.value) {
+    fitToWindow();
+  } else {
+    showActualSize();
+  }
 }
 
 watch(index, resetTransform);
@@ -590,18 +670,11 @@ defineExpose({ step, resetTransform });
           >
             <ScIcon name="zoom_out" />
           </button>
-          <button
-            type="button"
-            class="ip-zoom-level"
-            :title="$t('viewer.image.reset')"
-            @click="resetTransform"
-          >
-            {{ zoomPercent }}
-          </button>
+          <span class="ip-zoom-level" aria-live="polite">{{ zoomPercent }}</span>
           <button
             type="button"
             class="ip-tool"
-            :disabled="scale >= MAX_SCALE"
+            :disabled="scale >= maxScale"
             :title="$t('viewer.image.zoomIn')"
             @click="zoom(1.2)"
           >
@@ -609,11 +682,14 @@ defineExpose({ step, resetTransform });
           </button>
           <button
             type="button"
-            class="ip-tool"
-            :title="fullscreen ? $t('viewer.image.exitFullscreen') : $t('common.action.fullscreen')"
-            @click="toggleFullscreen"
+            class="ip-tool ip-tool-text"
+            :class="{ 'is-active': atActualSize }"
+            :title="atActualSize ? $t('viewer.image.fitWindow') : $t('viewer.image.actualSize')"
+            :aria-label="atActualSize ? $t('viewer.image.fitWindow') : $t('viewer.image.actualSize')"
+            :aria-pressed="atActualSize"
+            @click="toggleActualSize"
           >
-            <ScIcon :name="fullscreen ? 'fullscreen_exit' : 'fullscreen'" />
+            1:1
           </button>
           <span class="ip-sep"></span>
           <button
@@ -632,38 +708,37 @@ defineExpose({ step, resetTransform });
           >
             <ScIcon name="rotate_right" />
           </button>
-          <span class="ip-sep"></span>
-          <button
-            type="button"
-            class="ip-tool"
-            :title="$t('viewer.image.setWallpaper')"
-            @click="setWallpaper"
-          >
-            <ScIcon name="wallpaper" />
-          </button>
-          <button
-            v-if="metaResId"
-            type="button"
-            class="ip-tool"
-            :class="{ 'is-active': infoSidebarOpen }"
-            :title="$t('photo.action.info')"
-            :aria-pressed="infoSidebarOpen"
-            @click="infoSidebarOpen = !infoSidebarOpen"
-          >
-            <ScIcon name="info" />
-          </button>
-          <template v-if="canDelete">
+          <template v-if="canShareRemote">
             <span class="ip-sep"></span>
             <button
               type="button"
-              class="ip-tool ip-tool-danger"
-              :title="$t('common.action.delete')"
-              :disabled="deleting"
-              @click="deleteOpen = true"
+              class="ip-tool"
+              :title="$t('common.action.share')"
+              :aria-label="$t('common.action.share')"
+              @click="openShare"
             >
-              <ScIcon name="delete" />
+              <ScIcon name="share" />
             </button>
           </template>
+          <span class="ip-sep"></span>
+          <ScPopupMenu
+            :items="moreItems"
+            align="end"
+            placement="top"
+            :aria-label="$t('common.field.actions')"
+            @select="onMoreSelect"
+          >
+            <template #trigger="{ bind }">
+              <button
+                type="button"
+                class="ip-tool"
+                :class="{ 'is-active': infoSidebarOpen }"
+                v-bind="bind"
+              >
+                <ScIcon name="more_vert" />
+              </button>
+            </template>
+          </ScPopupMenu>
         </div>
       </div>
     </transition>
@@ -687,6 +762,8 @@ defineExpose({ step, resetTransform });
       :res-ids="metaResId ? [metaResId] : []"
       @changed="remarkVersion += 1; emit('metaChanged')"
     />
+
+    <FileShareDialog v-model:open="shareOpen" :file="shareTarget" />
 
     <ScDialog v-model:open="deleteOpen" :title="$t('common.action.delete')">
       <p class="ip-delete-text">
@@ -993,6 +1070,13 @@ defineExpose({ step, resetTransform });
   cursor: not-allowed;
 }
 
+.ip-tool-text {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
 .ip-tool-danger {
   color: #ff8a8a;
 }
@@ -1016,18 +1100,15 @@ defineExpose({ step, resetTransform });
 }
 
 .ip-zoom-level {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 52px;
   padding: 4px 8px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
   color: #cfd6e0;
   font-size: 12px;
-  cursor: pointer;
-}
-
-.ip-zoom-level:hover {
-  background: rgba(255, 255, 255, 0.1);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
 }
 
 .ip-sep {

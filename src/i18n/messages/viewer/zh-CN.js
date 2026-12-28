@@ -4,10 +4,12 @@ export default {
   "viewer.base.loading": "正在加载...",
 
   // viewer.image
+  "viewer.image.actualSize": "实际大小（100%）",
   "viewer.image.deleteConfirm": "确定删除“{name}”吗？文件将移入回收站。",
   "viewer.image.deleted": "已删除",
   "viewer.image.empty": "暂无可显示的图片",
   "viewer.image.exitFullscreen": "退出全屏",
+  "viewer.image.fitWindow": "适应窗口",
   "viewer.image.loadFailed": "图片加载失败，请检查网络后重试",
   "viewer.image.loading": "正在加载图片...",
   "viewer.image.reset": "复位",

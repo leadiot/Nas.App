@@ -4,10 +4,12 @@ export default {
   "viewer.base.loading": "載入中...",
 
   // viewer.image
+  "viewer.image.actualSize": "實際大小（100%）",
   "viewer.image.deleteConfirm": "確定刪除「{name}」嗎？檔案將移入回收桶。",
   "viewer.image.deleted": "已刪除",
   "viewer.image.empty": "暫無可顯示的圖片",
   "viewer.image.exitFullscreen": "結束全螢幕",
+  "viewer.image.fitWindow": "視窗貼合",
   "viewer.image.loadFailed": "圖片載入失敗，請檢查網路後重試",
   "viewer.image.loading": "正在載入圖片...",
   "viewer.image.reset": "重設",

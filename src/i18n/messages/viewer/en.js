@@ -4,10 +4,12 @@ export default {
   "viewer.base.loading": "Loading...",
 
   // viewer.image
+  "viewer.image.actualSize": "Actual size (100%)",
   "viewer.image.deleteConfirm": "Delete \"{name}\"? The file will be moved to the trash.",
   "viewer.image.deleted": "Deleted",
   "viewer.image.empty": "No image to display",
   "viewer.image.exitFullscreen": "Exit fullscreen",
+  "viewer.image.fitWindow": "Fit to window",
   "viewer.image.loadFailed": "Failed to load image. Check your network and try again",
   "viewer.image.loading": "Loading image...",
   "viewer.image.reset": "Reset",
