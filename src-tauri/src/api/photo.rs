@@ -228,7 +228,7 @@ pub async fn photo_group_images(
     Ok(visible_photos(get_query(http, &url, &by_name, info).await?))
 }
 
-/// 全部照片：复用文档库 `opt=2&kind=41`，映射为统一的 PhotoItem 结构。
+/// 全部：复用文档库 `opt=2&kind=41`，映射为统一的 PhotoItem 结构。
 pub async fn photo_all_images(
     http: &reqwest::Client,
     info: &TerminalInfo,

@@ -1,6 +1,7 @@
 <!-- 桌面端照片解析信息内容：供独立照片信息对话框与查看器信息侧栏共用，不含标签/备注编辑。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { computed, ref, watch } from "vue";
 import { photoAutoTags } from "@/api";
 import { parseExifFields, photoLocationText, photoName } from "@/composables/usePhotoActions";
@@ -12,6 +13,7 @@ const props = defineProps({
 const emit = defineEmits(["viewLocation", "viewPerson", "locateDir"]);
 
 const autoTags = ref([]);
+const exifOpen = ref(false);
 const item = computed(() => props.item ?? null);
 // 弹层预览会把 path 用作图片地址，服务器虚拟路径另存 photoPath；独立信息对话框仍直接用 path。
 const photoPath = computed(() => {
@@ -25,6 +27,10 @@ const shootTime = computed(() => {
   return value > 0 ? formatDateTime(value) : "";
 });
 const modified = computed(() => {
+  const times = String(item.value?.updateTimes ?? "").trim();
+  if (times) {
+    return times;
+  }
   const value = Number(item.value?.updateTime) || 0;
   return value > 0 ? formatDateTime(value) : "";
 });
@@ -58,6 +64,7 @@ function onViewLocation() {
 watch(
   () => [item.value?.id, item.value?.resId],
   async ([id, resId]) => {
+    exifOpen.value = false;
     const key = id || resId;
     if (!key) {
       autoTags.value = [];
@@ -74,12 +81,13 @@ watch(
     <p class="pic-name">{{ photoName(item) }}</p>
 
     <dl class="pic-list">
-      <div v-if="shootTime || modified" class="pic-row">
+      <div v-if="shootTime" class="pic-row">
         <dt>{{ $t("photo.info.shootTime") }}</dt>
-        <dd>
-          {{ shootTime || modified }}
-          <span v-if="!shootTime" class="pic-hint">（{{ $t("photo.info.fileTime") }}）</span>
-        </dd>
+        <dd>{{ shootTime }}</dd>
+      </div>
+      <div v-if="modified" class="pic-row">
+        <dt>{{ $t("photo.info.fileTime") }}</dt>
+        <dd>{{ modified }}</dd>
       </div>
       <div v-if="location" class="pic-row">
         <dt>{{ $t("photo.info.location") }}</dt>
@@ -130,14 +138,28 @@ watch(
       </div>
     </dl>
 
-    <section class="pic-section">
-      <h4>{{ $t("photo.info.exif") }}</h4>
-      <div v-if="exif.length" class="pic-exif">
-        <span v-for="field in exif" :key="field.label" class="pic-exif__item">
-          {{ field.label }}: {{ field.value }}
-        </span>
-      </div>
-      <p v-else class="pic-exif-empty">{{ $t("photo.info.noExif") }}</p>
+    <section v-if="exif.length" class="pic-section">
+      <button
+        type="button"
+        class="pic-exif__toggle"
+        :aria-expanded="exifOpen"
+        @click="exifOpen = !exifOpen"
+      >
+        <span class="pic-exif__title">{{ $t("photo.info.exif") }}</span>
+        <span class="pic-exif__count">{{ exif.length }}</span>
+        <ScIcon
+          name="chevron_right"
+          :size="16"
+          class="pic-exif__arrow"
+          :class="{ 'is-open': exifOpen }"
+        />
+      </button>
+      <dl v-if="exifOpen" class="pic-list pic-exif__list">
+        <div v-for="(field, index) in exif" :key="index" class="pic-row">
+          <dt>{{ field.label }}</dt>
+          <dd>{{ field.value }}</dd>
+        </div>
+      </dl>
     </section>
 
     <section v-if="autoTags.length" class="pic-section">
@@ -172,7 +194,7 @@ watch(
 
 .pic-row {
   display: grid;
-  grid-template-columns: 120px 1fr;
+  grid-template-columns: 80px 1fr;
   gap: 8px;
   font-size: 13px;
 }
@@ -184,11 +206,6 @@ watch(
 .pic-row dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.pic-hint {
-  color: var(--sc-on-surface-hint);
-  font-size: 11px;
 }
 
 /* 动作按钮独占一行，避免长路径或地点把操作挤到右侧。 */
@@ -208,26 +225,58 @@ watch(
   white-space: nowrap;
 }
 
-.pic-exif-empty {
-  margin: 0;
-  color: var(--sc-on-surface-hint);
-  font-size: 12px;
-}
-
 .pic-section h4 {
   margin: 0 0 8px;
   font-size: 13px;
   font-weight: 600;
 }
 
-.pic-exif,
+.pic-exif__toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--sc-on-surface);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pic-exif__title {
+  flex: 1;
+}
+
+.pic-exif__count {
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--sc-surface-variant);
+  color: var(--sc-on-surface-variant);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.pic-exif__arrow {
+  transition: transform 0.16s ease;
+}
+
+.pic-exif__arrow.is-open {
+  transform: rotate(90deg);
+}
+
+.pic-exif__list {
+  margin-top: 8px;
+}
+
 .pic-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.pic-exif__item,
 .pic-chip {
   padding: 3px 8px;
   border-radius: 4px;

@@ -125,7 +125,15 @@ export async function openHomeFile(item, folders = []) {
   }
 
   setMobileTitle(item.name);
-  openFilePreview({ kind, path, name: item.name, resId: isRemote ? String(item.resId ?? "") : "", local: !isRemote });
+  openFilePreview({
+    ...item,
+    kind,
+    path,
+    photoPath: relativePath,
+    name: item.name,
+    resId: isRemote ? String(item.resId ?? "") : "",
+    local: !isRemote,
+  });
   goTo(viewer);
 }
 

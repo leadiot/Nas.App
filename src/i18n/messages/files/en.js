@@ -82,6 +82,7 @@ export default {
   "files.meta.assignedTags": "Assigned Tags",
   "files.meta.addTagTitle": "Add a Tag",
   "files.meta.existingTags": "Quick Tags",
+  "files.meta.moreTags": "{count} more — type to filter",
   "files.meta.addTag": "Add Tag",
   "files.meta.tagPlaceholder": "Type a tag name and press Enter to create and add",
   "files.meta.noTags": "No tags",

@@ -1,6 +1,6 @@
 export default {
   "photo.library.title": "相册",
-  "photo.tab.all": "全部照片",
+  "photo.tab.all": "全部",
   "photo.tab.date": "月份",
   "photo.tab.location": "地点",
   "photo.tab.tag": "标签",
@@ -66,7 +66,6 @@ export default {
   "photo.info.location": "拍摄地点",
   "photo.info.coords": "经纬度",
   "photo.info.exif": "EXIF 信息",
-  "photo.info.noExif": "暂无 EXIF 信息",
   "photo.info.cameraMake": "厂商",
   "photo.info.cameraModel": "机型",
   "photo.info.lensModel": "镜头",

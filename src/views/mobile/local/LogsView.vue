@@ -123,6 +123,13 @@ async function loadFolders() {
   }
 }
 
+function onSubmitSearch(event) {
+  // 提交时收起软键盘，便于立即查看结果
+  event?.currentTarget?.querySelector?.("input")?.blur?.();
+  document.activeElement?.blur?.();
+  search();
+}
+
 function search() {
   notice.value = "";
   reloadFirstPage();
@@ -476,18 +483,20 @@ onBeforeUnmount(() => {
           </span>
         </div>
 
-        <div class="ml-search">
-          <ScInputGroup>
-            <ScInput v-model="filters.keyword" type="search" :placeholder="$t('sync.logs.keywordPlaceholder')"
-              @keyup.enter="search" />
-            <ScButton :disabled="loading" @click="search">
+        <form class="ml-search" @submit.prevent="onSubmitSearch">
+          <ScInputGroup class="ml-search__group">
+            <ScInput v-model="filters.keyword" clearable size="large" type="search"
+              :placeholder="$t('sync.logs.keywordPlaceholder')" :aria-label="$t('sync.logs.keywordPlaceholder')">
+              <template #prefix><ScIcon name="search" /></template>
+            </ScInput>
+            <ScButton type="primary" size="large" native-type="submit" :disabled="loading">
               {{ $t("common.action.search") }}
             </ScButton>
-            <ScButton :aria-expanded="advancedOpen" @click="advancedOpen = !advancedOpen">
+            <ScButton size="large" :aria-expanded="advancedOpen" @click="advancedOpen = !advancedOpen">
               {{ $t("sync.logs.advanced") }}
             </ScButton>
           </ScInputGroup>
-        </div>
+        </form>
 
         <div v-if="filters.folderId" class="ml-folder-filter">
           <span>{{ $t("sync.logs.folderFilter", { name: folderName(filters.folderId) }) }}</span>
@@ -685,6 +694,15 @@ onBeforeUnmount(() => {
 
 .ml-search {
   padding: 10px 14px;
+}
+
+.ml-search__group {
+  display: flex;
+  width: 100%;
+}
+
+.ml-search__group :deep(.sc-input) {
+  flex: 1;
 }
 
 /* 目录筛选提示：对齐原生 item 上方的浅色通栏条 + 强调色链接 */

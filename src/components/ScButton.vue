@@ -217,6 +217,13 @@ const classes = computed(() => [
   border-radius: var(--sc-radius-sm);
   color: var(--sc-on-surface-variant);
 }
+/* large 图标按钮与 large ScInput 等高（40px），避免同组拼合时高低不齐 */
+.sc-button--icon.sc-button--large {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+}
 .sc-button--icon:not(:disabled):hover,
 .sc-button--icon:not(:disabled):active {
   border-color: var(--sc-primary);

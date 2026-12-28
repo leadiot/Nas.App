@@ -66,7 +66,6 @@ export default {
   "photo.info.location": "Location",
   "photo.info.coords": "Coordinates",
   "photo.info.exif": "EXIF info",
-  "photo.info.noExif": "No EXIF info",
   "photo.info.cameraMake": "Make",
   "photo.info.cameraModel": "Model",
   "photo.info.lensModel": "Lens",

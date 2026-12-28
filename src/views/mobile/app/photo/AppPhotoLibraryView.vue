@@ -4,6 +4,8 @@ import ScActionSheet from "@/components/ScActionSheet.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScInput from "@/components/ScInput.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
@@ -67,6 +69,7 @@ let handledIntent = photoIntent.token;
 const tabItems = computed(() => PHOTO_TABS.map((item) => ({ key: item.key, labelKey: item.labelKey })));
 const selectedCount = computed(() => state.selected.size);
 const inAlbum = computed(() => state.tab === "album" && lib.inGroup.value);
+const activeGroupLabel = computed(() => (lib.inGroup.value ? lib.groupFallback(state.activeGroup) : ""));
 const canShowFilter = computed(() => state.tab === "all" && !lib.inGroup.value);
 const canManageGroups = computed(() =>
   state.tab === "album" || state.tab === "tag" || (state.tab === "faceGroup" && !lib.inGroup.value),
@@ -133,6 +136,19 @@ function groupDisplay(row) {
 function onKeywordInput() {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => lib.setKeyword(keyword.value), 300);
+}
+
+function submitSearch(event) {
+  clearTimeout(searchTimer);
+  // 提交时收起软键盘，便于立即查看结果
+  event?.currentTarget?.querySelector?.("input")?.blur?.();
+  document.activeElement?.blur?.();
+  lib.setKeyword(keyword.value);
+}
+
+function onClearSearch() {
+  clearTimeout(searchTimer);
+  lib.setKeyword("");
 }
 
 function onSelectTab(key) {
@@ -425,33 +441,42 @@ onDeactivated(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('photo.library.title')" layout="fill">
+  <ScPage :title="$t('photo.library.title')" layout="fill" class="mp-page">
     <template #actions>
       <ScPopupMenu :items="moreItems" align="end" @select="onMore" />
     </template>
 
     <div class="mp-body">
-      <div class="mp-head">
-        <ScTabs
-          :model-value="state.tab"
-          :items="tabItems"
-          :aria-label="$t('photo.library.title')"
-          @change="onSelectTab"
-        />
-        <ScButton v-if="lib.inGroup.value" variant="text" @click="lib.backToGroups()">
-          {{ $t("photo.group.back") }}
-        </ScButton>
-      </div>
-
-      <input
-        v-if="canShowFilter || !lib.inGroup.value"
-        v-model="keyword"
-        class="mp-search"
-        type="search"
-        :placeholder="$t('photo.action.search')"
-        @input="onKeywordInput"
-        @keyup.enter="lib.setKeyword(keyword)"
+      <ScTabs
+        :model-value="state.tab"
+        :items="tabItems"
+        :aria-label="$t('photo.library.title')"
+        @change="onSelectTab"
       />
+
+      <form
+        v-if="canShowFilter || !lib.inGroup.value"
+        class="mp-search"
+        @submit.prevent="submitSearch"
+      >
+        <ScInputGroup class="mp-search__group">
+          <ScInput
+            v-model="keyword"
+            clearable
+            size="large"
+            type="search"
+            :placeholder="$t('photo.action.search')"
+            :aria-label="$t('photo.action.search')"
+            @input="onKeywordInput"
+            @clear="onClearSearch"
+          >
+            <template #prefix><ScIcon name="search" /></template>
+          </ScInput>
+          <ScButton type="primary" size="large" native-type="submit">
+            {{ $t("common.action.search") }}
+          </ScButton>
+        </ScInputGroup>
+      </form>
 
       <div v-if="state.error" class="mp-error">{{ state.error }}</div>
 
@@ -466,28 +491,40 @@ onDeactivated(() => {
             class="mp-group-card"
             @click="lib.openGroup(row)"
           >
-            <img v-if="row.cover" class="mp-group-card__cover" :src="row.cover" loading="lazy" alt="" />
-            <span v-else class="mp-group-card__icon"><ScIcon :name="groupIcon()" /></span>
-            <span class="mp-group-card__name">{{ groupDisplay(row) }}</span>
-            <span class="mp-group-card__meta">{{ row.qty }} {{ $t("photo.group.photos") }}</span>
-            <span v-if="canManageGroups" class="mp-group-card__actions" @click.stop>
-              <ScButton
-                variant="text"
-                icon
-                :aria-label="$t('photo.group.rename')"
-                @click="openNameDialog(state.tab === 'album' ? 'renameAlbum' : state.tab === 'tag' ? 'renameTag' : 'renameFace', row)"
-              >
-                <ScIcon name="edit" />
-              </ScButton>
-              <ScButton
-                v-if="state.tab === 'album' || state.tab === 'tag'"
-                variant="text"
-                icon
-                :aria-label="$t('photo.group.delete')"
-                @click="openDeleteDialog(state.tab === 'album' ? 'deleteAlbum' : 'deleteTag', row)"
-              >
-                <ScIcon name="delete" />
-              </ScButton>
+            <img
+              v-if="row.cover"
+              class="mp-group-card__cover"
+              :src="row.cover"
+              loading="lazy"
+              alt=""
+            />
+            <span v-else class="mp-group-card__icon">
+              <ScIcon :name="groupIcon()" :size="28" :filled="false" />
+            </span>
+            <span class="mp-group-card__footer">
+              <span class="mp-group-card__text">
+                <span class="mp-group-card__name">{{ groupDisplay(row) }}</span>
+                <span class="mp-group-card__meta">{{ row.qty }} {{ $t("photo.group.photos") }}</span>
+              </span>
+              <span v-if="canManageGroups" class="mp-group-card__actions" @click.stop>
+                <ScButton
+                  variant="text"
+                  icon
+                  :aria-label="$t('photo.group.rename')"
+                  @click="openNameDialog(state.tab === 'album' ? 'renameAlbum' : state.tab === 'tag' ? 'renameTag' : 'renameFace', row)"
+                >
+                  <ScIcon name="edit" />
+                </ScButton>
+                <ScButton
+                  v-if="state.tab === 'album' || state.tab === 'tag'"
+                  variant="text"
+                  icon
+                  :aria-label="$t('photo.group.delete')"
+                  @click="openDeleteDialog(state.tab === 'album' ? 'deleteAlbum' : 'deleteTag', row)"
+                >
+                  <ScIcon name="delete" />
+                </ScButton>
+              </span>
             </span>
           </div>
         </div>
@@ -518,17 +555,25 @@ onDeactivated(() => {
       </div>
     </div>
 
-    <!-- 批量选择条 -->
-    <div v-if="state.selectMode" class="mp-selection-bar">
-      <span class="mp-selection-bar__count">{{ selectedCount }} {{ $t("photo.group.photos") }}</span>
-      <ScButton variant="text" @click="lib.selectAll()">{{ $t("photo.action.selectAll") }}</ScButton>
-      <ScButton @click="onBatchAction('addAlbum')">{{ $t("photo.action.addAlbum") }}</ScButton>
-      <ScButton v-if="inAlbum" @click="onBatchAction('removeAlbum')">{{ $t("photo.action.removeAlbum") }}</ScButton>
-      <ScButton v-if="fileMetaCaps.tags" @click="onBatchAction('tags')">{{ $t("photo.action.tags") }}</ScButton>
-      <ScButton v-if="fileMetaCaps.remark && selectedCount === 1" @click="onBatchAction('remark')">{{ $t("photo.action.remark") }}</ScButton>
-      <ScButton type="danger" @click="onBatchAction('delete')">{{ $t("photo.action.delete") }}</ScButton>
-      <ScButton variant="text" @click="lib.toggleSelectMode(false)">{{ $t("photo.action.cancelSelect") }}</ScButton>
-    </div>
+    <!-- 底栏：ScPage footer 固定在内容区之后，返回条与批量选择条互斥 -->
+    <template #footer>
+      <div v-if="state.selectMode" class="mp-selection-bar">
+        <span class="mp-selection-bar__count">{{ selectedCount }} {{ $t("photo.group.photos") }}</span>
+        <ScButton variant="text" @click="lib.selectAll()">{{ $t("photo.action.selectAll") }}</ScButton>
+        <ScButton @click="onBatchAction('addAlbum')">{{ $t("photo.action.addAlbum") }}</ScButton>
+        <ScButton v-if="inAlbum" @click="onBatchAction('removeAlbum')">{{ $t("photo.action.removeAlbum") }}</ScButton>
+        <ScButton v-if="fileMetaCaps.tags" @click="onBatchAction('tags')">{{ $t("photo.action.tags") }}</ScButton>
+        <ScButton v-if="fileMetaCaps.remark && selectedCount === 1" @click="onBatchAction('remark')">{{ $t("photo.action.remark") }}</ScButton>
+        <ScButton type="danger" @click="onBatchAction('delete')">{{ $t("photo.action.delete") }}</ScButton>
+        <ScButton variant="text" @click="lib.toggleSelectMode(false)">{{ $t("photo.action.cancelSelect") }}</ScButton>
+      </div>
+      <div v-else-if="lib.inGroup.value" class="mp-back-bar">
+        <span class="mp-back-bar__name">{{ activeGroupLabel }}</span>
+        <ScButton variant="text" @click="lib.backToGroups()">
+          {{ $t("photo.group.back") }}
+        </ScButton>
+      </div>
+    </template>
 
     <!-- 命名与确认 -->
     <ScDialog
@@ -617,29 +662,28 @@ onDeactivated(() => {
 </template>
 
 <style scoped>
+/* 内容区独立滚动，底栏由 ScPage #footer 固定在屏幕底部，不随内容顶出 */
+.mp-page :deep(.sc-page__body--fill) {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .mp-body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-bottom: 16px;
+  /* layout="fill" 无 body 内边距，沿用常规页 12px 顶部 + 16px 左右，避免 TAB/搜索/网格贴边 */
+  padding: var(--sc-space-3) var(--sc-space-4) var(--sc-space-4);
 }
 
-.mp-head {
+/* 搜索组撑满整行：拼合外观由 ScInputGroup 内聚，口径与 SearchView 一致 */
+.mp-search__group {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  width: 100%;
 }
 
-.mp-search {
-  width: 100%;
-  min-height: 38px;
-  padding: 5px 12px;
-  border: 1px solid var(--sc-outline);
-  border-radius: 8px;
-  background: var(--sc-surface);
-  color: var(--sc-on-surface);
-  font-size: 14px;
+.mp-search__group :deep(.sc-input) {
+  flex: 1;
 }
 
 .mp-error {
@@ -661,18 +705,18 @@ onDeactivated(() => {
   font-size: 12px;
 }
 
+/* 与桌面端一致的 1 列横排卡片：48×48 缩略图 + 文字 + 右侧轻量操作 */
 .mp-group-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 10px;
-  padding: 4px;
 }
 
 .mp-group-card {
-  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
   padding: 12px;
   border: 1px solid var(--sc-outline);
   border-radius: 10px;
@@ -683,14 +727,36 @@ onDeactivated(() => {
 .mp-group-card__cover,
 .mp-group-card__icon {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 72px;
-  border-radius: 6px;
-  background: var(--sc-primary-container);
-  color: var(--sc-on-primary-container);
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary-strong);
   object-fit: cover;
+}
+
+.mp-group-card__icon :deep(svg) {
+  width: 28px;
+  height: 28px;
+}
+
+.mp-group-card__footer {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mp-group-card__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
 .mp-group-card__name {
@@ -706,21 +772,50 @@ onDeactivated(() => {
   font-size: 12px;
 }
 
+/* 轻量 ghost 操作：与文字同排、低对比度，不叠在封面上抢焦点 */
 .mp-group-card__actions {
-  position: absolute;
-  top: 4px;
-  right: 4px;
   display: inline-flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+  color: var(--sc-on-surface-hint);
+}
+
+.mp-group-card__actions :deep(.sc-button) {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  color: var(--sc-on-surface-hint);
+}
+
+.mp-back-bar {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px var(--sc-space-4);
+  border-top: 1px solid var(--sc-outline);
+  background: var(--sc-surface);
+}
+
+.mp-back-bar__name {
+  overflow: hidden;
+  color: var(--sc-on-surface-variant);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mp-selection-bar {
-  position: sticky;
-  bottom: 0;
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  padding: 10px 12px;
+  padding: 10px var(--sc-space-4);
   border-top: 1px solid var(--sc-outline);
   background: var(--sc-surface);
 }

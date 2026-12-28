@@ -139,7 +139,7 @@ export function useDocLibrary({ kind, viewer }) {
         realPath: row.id,
       });
       openFilePreview(
-        { kind: viewer, path: resolved.entries[resolved.index].path, name: row.name },
+        { ...row, ...resolved.entries[resolved.index], kind: viewer, photoPath: row.path },
         resolved.entries,
       );
       setMobileTitle(row.name);

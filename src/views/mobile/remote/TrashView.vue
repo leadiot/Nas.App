@@ -89,6 +89,13 @@ onDeactivated(() => {
   active.value = false;
 });
 
+function onSubmitSearch(event) {
+  // 提交时收起软键盘，便于立即查看结果
+  event?.currentTarget?.querySelector?.("input")?.blur?.();
+  document.activeElement?.blur?.();
+  applySearch();
+}
+
 function applySearch() {
   key.value = keyword.value.trim();
   reloadFirstPage();
@@ -178,15 +185,18 @@ async function confirmClear() {
     <ScPanel surface>
       <template #header>
         <!-- 搜索入口临时隐藏：待产品确认后移除 v-if 即可恢复，相关状态与逻辑保留 -->
-        <div class="mt-search" v-if="false">
-          <ScInputGroup>
-            <ScInput v-model="keyword" type="search" :placeholder="$t('files.table.searchPlaceholder')"
-              @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-            <ScButton :disabled="loading" @click="applySearch">
+        <form class="mt-search" v-if="false" @submit.prevent="onSubmitSearch">
+          <ScInputGroup class="mt-search__group">
+            <ScInput v-model="keyword" clearable size="large" type="search"
+              :placeholder="$t('files.table.searchPlaceholder')" :aria-label="$t('files.table.searchPlaceholder')"
+              @keyup.esc="clearSearch">
+              <template #prefix><ScIcon name="search" /></template>
+            </ScInput>
+            <ScButton type="primary" size="large" native-type="submit" :disabled="loading">
               {{ $t("common.action.search") }}
             </ScButton>
           </ScInputGroup>
-        </div>
+        </form>
       </template>
 
       <ScList :loading="loading && items.length === 0" :empty="!loading && items.length === 0" :divided="false">
@@ -245,9 +255,16 @@ async function confirmClear() {
 
 <style scoped>
 .mt-search {
-  display: flex;
-  flex-direction: column;
   padding: 10px 14px;
+}
+
+.mt-search__group {
+  display: flex;
+  width: 100%;
+}
+
+.mt-search__group :deep(.sc-input) {
+  flex: 1;
 }
 
 .mt-check {

@@ -436,7 +436,7 @@ onDeactivated(() => {
             @click="lib.openGroup(row)"
           >
             <img v-if="row.cover" class="pl-group-card__cover" :src="row.cover" loading="lazy" alt="" />
-            <span v-else class="pl-group-card__icon"><ScIcon :name="groupIcon()" /></span>
+            <span v-else class="pl-group-card__icon"><ScIcon :name="groupIcon()" :size="28" :filled="false" /></span>
             <span class="pl-group-card__body">
               <span class="pl-group-card__name">{{ groupDisplay(row) }}</span>
               <span class="pl-group-card__meta">{{ row.qty }} {{ $t("photo.group.photos") }}</span>
@@ -695,9 +695,14 @@ onDeactivated(() => {
   width: 48px;
   height: 48px;
   border-radius: 8px;
-  background: var(--sc-primary-container);
-  color: var(--sc-on-primary-container);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary-strong);
   object-fit: cover;
+}
+
+.pl-group-card__icon :deep(svg) {
+  width: 28px;
+  height: 28px;
 }
 
 .pl-group-card__body {

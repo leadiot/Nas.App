@@ -4,7 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScInput from "@/components/ScInput.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import {
   attachTag,
   detachTags,
@@ -21,12 +21,16 @@ const props = defineProps({
 });
 const emit = defineEmits(["changed"]);
 
+/** 快速标签最多平铺的个数，超出以提示文案引导输入关键字缩小范围。 */
+const QUICK_TAG_LIMIT = 10;
+
 const loading = ref(false);
 const busy = ref(false);
 const dict = ref([]);
 const byId = ref({});
 const union = ref([]);
 const keyword = ref("");
+const inputRef = ref(null);
 
 const ids = computed(() => [...new Set(props.resIds.map(String).filter(Boolean))]);
 /** 单文件才展示「已添加标签」；批量打标只提供输入与快速标签，避免误以为展示的是交集。 */
@@ -34,7 +38,7 @@ const single = computed(() => ids.value.length === 1);
 const assignedIds = computed(() =>
   new Set(union.value.map((tag) => String(tag.tag_id ?? tag.tagId))),
 );
-const suggestions = computed(() => {
+const matchedSuggestions = computed(() => {
   const key = keyword.value.trim().toLowerCase();
   const assigned = single.value ? assignedIds.value : new Set();
   return dict.value.filter(
@@ -43,6 +47,10 @@ const suggestions = computed(() => {
       (!key || tag.namec.toLowerCase().includes(key)),
   );
 });
+const suggestions = computed(() => matchedSuggestions.value.slice(0, QUICK_TAG_LIMIT));
+const hiddenSuggestionCount = computed(() =>
+  Math.max(0, matchedSuggestions.value.length - QUICK_TAG_LIMIT),
+);
 
 /** silent=true 时保留现有 chips 布局，待响应返回后一次性替换数据，避免增删标签时闪动。 */
 async function load(silent = false) {
@@ -79,6 +87,11 @@ function refsForTag(tagId) {
   );
 }
 
+/** 添加后（含通过快速标签添加）把焦点交回输入框，方便连续打标。 */
+function focusInput() {
+  nextTick(() => inputRef.value?.$el?.querySelector("input")?.focus());
+}
+
 async function addTag(tag) {
   if (busy.value) {
     return;
@@ -93,6 +106,7 @@ async function addTag(tag) {
     toastError(errorText(e));
   } finally {
     busy.value = false;
+    focusInput();
   }
 }
 
@@ -162,6 +176,7 @@ watch(() => props.resIds.join(","), () => load(), { immediate: true });
       <form class="mf-tags__add" @submit.prevent="addByInput">
         <ScInputGroup class="mf-tags__group">
           <ScInput
+            ref="inputRef"
             v-model="keyword"
             class="mf-tags__input"
             size="large"
@@ -179,7 +194,7 @@ watch(() => props.resIds.join(","), () => load(), { immediate: true });
             :title="$t('files.meta.addTag')"
             :aria-label="$t('files.meta.addTag')"
           >
-            <ScIcon name="add" :size="20" />
+            <ScIcon name="add" :size="18" />
           </ScButton>
         </ScInputGroup>
       </form>
@@ -194,10 +209,13 @@ watch(() => props.resIds.join(","), () => load(), { immediate: true });
             :disabled="busy"
             @click="addTag(tag)"
           >
-            <ScIcon name="add" :size="12" />
+            <ScIcon name="add" :size="14" />
             {{ tag.namec }}
           </button>
         </div>
+        <span v-if="hiddenSuggestionCount" class="mf-tags__suggest-more">
+          {{ $t("files.meta.moreTags", { count: hiddenSuggestionCount }) }}
+        </span>
       </div>
     </section>
   </div>
@@ -247,8 +265,8 @@ watch(() => props.resIds.join(","), () => load(), { immediate: true });
   padding: 4px 8px 4px 10px;
   border: 1px solid var(--sc-primary-border);
   border-radius: 16px;
-  background: var(--sc-primary-container);
-  color: var(--sc-on-primary-container);
+  background: var(--sc-primary-soft);
+  color: var(--sc-primary-strong);
   font-size: 13px;
 }
 
@@ -311,8 +329,8 @@ watch(() => props.resIds.join(","), () => load(), { immediate: true });
   flex: 1;
 }
 
-/* 图标按钮与 large 输入框等高，避免拼合处高低不齐 */
-.mf-tags__add-btn {
+/* 图标按钮与 large 输入框等高，提高特异性避免被 ScButton 的 --icon 规则覆盖 */
+.mf-tags__group :deep(.mf-tags__add-btn) {
   width: 40px;
   min-width: 40px;
   height: 40px;
@@ -348,5 +366,10 @@ watch(() => props.resIds.join(","), () => load(), { immediate: true });
 .mf-tags__suggest-item:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.mf-tags__suggest-more {
+  color: var(--sc-on-surface-hint);
+  font-size: 12px;
 }
 </style>

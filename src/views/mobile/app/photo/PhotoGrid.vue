@@ -132,8 +132,7 @@ function isSelected(item) {
 .mp-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
+  gap: 6px;
 }
 
 .mp-card {

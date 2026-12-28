@@ -82,6 +82,7 @@ export default {
   "files.meta.assignedTags": "已添加标签",
   "files.meta.addTagTitle": "添加标签",
   "files.meta.existingTags": "快速标签",
+  "files.meta.moreTags": "还有 {count} 个，输入关键字筛选",
   "files.meta.addTag": "添加标签",
   "files.meta.tagPlaceholder": "输入标签名，回车创建并添加",
   "files.meta.noTags": "暂无标签",

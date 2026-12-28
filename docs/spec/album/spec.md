@@ -11,7 +11,7 @@
 | 技术路线 | 路线 B：启用服务端相册分组与自建相册接口，客户端补齐强类型 Rust 命令与双端页面 |
 | 平台范围 | 桌面端与移动端同步上线，**只走首页快捷入口与「全部应用」列表，不占桌面侧边菜单** |
 | 内容范围 | 仅远端照片（`kind = 41`），**不含视频**，**不含私密空间**（客户端按空间段排除） |
-| 分组维度 | 月份、**地点（`nas_doc_image.location` 景点 / 区域）**、**标签（文件级 TAG 的图片视图）**、分类（自建相册）、人像，五项 + 「全部照片」 |
+| 分组维度 | 月份、**地点（`nas_doc_image.location` 景点 / 区域）**、**标签（文件级 TAG 的图片视图）**、分类（自建相册）、人像，五项 + 「全部」 |
 | 管理动作 | 查看、加入/移出相册、**手动打/删 TAG、写备注（文件级通用能力）**、批量选删、设为壁纸、分享；删除原文件（软删进回收站） |
 | 解析能力 | 展示后台 EXIF / GPS / 主色 / 人脸解析结果，支持智能筛选、照片详情、人像分组与重命名；地点聚合已落地（`nas_doc_image_location` 表统计景点 / 区域照片数，支持改名与自定义封面），人脸框叠加按服务端接口就绪情况分阶段 |
 | 缩略图（已落地） | 服务端 `GET /Api/NasFile/Vt/{id}` 输出 360px WebP（质量 80，保留透明），存量 `.jpg/.png` 首次访问按原图重编码；客户端网格走 `Vt`，404 逐项回退 `Vf` 原图，查看器始终 `Vf` |
@@ -38,7 +38,7 @@
 | 标签（**调整为文件级**） | `GET /NasResTag/List`（标签字典） | `GET /NasResFileTag/Files?kind=41`（文件级关联） | `id`, `namec`, `qty`；详见 `docs/spec/file-metadata/spec.md` |
 | 自建相册 | `/NasAppPhotoHeader/Pages` | `/NasAppPhotoHeader/Images` | `id`, `namec`, `qty`, `cover` |
 | 人像 | `/NasDocImageFaceGroup/Pages` | `/NasDocImageFaceGroup/Images` | `id`, `namec`, `qty`, `face_id`（默认展示人脸） |
-| 全部照片 | `GET /NasResFile/Pages?opt=2&kind=41&dir_id=0` | 同左 | `FileEntry` 现有结构 |
+| 全部 | `GET /NasResFile/Pages?opt=2&kind=41&dir_id=0` | 同左 | `FileEntry` 现有结构 |
 
 `/Images` 的 `NasDocImageDvo` 条目字段：`id`（`nas_doc_image` 分析记录主键，**不是文件 resId**）、`res_id`（`nas_res_file.id`，用于 Vf 预览、软删、分享、壁纸）、`dir_id`、`path`（服务端物理路径）、`name`、`size`、`width`、`height`、`shoot_time`、`shoot_date`、`exif_json`、`handle`、`result`、`update_time` 等。
 
@@ -138,7 +138,7 @@
 
 - `src/pageKeys.js` 已新增 `photoLibrary`（保留 `photo` / `photoImages` 常量不动，避免历史 key 冲突；`APP_PAGE_KEYS` 切到 `photoLibrary`）。
 - 桌面 `src/desktopNav.js`：**不加入侧边菜单 `BASE_MENU_GROUPS`**，只在 `desktopPages` 注册 `photoLibrary`；`quickEntries.js` 的 `ALL_APP_ENTRIES` 以 `photoLibrary` 替换旧 `photo` 入口（首页 4×3 网格保持不变，通过「更多 → 全部应用」进入）。`mobileNav.js`：`MOBILE_PAGES` 注册 `photoLibrary`，首页分区 `extras` 通过 `APP_PAGE_KEYS` 自动包含。
-- 双端页面结构一致：顶部分组 `ScTabs`（全部照片 / 月份 / 标签 / 分类 / 人像）+ 搜索 + 「筛选 / 选择 / 刷新 / 新建相册」操作 → 缩略图网格 → 底部选择操作条；点击照片进现有图片查看器，传入当前分组已加载列表作为翻页队列。
+- 双端页面结构一致：顶部分组 `ScTabs`（全部 / 月份 / 标签 / 分类 / 人像）+ 搜索 + 「筛选 / 选择 / 刷新 / 新建相册」操作 → 缩略图网格 → 底部选择操作条；点击照片进现有图片查看器，传入当前分组已加载列表作为翻页队列。
 - 相册分组（分类）左滑（移动）/ 行尾菜单（桌面）提供「重命名 / 删除相册」；相册内照片长按或右键提供「移出相册 / 加入相册」。
 - 管理动作矩阵（桌面用 `ScDialog` / `FileShareDialog`，移动用 `ScDialog` / `ScActionSheet`）：
 
@@ -169,7 +169,7 @@
 - 「标签」分组展示文件级 TAG 字典（`nas_res_tag`），点击进该标签下的图片网格（`kind=41`）；新建/重命名/删除字典与给照片打标签统一调用 `docs/spec/file-metadata/spec.md` 定义的**本端**文件级元数据界面组件（桌面 `views/desktop/file/`、移动 `views/mobile/file/`），各端只维护一套，不跨端共用。
 
 **2. 智能筛选层（T6，零服务端改动）**
-- 在「全部照片」加筛选面板，直接映射 `/NasDocImage/Pages` 现成参数：日期范围、主色、比例、格式、文件大小区间、文件名关键字、排序；人物筛选由 `/NasDocImageFaceGroup/Images` 取 `res_id` 集合做交集。
+- 在「全部」加筛选面板，直接映射 `/NasDocImage/Pages` 现成参数：日期范围、主色、比例、格式、文件大小区间、文件名关键字、排序；人物筛选由 `/NasDocImageFaceGroup/Images` 取 `res_id` 集合做交集。
 - 网格角标显示 `handle != Done` / `result == Failure` 的「解析中 / 解析失败」状态，让用户感知后台异步队列进度。
 
 **3. 单张详情层（T6）**

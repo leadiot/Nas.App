@@ -252,6 +252,13 @@ function onCrumb(index) {
   scrollToTop();
 }
 
+function onSubmitSearch(event) {
+  // 提交时收起软键盘，便于立即查看结果
+  event?.currentTarget?.querySelector?.("input")?.blur?.();
+  document.activeElement?.blur?.();
+  submitSearch();
+}
+
 function submitSearch() {
   closeOpenSwipe();
   applySearch();
@@ -313,18 +320,18 @@ async function openPreview(row) {
       );
       const rows = siblings.length ? siblings : [row];
       await Promise.all(rows.map((item) => ensureUrl(item, kind)));
-      // 同类型兄弟文件组成歌单/图集，地址直接交给移动端查看器
+      // 同类型兄弟文件组成歌单/图集，地址直接交给移动端查看器；
+      // 透传原始行字段供信息侧栏展示，path 给播放器显示原图，photoPath 保留虚拟路径。
       const entries = rows.map((item) => ({
+        ...item,
         name: item.name,
         path: mediaUrls.get(mediaCacheKey(item, kind)) || "",
+        photoPath: item.path,
         resId: String(item.id),
         local: false,
       }));
       const current = entries[rows.findIndex((item) => item.id === row.id)] ?? entries[0];
-      openFilePreview(
-        { kind, path: current.path, name: current.name, resId: current.resId, local: false },
-        entries,
-      );
+      openFilePreview({ ...current, kind, local: false }, entries);
     }
 
     // 查看器页顶栏显示文件名，返回/切页时由导航统一清空
@@ -370,15 +377,18 @@ function onRowClick(row) {
     <ScPanel surface>
       <template #header>
         <!-- 搜索入口临时隐藏：待产品确认后移除 v-if 即可恢复，相关状态与逻辑保留 -->
-        <div class="mr-search" v-if="false">
-          <ScInputGroup>
-            <ScInput v-model="keyword" type="search" :placeholder="$t('files.table.searchPlaceholder')"
-              @keyup.enter="submitSearch" @keyup.esc="resetSearch" />
-            <ScButton :disabled="loading" @click="submitSearch">
+        <form class="mr-search" v-if="false" @submit.prevent="onSubmitSearch">
+          <ScInputGroup class="mr-search__group">
+            <ScInput v-model="keyword" clearable size="large" type="search"
+              :placeholder="$t('files.table.searchPlaceholder')" :aria-label="$t('files.table.searchPlaceholder')"
+              @keyup.esc="resetSearch">
+              <template #prefix><ScIcon name="search" /></template>
+            </ScInput>
+            <ScButton type="primary" size="large" native-type="submit" :disabled="loading">
               {{ $t("common.action.search") }}
             </ScButton>
           </ScInputGroup>
-        </div>
+        </form>
 
         <div class="path-nav sc-margin">
           <ScBreadcrumb :items="crumbItems" :aria-label="$t('common.field.path')" @select="onCrumb" />
@@ -494,9 +504,16 @@ function onRowClick(row) {
 }
 
 .mr-search {
-  display: flex;
-  flex-direction: column;
   padding: 10px 14px;
+}
+
+.mr-search__group {
+  display: flex;
+  width: 100%;
+}
+
+.mr-search__group :deep(.sc-input) {
+  flex: 1;
 }
 
 .mr-name {

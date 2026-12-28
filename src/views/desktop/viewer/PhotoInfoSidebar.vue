@@ -100,8 +100,6 @@ watch(tabs, (list) => {
   --sc-primary-border: #3a5b93;
   --sc-primary-strong: #96beff;
   --sc-on-primary: #12161b;
-  --sc-primary-container: #22375a;
-  --sc-on-primary-container: #d6e5ff;
   --sc-focus-ring: #75a8ff;
 
   display: flex;

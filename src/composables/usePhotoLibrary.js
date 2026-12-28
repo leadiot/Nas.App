@@ -210,7 +210,7 @@ export function usePhotoLibrary() {
     await loadGroups();
   }
 
-  /** 拉取图片网格：全部照片支持搜索与智能筛选，分组内按双策略回退由 Rust 处理。 */
+  /** 拉取图片网格：全部支持搜索与智能筛选，分组内按双策略回退由 Rust 处理。 */
   async function loadPhotos(reset = false) {
     if (state.photoLoading || (state.tab !== "all" && !state.activeGroup)) {
       return;
@@ -312,7 +312,7 @@ export function usePhotoLibrary() {
   function setKeyword(value) {
     state.keyword = String(value ?? "");
     if (state.inGroup) {
-      // 分组内不支持服务端关键字过滤，仅全部照片生效
+      // 分组内不支持服务端关键字过滤，仅全部生效
       return;
     }
     loadPhotos(true);

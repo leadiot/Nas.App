@@ -18,9 +18,13 @@ export async function resolveMediaEntries(rows, urlOf, activeIndex, radius = 4) 
     const urls = await Promise.all(batch.map((item) => urlOf(item.id)));
     batch.forEach((item, index) => {
       const resId = String(item.resId ?? item.id ?? "");
-      // 保留删除凭证：远端按 resId 走软删除 + 清空回收站，本地按 path 直接删除。
+      // 透传原始行全部字段（size / updateTimes / exifJson 等），供信息侧栏展示；
+      // path 给播放器显示原图，photoPath 保留服务端虚拟路径。
+      // 同时保留删除凭证：远端按 resId 走软删除 + 清空回收站，本地按 path 直接删除。
       entries.push({
+        ...item,
         path: urls[index],
+        photoPath: item.photoPath ?? item.path,
         name: item.name || "",
         resId,
         local: item.local !== undefined ? Boolean(item.local) : !resId,

@@ -169,7 +169,7 @@ function openPreview(entry) {
   const siblings = ["image", "audio"].includes(kind)
     ? entries.value
       .filter((item) => !item.isDir && mediaKind(item.name) === kind)
-      .map((item) => ({ path: item.realPath, name: item.name }))
+      .map((item) => ({ ...item, path: item.realPath, photoPath: item.path }))
     : [];
   recordAccess({
     resType: 0,
@@ -179,7 +179,7 @@ function openPreview(entry) {
     path: entry.path,
     realPath: entry.realPath,
   });
-  openFilePreview({ kind, path: entry.realPath, name: entry.name, local: true }, siblings);
+  openFilePreview({ ...entry, kind, path: entry.realPath, photoPath: entry.path, local: true }, siblings);
   // 查看器页顶栏显示文件名，返回/切页时由导航统一清空
   setMobileTitle(entry.name);
   goTo(VIEWER_PAGE_KEYS[kind]);

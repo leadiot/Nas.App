@@ -82,6 +82,7 @@ export default {
   "files.meta.assignedTags": "已新增標籤",
   "files.meta.addTagTitle": "新增標籤",
   "files.meta.existingTags": "快速標籤",
+  "files.meta.moreTags": "還有 {count} 個，輸入關鍵字篩選",
   "files.meta.addTag": "新增標籤",
   "files.meta.tagPlaceholder": "輸入標籤名稱，Enter 建立並新增",
   "files.meta.noTags": "暫無標籤",

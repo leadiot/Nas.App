@@ -48,7 +48,7 @@ pub async fn photo_group_images(
     .await
 }
 
-/// 全部照片（公开空间，kind=41）。
+/// 全部（公开空间，kind=41）。
 #[tauri::command]
 pub async fn photo_all_images(
     state: tauri::State<'_, AppState>,

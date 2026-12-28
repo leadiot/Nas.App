@@ -31,7 +31,9 @@ export function openFilePreview(file, entries = []) {
   state.name = file?.name ?? "";
   state.resId = file?.resId ? String(file.resId) : "";
   state.local = Boolean(file?.local);
-  state.entries = Array.isArray(entries) ? entries.map((item) => ({ ...item })) : [];
+  // 未传同目录列表但有可预览地址时（如首页/搜索单文件打开），保留目标行完整字段供信息侧栏展示。
+  const list = Array.isArray(entries) ? entries.map((item) => ({ ...item })) : [];
+  state.entries = list.length ? list : state.path ? [{ ...file }] : [];
   state.index = Math.max(
     0,
     state.entries.findIndex((item) => item.path === state.path),

@@ -1,6 +1,6 @@
 export default {
   "photo.library.title": "相簿",
-  "photo.tab.all": "全部照片",
+  "photo.tab.all": "全部",
   "photo.tab.date": "月份",
   "photo.tab.location": "地點",
   "photo.tab.tag": "標籤",
@@ -66,7 +66,6 @@ export default {
   "photo.info.location": "拍攝地點",
   "photo.info.coords": "經緯度",
   "photo.info.exif": "EXIF 資訊",
-  "photo.info.noExif": "暫無 EXIF 資訊",
   "photo.info.cameraMake": "廠商",
   "photo.info.cameraModel": "機型",
   "photo.info.lensModel": "鏡頭",

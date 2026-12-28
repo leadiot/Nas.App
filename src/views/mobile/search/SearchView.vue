@@ -119,6 +119,13 @@ function onClear() {
 // 每次搜索递增序号，过期响应直接丢弃，避免连续搜索时旧结果覆盖新结果。
 let searchSeq = 0;
 
+function onSubmitSearch(event) {
+  // 提交时收起软键盘，便于立即查看结果
+  event?.currentTarget?.querySelector?.("input")?.blur?.();
+  document.activeElement?.blur?.();
+  performSearch();
+}
+
 async function performSearch(value = keyword.value) {
   const text = String(value ?? "").trim();
   keyword.value = text;
@@ -224,7 +231,7 @@ onActivated(() => {
 
 <template>
   <ScPage :title="$t('common.action.search')">
-    <form class="sv-search-form" @submit.prevent="performSearch()">
+    <form class="sv-search-form" @submit.prevent="onSubmitSearch">
       <ScInputGroup class="sv-search-group">
         <ScInput v-model="keyword" clearable size="large" type="search"
           :placeholder="$t('home.search.hint')" :aria-label="$t('home.search.hint')" @clear="onClear">
