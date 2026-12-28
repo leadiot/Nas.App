@@ -12,6 +12,7 @@ import ScTable from "@/components/ScTable.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import SecretLockCard from "@/views/desktop/remote/SecretLockCard.vue";
 import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
 import { fileMetaCaps } from "@/composables/useFileMeta";
@@ -183,6 +184,10 @@ function onUnlocked(value) {
   reset();
 }
 
+const moreItems = [{ key: "lock", labelKey: "files.private.lock" }];
+function onMore(key) {
+  if (key === "lock") lock();
+}
 function lock() {
   token.value = "";
   locked.value = true;
@@ -192,9 +197,19 @@ function lock() {
 <template>
   <ScPage fill :title="$t('common.space.secret')" :description="$t('files.private.description')">
     <template #actions>
-      <ScButton v-if="!locked" @click="lock">
-        {{ $t("files.private.lock") }}
-      </ScButton>
+      <template v-if="!locked">
+        <ScInputGroup>
+          <input v-model="keyword" class="input" type="search"
+            :placeholder="$t('files.table.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+          <ScButton @click="applySearch">
+            {{ $t("common.action.search") }}
+          </ScButton>
+        </ScInputGroup>
+        <ScButton icon :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" :disabled="loading" @click="load">
+          <ScIcon name="refresh" />
+        </ScButton>
+        <ScPopupMenu :items="moreItems" align="end" @select="onMore" />
+      </template>
     </template>
 
     <SecretLockCard v-if="locked" @unlocked="onUnlocked" />
@@ -204,9 +219,6 @@ function lock() {
         <div class="toolbar-group">
           <ScButton :disabled="!canGoUp || loading" @click="goUp">
             {{ $t("common.action.up") }}
-          </ScButton>
-          <ScButton :disabled="loading" @click="load">
-            {{ $t("common.action.refresh") }}
           </ScButton>
           <ScButton type="primary" :disabled="busy" @click="openCreate">
             {{ $t("files.action.newFolder") }}
@@ -221,15 +233,6 @@ function lock() {
           <ScButton type="danger" :disabled="busy || selectedIds.length === 0" @click="openDelete" v-if="false">
             {{ $t("common.action.delete") }}
           </ScButton>
-        </div>
-        <div class="toolbar-group">
-          <ScInputGroup>
-            <input v-model="keyword" class="input" type="search"
-              :placeholder="$t('files.table.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-            <ScButton @click="applySearch">
-              {{ $t("common.action.search") }}
-            </ScButton>
-          </ScInputGroup>
         </div>
       </div>
 

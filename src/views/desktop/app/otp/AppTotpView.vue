@@ -8,6 +8,7 @@ import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import ScTable from "@/components/ScTable.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import { getSetting, otpDelete, otpImport, otpList, otpSave, otpSync, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -56,6 +57,10 @@ const canNext = computed(() => page.value < totalPages.value);
 watch(totalPages, (pages) => {
   if (page.value > pages) page.value = pages || 1;
 });
+const moreItems = computed(() => [{ key: "sync", labelKey: "common.action.sync", disabled: syncing.value }]);
+function onMore(key) {
+  if (key === "sync") sync();
+}
 function applySearch() { key.value = keyword.value.trim(); page.value = 1; }
 function clearSearch() { keyword.value = ""; applySearch(); }
 function changePage(delta) { page.value = Math.min(Math.max(1, page.value + delta), totalPages.value || 1); }
@@ -146,19 +151,20 @@ onBeforeUnmount(stopTimer);
 <template>
   <ScPage fill :title="$t('menu.app.totp')" :description="$t('app.totp.description')">
     <template #actions>
-      <ScButton :disabled="syncing" @click="sync">{{ $t("common.action.sync") }}</ScButton>
+      <ScInputGroup>
+        <input v-model="keyword" class="input" type="search" :placeholder="$t('common.placeholder.search')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+        <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
+      </ScInputGroup>
+      <ScButton icon :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" :disabled="loading" @click="load">
+        <ScIcon name="refresh" />
+      </ScButton>
+      <ScPopupMenu :items="moreItems" align="end" @select="onMore" />
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
         <ScButton @click="openUri">{{ $t("app.totp.uri") }}</ScButton>
         <ScButton type="primary" @click="openCreate">{{ $t("app.totp.manual") }}</ScButton>
         <ScButton type="danger" :disabled="!selected.length" @click="deleteOpen = true">{{ $t("common.action.delete") }}</ScButton>
-      </div>
-      <div class="toolbar-group">
-        <ScInputGroup>
-          <input v-model="keyword" class="input" type="search" :placeholder="$t('common.placeholder.search')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
-        </ScInputGroup>
       </div>
     </div>
     <ScTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('app.totp.empty')" @row-dblclick="openEdit">

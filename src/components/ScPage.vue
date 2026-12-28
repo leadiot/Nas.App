@@ -205,6 +205,7 @@ usePageMeta(
   display: flex;
   align-items: center;
   gap: var(--sc-space-2);
+  flex-wrap: wrap;
 }
 
 /* ===== 主体 ===== */

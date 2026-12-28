@@ -37,6 +37,8 @@
 - 照片信息组件双端共用：桌面与移动端的 `PhotoInfoDialog`、`PhotoInfoContent` 合并到 `src/views/common/`，信息对话框统一为普通 `ScDialog`（宽 `min(520px, calc(100vw - 32px))`、内容 62vh 独立滚动、底部「关闭」按钮），信息内容以桌面端布局与样式为准，避免双端字段与 EXIF 展示再次跑偏。
 - 底部操作表 `ScActionSheet` 增加高度约束：整面板 `max-height: 80dvh`（兼容回退 `80vh`），标题与「取消」固定、仅选项列表区独立滚动（`overscroll-behavior: contain`），相册较多时「加入相册」不再把标题顶出屏幕。
 - 补齐 `ScPage` 的 `layout="fill"` 滚动语义（双端一致）：`.sc-page__header` 固定、`.sc-page__body--fill` 成为唯一内容滚动层（`overflow-y: auto` + `overscroll-behavior: contain`），桌面相册及各 `fill` 页不再由外层 `.view` 带动页头一起滚动；同步 `useLoadMore` 与移动端 `SyncView` / `LogsView` 的滚动根识别链（`.sc-panel__body` → `.sc-page__body` → `.host-body`）。
+- 桌面端列表页页头统一为相册口径：搜索框（`ScInputGroup`）与图标刷新按钮上移到 `ScPage #actions`（刷新统一为重新加载当前列表，同步仍为独立动作），原 `#actions` 的操作收进 `ScPopupMenu` ⋮ 菜单，内容区 `.toolbar` 其余组件位置不变；相册页头结构同步对齐。扩展 `ScPopupMenu` 支持 `divider` 分隔线与 `danger` 危险项标红，`ScPage #actions` 补 `flex-wrap: wrap`。
+- 桌面端细节收敛：`ScPopupMenu` 内置 ⋮ 触发按钮直接复用 `ScButton`（桌面 `icon`、移动 `variant="on-primary" icon`），与页头刷新图标按钮完全同源，并补 `platform` 属性供主色底 appbar 预览指定外观；相册与待办页刷新按钮统一为 `ScButton icon`；待办快速添加框改用 `ScInputGroup` + 「添加」文字按钮，页面改 `layout="fill"` 使页头固定、内容区内部滚动；便签页改 `layout="fill"` 并改为 flex 自适应高度，笔记列表默认隐藏滚动条（仍可滚动）；我的分享桌面端增加按文件名 / 备注 / 链接的页内搜索，刷新移入页头图标按钮，底部分页栏补齐总数、已选数与页码信息，与文本文档列表一致。
 
 ### 修复
 - 修复桌面相册选择态鼠标经过照片时照片卡片盖住底部选择栏：卡片 hover / 展开菜单的 `z-index`（20 / 30）高于 `position: sticky` 的选择栏，给 `.pl-selection-bar` 补 `z-index: 35`，使其始终位于照片网格之上、弹层之下。

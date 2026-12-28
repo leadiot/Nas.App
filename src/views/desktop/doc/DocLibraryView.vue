@@ -193,8 +193,8 @@ watch(
 
 <template>
   <ScPage fill :title="title" :description="description">
-    <div class="toolbar doc-toolbar">
-      <ScInputGroup class="toolbar-group">
+    <template #actions>
+      <ScInputGroup>
         <input
           v-model="keyword"
           class="input"
@@ -207,7 +207,10 @@ watch(
           {{ t("common.action.search") }}
         </ScButton>
       </ScInputGroup>
-    </div>
+      <ScButton icon :title="t('common.action.refresh')" :aria-label="t('common.action.refresh')" :disabled="loading" @click="load">
+        <ScIcon name="refresh" />
+      </ScButton>
+    </template>
 
     <div v-if="error" class="notice">{{ error }}</div>
     <div v-else-if="notice" class="notice">{{ notice }}</div>

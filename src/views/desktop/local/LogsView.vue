@@ -442,11 +442,25 @@ onBeforeUnmount(() => {
     :title="$t('menu.system.logs')"
     :description="$t('sync.logs.description')"
   >
+    <template #actions>
+      <ScInputGroup>
+        <input
+          v-model="filters.keyword"
+          class="input"
+          type="search"
+          :placeholder="$t('sync.logs.keywordPlaceholder')"
+          @keyup.enter="search"
+        />
+        <ScButton :disabled="loading" @click="search">
+          {{ $t("common.action.search") }}
+        </ScButton>
+      </ScInputGroup>
+      <ScButton icon :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" :disabled="loading" @click="load">
+        <ScIcon name="refresh" />
+      </ScButton>
+    </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <ScButton :disabled="loading" @click="load">
-          {{ $t("common.action.refresh") }}
-        </ScButton>
         <ScButton
           :disabled="busy || selectedIds.length === 0"
           @click="retrySelected"
@@ -464,18 +478,6 @@ onBeforeUnmount(() => {
         </ScButton>
       </div>
       <div class="toolbar-group">
-        <ScInputGroup>
-          <input
-            v-model="filters.keyword"
-            class="input"
-            type="search"
-            :placeholder="$t('sync.logs.keywordPlaceholder')"
-            @keyup.enter="search"
-          />
-          <ScButton :disabled="loading" @click="search">
-            {{ $t("common.action.search") }}
-          </ScButton>
-        </ScInputGroup>
         <ScButton @click="advancedOpen = true">
           {{ $t("sync.logs.advanced") }}
         </ScButton>

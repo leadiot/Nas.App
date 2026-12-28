@@ -18,7 +18,7 @@ import {
   useContacts,
 } from "@/composables/useContacts";
 
-const { rows, selected, busy, loading, error, notice, sync, save, remove, importFile, exportFile } = useContacts();
+const { rows, selected, busy, loading, error, notice, load, sync, save, remove, importFile, exportFile } = useContacts();
 const PAGE_SIZE = 10;
 const keyword = ref("");
 const key = ref("");
@@ -48,6 +48,11 @@ const exportItems = [
   { key: "file", labelKey: "common.action.exportFile" },
   { key: "system", labelKey: "app.contacts.exportSystem", disabled: true },
 ];
+const moreItems = computed(() => [{ key: "sync", labelKey: "common.action.sync", disabled: busy.value }]);
+
+function onMore(key) {
+  if (key === "sync") sync();
+}
 
 const columns = [
   { key: "name", label: "app.contacts.name" },
@@ -143,7 +148,14 @@ function chooseFile(event) {
 <template>
   <ScPage fill :title="$t('menu.app.contacts')" :description="$t('app.contacts.description')">
     <template #actions>
-      <ScButton :disabled="busy" @click="sync">{{ $t("common.action.sync") }}</ScButton>
+      <ScInputGroup>
+        <input v-model="keyword" class="input" type="search" :placeholder="$t('common.placeholder.search')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+        <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
+      </ScInputGroup>
+      <ScButton icon :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" :disabled="loading" @click="load">
+        <ScIcon name="refresh" />
+      </ScButton>
+      <ScPopupMenu :items="moreItems" align="end" @select="onMore" />
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
@@ -161,12 +173,6 @@ function chooseFile(event) {
           </template>
         </ScPopupMenu>
         <ScButton type="danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.action.delete") }}</ScButton>
-      </div>
-      <div class="toolbar-group">
-        <ScInputGroup>
-          <input v-model="keyword" class="input" type="search" :placeholder="$t('common.placeholder.search')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
-        </ScInputGroup>
       </div>
       <input ref="fileInput" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden @change="chooseFile" />
     </div>

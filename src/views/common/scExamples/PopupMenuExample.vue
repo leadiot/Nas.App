@@ -26,8 +26,8 @@ const items = [
 <\/script>
 
 <template>
-  <!-- 不传 #trigger：内置 more 图标触发，align=end 贴右（appbar 场景） -->
-  <ScPopupMenu :items="items" align="end" @select="onSelect" />
+  <!-- 不传 #trigger：内置 more 图标触发，align=end 贴右（主色底 appbar 场景） -->
+  <ScPopupMenu :items="items" align="end" platform="mobile" @select="onSelect" />
 
   <!-- 传 #trigger：自定义按钮，v-bind="bind" 补齐 ARIA 与开关 -->
   <ScPopupMenu :items="items" @select="onSelect">
@@ -44,6 +44,7 @@ const propsInfo = [
   { name: "align", type: "start | end", default: '"start"', desc: "弹出层左 / 右贴边；appbar 右侧菜单传 end" },
   { name: "ariaLabel", type: "string", default: '""', desc: "内置触发按钮的无障碍名称，默认 $t('common.field.actions')" },
   { name: "disabled", type: "boolean", default: "false", desc: "禁用触发按钮，同时透传给 #trigger 的 bind" },
+  { name: "platform", type: '"" | "desktop" | "mobile"', default: '""', desc: "强制内置触发按钮平台外观，留空按 isMobile() 自动判定" },
   { name: "#trigger", type: "slot", default: "内置 more 图标", desc: "作用域 { open, toggle, bind }，bind 含 aria-haspopup / aria-expanded / disabled / onClick" },
   { name: "select", type: "event", default: "—", desc: "选中菜单项时触发，参数为 item.key" },
   { name: "关闭", type: "—", default: "—", desc: "系统返回键（useBackHandler）、外部点击、Escape 均由组件内收起" },
@@ -57,7 +58,7 @@ const propsInfo = [
     <div style="display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 420px">
       <div style="display: inline-flex; align-items: center; gap: 12px; padding: 4px 8px; border-radius: var(--sc-radius-md); background: var(--sc-primary)">
         <span style="color: var(--sc-on-primary); font-size: var(--sc-font-lg)">应用标题</span>
-        <ScPopupMenu :items="items" align="end" @select="last = $event" />
+        <ScPopupMenu :items="items" align="end" platform="mobile" @select="last = $event" />
       </div>
       <div style="display: flex; gap: 12px; align-items: flex-start">
         <ScPopupMenu :items="items" @select="last = $event">

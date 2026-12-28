@@ -186,13 +186,22 @@ onMounted(async () => {
 
 <template>
   <ScPage fill :title="$t('common.space.public')" :description="$t('files.remote.description')">
+    <template #actions>
+      <ScInputGroup>
+        <input v-model="keyword" class="input" type="search"
+          :placeholder="$t('files.table.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+        <ScButton @click="applySearch">
+          {{ $t("common.action.search") }}
+        </ScButton>
+      </ScInputGroup>
+      <ScButton icon :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" :disabled="loading" @click="load">
+        <ScIcon name="refresh" />
+      </ScButton>
+    </template>
     <div class="toolbar">
       <div class="toolbar-group">
         <ScButton :disabled="!canGoUp || loading" @click="goUp">
           {{ $t("common.action.up") }}
-        </ScButton>
-        <ScButton :disabled="loading" @click="load">
-          {{ $t("common.action.refresh") }}
         </ScButton>
         <ScButton type="primary" :disabled="busy" @click="openCreate">
           {{ $t("files.action.newFolder") }}
@@ -207,15 +216,6 @@ onMounted(async () => {
         <ScButton type="danger" :disabled="busy || selectedIds.length === 0" @click="openDelete" v-if="false">
           {{ $t("common.action.delete") }}
         </ScButton>
-      </div>
-      <div class="toolbar-group">
-        <ScInputGroup>
-          <input v-model="keyword" class="input" type="search"
-            :placeholder="$t('files.table.searchPlaceholder')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <ScButton @click="applySearch">
-            {{ $t("common.action.search") }}
-          </ScButton>
-        </ScInputGroup>
       </div>
     </div>
 

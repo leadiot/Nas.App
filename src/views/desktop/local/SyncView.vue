@@ -213,19 +213,21 @@ onActivated(() => {
 
 <template>
   <ScPage fill :title="folderName" :description="$t('sync.files.description')">
+    <template #actions>
+      <ScInputGroup>
+        <input v-model="keyword" class="input" type="search" :placeholder="$t('files.table.searchPlaceholder')"
+          :disabled="!activeFolder.id" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+        <ScButton :disabled="loading || !activeFolder.id" @click="applySearch">
+          {{ $t("common.action.search") }}
+        </ScButton>
+      </ScInputGroup>
+      <ScButton icon :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" :disabled="loading || !stack.length" @click="refresh">
+        <ScIcon name="refresh" />
+      </ScButton>
+    </template>
     <div class="toolbar">
       <div class="toolbar-group">
         <ScButton @click="goUp">{{ $t("common.action.up") }}</ScButton>
-        <ScButton :disabled="loading || !stack.length" @click="refresh">{{ $t("common.action.refresh") }}</ScButton>
-      </div>
-      <div class="toolbar-group">
-        <ScInputGroup>
-          <input v-model="keyword" class="input" type="search" :placeholder="$t('files.table.searchPlaceholder')"
-            :disabled="!activeFolder.id" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <ScButton :disabled="loading || !activeFolder.id" @click="applySearch">
-            {{ $t("common.action.search") }}
-          </ScButton>
-        </ScInputGroup>
       </div>
     </div>
 

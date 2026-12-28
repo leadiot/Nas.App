@@ -3,7 +3,9 @@
  */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScSelect from "@/components/ScSelect.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -262,6 +264,18 @@ function search() {
   load(current.value?.id ?? "");
 }
 
+const moreItems = computed(() => [
+  { key: "create", labelKey: "app.notes.create" },
+  { key: "divider", divider: true },
+  { key: "sync", labelKey: "common.action.sync", disabled: syncing.value || loading.value },
+  { key: "showArchived", labelKey: "app.notes.showArchived" },
+]);
+function onMore(key) {
+  if (key === "create") createNote();
+  else if (key === "sync") syncRemote();
+  else if (key === "showArchived") showArchived.value = !showArchived.value;
+}
+
 /** 手动与远端同步：先上传本地较新便签，再拉取远端较新便签。 */
 async function syncRemote() {
   if (syncing.value) {
@@ -316,31 +330,26 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ScPage :title="$t('menu.app.notes')" :description="$t('app.notes.description')">
+  <ScPage layout="fill" :title="$t('menu.app.notes')" :description="$t('app.notes.description')">
     <template #actions>
-      <ScButton :disabled="loading" @click="search">{{ $t("common.action.refresh") }}</ScButton>
-      <ScButton type="primary" @click="createNote">{{ $t("app.notes.create") }}</ScButton>
-      <ScButton :disabled="syncing || loading" @click="syncRemote">
-        {{ syncing ? $t("common.state.syncing") : $t("common.action.sync") }}
+      <ScInputGroup>
+        <input
+          v-model="keyword"
+          class="input"
+          type="search"
+          :placeholder="$t('app.notes.searchPlaceholder')"
+          @keyup.enter="search"
+        />
+        <ScButton :disabled="loading" @click="search">{{ $t("common.action.search") }}</ScButton>
+      </ScInputGroup>
+      <ScButton icon :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" :disabled="loading" @click="search">
+        <ScIcon name="refresh" />
       </ScButton>
-      <label class="note-toggle">
-        <input v-model="showArchived" type="checkbox" />
-        {{ $t("app.notes.showArchived") }}
-      </label>
+      <ScPopupMenu :items="moreItems" align="end" @select="onMore" />
     </template>
 
     <div class="note-layout" tabindex="-1" @keydown.ctrl.s.prevent="saveNow" @keydown.ctrl.n.prevent="createNote">
       <aside class="note-list">
-        <ScInputGroup class="note-search">
-          <input
-            v-model="keyword"
-            class="input"
-            type="search"
-            :placeholder="$t('app.notes.searchPlaceholder')"
-            @keyup.enter="search"
-          />
-          <ScButton :disabled="loading" @click="search">{{ $t("common.action.search") }}</ScButton>
-        </ScInputGroup>
 
         <div class="note-items">
           <p v-if="loading" class="note-empty">{{ $t("common.state.loading") }}</p>
@@ -448,9 +457,9 @@ onBeforeUnmount(() => {
 
 .note-layout {
   display: flex;
+  flex: 1;
   gap: 16px;
-  height: calc(100vh - 230px);
-  min-height: 420px;
+  min-height: 0;
   outline: none;
 }
 
@@ -465,19 +474,15 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.note-search {
-  display: flex;
-  padding: 12px;
-  border-bottom: 1px solid var(--sc-outline);
-}
-
-.note-search > .input {
-  flex: 1;
-}
-
 .note-items {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.note-items::-webkit-scrollbar {
+  display: none;
 }
 
 .note-empty {

@@ -459,30 +459,27 @@ onDeactivated(() => {
     </template>
 
     <template #actions>
-      <div class="pl-toolbar">
-        <ScInputGroup>
-          <input
-            v-model="keyword"
-            class="input"
-            type="search"
-            :placeholder="$t('photo.action.search')"
-            @input="onKeywordInput"
-            @keyup.enter="submitSearch"
-            @keyup.esc="clearSearch"
-          />
-          <ScButton @click="submitSearch">{{ $t("common.action.search") }}</ScButton>
-        </ScInputGroup>
-        <ScButton
-          variant="text"
-          icon
-          :title="$t('photo.action.refresh')"
-          :aria-label="$t('photo.action.refresh')"
-          @click="lib.refresh()"
-        >
-          <ScIcon name="refresh" />
-        </ScButton>
-        <ScPopupMenu :items="moreItems" align="end" @select="onMore" />
-      </div>
+      <ScInputGroup>
+        <input
+          v-model="keyword"
+          class="input"
+          type="search"
+          :placeholder="$t('photo.action.search')"
+          @input="onKeywordInput"
+          @keyup.enter="submitSearch"
+          @keyup.esc="clearSearch"
+        />
+        <ScButton @click="submitSearch">{{ $t("common.action.search") }}</ScButton>
+      </ScInputGroup>
+      <ScButton
+        icon
+        :title="$t('photo.action.refresh')"
+        :aria-label="$t('photo.action.refresh')"
+        @click="lib.refresh()"
+      >
+        <ScIcon name="refresh" />
+      </ScButton>
+      <ScPopupMenu :items="moreItems" align="end" @select="onMore" />
     </template>
 
     <div class="pl-body">
@@ -707,13 +704,6 @@ onDeactivated(() => {
 </template>
 
 <style scoped>
-.pl-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .pl-crumb__sep {
   margin: 0 6px;
   color: var(--sc-on-surface-hint);

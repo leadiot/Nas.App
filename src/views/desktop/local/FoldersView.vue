@@ -274,11 +274,13 @@ onDeactivated(stopStatusTimer);
 
 <template>
   <ScPage fill :title="$t('menu.space.folders')" :description="$t('sync.folders.description')">
+    <template #actions>
+      <ScButton icon :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" :disabled="loading || busy" @click="refresh">
+        <ScIcon name="refresh" />
+      </ScButton>
+    </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <ScButton :disabled="loading || busy" @click="refresh">
-          {{ $t("common.action.refresh") }}
-        </ScButton>
         <ScButton type="primary" :disabled="busy" @click="openCreate">
           {{ $t("sync.folders.create") }}
         </ScButton>

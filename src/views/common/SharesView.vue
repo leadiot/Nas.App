@@ -6,6 +6,7 @@ import { computed, onActivated, onMounted, ref } from "vue";
 import ScButton from "@/components/ScButton.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScInput from "@/components/ScInput.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
@@ -49,8 +50,11 @@ const SWIPE_ACTIONS = [
   { key: "revoke", label: t("share.action.revoke"), variant: "danger" },
 ];
 
+const PAGE_SIZE = 50;
 const items = ref([]);
 const selectedIds = ref([]);
+const keyword = ref("");
+const key = ref("");
 const page = ref(1);
 const totalItems = ref(0);
 const loading = ref(false);
@@ -64,13 +68,31 @@ usePageToast({ error, notice });
 
 const canPrev = computed(() => page.value > 1);
 const canNext = computed(() => items.value.length < totalItems.value);
+const totalPages = computed(() => Math.ceil(totalItems.value / PAGE_SIZE));
+const canNextPage = computed(() => page.value < totalPages.value);
+const visibleItems = computed(() => {
+  const search = key.value.toLowerCase();
+  if (!search) return items.value;
+  return items.value.filter((row) =>
+    [row.fileName, row.note, row.url].some((value) => String(value || "").toLowerCase().includes(search)),
+  );
+});
+
+function applySearch() {
+  key.value = keyword.value.trim().toLowerCase();
+}
+
+function clearSearch() {
+  keyword.value = "";
+  applySearch();
+}
 
 async function load(targetPage = 1, append = false) {
   if (loading.value) return;
   loading.value = true;
   error.value = "";
   try {
-    const data = await fetchShares(targetPage, 50);
+    const data = await fetchShares(targetPage, PAGE_SIZE);
     const rows = data?.items || [];
     items.value = append ? [...items.value, ...rows] : rows;
     totalItems.value = Number(data?.totalItems || 0);
@@ -87,7 +109,7 @@ async function load(targetPage = 1, append = false) {
 
 function changePage(delta) {
   const next = page.value + delta;
-  if (next < 1) return;
+  if (next < 1 || next > (totalPages.value || 1)) return;
   load(next, false);
 }
 
@@ -149,9 +171,14 @@ onActivated(() => load(1, false));
 
 <template>
   <ScPage fill :title="$t('share.myShares')" :description="$t('share.description')">
-    <!-- 移动端：刷新移入宿主顶栏图标按钮；单条操作走左滑，无批量选择故不显示批量撤销 -->
+    <!-- 桌面：搜索 + 图标刷新入页头；移动端：刷新走宿主顶栏图标按钮 -->
     <template #actions>
-      <ScButton variant="on-primary" icon v-if="mobile" :disabled="loading"
+      <ScInputGroup v-if="!mobile">
+        <input v-model="keyword" class="input" type="search" :placeholder="$t('common.placeholder.search')"
+          @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+        <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
+      </ScInputGroup>
+      <ScButton :variant="mobile ? 'on-primary' : 'text'" icon :disabled="loading"
         :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" @click="load(1, false)">
         <ScIcon name="refresh" />
       </ScButton>
@@ -159,9 +186,6 @@ onActivated(() => load(1, false));
 
     <div v-if="!mobile" class="toolbar">
       <div class="toolbar-group">
-        <ScButton :disabled="loading" @click="load(1, false)">
-          {{ $t("common.action.refresh") }}
-        </ScButton>
         <ScButton type="danger" :disabled="selectedIds.length === 0" @click="askRevoke(selectedIds)">
           {{ $t("share.action.revoke") }}
         </ScButton>
@@ -169,7 +193,7 @@ onActivated(() => load(1, false));
     </div>
 
     <div v-if="!mobile" class="shares-desktop">
-      <ScTable v-model="selectedIds" class="table-body" :columns="COLUMNS" :rows="items" :loading="loading"
+      <ScTable v-model="selectedIds" class="table-body" :columns="COLUMNS" :rows="visibleItems" :loading="loading"
         :empty-text="$t('share.hint.empty')">
         <template #cell-fileName="{ row }">
           <span class="share-name" :title="row.fileName">{{ row.fileName }}</span>
@@ -200,12 +224,16 @@ onActivated(() => load(1, false));
 
       <div class="toolbar table-footer">
         <div class="toolbar-group">
-          <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">
-            {{ $t("files.list.prevPage") }}
-          </ScButton>
-          <ScButton :disabled="!canNext || loading" @click="changePage(1)">
-            {{ $t("files.list.nextPage") }}
-          </ScButton>
+          <span class="toolbar-text">{{ t("files.table.summary", { total: totalItems, selected: selectedIds.length }) }}</span>
+          <div class="pager">
+            <ScButton :disabled="!canPrev || loading" @click="changePage(-1)">
+              {{ t("files.list.prevPage") }}
+            </ScButton>
+            <span class="pager-text">{{ t("files.table.pageInfo", { page, pages: totalPages || 1 }) }}</span>
+            <ScButton :disabled="!canNextPage || loading" @click="changePage(1)">
+              {{ t("files.list.nextPage") }}
+            </ScButton>
+          </div>
         </div>
       </div>
     </div>

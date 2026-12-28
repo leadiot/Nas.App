@@ -3,11 +3,13 @@
 */
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScSelect from "@/components/ScSelect.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import { nextTick, onMounted, reactive, ref } from "vue";
+import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScSegmented from "@/components/ScSegmented.vue";
 import {
   gtdDetailDelete,
@@ -177,6 +179,16 @@ function priorityRail(value) {
 
 function criticalityColor(value) {
   return GTD_CRITICALITY_COLOR[value] ?? GTD_CRITICALITY_COLOR[GTD_CRITICALITY.LEVEL_3];
+}
+
+const moreItems = computed(() => [
+  { key: "create", labelKey: "app.gtd.create" },
+  { key: "divider", divider: true },
+  { key: "sync", labelKey: syncing.value ? "common.state.syncing" : "common.action.sync", disabled: syncing.value },
+]);
+function onMore(key) {
+  if (key === "create") openCreate();
+  else if (key === "sync") syncTasks();
 }
 
 async function load(silent = false) {
@@ -432,17 +444,21 @@ onMounted(() => load());
 </script>
 
 <template>
-  <ScPage :title="$t('app.gtd.title')" :description="$t('app.gtd.description')">
+  <ScPage layout="fill" :title="$t('app.gtd.title')" :description="$t('app.gtd.description')">
     <template #actions>
-      <ScButton :disabled="loading" @click="load()">{{ $t("common.action.refresh") }}</ScButton>
-      <ScButton type="primary" @click="openCreate">{{ $t("app.gtd.create") }}</ScButton>
-      <ScButton :disabled="syncing" @click="syncTasks">
-        {{ syncing ? $t("common.state.syncing") : $t("common.action.sync") }}
+      <ScButton icon :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" :disabled="loading" @click="load()">
+        <ScIcon name="refresh" />
       </ScButton>
+      <ScPopupMenu :items="moreItems" align="end" @select="onMore" />
     </template>
 
-    <input ref="quickInputRef" v-model="quickTitle" class="input gtd-quick-input" :placeholder="$t('app.gtd.addPlaceholder')"
-      :disabled="quickAdding" @keyup.enter="quickAdd" />
+    <ScInputGroup class="gtd-quick-group">
+      <input ref="quickInputRef" v-model="quickTitle" class="input" type="text" :placeholder="$t('app.gtd.addPlaceholder')"
+        :disabled="quickAdding" @keyup.enter="quickAdd" />
+      <ScButton :disabled="quickAdding || !quickTitle.trim()" @click="quickAdd">
+        {{ $t("common.action.add") }}
+      </ScButton>
+    </ScInputGroup>
 
     <ScSegmented v-model="filter" :items="FILTERS" :aria-label="$t('common.field.status')" @change="onFilterChange" />
 
@@ -580,8 +596,14 @@ onMounted(() => load());
 </template>
 
 <style scoped>
-.gtd-quick-input {
+.gtd-quick-group {
+  display: flex;
+  flex: none;
   width: 100%;
+}
+
+.gtd-quick-group > .input {
+  flex: 1;
 }
 
 .gtd-notice {

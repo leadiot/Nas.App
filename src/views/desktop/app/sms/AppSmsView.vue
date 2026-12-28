@@ -12,7 +12,7 @@ import ScPage from "@/components/ScPage.vue";
 import { formatShortTime } from "@/utils/format";
 import { SMS_TYPES, smsPayload, smsTypeLabel, useSms } from "@/composables/useSms";
 
-const { rows, selected, busy, loading, error, notice, sync, save, remove, importFile, exportFile } = useSms();
+const { rows, selected, busy, loading, error, notice, load, sync, save, remove, importFile, exportFile } = useSms();
 const PAGE_SIZE = 10;
 const keyword = ref("");
 const key = ref("");
@@ -29,6 +29,11 @@ const exportItems = [
   { key: "file", labelKey: "common.action.exportFile" },
   { key: "system", labelKey: "app.sms.exportSystem", disabled: true },
 ];
+const moreItems = computed(() => [{ key: "sync", labelKey: "common.action.sync", disabled: busy.value }]);
+
+function onMore(key) {
+  if (key === "sync") sync();
+}
 const columns = [
   { key: "address", label: "app.sms.address", width: 150 },
   { key: "body", label: "app.sms.body" },
@@ -61,7 +66,14 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
 <template>
   <ScPage fill :title="$t('menu.app.sms')" :description="$t('app.sms.description')">
     <template #actions>
-      <ScButton :disabled="busy" @click="sync">{{ $t("common.action.sync") }}</ScButton>
+      <ScInputGroup>
+        <input v-model="keyword" class="input" type="search" :placeholder="$t('common.placeholder.search')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+        <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
+      </ScInputGroup>
+      <ScButton icon :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" :disabled="loading" @click="load">
+        <ScIcon name="refresh" />
+      </ScButton>
+      <ScPopupMenu :items="moreItems" align="end" @select="onMore" />
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
@@ -77,12 +89,6 @@ function chooseFile(event) { importFile(event.target.files?.[0]); event.target.v
           </template>
         </ScPopupMenu>
         <ScButton type="danger" :disabled="!selected.length || busy" @click="deleteOpen = true">{{ $t("common.action.delete") }}</ScButton>
-      </div>
-      <div class="toolbar-group">
-        <ScInputGroup>
-          <input v-model="keyword" class="input" type="search" :placeholder="$t('common.placeholder.search')" @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
-        </ScInputGroup>
       </div>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="chooseFile" />
     </div>

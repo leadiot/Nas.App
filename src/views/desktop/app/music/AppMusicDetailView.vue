@@ -217,22 +217,22 @@ onDeactivated(() => {
 <template>
   <ScPage fill :title="appDetail.name || $t('app.music.songs')" :description="$t('app.music.detailDescription')">
     <template #actions>
+      <ScInputGroup>
+        <input v-model="keyword" class="input" type="search" :placeholder="$t('common.placeholder.search')"
+          @keyup.enter="applySearch" @keyup.esc="clearSearch" />
+        <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
+      </ScInputGroup>
+      <ScButton icon :title="$t('common.action.refresh')" :aria-label="$t('common.action.refresh')" :disabled="loading" @click="load">
+        <ScIcon name="refresh" />
+      </ScButton>
       <!-- 添加歌曲入口暂时隐藏：挑选交互方案未定，恢复时取消注释即可（openPicker / 候选弹层均已就绪） -->
       <!-- <ScButton @click="openPicker">{{ $t("app.music.addSong") }}</ScButton> -->
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <ScButton :disabled="loading" @click="load">{{ $t("common.action.refresh") }}</ScButton>
         <ScButton type="danger" :disabled="!selected.length" @click="deleteOpen = true">
           {{ $t("app.music.remove") }}
         </ScButton>
-      </div>
-      <div class="toolbar-group">
-        <ScInputGroup>
-          <input v-model="keyword" class="input" type="search" :placeholder="$t('common.placeholder.search')"
-            @keyup.enter="applySearch" @keyup.esc="clearSearch" />
-          <ScButton @click="applySearch">{{ $t("common.action.search") }}</ScButton>
-        </ScInputGroup>
       </div>
     </div>
     <ScTable v-model="selected" class="table-body" :columns="columns" :rows="pagedRows" :loading="loading"
