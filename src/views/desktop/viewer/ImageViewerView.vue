@@ -22,10 +22,8 @@ import { toastError, toastSuccess } from "@/composables/useToast";
 import { errorText } from "@/utils/format";
 import { t } from "@/i18n";
 import { activeTab, closeTab } from "@/tabs";
-import { fileMetaCaps } from "@/composables/useFileMeta";
-import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
-import PhotoInfoDialog from "@/views/desktop/photo/PhotoInfoDialog.vue";
-import { requestCityFilter, requestPersonGroup } from "@/composables/usePhotoLibrary";
+import PhotoInfoSidebar from "@/views/desktop/viewer/PhotoInfoSidebar.vue";
+import { requestLocationFilter, requestPersonGroup } from "@/composables/usePhotoLibrary";
 
 const props = defineProps({
   // 图片列表：字符串路径/URL，或 { path | url | src, name, id?, resId?, local? }
@@ -242,8 +240,7 @@ const metaResId = computed(() => {
   const item = current.value;
   return item && !item.local && item.resId ? String(item.resId) : "";
 });
-const metaOpen = ref(false);
-const photoInfoOpen = ref(false);
+const infoSidebarOpen = ref(false);
 const deleting = ref(false);
 const deleteOpen = ref(false);
 
@@ -464,6 +461,7 @@ defineExpose({ step, resetTransform });
   </div>
 
   <div v-else class="image-player" :class="{ fullscreen }" tabindex="0" @keydown="onKeydown">
+    <div class="ip-main">
     <div class="ip-top">
       <span class="ip-counter">（{{ index + 1 }} / {{ list.length }}）</span>
       <span class="ip-name" :title="current?.name">{{ current?.name }}</span>
@@ -598,20 +596,13 @@ defineExpose({ step, resetTransform });
             <ScIcon name="wallpaper" />
           </button>
           <button
-            v-if="(fileMetaCaps.tags || fileMetaCaps.remark) && metaResId"
-            type="button"
-            class="ip-tool"
-            :title="$t('files.meta.title')"
-            @click="metaOpen = true"
-          >
-            <ScIcon name="label" />
-          </button>
-          <button
             v-if="metaResId"
             type="button"
             class="ip-tool"
+            :class="{ 'is-active': infoSidebarOpen }"
             :title="$t('photo.action.info')"
-            @click="photoInfoOpen = true"
+            :aria-pressed="infoSidebarOpen"
+            @click="infoSidebarOpen = !infoSidebarOpen"
           >
             <ScIcon name="info" />
           </button>
@@ -630,6 +621,17 @@ defineExpose({ step, resetTransform });
         </div>
       </div>
     </transition>
+    </div>
+
+    <PhotoInfoSidebar
+      v-if="infoSidebarOpen"
+      :item="current"
+      :res-id="metaResId"
+      @close="infoSidebarOpen = false"
+      @view-location="(payload) => { infoSidebarOpen = false; requestLocationFilter(payload?.location, payload?.locationId); goTo(PAGE_KEYS.photoLibrary); }"
+      @view-person="() => { infoSidebarOpen = false; requestPersonGroup(); goTo(PAGE_KEYS.photoLibrary); }"
+      @locate-dir="() => { infoSidebarOpen = false; goTo(PAGE_KEYS.devices); }"
+    />
 
     <ScDialog v-model:open="deleteOpen" :title="$t('common.action.delete')">
       <p class="ip-delete-text">
@@ -642,15 +644,6 @@ defineExpose({ step, resetTransform });
         </ScButton>
       </template>
     </ScDialog>
-
-    <FileMetaDialog v-model:open="metaOpen" :res-ids="metaResId ? [metaResId] : []" :file-name="current?.name || ''" />
-    <PhotoInfoDialog
-      v-model:open="photoInfoOpen"
-      :item="current"
-      @view-city="(city) => { photoInfoOpen = false; requestCityFilter(city); goTo(PAGE_KEYS.photoLibrary); }"
-      @view-person="() => { photoInfoOpen = false; requestPersonGroup(); goTo(PAGE_KEYS.photoLibrary); }"
-      @locate-dir="() => { photoInfoOpen = false; goTo(PAGE_KEYS.devices); }"
-    />
   </div>
 </template>
 
@@ -658,7 +651,7 @@ defineExpose({ step, resetTransform });
 .image-player {
   position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   height: 100%;
   min-height: 320px;
   background: var(--sc-immersive-bg);
@@ -676,6 +669,15 @@ defineExpose({ step, resetTransform });
   height: auto;
   min-height: 0;
   border-radius: 0;
+}
+
+.ip-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
 .ip-top {
@@ -917,8 +919,9 @@ defineExpose({ step, resetTransform });
   transition: background 0.15s;
 }
 
-.ip-tool:hover {
-  background: rgba(255, 255, 255, 0.12);
+.ip-tool:hover,
+.ip-tool.is-active {
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .ip-tool:disabled {

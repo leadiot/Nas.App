@@ -21,6 +21,8 @@ const ACTION_ICONS = {
   remove: "delete",
   share: "share",
   rename: "drive_file_rename",
+  tags: "label",
+  remark: "description",
 };
 
 const props = defineProps({

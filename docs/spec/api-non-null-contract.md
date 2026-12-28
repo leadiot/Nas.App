@@ -1,7 +1,7 @@
 # 跨端 API 非空数据契约
 
 > 适用范围：Nas.Net / Scm.Net 动态 WebApi 与 Nas.App（桌面 / 移动）及未来其它端之间互通的调用。
-> 约定日期：2026-12-27。与 `docs/spec/api-state-contract.md`（错误语义契约）配套使用；后端改进计划见 `D:/workspace/Git/Nas.Net/Docs/improvement-plan.md`（IMP-02）。
+> 约定日期：2026-12-27。与 `docs/spec/api-state-contract.md`（错误语义契约）、`docs/spec/api-snake-case-contract.md`（网络传输层命名契约）配套使用；后端改进计划见 `D:/workspace/Git/Nas.Net/Docs/improvement-plan.md`（IMP-02）。
 
 ## 1. 目标
 

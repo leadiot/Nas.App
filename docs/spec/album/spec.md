@@ -11,9 +11,9 @@
 | 技术路线 | 路线 B：启用服务端相册分组与自建相册接口，客户端补齐强类型 Rust 命令与双端页面 |
 | 平台范围 | 桌面端与移动端同步上线，**只走首页快捷入口与「全部应用」列表，不占桌面侧边菜单** |
 | 内容范围 | 仅远端照片（`kind = 41`），**不含视频**，**不含私密空间**（客户端按空间段排除） |
-| 分组维度 | 月份、**标签（文件级 TAG 的图片视图）**、分类（自建相册）、人像，四项 + 「全部照片」 |
+| 分组维度 | 月份、**地点（`nas_doc_image.location` 景点 / 区域）**、**标签（文件级 TAG 的图片视图）**、分类（自建相册）、人像，五项 + 「全部照片」 |
 | 管理动作 | 查看、加入/移出相册、**手动打/删 TAG、写备注（文件级通用能力）**、批量选删、设为壁纸、分享；删除原文件（软删进回收站） |
-| 解析能力 | 展示后台 EXIF / GPS / 主色 / 人脸解析结果，支持智能筛选、照片详情、人像分组与重命名；人脸框叠加与地点聚合按服务端接口就绪情况分阶段 |
+| 解析能力 | 展示后台 EXIF / GPS / 主色 / 人脸解析结果，支持智能筛选、照片详情、人像分组与重命名；地点聚合已落地（`nas_doc_image_location` 表统计景点 / 区域照片数，支持改名与自定义封面），人脸框叠加按服务端接口就绪情况分阶段 |
 | 缩略图（已落地） | 服务端 `GET /Api/NasFile/Vt/{id}` 输出 360px WebP（质量 80，保留透明），存量 `.jpg/.png` 首次访问按原图重编码；客户端网格走 `Vt`，404 逐项回退 `Vf` 原图，查看器始终 `Vf` |
 | 人脸裁剪图（已落地） | 后台分析输出 160×160 WebP（质量 80，保留 Alpha）到 `nas/faces/{userCodes}/{image_id}_{n}.webp`；`GET /Api/NasFile/Face/{faceId}` 优先 WebP，命中存量 JPG 或缓存缺失时按人脸框从原图重编码并原子落盘、清理旧文件 |
 | 服务端协同项 | 缩略图端点、人脸列表接口、人脸封面赋值、月份 `type` 过滤；与客户端解耦，不阻塞 T1~T6 |
@@ -27,7 +27,7 @@
 ### 2.1 统一协议
 
 - 统一信封 `{ code, message, data }`，成功码 `200`；鉴权头 `Authorization: Terminal base64(...)`，由 `api.rs::build_authorization` 构造。
-- 响应字段为**小写下划线**（`res_id`、`shoot_time`、`namec`、`total_items`），Long 与毫秒时间戳常以字符串下发；请求体按 ASP.NET Core camelCase 绑定（`headerId` / `resId`）。Rust DTO 沿用 `#[serde(default, alias = "...")]` + `de::i64_or_string` / `de::text` 兼容。
+- 网络传输层（请求体 / 查询参数 / 响应字段）统一为**小写下划线**（`res_id`、`shoot_time`、`namec`、`total_items`、`header_id`），见 `docs/spec/api-snake-case-contract.md`；Long 与毫秒时间戳常以字符串下发。Rust DTO 沿用 `#[serde(default, alias = "...")]` + `de::i64_or_string` / `de::text` 兼容；存量查询参数按 IMP-03-b 补别名后收敛。
 - 分组列表分页返回 `{ items, totalItems, totalPages, id }`，`totalPages` 为字符串；每项 `qty` 为数量。
 
 ### 2.2 分组与图片接口
@@ -100,7 +100,7 @@
 | 解析维度 | 产出字段 | 现成接口 / 下发方式 | 客户端用途 |
 | --- | --- | --- | --- |
 | 拍摄时间 | `shoot_time`、`shoot_date`（拍摄月）、`create_date`（上传月），预聚合在 `nas_doc_image_date`（`type` 1/2/3） | `/NasDocImageDate/Pages`、`/NasDocImage/GetMonthStat`、`/NasDocImage/GetListCat`；`/Images` 条目随附 `shoot_time` | 月份分组、详情展示；注意 `/NasDocImageDate/Pages` 源码未过滤 `type`，拍摄月与上传月会混排 |
-| 拍摄地址 | EXIF GPS → `GeocoderService` 逆地址 → `country` / `province` / `city` / `address` / `location`、`lng` / `lat` | 随 `NasDocImageDvo` 直接下发（`/Images` 条目） | 地点分组、详情地址与坐标、跳转城市筛选 |
+| 拍摄地址 | EXIF GPS → `GeocoderService` 逆地址 → `country` / `province` / `city` / `address` / `location`、`lng` / `lat`；其中 `location` 是描述性位置（景点 / 区域 / POI，`city` 仅为行政城市） | 随 `NasDocImageDvo` 直接下发（`/Images` 条目） | 地点分组（按 `location`）、详情地址与坐标、跳转地点分组 |
 | 人脸识别 | UltraFace 检测 + ArcFace 512 维特征，余弦相似度 ≥ 0.6 自动聚类；`nas_doc_image_face` 存 `confidence`、`box_x/y/width/height`、`face_image` 裁剪图（160×160 WebP，质量 80，保留 Alpha；`nas/faces/{userCodes}/{image_id}_{n}.webp`，兼容并按需重编码存量 `.jpg`）；`nas_doc_image_face_group` 存 `namec`（可手动命名）、`qty`、`face_id`（默认展示人脸）、`cover`（未启用） | `/NasDocImageFaceGroup/Pages`、`/NasDocImageFaceGroup/Images`、`PUT /NasDocImageFaceGroup`（重命名 / 切换 `face_id`）、`GET /Api/NasFile/Face/{faceId}`（WebP 人脸裁剪图） | 人像分组头像（客户端按 `face_id` 拼 `/NasFile/Face/{faceId}`）、人物 chip、人脸框叠加（需补 `/NasDocImageFace/List`）；组内多张人脸默认展示 `face_id`，后续可人工切换 |
 | 主色与画质 | `exif_json`（相机参数）、`width` / `height` / `ratio` / `format`、`color_count`、`handle` / `result` / `error_message`；`nas_doc_image_color(hex/name/percentage)` | `/Images` 条目随附主字段；`/NasDocImage/Pages` 支持 `colors`、`formats`、`ratios`、`from_size/to_size`、`prop/order` | 详情信息抽屉、解析中/失败角标、智能筛选 |
 | 目录归属 | `dir_id`、`path` | 随 `NasDocImageDvo` 下发 | 「在远端目录中定位」，同时用于私密空间过滤 |
@@ -130,7 +130,7 @@
 
 **仅共享非界面逻辑**：
 
-- 已实现 `src/composables/usePhotoLibrary.js`：分组 tab 切换、分页加载、URL 缓存 Map（`resId -> thumbUrl`）、按 `path` 排除私密空间兜底、选择态（`Set<resId>`）、`hidden` 本地隐藏、可扩展筛选参数 `emptyPhotoFilter()`（含远期 AI 字段 `similarTo` / `semanticQuery`）与跨页跳转意图 `photoIntent` / `requestCityFilter` / `requestPersonGroup`；2.2 的双策略回退由后端完成，前端只传 `id` 与 `name/date`。
+- 已实现 `src/composables/usePhotoLibrary.js`：分组 tab 切换、分页加载、URL 缓存 Map（`resId -> thumbUrl`）、按 `path` 排除私密空间兜底、选择态（`Set<resId>`）、`hidden` 本地隐藏、可扩展筛选参数 `emptyPhotoFilter()`（含远期 AI 字段 `similarTo` / `semanticQuery`）与跨页跳转意图 `photoIntent` / `requestLocationFilter` / `requestPersonGroup`；2.2 的双策略回退由后端完成，前端只传 `id` 与 `name/date`，地点分组携带 `locationId`（缺失时按 `location` 文本回退）。
 - 已实现 `src/composables/usePhotoActions.js`：集中相册 CRUD、加入/移出相册、批量软删、设为壁纸的确认文案与调用，并提供 `photoParseStatus` / `parseExifFields` / `photoLocationText` 解析辅助，避免双端口径漂移。
 - 共享范围还包括 Rust 契约层、`src/api/index.js`、i18n 文案、纯工具函数与状态模型（如 `appDetail.js`），这些均不是界面代码。
 
@@ -164,7 +164,7 @@
 
 **1. 分组入口层**
 - 「月份」增加**拍摄日期 / 上传日期**口径切换，默认拍摄日期。因 `/NasDocImageDate/Pages` 未过滤 `type`，优先改用 `/NasDocImage/GetListCat` 取已分类树，或由服务端补 `type` 参数。
-- 新增「地点」分组（T7）：按 `province / city` 聚合，首版为**城市列表 + 照片数量**，点击进入该城市照片网格；**不做地图底图**，避免地图合规与额外依赖。
+- 「地点」分组（T7，已落地）：按 `nas_doc_image.location` 建表 `nas_doc_image_location`（Nas.Net DB Ver:19，`nas_doc_image.location_id` 外键），以 `raw_name` 稳定匹配后续解析结果，支持**按 `qty` 统计排名、自定义名称 `namec`、自定义封面 `cover_res_id`（0 时自动取组内最新照片）**；`location` 来自 GPS 逆地址解析的描述性位置（如「杭州西湖附近」），比 `city` 更适合按景区、商圈、区域归类。接口：`GET /Api/NasDocImageLocation/Pages`（按 `qty` 倒序，卡片带 `cover_res_id`）、`GET /Api/NasDocImageLocation/Images?id={location_id}`（兼容 `key` 回退到 `raw_name`/`namec`）、`PUT /Api/NasDocImageLocation`（改 `namec` 与 `cover_res_id`，`-1` 清除封面；不改 `raw_name`/`qty`）。`NasDocImageLocationHelper` 在分析完成/重置、图片增删与状态变更时维护计数，启动时 `Rebuild()` 幂等回填存量并校准 `qty` 与失效封面；**不做地图底图**，避免地图合规与额外依赖。
 - 「人像」分组展示 `namec`（未命名显示「未命名人像 #n」）、`qty`、封面头像，支持重命名（服务端 `PUT /NasDocImageFaceGroup` 已有）。同一人可能识别出多张人脸，默认头像取分组 `face_id` 指向的那张，客户端按 `face_id` 拼 `GET /Api/NasFile/Face/{faceId}`；后续可人工修改 `face_id` 切换默认展示人脸，`cover` 字段暂不启用。
 - 「标签」分组展示文件级 TAG 字典（`nas_res_tag`），点击进该标签下的图片网格（`kind=41`）；新建/重命名/删除字典与给照片打标签统一调用 `docs/spec/file-metadata/spec.md` 定义的**本端**文件级元数据界面组件（桌面 `views/desktop/file/`、移动 `views/mobile/file/`），各端只维护一套，不跨端共用。
 
@@ -173,16 +173,16 @@
 - 网格角标显示 `handle != Done` / `result == Failure` 的「解析中 / 解析失败」状态，让用户感知后台异步队列进度。
 
 **3. 单张详情层（T6）**
-- 图片查看器加「信息」抽屉：拍摄时间（标注来自 EXIF 还是文件时间）、省市与详细地址、经纬度、相机参数（解析 `exif_json`）、尺寸 / 比例 / 格式 / 大小、主色色板。
-- 两个高价值跳转：**点地点 → 跳该城市筛选结果**；**点人物 chip → 跳对应人像分组**；另用 `dir_id` 提供「在远端目录中定位」。
-- 详情抽屉集成文件级「标签与备注」：手动 TAG chip（可增删）、自动标签（只读，标注来源）、备注说明（可编辑），使用本端文件级元数据组件（与同端远端文件视图共用，不跨端共用）。
+- 照片信息在相册中以独立对话框展示、在查看器中以右侧信息侧栏展示（同时包含照片信息、标签信息与备注信息）：拍摄时间（标注来自 EXIF 还是文件时间）、省市与详细地址、经纬度、相机参数（解析 `exif_json`）、尺寸 / 比例 / 格式 / 大小、主色色板。
+- 两个高价值跳转：**点地点 → 跳「地点」Tab 下该 `location_id` 分组**（仅 `location` 非空时显示入口，优先用 `PhotoItem.locationId`，缺失时按原名回退）；**点人物 chip → 跳对应人像分组**；另用 `dir_id` 提供「在远端目录中定位」。
+- 查看器信息侧栏集成文件级标签与备注：手动 TAG chip（可增删）、自动标签（只读，标注来源）、备注说明（可编辑），使用本端文件级元数据组件（与同端远端文件视图共用，不跨端共用）；网格菜单与选择条则把「标签」「备注」拆成两项、分别打开独立弹层，批量打标时隐藏「已添加标签」列表、只展示输入与快速标签。
 
 **4. 人脸交互层（T7，需服务端补接口）**
 - 查看器加「人脸框叠加」开关：基于 `nas_doc_image_face` 的原图百分比 bounding box 画框，点击弹出「查看此人照片 / 命名 / 取消分组」；依赖服务端补 `GET /NasDocImageFace/List?image_id=`。
 - 人像分组封面降级为组内代表照片 Vf 直链，或请服务端补齐 `cover` 赋值。
 - 若需「误分人脸合并到另一人」，需 Nas.Net 补手动合并 / 拆分接口，首版不做。
 
-**隐私开关**：人脸框叠加、地点分组入口**默认关闭**，仅在 T0 对应服务端接口就绪后启用；人像入口同样做成设置开关（默认关闭），用户可自行打开。人脸与定位属敏感信息，默认本地推理、不上传第三方。
+**隐私口径**：人脸与定位属敏感信息，默认本地推理、不上传第三方；地点分组直接聚合后台 GPS 逆地址解析结果，无地图底图、不新增第三方服务。
 
 ## 5. 落地任务拆分
 
@@ -192,9 +192,9 @@
 4. **T4 移动页面与导航（已完成）**：`mobileNav.js`、`views/mobile/photo/` 下 `PhotoLibraryView.vue`、`PhotoGrid.vue`、`PhotoFilterDialog.vue`、`PhotoInfoDialog.vue` + `ScActionSheet` / `ScLoadMore` / 长按动作；已删除两端 `views/{desktop,mobile}/app/photo/` 旧移植页。
 5. **T5 联调与文档（待真机）**：`npm run tauri dev` 双端实测（分组切换、加入/移出、批量软删、分享、壁纸、私密空间排除、筛选与详情面板）、`npm run build`、`cargo check`、`cargo test --lib`；同步 `AGENTS.md`、`README.md`、`README.en.md`、`CHANGELOG.md`「未发布」。
 6. **T6 智能筛选 + 照片详情面板（已完成）**：筛选面板映射 `/NasDocImage/Pages` 参数、解析中/失败角标、查看器「信息」抽屉（EXIF / GPS / 尺寸 / 人物数量 / 自动标签 / 目录定位）与地点、人物跳转（经 `photoIntent` 跨页传入）。
-7. **T7 人脸框叠加 + 地点聚合**（依赖 T0 服务端协同项）：服务端补齐后启用查看器画框、人像命名/取消分组与城市聚合分组。
+7. **T7 人脸框叠加 + 地点聚合**（地点聚合已完成）：`nas_doc_image_location` 表 + `NasDocImageLocationHelper` 计数维护与 Ver:19 升级回填，`NasDocImageLocationService` 支持统计、按 `id` 查图与 `PUT` 改名/改封面；客户端 `PhotoGroupKind::Location` + `photo.tab.location` 双端「地点」Tab，封面取 `coverResId`；人脸框叠加与误分合并仍待服务端接口。
 8. **T8 文件级 TAG 通用能力**（见 `docs/spec/file-metadata/spec.md`）：服务端关联表与接口 → Rust `api/file_meta.rs` / `commands/file_meta.rs` → 桌面与移动**各自**的 `FileTagsEditor.vue` / `FileMetaDialog.vue` → 各端所有文件类型入口 → 相册标签分组切换数据源。
-9. **T9 文件备注说明（本期与 T8 一起落地）**（见 `docs/spec/file-metadata/spec.md`）：独立元数据表与接口 → `file_remark_get/set` → 各端独立的 `FileRemarkEditor.vue` → 与同端 T8 共用弹层与入口。
+9. **T9 文件备注说明（本期与 T8 一起落地）**（见 `docs/spec/file-metadata/spec.md`）：独立元数据表与接口 → `file_remark_get/set` → 各端独立的 `FileRemarkEditor.vue` → 与同端 T8 共用 `FileMetaDialog.vue` 按 `mode` 分窗口、菜单各占一项。
 10. **T10 可维护文件类型映射（前置）**（见 `docs/spec/file-metadata/spec.md` §7）：复用 `scm_res_ext`，服务端 `NasHelper` 查表优先 + 内置兜底、只读接口、存量 `kind` 重算；客户端去掉写死的后缀映射。
 
 ### 5.1 T0 服务端协同改造建议（按建议调整后的方案）
@@ -208,8 +208,8 @@
 | P1 | 人脸框列表接口 | 新增 `GET /NasDocImageFace/List?image_id=`，返回 `box_x/y/width/height`、`confidence`、`face_group_id`、`namec` | 首版不画框，仅在详情抽屉显示人物 chip |
 | P2 | 人脸分组封面赋值 | `NasDocImageFaceGroupDao.cover` 在当前写入路径从未赋值，补为组内代表人脸 `face_image` 或代表照片 Vf 路径 | 首版降级为组内首张照片 Vf 直链 |
 | P2 | 人脸合并 / 拆分（可选） | 服务端仅支持分组重命名，误分无法自助修复；补手动合并 / 移出分组接口 | 首版不提供入口 |
-| **P0** | **文件级 TAG 关联表与接口**（T8 依赖） | 复用已有 `nas_res_tag` 字典，新增 `nas_res_file_tag(res_id, tag_id, source)` 表与 `GET/POST/DELETE /NasResFileTag`；维护 `qty`；删除标签时清理关联 | 客户端先完成契约与 UI，入口按能力开关隐藏 |
-| **P0** | **文件备注表与接口**（T9 依赖） | 新增独立表 `nas_res_file_meta(res_id, remark)` 与 `GET/PUT /NasResFileMeta`；**不改 `nas_res_file` 主表**，避免影响 `ver` 与同步语义 | 与 T8 共用弹层与入口，本期一起落地 |
+| **P0** | **文件级 TAG 关联表与接口**（T8，**已落地**） | 复用已有 `nas_res_tag` 字典，新增 `nas_res_file_tag(res_id, tag_id, source)` 表（DB Ver:18）与 `GET /List`、`GET /Files`、`POST`、`DELETE /Api/NasResFileTag`；维护 `qty`；删除标签时清理关联；按标签查文件排除私密与已删文件 | 客户端契约与双端 UI 已就绪，能力探测通过自动显示打标入口 |
+| **P0** | **文件备注表与接口**（T9，**已落地**） | 新增独立表 `nas_res_file_meta(res_id, remark)`（DB Ver:18）与 `GET/PUT /Api/NasResFileMeta`；**不改 `nas_res_file` 主表**，避免影响 `ver` 与同步语义 | 与 T8 共用 `FileMetaDialog.vue` 但按 `mode` 分窗口、菜单各占一项，能力探测通过自动启用 |
 | **P0** | **`scm_res_ext` 接入与类型重算**（T10 依赖） | `NasHelper` 改为查表优先 + 内置兜底 + 缓存；开放 `GET /Api/ScmResExt/List`；提供存量 `nas_res_file.kind` 重算动作（详见 `docs/spec/file-metadata/nas-net-t0-res-ext.md`） | 客户端拉规则表替换写死的后缀映射，`kind=41` 口径不变 |
 
 ## 6. 风险与待联调项
@@ -220,7 +220,7 @@
 - **私密空间排除口径**：基于路径空间段过滤，若用户自定义目录名含 `Secret` 需补充更严格的空间判定（可结合 `NasResFile` 空间前缀）。
 - **存量缩略图按访问渐进迁移**（见 2.4）：旧 `.jpg` / `.png` 不会被改后缀或优先沿用，首次访问 `Vt` 时从原图重编码为 360px WebP 并原子落盘到 `thumbs/{userCodes}/`，同时清理全局根下的扁平旧文件；若需一次性清理旧文件，可重跑图片分析或删除 `thumbs/*.jpg`、`thumbs/*.png` 与旧 `thumbs/*.webp`。人脸裁剪图与过滤规则同样兼容存量扁平目录（规则首次读取自动迁移，人脸在重置/重新分析时删除旧图）。
 - **数据模型外键口径备忘（2026-12-27 确认，维持现状）**：`nas_app_photo_detail` 存 `header_id + res_id`，`res_id` 指向 `nas_res_file.id`（**不是** `nas_doc_image.id`，表中无 `image_id` 字段）。`nas_doc_image.res_id` 同样指向 `nas_res_file.id`，其主键 `id` 才是 `image_id`，下游分析表 `nas_doc_image_color/face/tag` 才用 `image_id` 关联。`nas_doc_image.res_id` 仅有普通索引 `IDX_NAS_DOC_IMAGE_RES_ID`，无唯一约束（业务上按 `res_id` 1:1 查/建）。此前 `NasAppPhotoHeaderService.GetImagesAsync` 以 `nas_doc_image` 为源，导致未分析照片加入相册后不显示；现已改为以 `nas_res_file` 为源左补 `nas_doc_image` 解析字段，未分析照片也能显示（`id=0`、`handle=Done`、`result=None`），无需改 `photo_detail` 外键。
-- **写接口字段命名口径（2026-12-27 修复）**：Scm.Net / Nas.Net 动态 WebApi 的 DTO 均为 snake_case（`header_id`、`res_id`、`tag_id` 等），且 MVC 未启用 camelCase↔下划线映射（`NewtonJsonSetup` 未设 `ContractResolver`）。客户端 POST/PUT 请求体必须原样发送下划线键，禁止对含下划线字段的结构体加 `#[serde(rename_all = "camelCase")]`——否则 `headerId`/`resId` 会被绑定为 0，静默写入 `nas_app_photo_detail(header_id=0, res_id=0)` 并使重复加入误报「已存在」，目标相册却无变化。已修正 `AlbumAdd`、`FileTagBody`、`FileRemarkBody`、`ShareCreateBody`，并在 `NasAppPhotoDetailService.AddAsync` 增加 `header_id <= 0 || res_id <= 0` 校验。存量脏数据可清理：`DELETE FROM nas_app_photo_detail WHERE header_id <= 0 OR res_id <= 0;`。
+- **写接口字段命名口径（2026-12-27 修复）**：Scm.Net / Nas.Net 动态 WebApi 的 DTO 均为 snake_case（`header_id`、`res_id`、`tag_id` 等），且 MVC 未启用 camelCase↔下划线映射（`NewtonJsonSetup` 未设 `ContractResolver`）。客户端 POST/PUT 请求体必须原样发送下划线键，禁止对含下划线字段的结构体加 `#[serde(rename_all = "camelCase")]`——否则 `headerId`/`resId` 会被绑定为 0，静默写入 `nas_app_photo_detail(header_id=0, res_id=0)` 并使重复加入误报「已存在」，目标相册却无变化。已修正 `AlbumAdd`、`FileTagBody`、`FileRemarkBody`、`ShareCreateBody`，并在 `NasAppPhotoDetailService.AddAsync` 增加 `header_id <= 0 || res_id <= 0` 校验。存量脏数据可清理：`DELETE FROM nas_app_photo_detail WHERE header_id <= 0 OR res_id <= 0;`。2026-12-28 起该口径升级为完整网络传输层 snake_case 约定（含查询参数），见 `docs/spec/api-snake-case-contract.md` 与后端改进计划 IMP-03。
 - **多语言错误状态口径（2026-12-27 约定，完整契约见 `docs/spec/api-state-contract.md`）**：服务端不向多语言客户端返回中文提示，`code` 收敛为成功/失败二元标记（200 / 1000），`state` 为唯一业务语义载体；统一抛 `BusinessException(NasApiState.Xxx)`（`Scm.Net` 已将 `StateBusinessException` 合并入 `BusinessException`，按 `api.state.` 前缀自动填 `State`），保留鉴权键 `api.state.unauthorized` / `api.state.forbidden` 由客户端识别为登录态失效。客户端 `ApiEnvelope.state` / `AppError.state` 透传状态键，`errorText()` 按 `src/i18n/messages/common/` 三语渲染；相册相关 4 个服务（`PhotoDetail` / `PhotoHeader` / `DocImageFaceGroup` / `ResTag`）已完成状态化改造。当前 `Nas.Net/Libs/net11.0` 预编译 DLL 尚无 `State` 字段，故由 `Message` 兼容承载状态键，DLL 对齐后自动升级；历史中文异常与 `code = 401/403` 仅作旧服务端兼容回退。后端改进计划见 `D:/workspace/Git/Nas.Net/Docs/improvement-plan.md` IMP-01。
 - **月份类型混排**（见 2.6）：`/NasDocImageDate/Pages` 未按 `type` 过滤，拍摄月与上传月会混在一起，需改用 `/NasDocImage/GetListCat` 或请服务端补 `type` 参数。
 - **人脸封面与手动合并缺失**（见 2.6）：`NasDocImageFaceGroupDao.cover` 从未赋值，且服务端仅支持分组重命名，不支持合并/拆分人脸；客户端需降级展示，误分场景暂无法自助修复。
@@ -247,7 +247,7 @@
 | **L2 理解与结构化** | **自动场景 / 物体标签** | CLIP zero-shot 或轻量分类器，写入文件级 `nas_res_file_tag`（`source = 2` 自动） | 丰富「标签」分组，补强人工标签 | 中；与手动 TAG 共用一套字典，不另建体系 |
 | | **OCR 文字识别** | PP-OCR / RapidOCR（ONNX） | 搜图中文字、票据/证件照片归类 | 中；中文场景价值高 |
 | | **照片质量 / 构图评分** | 清晰度、曝光、模糊检测 + 轻量美学模型 | 「精选照片」分组、重复组择优建议 | 低~中；辅助整理 |
-| | **无 GPS 照片地点补全** | 地理定位模型（GeoCLIP 类）粗判城市 | 补全「地点」分组空值，标注「AI 推测」 | 高；精度有限，需与真实 GPS 区分 |
+| | **无 GPS 照片地点补全** | 地理定位模型（GeoCLIP 类）粗判景点 / 区域 | 补全「地点」分组空值，标注「AI 推测」 | 高；精度有限，需与真实 GPS 区分 |
 | **L3 生成与高级处理** | **自然语言相册助手** | VLM 生成标题 / 描述 / 回忆故事，按「人 + 地 + 时间」自动建相册 | 对话框式整理建议、年度回忆 | 高；需本地大模型或显式接入云模型 |
 | | **智能整理建议** | 嵌入聚类 + 规则 + VLM | 自动相册命名、人物命名建议、清理建议（仅建议不自动删） | 中~高；须用户逐条确认 |
 | | **图片增强 / 修复** | Real-ESRGAN / GFPGAN（ONNX）超分、去噪、老照片修复 | 查看器「增强」导出派生文件 | 高算力；**只输出新文件，绝不覆盖原图** |

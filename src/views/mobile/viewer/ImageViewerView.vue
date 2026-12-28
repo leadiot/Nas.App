@@ -21,10 +21,8 @@ import { PAGE_KEYS } from "@/pageKeys";
 import { preferences } from "@/preferences";
 import { errorText } from "@/utils/format";
 import { previewFile, removePreviewEntry, setPreviewIndex } from "@/views/common/filePreview";
-import { fileMetaCaps } from "@/composables/useFileMeta";
-import FileMetaDialog from "@/views/mobile/file/FileMetaDialog.vue";
-import PhotoInfoDialog from "@/views/mobile/photo/PhotoInfoDialog.vue";
-import { requestCityFilter, requestPersonGroup } from "@/composables/usePhotoLibrary";
+import PhotoInfoSidebar from "@/views/mobile/viewer/PhotoInfoSidebar.vue";
+import { requestLocationFilter, requestPersonGroup } from "@/composables/usePhotoLibrary";
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 8;
@@ -80,8 +78,7 @@ const canDelete = computed(() => canDeleteRemote.value || Boolean(current.value 
 // 远端带 resId 的图片可走统一分享链路（链接 / 文件本体）；其余走系统文件分享或 Web Share 降级。
 const canShareRemote = computed(() => Boolean(current.value && !current.value.local && current.value.resId));
 const metaResId = computed(() => (canShareRemote.value ? String(current.value.resId) : ""));
-const metaOpen = ref(false);
-const photoInfoOpen = ref(false);
+const infoSidebarOpen = ref(false);
 const shareItems = [
   { key: "link", labelKey: "share.action.shareLink", hintKey: "share.hint.shareLinkDesc", icon: "link" },
   { key: "file", labelKey: "share.action.shareFile", hintKey: "share.hint.shareFileDesc", icon: "download" },
@@ -178,6 +175,7 @@ watch(() => previewFile.token, () => {
   angles.value = {};
   resetTransform();
   barsVisible.value = true;
+  infoSidebarOpen.value = false;
   confirmOpen.value = false;
 });
 
@@ -637,6 +635,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="image-viewer" :class="{ 'bars-hidden': !barsVisible }">
+    <div class="iv-main">
     <div
       ref="stage"
       class="stage"
@@ -717,20 +716,13 @@ onBeforeUnmount(() => {
         <ScIcon name="share" />
       </button>
       <button
-        v-if="(fileMetaCaps.tags || fileMetaCaps.remark) && metaResId"
-        type="button"
-        class="bar-btn"
-        :aria-label="$t('files.meta.title')"
-        @click="metaOpen = true"
-      >
-        <ScIcon name="label" />
-      </button>
-      <button
         v-if="metaResId"
         type="button"
         class="bar-btn"
+        :class="{ active: infoSidebarOpen }"
         :aria-label="$t('photo.action.info')"
-        @click="photoInfoOpen = true"
+        :aria-pressed="infoSidebarOpen"
+        @click="infoSidebarOpen = !infoSidebarOpen"
       >
         <ScIcon name="info" />
       </button>
@@ -745,6 +737,17 @@ onBeforeUnmount(() => {
         <ScIcon name="delete" />
       </button>
     </div>
+    </div>
+
+    <PhotoInfoSidebar
+      :open="infoSidebarOpen"
+      :item="current"
+      :res-id="metaResId"
+      @close="infoSidebarOpen = false"
+      @view-location="(payload) => { infoSidebarOpen = false; requestLocationFilter(payload?.location, payload?.locationId); goTo(PAGE_KEYS.photoLibrary); }"
+      @view-person="() => { infoSidebarOpen = false; requestPersonGroup(); goTo(PAGE_KEYS.photoLibrary); }"
+      @locate-dir="() => { infoSidebarOpen = false; goTo(PAGE_KEYS.devices); }"
+    />
 
     <ScDialog v-model:open="confirmOpen" :title="$t('common.action.delete')">
       <p class="iv-confirm-text">
@@ -770,24 +773,27 @@ onBeforeUnmount(() => {
       @select="onShareChoice"
     />
 
-    <FileMetaDialog v-model:open="metaOpen" :res-ids="metaResId ? [metaResId] : []" :file-name="current?.name || ''" />
-    <PhotoInfoDialog
-      v-model:open="photoInfoOpen"
-      :item="current"
-      @view-city="(city) => { photoInfoOpen = false; requestCityFilter(city); goTo(PAGE_KEYS.photoLibrary); }"
-      @view-person="() => { photoInfoOpen = false; requestPersonGroup(); goTo(PAGE_KEYS.photoLibrary); }"
-      @locate-dir="() => { photoInfoOpen = false; goTo(PAGE_KEYS.devices); }"
-    />
   </div>
 </template>
 
 <style scoped>
 .image-viewer {
   position: relative;
+  display: flex;
+  flex-direction: row;
   width: 100%;
   height: 100%;
   overflow: hidden;
   background: #000000;
+}
+
+.iv-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 .stage {
@@ -947,7 +953,8 @@ onBeforeUnmount(() => {
   color: #ffffff;
 }
 
-.bar-btn:active {
+.bar-btn:active,
+.bar-btn.active {
   background: rgba(255, 255, 255, 0.16);
 }
 

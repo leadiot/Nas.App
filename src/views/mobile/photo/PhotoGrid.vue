@@ -78,6 +78,10 @@ function onClick(item, index) {
     emit("open", { item, index });
   }
 }
+
+function isSelected(item) {
+  return props.selected.has(String(item.resId));
+}
 </script>
 
 <template>
@@ -86,7 +90,7 @@ function onClick(item, index) {
       v-for="(item, index) in photos"
       :key="String(item.resId)"
       class="mp-card"
-      :class="{ 'mp-card--selected': selected.has(String(item.resId)) }"
+      :class="{ 'mp-card--selected': isSelected(item) }"
       @click="onClick(item, index)"
       @pointerdown="startPress(item, $event)"
       @pointerup="cancelPress"
@@ -103,9 +107,15 @@ function onClick(item, index) {
       />
       <span v-else class="mp-card__broken"><ScIcon name="image" /></span>
 
-      <span v-if="selectMode" class="mp-card__check" aria-hidden="true">
-        <ScIcon v-if="selected.has(String(item.resId))" name="check_box_outline" />
-        <ScIcon v-else name="check_box_outline_blank" />
+      <span
+        v-if="selectMode"
+        class="mp-card__check"
+        :class="{ 'mp-card__check--on': isSelected(item) }"
+        role="checkbox"
+        :aria-checked="isSelected(item)"
+        :aria-label="$t('photo.action.select')"
+      >
+        <ScIcon v-if="isSelected(item)" name="check" :size="16" />
       </span>
 
       <span class="mp-card__badges">
@@ -160,8 +170,22 @@ function onClick(item, index) {
   position: absolute;
   top: 4px;
   left: 4px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #fff;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.36);
   color: #fff;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+.mp-card__check--on {
+  border-color: var(--sc-primary);
+  background: var(--sc-primary);
 }
 
 .mp-card__badges {

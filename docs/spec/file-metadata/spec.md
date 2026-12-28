@@ -1,6 +1,6 @@
 # 文件级 TAG 与备注说明规格
 
-> 状态：客户端契约层与双端独立界面已落地（批次 2），服务端 T0 接口待 Nas.Net 侧实现后自动启用
+> 状态：客户端契约层、双端独立界面与 Nas.Net 服务端 T0 接口（DB Ver:18）均已落地，能力探测通过后自动启用打标与备注入口
 > 日期：2026-12-27
 > 范围：Nas.App（Tauri 2 + Rust + Vue 3）双端；适用于**所有远端文件类型**（图片、文档、音视频、压缩包等），与相册共享同一套标签体系
 > 关联规格：`docs/spec/album/spec.md`（相册为文件级 TAG 的消费方之一）
@@ -25,14 +25,16 @@
 
 | 模块 | 现状 | 结论 |
 | --- | --- | --- |
-| `nas_res_tag`（`Nas.Dao/Res/NasResTagDao.cs`） | 字段 `namec`（长度 32、全局唯一）、`qty`（引用数量）；`NasResTagService` 提供 `GET /Pages`、`/List`、`/{id}`、`POST`、`PUT`、`DELETE`；演示服务 `/NasResTag/Pages`、`/List` 均 200，当前空数据 | **字典表与 CRUD 已可用**，但 `qty` 全仓无任何维护逻辑 |
-| 文件 ↔ 标签关联 | 全仓**不存在**关联表，也无按标签查文件的接口；`NasResTag` 仅被自身服务引用 | 需服务端新增 |
-| `nas_res_file`（`SyncResFileDao` / `NasResFileDao`） | 字段有 `name`、`label`（展示名称）、`path`、`hash`、`size`、`ver`、`modify_time`、`access_time` 等，**无 `remark` / `note` / `description` 字段**；`label` 在 `PrepareUpdate` 中空时会被回填为 `name`，不能当备注用 | 需服务端新增备注存储 |
+| `nas_res_tag`（`Nas.Dao/Res/NasResTagDao.cs`） | 字段 `namec`（长度 32、全局唯一）、`qty`（引用数量）；`NasResTagService` 提供 `GET /Pages`、`/List`、`/{id}`、`POST`、`PUT`、`DELETE`；演示服务 `/NasResTag/Pages`、`/List` 均 200，当前空数据 | **字典表与 CRUD 可用**；现已补 `qty` 维护、重命名保留 `qty`、删除字典时清理关联行 |
+| 文件 ↔ 标签关联 | `NasResFileTagDao` / `NasResFileTagService`（DB Ver:18）已落地，含 `List`、`Files`、`POST`、`DELETE` | **已落地**，见 §3 |
+| `nas_res_file`（`SyncResFileDao` / `NasResFileDao`） | 字段有 `name`、`label`（展示名称）、`path`、`hash`、`size`、`ver`、`modify_time`、`access_time` 等，**无 `remark` / `note` / `description` 字段**；`label` 在 `PrepareUpdate` 中空时会被回填为 `name`，不能当备注用 | 保持主表不变，备注由独立表 `nas_res_file_meta` 承载（**已落地**） |
 | `nas_doc_image_tag`（`Nas.Dao/Doc/Image/NasDocImageTagDao.cs`） | `image_id`（`nas_doc_image.id`，分析记录主键）+ `namec` + `qty`；`NasDocImageTagService.AddAsync` 按 `namec` 全局判重 | 属**图片分析自动标签**，与文件级 TAG 是两套数据；保留为只读展示，不作为手动打标目标 |
 
-## 3. 服务端改造建议（T0 协同项，与客户端解耦）
+## 3. 服务端实现（Nas.Net，DB Ver:18，已落地）
 
 ### 3.1 数据表
+
+两张 DAO 均继承 `ScmDataDao`（含 `id` / `row_status` / `create_time` / `update_time` 等通用字段），唯一索引由 `nas-init.sql` 与 `nas-upgrade.sql` Ver:18 建立；新装库由 `NasDbHelper.OnCreate` 的 CodeFirst 建表，存量库由 `OnUpgrade` 执行 Ver:18 脚本。
 
 ```sql
 -- 文件 ↔ 标签关联（新增）
@@ -60,7 +62,7 @@ nas_res_file_meta (
 
 ### 3.2 接口建议
 
-沿用统一信封 `{ code, message, data }`、响应 `snake_case`、请求体 camelCase、Long 字符串兼容。
+沿用统一信封 `{ code, message, data, state? }`、网络传输层（请求体 / 查询参数 / 响应字段）统一 `snake_case`（见 `docs/spec/api-snake-case-contract.md`）、Long 字符串兼容。
 
 | 动作 | 路由 | 入参 | 说明 |
 | --- | --- | --- | --- |
@@ -68,12 +70,20 @@ nas_res_file_meta (
 | 新建标签字典 | `POST /Api/NasResTag` | `{ namec }` | **已存在**，重名报「已存在相同名称的标签！」，前端本地先判重 |
 | 重命名标签 | `PUT /Api/NasResTag` | `{ id, namec }` | **已存在**，改名后所有关联文件自动同步显示 |
 | 删除标签 | `DELETE /Api/NasResTag?ids=` | 逗号分隔 id | **已存在**，服务端需同时清理关联行（当前未做） |
-| 查单文件标签 | `GET /Api/NasResFileTag/List?resId=` | `resId` | 返回 `id, tagId, namec, source` |
-| 按标签查文件 | `GET /Api/NasResFileTag/Files?tagId=&page=&limit=&kind=` | `tagId`, `kind` 可选 | 相册传 `kind=41`；需支持分页与私密空间路径过滤 |
-| 给文件打标签 | `POST /Api/NasResFileTag` | `{ resId, tagId }` 或 `{ resId, namec }` | 后者支持「输入新标签并直接打标」；幂等，已存在则跳过 |
+| 查单文件标签 | `GET /Api/NasResFileTag/List?res_id=` | `res_id` | 返回 `id, tag_id, namec, source` |
+| 按标签查文件 | `GET /Api/NasResFileTag/Files?tag_id=&page=&limit=&kind=` | `tag_id`, `kind` 可选 | 相册传 `kind=41`；需支持分页与私密空间路径过滤 |
+| 给文件打标签 | `POST /Api/NasResFileTag` | `{ res_id, tag_id }` 或 `{ res_id, namec }` | 后者支持「输入新标签并直接打标」；幂等，已存在则跳过 |
 | 移除文件标签 | `DELETE /Api/NasResFileTag?ids=` | 关联记录 id 逗号分隔 | **只解除关联，不删原文件、不删字典标签** |
-| 查文件备注 | `GET /Api/NasResFileMeta?resId=` | `resId` | 返回 `remark` |
-| 保存文件备注 | `PUT /Api/NasResFileMeta` | `{ resId, remark }` | 空串表示清空；长度上限 1000 |
+| 查文件备注 | `GET /Api/NasResFileMeta?res_id=` | `res_id` | 返回 `remark` |
+| 保存文件备注 | `PUT /Api/NasResFileMeta` | `{ res_id, remark }` | 空串表示清空；长度上限 1000 |
+
+> 查询参数过渡：服务端动态 WebApi 目前按 C# 方法参数名绑定（`resId` / `tagId`），客户端在服务端按 IMP-03-b 补齐 `[FromQuery(Name = "res_id")]` 等别名前继续传旧名；**请求体与响应字段现已是 snake_case**。
+
+**落地口径补充**：
+- `GET /Api/NasResFileTag/List?resId=` 在 `resId` 缺省时返回 `[]`（供客户端能力探测）；`POST /Api/NasResFileTag` 对 `(res_id, tag_id)` 幂等，传 `namec` 时自动建字典，`source` 默认 1（手动）、支持 2（自动）。
+- `GET /Api/NasResFileTag/Files` 排除 `/secret` 私密空间与已删除文件，支持 `kind`（相册传 41）与分页，同时下发 `id` 与 `res_id` 以兼容相册 `PhotoItem` 与文件级 `TaggedFile`。
+- `DELETE /Api/NasResFileTag?ids=` 与 `NasResTagService.DeleteAsync` 分别维护字典 `qty` 与清理孤儿关联；`NasResTagService.UpdateAsync` 只更新 `namec`，避免重命名清零 `qty`。
+- `GET /Api/NasResFileMeta?resId=` 无记录时返回 `{ res_id, remark: "", update_time: 0 }`，遵循跨端非空数据契约；业务错误统一抛 `BusinessException(NasApiState.*)` 状态键，不下发中文文本。
 
 **删除原文件时的清理**：软删 `nas_res_file` 后，标签关联与备注可保留（回收站恢复后元数据不丢），或由服务端在彻底清空回收站时级联清理 `nas_res_file_tag` / `nas_res_file_meta`；客户端不主动删除元数据。
 
@@ -90,25 +100,29 @@ nas_res_file_meta (
 
 **桌面端与移动端界面代码完全分开**，各自维护一套文件元数据界面，禁止跨端 import `.vue` 视图、也不在 `views/common/` 放共用界面；仅共享 Rust 契约层、`src/api/index.js`、composable 逻辑、i18n 与纯工具函数（如 `src/utils/fileTypeRules.js`）。
 
-- **桌面端 `src/views/desktop/file/`**：`FileTagsEditor.vue`（标签 chip + 移除 + 搜索/新建输入框 + 常用标签，支持单文件与批量并集打标）、`FileRemarkEditor.vue`（只读展示 / 多行编辑 / 字数统计 / 保存取消）、`FileMetaDialog.vue`（`ScDialog` 统一弹层）+ `FileMetaPanel.vue`（嵌进查看器右侧信息栏）。
-- **移动端 `src/views/mobile/file/`**：同名组件各自实现，交互形态按平台设计（`ScFullscreenDialog` / `ScActionSheet` / 长按摘要 / 底部操作条），覆盖标签 chip、批量打标与备注编辑。
+- **桌面端 `src/views/desktop/file/`**：`FileTagsEditor.vue`（打开即加载并展示已打标签，chip 上的关闭按钮直接解除关联；`ScInputGroup` 拼合输入与「添加标签」，下方给「快速标签」快捷添加；支持单文件与批量打标，批量场景隐藏「已添加标签」列表仅保留输入与快速标签，无「管理标签」入口，也不展示「仅修改元数据」提示）、`FileRemarkEditor.vue`（默认可编辑的多行文本框，输入防抖 600ms / 失焦 / 关闭时自动保存，无保存取消按钮）、`FileMetaDialog.vue`（`ScDialog`，按 `mode="tags" | "remark"` 分别打开独立标签窗口与备注窗口，每次打开重新挂载编辑器拉取最新数据）。
+- **移动端 `src/views/mobile/file/`**：同名组件各自实现，交互形态按平台设计，同样采用「已打标签 chip + 关闭移除 + `ScInputGroup` 添加」与「备注默认可编辑、自动保存」口径，`FileMetaDialog.vue` 按 `mode` 分窗口打开。
+- **照片信息与查看器侧栏（双端各自实现）**：`views/{desktop,mobile}/photo/PhotoInfoContent.vue` 只渲染后台解析结果与 EXIF，由独立对话框 `PhotoInfoDialog.vue`（相册「信息」入口）与查看器侧栏 `views/{desktop,mobile}/viewer/PhotoInfoSidebar.vue` 共用；侧栏同时展示照片信息、标签信息与备注信息，随当前照片切换而更新，查看器底栏/工具栏的「照片信息」按钮切换侧栏显隐，不再分别弹三个窗口。
+- 共享窗口状态 composable：`src/composables/useFileMetaWindow.js`（`tagsOpen` / `remarkOpen` 各自独立、共享目标 `metaIds`；备注仅单文件可用）。
 - 列表标识：两端各自在文件表格 / 网格的有标签或备注条目上显示小图标角标，桌面鼠标悬停、移动长按显示摘要。
 
 ### 4.3 双端入口（覆盖所有文件类型）
 
+标签与备注在菜单中**各占一项、各开独立窗口**（备注仅单文件可用；批量场景只提供「标签」，且批量标签窗口不显示已有标签列表）。相册选择态在卡片左上角用实心主色勾选框提示已选中。
+
 | 入口 | 桌面端 | 移动端 |
 | --- | --- | --- |
-| 远端文件列表（设备 / 公共 / 私密空间） | 行尾菜单 / 右键「标签与备注」 | 长按 / `ScSwipeRow` 左滑「标签与备注」 |
+| 远端文件列表（设备 / 公共 / 私密 / 回收站） | 行尾「标签」「备注」两个图标按钮 | `ScSwipeRow` 左滑「标签」「备注」两项、详情弹层两个按钮 |
 | 批量操作条 | 选中多项后「批量打标签」 | 选中多项后「批量打标签」 |
-| 文件预览查看器（图片 / 文本 / 音视频） | 顶栏「标签与备注」按钮 / 右侧信息栏 | 顶栏「更多信息」→ 标签与备注 |
-| 相册网格与详情抽屉 | 桌面端 `views/desktop/file/` 弹层 | 移动端 `views/mobile/file/` 弹层 |
+| 文件预览查看器（图片） | 底栏「照片信息」按钮切换右侧信息栏（照片信息 + 标签 + 备注） | 底栏「照片信息」按钮切换右侧信息栏（照片信息 + 标签 + 备注） |
+| 相册网格与信息对话框 | 卡片 `⋮` 菜单「标签」「备注」「信息」三项、选择条按能力显示；「信息」以独立对话框仅展示照片信息 | 长按菜单 / 选择条「标签」「备注」「信息」三项；「信息」以独立全屏页仅展示照片信息 |
 
 打标签与写备注**只改元数据**，绝不触发重命名、移动或删除原文件；**明确覆盖私密空间文件**（设备 / 公共 / 私密 / 回收站均可用），按用户当前解锁状态访问，标签与备注同样遵守空间权限。这与相册「排除私密空间」的口径互不冲突：相册是公开照片视图，文件级元数据是全空间能力。
 
 ### 4.4 相册联动调整
 
 - 相册「标签」分组的数据源从 `NasDocImageTag` 切换为文件级 `GET /NasResFileTag/Files?kind=41`，标签分组列表取 `GET /NasResTag/List`，保证与远端文件视图的标签口径一致。
-- 图片分析产生的 `nas_doc_image_tag` 仅在照片详情抽屉中作为「自动标签」只读展示，可与手动文件标签并列，但不参与手动增删。
+- 图片分析产生的 `nas_doc_image_tag` 仅在照片信息对话框与查看器信息侧栏中作为「自动标签」只读展示，可与手动文件标签并列，但不参与手动增删。
 - 相册「分类（自建相册）」保持独立：相册（`NasAppPhotoHeader`）解决「按相册归类」，TAG 解决「跨文件类型的多维标记」，两者互补不合并。
 
 ## 5. 任务与分期
@@ -116,7 +130,7 @@ nas_res_file_meta (
 | 任务 | 内容 | 依赖 |
 | --- | --- | --- |
 | **T8 文件级 TAG 通用能力** | 服务端 `nas_res_file_tag` 表与接口（T0）→ Rust `api/file_meta.rs` + `commands/file_meta.rs` + `src/api/index.js` → 桌面与移动**各自**的 `FileTagsEditor.vue` / `FileMetaDialog.vue` → 各端远端列表、批量操作条、查看器入口 → 相册标签分组切换数据源 → 三语文案 | T0 标签关联表与接口 |
-| **T9 文件备注说明（本期落地）** | 服务端 `nas_res_file_meta` 表与接口（T0）→ `file_remark_get/set` → 各端独立的 `FileRemarkEditor.vue` → 与同端 T8 共用弹层与入口；列表角标与摘要展示 | T0 备注表与接口 |
+| **T9 文件备注说明（本期落地）** | 服务端 `nas_res_file_meta` 表与接口（T0）→ `file_remark_get/set` → 各端独立的 `FileRemarkEditor.vue`（默认可编辑、自动保存）→ 与同端 T8 共用 `FileMetaDialog.vue` 组件但按 `mode` 分独立窗口与菜单入口；列表角标与摘要展示 | T0 备注表与接口 |
 | **T10 可维护文件类型映射（前置）** | 复用 `scm_res_ext`，服务端 `NasHelper` 改为查表优先 + 内置兜底、开放只读接口、提供存量 `kind` 重算；客户端去掉写死的后缀映射（见 §7） | T0 `scm_res_ext` 接入 |
 
 **降级策略**：服务端 T0 未就绪前，客户端可先完成 Rust 契约层、双端界面组件与三语文案，但入口按服务端能力开关隐藏；`scm_res_ext` 为空时一律回退内置规则，保证与当前行为一致。

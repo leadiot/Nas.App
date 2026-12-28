@@ -19,14 +19,16 @@ pub struct ResTag {
 }
 
 /// 文件 ↔ 标签关联条目（nas_res_file_tag）。
+/// 序列化到前端保持 snake_case（与服务端、前端 `ref.tag_id` 一致）；
+/// 反序列化同时兼容服务端 snake_case 与 camelCase。
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(default)]
 pub struct FileTagRef {
     #[serde(deserialize_with = "super::de::text")]
     pub id: String,
-    #[serde(alias = "res_id", deserialize_with = "super::de::text")]
+    #[serde(alias = "resId", deserialize_with = "super::de::text")]
     pub res_id: String,
-    #[serde(alias = "tag_id", deserialize_with = "super::de::text")]
+    #[serde(alias = "tagId", deserialize_with = "super::de::text")]
     pub tag_id: String,
     #[serde(alias = "name")]
     pub namec: String,
@@ -67,14 +69,13 @@ pub struct FileMetaCapabilities {
     pub remark: bool,
 }
 
+/// 网络请求体默认 snake_case，不使用 camelCase 转换。
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct TagName {
     namec: String,
 }
 
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct TagRename {
     id: String,
     namec: String,
@@ -362,12 +363,43 @@ mod tests {
         assert_eq!(tags[1].namec, "工作");
 
         let refs: Vec<FileTagRef> = parse_list(serde_json::json!({
-            "items": [{"id": "9", "res_id": "21369", "tag_id": "1", "namec": "旅行", "source": 1}]
+            "items": [
+                {"id": "9", "res_id": "21369", "tag_id": "1", "namec": "旅行", "source": 1},
+                {"id": "10", "resId": "21369", "tagId": "2", "namec": "工作", "source": 1}
+            ]
         }));
-        assert_eq!(refs.len(), 1);
+        assert_eq!(refs.len(), 2);
         assert_eq!(refs[0].res_id, "21369");
         assert_eq!(refs[0].tag_id, "1");
         assert_eq!(refs[0].source, 1);
+        assert_eq!(refs[1].tag_id, "2");
+    }
+
+    #[test]
+    fn serializes_tag_refs_in_snake_case_for_js() {
+        let refs = vec![
+            FileTagRef {
+                id: "9".into(),
+                res_id: "21369".into(),
+                tag_id: "1".into(),
+                namec: "旅行".into(),
+                source: 1,
+            },
+            FileTagRef {
+                id: "10".into(),
+                res_id: "21369".into(),
+                tag_id: "2".into(),
+                namec: "工作".into(),
+                source: 1,
+            },
+        ];
+        let json = serde_json::to_value(&refs).unwrap();
+        let arr = json.as_array().unwrap();
+        assert_eq!(arr.len(), 2);
+        assert_eq!(arr[0]["tag_id"], "1");
+        assert_eq!(arr[0]["res_id"], "21369");
+        assert_eq!(arr[1]["tag_id"], "2");
+        assert!(arr[0].get("tagId").is_none());
     }
 
     #[test]

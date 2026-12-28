@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub enum PhotoGroupKind {
     Date,
+    Location,
     Tag,
     Album,
     FaceGroup,
@@ -22,6 +23,7 @@ impl PhotoGroupKind {
     fn pages_path(self) -> &'static str {
         match self {
             Self::Date => "/NasDocImageDate/Pages",
+            Self::Location => "/NasDocImageLocation/Pages",
             Self::Tag => "/NasResTag/Pages",
             Self::Album => "/NasAppPhotoHeader/Pages",
             Self::FaceGroup => "/NasDocImageFaceGroup/Pages",
@@ -31,6 +33,7 @@ impl PhotoGroupKind {
     fn images_path(self) -> &'static str {
         match self {
             Self::Date => "/NasDocImageDate/Images",
+            Self::Location => "/NasDocImageLocation/Images",
             Self::Tag => "/NasResFileTag/Files",
             Self::Album => "/NasAppPhotoHeader/Images",
             Self::FaceGroup => "/NasDocImageFaceGroup/Images",
@@ -41,6 +44,7 @@ impl PhotoGroupKind {
     fn fallback_param(self) -> &'static str {
         match self {
             Self::Date => "date",
+            Self::Location => "key",
             Self::Tag => "name",
             Self::Album => "name",
             Self::FaceGroup => "name",
@@ -62,6 +66,8 @@ pub struct PhotoGroupItem {
     #[serde(alias = "face_id", deserialize_with = "super::de::text")]
     pub face_id: String,
     pub cover: String,
+    #[serde(alias = "cover_res_id", deserialize_with = "super::de::text")]
+    pub cover_res_id: String,
     #[serde(rename = "type", deserialize_with = "super::de::i64_or_string")]
     pub group_type: i64,
 }
@@ -107,6 +113,8 @@ pub struct PhotoItem {
     pub city: String,
     pub address: String,
     pub location: String,
+    #[serde(alias = "location_id", deserialize_with = "super::de::text")]
+    pub location_id: String,
     #[serde(deserialize_with = "super::de::f64_or_string")]
     pub lng: f64,
     #[serde(deserialize_with = "super::de::f64_or_string")]
@@ -290,14 +298,13 @@ pub async fn photo_search(
     Ok(visible_photos(get_query(http, &url, &query, info).await?))
 }
 
+/// 网络请求体默认 snake_case，不使用 camelCase 转换。
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct AlbumName {
     namec: String,
 }
 
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct AlbumRename {
     id: String,
     namec: String,
@@ -548,9 +555,30 @@ mod tests {
     }
 
     #[test]
+    fn parses_location_cover_and_photo_location_id() {
+        let groups: PageResult<PhotoGroupItem> = serde_json::from_str(
+            r#"{"totalItems":"1","totalPages":"1","items":[{"id":"42","namec":"杭州西湖附近","qty":8,"cover_res_id":"2136961539889041408"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(groups.items[0].cover_res_id, "2136961539889041408");
+
+        let images: PageResult<PhotoItem> = serde_json::from_str(
+            r#"{"totalItems":"1","totalPages":"1","items":[{"id":"1","res_id":"2","location":"杭州西湖附近","location_id":"42"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(images.items[0].location_id, "42");
+        let js = serde_json::to_value(&images.items[0]).unwrap();
+        assert_eq!(js["locationId"], "42");
+        assert_eq!(js["location"], "杭州西湖附近");
+    }
+
+    #[test]
     fn group_paths_cover_all_dimensions() {
         assert_eq!(PhotoGroupKind::Date.images_path(), "/NasDocImageDate/Images");
         assert_eq!(PhotoGroupKind::Date.fallback_param(), "date");
+        assert_eq!(PhotoGroupKind::Location.pages_path(), "/NasDocImageLocation/Pages");
+        assert_eq!(PhotoGroupKind::Location.images_path(), "/NasDocImageLocation/Images");
+        assert_eq!(PhotoGroupKind::Location.fallback_param(), "key");
         assert_eq!(PhotoGroupKind::Tag.images_path(), "/NasResFileTag/Files");
         assert_eq!(PhotoGroupKind::Album.pages_path(), "/NasAppPhotoHeader/Pages");
         assert_eq!(PhotoGroupKind::FaceGroup.fallback_param(), "name");

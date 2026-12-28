@@ -33,6 +33,7 @@ import { useBackHandler } from "@/composables/useBackHandler";
 import { shareFileViaSystem, shareLinkViaSystem } from "@/composables/useFileShare";
 import { fileMetaCaps } from "@/composables/useFileMeta";
 import FileMetaDialog from "@/views/mobile/file/FileMetaDialog.vue";
+import { useFileMetaWindow } from "@/composables/useFileMetaWindow";
 
 const SHARE_SHEET_ITEMS = [
   { key: "link", labelKey: "share.action.shareLink", hintKey: "share.hint.shareLinkDesc", icon: "link" },
@@ -116,45 +117,43 @@ onDeactivated(() => {
   closeOpenSwipe();
 });
 
-// 左滑操作：公共/设备空间含「分享」（总宽 136px），私密空间不含分享（68px）；
-// 与桌面端一致，目录不提供分享。更名 / 删除暂隐藏（方案待定），相关函数保留便于恢复。
+// 左滑操作：标签与备注各占一项，公共/设备空间另含「分享」；目录不提供分享与元数据操作。
+// 四项同时出现时收窄按钮宽度，避免左滑区过宽。
 const SWIPE_ACTIONS = computed(() => [
   { key: "detail", label: t("common.action.details"), variant: "muted" },
-  ...(fileMetaCaps.tags || fileMetaCaps.remark
-    ? [{ key: "meta", label: t("files.meta.title") }]
-    : []),
+  ...(fileMetaCaps.tags ? [{ key: "tags", label: t("files.meta.tagsTitle") }] : []),
+  ...(fileMetaCaps.remark ? [{ key: "remark", label: t("files.meta.remarkTitle") }] : []),
   ...(props.space !== "secret"
     ? [{ key: "share", label: t("share.action.create") }]
     : []),
 ]);
+const SWIPE_WIDTH = computed(() => (SWIPE_ACTIONS.value.length >= 4 ? 60 : 68));
 
 function swipeActions(row) {
   if (row.type !== FILE_TYPE.DIR) {
     return SWIPE_ACTIONS.value;
   }
-  return SWIPE_ACTIONS.value.filter((action) => action.key !== "share" && action.key !== "meta");
+  return SWIPE_ACTIONS.value.filter(
+    (action) => action.key !== "share" && action.key !== "tags" && action.key !== "remark",
+  );
 }
 
 function onSwipeAction(row, key) {
   if (key === "detail") {
     openDetail(row);
-  } else if (key === "meta") {
-    openMeta(row);
+  } else if (key === "tags" || key === "remark") {
+    openMeta(row, key);
   } else if (key === "share") {
     openShareFor(row);
   }
 }
 
 // 文件级标签与备注（移动全屏弹层，覆盖私密空间）
-const metaOpen = ref(false);
-const metaIds = ref([]);
-const metaName = ref("");
+const { metaIds, metaName, tagsOpen, remarkOpen, openMetaWindow } = useFileMetaWindow();
 
-function openMeta(row) {
+function openMeta(row, mode) {
   infoRow.value = null;
-  metaIds.value = [String(row.id)];
-  metaName.value = row.name;
-  metaOpen.value = true;
+  openMetaWindow([row.id], row.name, mode);
 }
 
 // 详情
@@ -390,7 +389,8 @@ function onRowClick(row) {
         <template #empty>
           <p>{{ key ? $t("files.table.emptyFiltered") : $t("files.list.empty") }}</p>
         </template>
-        <ScSwipeRow v-for="row in items" :key="row.id" :actions="swipeActions(row)" @action="onSwipeAction(row, $event)"
+        <ScSwipeRow v-for="row in items" :key="row.id" :actions="swipeActions(row)" :width="SWIPE_WIDTH"
+          @action="onSwipeAction(row, $event)"
           @click="onRowClick(row)">
           <ScListItem class="mr-row" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'">
             <template #icon>
@@ -447,9 +447,13 @@ function onRowClick(row) {
         <dd>{{ infoPath }}</dd>
       </dl>
       <template #actions>
-        <ScButton v-if="(fileMetaCaps.tags || fileMetaCaps.remark) && infoRow?.type !== FILE_TYPE.DIR"
-          @click="openMeta(infoRow)">
-          {{ $t("files.meta.title") }}
+        <ScButton v-if="fileMetaCaps.tags && infoRow?.type !== FILE_TYPE.DIR"
+          @click="openMeta(infoRow, 'tags')">
+          {{ $t("files.meta.tagsTitle") }}
+        </ScButton>
+        <ScButton v-if="fileMetaCaps.remark && infoRow?.type !== FILE_TYPE.DIR"
+          @click="openMeta(infoRow, 'remark')">
+          {{ $t("files.meta.remarkTitle") }}
         </ScButton>
         <ScButton @click="infoRow = null">
           {{ $t("common.action.close") }}
@@ -477,7 +481,8 @@ function onRowClick(row) {
       @select="onShareChoice"
     />
 
-    <FileMetaDialog v-model:open="metaOpen" :res-ids="metaIds" :file-name="metaName" @changed="load" />
+    <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaIds" :file-name="metaName" @changed="load" />
+    <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaIds" :file-name="metaName" @changed="load" />
   </ScPage>
 </template>
 

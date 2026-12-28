@@ -2,7 +2,7 @@
 
 > 适用范围：Nas.Net / Scm.Net 动态 WebApi 与 Nas.App（Tauri Rust + Vue 3）之间的业务错误返回。
 > 约定日期：2026-12-27。后端改进计划见 `D:/workspace/Git/Nas.Net/Docs/improvement-plan.md`（IMP-01）。
-> 配套契约：成功响应的 `data` 非空口径见 `docs/spec/api-non-null-contract.md`（IMP-02）；两者共同构成多端互通 API 契约。
+> 配套契约：成功响应的 `data` 非空口径见 `docs/spec/api-non-null-contract.md`（IMP-02）、网络传输层 snake_case 命名见 `docs/spec/api-snake-case-contract.md`（IMP-03）；三者共同构成多端互通 API 契约。
 
 ## 1. 目标
 

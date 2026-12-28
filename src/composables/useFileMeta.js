@@ -104,6 +104,11 @@ export async function loadFileTags(resId) {
   return fileTagList(resId);
 }
 
+/** 关联条目的 tag_id 归一化，兼容 Rust 下发 snake_case / camelCase。 */
+function tagIdOf(ref) {
+  return String(ref?.tag_id ?? ref?.tagId ?? "");
+}
+
 /** 批量加载多个文件的标签（并集 + 每个文件的关联 id）。 */
 export async function loadBatchFileTags(resIds) {
   const ids = [...new Set(resIds.map(String).filter(Boolean))];
@@ -116,13 +121,15 @@ export async function loadBatchFileTags(resIds) {
     const list = Array.isArray(lists[index]) ? lists[index] : [];
     byId[id] = list;
     for (const ref of list) {
-      if (!union.has(ref.tag_id)) {
-        union.set(ref.tag_id, {
-          tag_id: ref.tag_id,
-          namec: ref.namec,
-          source: ref.source,
-        });
+      const key = tagIdOf(ref);
+      if (!key || union.has(key)) {
+        continue;
       }
+      union.set(key, {
+        tag_id: key,
+        namec: ref.namec,
+        source: ref.source,
+      });
     }
   });
   return { byId, union: [...union.values()] };
@@ -131,10 +138,10 @@ export async function loadBatchFileTags(resIds) {
 /** 给 1~N 个文件打已有标签；跳过已有关联（幂等）。 */
 export async function attachTag(resIds, tag, byId = null) {
   const ids = [...new Set(resIds.map(String).filter(Boolean))];
-  const tagId = String(tag?.tag_id ?? tag?.id ?? "");
+  const tagId = String(tag?.tag_id ?? tag?.tagId ?? tag?.id ?? "");
   const namec = String(tag?.namec ?? "");
   for (const resId of ids) {
-    const exists = byId?.[resId]?.some((ref) => String(ref.tag_id) === tagId);
+    const exists = byId?.[resId]?.some((ref) => tagIdOf(ref) === tagId);
     if (exists) {
       continue;
     }

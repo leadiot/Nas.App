@@ -50,8 +50,8 @@ struct ShareCreateBody {
     note: String,
 }
 
+/// 网络请求体默认 snake_case，不使用 camelCase 转换。
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct ShareRevokeBody {
     ids: Vec<i64>,
 }

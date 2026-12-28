@@ -15,6 +15,7 @@ import ScPage from "@/components/ScPage.vue";
 import SecretLockCard from "@/views/desktop/remote/SecretLockCard.vue";
 import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
 import { fileMetaCaps } from "@/composables/useFileMeta";
+import { useFileMetaWindow } from "@/composables/useFileMetaWindow";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { useFilePreview } from "@/composables/useFilePreview";
@@ -81,22 +82,17 @@ const {
 const columnPanelOpen = ref(false);
 
 // 文件级标签与备注（私密空间按解锁状态同样可用）
-const metaOpen = ref(false);
-const metaIds = ref([]);
-const metaName = ref("");
+const { metaIds, metaName, tagsOpen, remarkOpen, openMetaWindow } = useFileMetaWindow();
 
-function openMeta(row) {
-  metaIds.value = [String(row.id)];
-  metaName.value = row.name;
-  metaOpen.value = true;
+function openMeta(row, mode) {
+  openMetaWindow([row.id], row.name, mode);
 }
 
 function openBatchMeta() {
-  metaIds.value = items.value
+  const ids = items.value
     .filter((row) => selectedIds.value.includes(row.id) && row.type !== FILE_TYPE.DIR)
     .map((row) => String(row.id));
-  metaName.value = "";
-  metaOpen.value = true;
+  openMetaWindow(ids, "", "tags");
 }
 
 // 桌面宽屏保留完整层级、不折叠（任意一级均可点击回跳）；首级显示空间名
@@ -261,9 +257,14 @@ function lock() {
         </template>
         <template #cell-modified="{ row }">{{ formatTime(row) }}</template>
         <template #cell-actions="{ row }">
-          <div v-if="row.type !== FILE_TYPE.DIR && (fileMetaCaps.tags || fileMetaCaps.remark)" class="row-actions">
-            <ScButton icon :title="$t('files.meta.title')" :aria-label="$t('files.meta.title')" @click.stop="openMeta(row)">
+          <div v-if="row.type !== FILE_TYPE.DIR" class="row-actions">
+            <ScButton v-if="fileMetaCaps.tags" icon :title="$t('files.meta.tagsTitle')"
+              :aria-label="$t('files.meta.tagsTitle')" @click.stop="openMeta(row, 'tags')">
               <ScIcon name="label" />
+            </ScButton>
+            <ScButton v-if="fileMetaCaps.remark" icon :title="$t('files.meta.remarkTitle')"
+              :aria-label="$t('files.meta.remarkTitle')" @click.stop="openMeta(row, 'remark')">
+              <ScIcon name="description" />
             </ScButton>
           </div>
         </template>
@@ -326,7 +327,8 @@ function lock() {
 
       <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
         :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" @delete="load" />
-      <FileMetaDialog v-model:open="metaOpen" :res-ids="metaIds" :file-name="metaName" @changed="load" />
+      <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaIds" :file-name="metaName" @changed="load" />
+      <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaIds" :file-name="metaName" @changed="load" />
     </template>
   </ScPage>
 </template>

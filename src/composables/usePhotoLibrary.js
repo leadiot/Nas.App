@@ -17,6 +17,7 @@ import { photoFaceUrl, photoOriginalUrl, photoThumbUrl } from "@/utils/remoteUrl
 export const PHOTO_TABS = Object.freeze([
   { key: "all", labelKey: "photo.tab.all" },
   { key: "date", labelKey: "photo.tab.date" },
+  { key: "location", labelKey: "photo.tab.location" },
   { key: "tag", labelKey: "photo.tab.tag" },
   { key: "album", labelKey: "photo.tab.album" },
   { key: "faceGroup", labelKey: "photo.tab.face" },
@@ -57,16 +58,18 @@ export function emptyPhotoFilter() {
 }
 
 /** 跨页跳转意图：从查看器详情面板点地点/人物时带入相册，非界面代码。 */
-export const photoIntent = reactive({ city: "", person: false, token: 0 });
+export const photoIntent = reactive({ location: "", locationId: "", person: false, token: 0 });
 
-export function requestCityFilter(city) {
-  photoIntent.city = String(city ?? "");
+export function requestLocationFilter(location, locationId = "") {
+  photoIntent.location = String(location ?? "");
+  photoIntent.locationId = String(locationId ?? "");
   photoIntent.person = false;
   photoIntent.token += 1;
 }
 
 export function requestPersonGroup() {
-  photoIntent.city = "";
+  photoIntent.location = "";
+  photoIntent.locationId = "";
   photoIntent.person = true;
   photoIntent.token += 1;
 }
@@ -174,12 +177,18 @@ export function usePhotoLibrary() {
       if (seq !== requestSeq.groups) {
         return;
       }
-      // 人像分组封面取 face_group.face_id 指向的人脸裁剪图；人工修改 face_id 后刷新即生效
-      const items = (result.items ?? []).map((row) =>
-        state.tab === "faceGroup"
-          ? { ...row, cover: photoFaceUrl(session.info?.host, row.faceId) || row.cover }
-          : row,
-      );
+      // 人像分组封面取 face_group.face_id 指向的人脸裁剪图；地点分组封面取 cover_res_id（自动或自定义）
+      const items = (result.items ?? []).map((row) => {
+        const faceId = row.face_id ?? row.faceId;
+        const coverResId = row.cover_res_id ?? row.coverResId;
+        if (state.tab === "faceGroup" && faceId) {
+          return { ...row, cover: photoFaceUrl(session.info?.host, faceId) || row.cover };
+        }
+        if (state.tab === "location" && coverResId) {
+          return { ...row, cover: photoThumbUrl(session.info?.host, coverResId) || row.cover };
+        }
+        return row;
+      });
       state.groups = reset ? items : [...state.groups, ...items];
       state.groupTotalPages = Math.max(1, Number(result.totalPages) || 1);
     } catch (e) {

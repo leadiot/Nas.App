@@ -15,10 +15,11 @@ import {
   loadFileTags,
   renameTag,
 } from "@/composables/useFileMeta";
+import { useFileMetaWindow } from "@/composables/useFileMetaWindow";
 import {
   PHOTO_TABS,
   photoIntent,
-  requestCityFilter,
+  requestLocationFilter,
   requestPersonGroup,
   usePhotoLibrary,
 } from "@/composables/usePhotoLibrary";
@@ -49,8 +50,7 @@ const badges = reactive({});
 const albums = ref([]);
 const dialog = ref(null);
 const form = reactive({ id: "", namec: "" });
-const metaTarget = ref([]);
-const metaOpen = ref(false);
+const { metaIds: metaTarget, tagsOpen, remarkOpen, openMetaWindow } = useFileMetaWindow();
 const infoItem = ref(null);
 const infoOpen = ref(false);
 const shareTarget = ref(null);
@@ -69,7 +69,7 @@ const canShowFilter = computed(() => state.tab === "all" && !lib.inGroup.value);
 
 function groupIcon() {
   return (
-    { date: "calendar_month", tag: "label", album: "image", faceGroup: "group" }[state.tab] ?? "image"
+    { date: "calendar_month", location: "location_on", tag: "label", album: "image", faceGroup: "group" }[state.tab] ?? "image"
   );
 }
 
@@ -137,9 +137,8 @@ function openViewer(item, index) {
   goTo(PAGE_KEYS.imageViewer);
 }
 
-function openMeta(ids) {
-  metaTarget.value = [...new Set(ids.map(String).filter(Boolean))];
-  metaOpen.value = true;
+function openMeta(ids, mode) {
+  openMetaWindow(ids, "", mode);
 }
 
 function openInfo(item) {
@@ -255,8 +254,8 @@ function onGridAction({ key, item }) {
     openViewer(item, state.photos.findIndex((photo) => photo.resId === item.resId));
   } else if (key === "info") {
     openInfo(item);
-  } else if (key === "meta") {
-    openMeta(ids);
+  } else if (key === "tags" || key === "remark") {
+    openMeta(ids, key);
   } else if (key === "addAlbum") {
     openAlbumPicker(ids);
   } else if (key === "removeAlbum") {
@@ -279,8 +278,8 @@ function onBatchAction(type) {
   }
   if (type === "addAlbum") {
     openAlbumPicker(ids);
-  } else if (type === "meta") {
-    openMeta(ids);
+  } else if (type === "tags" || type === "remark") {
+    openMeta(ids, type);
   } else if (type === "delete") {
     metaTarget.value = ids;
     dialog.value = "deletePhotos";
@@ -290,9 +289,9 @@ function onBatchAction(type) {
   }
 }
 
-function viewCity(city) {
+function viewLocation(payload) {
   infoOpen.value = false;
-  requestCityFilter(city);
+  requestLocationFilter(payload?.location, payload?.locationId);
   applyIntent();
 }
 
@@ -309,10 +308,13 @@ function applyIntent() {
   handledIntent = photoIntent.token;
   if (photoIntent.person) {
     lib.setTab("faceGroup");
-  } else if (photoIntent.city) {
+  } else if (photoIntent.location) {
     showFilter.value = false;
-    lib.setTab("all");
-    lib.applyFilter({ key: photoIntent.city });
+    lib.setTab("location");
+    lib.openGroup({
+      id: photoIntent.locationId || photoIntent.location,
+      namec: photoIntent.location,
+    });
   }
 }
 
@@ -475,8 +477,11 @@ onDeactivated(() => {
         <ScButton v-if="lib.inGroup.value && state.tab === 'album'" @click="onBatchAction('removeAlbum')">
           {{ $t("photo.action.removeAlbum") }}
         </ScButton>
-        <ScButton v-if="fileMetaCaps.tags || fileMetaCaps.remark" @click="onBatchAction('meta')">
-          {{ $t("photo.action.meta") }}
+        <ScButton v-if="fileMetaCaps.tags" @click="onBatchAction('tags')">
+          {{ $t("photo.action.tags") }}
+        </ScButton>
+        <ScButton v-if="fileMetaCaps.remark && selectedCount === 1" @click="onBatchAction('remark')">
+          {{ $t("photo.action.remark") }}
         </ScButton>
         <ScButton type="danger" @click="onBatchAction('delete')">{{ $t("photo.action.delete") }}</ScButton>
         <ScButton variant="text" @click="lib.toggleSelectMode(false)">{{ $t("photo.action.cancelSelect") }}</ScButton>
@@ -552,11 +557,12 @@ onDeactivated(() => {
       </template>
     </ScDialog>
 
-    <FileMetaDialog v-model:open="metaOpen" :res-ids="metaTarget" @changed="lib.refresh()" />
+    <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaTarget" @changed="lib.refresh()" />
+    <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaTarget" @changed="lib.refresh()" />
     <PhotoInfoDialog
       v-model:open="infoOpen"
       :item="infoItem"
-      @view-city="viewCity"
+      @view-location="viewLocation"
       @view-person="viewPerson"
       @locate-dir="locateDir"
     />

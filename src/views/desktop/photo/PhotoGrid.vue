@@ -54,8 +54,11 @@ function menuItems(item) {
   if (props.inAlbum) {
     items.push({ key: "removeAlbum", labelKey: "photo.action.removeAlbum" });
   }
-  if (fileMetaCaps.tags || fileMetaCaps.remark) {
-    items.push({ key: "meta", labelKey: "photo.action.meta" });
+  if (fileMetaCaps.tags) {
+    items.push({ key: "tags", labelKey: "photo.action.tags" });
+  }
+  if (fileMetaCaps.remark) {
+    items.push({ key: "remark", labelKey: "photo.action.remark" });
   }
   items.push(
     { key: "share", labelKey: "photo.action.share" },
@@ -80,6 +83,10 @@ function onClick(item, index) {
 function labelOf(item, index) {
   return item.name || `${t("photo.tab.all")} ${index + 1}`;
 }
+
+function isSelected(item) {
+  return props.selected.has(String(item.resId));
+}
 </script>
 
 <template>
@@ -88,7 +95,7 @@ function labelOf(item, index) {
       v-for="(item, index) in photos"
       :key="String(item.resId)"
       class="photo-card"
-      :class="{ 'photo-card--selected': selected.has(String(item.resId)) }"
+      :class="{ 'photo-card--selected': isSelected(item) }"
       @click="onClick(item, index)"
     >
       <img
@@ -101,9 +108,15 @@ function labelOf(item, index) {
       />
       <span v-else class="photo-card__broken"><ScIcon name="image" /></span>
 
-      <span v-if="selectMode" class="photo-card__check" aria-hidden="true">
-        <ScIcon v-if="selected.has(String(item.resId))" name="check_box_outline" />
-        <ScIcon v-else name="check_box_outline_blank" />
+      <span
+        v-if="selectMode"
+        class="photo-card__check"
+        :class="{ 'photo-card__check--on': isSelected(item) }"
+        role="checkbox"
+        :aria-checked="isSelected(item)"
+        :aria-label="$t('photo.action.select')"
+      >
+        <ScIcon v-if="isSelected(item)" name="check" :size="16" />
       </span>
 
       <span class="photo-card__badges">
@@ -193,9 +206,22 @@ function labelOf(item, index) {
   position: absolute;
   top: 6px;
   left: 6px;
+  box-sizing: border-box;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #fff;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.36);
   color: #fff;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+.photo-card__check--on {
+  border-color: var(--sc-primary);
+  background: var(--sc-primary);
 }
 
 .photo-card__badges {
