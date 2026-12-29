@@ -7,6 +7,9 @@
 ### 新增
 - 便签目录独立管理与同步：新增 `notes_cat` 目录表（DB Ver:32、服务端 Ver:20）与 `/NasSyncNotesCat/Push|Pull`，目录名与颜色跨设备同步；便签以 `cat_id` 存服务端目录编号，`folder` 仅作系统便签兼容字段透传。目录创建 / 重命名 / 改色 / 删除在线直连服务端并以 `nas_id` 落本地（非联网禁止创建或修改），支持预设色板与目录色条、删除时名下便签归入默认目录且不删便签。
 
+### 修复
+- 便签 / 联系人 / 短信同步上传后主表未更新的问题：服务端 `Clone` 回写主表实体时会把客户端本地 `id` 覆盖到服务端主键，导致 `UpdateAsync` 落空、客户端收到「上传成功」但服务端仍保存旧数据；同时便签 / 联系人 Pull 返回主表 ID 而非终端表 ID，恢复时会拉出重复或旧便签。现已保留主表主键并统一 Pull 的 `nas_id` / `sync_time` 与终端表口径。
+
 ### 优化
 - 服务端同步模型与 Scm.Net 框架对齐：便签目录主档迁至 Scm.Net 的 `ScmSysNotesCatDao` / `scm_sys_notes_cat`（Scm.Net Ver:14，Nas.Net Ver:21 自动迁移存量目录），便签 / 联系人 / 短信三类同步表的来源编号列统一更名为 `source_id`，`source` 统一为品牌代码（默认 `nas`）；三类同步 DTO 与客户端 Pull DTO / 导入导出移除 `res_id` / `resId` 兼容字段与归一 / 回填逻辑，来源编号统一 `source_id` / `sourceId`。
 - 便签 / 联系人 / 短信同步字段收敛：`source` 为来源品牌代码（`nas` / `xiaomi` / `oppo` / `huawei` 等，不同品牌对三类数据的属性定义不同，直接创建为 `nas`，Android 导入按设备品牌记录），`sourceId` 为来源系统真实 ID（用于恢复时更新指定系统 ID，由旧 `resId` 更名以区别于文件 `resId`）；两者恢复顶层字段、不双写，其余应用不支持的品牌属性统一收进 `os_params` 字符串字典，Pull 仍以 `os_params` 优先、顶层兜底，兼容原生端与服务端主表；本地库 DB Ver:33 同步改名 `source_id`。便签 `cat_id` 以字符串承载雪花 ID，避免前端精度丢失。

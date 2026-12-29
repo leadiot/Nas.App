@@ -48,6 +48,7 @@
 - **目录在线直创**：`note_cat_save` / `note_cat_delete` 先 `require_terminal` 再调用 `/NasSyncNotesCat/Push`，网络失败直接返回「目录操作需要联网」错误，绝不在本地生成无 `nas_id` 的记录；拿到服务端返回值后用 `apply_remote_note_cat(..., true)` 落库，本地 `nas_id` 即服务端雪花 ID。目录删除同样走 Push（`row_delete=YES`），由服务端与本地共同把名下便签 `cat_id` 归 `0` 并标记待同步。
 - `NoteItem.cat_id` 以字符串返回、前端全程按字符串传递（避免 19 位雪花 ID 精度丢失）；`NoteInput.cat_id` 兼容数字与字符串，`0 / "" / null` 归未分类。
 - `note_sync` 顺序：上传待同步便签 → 按 `notes.cat.remote_time` 增量拉取目录 → 按 `notes.remote_time` 增量拉取便签。目录变更已在线提交，不再有本地待上传目录队列。
+- **服务端同步主键口径**：`SyncAppNotesDto.id` / `SyncAppContactsDto.id` / `SyncAppSmsDto.id` 为客户端本地编号，与服务端主表主键（`ScmSysNotesDao` / `ScmSysContactsDao` / `ScmSysSmsDao`）不同；`Clone` 回写主表实体时必须保留原 `id`，否则 `UpdateAsync` 按错误主键更新落空、上传仍返回 Accepted 但主表停留旧内容。便签 / 联系人 Pull 返回的 `nas_id` 与 `sync_time` 必须以终端表 `scm_sys_notes_terminal` / `scm_sys_contacts_terminal` 为准，与 Push 的 `nas_id` 查找及 `sync_time` 增量过滤保持同一口径，避免增量拉取生成重复记录或用旧内容覆盖本地。
 
 ## source / sourceId 与 OS 属性透传规则
 
