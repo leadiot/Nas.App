@@ -28,6 +28,7 @@ import { DIRECTION, FILE_TYPE, PAGE, RESULT } from "@/enums";
 import { errorText, formatSize, formatTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { logFilter } from "@/views/common/logFilter";
+import { usePageToast } from "@/composables/useToast";
 import {
   DIR_TEXT,
   HANDLE_TEXT,
@@ -42,6 +43,7 @@ import {
 const folders = ref([]);
 const busy = ref(false);
 const notice = ref("");
+usePageToast({ error, notice });
 const detail = ref(null);
 const dialog = ref(null);
 const clearDays = ref("30");
@@ -483,9 +485,6 @@ onBeforeUnmount(() => {
         </ScButton>
       </div>
     </div>
-
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice success">{{ notice }}</div>
 
     <div v-if="filters.folderId" class="folder-filter">
       <span>{{ $t("sync.logs.folderFilter", { name: folderName(filters.folderId) }) }}</span>

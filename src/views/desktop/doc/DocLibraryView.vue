@@ -16,6 +16,7 @@ import { remoteMediaUrl, remoteText } from "@/api";
 import { FILE_KIND, FILE_TYPE } from "@/enums";
 import { useDocExplorer } from "@/composables/useDocExplorer";
 import { fileIconName } from "@/utils/fileIcon";
+import { usePageToast } from "@/composables/useToast";
 
 const props = defineProps({
   kind: { type: Number, required: true },
@@ -58,6 +59,7 @@ const {
 } = explorer;
 
 const notice = ref("");
+usePageToast({ error, notice });
 const audio = useAudioPlayer();
 let audioQueueId = "";
 
@@ -211,9 +213,6 @@ watch(
         <ScIcon name="refresh" />
       </ScButton>
     </template>
-
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice">{{ notice }}</div>
 
     <ScTable
       class="table-body"

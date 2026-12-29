@@ -68,7 +68,7 @@ defineExpose({ init, collect });
         :aria-pressed="Boolean(item.pinned)"
         @click="item.pinned = !item.pinned"
       >
-        <ScIcon name="favorite" :size="18" :filled="Boolean(item.pinned)" />
+        <ScIcon name="push_pin" :size="18" :filled="Boolean(item.pinned)" />
       </button>
       <button
         type="button"

@@ -19,6 +19,7 @@ import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useFilePreview } from "@/composables/useFilePreview";
 import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
+import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { FILE_TYPE, PAGE } from "@/enums";
 import { errorText, formatSize } from "@/utils/format";
@@ -48,6 +49,7 @@ const {
 const keyword = ref("");
 const key = ref("");
 const notice = ref("");
+usePageToast({ error, notice });
 
 // 文件预览弹层（与公共空间 PublicView 一致）：回收站为远端文件，行标识用 id
 const {
@@ -322,9 +324,6 @@ onBeforeUnmount(() => {
         </ScButton>
       </div>
     </div>
-
-    <div v-if="error" class="notice">{{ error }}</div>
-    <div v-else-if="notice" class="notice">{{ notice }}</div>
 
     <ScTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items"
       :loading="loading" :empty-text="key ? $t('files.table.emptyFiltered') : $t('files.trash.empty')

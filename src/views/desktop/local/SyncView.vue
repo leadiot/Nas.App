@@ -13,7 +13,7 @@ import ScPage from "@/components/ScPage.vue";
 import QuickRuleDialog from "@/views/common/QuickRuleDialog.vue";
 import { syncFileList } from "@/api";
 import { useFilePreview } from "@/composables/useFilePreview";
-import { showToast } from "@/composables/useToast";
+import { showToast, usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
 import { PAGE_KEYS } from "@/pageKeys";
@@ -28,6 +28,7 @@ const stack = ref([]);
 const entries = ref([]);
 const loading = ref(false);
 const error = ref("");
+usePageToast({ error });
 const detail = ref(null);
 // 搜索框输入值与实际提交的关键词分开，避免边输入边触发后端查询
 const keyword = ref("");
@@ -234,8 +235,6 @@ onActivated(() => {
     <div class="path-nav">
       <ScBreadcrumb :items="crumbItems" :max-items="0" @select="goToCrumb" />
     </div>
-
-    <div v-if="error" class="notice">{{ error }}</div>
 
     <ScTable class="table-body" row-key="path" :columns="columns" :rows="entries" :selectable="false" :loading="loading"
       :clickable="true" :empty-text="appliedKeyword ? $t('files.table.emptyFiltered') : $t('files.list.empty')"

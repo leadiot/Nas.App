@@ -5,6 +5,7 @@ import ScPage from "@/components/ScPage.vue";
 import { textRead, textWrite } from "@/api";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
+import { usePageToast } from "@/composables/useToast";
 
 const path = ref("");
 const content = ref("");
@@ -12,6 +13,7 @@ const size = ref(0);
 const status = ref("");
 const error = ref("");
 const busy = ref(false);
+usePageToast({ error });
 const wrap = ref(true);
 
 const charCount = computed(() => content.value.length);
@@ -107,8 +109,6 @@ async function saveFile() {
       />
       <ScButton :disabled="busy" @click="openFile">{{ $t("addons.textpad.read") }}</ScButton>
     </div>
-
-    <div v-if="error" class="notice">{{ error }}</div>
 
     <div class="editor" tabindex="-1" @keydown.ctrl.s.prevent="saveFile" @keydown.ctrl.o.prevent="openFile">
       <textarea

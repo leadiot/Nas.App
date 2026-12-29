@@ -25,6 +25,7 @@ import { FILE_TYPE } from "@/enums";
 import { errorText } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { mediaKind } from "@/utils/media";
+import { usePageToast } from "@/composables/useToast";
 
 const locked = ref(true);
 const token = ref("");
@@ -80,6 +81,8 @@ const {
     { key: "actions", label: "common.field.actions", width: 96, class: "col-actions" },
   ],
 });
+
+usePageToast({ error, notice });
 
 const columnPanelOpen = ref(false);
 
@@ -240,9 +243,6 @@ function lock() {
       <div class="path-nav">
         <ScBreadcrumb :items="crumbItems" :max-items="0" @select="goTo" />
       </div>
-
-      <div v-if="error" class="notice">{{ error }}</div>
-      <div v-else-if="notice" class="notice">{{ notice }}</div>
 
       <ScTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items" :loading="loading"
         :row-class="rowClass" :empty-text="key ? $t('files.table.emptyFiltered') : $t('files.list.empty')"

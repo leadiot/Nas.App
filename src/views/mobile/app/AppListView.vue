@@ -21,7 +21,6 @@ const {
   resolveEntries,
   setSort,
   saveLayout,
-  resetUsage,
   resetDefaults,
 } = useQuickEntries();
 
@@ -80,10 +79,7 @@ async function onConfirm() {
   const kind = confirmKind.value;
   confirmOpen.value = false;
   confirmKind.value = "";
-  if (kind === "resetUsage") {
-    await resetUsage();
-    await loadQuick(true);
-  } else if (kind === "resetDefaults") {
+  if (kind === "resetDefaults") {
     await resetDefaults();
     await loadQuick(true);
     if (managing.value) {
@@ -145,9 +141,6 @@ onBeforeUnmount(resetPageTitleOverride);
 
       <template #footer>
         <div v-if="managing" class="manage-actions">
-          <ScButton variant="text" size="small" @click="askConfirm('resetUsage')">
-            {{ $t("quick.manager.resetUsage") }}
-          </ScButton>
           <ScButton variant="text" size="small" @click="askConfirm('resetDefaults')">
             {{ $t("quick.manager.resetDefaults") }}
           </ScButton>
@@ -160,7 +153,7 @@ onBeforeUnmount(resetPageTitleOverride);
 
     <ScDialog v-model:open="confirmOpen" :title="$t('quick.manager.title')">
       <p class="confirm-text">
-        {{ $t(confirmKind === "resetDefaults" ? "quick.manager.confirmDefaults" : "quick.manager.confirmUsage") }}
+        {{ $t("quick.manager.confirmDefaults") }}
       </p>
       <template #actions>
         <ScButton size="small" @click="confirmOpen = false">{{ $t("common.action.cancel") }}</ScButton>
