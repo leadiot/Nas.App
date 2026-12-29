@@ -12,17 +12,35 @@ import ScCard from "@/components/ScCard.vue";
 import ScList from "@/components/ScList.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
-import { noteDelete, noteList, noteSave, noteSync } from "@/api";
+import ScSelect from "@/components/ScSelect.vue";
+import {
+  noteCatDelete,
+  noteCatList,
+  noteCatSave,
+  noteDelete,
+  noteList,
+  noteSave,
+  noteSync,
+  getSetting,
+  setSetting,
+} from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { NOTE_TYPE } from "@/enums";
 import { errorText, formatShortTime } from "@/utils/format";
 import { markdownToPlainText, prefixLines, renderMarkdown, wrapSelection } from "@/utils/markdown";
+
+function htmlToText(value) {
+  const div = document.createElement("div");
+  div.innerHTML = value ?? "";
+  return (div.textContent || div.innerText || "").replace(/\u00a0/g, " ");
+}
 import { downloadText, readJsonFile } from "../shared";
 import "../app.css";
 import { useBackHandler } from "@/composables/useBackHandler";
 
 const PAGE_SIZE = 20;
+const VIEW_MODE_KEY = "notes.onlyPinned";
 
 const rows = ref([]);
 const keyword = ref("");
@@ -36,11 +54,21 @@ const editor = ref(false);
 const active = ref(false);
 const syncing = ref(false);
 const fileInput = ref(null);
-const form = ref({ id: "", types: NOTE_TYPE.MARKDOWN, title: "", content: "", folder: "", source: "", color: 0, resId: "", reminderTime: 0, priority: 0, pinned: false, archived: false });
+const PALETTE = ["#6BA8A0", "#D4A574", "#94B98A", "#7D9BB8", "#A79BC4", "#C99996"];
+const cats = ref([]);
+const onlyPinned = ref(false);
+const folderDialog = ref("");
+const folderName = ref("");
+const folderColor = ref("");
+const folderTarget = ref(null);
+const pendingCatDelete = ref(null);
+const form = ref({ id: "", types: NOTE_TYPE.TEXT, catId: "0", title: "", content: "", folder: "", source: "", color: 0, sourceId: "", reminderTime: 0, priority: 0, pinned: false, archived: false });
 const original = ref("");
+const editorType = ref(NOTE_TYPE.TEXT);
 // 正文按 Markdown 源码保存，预览只读渲染，不改变存储格式
 const previewMode = ref(false);
 const contentEl = ref(null);
+const htmlEl = ref(null);
 const renderedContent = computed(() => renderMarkdown(form.value.content));
 
 function applyEdit(result) {
@@ -77,12 +105,22 @@ usePageToast({ error, notice });
 useBackHandler(previewMode, () => { previewMode.value = false; });
 useBackHandler(selectMode, exitSelect);
 
-/** 关键字过滤后的完整列表：数据一次性由 noteList 返回，limit 只作用于展示切片。 */
+function catColor(id) {
+  return cats.value.find((cat) => String(cat.nasId) === String(id ?? "0"))?.color || "";
+}
+
+function catName(id) {
+  return cats.value.find((cat) => String(cat.nasId) === String(id ?? "0"))?.name || "";
+}
+
+/** 关键字与置顶过滤后的完整列表：数据一次性由 noteList 返回，limit 只作用于展示切片。 */
 const filtered = computed(() => {
   const key = keyword.value.trim().toLowerCase();
-  return key
-    ? rows.value.filter((row) => `${row.title ?? ""} ${row.content ?? ""}`.toLowerCase().includes(key))
-    : rows.value;
+  return rows.value.filter((row) => {
+    if (row.archived) return false;
+    if (onlyPinned.value && !row.pinned) return false;
+    return !key || `${row.title ?? ""} ${row.content ?? ""}`.toLowerCase().includes(key);
+  });
 });
 
 const visible = computed(() => filtered.value.slice(0, limit.value));
@@ -96,10 +134,15 @@ function previewText(content) {
   return chars.length > 35 ? `${chars.slice(0, 35).join("")}…` : firstLine;
 }
 
-/** 列表摘要：HTML 便签用后端已去标签的 preview，其余按 Markdown 去标记取首行。 */
+/** 列表摘要：HTML 便签用后端已去标签的 preview，纯文本取首行，Markdown 去标记取首行。 */
 function summaryText(row) {
   if (Number(row.types) === NOTE_TYPE.HTML && row.preview) {
     return row.preview;
+  }
+  if (Number(row.types) === NOTE_TYPE.TEXT) {
+    const firstLine = String(row.content || "").replace(/\r/g, "").split("\n")[0];
+    const chars = Array.from(firstLine);
+    return chars.length > 35 ? `${chars.slice(0, 35).join("")}…` : firstLine;
   }
   return previewText(row.content);
 }
@@ -116,6 +159,12 @@ const menuItems = computed(() => {
     ];
   }
   return [
+    { key: "viewAll", labelKey: "app.notes.viewAll", selected: !onlyPinned.value },
+    { key: "viewPinned", labelKey: "app.notes.viewPinned", selected: onlyPinned.value },
+    { key: "divider", divider: true },
+    { key: "setFolder", labelKey: "app.notes.setFolder" },
+    { key: "manageFolders", labelKey: "app.notes.manageFolders" },
+    { key: "divider2", divider: true },
     { key: "sync", labelKey: "common.action.sync" },
     { key: "importFile", labelKey: "common.action.importFile" },
     { key: "select", labelKey: "common.action.select" },
@@ -124,6 +173,7 @@ const menuItems = computed(() => {
 
 async function load() {
   limit.value = PAGE_SIZE;
+  await loadCats();
   try {
     rows.value = (await noteList(keyword.value.trim())) ?? [];
   } catch (e) {
@@ -144,9 +194,99 @@ function normalizeNoteType(value) {
 }
 
 function blankForm() {
-  // 移动端编辑器只有 Markdown 形态，新建便签默认按 Markdown 存储
-  form.value = { id: "", types: NOTE_TYPE.MARKDOWN, title: "", content: "", folder: "", source: "", color: 0, resId: "", reminderTime: 0, priority: 0, pinned: false, archived: false };
+  // 随手速记默认纯文本，需要时再切换富文本或 Markdown
+  form.value = { id: "", types: NOTE_TYPE.TEXT, catId: "0", title: "", content: "", folder: "", source: "", color: 0, sourceId: "", reminderTime: 0, priority: 0, pinned: false, archived: false };
   original.value = "";
+  editorType.value = NOTE_TYPE.TEXT;
+}
+
+async function loadCats() {
+  try {
+    cats.value = (await noteCatList()) ?? [];
+  } catch (e) {
+    error.value = errorText(e);
+    cats.value = [];
+  }
+}
+
+function openFolderDialog(manage) {
+  folderName.value = catName(form.value.catId) || "";
+  folderColor.value = catColor(form.value.catId);
+  folderTarget.value = cats.value.find((cat) => String(cat.nasId) === String(form.value.catId)) || null;
+  folderDialog.value = manage ? "manage" : "set";
+}
+
+async function saveFolder() {
+  const name = folderName.value.trim();
+  if (!name) {
+    error.value = t("app.notes.folderName");
+    return;
+  }
+  try {
+    const saved = await noteCatSave({
+      id: folderTarget.value?.id,
+      name,
+      color: folderColor.value,
+      od: folderTarget.value?.od ?? cats.value.length,
+    });
+    form.value.catId = String(saved.nasId);
+    await loadCats();
+    if (folderDialog.value === "set") {
+      folderDialog.value = "";
+    } else {
+      folderTarget.value = saved;
+      folderName.value = saved.name;
+      folderColor.value = saved.color;
+    }
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+async function updateCat(cat) {
+  try {
+    const saved = await noteCatSave({
+      id: cat.id,
+      name: cat.name,
+      color: cat.color,
+      od: cat.od,
+    });
+    cat.name = saved.name;
+    cat.color = saved.color;
+  } catch (e) {
+    error.value = errorText(e);
+    await loadCats();
+  }
+}
+
+async function confirmCatDelete() {
+  const cat = pendingCatDelete.value;
+  if (!cat) return;
+  try {
+    await noteCatDelete(cat.id);
+    pendingCatDelete.value = null;
+    if (String(form.value.catId) === String(cat.nasId)) form.value.catId = "0";
+    await loadCats();
+    await load();
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+/** 切换格式时兼容内容形态，避免标签源码或标记泄漏。 */
+function onTypeChange() {
+  const next = normalizeNoteType(form.value.types);
+  const prev = normalizeNoteType(editorType.value);
+  editorType.value = next;
+  if (next === prev) return;
+  let value = form.value.content || "";
+  if (prev === NOTE_TYPE.HTML && next !== NOTE_TYPE.HTML) {
+    value = htmlToText(value);
+  } else if (prev !== NOTE_TYPE.HTML && next === NOTE_TYPE.HTML) {
+    const esc = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    value = value.split(/\r?\n/).map((line) => `<div>${esc(line) || "<br>"}</div>`).join("");
+  }
+  form.value.content = value;
 }
 
 function openCreate() {
@@ -162,20 +302,33 @@ function openEdit(row) {
     title: row.title || "",
     content: row.content || "",
     folder: row.folder || "",
+    catId: String(row.catId ?? "0"),
     source: row.source || "",
     color: Number(row.color ?? 0),
-    resId: row.resId || "",
+    sourceId: row.sourceId || "",
     reminderTime: Number(row.reminderTime ?? 0),
     priority: Number(row.priority ?? 0),
     pinned: Boolean(row.pinned),
     archived: Boolean(row.archived),
   };
   original.value = JSON.stringify(form.value);
+  editorType.value = form.value.types;
   previewMode.value = false;
   editor.value = true;
 }
 
 async function save() {
+  // 标题由正文首行自动回填，不设独立标题输入框
+  let plain = String(form.value.content || "").replace(/\r/g, "");
+  if (form.value.types === NOTE_TYPE.HTML) {
+    plain = htmlToText(plain);
+  } else if (form.value.types === NOTE_TYPE.MARKDOWN) {
+    plain = markdownToPlainText(plain);
+  }
+  const derived = Array.from(
+    plain.split("\n").map((line) => line.trim()).find(Boolean) || "",
+  ).slice(0, 256).join("");
+  form.value.title = derived || form.value.title.trim() || t("app.notes.untitled");
   const title = form.value.title.trim();
   const content = form.value.content.trim();
   if (!title && !content) {
@@ -284,7 +437,7 @@ function exportStamp() {
 /** 与 Nas.Android NasAppNotesDvo.toJsonLine 对应的导出结构。 */
 function exportJsonNote(row) {
   const result = {
-    id: row.resId || String(row.id),
+    id: row.sourceId || String(row.id),
     title: row.title || "",
     content: row.content || "",
     folder: row.folder || "",
@@ -300,7 +453,7 @@ function exportJsonNote(row) {
     result.reminderDate = exportDate(row.reminderTime);
   }
   if (row.source) {
-    result.sourceApp = row.source;
+    result.source = row.source;
   }
   return result;
 }
@@ -337,8 +490,8 @@ function exportPlainText(row) {
   return `${body}================\n\n${row.content || ""}`;
 }
 
-function importResId(item) {
-  const explicit = String(item.resId ?? item.id ?? "").trim();
+function importSourceId(item) {
+  const explicit = String(item.sourceId ?? item.resId ?? item.id ?? "").trim();
   if (explicit) {
     return explicit;
   }
@@ -356,21 +509,22 @@ async function importFile(event) {
     const list = await readJsonFile(event.target.files?.[0]);
     let count = 0;
     for (const item of list) {
-      const source = String(item.sourceApp ?? item.source ?? "");
-      const resId = importResId(item);
+      const source = String(item.source ?? item.sourceApp ?? "");
+      const sourceId = importSourceId(item);
       const duplicated = rows.value.some(
-        (row) => row.resId === resId && (row.source || "nas") === (source || "nas"),
+        (row) => row.sourceId === sourceId && (row.source || "nas") === (source || "nas"),
       );
       if (duplicated) {
         continue;
       }
       const saved = await noteSave({
-        types: normalizeNoteType(item.types ?? NOTE_TYPE.MARKDOWN),
+        types: normalizeNoteType(item.types ?? NOTE_TYPE.TEXT),
         title: String(item.title ?? ""),
         content: String(item.content ?? ""),
         folder: item.folder || "",
+        catId: cats.value.find((cat) => cat.name === item.folder)?.nasId ?? "0",
         source,
-        resId,
+        sourceId,
         priority: Number(item.priority ?? 0),
         pinned: Boolean(item.pinned),
         archived: Boolean(item.archived),
@@ -414,8 +568,49 @@ function exportRows(format) {
   notice.value = t("app.notes.exportResult", { count: chosen.length });
 }
 
+const editorMenu = computed(() => [
+  {
+    key: "pinned",
+    labelKey: form.value.pinned ? "app.notes.unpinned" : "app.notes.pinned",
+  },
+  { key: "setFolder", labelKey: "app.notes.setFolder" },
+  { key: "manageFolders", labelKey: "app.notes.manageFolders" },
+  { key: "divider", divider: true },
+  { key: "delete", labelKey: "common.action.delete", danger: true, disabled: !form.value.id },
+]);
+
+function onEditorMenu(key) {
+  if (key === "pinned") form.value.pinned = !form.value.pinned;
+  else if (key === "setFolder") openFolderDialog(false);
+  else if (key === "manageFolders") openFolderDialog(true);
+  else if (key === "delete") requestDelete(form.value);
+}
+
+function onHtmlInput(event) {
+  form.value.content = event.target.innerHTML;
+}
+
+function execHtml(command, value = null) {
+  htmlEl.value?.focus();
+  document.execCommand(command, false, value);
+  if (htmlEl.value) form.value.content = htmlEl.value.innerHTML;
+}
+
+async function setViewMode(pinnedOnly) {
+  onlyPinned.value = pinnedOnly;
+  try {
+    await setSetting(VIEW_MODE_KEY, pinnedOnly ? "1" : "0");
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
 function onMenu(key) {
-  if (key === "sync") sync();
+  if (key === "viewAll") setViewMode(false);
+  else if (key === "viewPinned") setViewMode(true);
+  else if (key === "setFolder") openFolderDialog(false);
+  else if (key === "manageFolders") openFolderDialog(true);
+  else if (key === "sync") sync();
   else if (key === "importFile") fileInput.value?.click();
   else if (key === "select") selectMode.value = true;
   else if (key === "selectAll") selectAll();
@@ -427,6 +622,9 @@ function onMenu(key) {
 onMounted(() => {
   active.value = true;
   load();
+  getSetting(VIEW_MODE_KEY)
+    .then((value) => { onlyPinned.value = value === "1"; })
+    .catch(() => {});
 });
 onActivated(() => {
   if (active.value) {
@@ -454,7 +652,7 @@ onDeactivated(() => {
           <ScCard v-for="row in visible" :key="row.id" flush>
             <span
               class="cell-rail"
-              :class="row.pinned ? 'accent' : Number(row.priority) >= 2 ? 'danger' : Number(row.priority) === 1 ? 'brand' : ''"
+              :style="{ background: catColor(row.catId) || 'transparent' }"
             ></span>
             <div class="ap-card-btn" @click="selectMode ? toggleSelect(row) : openEdit(row)">
               <input
@@ -472,7 +670,7 @@ onDeactivated(() => {
                 <span class="cell-sub">{{ summaryText(row) || "—" }}</span>
                 <span class="cell-meta">
                   <span>{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
-                  <span v-if="row.source" class="cell-tag">{{ row.source }}</span>
+                  <span v-if="catName(row.catId)" class="cell-tag" :style="{ borderColor: catColor(row.catId) }">{{ catName(row.catId) }}</span>
                 </span>
               </div>
             </div>
@@ -480,7 +678,7 @@ onDeactivated(() => {
         </ScList>
         <!-- 标准 ScLoadMore：上滑加载 + 加载中 / 没有更多数据了三态；本地切片无请求中态，loading 恒 false -->
         <ScLoadMore :has-more="hasMore" :count="visible.length" @load="loadMore" />
-        <p v-if="!visible.length" class="ap-empty notes-empty" @click="fileInput?.click()">{{ $t("app.notes.empty") }}</p>
+        <p v-if="!visible.length" class="ap-empty notes-empty" @click="openCreate">{{ $t("app.notes.empty") }}</p>
       </ScPanel>
 
       <ScFab v-if="!selectMode" :aria-label="$t('app.notes.new')" @click="openCreate">
@@ -493,33 +691,69 @@ onDeactivated(() => {
       <template #actions>
         <button type="button" style="width: auto; padding: 0 12px" @click="save">{{ $t("common.action.save") }}</button>
       </template>
-        <ScCard bare style="padding: 4px 16px">
-          <input v-model="form.title" class="ap-input" style="border: 0; background: transparent; min-height: 48px" :placeholder="$t('app.notes.titleLabel')" />
-        </ScCard>
-        <ScCard bare class="notes-content" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 16px; ">
-          <div class="ap-md-toolbar">
-            <button type="button" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
-            <button type="button" :title="$t('common.format.italic')" @click="wrapInline('*', '*')"><em>I</em></button>
-            <button type="button" :title="$t('common.format.strikethrough')" @click="wrapInline('~~', '~~')"><del>S</del></button>
-            <button type="button" :title="$t('app.notes.mdHeading')" @click="prefixLine('# ')">H</button>
-            <button type="button" :title="$t('app.notes.mdList')" @click="prefixLine('- ')">•</button>
-            <button type="button" :title="$t('app.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
-            <button type="button" :title="$t('app.notes.mdQuote')" @click="prefixLine('> ')">❝</button>
-            <button type="button" :title="$t('app.notes.mdCode')" @click="wrapInline('`', '`')">&lt;/&gt;</button>
-            <button type="button" :title="$t('app.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
-            <span class="ap-md-spacer"></span>
-            <button type="button" class="ap-md-toggle" @click="previewMode = !previewMode">
-              {{ previewMode ? $t("common.action.edit") : $t("app.notes.mdPreview") }}
-            </button>
-          </div>
+        <div class="notes-bar">
+          <ScSelect v-model.number="form.types" class="notes-type" @change="onTypeChange">
+            <option :value="NOTE_TYPE.TEXT">{{ $t("app.notes.typeText") }}</option>
+            <option :value="NOTE_TYPE.HTML">{{ $t("app.notes.typeHtml") }}</option>
+            <option :value="NOTE_TYPE.MARKDOWN">{{ $t("app.notes.typeMarkdown") }}</option>
+          </ScSelect>
+          <span v-if="catName(form.catId)" class="notes-cat-label" :style="{ borderColor: catColor(form.catId) }">
+            {{ catName(form.catId) }}
+          </span>
+          <span class="ap-md-spacer"></span>
+          <button type="button" class="notes-star" :title="$t('app.notes.pinned')" @click="onEditorMenu('pinned')">
+            {{ form.pinned ? "★" : "☆" }}
+          </button>
+          <ScPopupMenu :items="editorMenu" align="end" @select="onEditorMenu" />
+        </div>
+        <ScCard bare class="notes-content" style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 16px; ">
+          <template v-if="form.types === NOTE_TYPE.HTML">
+            <div class="ap-md-toolbar">
+              <button type="button" @click="execHtml('bold')"><strong>B</strong></button>
+              <button type="button" @click="execHtml('italic')"><em>I</em></button>
+              <button type="button" @click="execHtml('insertUnorderedList')">•</button>
+              <button type="button" @click="execHtml('insertOrderedList')">1.</button>
+              <button type="button" @click="execHtml('createLink', 'https://')">🔗</button>
+            </div>
+            <div
+              ref="htmlEl"
+              class="notes-html-body"
+              contenteditable="true"
+              @input="onHtmlInput"
+              v-html="form.content"
+            ></div>
+          </template>
+          <template v-else-if="form.types === NOTE_TYPE.MARKDOWN">
+            <div class="ap-md-toolbar">
+              <button type="button" :title="$t('app.notes.mdBold')" @click="wrapInline('**', '**')"><strong>B</strong></button>
+              <button type="button" :title="$t('common.format.italic')" @click="wrapInline('*', '*')"><em>I</em></button>
+              <button type="button" :title="$t('common.format.strikethrough')" @click="wrapInline('~~', '~~')"><del>S</del></button>
+              <button type="button" :title="$t('app.notes.mdHeading')" @click="prefixLine('# ')">H</button>
+              <button type="button" :title="$t('app.notes.mdList')" @click="prefixLine('- ')">•</button>
+              <button type="button" :title="$t('app.notes.mdOrdered')" @click="prefixLine('1. ')">1.</button>
+              <button type="button" :title="$t('app.notes.mdQuote')" @click="prefixLine('> ')">❝</button>
+              <button type="button" :title="$t('app.notes.mdCode')" @click="wrapInline('`', '`')">&lt;/&gt;</button>
+              <button type="button" :title="$t('app.notes.mdLink')" @click="wrapInline('[', '](https://)')">🔗</button>
+              <span class="ap-md-spacer"></span>
+              <button type="button" class="ap-md-toggle" @click="previewMode = !previewMode">
+                {{ previewMode ? $t("common.action.edit") : $t("app.notes.mdPreview") }}
+              </button>
+            </div>
+            <textarea
+              v-if="!previewMode"
+              ref="contentEl"
+              v-model="form.content"
+              class="notes-text-body"
+              :placeholder="$t('app.notes.quickCapture')"
+            ></textarea>
+            <div v-else class="md-body ap-md-preview" v-html="renderedContent"></div>
+          </template>
           <textarea
-            v-if="!previewMode"
-            ref="contentEl"
+            v-else
             v-model="form.content"
-            style="flex: 1; min-height: 0; width: 100%; border: 0; outline: none; resize: none; background: transparent; color: var(--sc-on-surface); font-size: 15px; line-height: 1.6"
-            :placeholder="$t('app.notes.content')"
+            class="notes-text-body"
+            :placeholder="$t('app.notes.quickCapture')"
           ></textarea>
-          <div v-else class="md-body ap-md-preview" v-html="renderedContent"></div>
           <span class="ap-count">{{ $t("app.notes.charCount", { count: form.content.length }) }}</span>
         </ScCard>
     </ScFullscreenDialog>
@@ -546,6 +780,52 @@ onDeactivated(() => {
           <ScButton @click="exportRows('md')">Markdown</ScButton>
           <ScButton @click="exportRows('txt')">TXT</ScButton>
         </template>
+      </template>
+    </ScDialog>
+    <ScDialog :open="folderDialog === 'set'" :title="$t('app.notes.setFolder')" @close="folderDialog = ''">
+      <div class="notes-folder-form">
+        <input v-model="folderName" class="ap-input" :placeholder="$t('app.notes.folderDefault')" />
+        <div class="notes-folder-pills">
+          <button v-for="cat in cats" :key="cat.id" type="button" class="notes-folder-pill" @click="folderTarget = cat; folderName = cat.name; folderColor = cat.color || ''">
+            <span v-if="cat.color" class="notes-folder-dot" :style="{ background: cat.color }"></span>
+            {{ cat.name }}
+          </button>
+          <button type="button" class="notes-folder-pill" @click="folderTarget = null; folderName = ''; folderColor = ''">{{ $t("app.notes.folderDefault") }}</button>
+        </div>
+        <div class="notes-folder-palette">
+          <button v-for="color in PALETTE" :key="color" type="button" class="notes-folder-swatch" :class="{ active: folderColor === color }" :style="{ background: color }" @click="folderColor = folderColor === color ? '' : color"></button>
+        </div>
+        <p class="ap-hint">{{ $t("app.notes.folderColorHint") }}</p>
+      </div>
+      <template #actions>
+        <ScButton @click="folderDialog = ''">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton @click="saveFolder">{{ $t("common.action.save") }}</ScButton>
+      </template>
+    </ScDialog>
+
+    <ScDialog :open="folderDialog === 'manage'" :title="$t('app.notes.manageFolders')" @close="folderDialog = ''">
+      <div class="notes-folder-form">
+        <div v-for="cat in cats" :key="cat.id" class="notes-folder-row">
+          <input v-model="cat.name" class="ap-input" @change="updateCat(cat)" />
+          <select v-model="cat.color" class="ap-input notes-folder-select" @change="updateCat(cat)">
+            <option value="">{{ $t("app.notes.folderColor") }}</option>
+            <option v-for="color in PALETTE" :key="color" :value="color">{{ color }}</option>
+          </select>
+          <button type="button" class="notes-folder-del" @click="pendingCatDelete = cat">×</button>
+        </div>
+        <p v-if="!cats.length" class="ap-hint">{{ $t("app.notes.folderDefault") }}</p>
+        <p class="ap-hint">{{ $t("app.notes.folderOnlineOnly") }}</p>
+      </div>
+      <template #actions>
+        <ScButton @click="folderDialog = ''">{{ $t("common.action.done") }}</ScButton>
+      </template>
+    </ScDialog>
+
+    <ScDialog :open="!!pendingCatDelete" :title="$t('app.notes.folderDelete')" @close="pendingCatDelete = null">
+      <p class="ap-hint">{{ $t("app.notes.folderDeleteConfirm", { name: pendingCatDelete?.name }) }}</p>
+      <template #actions>
+        <ScButton @click="pendingCatDelete = null">{{ $t("common.action.cancel") }}</ScButton>
+        <ScButton type="danger" @click="confirmCatDelete">{{ $t("common.action.delete") }}</ScButton>
       </template>
     </ScDialog>
   </ScPage>
@@ -642,5 +922,108 @@ onDeactivated(() => {
 .ap-md-preview {
   flex: 1;
   overflow-y: auto;
+}
+
+.notes-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--sc-outline);
+}
+
+.notes-type {
+  width: 108px;
+}
+
+.notes-cat-label {
+  padding: 2px 8px;
+  border-left: 3px solid var(--sc-outline);
+  border-radius: 4px;
+  background: var(--sc-primary-soft);
+  font-size: 12px;
+  color: var(--sc-on-surface-hint);
+}
+
+.notes-star {
+  border: 0;
+  background: transparent;
+  color: #d4a574;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.notes-text-body,
+.notes-html-body {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--sc-on-surface);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.notes-folder-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notes-folder-pills,
+.notes-folder-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notes-folder-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--sc-outline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sc-on-surface);
+  font-size: 12px;
+}
+
+.notes-folder-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.notes-folder-swatch {
+  width: 24px;
+  height: 24px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+
+.notes-folder-swatch.active {
+  border-color: var(--sc-on-surface);
+}
+
+.notes-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notes-folder-select {
+  width: 110px;
+}
+
+.notes-folder-del {
+  border: 0;
+  background: transparent;
+  color: var(--sc-error);
+  font-size: 18px;
+  cursor: pointer;
 }
 </style>

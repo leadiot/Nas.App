@@ -42,7 +42,7 @@ export const CONTACT_FIELD_GROUPS = [
     types: [["BIRTHDAY", "app.contacts.typeBirthday"], ["LUNAR_BIRTHDAY", "app.contacts.typeLunarBirthday"], ["ANNIVERSARY", "app.contacts.typeAnniversary"]],
   },
 ];
-const TEXT_FIELDS = ["name", "firstName", "middleName", "lastName", "namePrefix", "nameSuffix", "nickname", "company", "title", "department", "website", "note", "photoUri", "photoThumbUri", "resId", "source"];
+const TEXT_FIELDS = ["name", "firstName", "middleName", "lastName", "namePrefix", "nameSuffix", "nickname", "company", "title", "department", "website", "note", "photoUri", "photoThumbUri", "sourceId", "source"];
 
 function text(value) {
   return value === null || value === undefined ? "" : String(value);
@@ -72,7 +72,8 @@ export function contactEntries(row, group, keepBlank = false) {
 export function contactPayload(row, includeId = true) {
   const result = { id: includeId ? text(row?.id) : "" };
   for (const key of TEXT_FIELDS) result[key] = text(row?.[key]);
-  if (!includeId && !result.resId && row?.id) result.resId = text(row.id);
+  if (!result.sourceId) result.sourceId = text(row?.resId);
+  if (!includeId && !result.sourceId && row?.id) result.sourceId = text(row.id);
   if (!includeId && !result.website && Array.isArray(row?.websites)) {
     const first = row.websites[0];
     result.website = text(first?.value ?? first?.website ?? first);
@@ -138,14 +139,14 @@ export function parseVCard(source) {
   for (const line of lines) {
     if (!line) continue;
     if (line.toUpperCase() === "BEGIN:VCARD") {
-      current = { ...contactPayload({}, false), source: "Nas.Net" };
+      current = { ...contactPayload({}, false), source: "nas" };
       rawCard = [line];
       continue;
     }
     if (!current) continue;
     rawCard.push(line);
     if (line.toUpperCase() === "END:VCARD") {
-      current.resId = `vcf_${hashText(rawCard.join("\n"))}_${result.length}`;
+      current.sourceId = `vcf_${hashText(rawCard.join("\n"))}_${result.length}`;
       result.push(current);
       current = null;
       continue;

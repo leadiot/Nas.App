@@ -11,6 +11,7 @@ pub mod sms_result {
 }
 
 /// 上传短信，字段遵循 SyncAppSmsDto 与原生 NasAppSmsDto 的线协议。
+/// `source` / `source_id` 为顶层字段；其余应用不支持的系统短信属性收进 os_params，不双写。
 #[derive(Debug, Serialize)]
 pub struct SmsPushDto {
     pub id: i64,
@@ -24,13 +25,14 @@ pub struct SmsPushDto {
     pub update_time: i64,
     #[serde(rename = "type")]
     pub sms_type: i32,
+    /// 来源系统的真实 ID，用于恢复时更新指定系统记录。
+    pub source_id: String,
     pub address: String,
     pub body: String,
     pub date: i64,
-    pub delivery_date: i64,
+    /// 来源品牌代码：nas / xiaomi / oppo / huawei 等，直接创建为 nas。
     pub source: String,
-    pub res_id: String,
-    /// 原生端把扩展字段（person、thread_id、status 等）以字符串放在 os_params 里。
+    /// 原生端把扩展字段（delivery_date、person、thread_id 等）以字符串放在 os_params 里。
     pub os_params: Map<String, String>,
 }
 
@@ -56,8 +58,8 @@ pub struct SyncSmsDto {
     pub create_time: i64,
     #[serde(alias = "updateTime", deserialize_with = "super::de::i64_or_string")]
     pub update_time: i64,
-    #[serde(alias = "resId")]
-    pub res_id: Option<String>,
+    #[serde(alias = "sourceId", alias = "resId", alias = "res_id")]
+    pub source_id: Option<String>,
     pub address: Option<String>,
     pub body: Option<String>,
     #[serde(deserialize_with = "super::de::i64_or_string")]
@@ -103,6 +105,15 @@ impl SyncSmsDto {
             Some(serde_json::Value::Number(value)) => value.to_string(),
             _ => fallback.to_string(),
         }
+    }
+
+    /// 来源 / 资源编号以顶层为准，仅历史原生数据在 os_params 中时才回退读取。
+    pub fn effective_top_text(&self, top: Option<&str>, key: &str) -> String {
+        let top = top.unwrap_or_default().trim();
+        if !top.is_empty() {
+            return top.to_string();
+        }
+        self.effective_text(key, "")
     }
 }
 
@@ -233,20 +244,52 @@ mod tests {
             create_time: 5,
             update_time: 6,
             sms_type: 2,
+            source_id: "42".to_string(),
             address: "10086".to_string(),
             body: "内容".to_string(),
             date: 7,
-            delivery_date: 8,
-            source: "nas".to_string(),
-            res_id: "local".to_string(),
+            source: "xiaomi".to_string(),
             os_params: Map::from([("thread_id".to_string(), "9".to_string())]),
         };
         let value = serde_json::to_value(payload).expect("serialize push");
         assert_eq!(value["type"], 2);
         assert!(value.get("smsType").is_none());
-        assert_eq!(value["delivery_date"], 8);
-        assert!(value.get("deliveryDate").is_none());
+        assert!(value.get("delivery_date").is_none());
+        assert_eq!(value["source"], "xiaomi");
+        assert_eq!(value["source_id"], "42");
         assert_eq!(value["os_params"]["thread_id"], "9");
-        assert_eq!(value["res_id"], "local");
+        assert!(value["os_params"].get("source").is_none());
+        assert!(value["os_params"].get("resId").is_none());
+    }
+
+    #[test]
+    fn pull_prefers_top_level_source_and_source_id() {
+        let dto: SyncSmsDto = serde_json::from_str(
+            r#"{
+                "body":"短信",
+                "source":"ios",
+                "source_id":"99",
+                "os_params":{"source":"System Sms","sourceId":"legacy"}
+            }"#,
+        )
+        .expect("deserialize sms");
+        assert_eq!(dto.effective_top_text(dto.source.as_deref(), "source"), "ios");
+        assert_eq!(
+            dto.effective_top_text(dto.source_id.as_deref(), "sourceId"),
+            "99"
+        );
+
+        let legacy: SyncSmsDto = serde_json::from_str(
+            r#"{"body":"旧短信","resId":"7","os_params":{"source":"android"}}"#,
+        )
+        .expect("deserialize legacy sms");
+        assert_eq!(
+            legacy.effective_top_text(legacy.source.as_deref(), "source"),
+            "android"
+        );
+        assert_eq!(
+            legacy.effective_top_text(legacy.source_id.as_deref(), "sourceId"),
+            "7"
+        );
     }
 }

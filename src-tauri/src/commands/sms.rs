@@ -16,7 +16,8 @@ use super::{parse_id, parse_ids, require_terminal};
 pub struct SmsItem {
     pub id: String,
     pub nas_id: String,
-    pub res_id: String,
+    /// 来源系统真实 ID（IPC 字段 sourceId），用于恢复时更新指定系统记录。
+    pub source_id: String,
     pub address: String,
     pub body: String,
     pub date: i64,
@@ -56,7 +57,7 @@ impl From<crate::db::nas_app_sms::Model> for SmsItem {
         Self {
             id: model.id.to_string(),
             nas_id: model.nas_id.to_string(),
-            res_id: model.res_id,
+            source_id: model.source_id,
             address: model.address,
             body: model.body,
             date: model.date,
@@ -98,7 +99,8 @@ pub struct SmsInput {
     pub id: Option<String>,
     pub nas_id: String,
     pub sync_time: i64,
-    pub res_id: Option<String>,
+    #[serde(alias = "resId")]
+    pub source_id: Option<String>,
     pub address: String,
     pub body: String,
     pub date: i64,
@@ -136,7 +138,7 @@ fn into_db_input(input: SmsInput) -> AppResult<crate::db::SmsInput> {
         id,
         nas_id,
         sync_time: input.sync_time,
-        res_id: input.res_id,
+        source_id: input.source_id,
         address: input.address,
         body: input.body,
         date: input.date,
@@ -276,7 +278,7 @@ const SMS_PULL_LIMIT: u32 = 50;
 fn remote_sms(dto: &api::SyncSmsDto) -> crate::db::RemoteSms {
     crate::db::RemoteSms {
         nas_id: dto.nas_id,
-        res_id: dto.res_id.clone().unwrap_or_default(),
+        source_id: dto.effective_top_text(dto.source_id.as_deref(), "sourceId"),
         address: dto.address.clone().unwrap_or_default(),
         body: dto.body.clone().unwrap_or_default(),
         date: dto.date,
@@ -295,9 +297,11 @@ fn remote_sms(dto: &api::SyncSmsDto) -> crate::db::RemoteSms {
         creator: dto.effective_text("creator", ""),
         priority: dto.effective_i64("priority", 0) as i32,
         reply_path_present: dto.effective_text("replyPathPresent", ""),
-        delivery_date: dto.delivery_date,
+        delivery_date: dto.effective_i64("deliveryDate", dto.delivery_date),
         locked_as: dto.effective_i64("lockedAs", 0) as i32,
-        source: dto.source.clone().unwrap_or_default(),
+        source: crate::api::app_source::normalize(Some(
+            &dto.effective_top_text(dto.source.as_deref(), "source"),
+        )),
         row_delete: if dto.row_delete as i32 == row_delete::YES {
             row_delete::YES
         } else {
@@ -309,6 +313,7 @@ fn remote_sms(dto: &api::SyncSmsDto) -> crate::db::RemoteSms {
 }
 
 /// 原生端把扩展字段写在 os_params 里，这里按同一套键名回传。
+/// `source` / `resId` 已恢复顶层，不再双写。
 fn sms_os_params(model: &crate::db::nas_app_sms::Model) -> Map<String, String> {
     Map::from([
         ("person".to_string(), model.person.clone()),
@@ -329,6 +334,7 @@ fn sms_os_params(model: &crate::db::nas_app_sms::Model) -> Map<String, String> {
             model.reply_path_present.clone(),
         ),
         ("lockedAs".to_string(), model.locked_as.to_string()),
+        ("deliveryDate".to_string(), model.delivery_date.to_string()),
     ])
 }
 
@@ -343,15 +349,14 @@ fn push_sms(model: &crate::db::nas_app_sms::Model) -> api::SmsPushDto {
         row_status: model.row_status,
         create_time: model.create_time,
         update_time: model.update_time,
-        sms_type: model.sms_type,
-        address: model.address.clone(),
-        body: model.body.clone(),
-        date: model.date,
-        delivery_date: model.delivery_date,
-        source: model.source.clone().unwrap_or_else(|| "nas".to_string()),
-        res_id: model.res_id.clone(),
-        os_params: sms_os_params(model),
-    }
+            sms_type: model.sms_type,
+            source_id: model.source_id.clone(),
+            address: model.address.clone(),
+            body: model.body.clone(),
+            date: model.date,
+            source: api::app_source::normalize(model.source.as_deref()),
+            os_params: sms_os_params(model),
+        }
 }
 
 /// 手动同步短信：与原生 NasSmsSync 一致，先上传 TODO，再按基线时间以 50 条分页增量拉取。
@@ -472,7 +477,7 @@ mod tests {
                 "replyPathPresent":"0",
                 "deliveryDate":1700000001000,
                 "lockedAs":1,
-                "resId":"local-1",
+                "sourceId":"local-1",
                 "source":"nas"
             }"#,
         )
@@ -485,7 +490,7 @@ mod tests {
         assert_eq!(input.thread_id, "9");
         assert_eq!(input.service_center, "+8613800000000");
         assert_eq!(input.delivery_date, 1_700_000_001_000);
-        assert_eq!(input.res_id.as_deref(), Some("local-1"));
+        assert_eq!(input.source_id.as_deref(), Some("local-1"));
         assert_eq!(input.protocol, 0);
     }
 
@@ -498,7 +503,7 @@ mod tests {
         assert_eq!(input.nas_id, "");
         assert_eq!(input.sync_time, 0);
         assert_eq!(input.sms_type, 0);
-        assert!(input.res_id.is_none());
+        assert!(input.source_id.is_none());
     }
 
     #[test]
@@ -506,7 +511,7 @@ mod tests {
         let model = crate::db::nas_app_sms::Model {
             id: 11,
             nas_id: 22,
-            res_id: "res".to_string(),
+            source_id: "res".to_string(),
             address: "10086".to_string(),
             body: "内容".to_string(),
             date: 1,

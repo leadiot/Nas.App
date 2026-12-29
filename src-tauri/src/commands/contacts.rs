@@ -16,7 +16,8 @@ use super::{parse_id, parse_ids, require_terminal};
 pub struct ContactItem {
     pub id: String,
     pub nas_id: String,
-    pub res_id: String,
+    /// 来源系统真实 ID（IPC 字段 sourceId），用于恢复时更新指定系统记录。
+    pub source_id: String,
     pub name: String,
     pub first_name: String,
     pub middle_name: String,
@@ -60,7 +61,7 @@ impl From<crate::db::nas_app_contacts::Model> for ContactItem {
         Self {
             id: model.id.to_string(),
             nas_id: model.nas_id.to_string(),
-            res_id: model.res_id,
+            source_id: model.source_id,
             name: model.name,
             first_name: model.first_name,
             middle_name: model.middle_name,
@@ -121,7 +122,8 @@ pub struct ContactInput {
     pub im_addresses: Vec<Map<String, String>>,
     pub dates: Vec<Map<String, String>>,
     pub source: Option<String>,
-    pub res_id: Option<String>,
+    #[serde(alias = "resId")]
+    pub source_id: Option<String>,
 }
 
 fn into_db_input(input: ContactInput) -> AppResult<crate::db::ContactInput> {
@@ -157,7 +159,7 @@ fn into_db_input(input: ContactInput) -> AppResult<crate::db::ContactInput> {
         im_addresses: input.im_addresses,
         dates: input.dates,
         source: input.source,
-        res_id: input.res_id,
+        source_id: input.source_id,
     })
 }
 
@@ -276,15 +278,17 @@ fn remote_contact(dto: &api::SyncContactDto) -> crate::db::RemoteContact {
         department: dto.department.clone().unwrap_or_default(),
         website: dto.website.clone().unwrap_or_default(),
         note: dto.note.clone().unwrap_or_default(),
-        photo_uri: dto.photo_uri.clone().unwrap_or_default(),
-        photo_thumb_uri: dto.photo_thumb_uri.clone().unwrap_or_default(),
+        photo_uri: dto.effective_text("photoUri", dto.photo_uri.as_deref()),
+        photo_thumb_uri: dto.effective_text("photoThumbUri", dto.photo_thumb_uri.as_deref()),
         phones: dto.phones.clone(),
         emails: dto.emails.clone(),
         addresses: dto.addresses.clone(),
         im_addresses: dto.im_addresses.clone(),
         dates: dto.dates.clone(),
-        source: dto.source.clone().unwrap_or_default(),
-        res_id: dto.res_id.clone().unwrap_or_default(),
+        source: crate::api::app_source::normalize(Some(
+            &dto.effective_top_text(dto.source.as_deref(), "source"),
+        )),
+        source_id: dto.effective_top_text(dto.source_id.as_deref(), "sourceId"),
         row_delete: if dto.row_delete as i32 == row_delete::YES {
             row_delete::YES
         } else {
@@ -306,7 +310,7 @@ fn push_contact(model: &crate::db::nas_app_contacts::Model) -> api::ContactPushD
         row_status: model.row_status,
         create_time: model.create_time,
         update_time: model.update_time,
-        res_id: model.res_id.clone(),
+        source_id: model.source_id.clone(),
         name: model.name.clone(),
         first_name: model.first_name.clone(),
         middle_name: model.middle_name.clone(),
@@ -319,14 +323,13 @@ fn push_contact(model: &crate::db::nas_app_contacts::Model) -> api::ContactPushD
         department: model.department.clone(),
         website: model.website.clone(),
         note: model.note.clone(),
-        photo_uri: model.photo_uri.clone(),
-        photo_thumb_uri: model.photo_thumb_uri.clone(),
         phones: parse_json_list(&model.phones),
         emails: parse_json_list(&model.emails),
         addresses: parse_json_list(&model.addresses),
         im_addresses: parse_json_list(&model.im_addresses),
         dates: parse_json_list(&model.dates),
-        source: model.source.clone().unwrap_or_else(|| "nas".to_string()),
+        source: api::app_source::normalize(model.source.as_deref()),
+        os_params: api::contact_os_params(model),
     }
 }
 
@@ -454,7 +457,7 @@ mod tests {
                 "photoUri":"content://photo/1",
                 "photoThumbUri":"content://thumb/1",
                 "imAddresses":[{"custom":"account"}],
-                "resId":"system-1",
+                "sourceId":"system-1",
                 "source":"System Contacts"
             }"#,
         )
@@ -466,7 +469,7 @@ mod tests {
         assert_eq!(input.first_name, "名");
         assert_eq!(input.photo_thumb_uri, "content://thumb/1");
         assert_eq!(input.im_addresses.len(), 1);
-        assert_eq!(input.res_id.as_deref(), Some("system-1"));
+        assert_eq!(input.source_id.as_deref(), Some("system-1"));
         assert!(input.phones.is_empty());
         assert!(input.emails.is_empty());
         assert!(input.addresses.is_empty());

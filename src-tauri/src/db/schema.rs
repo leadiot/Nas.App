@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use super::entities::scm_config::Entity;
 use super::entities::{
     nas_app_gtd_detail, nas_app_gtd_header, nas_app_contacts, nas_app_music_detail,
-    nas_app_music_header, nas_app_notes, nas_app_otp, nas_app_sms, nas_cfg_config, nas_cfg_folder,
+    nas_app_music_header, nas_app_notes, nas_app_notes_cat, nas_app_otp, nas_app_sms, nas_cfg_config, nas_cfg_folder,
     nas_cfg_quick_entry, nas_cfg_sync_rule, nas_log_access, nas_log_file, nas_log_search,
     nas_media_cursor, nas_media_item, nas_res_file,
 };
@@ -156,7 +156,7 @@ where
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 31;
+const DB_VER: i64 = 33;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
 const DB_VER_DATE: &str = "2026-12-29";
 
@@ -445,12 +445,12 @@ where
                 conn,
                 &format!(
                     "INSERT OR REPLACE INTO nas_app_notes (
-                        id, res_id, client, types, title, content, preview, folder, source, color,
+                        id, source_id, client, types, title, content, preview, folder, cat_id, source, color,
                         date_created, date_modified, reminder_time, pinned, archived, priority,
                         nas_id, modify_time, row_delete, sync_time, sync_handle, sync_result,
                         sync_message, row_status, create_time, update_time
                     ) SELECT
-                        id, '', {client}, types, title, content, summary, 'default', 'nas', 0,
+                        id, '', {client}, types, title, content, summary, 'default', 0, 'nas', 0,
                         create_time, update_time, 0, 0, 0, 0,
                         0, update_time, 1, 0, 1, 0,
                         '', row_status, create_time, update_time
@@ -742,13 +742,31 @@ where
         .await?;
     }
 
+    if from < 32 {
+        // 新增便签目录表（目录名与颜色独立同步），便签以 cat_id 关联。
+        if !has_table(conn, "nas_app_notes_cat").await? {
+            let backend = conn.get_database_backend();
+            let schema = Schema::new(backend);
+            let stmt = schema.create_table_from_entity(nas_app_notes_cat::Entity);
+            conn.execute(backend.build(&stmt)).await?;
+        }
+        add_column(conn, "nas_app_notes", "cat_id", "bigint DEFAULT 0").await?;
+    }
+
+    if from < 33 {
+        // 便签 / 联系人 / 短信的来源系统 ID 更名为 source_id，与文件资源 res_id 区分。
+        rename_column(conn, "nas_app_notes", "res_id", "source_id").await?;
+        rename_column(conn, "nas_app_contacts", "res_id", "source_id").await?;
+        rename_column(conn, "nas_app_sms", "res_id", "source_id").await?;
+    }
+
     Ok(())
 }
 
 /// 同步查询与副本清理用到的索引：多数以 folder_id 开头走同步热路径，
 /// 末尾几条按 nas_id / 删除台账形态建立，供回收站清理使用。
 /// 全部由 ensure_indexes 幂等创建，新增索引不需要递增 DB_VER。
-const INDEX_SQL: [&str; 24] = [
+const INDEX_SQL: [&str; 26] = [
     "CREATE INDEX IF NOT EXISTS IDX_nas_cfg_sync_rule_folder_order ON nas_cfg_sync_rule (folder_id, sort_order)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_path ON nas_res_file (folder_id, path)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_dir_name \
@@ -770,6 +788,8 @@ const INDEX_SQL: [&str; 24] = [
      ON nas_res_file (is_delete, s_delete, update_time)",
     // 增量同步按 nas_id 匹配本地记录。
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_notes_nas_id ON nas_app_notes (nas_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_app_notes_cat_id ON nas_app_notes (cat_id)",
+    "CREATE INDEX IF NOT EXISTS IDX_nas_app_notes_cat_sync_time ON nas_app_notes_cat (sync_time)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_gtd_header_nas_id ON nas_app_gtd_header (nas_id)",
     // 待办详情按表头批量读取 / 删除。
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_gtd_detail_header ON nas_app_gtd_detail (header_id)",
@@ -945,6 +965,7 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     let log_file_stmt = schema.create_table_from_entity(nas_log_file::Entity);
     let res_file_stmt = schema.create_table_from_entity(nas_res_file::Entity);
     let note_stmt = schema.create_table_from_entity(nas_app_notes::Entity);
+    let note_cat_stmt = schema.create_table_from_entity(nas_app_notes_cat::Entity);
     let contact_stmt = schema.create_table_from_entity(nas_app_contacts::Entity);
     let sms_stmt = schema.create_table_from_entity(nas_app_sms::Entity);
     let otp_stmt = schema.create_table_from_entity(nas_app_otp::Entity);
@@ -988,6 +1009,7 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     conn.execute(backend.build(&log_file_stmt)).await.ok();
     conn.execute(backend.build(&res_file_stmt)).await.ok();
     conn.execute(backend.build(&note_stmt)).await.ok();
+    conn.execute(backend.build(&note_cat_stmt)).await.ok();
     conn.execute(backend.build(&contact_stmt)).await.ok();
     conn.execute(backend.build(&sms_stmt)).await.ok();
     conn.execute(backend.build(&otp_stmt)).await.ok();
@@ -1198,7 +1220,7 @@ mod version_tests {
             .await
             .expect("read sms columns");
         for column in [
-            "res_id",
+            "source_id",
             "address",
             "body",
             "type",
@@ -1303,6 +1325,41 @@ mod version_tests {
         assert!(columns.iter().any(|name| name == "keep_days"));
         assert!(columns.iter().any(|name| name == "auto_clean"));
 
+        let (ver, _) = stored_version(&conn).await;
+        assert_eq!(ver, DB_VER);
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn renames_source_id_columns_from_version_32() {
+        let path = std::env::temp_dir().join(format!("nas-ver-source-id-{}.db", next_id()));
+        let conn = init(&path).await.expect("create database");
+
+        // 模拟版本 32：三张表的来源编号仍叫 res_id。
+        for table in ["nas_app_notes", "nas_app_contacts", "nas_app_sms"] {
+            rename_column(&conn, table, "source_id", "res_id")
+                .await
+                .expect("restore legacy column");
+        }
+        conn.execute(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "UPDATE [scm_ver] SET [ver] = ? WHERE [key] = ?",
+            [32i64.into(), DB_KEY.into()],
+        ))
+        .await
+        .expect("set version");
+        conn.close().await.ok();
+
+        let conn = init(&path).await.expect("upgrade database");
+        for table in ["nas_app_notes", "nas_app_contacts", "nas_app_sms"] {
+            let columns = table_columns(&conn, table)
+                .await
+                .expect("read columns");
+            assert!(columns.iter().any(|name| name == "source_id"), "{table}");
+            assert!(!columns.iter().any(|name| name == "res_id"), "{table}");
+        }
         let (ver, _) = stored_version(&conn).await;
         assert_eq!(ver, DB_VER);
 

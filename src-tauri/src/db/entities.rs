@@ -329,7 +329,8 @@ pub mod nas_app_notes {
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: i64,
-        pub res_id: String,
+        /// 来源系统中的真实 ID，用于恢复时更新指定系统记录；与文件 res_id 区分。
+        pub source_id: String,
         /// 终端类型，见 ScmClientType。
         pub client: i32,
         /// 便签类型：1 纯文本 / 2 HTML / 3 Markdown。
@@ -338,6 +339,8 @@ pub mod nas_app_notes {
         pub content: Option<String>,
         pub preview: String,
         pub folder: String,
+        /// 便签目录编号，0 表示未分类；组织口径以此为准，folder 仅兼容透传。
+        pub cat_id: i64,
         pub source: Option<String>,
         pub color: i32,
         pub date_created: i64,
@@ -369,6 +372,41 @@ pub mod nas_app_notes {
     impl ActiveModelBehavior for ActiveModel {}
 }
 
+pub mod nas_app_notes_cat {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 便签目录主档：目录名与颜色随 /NasSyncNotesCat 跨设备同步。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_app_notes_cat")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        pub id: i64,
+        pub name: String,
+        /// 预设色板十六进制（如 #6BA8A0），空表示无色条。
+        pub color: String,
+        pub od: i32,
+        /// 远端记录编号，0 表示尚未上传。
+        pub nas_id: i64,
+        pub modify_time: i64,
+        /// 删除标记，见 ScmRowDeleteEnum。
+        pub row_delete: i32,
+        pub sync_time: i64,
+        /// 同步状态，见 note_handle。
+        pub sync_handle: i32,
+        pub sync_result: i32,
+        pub sync_message: String,
+        pub row_status: i32,
+        pub create_time: i64,
+        pub update_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
 pub mod nas_app_contacts {
     use sea_orm::entity::prelude::*;
     use serde::{Deserialize, Serialize};
@@ -379,8 +417,8 @@ pub mod nas_app_contacts {
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: i64,
-        /// 来源应用中的资源编号，配合 source 去重。
-        pub res_id: String,
+        /// 来源系统中的真实 ID，配合 source 去重，用于恢复时更新指定系统记录。
+        pub source_id: String,
         pub name: String,
         pub first_name: String,
         pub middle_name: String,
@@ -432,8 +470,8 @@ pub mod nas_app_sms {
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: i64,
-        /// 来源应用中的资源编号（如系统短信 _ID），配合 source 去重。
-        pub res_id: String,
+        /// 来源系统中的真实 ID（如系统短信 _ID），配合 source 去重，用于恢复时更新指定系统记录。
+        pub source_id: String,
         /// 对方号码。
         pub address: String,
         /// 短信正文。

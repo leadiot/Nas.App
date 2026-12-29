@@ -14,7 +14,7 @@ export const SMS_TYPES = [
   { value: 3, label: "app.sms.draft" }, { value: 4, label: "app.sms.outbox" },
   { value: 5, label: "app.sms.failed" }, { value: 6, label: "app.sms.queued" },
 ];
-const TEXT_FIELDS = ["address", "body", "person", "threadId", "subject", "serviceCenter", "creator", "replyPathPresent", "source", "resId", "nasId"];
+const TEXT_FIELDS = ["address", "body", "person", "threadId", "subject", "serviceCenter", "creator", "replyPathPresent", "source", "sourceId", "nasId"];
 const NUMBER_FIELDS = ["date", "type", "protocol", "read", "status", "seen", "locked", "errorCode", "dateSent", "priority", "deliveryDate", "lockedAs", "syncTime"];
 function text(value) { return value === null || value === undefined ? "" : String(value); }
 export function smsTypeLabel(type) {
@@ -24,6 +24,7 @@ export function smsTypeLabel(type) {
 export function smsPayload(row, includeId = true) {
   const result = { id: includeId ? text(row?.id) : "" };
   for (const key of TEXT_FIELDS) result[key] = text(row?.[key]);
+  if (!result.sourceId) result.sourceId = text(row?.resId);
   for (const key of NUMBER_FIELDS) result[key] = Number(row?.[key] || 0) || 0;
   if (!result.type) result.type = 2;
   if (!result.date) result.date = Date.now();
@@ -57,13 +58,13 @@ export function normalizeSmsImport(item) {
   value.type = parseType(item?.typeCode ?? item?.type);
   value.date = parseDate(item?.date);
   if (item?.dateSent) value.dateSent = parseDate(item.dateSent);
-  if (!value.resId) value.resId = `import_${value.date}_${Math.abs(hashText(`${value.address}:${value.body}`))}`;
-  if (!value.source) value.source = "Nas.Net";
+  if (!value.sourceId) value.sourceId = `import_${value.date}_${Math.abs(hashText(`${value.address}:${value.body}`))}`;
+  if (!value.source) value.source = "nas";
   return value;
 }
 function csvCell(value) { return `"${text(value).replace(/"/g, '""')}"`; }
 function exportJson(chosen) {
-  return `${JSON.stringify(chosen.map((row) => ({ id: Number(row.id), address: text(row.address), body: text(row.body), date: Number(row.date || 0), typeCode: Number(row.type || 0), type: smsTypeLabel(row.type), read: Number(row.read || 0), status: Number(row.status || 0), seen: Number(row.seen || 0), subject: text(row.subject), serviceCenter: text(row.serviceCenter), locked: Number(row.locked || 0), dateSent: Number(row.dateSent || 0), person: text(row.person), threadId: text(row.threadId), protocol: Number(row.protocol || 0), source: text(row.source) })), null, 2)}\n`;
+  return `${JSON.stringify(chosen.map((row) => ({ id: Number(row.id), address: text(row.address), body: text(row.body), date: Number(row.date || 0), typeCode: Number(row.type || 0), type: smsTypeLabel(row.type), read: Number(row.read || 0), status: Number(row.status || 0), seen: Number(row.seen || 0), subject: text(row.subject), serviceCenter: text(row.serviceCenter), locked: Number(row.locked || 0), dateSent: Number(row.dateSent || 0), person: text(row.person), threadId: text(row.threadId), protocol: Number(row.protocol || 0), source: text(row.source), sourceId: text(row.sourceId) })), null, 2)}\n`;
 }
 function exportCsv(chosen) {
   const head = "ID,地址,内容,日期,类型,已读,状态,已查看,主题,服务中心,锁定,发送日期,创建者,优先级,协议,联系人ID,会话ID";

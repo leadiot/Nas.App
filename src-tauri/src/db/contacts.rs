@@ -39,7 +39,7 @@ pub struct ContactInput {
     pub im_addresses: Vec<Map<String, String>>,
     pub dates: Vec<Map<String, String>>,
     pub source: Option<String>,
-    pub res_id: Option<String>,
+    pub source_id: Option<String>,
 }
 
 /// 远端联系人落库所需的字段。
@@ -66,22 +66,17 @@ pub struct RemoteContact {
     pub im_addresses: Vec<Map<String, String>>,
     pub dates: Vec<Map<String, String>>,
     pub source: String,
-    pub res_id: String,
+    pub source_id: String,
     pub row_delete: i32,
     pub modify_time: i64,
     pub sync_time: i64,
 }
 
 fn contact_source(value: Option<&str>) -> String {
-    let source = value.unwrap_or_default().trim();
-    if source.is_empty() {
-        "nas".to_string()
-    } else {
-        source.to_string()
-    }
+    crate::api::app_source::normalize(value)
 }
 
-fn contact_res_id(value: Option<&str>) -> String {
+fn contact_source_id(value: Option<&str>) -> String {
     value.unwrap_or_default().trim().to_string()
 }
 
@@ -93,10 +88,10 @@ fn json_list(value: &[Map<String, String>]) -> Result<String, DbErr> {
 fn set_contact_fields(
     model: &mut nas_app_contacts::ActiveModel,
     input: &ContactInput,
-    res_id: String,
+    source_id: String,
     source: String,
 ) -> Result<(), DbErr> {
-    model.res_id = Set(res_id);
+    model.source_id = Set(source_id);
     model.name = Set(input.name.clone());
     model.first_name = Set(input.first_name.clone());
     model.middle_name = Set(input.middle_name.clone());
@@ -145,7 +140,7 @@ fn remote_input(remote: &RemoteContact) -> ContactInput {
         im_addresses: remote.im_addresses.clone(),
         dates: remote.dates.clone(),
         source: Some(remote.source.clone()),
-        res_id: Some(remote.res_id.clone()),
+        source_id: Some(remote.source_id.clone()),
     }
 }
 
@@ -174,23 +169,23 @@ pub async fn save_contact<C: ConnectionTrait>(
     input: ContactInput,
 ) -> Result<nas_app_contacts::Model, DbErr> {
     let source = contact_source(input.source.as_deref());
-    let supplied_res_id = contact_res_id(input.res_id.as_deref());
+    let supplied_source_id = contact_source_id(input.source_id.as_deref());
     let time = now_millis();
 
     if let Some(id) = input.id {
         if let Some(existing) = nas_app_contacts::Entity::find_by_id(id).one(conn).await? {
-            let existing_res_id = existing.res_id.clone();
+            let existing_source_id = existing.source_id.clone();
             let mut model: nas_app_contacts::ActiveModel = existing.into();
-            let res_id = if supplied_res_id.is_empty() {
-                if existing_res_id.is_empty() {
+            let source_id = if supplied_source_id.is_empty() {
+                if existing_source_id.is_empty() {
                     id.to_string()
                 } else {
-                    existing_res_id
+                    existing_source_id
                 }
             } else {
-                supplied_res_id
+                supplied_source_id
             };
-            set_contact_fields(&mut model, &input, res_id, source)?;
+            set_contact_fields(&mut model, &input, source_id, source)?;
             model.modify_time = Set(time);
             model.update_time = Set(time);
             model.sync_handle = Set(note_handle::TODO);
@@ -205,10 +200,10 @@ pub async fn save_contact<C: ConnectionTrait>(
     }
 
     let id = next_id();
-    let res_id = if supplied_res_id.is_empty() {
+    let source_id = if supplied_source_id.is_empty() {
         id.to_string()
     } else {
-        supplied_res_id
+        supplied_source_id
     };
     let mut model = nas_app_contacts::ActiveModel {
         id: Set(id),
@@ -224,7 +219,7 @@ pub async fn save_contact<C: ConnectionTrait>(
         update_time: Set(time),
         ..Default::default()
     };
-    set_contact_fields(&mut model, &input, res_id, source)?;
+    set_contact_fields(&mut model, &input, source_id, source)?;
     model.insert(conn).await
 }
 
@@ -260,7 +255,7 @@ pub async fn delete_contacts(conn: &DatabaseConnection, ids: &[i64]) -> Result<u
     Ok(affected)
 }
 
-/// 批量导入按 source + res_id upsert，返回实际处理数量。
+/// 批量导入按 source + source_id upsert，返回实际处理数量。
 pub async fn import_contacts(
     conn: &DatabaseConnection,
     inputs: &[ContactInput],
@@ -279,20 +274,20 @@ pub async fn import_contacts(
         }
         let key = (
             contact_source(item.source.as_deref()).to_lowercase(),
-            item.res_id.trim().to_lowercase(),
+            item.source_id.trim().to_lowercase(),
         );
         existing_by_key.insert(key, item);
     }
 
     let mut affected = 0u32;
     for input in inputs {
-        let res_id = contact_res_id(input.res_id.as_deref());
+        let source_id = contact_source_id(input.source_id.as_deref());
         // 系统通讯录记录没有原始编号时无法稳定去重，与原生端一样跳过。
-        if res_id.is_empty() {
+        if source_id.is_empty() {
             continue;
         }
         let source = contact_source(input.source.as_deref());
-        let key = (source.to_lowercase(), res_id.to_lowercase());
+        let key = (source.to_lowercase(), source_id.to_lowercase());
         let existing_id = existing_by_key
             .get(&key)
             .map(|item: &nas_app_contacts::Model| item.id);
@@ -306,7 +301,7 @@ pub async fn import_contacts(
         let mut input = input.clone();
         input.id = existing_id;
         input.source = Some(source);
-        input.res_id = Some(res_id);
+        input.source_id = Some(source_id);
         let saved = save_contact(&tx, input).await?;
 
         // 旧缓存只在新插入且 nasId 尚未绑定其他本地记录时恢复同步基线。
@@ -361,7 +356,7 @@ pub async fn apply_remote_contact(
 ) -> Result<bool, DbErr> {
     let input = remote_input(remote);
     let source = contact_source(Some(&remote.source));
-    let supplied_res_id = contact_res_id(Some(&remote.res_id));
+    let supplied_source_id = contact_source_id(Some(&remote.source_id));
     let now = now_millis();
 
     let existing = nas_app_contacts::Entity::find()
@@ -371,10 +366,10 @@ pub async fn apply_remote_contact(
 
     let Some(local) = existing else {
         let id = next_id();
-        let res_id = if supplied_res_id.is_empty() {
+        let source_id = if supplied_source_id.is_empty() {
             id.to_string()
         } else {
-            supplied_res_id
+            supplied_source_id
         };
         let mut model = nas_app_contacts::ActiveModel {
             id: Set(id),
@@ -390,7 +385,7 @@ pub async fn apply_remote_contact(
             update_time: Set(now),
             ..Default::default()
         };
-        set_contact_fields(&mut model, &input, res_id, source)?;
+        set_contact_fields(&mut model, &input, source_id, source)?;
         model.insert(conn).await?;
         return Ok(true);
     };
@@ -402,14 +397,14 @@ pub async fn apply_remote_contact(
         return Ok(false);
     }
 
-    let local_res_id = local.res_id.clone();
+    let local_source_id = local.source_id.clone();
     let mut model: nas_app_contacts::ActiveModel = local.into();
-    let res_id = if supplied_res_id.is_empty() {
-        local_res_id
+    let source_id = if supplied_source_id.is_empty() {
+        local_source_id
     } else {
-        supplied_res_id
+        supplied_source_id
     };
-    set_contact_fields(&mut model, &input, res_id, source)?;
+    set_contact_fields(&mut model, &input, source_id, source)?;
     model.nas_id = Set(remote.nas_id);
     model.modify_time = Set(remote.modify_time);
     model.row_delete = Set(remote.row_delete);
@@ -440,7 +435,7 @@ mod contact_tests {
             nas_id,
             name: name.to_string(),
             source: "nas".to_string(),
-            res_id: format!("remote-{nas_id}"),
+            source_id: format!("remote-{nas_id}"),
             row_delete: row_delete::NO,
             modify_time: sync_time,
             sync_time,
@@ -462,7 +457,7 @@ mod contact_tests {
         )]));
         let saved = save_contact(&conn, first).await.expect("insert contact");
         assert_eq!(saved.source.as_deref(), Some("nas"));
-        assert_eq!(saved.res_id, saved.id.to_string());
+        assert_eq!(saved.source_id, saved.id.to_string());
         assert_eq!(saved.sync_handle, note_handle::TODO);
         assert_eq!(saved.nas_id, 0);
         assert_eq!(saved.sync_time, 0);
@@ -475,7 +470,7 @@ mod contact_tests {
             .await
             .expect("edit contact");
         assert_eq!(edited.id, saved.id);
-        assert_eq!(edited.res_id, saved.res_id);
+        assert_eq!(edited.source_id, saved.source_id);
         assert_eq!(edited.name, "李四");
         assert_eq!(edited.company, "示例公司");
         assert_eq!(edited.sync_handle, note_handle::TODO);
@@ -576,19 +571,19 @@ mod contact_tests {
     }
 
     #[tokio::test]
-    async fn import_upserts_source_and_res_id() {
+    async fn import_upserts_source_and_source_id() {
         let path = std::env::temp_dir().join(format!("nas-contact-import-{}.db", next_id()));
         let conn = init(&path).await.expect("open temp database");
 
         let mut first = input("系统联系人");
         first.source = Some("System Contacts".to_string());
-        first.res_id = Some("42".to_string());
+        first.source_id = Some("42".to_string());
         let mut same = input("重复联系人");
         same.source = Some("system contacts".to_string());
-        same.res_id = Some("42".to_string());
+        same.source_id = Some("42".to_string());
         let mut other_source = input("另一来源");
         other_source.source = Some("other".to_string());
-        other_source.res_id = Some("42".to_string());
+        other_source.source_id = Some("42".to_string());
 
         assert_eq!(
             import_contacts(&conn, &[first.clone(), same, other_source])
@@ -601,7 +596,7 @@ mod contact_tests {
             .await
             .expect("list")
             .into_iter()
-            .find(|row| row.res_id == "42" && row.name == "重复联系人")
+            .find(|row| row.source_id == "42" && row.name == "重复联系人")
             .expect("upserted row");
         assert_eq!(refreshed.name, "重复联系人");
 
@@ -626,14 +621,14 @@ mod contact_tests {
         let conn = init(&path).await.expect("open temp database");
 
         let mut cached = input("已同步缓存");
-        cached.res_id = Some("legacy-synced".to_string());
+        cached.source_id = Some("legacy-synced".to_string());
         cached.nas_id = 9001;
         cached.sync_time = 12345;
         let mut fresh = input("未上传缓存");
-        fresh.res_id = Some("legacy-fresh".to_string());
+        fresh.source_id = Some("legacy-fresh".to_string());
         fresh.sync_time = 23456;
         let mut duplicate_remote = input("重复远端身份");
-        duplicate_remote.res_id = Some("legacy-duplicate".to_string());
+        duplicate_remote.source_id = Some("legacy-duplicate".to_string());
         duplicate_remote.nas_id = 9001;
         duplicate_remote.sync_time = 34567;
 

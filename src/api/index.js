@@ -536,6 +536,18 @@ export function noteSync() {
   return invoke("note_sync");
 }
 
+export function noteCatList() {
+  return invoke("note_cat_list");
+}
+
+export function noteCatSave(input) {
+  return invoke("note_cat_save", { input });
+}
+
+export function noteCatDelete(id) {
+  return invoke("note_cat_delete", { id });
+}
+
 export function contactList() {
   return invoke("contact_list");
 }

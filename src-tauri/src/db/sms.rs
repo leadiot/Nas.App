@@ -25,7 +25,7 @@ pub struct SmsInput {
     pub nas_id: i64,
     /// 仅供旧缓存导入恢复同步基线，普通保存忽略。
     pub sync_time: i64,
-    pub res_id: Option<String>,
+    pub source_id: Option<String>,
     pub address: String,
     pub body: String,
     pub date: i64,
@@ -53,7 +53,7 @@ pub struct SmsInput {
 #[derive(Clone, Debug, Default)]
 pub struct RemoteSms {
     pub nas_id: i64,
-    pub res_id: String,
+    pub source_id: String,
     pub address: String,
     pub body: String,
     pub date: i64,
@@ -81,15 +81,10 @@ pub struct RemoteSms {
 }
 
 fn sms_source(value: Option<&str>) -> String {
-    let source = value.unwrap_or_default().trim();
-    if source.is_empty() {
-        "nas".to_string()
-    } else {
-        source.to_string()
-    }
+    crate::api::app_source::normalize(value)
 }
 
-fn sms_res_id(value: Option<&str>) -> String {
+fn sms_source_id(value: Option<&str>) -> String {
     value.unwrap_or_default().trim().to_string()
 }
 
@@ -109,7 +104,7 @@ fn java_hash(text: &str) -> i32 {
 }
 
 /// 本地新增短信缺少来源编号时按时间和内容生成，保证同一设备内稳定唯一。
-fn local_res_id(date: i64, address: &str, body: &str) -> String {
+fn local_source_id(date: i64, address: &str, body: &str) -> String {
     format!("local_{date}_{}", java_hash(&format!("{address}{body}")))
 }
 
@@ -117,10 +112,10 @@ fn local_res_id(date: i64, address: &str, body: &str) -> String {
 fn set_sms_fields(
     model: &mut nas_app_sms::ActiveModel,
     input: &SmsInput,
-    res_id: String,
+    source_id: String,
     source: String,
 ) {
-    model.res_id = Set(res_id);
+    model.source_id = Set(source_id);
     model.address = Set(input.address.clone());
     model.body = Set(input.body.clone());
     model.date = Set(input.date);
@@ -149,7 +144,7 @@ fn remote_input(remote: &RemoteSms) -> SmsInput {
         id: None,
         nas_id: 0,
         sync_time: 0,
-        res_id: Some(remote.res_id.clone()),
+        source_id: Some(remote.source_id.clone()),
         address: remote.address.clone(),
         body: remote.body.clone(),
         date: remote.date,
@@ -207,23 +202,23 @@ async fn save_sms_inner<C: ConnectionTrait>(
     touch_date: bool,
 ) -> Result<nas_app_sms::Model, DbErr> {
     let source = sms_source(input.source.as_deref());
-    let supplied_res_id = sms_res_id(input.res_id.as_deref());
+    let supplied_source_id = sms_source_id(input.source_id.as_deref());
     let time = now_millis();
 
     if let Some(id) = input.id {
         if let Some(existing) = nas_app_sms::Entity::find_by_id(id).one(conn).await? {
-            let existing_res_id = existing.res_id.clone();
+            let existing_source_id = existing.source_id.clone();
             let mut model: nas_app_sms::ActiveModel = existing.into();
-            let res_id = if supplied_res_id.is_empty() {
-                if existing_res_id.is_empty() {
+            let source_id = if supplied_source_id.is_empty() {
+                if existing_source_id.is_empty() {
                     id.to_string()
                 } else {
-                    existing_res_id
+                    existing_source_id
                 }
             } else {
-                supplied_res_id
+                supplied_source_id
             };
-            set_sms_fields(&mut model, &input, res_id, source);
+            set_sms_fields(&mut model, &input, source_id, source);
             // 用户编辑后按当前时间重新计算接收与送达时间，与原生编辑页一致。
             if touch_date {
                 model.date = Set(time);
@@ -244,10 +239,10 @@ async fn save_sms_inner<C: ConnectionTrait>(
 
     let id = next_id();
     let date = if input.date > 0 { input.date } else { time };
-    let res_id = if supplied_res_id.is_empty() {
-        local_res_id(date, &input.address, &input.body)
+    let source_id = if supplied_source_id.is_empty() {
+        local_source_id(date, &input.address, &input.body)
     } else {
-        supplied_res_id
+        supplied_source_id
     };
     let mut model = nas_app_sms::ActiveModel {
         id: Set(id),
@@ -263,7 +258,7 @@ async fn save_sms_inner<C: ConnectionTrait>(
         update_time: Set(time),
         ..Default::default()
     };
-    set_sms_fields(&mut model, &input, res_id, source);
+    set_sms_fields(&mut model, &input, source_id, source);
     model.date = Set(date);
     model.insert(conn).await
 }
@@ -300,7 +295,7 @@ pub async fn delete_sms(conn: &DatabaseConnection, ids: &[i64]) -> Result<u64, D
     Ok(affected)
 }
 
-/// 批量导入按 source + res_id upsert，返回实际处理数量。
+/// 批量导入按 source + source_id upsert，返回实际处理数量。
 pub async fn import_sms(conn: &DatabaseConnection, inputs: &[SmsInput]) -> Result<u32, DbErr> {
     // 整批导入同事务：中途失败不会留下半套数据。
     let tx = conn.begin().await?;
@@ -316,20 +311,20 @@ pub async fn import_sms(conn: &DatabaseConnection, inputs: &[SmsInput]) -> Resul
         }
         let key = (
             sms_source(item.source.as_deref()).to_lowercase(),
-            item.res_id.trim().to_lowercase(),
+            item.source_id.trim().to_lowercase(),
         );
         existing_by_key.insert(key, item);
     }
 
     let mut affected = 0u32;
     for input in inputs {
-        let res_id = sms_res_id(input.res_id.as_deref());
+        let source_id = sms_source_id(input.source_id.as_deref());
         // 系统短信记录没有原始编号时无法稳定去重，跳过。
-        if res_id.is_empty() {
+        if source_id.is_empty() {
             continue;
         }
         let source = sms_source(input.source.as_deref());
-        let key = (source.to_lowercase(), res_id.to_lowercase());
+        let key = (source.to_lowercase(), source_id.to_lowercase());
         let existing_id = existing_by_key
             .get(&key)
             .map(|item: &nas_app_sms::Model| item.id);
@@ -342,7 +337,7 @@ pub async fn import_sms(conn: &DatabaseConnection, inputs: &[SmsInput]) -> Resul
         let mut item_input = input.clone();
         item_input.id = existing_id;
         item_input.source = Some(source);
-        item_input.res_id = Some(res_id);
+        item_input.source_id = Some(source_id);
         let saved = save_sms_inner(&tx, item_input, false).await?;
 
         let saved = if restore {
@@ -393,7 +388,7 @@ pub async fn apply_remote_sms(
 ) -> Result<bool, DbErr> {
     let input = remote_input(remote);
     let source = sms_source(Some(&remote.source));
-    let supplied_res_id = sms_res_id(Some(&remote.res_id));
+    let supplied_source_id = sms_source_id(Some(&remote.source_id));
     let now = now_millis();
 
     let existing = nas_app_sms::Entity::find()
@@ -403,10 +398,10 @@ pub async fn apply_remote_sms(
 
     let Some(local) = existing else {
         let id = next_id();
-        let res_id = if supplied_res_id.is_empty() {
-            local_res_id(remote.date, &remote.address, &remote.body)
+        let source_id = if supplied_source_id.is_empty() {
+            local_source_id(remote.date, &remote.address, &remote.body)
         } else {
-            supplied_res_id
+            supplied_source_id
         };
         let mut model = nas_app_sms::ActiveModel {
             id: Set(id),
@@ -422,7 +417,7 @@ pub async fn apply_remote_sms(
             update_time: Set(now),
             ..Default::default()
         };
-        set_sms_fields(&mut model, &input, res_id, source);
+        set_sms_fields(&mut model, &input, source_id, source);
         model.insert(conn).await?;
         return Ok(true);
     };
@@ -434,14 +429,14 @@ pub async fn apply_remote_sms(
         return Ok(false);
     }
 
-    let local_res_id = local.res_id.clone();
+    let local_source_id = local.source_id.clone();
     let mut model: nas_app_sms::ActiveModel = local.into();
-    let res_id = if supplied_res_id.is_empty() {
-        local_res_id
+    let source_id = if supplied_source_id.is_empty() {
+        local_source_id
     } else {
-        supplied_res_id
+        supplied_source_id
     };
-    set_sms_fields(&mut model, &input, res_id, source);
+    set_sms_fields(&mut model, &input, source_id, source);
     model.nas_id = Set(remote.nas_id);
     model.modify_time = Set(remote.modify_time);
     model.row_delete = Set(remote.row_delete);
@@ -471,7 +466,7 @@ mod sms_tests {
     fn remote(nas_id: i64, sync_time: i64, body: &str) -> RemoteSms {
         RemoteSms {
             nas_id,
-            res_id: format!("remote-{nas_id}"),
+            source_id: format!("remote-{nas_id}"),
             address: "10086".to_string(),
             body: body.to_string(),
             date: sync_time,
@@ -500,14 +495,14 @@ mod sms_tests {
         assert_eq!(saved.sync_time, 0);
         assert_eq!(saved.row_delete, row_delete::NO);
         assert_eq!(saved.date, 1000);
-        assert!(saved.res_id.starts_with("local_1000_"));
+        assert!(saved.source_id.starts_with("local_1000_"));
 
         let mut edited_input = input("13900000000", "改后的内容");
         edited_input.id = Some(saved.id);
         edited_input.sms_type = 1;
         let edited = save_sms(&conn, edited_input).await.expect("edit sms");
         assert_eq!(edited.id, saved.id);
-        assert_eq!(edited.res_id, saved.res_id);
+        assert_eq!(edited.source_id, saved.source_id);
         assert_eq!(edited.address, "13900000000");
         assert_eq!(edited.sms_type, 1);
         assert!(edited.date > 1000);
@@ -569,24 +564,24 @@ mod sms_tests {
     }
 
     #[tokio::test]
-    async fn import_upserts_source_and_res_id() {
+    async fn import_upserts_source_and_source_id() {
         let path = std::env::temp_dir().join(format!("nas-sms-import-{}.db", next_id()));
         let conn = init(&path).await.expect("open temp database");
 
-        let mut first = input("95588", "系统短信");
-        first.source = Some("System Sms".to_string());
-        first.res_id = Some("42".to_string());
+        let mut first = input("95588", "品牌短信");
+        first.source = Some("Xiaomi".to_string());
+        first.source_id = Some("42".to_string());
         let mut same = input("95588", "重复短信");
-        same.source = Some("system sms".to_string());
-        same.res_id = Some("42".to_string());
-        let mut other_source = input("95588", "另一来源");
-        other_source.source = Some("other".to_string());
-        other_source.res_id = Some("42".to_string());
-        let mut no_res_id = input("95588", "没有来源编号");
-        no_res_id.source = Some("System Sms".to_string());
+        same.source = Some("Xiaomi".to_string());
+        same.source_id = Some("42".to_string());
+        let mut other_source = input("95588", "另一品牌");
+        other_source.source = Some("OPPO".to_string());
+        other_source.source_id = Some("42".to_string());
+        let mut no_source_id = input("95588", "没有来源编号");
+        no_source_id.source = Some("xiaomi".to_string());
 
         assert_eq!(
-            import_sms(&conn, &[first.clone(), same, other_source, no_res_id])
+            import_sms(&conn, &[first.clone(), same, other_source, no_source_id])
                 .await
                 .expect("import"),
             3
@@ -596,7 +591,7 @@ mod sms_tests {
             .await
             .expect("list")
             .into_iter()
-            .find(|row| row.res_id == "42" && row.source.as_deref() == Some("system sms"))
+            .find(|row| row.source_id == "42" && row.source.as_deref() == Some("xiaomi"))
             .expect("upserted row");
         assert_eq!(refreshed.body, "重复短信");
         assert_eq!(refreshed.sync_handle, note_handle::TODO);
@@ -608,7 +603,7 @@ mod sms_tests {
             .iter()
             .find(|row| row.id == refreshed.id)
             .expect("same local id");
-        assert_eq!(refreshed.body, "系统短信");
+        assert_eq!(refreshed.body, "品牌短信");
         assert_eq!(refreshed.sync_result, result::NONE);
 
         conn.close().await.ok();
@@ -621,14 +616,14 @@ mod sms_tests {
         let conn = init(&path).await.expect("open temp database");
 
         let mut cached = input("10086", "已同步缓存");
-        cached.res_id = Some("legacy-synced".to_string());
+        cached.source_id = Some("legacy-synced".to_string());
         cached.nas_id = 9001;
         cached.sync_time = 12345;
         let mut fresh = input("10086", "未上传缓存");
-        fresh.res_id = Some("legacy-fresh".to_string());
+        fresh.source_id = Some("legacy-fresh".to_string());
         fresh.sync_time = 23456;
         let mut duplicate_remote = input("10086", "重复远端身份");
-        duplicate_remote.res_id = Some("legacy-duplicate".to_string());
+        duplicate_remote.source_id = Some("legacy-duplicate".to_string());
         duplicate_remote.nas_id = 9001;
         duplicate_remote.sync_time = 34567;
 
@@ -642,7 +637,7 @@ mod sms_tests {
         assert_eq!(rows.len(), 3);
         let cached = rows
             .iter()
-            .find(|row| row.res_id == "legacy-synced")
+            .find(|row| row.source_id == "legacy-synced")
             .expect("cached row");
         assert_eq!(cached.nas_id, 9001);
         assert_eq!(cached.sync_time, 12345);
@@ -651,7 +646,7 @@ mod sms_tests {
 
         let fresh = rows
             .iter()
-            .find(|row| row.res_id == "legacy-fresh")
+            .find(|row| row.source_id == "legacy-fresh")
             .expect("fresh row");
         assert_eq!(fresh.nas_id, 0);
         assert_eq!(fresh.sync_time, 0);
@@ -660,7 +655,7 @@ mod sms_tests {
         // 重复的服务端编号不能再挂到第二条本地记录上，只保留业务字段。
         let duplicate = rows
             .iter()
-            .find(|row| row.res_id == "legacy-duplicate")
+            .find(|row| row.source_id == "legacy-duplicate")
             .expect("duplicate row");
         assert_eq!(duplicate.nas_id, 0);
         assert_eq!(duplicate.sync_time, 0);

@@ -4,7 +4,7 @@ use sea_orm::{
 };
 use crate::sync::model::{note_handle, result, row_delete, row_status};
 
-use super::entities::nas_app_notes;
+use super::entities::{nas_app_notes, nas_app_notes_cat};
 use super::{next_id, now_millis};
 
 // =================== Notes ===================
@@ -17,13 +17,15 @@ pub struct NoteInput {
     pub title: String,
     pub content: String,
     pub folder: Option<String>,
+    /// 所属目录编号，0 表示未分类。
+    pub cat_id: i64,
     pub source: Option<String>,
     pub color: i32,
     pub pinned: bool,
     pub archived: bool,
     pub priority: i32,
     pub reminder_time: i64,
-    pub res_id: Option<String>,
+    pub source_id: Option<String>,
 }
 
 /// 远端便签落库所需的字段。
@@ -34,6 +36,7 @@ pub struct RemoteNote {
     pub title: String,
     pub content: String,
     pub folder: String,
+    pub cat_id: i64,
     pub source: String,
     pub color: i32,
     pub date_created: i64,
@@ -42,7 +45,7 @@ pub struct RemoteNote {
     pub pinned: bool,
     pub archived: bool,
     pub priority: i32,
-    pub res_id: String,
+    pub source_id: String,
     pub row_delete: i32,
     pub modify_time: i64,
     pub sync_time: i64,
@@ -117,12 +120,7 @@ fn note_folder(value: Option<&str>) -> String {
 }
 
 fn note_source(value: Option<&str>) -> String {
-    let text = value.unwrap_or_default().trim();
-    if text.is_empty() {
-        "nas".to_string()
-    } else {
-        text.to_string()
-    }
+    crate::api::app_source::normalize(value)
 }
 
 fn note_title(value: &str) -> String {
@@ -167,7 +165,7 @@ pub async fn save_note(
     let preview = note_preview(&input.content, types);
     let folder = note_folder(input.folder.as_deref());
     let source = note_source(input.source.as_deref());
-    let res_id = input.res_id.as_deref().unwrap_or_default().trim().to_string();
+    let source_id = input.source_id.as_deref().unwrap_or_default().trim().to_string();
     let time = now_millis();
 
     if let Some(id) = input.id {
@@ -178,8 +176,9 @@ pub async fn save_note(
             model.content = Set(Some(input.content));
             model.preview = Set(preview);
             model.folder = Set(folder);
+            model.cat_id = Set(input.cat_id);
             model.source = Set(Some(source));
-            model.res_id = Set(res_id);
+            model.source_id = Set(source_id);
             model.color = Set(input.color);
             model.pinned = Set(input.pinned);
             model.archived = Set(input.archived);
@@ -201,13 +200,14 @@ pub async fn save_note(
 
     nas_app_notes::ActiveModel {
         id: Set(next_id()),
-        res_id: Set(res_id),
+        source_id: Set(source_id),
         client: Set(crate::platform::client_type()),
         types: Set(types),
         title: Set(title),
         content: Set(Some(input.content)),
         preview: Set(preview),
         folder: Set(folder),
+        cat_id: Set(input.cat_id),
         source: Set(Some(source)),
         color: Set(input.color),
         date_created: Set(time),
@@ -298,13 +298,14 @@ pub async fn apply_remote_note(
     let Some(local) = existing else {
         nas_app_notes::ActiveModel {
             id: Set(next_id()),
-            res_id: Set(remote.res_id.clone()),
+            source_id: Set(remote.source_id.clone()),
             client: Set(remote.client),
             types: Set(remote.types),
             title: Set(title),
             content: Set(Some(remote.content.clone())),
             preview: Set(preview),
             folder: Set(folder),
+            cat_id: Set(remote.cat_id),
             source: Set(Some(source)),
             color: Set(remote.color),
             date_created: Set(remote.date_created),
@@ -347,8 +348,9 @@ pub async fn apply_remote_note(
     model.content = Set(Some(remote.content.clone()));
     model.preview = Set(preview);
     model.folder = Set(folder);
+    model.cat_id = Set(remote.cat_id);
     model.source = Set(Some(source));
-    model.res_id = Set(remote.res_id.clone());
+    model.source_id = Set(remote.source_id.clone());
     model.color = Set(remote.color);
     model.date_created = Set(remote.date_created);
     model.date_modified = Set(remote.date_modified);
@@ -364,6 +366,261 @@ pub async fn apply_remote_note(
     model.sync_result = Set(result::SUCCESS);
     model.sync_message = Set(String::new());
     model.row_status = Set(row_status::ENABLED);
+    model.update_time = Set(now);
+    model.update(conn).await?;
+
+    Ok(true)
+}
+
+// =================== Notes Cat ===================
+
+/// 便签目录的可编辑字段。
+pub struct NoteCatInput {
+    pub id: Option<i64>,
+    pub name: String,
+    pub color: String,
+    pub od: i32,
+}
+
+/// 远端目录落库所需的字段。
+pub struct RemoteNoteCat {
+    pub nas_id: i64,
+    pub name: String,
+    pub color: String,
+    pub od: i32,
+    pub row_delete: i32,
+    pub modify_time: i64,
+    pub sync_time: i64,
+}
+
+fn normalize_cat_name(value: &str) -> String {
+    value.trim().chars().take(64).collect()
+}
+
+fn normalize_cat_color(value: &str) -> String {
+    let text = value.trim();
+    if text.is_empty() || text.eq_ignore_ascii_case("#000000") {
+        String::new()
+    } else {
+        text.chars().take(16).collect()
+    }
+}
+
+pub async fn list_note_cats(
+    conn: &DatabaseConnection,
+) -> Result<Vec<nas_app_notes_cat::Model>, DbErr> {
+    nas_app_notes_cat::Entity::find()
+        .filter(nas_app_notes_cat::Column::RowDelete.ne(row_delete::YES))
+        .order_by_asc(nas_app_notes_cat::Column::Od)
+        .order_by_asc(nas_app_notes_cat::Column::Id)
+        .all(conn)
+        .await
+}
+
+pub async fn get_note_cat(
+    conn: &DatabaseConnection,
+    id: i64,
+) -> Result<Option<nas_app_notes_cat::Model>, DbErr> {
+    nas_app_notes_cat::Entity::find_by_id(id).one(conn).await
+}
+
+/// 按服务端目录编号查找本地记录；目录在线创建后以 nas_id 作为跨端关联键。
+pub async fn get_note_cat_by_nas_id(
+    conn: &DatabaseConnection,
+    nas_id: i64,
+) -> Result<Option<nas_app_notes_cat::Model>, DbErr> {
+    nas_app_notes_cat::Entity::find()
+        .filter(nas_app_notes_cat::Column::NasId.eq(nas_id))
+        .one(conn)
+        .await
+}
+
+/// 把某目录下便签的 cat_id 重置为 0（未分类），并标记为待同步。
+pub async fn reset_notes_cat_id(
+    conn: &DatabaseConnection,
+    cat_id: i64,
+) -> Result<u64, DbErr> {
+    let time = now_millis();
+    let models = nas_app_notes::Entity::find()
+        .filter(nas_app_notes::Column::CatId.eq(cat_id))
+        .all(conn)
+        .await?;
+    let mut affected = 0;
+    for model in models {
+        let mut active: nas_app_notes::ActiveModel = model.into();
+        active.cat_id = Set(0);
+        active.modify_time = Set(time);
+        active.update_time = Set(time);
+        active.sync_handle = Set(note_handle::TODO);
+        active.sync_result = Set(result::NONE);
+        active.sync_message = Set(String::new());
+        active.update(conn).await?;
+        affected += 1;
+    }
+    Ok(affected)
+}
+
+/// 新增或更新目录；更新后重置为待同步状态。
+pub async fn save_note_cat(
+    conn: &DatabaseConnection,
+    input: NoteCatInput,
+) -> Result<nas_app_notes_cat::Model, DbErr> {
+    let name = normalize_cat_name(&input.name);
+    if name.is_empty() {
+        return Err(DbErr::Custom("目录名称不能为空".to_string()));
+    }
+    let color = normalize_cat_color(&input.color);
+    let time = now_millis();
+
+    if let Some(id) = input.id {
+        if let Some(existing) = nas_app_notes_cat::Entity::find_by_id(id).one(conn).await? {
+            let mut model: nas_app_notes_cat::ActiveModel = existing.into();
+            model.name = Set(name);
+            model.color = Set(color);
+            model.od = Set(input.od);
+            model.modify_time = Set(time);
+            model.update_time = Set(time);
+            model.sync_handle = Set(note_handle::TODO);
+            model.sync_result = Set(result::NONE);
+            model.sync_message = Set(String::new());
+            model.row_delete = Set(row_delete::NO);
+            model.update(conn).await?;
+            return get_note_cat(conn, id)
+                .await?
+                .ok_or_else(|| DbErr::RecordNotFound(format!("目录 {id} 不存在")));
+        }
+    }
+
+    nas_app_notes_cat::ActiveModel {
+        id: Set(next_id()),
+        name: Set(name),
+        color: Set(color),
+        od: Set(input.od),
+        nas_id: Set(0),
+        modify_time: Set(time),
+        row_delete: Set(row_delete::NO),
+        sync_time: Set(0),
+        sync_handle: Set(note_handle::TODO),
+        sync_result: Set(result::NONE),
+        sync_message: Set(String::new()),
+        row_status: Set(row_status::ENABLED),
+        create_time: Set(time),
+        update_time: Set(time),
+    }
+    .insert(conn)
+    .await
+}
+
+/// 删除目录：未上传的物理删除，已上传的标记逻辑删除；其下便签统一归为未分类并标记待同步。
+pub async fn delete_note_cat(conn: &DatabaseConnection, id: i64) -> Result<u64, DbErr> {
+    let Some(existing) = nas_app_notes_cat::Entity::find_by_id(id).one(conn).await? else {
+        return Ok(0);
+    };
+
+    reset_notes_cat_id(conn, id).await?;
+
+    if existing.nas_id == 0 {
+        return Ok(nas_app_notes_cat::Entity::delete_by_id(id)
+            .exec(conn)
+            .await?
+            .rows_affected);
+    }
+
+    let time = now_millis();
+    let mut model: nas_app_notes_cat::ActiveModel = existing.into();
+    model.row_delete = Set(row_delete::YES);
+    model.modify_time = Set(time);
+    model.update_time = Set(time);
+    model.sync_handle = Set(note_handle::TODO);
+    model.sync_result = Set(result::NONE);
+    model.sync_message = Set(String::new());
+    model.update(conn).await?;
+
+    Ok(1)
+}
+
+pub async fn list_note_cats_todo(
+    conn: &DatabaseConnection,
+) -> Result<Vec<nas_app_notes_cat::Model>, DbErr> {
+    nas_app_notes_cat::Entity::find()
+        .filter(nas_app_notes_cat::Column::SyncHandle.eq(note_handle::TODO))
+        .order_by_asc(nas_app_notes_cat::Column::UpdateTime)
+        .all(conn)
+        .await
+}
+
+sync_mark_fns!(
+    entity: nas_app_notes_cat,
+    failure: mark_note_cat_sync_failure,
+    terminal: mark_note_cat_sync_terminal_failure,
+    done: mark_note_cat_sync_done,
+    handle: note_handle::DONE,
+);
+
+/// 落库远端目录：新增或按同步时间覆盖；远端标记删除时同步清理本地及其下便签关联。
+pub async fn apply_remote_note_cat(
+    conn: &DatabaseConnection,
+    remote: &RemoteNoteCat,
+    force: bool,
+) -> Result<bool, DbErr> {
+    let name = normalize_cat_name(&remote.name);
+    let color = normalize_cat_color(&remote.color);
+    let now = now_millis();
+
+    let existing = nas_app_notes_cat::Entity::find()
+        .filter(nas_app_notes_cat::Column::NasId.eq(remote.nas_id))
+        .one(conn)
+        .await?;
+
+    let Some(local) = existing else {
+        if remote.row_delete == row_delete::YES {
+            return Ok(false);
+        }
+        nas_app_notes_cat::ActiveModel {
+            id: Set(next_id()),
+            name: Set(name),
+            color: Set(color),
+            od: Set(remote.od),
+            nas_id: Set(remote.nas_id),
+            modify_time: Set(remote.modify_time),
+            row_delete: Set(row_delete::NO),
+            sync_time: Set(remote.sync_time),
+            sync_handle: Set(note_handle::DONE),
+            sync_result: Set(result::SUCCESS),
+            sync_message: Set(String::new()),
+            row_status: Set(row_status::ENABLED),
+            create_time: Set(now),
+            update_time: Set(now),
+        }
+        .insert(conn)
+        .await?;
+        return Ok(true);
+    };
+
+    if !force && remote.sync_time == local.sync_time {
+        return Ok(false);
+    }
+    if remote.sync_time < local.sync_time
+        && local.sync_handle == note_handle::TODO
+        && !force
+    {
+        return Ok(false);
+    }
+
+    if remote.row_delete == row_delete::YES && local.row_delete != row_delete::YES {
+        reset_notes_cat_id(conn, local.id).await?;
+    }
+
+    let mut model: nas_app_notes_cat::ActiveModel = local.into();
+    model.name = Set(name);
+    model.color = Set(color);
+    model.od = Set(remote.od);
+    model.modify_time = Set(remote.modify_time);
+    model.row_delete = Set(remote.row_delete);
+    model.sync_time = Set(remote.sync_time);
+    model.sync_handle = Set(note_handle::DONE);
+    model.sync_result = Set(result::SUCCESS);
+    model.sync_message = Set(String::new());
     model.update_time = Set(now);
     model.update(conn).await?;
 
@@ -388,13 +645,14 @@ mod note_tests {
             title: title.to_string(),
             content: content.to_string(),
             folder: None,
+            cat_id: 0,
             source: None,
             color: 0,
             pinned: false,
             archived: false,
             priority: 0,
             reminder_time: 0,
-            res_id: None,
+            source_id: None,
         }
     }
 
@@ -406,6 +664,7 @@ mod note_tests {
             title: title.to_string(),
             content: content.to_string(),
             folder: "default".to_string(),
+            cat_id: 0,
             source: "nas".to_string(),
             color: 0,
             date_created: sync_time,
@@ -414,7 +673,7 @@ mod note_tests {
             pinned: false,
             archived: false,
             priority: 0,
-            res_id: String::new(),
+            source_id: String::new(),
             row_delete: row_delete::NO,
             modify_time: sync_time,
             sync_time,
@@ -467,13 +726,14 @@ mod note_tests {
                 title: String::new(),
                 content: "<div>修改后的内容</div>".to_string(),
                 folder: Some("工作".to_string()),
+                cat_id: 0,
                 source: None,
                 color: 0,
                 pinned: true,
                 archived: true,
                 priority: 2,
                 reminder_time: 0,
-                res_id: None,
+                source_id: None,
             },
         )
         .await
@@ -672,6 +932,90 @@ mod note_tests {
         assert_eq!(row.date_modified, 1700000000000);
         assert_eq!(row.row_delete, row_delete::NO);
         assert_eq!(row.sync_handle, note_handle::TODO);
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn note_cat_crud_and_remote_apply() {
+        let path = std::env::temp_dir().join(format!("nas-cat-test-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+        let cat = save_note_cat(
+            &conn,
+            NoteCatInput {
+                id: None,
+                name: "  工作  ".to_string(),
+                color: "#6BA8A0".to_string(),
+                od: 1,
+            },
+        )
+        .await
+        .expect("save cat");
+        assert_eq!(cat.name, "工作");
+        assert_eq!(cat.color, "#6BA8A0");
+        assert_eq!(cat.sync_handle, note_handle::TODO);
+
+        let note = save_note(
+            &conn,
+            NoteInput {
+                id: None,
+                types: 1,
+                title: "随手记".to_string(),
+                content: "第一行\n第二行".to_string(),
+                folder: None,
+                cat_id: cat.id,
+                source: None,
+                color: 0,
+                pinned: false,
+                archived: false,
+                priority: 0,
+                reminder_time: 0,
+                source_id: None,
+            },
+        )
+        .await
+        .expect("save note");
+        assert_eq!(note.cat_id, cat.id);
+
+        let remote = RemoteNoteCat {
+            nas_id: 7001,
+            name: "灵感".to_string(),
+            color: "#D4A574".to_string(),
+            od: 2,
+            row_delete: row_delete::NO,
+            modify_time: 1000,
+            sync_time: 1000,
+        };
+        assert!(apply_remote_note_cat(&conn, &remote, false)
+            .await
+            .expect("apply remote cat"));
+        assert!(!apply_remote_note_cat(&conn, &remote, false)
+            .await
+            .expect("same sync time"));
+        assert_eq!(list_note_cats(&conn).await.expect("list cats").len(), 2);
+
+        let deleted = RemoteNoteCat {
+            nas_id: 7001,
+            row_delete: row_delete::YES,
+            sync_time: 2000,
+            ..remote
+        };
+        assert!(apply_remote_note_cat(&conn, &deleted, false)
+            .await
+            .expect("apply deleted cat"));
+        assert_eq!(list_note_cats(&conn).await.expect("list cats").len(), 1);
+
+        assert_eq!(
+            delete_note_cat(&conn, cat.id).await.expect("delete cat"),
+            1
+        );
+        let reloaded = get_note(&conn, note.id)
+            .await
+            .expect("read note")
+            .expect("exists");
+        assert_eq!(reloaded.cat_id, 0);
+        assert_eq!(reloaded.sync_handle, note_handle::TODO);
 
         conn.close().await.ok();
         remove_test_database(&path);

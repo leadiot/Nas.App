@@ -106,6 +106,7 @@ export default {
   "common.action.copy": "Copy",
   "common.action.create": "Create",
   "common.action.delete": "Delete",
+  "common.action.done": "Done",
   "common.action.details": "Details",
   "common.action.download": "Download",
   "common.action.edit": "Edit",

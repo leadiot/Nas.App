@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.os.Build
 import android.provider.Telephony
 import androidx.core.content.ContextCompat
 import app.tauri.annotation.Command
@@ -146,7 +147,7 @@ class SmsPlugin(private val activity: Activity) : Plugin(activity) {
                 val idColumn = it.getColumnIndex(Telephony.Sms._ID)
                 while (it.moveToNext()) {
                     val item = JSObject()
-                    item.put("resId", it.text(idColumn))
+                    item.put("sourceId", it.text(idColumn))
                     item.put("address", it.text(it.getColumnIndex(Telephony.Sms.ADDRESS)))
                     item.put("body", it.text(it.getColumnIndex(Telephony.Sms.BODY)))
                     item.put("date", it.number(it.getColumnIndex(Telephony.Sms.DATE)))
@@ -176,7 +177,7 @@ class SmsPlugin(private val activity: Activity) : Plugin(activity) {
                     )
                     item.put("deliveryDate", 0)
                     item.put("lockedAs", 0)
-                    item.put("source", "android")
+                    item.put("source", Build.MANUFACTURER)
                     items.put(item)
                 }
             }

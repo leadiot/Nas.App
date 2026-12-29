@@ -49,6 +49,91 @@ pub mod sync_result {
     pub const REJECTED: i32 = 2;
     pub const NOT_FOUND: i32 = 3;
 }
+
+/// 便签 / 联系人 / 短信的来源品牌代码，对应同步协议顶层 `source` 字段。
+/// 不同品牌对便签、联系人、短信的属性定义可能不同，品牌代码用于区分属性 schema；
+/// 直接在本应用创建的内容固定为 `nas`，系统导入按设备品牌记录（如 `xiaomi` / `oppo`）。
+pub mod app_source {
+    pub const NAS: &str = "nas";
+    pub const XIAOMI: &str = "xiaomi";
+    pub const OPPO: &str = "oppo";
+    pub const VIVO: &str = "vivo";
+    pub const HUAWEI: &str = "huawei";
+    pub const HONOR: &str = "honor";
+    pub const SAMSUNG: &str = "samsung";
+    pub const ONEPLUS: &str = "oneplus";
+    pub const REALME: &str = "realme";
+    pub const MEIZU: &str = "meizu";
+    pub const APPLE: &str = "apple";
+    pub const MICROSOFT: &str = "microsoft";
+    pub const GOOGLE: &str = "google";
+    pub const SONY: &str = "sony";
+    pub const ASUS: &str = "asus";
+    pub const MOTOROLA: &str = "motorola";
+    pub const NOKIA: &str = "nokia";
+    pub const LENOVO: &str = "lenovo";
+
+    /// 空值、泛化系统名及无法识别的自由文本归 `nas`；
+    /// 已知 ROM / 系统 / 历史来源名映射到对应品牌代码；其余开放品牌代码统一小写。
+    /// 长度上限与服务端 `[StringLength(16)]` 对齐。
+    pub fn normalize(value: Option<&str>) -> String {
+        let text = value.unwrap_or_default().trim().to_ascii_lowercase();
+        if text.is_empty() || text == NAS || text == "nas.net" {
+            return NAS.to_string();
+        }
+        let mapped = match text.as_str() {
+            "mi" | "miui" | "miui notes" | "redmi" | "xiaomi" => XIAOMI,
+            "coloros" | "oppo" => OPPO,
+            "funtouch os" | "funtouchos" | "origins os" | "originos" | "vivo" => VIVO,
+            "emui" | "harmonyos" | "huawei" => HUAWEI,
+            "magicos" | "honor" => HONOR,
+            "oneui" | "samsung" => SAMSUNG,
+            "oxygenos" | "oneplus" => ONEPLUS,
+            "realmeui" | "realme" => REALME,
+            "flyme" | "meizu" => MEIZU,
+            "ios" | "ipados" | "iphone" | "macos" | "apple" => APPLE,
+            "windows" | "microsoft" => MICROSOFT,
+            // 仅有操作系统名的历史记录缺少品牌信息，归默认 nas。
+            "android" | "system contacts" | "system sms" => NAS,
+            other => other,
+        };
+        if mapped == NAS {
+            return NAS.to_string();
+        }
+        let code = mapped.trim();
+        if code.len() <= 16
+            && code.bytes().all(|b| {
+                b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-'
+            })
+        {
+            code.to_string()
+        } else {
+            NAS.to_string()
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn normalizes_brand_codes_and_legacy_names() {
+            assert_eq!(normalize(None), NAS);
+            assert_eq!(normalize(Some("  ")), NAS);
+            assert_eq!(normalize(Some("Nas.Net")), NAS);
+            assert_eq!(normalize(Some("Windows")), MICROSOFT);
+            assert_eq!(normalize(Some("ios")), APPLE);
+            assert_eq!(normalize(Some("MIUI Notes")), XIAOMI);
+            assert_eq!(normalize(Some("ColorOS")), OPPO);
+            assert_eq!(normalize(Some("OPPO")), OPPO);
+            assert_eq!(normalize(Some("HUAWEI")), HUAWEI);
+            assert_eq!(normalize(Some("System Contacts")), NAS);
+            assert_eq!(normalize(Some("android")), NAS);
+            assert_eq!(normalize(Some("  NewBrand_1 ")), "newbrand_1");
+            assert_eq!(normalize(Some("Free Text Name")), NAS);
+        }
+    }
+}
 /// 鉴权失效的状态码，HTTP 状态与信封 code 共用同一套判断。
 const CODE_UNAUTHORIZED: i32 = 401;
 const CODE_FORBIDDEN: i32 = 403;

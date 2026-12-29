@@ -106,6 +106,7 @@ export default {
   "common.action.copy": "复制",
   "common.action.create": "创建",
   "common.action.delete": "删除",
+  "common.action.done": "完成",
   "common.action.details": "详情",
   "common.action.download": "下载",
   "common.action.edit": "编辑",

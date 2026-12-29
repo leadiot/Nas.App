@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ContentProviderOperation
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.os.Build
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
 import app.tauri.annotation.Command
@@ -129,8 +130,8 @@ class ContactsPlugin(private val activity: Activity) : Plugin(activity) {
                     item.put("name", it.text(nameColumn))
                     item.put("photoUri", it.text(photoColumn))
                     item.put("photoThumbUri", it.text(thumbnailColumn))
-                    item.put("resId", contactId.toString())
-                    item.put("source", "android")
+                    item.put("sourceId", contactId.toString())
+                    item.put("source", Build.MANUFACTURER)
 
                     val phones = JSArray()
                     val emails = JSArray()

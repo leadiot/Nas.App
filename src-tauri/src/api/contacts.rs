@@ -11,6 +11,7 @@ where
 }
 
 /// 上传联系人，字段遵循 SyncAppContactsDto 与原生 NasAppContactsDto 的线协议。
+/// `source` / `source_id` 为顶层字段；其余应用不支持的系统通讯录属性收进 os_params，不双写。
 #[derive(Debug, Serialize)]
 pub struct ContactPushDto {
     pub id: i64,
@@ -22,7 +23,8 @@ pub struct ContactPushDto {
     pub row_status: i32,
     pub create_time: i64,
     pub update_time: i64,
-    pub res_id: String,
+    /// 来源系统的真实 ID，用于恢复时更新指定系统记录。
+    pub source_id: String,
     pub name: String,
     pub first_name: String,
     pub middle_name: String,
@@ -35,8 +37,6 @@ pub struct ContactPushDto {
     pub department: String,
     pub website: String,
     pub note: String,
-    pub photo_uri: String,
-    pub photo_thumb_uri: String,
     pub phones: Vec<Map<String, String>>,
     pub emails: Vec<Map<String, String>>,
     pub addresses: Vec<Map<String, String>>,
@@ -44,7 +44,18 @@ pub struct ContactPushDto {
     #[serde(rename = "im_address")]
     pub im_addresses: Vec<Map<String, String>>,
     pub dates: Vec<Map<String, String>>,
+    /// 来源品牌代码：nas / xiaomi / oppo / huawei 等，直接创建为 nas。
     pub source: String,
+    pub os_params: Map<String, String>,
+}
+
+/// 把应用不支持的系统通讯录属性组装成字符串字典。
+/// `source` / `sourceId` 已恢复顶层，不再双写到 os_params。
+pub fn contact_os_params(model: &crate::db::nas_app_contacts::Model) -> Map<String, String> {
+    Map::from([
+        ("photoUri".to_string(), model.photo_uri.clone()),
+        ("photoThumbUri".to_string(), model.photo_thumb_uri.clone()),
+    ])
 }
 
 /// 服务端返回的联系人，同时兼容 snake_case、camelCase 与字符串 Long。
@@ -69,8 +80,8 @@ pub struct SyncContactDto {
     pub create_time: i64,
     #[serde(alias = "updateTime", deserialize_with = "super::de::i64_or_string")]
     pub update_time: i64,
-    #[serde(alias = "resId")]
-    pub res_id: Option<String>,
+    #[serde(alias = "sourceId", alias = "resId", alias = "res_id")]
+    pub source_id: Option<String>,
     pub name: String,
     #[serde(alias = "firstName")]
     pub first_name: Option<String>,
@@ -109,6 +120,32 @@ pub struct SyncContactDto {
     #[serde(default, deserialize_with = "deserialize_list")]
     pub dates: Vec<Map<String, String>>,
     pub source: Option<String>,
+    #[serde(default, alias = "osParams")]
+    pub os_params: serde_json::Value,
+}
+
+impl SyncContactDto {
+    fn os_param(&self, key: &str) -> Option<&serde_json::Value> {
+        self.os_params.as_object()?.get(key)
+    }
+
+    /// 原生端把扩展字段放在 os_params；存在时优先采用，否则使用服务端顶层字段。
+    pub fn effective_text(&self, key: &str, fallback: Option<&str>) -> String {
+        match self.os_param(key) {
+            Some(serde_json::Value::String(value)) => value.clone(),
+            Some(serde_json::Value::Number(value)) => value.to_string(),
+            _ => fallback.unwrap_or_default().to_string(),
+        }
+    }
+
+    /// 来源 / 来源系统编号以顶层为准，仅历史原生数据在 os_params 中时才回退读取。
+    pub fn effective_top_text(&self, top: Option<&str>, key: &str) -> String {
+        let top = top.unwrap_or_default().trim();
+        if !top.is_empty() {
+            return top.to_string();
+        }
+        self.effective_text(key, None)
+    }
 }
 
 /// 增量拉取联系人：GET /NasSyncContacts/Pull。
@@ -205,7 +242,7 @@ mod tests {
     }
 
     #[test]
-    fn push_uses_server_snake_case_and_native_im_address() {
+    fn push_uses_server_snake_case_and_os_params() {
         let payload = ContactPushDto {
             id: 1,
             nas_id: 2,
@@ -216,7 +253,7 @@ mod tests {
             row_status: 1,
             create_time: 5,
             update_time: 6,
-            res_id: "res".to_string(),
+            source_id: "res".to_string(),
             name: "联系人".to_string(),
             first_name: "名".to_string(),
             middle_name: String::new(),
@@ -229,14 +266,13 @@ mod tests {
             department: String::new(),
             website: String::new(),
             note: String::new(),
-            photo_uri: String::new(),
-            photo_thumb_uri: String::new(),
             phones: Vec::new(),
             emails: Vec::new(),
             addresses: Vec::new(),
             im_addresses: vec![Map::from([("custom".to_string(), "id".to_string())])],
             dates: Vec::new(),
-            source: "nas".to_string(),
+            source: "microsoft".to_string(),
+            os_params: Map::from([("photoUri".to_string(), "content://photo/1".to_string())]),
         };
         let value = serde_json::to_value(payload).expect("serialize push");
         assert_eq!(value["first_name"], "名");
@@ -244,5 +280,42 @@ mod tests {
         assert_eq!(value["im_address"][0]["custom"], "id");
         assert!(value.get("im_addresses").is_none());
         assert!(value.get("imAddresses").is_none());
+        assert!(value.get("photo_uri").is_none());
+        assert_eq!(value["source_id"], "res");
+        assert_eq!(value["source"], "microsoft");
+        assert_eq!(value["os_params"]["photoUri"], "content://photo/1");
+        assert!(value["os_params"].get("resId").is_none());
+        assert!(value["os_params"].get("source").is_none());
+    }
+
+    #[test]
+    fn pull_prefers_top_level_source_and_source_id() {
+        let dto: SyncContactDto = serde_json::from_str(
+            r#"{
+                "name":"联系人",
+                "source":"xiaomi",
+                "source_id":"42",
+                "os_params":{"source":"System Contacts","sourceId":"legacy"}
+            }"#,
+        )
+        .expect("deserialize contact");
+        assert_eq!(dto.effective_top_text(dto.source.as_deref(), "source"), "xiaomi");
+        assert_eq!(
+            dto.effective_top_text(dto.source_id.as_deref(), "sourceId"),
+            "42"
+        );
+
+        let legacy: SyncContactDto = serde_json::from_str(
+            r#"{"name":"旧联系人","resId":"7","os_params":{"source":"System Contacts"}}"#,
+        )
+        .expect("deserialize legacy contact");
+        assert_eq!(
+            legacy.effective_top_text(legacy.source.as_deref(), "source"),
+            "System Contacts"
+        );
+        assert_eq!(
+            legacy.effective_top_text(legacy.source_id.as_deref(), "sourceId"),
+            "7"
+        );
     }
 }

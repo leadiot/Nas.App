@@ -2,8 +2,9 @@
  * ScPopupMenu —— sc 体系锚定弹出菜单（对齐 Android PopupMenu）。
  * 统一承载两类场景：移动端 appbar「更多」溢出菜单（内置 more_vert 图标触发）、
  * 桌面工具栏导入/导出下拉菜单（#trigger 插槽自定义触发按钮）。
- * items 支持 { key, labelKey | label, disabled?, divider?, danger? }：
- *   divider 渲染不可点击分隔线，danger 以 --sc-error 标记危险动作。
+ * items 支持 { key, labelKey | label, disabled?, divider?, danger?, selected? }：
+ *   divider 渲染不可点击分隔线，danger 以 --sc-error 标记危险动作，
+ *   selected 以右侧 ✓ 与 aria-checked 标注当前选中项（如筛选视图）。
  * 组件只负责「开关 + 选中 + 发事件 + 关闭语义」，触发形态与业务动作交给页面：
  *   - #trigger 作用域 { open, toggle, bind }，bind 含 aria-haspopup / aria-expanded /
  *     disabled / onClick，页面用 v-bind="bind" 补齐自定义按钮的 ARIA 与开关；
@@ -27,7 +28,7 @@ import { useBackHandler } from "@/composables/useBackHandler";
 import { isMobile } from "@/platform";
 
 const props = defineProps({
-  /** [{ key, labelKey | label, disabled?, divider?, danger? }]；labelKey 走 $t 国际化 */
+  /** [{ key, labelKey | label, disabled?, divider?, danger?, selected? }]；labelKey 走 $t 国际化 */
   items: { type: Array, default: () => [] },
   /** 弹出层贴边方向：start 左对齐（桌面工具栏），end 右对齐（appbar 右侧） */
   align: {
@@ -146,11 +147,13 @@ onBeforeUnmount(() => {
           v-else
           type="button"
           role="menuitem"
-          :class="{ 'sc-popup-menu__danger': item.danger }"
+          :class="{ 'sc-popup-menu__danger': item.danger, 'sc-popup-menu__selected': item.selected }"
+          :aria-checked="item.selected ? 'true' : undefined"
           :disabled="item.disabled"
           @click="choose(item)"
         >
-          {{ item.labelKey ? $t(item.labelKey) : item.label }}
+          <span>{{ item.labelKey ? $t(item.labelKey) : item.label }}</span>
+          <span v-if="item.selected" class="sc-popup-menu__check" aria-hidden="true">✓</span>
         </button>
       </template>
     </div>
@@ -189,7 +192,10 @@ onBeforeUnmount(() => {
 }
 
 .sc-popup-menu__pop button {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
   width: 100%;
   min-height: 40px;
   padding: 0 var(--sc-space-4);
@@ -199,6 +205,11 @@ onBeforeUnmount(() => {
   font-size: var(--sc-font-md);
   text-align: left;
   cursor: pointer;
+}
+
+.sc-popup-menu__check {
+  color: var(--sc-primary);
+  font-weight: 700;
 }
 
 .sc-popup-menu__pop button:hover:not(:disabled) {
