@@ -206,6 +206,8 @@ export default {
   "app.notes.emptySummary": "空白内容",
   "app.notes.exportEmpty": "没有可导出的便签",
   "app.notes.exportResult": "已导出 {count} 条便签",
+  "app.notes.exportPath": "已导出 {count} 条便签，文件路径：{path}",
+  "app.notes.importFileConfirm": "确定从「{name}」导入便签？",
   "app.notes.importResult": "已导入 {count} 条便签",
   "app.notes.mdBold": "加粗",
   "app.notes.mdCode": "行内代码",

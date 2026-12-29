@@ -206,6 +206,8 @@ export default {
   "app.notes.emptySummary": "Empty content",
   "app.notes.exportEmpty": "No notes to export",
   "app.notes.exportResult": "Exported {count} notes",
+  "app.notes.exportPath": "Exported {count} notes to {path}",
+  "app.notes.importFileConfirm": "Import notes from \"{name}\"?",
   "app.notes.importResult": "Imported {count} notes",
   "app.notes.mdBold": "Bold",
   "app.notes.mdCode": "Inline code",

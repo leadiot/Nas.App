@@ -90,6 +90,7 @@ const folderName = ref("");
 const folderColor = ref("");
 const folderTarget = ref(null);
 const pendingCatDelete = ref(null);
+const pendingImportFile = ref(null);
 const form = ref({ id: "", types: NOTE_TYPE.TEXT, catId: "0", title: "", content: "", folder: "", source: "", color: 0, sourceId: "", reminderTime: 0, priority: 0, pinned: false, archived: false });
 const original = ref("");
 // 正文按 Markdown 源码保存，预览只读渲染，不改变存储格式
@@ -513,9 +514,26 @@ function importSourceId(item) {
   return `local_${hash}`;
 }
 
-async function importFile(event) {
+/** 系统文件选择器返回后先展示所选文件，由用户确认再导入；取消选择不报错。 */
+function onImportPick(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) {
+    return;
+  }
+  pendingImportFile.value = file;
+  dialog.value = "import";
+}
+
+async function confirmImportFile() {
+  const file = pendingImportFile.value;
+  if (!file) {
+    return;
+  }
+  pendingImportFile.value = null;
+  dialog.value = null;
   try {
-    const list = await readJsonFile(event.target.files?.[0]);
+    const list = await readJsonFile(file);
     let count = 0;
     for (const item of list) {
       const source = String(item.source ?? item.sourceApp ?? "");
@@ -546,8 +564,6 @@ async function importFile(event) {
     await load();
   } catch (e) {
     error.value = errorText(e);
-  } finally {
-    event.target.value = "";
   }
 }
 
@@ -574,7 +590,8 @@ function exportRows(format) {
   if (selectMode.value) {
     exitSelect();
   }
-  notice.value = t("app.notes.exportResult", { count: chosen.length });
+  // 移动端经 WebView 下载到默认 Download 目录，无保存对话框，明确提示路径便于查找。
+  notice.value = t("app.notes.exportPath", { count: chosen.length, path: `Download/${name}` });
 }
 
 const editorMenu = computed(() => [
@@ -702,7 +719,7 @@ onDeactivated(() => {
       >
         <ScIcon name="add" />
       </ScFab>
-      <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
+      <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="onImportPick" />
     </template>
 
     <ScFullscreenDialog v-else :open="true" :title='form.id ? $t("app.notes.edit") : $t("app.notes.new")' :back="requestCloseEditor" body-class="notes-editor-body">
@@ -800,16 +817,23 @@ onDeactivated(() => {
     </ScFullscreenDialog>
 
     <ScDialog :open="!!dialog"
-      :title="dialog === 'delete' ? $t('common.action.delete') : dialog === 'export' ? $t('app.base.exportFormat') : ''"
-      @close="dialog = null">
+      :title="dialog === 'delete' ? $t('common.action.delete') : dialog === 'export' ? $t('app.base.exportFormat') : dialog === 'import' ? $t('common.action.importFile') : ''"
+      @close="dialog = null; pendingImportFile = null">
       <p v-if="dialog === 'delete'" class="ap-hint">
         {{ $t("common.message.deleteConfirmIrreversible", { name: form.title || $t("app.notes.untitled") }) }}
       </p>
       <p v-else-if="dialog === 'discard'" class="ap-hint">{{ $t("app.base.unsavedConfirm") }}</p>
+      <p v-else-if="dialog === 'import'" class="ap-hint">
+        {{ $t("app.notes.importFileConfirm", { name: pendingImportFile?.name }) }}
+      </p>
       <template #actions>
         <template v-if="dialog === 'delete'">
           <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
           <ScButton type="danger" @click="confirmDelete">{{ $t("common.action.delete") }}</ScButton>
+        </template>
+        <template v-else-if="dialog === 'import'">
+          <ScButton @click="dialog = null; pendingImportFile = null">{{ $t("common.action.cancel") }}</ScButton>
+          <ScButton type="primary" @click="confirmImportFile">{{ $t("common.action.confirm") }}</ScButton>
         </template>
         <template v-else-if="dialog === 'discard'">
           <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>

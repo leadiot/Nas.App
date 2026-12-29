@@ -206,6 +206,8 @@ export default {
   "app.notes.emptySummary": "空白內容",
   "app.notes.exportEmpty": "沒有可匯出的筆記",
   "app.notes.exportResult": "已匯出 {count} 則筆記",
+  "app.notes.exportPath": "已匯出 {count} 則筆記，檔案路徑：{path}",
+  "app.notes.importFileConfirm": "確定從「{name}」匯入便簽？",
   "app.notes.importResult": "已匯入 {count} 則筆記",
   "app.notes.mdBold": "加粗",
   "app.notes.mdCode": "行內程式碼",
