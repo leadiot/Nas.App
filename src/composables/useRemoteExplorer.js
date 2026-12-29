@@ -50,7 +50,7 @@ export function useRemoteExplorer(options = {}) {
     extraColumns = [],
   } = options;
 
-  const stack = ref([{ id: "", name: "" }]);
+  const stack = ref([{ id: "", name: "", label: "" }]);
   const keyword = ref("");
   const key = ref("");
   const busy = ref(false);
@@ -88,7 +88,7 @@ export function useRemoteExplorer(options = {}) {
   }
 
   function reset() {
-    stack.value = [{ id: "", name: "" }];
+    stack.value = [{ id: "", name: "", label: "" }];
     keyword.value = "";
     key.value = "";
     notice.value = "";
@@ -101,7 +101,7 @@ export function useRemoteExplorer(options = {}) {
       return;
     }
 
-    stack.value.push({ id: item.id, name: item.name });
+    stack.value.push({ id: item.id, name: item.name, label: item.label || "" });
     keyword.value = "";
     key.value = "";
     notice.value = "";
@@ -130,6 +130,7 @@ export function useRemoteExplorer(options = {}) {
   // 完整层级交给 ScBreadcrumb，中间层级的折叠由组件内聚处理，此处不再各写一份
   const crumbs = computed(() => stack.value.map((node, index) => ({
     name: node.name,
+    label: node.label || "",
     index,
     id: node.id,
     current: index === stack.value.length - 1,

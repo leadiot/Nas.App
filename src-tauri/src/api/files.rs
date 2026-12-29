@@ -259,12 +259,12 @@ pub async fn trash_clear(
 mod tests {
     use super::*;
 
-    /// 删除走统一接口而非按空间路由，避免空间 Service 不再继承 NasResFileService 后 404。
+    /// 新建 / 更名 / 删除均走统一接口而非按空间路由，避免空间 Service 不再继承 NasResFileService 后 404。
     #[test]
-    fn delete_uses_unified_path_without_space() {
-        assert_eq!(DELETE_PATH, "/NasResFile");
+    fn file_write_uses_unified_path_without_space() {
+        assert_eq!(FILE_PATH, "/NasResFile");
         assert_eq!(
-            api_url("nas.example.com", DELETE_PATH),
+            api_url("nas.example.com", FILE_PATH),
             "http://nas.example.com/Api/NasResFile"
         );
     }

@@ -89,7 +89,7 @@ function openShare(row) {
 
 // 桌面宽屏保留完整层级、不折叠（任意一级均可点击回跳）；首级显示空间名
 const crumbItems = computed(() => stack.value.map((node, index) => ({
-  label: index === 0 ? t(SPACE_LABEL_KEY[space] ?? "common.space.root") : node.name,
+  label: index === 0 ? t(SPACE_LABEL_KEY[space] ?? "common.space.root") : (node.label || node.name),
   index,
   current: index === stack.value.length - 1,
 })));
