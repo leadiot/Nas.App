@@ -13,10 +13,10 @@
 
         <item name="android:windowBackground">@color/background_primary</item>
         <item name="android:colorBackground">@color/background_surface</item>
-        <!-- 状态栏透明，背景由 WebView 顶部内容透出；图标明暗由前端主题经 __nasTheme 动态校正，
-             这里的 windowLightStatusBar 仅作冷启动兜底（浅色主题用深色图标） -->
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
+        <!-- 状态栏用中国蓝实色，与 ScAppBar 品牌色一致；前端主题经 __nasTheme 同步主色，
+             这里的颜色与 windowLightStatusBar 仅作冷启动兜底（主色为深底，用浅色图标） -->
+        <item name="android:statusBarColor">@color/primary_500</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o">true</item>
         <item name="android:textColorPrimary">@color/text_primary</item>

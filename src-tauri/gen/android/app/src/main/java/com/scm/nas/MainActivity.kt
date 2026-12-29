@@ -120,16 +120,18 @@ class MainActivity : TauriActivity() {
     fun stop() = SyncForegroundService.stop(this@MainActivity)
   }
 
-  /** 前端切换主题 / 色板时调用（window.__nasTheme.apply），同步系统栏图标明暗。 */
+  /** 前端切换主题 / 色板时调用（window.__nasTheme.apply），同步系统栏主色与图标明暗。 */
   inner class ThemeBridge {
     @JavascriptInterface
     fun apply(json: String) {
-      val dark = try {
-        JSONObject(json).optBoolean("dark", false)
+      val payload = try {
+        JSONObject(json)
       } catch (_: Exception) {
-        false
+        null
       }
-      runOnUiThread { applySystemBarAppearance(dark) }
+      val dark = payload?.optBoolean("dark", false) == true
+      val accent = payload?.optString("accent")?.takeIf { it.isNotBlank() }
+      runOnUiThread { applySystemBarAppearance(dark, accent) }
     }
   }
 
@@ -233,15 +235,28 @@ class MainActivity : TauriActivity() {
   }
 
   /**
-   * 系统栏背景保持透明，由 WebView 顶部内容透出（Android 15+ 已强制 edge-to-edge，
-   * targetSdk 35 起 statusBarColor 为 no-op），这里只负责图标明暗：浅底深图标、深底浅图标。
+   * 状态栏跟随前端当前主题主色（与 ScAppBar 一致），图标固定浅色，避免非 edge-to-edge
+   * 环境（MuMu / 部分 ROM）露出系统默认深/浅色，或浅色模式下蓝底配黑图标。
+   * Android 15+（targetSdk 35+）强制 edge-to-edge，statusBarColor 为 no-op，
+   * 此时由 WebView 顶部 ScAppBar 的 --inset-top 同色区域透出，视觉保持一致。
    */
   @Suppress("DEPRECATION")
-  private fun applySystemBarAppearance(dark: Boolean) {
-    window.statusBarColor = Color.TRANSPARENT
+  private fun applySystemBarAppearance(dark: Boolean, accent: String? = null) {
+    val fallback = androidx.core.content.ContextCompat.getColor(
+      this,
+      if (dark) R.color.primary_700 else R.color.primary_500,
+    )
+    val statusBarColor = accent?.let {
+      try {
+        Color.parseColor(it)
+      } catch (_: IllegalArgumentException) {
+        fallback
+      }
+    } ?: fallback
+    window.statusBarColor = statusBarColor
     window.navigationBarColor = Color.TRANSPARENT
     WindowCompat.getInsetsController(window, window.decorView).apply {
-      isAppearanceLightStatusBars = !dark
+      isAppearanceLightStatusBars = false
       isAppearanceLightNavigationBars = !dark
     }
   }
