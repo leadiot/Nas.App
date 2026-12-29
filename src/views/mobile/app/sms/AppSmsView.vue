@@ -37,19 +37,20 @@ useBackHandler(selectMode, exitSelect);
 const menuItems = computed(() => {
   if (selectMode.value) {
     return [
-      { key: "sync", labelKey: "common.action.sync" },
       { key: "selectAll", labelKey: "common.action.selectAll" },
       { key: "invert", labelKey: "common.action.invertSelection" },
-      { key: "exit", labelKey: "common.action.exitSelect" },
+      { key: "exitSelect", labelKey: "common.action.exitSelect" },
+      { key: "divider3", divider: true },
       { key: "exportSystem", labelKey: "app.sms.exportSystem" },
       { key: "exportFile", labelKey: "common.action.exportFile" },
     ];
   }
   return [
     { key: "sync", labelKey: "common.action.sync" },
+    { key: "select", labelKey: "common.action.select" },
+    { key: "divider2", divider: true },
     { key: "importSystem", labelKey: "app.sms.importSystem" },
     { key: "importFile", labelKey: "common.action.importFile" },
-    { key: "select", labelKey: "common.action.select" },
   ];
 });
 

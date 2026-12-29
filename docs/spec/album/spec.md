@@ -44,12 +44,12 @@
 
 **实测差异（重要）**：演示服务端与本地 `Nas.Net` 源码的 `/Images` 过滤参数不一致：
 
-- 本地源码 `NasDocImageDateService.GetImagesAsync` 用 `a.shoot_date == request.id`（`shoot_date` 存日期分组记录 id），客户端应传 `id=<分组id>`；`NasAppPhotoHeaderService` 用 `request.id` 匹配 `header_id`；`NasDocImageTagService` / `NasDocImageFaceGroupService` 同样用 `request.id`。
+- 本地源码 `NasDocImageDateService.GetImagesAsync` 用 `a.shoot_date == request.id`（`shoot_date` 存日期分组记录 id），客户端应传 `id=<分组id>`；`NasAppPhotoHeaderService` 用 `request.id` 匹配 `header_id`；`NasDocImageFaceGroupService` 同样用 `request.id`。标签分组不走 `/Images`，改用 `GET /NasResFileTag/Files?tag_id=&kind=41`。
 - 演示服务实测：`/NasDocImageDate/Images?id=<分组id>` 返回 `0` 条；`?date=2026-12`（或 `name` / `key` 传同名月份）返回 19 条，与 `qty` 一致；`?id=2026-12` 报「参数不能为空」；`/NasDocImageDate/Pages?key=2026` 也支持关键字过滤（本地源码 `GetPagesAsync` 无 key 过滤）。
 
 **兼容策略**：`/Images` 请求先传 `id=<分组id>`；若返回空且分组 `qty > 0`，再以分组展示名回退请求 `date=<date>`（月份）或 `name=<namec>`（其余分组）。同一回退逻辑封装在 Rust `api/photo.rs`，前端无感知。写接口在目标服务端做一次真机联调后再固定首选策略。
 
-**标签口径调整**：上表中的「标签」分组已改为文件级 TAG（字典 `nas_res_tag` + 关联 `nas_res_file_tag`），与远端文件浏览共用同一套标签；原 `NasDocImageTag` 是图片分析产生的自动标签（`image_id` 为分析记录主键，且 `AddAsync` 全局判重），仅在照片详情中作为「自动标签」只读展示，不作为手动打标目标。完整契约见 `docs/spec/file-metadata/spec.md`。
+**标签口径统一**：上表中的「标签」分组与照片详情的「自动标签」均已统一为文件级 TAG（字典 `nas_res_tag` + 关联 `nas_res_file_tag`，`source=2` 表示自动），与远端文件浏览共用同一套标签；原 `nas_doc_image_tag` 已在 DB Ver:23 迁入 `nas_res_file_tag(source=2)` 并删除，自动标签改由 `GET /NasResFileTag/List?res_id=` 过滤 `source=2` 只读展示，不作为手动打标目标。完整契约见 `docs/spec/file-metadata/spec.md`。
 
 ### 2.3 自建相册与关联的写接口
 
@@ -121,7 +121,7 @@
 
 ### 4.1 后端 Rust 层
 
-- 已实现 `src-tauri/src/api/photo.rs`：强类型 DTO（`PhotoGroupItem`, `PhotoItem`, `PhotoAlbumDetail`, `PhotoSearchFilter`, `PhotoAutoTagItem`）+ 请求函数（`photo_groups`, `photo_group_images`, `photo_all_images`, `photo_search`, `photo_album_*`, `photo_face_group_rename`, `photo_auto_tags`），统一经 `api.rs` 的 `get_query` / `post_json_ok` / `put_json_ok` / `delete_ok` 发请求，遵循脱敏与 `de` 兼容规则；`photo_auto_tags` 读 `/NasDocImageTag/image/{imageId}` 只读自动标签，不可用返回空数组。
+- 已实现 `src-tauri/src/api/photo.rs`：强类型 DTO（`PhotoGroupItem`, `PhotoItem`, `PhotoAlbumDetail`, `PhotoSearchFilter`，自动标签复用 `file_meta::FileTagRef`）+ 请求函数（`photo_groups`, `photo_group_images`, `photo_all_images`, `photo_search`, `photo_album_*`, `photo_face_group_rename`, `photo_auto_tags`），统一经 `api.rs` 的 `get_query` / `post_json_ok` / `put_json_ok` / `delete_ok` 发请求，遵循脱敏与 `de` 兼容规则；`photo_auto_tags` 按 `res_id` 读 `/NasResFileTag/List` 并过滤 `source=2` 只读自动标签，不可用返回空数组。
 - 新增 `src-tauri/src/commands/photo.rs`：`#[tauri::command] pub async fn` 薄封装，参数校验（`parse_i64`、名称非空与长度限制），返回 `AppResult<T>`；在 `lib.rs::invoke_handler` 注册。
 - `src/api/index.js` 增加 `photo*` 封装并统一导出；**不实现**通用 `app_request` 任意路径转发。
 

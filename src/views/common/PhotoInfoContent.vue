@@ -63,9 +63,9 @@ function onViewLocation() {
 
 watch(
   () => [item.value?.id, item.value?.resId],
-  async ([id, resId]) => {
+  async ([, resId]) => {
     exifOpen.value = false;
-    const key = id || resId;
+    const key = String(resId ?? "").trim();
     if (!key) {
       autoTags.value = [];
       return;

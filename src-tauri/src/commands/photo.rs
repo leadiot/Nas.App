@@ -172,12 +172,12 @@ pub async fn photo_face_group_rename(
     api::photo_face_group_rename(&state.http, &info, id.trim(), &namec).await
 }
 
-/// 读取图片分析产生的只读自动标签，接口不可用时返回空数组。
+/// 读取文件级 TAG 中来源为自动（source=2）的只读标签，接口不可用时返回空数组。
 #[tauri::command]
 pub async fn photo_auto_tags(
     state: tauri::State<'_, AppState>,
-    image_id: String,
+    res_id: String,
 ) -> AppResult<Vec<String>> {
     let info = require_terminal(state.inner())?;
-    api::photo_auto_tags(&state.http, &info, image_id.trim()).await
+    api::photo_auto_tags(&state.http, &info, res_id.trim()).await
 }

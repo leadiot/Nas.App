@@ -181,7 +181,7 @@ const menuItems = computed(() => {
     return [
       { key: "selectAll", labelKey: "common.action.selectAll" },
       { key: "invert", labelKey: "common.action.invertSelection" },
-      { key: "exit", labelKey: "common.action.exitSelect" },
+      { key: "exitSelect", labelKey: "common.action.exitSelect" },
       { key: "divider3", divider: true },
       { key: "exportFile", labelKey: "common.action.exportFile" },
     ];

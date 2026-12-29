@@ -2,7 +2,8 @@
 //! 响应字段为 snake_case，Long/时间戳可能为字符串，统一由 super::de 兼容。
 
 use super::{
-    api_url, delete_ok, get_query, list_doc_files, post_json_ok, put_json_ok, PageResult,
+    api_url, delete_ok, file_meta::FileTagRef, get_query, list_doc_files, post_json_ok, put_json_ok,
+    PageResult,
 };
 use crate::error::{AppResult, AppError};
 use crate::session::TerminalInfo;
@@ -197,22 +198,14 @@ pub async fn photo_group_images(
 ) -> AppResult<PageResult<PhotoItem>> {
     let base = vec![("page", page.to_string()), ("limit", limit.to_string())];
 
-    // 标签分组优先走文件级关联表，服务端未就绪时回退图片分析标签（只读）。
+    // 标签分组统一走文件级关联表，按 kind=41 过滤相册文件。
     if group == PhotoGroupKind::Tag {
         let tag_url = api_url(&info.host, group.images_path());
-        let mut tag_query = base.clone();
+        let mut tag_query = base;
         tag_query.push(("tag_id", id.to_string()));
         tag_query.push(("kind", "41".to_string()));
-        if let Ok(result) = get_query::<PageResult<PhotoItem>>(http, &tag_url, &tag_query, info).await
-        {
-            return Ok(visible_photos(result));
-        }
-        let legacy_url = api_url(&info.host, "/NasDocImageTag/Images");
-        let mut legacy_query = base.clone();
-        legacy_query.push(("id", id.to_string()));
-        return Ok(visible_photos(
-            get_query(http, &legacy_url, &legacy_query, info).await?,
-        ));
+        let result = get_query::<PageResult<PhotoItem>>(http, &tag_url, &tag_query, info).await?;
+        return Ok(visible_photos(result));
     }
 
     let url = api_url(&info.host, group.images_path());
@@ -455,30 +448,23 @@ pub async fn photo_face_group_rename(
     .await
 }
 
-/// 图片分析产生的只读自动标签（ nas_doc_image_tag ）。
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct PhotoAutoTagItem {
-    #[serde(alias = "namec")]
-    pub namec: String,
-}
-
-/// 按分析记录 id 读取自动标签；服务端未就绪时返回空列表，不阻塞详情展示。
+/// 读取文件级 TAG 中来源为自动（source=2）的只读标签；服务端未就绪时返回空列表，不阻塞详情展示。
 pub async fn photo_auto_tags(
     http: &reqwest::Client,
     info: &TerminalInfo,
-    image_id: &str,
+    res_id: &str,
 ) -> AppResult<Vec<String>> {
-    let image_id = image_id.trim();
-    if image_id.is_empty() {
+    let res_id = res_id.trim();
+    if res_id.is_empty() {
         return Ok(Vec::new());
     }
-    let url = api_url(&info.host, &format!("/NasDocImageTag/image/{image_id}"));
-    let items: Vec<PhotoAutoTagItem> = get_query(http, &url, &[], info)
+    let url = api_url(&info.host, "/NasResFileTag/List");
+    let items: Vec<FileTagRef> = get_query(http, &url, &[("res_id", res_id.to_string())], info)
         .await
         .unwrap_or_default();
     Ok(items
         .into_iter()
+        .filter(|item| item.source == 2)
         .map(|item| item.namec.trim().to_string())
         .filter(|name| !name.is_empty())
         .collect())

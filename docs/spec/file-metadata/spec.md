@@ -28,7 +28,7 @@
 | `nas_res_tag`（`Nas.Dao/Res/NasResTagDao.cs`） | 字段 `namec`（长度 32、全局唯一）、`qty`（引用数量）；`NasResTagService` 提供 `GET /Pages`、`/List`、`/{id}`、`POST`、`PUT`、`DELETE`；演示服务 `/NasResTag/Pages`、`/List` 均 200，当前空数据 | **字典表与 CRUD 可用**；现已补 `qty` 维护、重命名保留 `qty`、删除字典时清理关联行 |
 | 文件 ↔ 标签关联 | `NasResFileTagDao` / `NasResFileTagService`（DB Ver:18）已落地，含 `List`、`Files`、`POST`、`DELETE` | **已落地**，见 §3 |
 | `nas_res_file`（`SyncResFileDao` / `NasResFileDao`） | 字段有 `name`、`label`（展示名称）、`path`、`hash`、`size`、`ver`、`modify_time`、`access_time` 等，**无 `remark` / `note` / `description` 字段**；`label` 在 `PrepareUpdate` 中空时会被回填为 `name`，不能当备注用 | 保持主表不变，备注由独立表 `nas_res_file_meta` 承载（**已落地**） |
-| `nas_doc_image_tag`（`Nas.Dao/Doc/Image/NasDocImageTagDao.cs`） | `image_id`（`nas_doc_image.id`，分析记录主键）+ `namec` + `qty`；`NasDocImageTagService.AddAsync` 按 `namec` 全局判重 | 属**图片分析自动标签**，与文件级 TAG 是两套数据；保留为只读展示，不作为手动打标目标 |
+| `nas_doc_image_tag`（已废弃） | 原 `image_id`（`nas_doc_image.id`，分析记录主键）+ `namec` + `qty`；`NasDocImageTagService.AddAsync` 按 `namec` 全局判重 | 已在 DB Ver:23 全量迁入 `nas_res_tag` + `nas_res_file_tag(source=2)`，并删除旧表与 `NasDocImageTagDao`/`Service`；照片详情「自动标签」改由 `GET /NasResFileTag/List?res_id=` 过滤 `source=2` 只读展示 |
 
 ## 3. 服务端实现（Nas.Net，DB Ver:18，已落地）
 
@@ -121,8 +121,8 @@ nas_res_file_meta (
 
 ### 4.4 相册联动调整
 
-- 相册「标签」分组的数据源从 `NasDocImageTag` 切换为文件级 `GET /NasResFileTag/Files?kind=41`，标签分组列表取 `GET /NasResTag/List`，保证与远端文件视图的标签口径一致。
-- 图片分析产生的 `nas_doc_image_tag` 仅在照片信息对话框与查看器信息侧栏中作为「自动标签」只读展示，可与手动文件标签并列，但不参与手动增删。
+- 相册「标签」分组统一走文件级 `GET /NasResFileTag/Files?tag_id=&kind=41`，标签分组列表取 `GET /NasResTag/List`，保证与远端文件视图的标签口径一致（旧的 `/NasDocImageTag/Images` 回退已移除）。
+- 图片分析自动标签已在 DB Ver:23 迁入 `nas_res_file_tag(source=2)`；照片信息对话框与查看器信息侧栏按 `res_id` 读 `GET /NasResFileTag/List` 并过滤 `source=2`，作为「自动标签」只读展示，可与手动文件标签并列，但不参与手动增删。`nas_doc_image_tag` 表及其 DAO/Service 已删除。
 - 相册「分类（自建相册）」保持独立：相册（`NasAppPhotoHeader`）解决「按相册归类」，TAG 解决「跨文件类型的多维标记」，两者互补不合并。
 
 ## 5. 任务与分期

@@ -95,8 +95,8 @@ export function photoFaceGroupRename(id, namec) {
   return invoke("photo_face_group_rename", { id, namec });
 }
 
-export function photoAutoTags(imageId) {
-  return invoke("photo_auto_tags", { imageId: String(imageId) });
+export function photoAutoTags(resId) {
+  return invoke("photo_auto_tags", { resId: String(resId) });
 }
 
 // 文件级 TAG 与备注说明（作用于 res_id，覆盖所有远端文件类型）
