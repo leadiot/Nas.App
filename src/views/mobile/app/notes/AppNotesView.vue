@@ -26,6 +26,7 @@ import {
   setSetting,
 } from "@/api";
 import { usePageToast } from "@/composables/useToast";
+import { ensureCaretVisible, keyboardOpen } from "@/composables/useKeyboardInset";
 import { t } from "@/i18n";
 import { NOTE_TYPE } from "@/enums";
 import { errorText, formatShortTime } from "@/utils/format";
@@ -108,7 +109,12 @@ function applyEdit(result) {
     }
     el.focus();
     el.setSelectionRange(result.start, result.end);
+    ensureCaretVisible(el);
   });
+}
+
+function onCaretMove(event) {
+  ensureCaretVisible(event?.target);
 }
 
 function wrapInline(before, after) {
@@ -637,6 +643,7 @@ function onEditorMenu(key) {
 
 function onHtmlInput(event) {
   form.value.content = event.target.innerHTML;
+  ensureCaretVisible(event.target);
 }
 
 function execHtml(command, value = null) {
@@ -750,12 +757,13 @@ onDeactivated(() => {
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="onImportPick" />
     </template>
 
-    <ScFullscreenDialog v-else :open="true" :title='form.id ? $t("app.notes.edit") : $t("app.notes.new")' :back="requestCloseEditor" body-class="notes-editor-body">
+    <ScFullscreenDialog v-else :open="true" :title='form.id ? $t("app.notes.edit") : $t("app.notes.new")' :back="requestCloseEditor"
+      :body-class="['notes-editor-body', { 'is-keyboard-open': keyboardOpen }]">
       <template #actions>
         <ScPopupMenu :items="editorMenu" align="end" :aria-label="$t('app.notes.more')" @select="onEditorMenu" />
       </template>
       <template #footer>
-        <div class="notes-footer">
+        <div class="notes-footer" :class="{ 'is-keyboard-open': keyboardOpen }">
           <ScButton type="primary" block @click="save">{{ $t("common.action.save") }}</ScButton>
         </div>
       </template>
@@ -792,7 +800,7 @@ onDeactivated(() => {
             </ScButton>
           </ScInputGroup>
         </div>
-        <ScCard bare class="notes-content" style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 16px; ">
+        <ScCard bare class="notes-content" :class="{ 'is-keyboard-open': keyboardOpen }">
           <template v-if="form.types === NOTE_TYPE.HTML">
             <div class="ap-md-toolbar">
               <button type="button" @click="execHtml('bold')"><strong>B</strong></button>
@@ -806,6 +814,10 @@ onDeactivated(() => {
               class="notes-html-body"
               contenteditable="true"
               @input="onHtmlInput"
+              @focus="onCaretMove"
+              @click="onCaretMove"
+              @keyup="onCaretMove"
+              @pointerup="onCaretMove"
               v-html="form.content"
             ></div>
           </template>
@@ -831,6 +843,11 @@ onDeactivated(() => {
               v-model="form.content"
               class="notes-text-body"
               :placeholder="$t('app.notes.quickCapture')"
+              @focus="onCaretMove"
+              @click="onCaretMove"
+              @keyup="onCaretMove"
+              @pointerup="onCaretMove"
+              @select="onCaretMove"
             ></textarea>
             <div v-else class="md-body ap-md-preview" v-html="renderedContent"></div>
           </template>
@@ -839,6 +856,11 @@ onDeactivated(() => {
             v-model="form.content"
             class="notes-text-body"
             :placeholder="$t('app.notes.quickCapture')"
+            @focus="onCaretMove"
+            @click="onCaretMove"
+            @keyup="onCaretMove"
+            @pointerup="onCaretMove"
+            @select="onCaretMove"
           ></textarea>
           <span class="ap-count">{{ $t("app.notes.charCount", { count: form.content.length }) }}</span>
         </ScCard>
@@ -978,9 +1000,30 @@ onDeactivated(() => {
   min-height: 0;
 }
 
+:deep(.sc-fullscreen-dialog__body.notes-editor-body.is-keyboard-open) {
+  padding: var(--sc-space-2);
+}
+
 .notes-content {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 8px;
   min-height: 0;
+  margin-top: 8px;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.notes-content.is-keyboard-open {
+  gap: 4px;
+  margin-top: 4px;
+  padding: 8px 12px;
+}
+
+/* 键盘态收起排版工具栏，把高度让给正文，避免误触导致键盘收起 */
+.notes-content.is-keyboard-open .ap-md-toolbar {
+  display: none;
 }
 
 .ap-md-toolbar {
@@ -1060,11 +1103,16 @@ onDeactivated(() => {
   border-top: 1px solid var(--sc-outline);
 }
 
+.notes-footer.is-keyboard-open {
+  padding: 8px 12px;
+}
+
 .notes-text-body,
 .notes-html-body {
   flex: 1;
   min-height: 0;
   width: 100%;
+  overflow-y: auto;
   border: 0;
   outline: none;
   resize: none;

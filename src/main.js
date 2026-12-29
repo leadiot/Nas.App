@@ -2,6 +2,7 @@ import { createApp, watch } from "vue";
 import App from "@/App.vue";
 import { setTrayLanguage } from "@/api";
 import { locale, t, whenLocaleReady } from "@/i18n";
+import { installKeyboardInset } from "@/composables/useKeyboardInset";
 import { applyNativeInsets } from "@/platform";
 import { preferences } from "@/preferences";
 import { applyPalette } from "@/palettes";
@@ -44,3 +45,5 @@ window.addEventListener("contextmenu", (event) => {
 whenLocaleReady().finally(() => app.mount("#app"));
 // 移动端首屏读取一次系统栏高度，后续变化由原生监听实时写入
 applyNativeInsets();
+// 监听系统软键盘引起的视觉视口变化，供全屏编辑层与光标定位使用
+installKeyboardInset();

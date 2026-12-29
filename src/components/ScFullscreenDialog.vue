@@ -78,7 +78,11 @@ useBackHandler(() => open.value, onBack);
 .sc-fullscreen-dialog {
   position: fixed;
   z-index: 50;
-  inset: 0;
+  top: 0;
+  right: 0;
+  /* 仅在键盘未引起布局视口收缩（pan/覆盖模式）时抬高底边，避免与 adjustResize 双重压缩 */
+  bottom: var(--keyboard-height, 0px);
+  left: 0;
   display: flex;
   flex-direction: column;
   background: var(--sc-background);
