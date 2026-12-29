@@ -1,6 +1,6 @@
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait, QueryFilter,
-    QueryOrder, Set,
+    ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, DbErr,
+    EntityTrait, QueryFilter, QueryOrder, Set,
 };
 use crate::sync::model::{note_handle, result, row_delete, row_status};
 
@@ -374,15 +374,8 @@ pub async fn apply_remote_note(
 
 // =================== Notes Cat ===================
 
-/// 便签目录的可编辑字段。
-pub struct NoteCatInput {
-    pub id: Option<i64>,
-    pub name: String,
-    pub color: String,
-    pub od: i32,
-}
-
 /// 远端目录落库所需的字段。
+#[derive(Clone)]
 pub struct RemoteNoteCat {
     pub nas_id: i64,
     pub name: String,
@@ -404,6 +397,22 @@ fn normalize_cat_color(value: &str) -> String {
     } else {
         text.chars().take(16).collect()
     }
+}
+
+/// 按归一化后的目录名查找未删除目录；用于双端保证目录名唯一。
+pub async fn find_active_cat_by_name(
+    conn: &DatabaseConnection,
+    name: &str,
+    exclude_id: Option<i64>,
+) -> Result<Option<nas_app_notes_cat::Model>, DbErr> {
+    let normalized = normalize_cat_name(name);
+    let mut query = nas_app_notes_cat::Entity::find()
+        .filter(nas_app_notes_cat::Column::Name.eq(&normalized))
+        .filter(nas_app_notes_cat::Column::RowDelete.ne(row_delete::YES));
+    if let Some(id) = exclude_id {
+        query = query.filter(nas_app_notes_cat::Column::Id.ne(id));
+    }
+    query.one(conn).await
 }
 
 pub async fn list_note_cats(
@@ -435,127 +444,47 @@ pub async fn get_note_cat_by_nas_id(
         .await
 }
 
-/// 把某目录下便签的 cat_id 重置为 0（未分类），并标记为待同步。
-pub async fn reset_notes_cat_id(
-    conn: &DatabaseConnection,
-    cat_id: i64,
-) -> Result<u64, DbErr> {
+/// 把若干目录编号下的便签改挂到目标目录（0 表示未分类），并标记为待同步。
+/// 本地便签历史上可能存本地目录 id，也可能存服务端 nas_id，故调用方同时传两者兼容。
+pub(crate) async fn reassign_notes_cat<C>(
+    conn: &C,
+    cat_ids: &[i64],
+    target_cat_id: i64,
+) -> Result<u64, DbErr>
+where
+    C: ConnectionTrait,
+{
     let time = now_millis();
     let models = nas_app_notes::Entity::find()
-        .filter(nas_app_notes::Column::CatId.eq(cat_id))
+        .filter(nas_app_notes::Column::CatId.is_in(cat_ids.iter().copied()))
         .all(conn)
         .await?;
-    let mut affected = 0;
+    let affected = models.len() as u64;
     for model in models {
         let mut active: nas_app_notes::ActiveModel = model.into();
-        active.cat_id = Set(0);
+        active.cat_id = Set(target_cat_id);
         active.modify_time = Set(time);
         active.update_time = Set(time);
         active.sync_handle = Set(note_handle::TODO);
         active.sync_result = Set(result::NONE);
         active.sync_message = Set(String::new());
         active.update(conn).await?;
-        affected += 1;
     }
     Ok(affected)
 }
 
-/// 新增或更新目录；更新后重置为待同步状态。
-pub async fn save_note_cat(
+/// 把某目录下便签的 cat_id 重置为 0（未分类），并标记为待同步。
+pub async fn reset_notes_cat_id(
     conn: &DatabaseConnection,
-    input: NoteCatInput,
-) -> Result<nas_app_notes_cat::Model, DbErr> {
-    let name = normalize_cat_name(&input.name);
-    if name.is_empty() {
-        return Err(DbErr::Custom("目录名称不能为空".to_string()));
+    cat_id: i64,
+    nas_id: i64,
+) -> Result<u64, DbErr> {
+    let mut ids = vec![cat_id];
+    if nas_id > 0 && nas_id != cat_id {
+        ids.push(nas_id);
     }
-    let color = normalize_cat_color(&input.color);
-    let time = now_millis();
-
-    if let Some(id) = input.id {
-        if let Some(existing) = nas_app_notes_cat::Entity::find_by_id(id).one(conn).await? {
-            let mut model: nas_app_notes_cat::ActiveModel = existing.into();
-            model.name = Set(name);
-            model.color = Set(color);
-            model.od = Set(input.od);
-            model.modify_time = Set(time);
-            model.update_time = Set(time);
-            model.sync_handle = Set(note_handle::TODO);
-            model.sync_result = Set(result::NONE);
-            model.sync_message = Set(String::new());
-            model.row_delete = Set(row_delete::NO);
-            model.update(conn).await?;
-            return get_note_cat(conn, id)
-                .await?
-                .ok_or_else(|| DbErr::RecordNotFound(format!("目录 {id} 不存在")));
-        }
-    }
-
-    nas_app_notes_cat::ActiveModel {
-        id: Set(next_id()),
-        name: Set(name),
-        color: Set(color),
-        od: Set(input.od),
-        nas_id: Set(0),
-        modify_time: Set(time),
-        row_delete: Set(row_delete::NO),
-        sync_time: Set(0),
-        sync_handle: Set(note_handle::TODO),
-        sync_result: Set(result::NONE),
-        sync_message: Set(String::new()),
-        row_status: Set(row_status::ENABLED),
-        create_time: Set(time),
-        update_time: Set(time),
-    }
-    .insert(conn)
-    .await
+    reassign_notes_cat(conn, &ids, 0).await
 }
-
-/// 删除目录：未上传的物理删除，已上传的标记逻辑删除；其下便签统一归为未分类并标记待同步。
-pub async fn delete_note_cat(conn: &DatabaseConnection, id: i64) -> Result<u64, DbErr> {
-    let Some(existing) = nas_app_notes_cat::Entity::find_by_id(id).one(conn).await? else {
-        return Ok(0);
-    };
-
-    reset_notes_cat_id(conn, id).await?;
-
-    if existing.nas_id == 0 {
-        return Ok(nas_app_notes_cat::Entity::delete_by_id(id)
-            .exec(conn)
-            .await?
-            .rows_affected);
-    }
-
-    let time = now_millis();
-    let mut model: nas_app_notes_cat::ActiveModel = existing.into();
-    model.row_delete = Set(row_delete::YES);
-    model.modify_time = Set(time);
-    model.update_time = Set(time);
-    model.sync_handle = Set(note_handle::TODO);
-    model.sync_result = Set(result::NONE);
-    model.sync_message = Set(String::new());
-    model.update(conn).await?;
-
-    Ok(1)
-}
-
-pub async fn list_note_cats_todo(
-    conn: &DatabaseConnection,
-) -> Result<Vec<nas_app_notes_cat::Model>, DbErr> {
-    nas_app_notes_cat::Entity::find()
-        .filter(nas_app_notes_cat::Column::SyncHandle.eq(note_handle::TODO))
-        .order_by_asc(nas_app_notes_cat::Column::UpdateTime)
-        .all(conn)
-        .await
-}
-
-sync_mark_fns!(
-    entity: nas_app_notes_cat,
-    failure: mark_note_cat_sync_failure,
-    terminal: mark_note_cat_sync_terminal_failure,
-    done: mark_note_cat_sync_done,
-    handle: note_handle::DONE,
-);
 
 /// 落库远端目录：新增或按同步时间覆盖；远端标记删除时同步清理本地及其下便签关联。
 pub async fn apply_remote_note_cat(
@@ -575,6 +504,18 @@ pub async fn apply_remote_note_cat(
     let Some(local) = existing else {
         if remote.row_delete == row_delete::YES {
             return Ok(false);
+        }
+        // 多设备并发创建同名目录时以远端为准：本地同名旧目录标删、其下便签迁到远端目录，
+        // 保证本地目录名唯一索引不被触发。
+        if let Some(dup) = find_active_cat_by_name(conn, &name, None).await? {
+            let dup_ids = [dup.id, dup.nas_id];
+            reassign_notes_cat(conn, &dup_ids, remote.nas_id).await?;
+            let mut dup_model: nas_app_notes_cat::ActiveModel = dup.into();
+            dup_model.row_delete = Set(row_delete::YES);
+            dup_model.modify_time = Set(now);
+            dup_model.sync_time = Set(now);
+            dup_model.update_time = Set(now);
+            dup_model.update(conn).await?;
         }
         nas_app_notes_cat::ActiveModel {
             id: Set(next_id()),
@@ -608,7 +549,7 @@ pub async fn apply_remote_note_cat(
     }
 
     if remote.row_delete == row_delete::YES && local.row_delete != row_delete::YES {
-        reset_notes_cat_id(conn, local.id).await?;
+        reset_notes_cat_id(conn, local.id, local.nas_id).await?;
     }
 
     let mut model: nas_app_notes_cat::ActiveModel = local.into();
@@ -938,23 +879,27 @@ mod note_tests {
     }
 
     #[tokio::test]
-    async fn note_cat_crud_and_remote_apply() {
+    async fn note_cat_remote_apply_and_reset() {
         let path = std::env::temp_dir().join(format!("nas-cat-test-{}.db", next_id()));
         let conn = init(&path).await.expect("open temp database");
-        let cat = save_note_cat(
-            &conn,
-            NoteCatInput {
-                id: None,
-                name: "  工作  ".to_string(),
-                color: "#6BA8A0".to_string(),
-                od: 1,
-            },
-        )
-        .await
-        .expect("save cat");
-        assert_eq!(cat.name, "工作");
+        let remote = RemoteNoteCat {
+            nas_id: 7000,
+            name: "  工作  ".to_string(),
+            color: "#6BA8A0".to_string(),
+            od: 1,
+            row_delete: row_delete::NO,
+            modify_time: 1000,
+            sync_time: 1000,
+        };
+        assert!(apply_remote_note_cat(&conn, &remote, false)
+            .await
+            .expect("apply remote cat"));
+        let cat = find_active_cat_by_name(&conn, "工作", None)
+            .await
+            .expect("find cat")
+            .expect("exists");
         assert_eq!(cat.color, "#6BA8A0");
-        assert_eq!(cat.sync_handle, note_handle::TODO);
+        assert_eq!(cat.nas_id, 7000);
 
         let note = save_note(
             &conn,
@@ -964,7 +909,7 @@ mod note_tests {
                 title: "随手记".to_string(),
                 content: "第一行\n第二行".to_string(),
                 folder: None,
-                cat_id: cat.id,
+                cat_id: cat.nas_id,
                 source: None,
                 color: 0,
                 pinned: false,
@@ -976,45 +921,170 @@ mod note_tests {
         )
         .await
         .expect("save note");
-        assert_eq!(note.cat_id, cat.id);
+        assert_eq!(note.cat_id, 7000);
 
-        let remote = RemoteNoteCat {
+        let other = RemoteNoteCat {
             nas_id: 7001,
             name: "灵感".to_string(),
             color: "#D4A574".to_string(),
             od: 2,
-            row_delete: row_delete::NO,
-            modify_time: 1000,
             sync_time: 1000,
+            ..remote.clone()
         };
-        assert!(apply_remote_note_cat(&conn, &remote, false)
+        assert!(apply_remote_note_cat(&conn, &other, false)
             .await
-            .expect("apply remote cat"));
-        assert!(!apply_remote_note_cat(&conn, &remote, false)
+            .expect("apply other cat"));
+        assert!(!apply_remote_note_cat(&conn, &other, false)
             .await
             .expect("same sync time"));
         assert_eq!(list_note_cats(&conn).await.expect("list cats").len(), 2);
 
-        let deleted = RemoteNoteCat {
+        let deleted_other = RemoteNoteCat {
             nas_id: 7001,
+            row_delete: row_delete::YES,
+            sync_time: 2000,
+            ..other
+        };
+        assert!(apply_remote_note_cat(&conn, &deleted_other, false)
+            .await
+            .expect("apply deleted cat"));
+        assert_eq!(list_note_cats(&conn).await.expect("list cats").len(), 1);
+
+        let deleted = RemoteNoteCat {
+            nas_id: 7000,
             row_delete: row_delete::YES,
             sync_time: 2000,
             ..remote
         };
         assert!(apply_remote_note_cat(&conn, &deleted, false)
             .await
-            .expect("apply deleted cat"));
-        assert_eq!(list_note_cats(&conn).await.expect("list cats").len(), 1);
-
-        assert_eq!(
-            delete_note_cat(&conn, cat.id).await.expect("delete cat"),
-            1
-        );
+            .expect("apply deleted work cat"));
         let reloaded = get_note(&conn, note.id)
             .await
             .expect("read note")
             .expect("exists");
         assert_eq!(reloaded.cat_id, 0);
+        assert_eq!(reloaded.sync_handle, note_handle::TODO);
+
+        conn.close().await.ok();
+        remove_test_database(&path);
+    }
+
+    #[tokio::test]
+    async fn note_cat_name_conflict_and_upgrade_merge() {
+        let path = std::env::temp_dir().join(format!("nas-cat-unique-{}.db", next_id()));
+        let conn = init(&path).await.expect("open temp database");
+        let first = RemoteNoteCat {
+            nas_id: 8001,
+            name: "工作".to_string(),
+            color: "#6BA8A0".to_string(),
+            od: 1,
+            row_delete: row_delete::NO,
+            modify_time: 1000,
+            sync_time: 1000,
+        };
+        assert!(apply_remote_note_cat(&conn, &first, false)
+            .await
+            .expect("first cat"));
+        let first_local = find_active_cat_by_name(&conn, "  工作  ", None)
+            .await
+            .expect("find by normalized name")
+            .expect("exists");
+        assert!(find_active_cat_by_name(&conn, "工作", Some(first_local.id))
+            .await
+            .expect("exclude self")
+            .is_none());
+
+        assert!(apply_remote_note_cat(
+            &conn,
+            &RemoteNoteCat {
+                nas_id: 8002,
+                name: "灵感".to_string(),
+                color: String::new(),
+                od: 2,
+                sync_time: 1000,
+                ..first.clone()
+            },
+            false,
+        )
+        .await
+        .expect("other cat"));
+
+        // 多设备并发创建同名目录：远端目录胜出，本地同名旧目录标删。
+        let conflict = RemoteNoteCat {
+            nas_id: 8003,
+            name: "工作".to_string(),
+            color: "#D4A574".to_string(),
+            od: 3,
+            sync_time: 2000,
+            ..first.clone()
+        };
+        assert!(apply_remote_note_cat(&conn, &conflict, false)
+            .await
+            .expect("remote wins name conflict"));
+        let cats = list_note_cats(&conn).await.expect("list cats");
+        assert_eq!(cats.len(), 2);
+        assert_eq!(cats.iter().filter(|c| c.name == "工作").count(), 1);
+        let kept = find_active_cat_by_name(&conn, "工作", None)
+            .await
+            .expect("find kept cat")
+            .expect("exists");
+        assert_eq!(kept.nas_id, 8003);
+
+        // 模拟 DB_VER 33 存量同名目录与挂在重复目录下的便签
+        exec_sql(&conn, "DROP INDEX IF EXISTS IDX_nas_app_notes_cat_name")
+            .await
+            .expect("drop unique index");
+        let dup_id = next_id();
+        let time = now_millis();
+        exec_sql(
+            &conn,
+            &format!(
+                "INSERT INTO nas_app_notes_cat \
+                 (id, name, color, od, nas_id, modify_time, row_delete, sync_time, \
+                  sync_handle, sync_result, sync_message, row_status, create_time, update_time) \
+                 VALUES ({dup_id}, '工作', '#336699', 4, 0, {time}, 0, 0, {}, {}, '', {}, {time}, {time})",
+                crate::sync::model::note_handle::TODO,
+                crate::sync::model::result::NONE,
+                crate::sync::model::row_status::ENABLED,
+            ),
+        )
+        .await
+        .expect("legacy duplicate cat");
+        let note = save_note(
+            &conn,
+            NoteInput {
+                id: None,
+                types: 1,
+                title: "重复目录便签".to_string(),
+                content: "正文".to_string(),
+                folder: None,
+                cat_id: dup_id,
+                source: None,
+                color: 0,
+                pinned: false,
+                archived: false,
+                priority: 0,
+                reminder_time: 0,
+                source_id: None,
+            },
+        )
+        .await
+        .expect("legacy note");
+        write_db_version(&conn, 33, "2026-12-29")
+            .await
+            .expect("write old version");
+
+        setup_schema(&conn, &path).await.expect("upgrade to 34");
+
+        let cats = list_note_cats(&conn).await.expect("list cats");
+        assert_eq!(cats.len(), 2);
+        assert_eq!(cats.iter().filter(|c| c.name == "工作").count(), 1);
+        let reloaded = get_note(&conn, note.id)
+            .await
+            .expect("read note")
+            .expect("exists");
+        assert_eq!(reloaded.cat_id, kept.id);
         assert_eq!(reloaded.sync_handle, note_handle::TODO);
 
         conn.close().await.ok();

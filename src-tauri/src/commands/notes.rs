@@ -258,6 +258,12 @@ pub async fn note_cat_save(
         Some(id) => crate::db::get_note_cat(&state.db, id).await?,
         None => None,
     };
+    if crate::db::find_active_cat_by_name(&state.db, &input.name, id)
+        .await?
+        .is_some()
+    {
+        return Err(AppError::Api("目录名称已存在".to_string()));
+    }
     let time = crate::db::now_millis();
     let payload = api::NoteCatPushDto {
         id: local.as_ref().map(|m| m.id).unwrap_or(0),

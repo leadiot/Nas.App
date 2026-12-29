@@ -263,6 +263,7 @@ export default {
   "app.notes.manageFolders": "Manage folders",
   "app.notes.folderDefault": "Default",
   "app.notes.folderName": "Folder name",
+  "app.notes.folderNameDuplicate": "Folder name already exists",
   "app.notes.folderColor": "Folder color",
   "app.notes.folderColorHint": "Folder color syncs with the folder and only tints the list rail",
   "app.notes.folderNew": "New folder",

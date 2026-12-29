@@ -156,7 +156,7 @@ where
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 33;
+const DB_VER: i64 = 34;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
 const DB_VER_DATE: &str = "2026-12-29";
 
@@ -760,13 +760,45 @@ where
         rename_column(conn, "nas_app_sms", "res_id", "source_id").await?;
     }
 
+    if from < 34 && has_table(conn, "nas_app_notes_cat").await? {
+        // 便签目录名唯一：合并存量同名目录，保留 id 最小的一条；
+        // 重复目录下的便签改挂到保留目录的 nas_id 并标记待同步，重复目录标逻辑删除。
+        use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, Set};
+        let cats = nas_app_notes_cat::Entity::find()
+            .filter(nas_app_notes_cat::Column::RowDelete.ne(crate::sync::model::row_delete::YES))
+            .order_by_asc(nas_app_notes_cat::Column::Id)
+            .all(conn)
+            .await?;
+        let mut seen = std::collections::HashMap::<String, i64>::new();
+        let time = crate::db::now_millis();
+        for cat in cats {
+            let keep_id = if cat.nas_id > 0 { cat.nas_id } else { cat.id };
+            if let Some(&target) = seen.get(&cat.name) {
+                let mut ids = vec![cat.id];
+                if cat.nas_id > 0 && cat.nas_id != cat.id {
+                    ids.push(cat.nas_id);
+                }
+                crate::db::reassign_notes_cat(conn, &ids, target).await?;
+                let sync_time = time.max(cat.sync_time);
+                let mut model: nas_app_notes_cat::ActiveModel = cat.into();
+                model.row_delete = Set(crate::sync::model::row_delete::YES);
+                model.modify_time = Set(time);
+                model.sync_time = Set(sync_time);
+                model.update_time = Set(time);
+                model.update(conn).await?;
+            } else {
+                seen.insert(cat.name.clone(), keep_id);
+            }
+        }
+    }
+
     Ok(())
 }
 
 /// 同步查询与副本清理用到的索引：多数以 folder_id 开头走同步热路径，
 /// 末尾几条按 nas_id / 删除台账形态建立，供回收站清理使用。
 /// 全部由 ensure_indexes 幂等创建，新增索引不需要递增 DB_VER。
-const INDEX_SQL: [&str; 26] = [
+const INDEX_SQL: [&str; 27] = [
     "CREATE INDEX IF NOT EXISTS IDX_nas_cfg_sync_rule_folder_order ON nas_cfg_sync_rule (folder_id, sort_order)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_path ON nas_res_file (folder_id, path)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_dir_name \
@@ -790,6 +822,9 @@ const INDEX_SQL: [&str; 26] = [
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_notes_nas_id ON nas_app_notes (nas_id)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_notes_cat_id ON nas_app_notes (cat_id)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_notes_cat_sync_time ON nas_app_notes_cat (sync_time)",
+    // 便签目录名唯一（仅约束未删除目录）；DB_VER 34 迁移已合并存量重名目录。
+    "CREATE UNIQUE INDEX IF NOT EXISTS IDX_nas_app_notes_cat_name \
+     ON nas_app_notes_cat (name) WHERE row_delete = 0",
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_gtd_header_nas_id ON nas_app_gtd_header (nas_id)",
     // 待办详情按表头批量读取 / 删除。
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_gtd_detail_header ON nas_app_gtd_detail (header_id)",

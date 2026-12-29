@@ -263,6 +263,7 @@ export default {
   "app.notes.manageFolders": "目录管理",
   "app.notes.folderDefault": "默认",
   "app.notes.folderName": "目录名称",
+  "app.notes.folderNameDuplicate": "目录名称已存在",
   "app.notes.folderColor": "目录颜色",
   "app.notes.folderColorHint": "目录颜色随目录同步，仅作用于列表色条",
   "app.notes.folderNew": "新建目录",

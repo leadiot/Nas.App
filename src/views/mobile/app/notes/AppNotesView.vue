@@ -248,6 +248,17 @@ async function saveFolder() {
     error.value = t("app.notes.folderName");
     return;
   }
+  const matched = cats.value.find((cat) => cat.name === name);
+  // 目录名唯一：设置目录时手输已有名称直接吸附到原目录并沿用其颜色，不新建同名不同色目录
+  if (matched && String(matched.id) !== String(folderTarget.value?.id ?? "")) {
+    if (folderDialog.value === "set") {
+      form.value.catId = String(matched.nasId);
+      folderDialog.value = "";
+      return;
+    }
+    error.value = t("app.notes.folderNameDuplicate");
+    return;
+  }
   try {
     const saved = await noteCatSave({
       id: folderTarget.value?.id,
@@ -270,10 +281,21 @@ async function saveFolder() {
 }
 
 async function updateCat(cat) {
+  const name = String(cat.name ?? "").trim();
+  if (!name) {
+    error.value = t("app.notes.folderName");
+    await loadCats();
+    return;
+  }
+  if (cats.value.some((item) => item.name === name && String(item.id) !== String(cat.id))) {
+    error.value = t("app.notes.folderNameDuplicate");
+    await loadCats();
+    return;
+  }
   try {
     const saved = await noteCatSave({
       id: cat.id,
-      name: cat.name,
+      name,
       color: cat.color,
       od: cat.od,
     });
@@ -549,7 +571,13 @@ async function confirmImportFile() {
         title: String(item.title ?? ""),
         content: String(item.content ?? ""),
         folder: item.folder || "",
-        catId: cats.value.find((cat) => cat.name === item.folder)?.nasId ?? "0",
+        catId: (item.catId != null
+          ? cats.value.find(
+              (cat) =>
+                String(cat.nasId) === String(item.catId) ||
+                String(cat.id) === String(item.catId),
+            )
+          : null)?.nasId ?? cats.value.find((cat) => cat.name === item.folder)?.nasId ?? "0",
         source,
         sourceId,
         priority: Number(item.priority ?? 0),
