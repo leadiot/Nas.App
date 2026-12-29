@@ -1084,8 +1084,19 @@ mod note_tests {
             .await
             .expect("read note")
             .expect("exists");
-        assert_eq!(reloaded.cat_id, kept.id);
+        // 迁移保留 id 最小的一条（即远端目录 8003，其本地 id 也最小）
+        assert_eq!(reloaded.cat_id, 8003);
         assert_eq!(reloaded.sync_handle, note_handle::TODO);
+        assert_eq!(
+            list_note_cats(&conn)
+                .await
+                .expect("list cats")
+                .into_iter()
+                .find(|c| c.name == "工作")
+                .expect("kept work cat")
+                .id,
+            kept.id
+        );
 
         conn.close().await.ok();
         remove_test_database(&path);
