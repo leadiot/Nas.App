@@ -47,6 +47,8 @@
 | 重命名 | `GET /Api/NasRes{Space}/Edit/{id}` 后 `PUT /Api/NasRes{Space}/Update` | Edit 返回的完整 DTO，仅替换 `name` |
 | 删除（批量） | `DELETE /Api/NasRes{Space}?ids=1,2` | 无 |
 
+> **后续变更（2026-12）**：Nas.Net 服务端四个空间 Service 已不再继承 `NasResFileService`，只保留 `Pages` 等查询动作；新建与重命名也和删除一样统一收口到 `/Api/NasResFile`：`POST /Api/NasResFile`（body 含必填 `label`）、`GET /Api/NasResFile/Edit/{id}` + `PUT /Api/NasResFile`。客户端 `Space::base_path()` 已移除，`create_folder` / `rename_item` / `delete_items` 共用 `FILE_PATH`。另外服务端 `/Api/NasResFile` 在 `dir_id=0` 时回退公共根，因此桌面/移动端在设备、公共、私密空间的**首级禁用「新建文件夹」**，进入具体目录后才可新建。下表与 §3 中按空间拼写的写接口为 p3 阶段历史记录。
+
 校验规则：
 
 - 名称 `trim` 后不能为空，不能包含 `/`、`\`。

@@ -131,17 +131,21 @@ pub async fn list_doc_files(
     get_query(http, &url, &query, info).await
 }
 
-/// 新建目录，服务端只允许创建目录。
-/// 动态 WebApi 会把 `Add` 前缀当作 POST 动词，动作名为空，实际路由为 `POST {base}`。
+/// 服务端统一文件路径。空间 Service（NasResPublic / NasResDevices / NasResSecret / NasResTrash）
+/// 已不再继承 `NasResFileService`，仅保留 Pages 等查询动作；
+/// 新建 / 更名 / 移动 / 删除统一收口到 `/Api/NasResFile`，旧 `/Api/NasRes{Space}` 写动作已失效。
+const FILE_PATH: &str = "/NasResFile";
+
+/// 新建目录，服务端只允许创建目录；`label` 是服务端 DTO 的必填字段。
+/// 动态 WebApi 会把 `Add` 前缀当作 POST 动词，动作名为空，实际路由为 `POST /Api/NasResFile`。
 pub async fn create_folder(
     http: &reqwest::Client,
     info: &TerminalInfo,
-    space: Space,
     dir_id: i64,
     name: &str,
 ) -> AppResult<()> {
-    let url = api_url(&info.host, space.base_path());
-    let body = serde_json::json!({ "dir_id": dir_id, "name": name });
+    let url = api_url(&info.host, FILE_PATH);
+    let body = serde_json::json!({ "dir_id": dir_id, "name": name, "label": name });
 
     post_json_ok(http, &url, &body, info).await
 }
@@ -150,12 +154,10 @@ pub async fn create_folder(
 pub async fn rename_item(
     http: &reqwest::Client,
     info: &TerminalInfo,
-    space: Space,
     id: &str,
     name: &str,
 ) -> AppResult<()> {
-    let base = space.base_path();
-    let edit_url = api_url(&info.host, &format!("{base}/Edit/{id}"));
+    let edit_url = api_url(&info.host, &format!("{FILE_PATH}/Edit/{id}"));
     let mut model = get_json_value(http, &edit_url, info).await?;
 
     let object = model
@@ -166,14 +168,10 @@ pub async fn rename_item(
         serde_json::Value::String(name.to_string()),
     );
 
-    // Update 同样被识别为 PUT 动词，动作名为空，路由为 `PUT {base}`。
-    let url = api_url(&info.host, base);
+    // Update 同样被识别为 PUT 动词，动作名为空，路由为 `PUT /Api/NasResFile`。
+    let url = api_url(&info.host, FILE_PATH);
     put_json_ok(http, &url, &model, info).await
 }
-
-/// 服务端统一删除路径。空间 Service 已不再继承 `NasResFileService`，
-/// 旧 `/Api/NasRes{Space}` 的 DELETE 动作已失效。
-const DELETE_PATH: &str = "/NasResFile";
 
 /// 批量删除（软删除，移入回收站）。
 ///
@@ -183,7 +181,7 @@ pub async fn delete_items(
     info: &TerminalInfo,
     ids: &[String],
 ) -> AppResult<()> {
-    let url = api_url(&info.host, DELETE_PATH);
+    let url = api_url(&info.host, FILE_PATH);
     log_request("DELETE", &url, Some(info), &format!("ids={}", ids.join(",")));
     let response = http
         .delete(url)

@@ -30,6 +30,7 @@ const space = "public";
 const {
   stack,
   canGoUp,
+  canCreate,
   items,
   total,
   totalPages,
@@ -203,7 +204,7 @@ onMounted(async () => {
         <ScButton :disabled="!canGoUp || loading" @click="goUp">
           {{ $t("common.action.up") }}
         </ScButton>
-        <ScButton type="primary" :disabled="busy" @click="openCreate">
+        <ScButton type="primary" :disabled="busy || !canCreate" @click="openCreate">
           {{ $t("files.action.newFolder") }}
         </ScButton>
         <ScButton v-if="fileMetaCaps.tags && selectedIds.length" :disabled="busy" @click="openBatchMeta">

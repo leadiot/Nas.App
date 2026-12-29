@@ -406,14 +406,6 @@ impl Space {
         }
     }
 
-    fn base_path(self) -> &'static str {
-        match self {
-            Space::Public => "/NasResPublic",
-            Space::Devices => "/NasResDevices",
-            Space::Secret => "/NasResSecret",
-            Space::Trash => "/NasResTrash",
-        }
-    }
 }
 
 /// 分页结果，兼容服务端 PascalCase 与驼峰两种命名。

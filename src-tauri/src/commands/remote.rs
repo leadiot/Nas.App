@@ -112,7 +112,7 @@ pub async fn remote_create_folder(
     let dir_id = parse_i64(&dir_id, "目录编号")?;
     let name = normalize_name(&name)?;
 
-    api::create_folder(&state.http, &info, space, dir_id, &name).await
+    api::create_folder(&state.http, &info, dir_id, &name).await
 }
 
 /// 重命名远端文件或文件夹。
@@ -133,7 +133,7 @@ pub async fn remote_rename(
     parse_i64(id, "文件编号")?;
     let name = normalize_name(&name)?;
 
-    api::rename_item(&state.http, &info, space, id, &name).await
+    api::rename_item(&state.http, &info, id, &name).await
 }
 
 /// 批量删除远端文件或文件夹。

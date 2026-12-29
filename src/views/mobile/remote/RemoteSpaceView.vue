@@ -52,6 +52,7 @@ const {
   stack,
   crumbs,
   canGoUp,
+  canCreate,
   items,
   canLoadMore,
   loading,
@@ -367,7 +368,7 @@ function onRowClick(row) {
           :aria-label="$t('common.action.refresh')" @click="load">
           <ScIcon name="refresh" />
         </ScButton>
-        <ScButton variant="on-primary" icon :disabled="busy" :title="$t('files.action.newFolder')"
+        <ScButton variant="on-primary" icon :disabled="busy || !canCreate" :title="$t('files.action.newFolder')"
           :aria-label="$t('files.action.newFolder')" @click="onCreate">
           <ScIcon name="add" />
         </ScButton>

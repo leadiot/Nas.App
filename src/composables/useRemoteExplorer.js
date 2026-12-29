@@ -117,10 +117,15 @@ export function useRemoteExplorer(options = {}) {
     keyword.value = "";
     key.value = "";
     notice.value = "";
+    dialog.value = null;
     return table.setPage(1);
   }
 
   const canGoUp = computed(() => stack.value.length > 1);
+
+  // 服务端统一新建接口 /Api/NasResFile 在 dir_id=0 时回退到公共根，
+  // 设备/私密/公共首级不对应具体父目录，因此仅允许进入子目录后新建。
+  const canCreate = computed(() => stack.value.length > 1);
 
   // 完整层级交给 ScBreadcrumb，中间层级的折叠由组件内聚处理，此处不再各写一份
   const crumbs = computed(() => stack.value.map((node, index) => ({
@@ -150,6 +155,10 @@ export function useRemoteExplorer(options = {}) {
   }
 
   function openCreate() {
+    if (!canCreate.value) {
+      return;
+    }
+
     dialog.value = {
       mode: "create",
       title: t("files.action.newFolder"),
@@ -246,6 +255,7 @@ export function useRemoteExplorer(options = {}) {
     stack,
     crumbs,
     canGoUp,
+    canCreate,
     // 数据与分页
     items: table.items,
     total: table.total,
