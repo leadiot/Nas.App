@@ -3,6 +3,10 @@
  */
 const MOBILE_UA = /Android|iPhone|iPad|iPod/i;
 
+/** 浏览器预览态：无 Tauri 运行时，逻辑与 useColumnSettings 的本地回退一致。 */
+export const PREVIEW_MODE =
+  typeof window === "undefined" || !("__TAURI_INTERNALS__" in window);
+
 let mobile;
 
 export function isMobile() {
@@ -11,6 +15,26 @@ export function isMobile() {
   }
 
   return mobile;
+}
+
+let platformPromise = null;
+
+/**
+ * 当前端/系统标识（desktop:windows / mobile:android 等），由 Rust app_platform 命令提供。
+ * 浏览器预览态返回 "preview"，匹配全平台目录，便于本地查看全部入口。
+ */
+export function resolveAppPlatform() {
+  if (platformPromise) return platformPromise;
+  platformPromise = (async () => {
+    if (PREVIEW_MODE) return "preview";
+    try {
+      const { appPlatform } = await import("@/api");
+      return await appPlatform();
+    } catch {
+      return isMobile() ? "mobile:android" : "desktop";
+    }
+  })();
+  return platformPromise;
 }
 
 /**

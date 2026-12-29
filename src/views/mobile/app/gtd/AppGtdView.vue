@@ -47,7 +47,7 @@ const form = ref({
   id: "",
   title: "",
   remark: "",
-  criticality: GTD_CRITICALITY.LEVEL_1,
+  criticality: GTD_CRITICALITY.LEVEL_3,
   priority: GTD_PRIORITY.MEDIUM,
   handle: GTD_HANDLE.TODO,
 });
@@ -102,7 +102,7 @@ async function quickAdd() {
     await gtdTaskSave({
       title,
       remark: "",
-      criticality: GTD_CRITICALITY.LEVEL_4,
+      criticality: GTD_CRITICALITY.LEVEL_3,
       priority: GTD_PRIORITY.MEDIUM,
       handle: GTD_HANDLE.TODO,
     });
@@ -122,7 +122,7 @@ function openCreate() {
     id: "",
     title: draft.value.trim(),
     remark: "",
-    criticality: GTD_CRITICALITY.LEVEL_1,
+    criticality: GTD_CRITICALITY.LEVEL_3,
     priority: GTD_PRIORITY.MEDIUM,
     handle: GTD_HANDLE.TODO,
   };

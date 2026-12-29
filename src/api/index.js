@@ -184,6 +184,28 @@ export function searchHistoryClear() {
   return invoke("search_history_clear");
 }
 
+// 首页快捷入口个性化：本地状态、使用频次与自定义排序
+// 当前端/系统标识（desktop:windows / mobile:android 等），供应用目录平台过滤。
+export function appPlatform() {
+  return invoke("app_platform");
+}
+
+export function quickEntriesList() {
+  return invoke("quick_entries_list");
+}
+
+export function quickEntryUse(code) {
+  return invoke("quick_entry_use", { code });
+}
+
+export function quickEntriesSave(items) {
+  return invoke("quick_entries_save", { items });
+}
+
+export function quickEntriesUsageReset() {
+  return invoke("quick_entries_usage_reset");
+}
+
 export function openAppDir(kind) {
   return invoke("open_app_dir", { kind });
 }

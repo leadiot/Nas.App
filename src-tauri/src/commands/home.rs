@@ -187,3 +187,98 @@ pub async fn search_history_clear(state: tauri::State<'_, AppState>) -> AppResul
     crate::db::clear_search_history(&state.db).await?;
     Ok(())
 }
+
+// =================== Quick Entries ===================
+
+/// 当前端/系统标识，供前端应用目录按平台过滤（不依赖前端 UA 猜测）。
+#[tauri::command]
+pub fn app_platform() -> &'static str {
+    match std::env::consts::OS {
+        "windows" => "desktop:windows",
+        "linux" => "desktop:linux",
+        "macos" => "desktop:macos",
+        "android" => "mobile:android",
+        "ios" => "mobile:ios",
+        _ => "desktop",
+    }
+}
+
+/// 首页快捷入口的本地个性化状态（Tauri IPC 内部沿用 camelCase）。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuickEntryState {
+    pub code: String,
+    pub managed: bool,
+    pub visible: bool,
+    pub pinned: bool,
+    pub sort_order: i32,
+    pub use_count: i64,
+    pub last_use_time: i64,
+}
+
+impl From<crate::db::nas_cfg_quick_entry::Model> for QuickEntryState {
+    fn from(model: crate::db::nas_cfg_quick_entry::Model) -> Self {
+        Self {
+            code: model.code,
+            managed: model.managed == crate::sync::model::boolean::YES,
+            visible: model.visible == crate::sync::model::boolean::YES,
+            pinned: model.pinned == crate::sync::model::boolean::YES,
+            sort_order: model.sort_order,
+            use_count: model.use_count,
+            last_use_time: model.last_use_time,
+        }
+    }
+}
+
+/// 管理面板保存的单个入口偏好。
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuickEntryPatchInput {
+    pub code: String,
+    pub visible: bool,
+    pub pinned: bool,
+    #[serde(default)]
+    pub sort_order: i32,
+}
+
+#[tauri::command]
+pub async fn quick_entries_list(
+    state: tauri::State<'_, AppState>,
+) -> AppResult<Vec<QuickEntryState>> {
+    let rows = crate::db::list_quick_entries(&state.db).await?;
+    Ok(rows.into_iter().map(QuickEntryState::from).collect())
+}
+
+/// 打开入口时异步触发、不阻塞导航；数据库侧事务原子递增。
+#[tauri::command]
+pub async fn quick_entry_use(
+    state: tauri::State<'_, AppState>,
+    code: String,
+) -> AppResult<()> {
+    crate::db::record_quick_entry_use(&state.db, &code).await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn quick_entries_save(
+    state: tauri::State<'_, AppState>,
+    items: Vec<QuickEntryPatchInput>,
+) -> AppResult<()> {
+    let patches = items
+        .into_iter()
+        .map(|item| crate::db::QuickEntryPatch {
+            code: item.code,
+            visible: item.visible,
+            pinned: item.pinned,
+            sort_order: item.sort_order,
+        })
+        .collect::<Vec<_>>();
+    crate::db::save_quick_entries(&state.db, &patches).await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn quick_entries_usage_reset(state: tauri::State<'_, AppState>) -> AppResult<()> {
+    crate::db::reset_quick_entry_usage(&state.db).await?;
+    Ok(())
+}

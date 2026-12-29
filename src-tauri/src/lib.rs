@@ -347,6 +347,11 @@ pub fn run() {
             commands::search_history_add,
             commands::search_history_list,
             commands::search_history_clear,
+            commands::app_platform,
+            commands::quick_entries_list,
+            commands::quick_entry_use,
+            commands::quick_entries_save,
+            commands::quick_entries_usage_reset,
             #[cfg(desktop)]
             commands::open_app_dir,
             #[cfg(desktop)]

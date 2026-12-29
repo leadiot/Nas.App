@@ -20,6 +20,7 @@ import {
   homeTicker,
   syncLogList,
 } from "@/api";
+import { useQuickEntries } from "@/composables/useQuickEntries";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { goTo } from "@/navigate";
@@ -28,7 +29,7 @@ import { errorText, formatShortTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { openDocSearch } from "@/views/common/docSearch";
 import { loadFolderMap, openHomeFile, resolveLocalPath } from "@/views/common/openFile";
-import { HOME_QUICK_ENTRIES, MORE_ENTRY } from "@/views/common/quickEntries";
+import { MORE_ENTRY } from "@/views/common/appCatalog";
 
 const DEFAULT_TICKER = [
   { image: tickerXibao, fullImage: true },
@@ -53,6 +54,10 @@ const tabs = [
 
 usePageToast({ error });
 const cards = computed(() => ticker.value.length ? ticker.value : DEFAULT_TICKER);
+
+// 快捷入口个性化：排序与管理统一收敛到「全部应用」页；首页仅展示前 12 项
+const { load: loadQuick, resolveEntries } = useQuickEntries();
+const quickEntries = computed(() => resolveEntries());
 
 // 首页搜索不限制分类（原生搜索页默认全部）
 function openSearch() {
@@ -178,10 +183,14 @@ onMounted(async () => {
   folders.value = await loadFolderMap();
   loadTicker();
   loadRecent();
+  loadQuick();
 });
 
-// KeepAlive 下每次回到首页刷新最近列表，保证外部打开的文件即时可见
-onActivated(loadRecent);
+// KeepAlive 下每次回到首页刷新最近列表与快捷入口频次
+onActivated(() => {
+  loadRecent();
+  loadQuick(true);
+});
 </script>
 
 <template>
@@ -214,14 +223,16 @@ onActivated(loadRecent);
     <ScCard flush class="quick-card">
       <header class="panel-head">
         <h2>{{ $t("home.section.quick") }}</h2>
-        <ScButton type="primary" variant="text" size="small" :title="$t('quick.more.desc')"
-          @click="openQuick(MORE_ENTRY)">
-          {{ $t("common.action.more") }}
-          <ScIcon name="chevron_right" :size="14" />
-        </ScButton>
+        <div class="panel-actions">
+          <ScButton type="primary" variant="text" size="small" :title="$t('quick.more.desc')"
+            @click="openQuick(MORE_ENTRY)">
+            {{ $t("common.action.more") }}
+            <ScIcon name="chevron_right" :size="14" />
+          </ScButton>
+        </div>
       </header>
       <div class="quick-grid">
-        <button v-for="entry in HOME_QUICK_ENTRIES" :key="entry.code" type="button" class="quick-entry"
+        <button v-for="entry in quickEntries" :key="entry.code" type="button" class="quick-entry"
           @click="openQuick(entry)">
           <span class="quick-icon">
             <ScIcon :name="entry.icon" />
@@ -245,6 +256,7 @@ onActivated(loadRecent);
         </ScListItem>
       </ScList>
     </ScCard>
+
   </div>
 </template>
 
@@ -410,6 +422,12 @@ onActivated(loadRecent);
   margin: 0;
   font-size: 14px;
   font-weight: 600;
+}
+
+.panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
 .quick-grid {

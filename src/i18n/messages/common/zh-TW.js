@@ -419,6 +419,24 @@ export default {
 
   // quick.video
   "quick.video.desc": "播放影片檔案",
+  // quick.sort / quick.manager
+  "quick.sort.title": "快速入口排序",
+  "quick.sort.default": "預設順序",
+  "quick.sort.frequency": "使用頻次",
+  "quick.sort.recent": "最近使用",
+  "quick.sort.custom": "自訂順序",
+  "quick.manager.title": "管理快速入口",
+  "quick.manager.open": "自訂快速入口…",
+  "quick.manager.hint": "勾選首頁顯示項；置頂與上下移調整自訂順序，儲存後按自訂順序展示",
+  "quick.manager.visible": "首頁顯示",
+  "quick.manager.pin": "置頂",
+  "quick.manager.uses": "{count} 次使用",
+  "quick.manager.resetUsage": "重設統計",
+  "quick.manager.resetDefaults": "恢復預設",
+  "quick.manager.limit": "已選 {count} / {max} 個，首頁最多顯示 {max} 個",
+  "quick.manager.modeHint": "目前依使用頻率 / 最近使用決定首頁應用程式，顯隱勾選暫不生效；置頂仍優先",
+  "quick.manager.confirmUsage": "確定清空所有應用程式的使用次數與最近使用時間？首頁版面與排序會保留。",
+  "quick.manager.confirmDefaults": "確定恢復預設首頁版面與排序？使用統計會保留。",
 
   // scan.camera
   "scan.camera.busy": "正在辨識...",

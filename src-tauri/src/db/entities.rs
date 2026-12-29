@@ -764,3 +764,37 @@ pub mod nas_log_search {
 
     impl ActiveModelBehavior for ActiveModel {}
 }
+
+pub mod nas_cfg_quick_entry {
+    use sea_orm::entity::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    /// 首页快捷入口的本地个性化状态：显隐、置顶、自定义顺序与累计使用频次。
+    /// code 为不透明主键：内置 builtin:<slug>，未来市场为全局唯一码；来源由目录 source 表达。
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
+    #[sea_orm(table_name = "nas_cfg_quick_entry")]
+    pub struct Model {
+        #[sea_orm(primary_key, auto_increment = false)]
+        #[sea_orm(column_type = "String(StringLen::N(64))")]
+        pub code: String,
+        /// 是否由用户在管理面板显式保存过（区分仅由统计产生的行），见 ScmBoolEnum。
+        pub managed: i32,
+        /// 是否在首页显示，见 ScmBoolEnum（1 否 / 2 是）。
+        pub visible: i32,
+        /// 是否置顶，见 ScmBoolEnum（1 否 / 2 是）。
+        pub pinned: i32,
+        /// 自定义排序值（升序），未设置时为 0。
+        pub sort_order: i32,
+        /// 累计打开次数（首页与全部应用入口均计入）。
+        pub use_count: i64,
+        /// 最近一次打开时间（毫秒），0 表示从未打开。
+        pub last_use_time: i64,
+        pub create_time: i64,
+        pub update_time: i64,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {}
+
+    impl ActiveModelBehavior for ActiveModel {}
+}

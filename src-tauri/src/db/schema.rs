@@ -9,8 +9,8 @@ use super::entities::scm_config::Entity;
 use super::entities::{
     nas_app_gtd_detail, nas_app_gtd_header, nas_app_contacts, nas_app_music_detail,
     nas_app_music_header, nas_app_notes, nas_app_otp, nas_app_sms, nas_cfg_config, nas_cfg_folder,
-    nas_cfg_sync_rule, nas_log_access, nas_log_file, nas_log_search, nas_media_cursor,
-    nas_media_item, nas_res_file,
+    nas_cfg_quick_entry, nas_cfg_sync_rule, nas_log_access, nas_log_file, nas_log_search,
+    nas_media_cursor, nas_media_item, nas_res_file,
 };
 use super::next_id;
 
@@ -156,9 +156,9 @@ where
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 29;
+const DB_VER: i64 = 31;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
-const DB_VER_DATE: &str = "2026-12-24";
+const DB_VER_DATE: &str = "2026-12-29";
 
 pub(super) async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
 where
@@ -722,6 +722,26 @@ where
         rename_column(conn, "nas_cfg_folder", "feq_uom", "feq_unit").await?;
     }
 
+    if from < 30 && !has_table(conn, "nas_cfg_quick_entry").await? {
+        // 新增首页快捷入口个性化表（本地显隐 / 置顶 / 自定义顺序 / 使用频次）。
+        let backend = conn.get_database_backend();
+        let schema = Schema::new(backend);
+        let stmt = schema.create_table_from_entity(nas_cfg_quick_entry::Entity);
+        conn.execute(backend.build(&stmt)).await?;
+    }
+
+    if from < 31 {
+        // 区分「用户显式保存的偏好行」与「仅由启动统计产生的行」：
+        // 存量行视为已管理，避免升级后用户已隐藏的入口重新出现。
+        add_column(conn, "nas_cfg_quick_entry", "managed", "tinyint DEFAULT 0").await?;
+        conn.execute(Statement::from_sql_and_values(
+            conn.get_database_backend(),
+            "UPDATE nas_cfg_quick_entry SET managed = ? WHERE managed = 0",
+            [crate::sync::model::boolean::YES.into()],
+        ))
+        .await?;
+    }
+
     Ok(())
 }
 
@@ -937,6 +957,7 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     let sync_rule_stmt = schema.create_table_from_entity(nas_cfg_sync_rule::Entity);
     let music_header_stmt = schema.create_table_from_entity(nas_app_music_header::Entity);
     let music_detail_stmt = schema.create_table_from_entity(nas_app_music_detail::Entity);
+    let quick_entry_stmt = schema.create_table_from_entity(nas_cfg_quick_entry::Entity);
 
     // 早期版本建的表与旧库字段不一致，检测到后直接重建（仅本地配置）。
     if let Ok(columns) = table_columns(conn, "nas_cfg_config").await {
@@ -980,6 +1001,7 @@ async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), DbErr> {
     conn.execute(backend.build(&sync_rule_stmt)).await.ok();
     conn.execute(backend.build(&music_header_stmt)).await.ok();
     conn.execute(backend.build(&music_detail_stmt)).await.ok();
+    conn.execute(backend.build(&quick_entry_stmt)).await.ok();
 
     // 已经到 22 但尚未迁移过旧字段的库（开发版本）在这里补齐，保持幂等。
     super::migrate_legacy_rules(conn).await?;

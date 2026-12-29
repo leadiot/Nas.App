@@ -419,6 +419,24 @@ export default {
 
   // quick.video
   "quick.video.desc": "Play video files",
+  // quick.sort / quick.manager
+  "quick.sort.title": "Shortcut order",
+  "quick.sort.default": "Default order",
+  "quick.sort.frequency": "Most used",
+  "quick.sort.recent": "Recently used",
+  "quick.sort.custom": "Custom order",
+  "quick.manager.title": "Manage shortcuts",
+  "quick.manager.open": "Customize shortcuts…",
+  "quick.manager.hint": "Pick shortcuts shown on home; pin or reorder them. Saving switches to custom order.",
+  "quick.manager.visible": "Show on home",
+  "quick.manager.pin": "Pin to top",
+  "quick.manager.uses": "{count} uses",
+  "quick.manager.resetUsage": "Reset counts",
+  "quick.manager.resetDefaults": "Restore defaults",
+  "quick.manager.limit": "{count} / {max} selected; home shows at most {max}",
+  "quick.manager.modeHint": "Frequency / recent mode picks home apps by usage; visibility toggles are paused while pinning still applies",
+  "quick.manager.confirmUsage": "Clear all usage counts and last-used times? Layout and sorting are kept.",
+  "quick.manager.confirmDefaults": "Restore the default home layout and sorting? Usage stats are kept.",
 
   // scan.camera
   "scan.camera.busy": "Reading...",
