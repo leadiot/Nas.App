@@ -1,7 +1,7 @@
 {
   "name": "nas-app",
   "private": true,
-  "version": "2.2.49",
+  "version": "2.3.50",
   "type": "module",
   "scripts": {
     "dev": "vite",
