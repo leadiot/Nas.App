@@ -270,6 +270,7 @@ export default {
   "app.notes.folderOnlineOnly": "Folders require an internet connection; changes are saved directly to the server",
 
   "app.notes.unpinned": "Unpin",
+  "app.notes.exportFile": "Export to file",
   "app.notes.exportJson": "Export JSON backup",
   "app.notes.exportMd": "Export Markdown",
   "app.notes.exportTxt": "Export plain text",

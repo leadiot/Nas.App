@@ -249,7 +249,7 @@ export default {
   "app.notes.untitled": "未命名便签",
   "app.notes.yes": "是",
 
-  "app.notes.viewAll": "全部",
+  "app.notes.viewAll": "显示全部",
   "app.notes.viewPinned": "仅看置顶",
   "app.notes.more": "更多",
   "app.notes.noteList": "便签列表",
@@ -270,6 +270,7 @@ export default {
   "app.notes.folderOnlineOnly": "目录需联网管理，创建与修改将直接保存到服务端",
 
   "app.notes.unpinned": "取消置顶",
+  "app.notes.exportFile": "导出为文件",
   "app.notes.exportJson": "导出 JSON 备份",
   "app.notes.exportMd": "导出 Markdown",
   "app.notes.exportTxt": "导出纯文本",

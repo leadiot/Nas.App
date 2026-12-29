@@ -57,15 +57,24 @@ const props = defineProps({
   filled: { type: Boolean, default: true },
 });
 
+// 设计稿常用的 PascalCase 图标名别名，统一映射到官方 snake_case 与实心 / 空心变体
+const ICON_ALIASES = {
+  PushPin: { name: "push_pin", filled: true },
+  PushPinOutline: { name: "push_pin", filled: false },
+};
+
 const warned = new Set();
 const icon = computed(() => {
-  if (!props.filled && MATERIAL_ICONS_OUTLINED[props.name]) {
-    return { viewBox: MATERIAL_VIEWBOX, paths: [MATERIAL_ICONS_OUTLINED[props.name]] };
+  const alias = ICON_ALIASES[props.name];
+  const name = alias ? alias.name : props.name;
+  const filled = alias ? alias.filled : props.filled;
+  if (!filled && MATERIAL_ICONS_OUTLINED[name]) {
+    return { viewBox: MATERIAL_VIEWBOX, paths: [MATERIAL_ICONS_OUTLINED[name]] };
   }
-  if (MATERIAL_ICONS[props.name]) {
-    return { viewBox: MATERIAL_VIEWBOX, paths: [MATERIAL_ICONS[props.name]] };
+  if (MATERIAL_ICONS[name]) {
+    return { viewBox: MATERIAL_VIEWBOX, paths: [MATERIAL_ICONS[name]] };
   }
-  const custom = CUSTOM_ICONS[props.name];
+  const custom = CUSTOM_ICONS[name];
   if (custom) {
     const viewBoxSize = custom.size ?? 24;
     return {

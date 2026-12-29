@@ -170,7 +170,7 @@ platforms: ["desktop:windows", "desktop:linux"] // 指定桌面系统
 - **浏览态**：标题「全部应用」，右上角「管理快捷入口…」按钮；每行点击启动应用并按 `code` 埋点，右侧显示启动次数。
 - **管理态**：标题动态切换为「快捷入口管理」，每行变为「首页显示勾选 + 图标 + 名称 + 启动次数 + 置顶 + 上移 / 下移」，主点击不再启动应用。
 - **标题动态切换**：桌面由 `ScPage :title` 在两种态间切换；移动端 `ScPage` 不传写死 `:title`，借 `setPageTitleOverride` / `resetPageTitleOverride` 由宿主 appbar 动态展示，离开页面由 `mobileNav` 清空覆盖值。
-- **固定标题、仅列表滚动**：双端页面采用 `ScPage fill` + `ScPanel` 标准骨架——页头标题与操作按钮固定，管理态的排序开关（`ScSegmented` 四项）、12 格上限提示、当前策略提示固定在 `#header`，重置统计 / 恢复默认 / 取消 / 保存固定在 `#footer`，**只有数据列表在 `ScPanel` 的默认槽滚动**。共用的 `QuickEntriesManagerBody.vue` 是纯列表内容组件，通过 `defineExpose({ init, collect })` 与 `update:selected` 向页面暴露草稿和已选数量，自身不再持有滚动容器或提示条。
+- **固定标题、仅列表滚动**：双端页面采用 `ScPage fill` + `ScPanel` 标准骨架——页头标题与操作按钮固定，管理态的排序控件、12 格上限提示、当前策略提示固定在 `#header`，重置统计 / 恢复默认 / 取消 / 保存固定在 `#footer`，**只有数据列表在 `ScPanel` 的默认槽滚动**。排序控件按平台差异化：桌面用 `ScSegmented` 四项常驻展开，移动端改为单行「快捷入口排序　当前策略 ›」，点开 `ScChoiceDialog` 单选并即时生效（与「我的」页主题 / 语言等设置项一致，省去两行分段控件占位）。共用的 `QuickEntriesManagerBody.vue` 是纯列表内容组件，通过 `defineExpose({ init, collect })` 与 `update:selected` 向页面暴露草稿和已选数量，自身不再持有滚动容器或提示条。
 - **12 格上限反馈**：固定头部实时显示「已选 N / 12，首页最多显示 12 个」；频次 / 最近模式额外提示「显隐勾选暂不生效；置顶仍优先」。
 - **二次确认**：「重置统计」「恢复默认」走 `ScDialog` 二次确认并说明影响范围。
 

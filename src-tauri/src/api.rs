@@ -53,6 +53,8 @@ pub mod sync_result {
 /// 便签 / 联系人 / 短信的来源品牌代码，对应同步协议顶层 `source` 字段。
 /// 不同品牌对便签、联系人、短信的属性定义可能不同，品牌代码用于区分属性 schema；
 /// 直接在本应用创建的内容固定为 `nas`，系统导入按设备品牌记录（如 `xiaomi` / `oppo`）。
+/// 完整品牌清单仅作协议对照，未参与 ROM 别名映射的品牌由 `normalize` 直接透传，故允许未用。
+#[allow(dead_code)]
 pub mod app_source {
     pub const NAS: &str = "nas";
     pub const XIAOMI: &str = "xiaomi";

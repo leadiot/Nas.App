@@ -3,12 +3,12 @@
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref } from "vue";
 import ScButton from "@/components/ScButton.vue";
 import ScCard from "@/components/ScCard.vue";
+import ScChoiceDialog from "@/components/ScChoiceDialog.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
-import ScSegmented from "@/components/ScSegmented.vue";
 import { resetPageTitleOverride, setPageTitleOverride } from "@/composables/pageMeta";
 import { HOME_GRID_LIMIT, useQuickEntries } from "@/composables/useQuickEntries";
 import { t } from "@/i18n";
@@ -30,6 +30,7 @@ const managerBody = ref(null);
 const selectedCount = ref(0);
 const confirmOpen = ref(false);
 const confirmKind = ref("");
+const sortDialogOpen = ref(false);
 const entries = computed(() => resolveEntries({ all: true }));
 const usageMode = computed(() => sortMode.value === "frequency" || sortMode.value === "recent");
 const managerEntries = computed(() => resolveEntries({ all: true, sort: "custom" }));
@@ -39,6 +40,9 @@ const sortItems = [
   { key: "recent", labelKey: "quick.sort.recent" },
   { key: "custom", labelKey: "quick.sort.custom" },
 ];
+const currentSortLabel = computed(
+  () => t(sortItems.find((item) => item.key === sortMode.value)?.labelKey ?? "quick.sort.default")
+);
 
 async function enterManage() {
   managing.value = true;
@@ -52,8 +56,13 @@ function exitManage() {
   resetPageTitleOverride();
 }
 
-async function onSortChange(key) {
+async function chooseSort(key) {
+  if (key === sortMode.value) {
+    sortDialogOpen.value = false;
+    return;
+  }
   await setSort(key);
+  sortDialogOpen.value = false;
 }
 
 async function onSave() {
@@ -102,10 +111,11 @@ onBeforeUnmount(resetPageTitleOverride);
     <ScPanel>
       <template #header>
         <div v-if="managing" class="manage-header">
-          <div class="manage-sort">
+          <button type="button" class="manage-sort-row" @click="sortDialogOpen = true">
             <span class="manage-label">{{ $t("quick.sort.title") }}</span>
-            <ScSegmented :model-value="sortMode" :items="sortItems" :columns="2" @change="onSortChange" />
-          </div>
+            <span class="manage-sort-value">{{ currentSortLabel }}</span>
+            <ScIcon name="chevron_right" :size="18" color="var(--sc-on-surface-hint)" />
+          </button>
           <p class="qm-hint">
             {{ $t("quick.manager.limit", { count: selectedCount, max: HOME_GRID_LIMIT }) }}
           </p>
@@ -157,6 +167,14 @@ onBeforeUnmount(resetPageTitleOverride);
         <ScButton type="primary" size="small" @click="onConfirm">{{ $t("common.action.confirm") }}</ScButton>
       </template>
     </ScDialog>
+
+    <ScChoiceDialog
+      v-model:open="sortDialogOpen"
+      :title="$t('quick.sort.title')"
+      :items="sortItems"
+      :value="sortMode"
+      @select="chooseSort"
+    />
   </ScPage>
 </template>
 
@@ -239,14 +257,32 @@ onBeforeUnmount(resetPageTitleOverride);
   color: var(--sc-primary-strong);
 }
 
-.manage-sort {
+.manage-sort-row {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: var(--sc-space-2);
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sc-on-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.manage-sort-row:active {
+  opacity: 0.7;
 }
 
 .manage-label {
+  flex: 1;
   color: var(--sc-on-surface-variant);
+  font-size: 13px;
+}
+
+.manage-sort-value {
+  color: var(--sc-primary);
   font-size: 13px;
 }
 

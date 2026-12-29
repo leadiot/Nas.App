@@ -4,6 +4,7 @@ import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScFab from "@/components/ScFab.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
@@ -12,7 +13,7 @@ import ScCard from "@/components/ScCard.vue";
 import ScList from "@/components/ScList.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
-import ScSelect from "@/components/ScSelect.vue";
+import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import {
   noteCatDelete,
   noteCatList,
@@ -41,6 +42,32 @@ import { useBackHandler } from "@/composables/useBackHandler";
 
 const PAGE_SIZE = 20;
 const VIEW_MODE_KEY = "notes.onlyPinned";
+const ADD_MENU_ITEMS = [
+  { key: NOTE_TYPE.TEXT, labelKey: "app.notes.typeText" },
+  { key: NOTE_TYPE.HTML, labelKey: "app.notes.typeHtml" },
+  { key: NOTE_TYPE.MARKDOWN, labelKey: "app.notes.typeMarkdown" },
+];
+
+/** 左滑操作：置顶 / 取消置顶 + 删除；选择模式下禁用左滑，改用勾选。 */
+function swipeActions(row) {
+  return [
+    { key: "pinned", label: t(row.pinned ? "app.notes.unpinned" : "app.notes.pinned"), icon: "push_pin" },
+    { key: "delete", label: t("common.action.delete"), variant: "danger" },
+  ];
+}
+
+async function onSwipeAction(row, key) {
+  if (key === "pinned") {
+    try {
+      await noteSave({ ...row, pinned: !row.pinned });
+      await load();
+    } catch (e) {
+      error.value = errorText(e);
+    }
+  } else if (key === "delete") {
+    requestDelete(row);
+  }
+}
 
 const rows = ref([]);
 const keyword = ref("");
@@ -54,6 +81,7 @@ const editor = ref(false);
 const active = ref(false);
 const syncing = ref(false);
 const fileInput = ref(null);
+const fab = ref(null);
 const PALETTE = ["#6BA8A0", "#D4A574", "#94B98A", "#7D9BB8", "#A79BC4", "#C99996"];
 const cats = ref([]);
 const onlyPinned = ref(false);
@@ -64,7 +92,6 @@ const folderTarget = ref(null);
 const pendingCatDelete = ref(null);
 const form = ref({ id: "", types: NOTE_TYPE.TEXT, catId: "0", title: "", content: "", folder: "", source: "", color: 0, sourceId: "", reminderTime: 0, priority: 0, pinned: false, archived: false });
 const original = ref("");
-const editorType = ref(NOTE_TYPE.TEXT);
 // 正文按 Markdown 源码保存，预览只读渲染，不改变存储格式
 const previewMode = ref(false);
 const contentEl = ref(null);
@@ -148,26 +175,25 @@ function summaryText(row) {
 }
 
 const menuItems = computed(() => {
-  // 与原生端一致：同步在正常模式和选择模式下都可用。
+  // 选择模式下不提供同步，仅保留选择/导出相关操作。
   if (selectMode.value) {
     return [
-      { key: "sync", labelKey: "common.action.sync" },
       { key: "selectAll", labelKey: "common.action.selectAll" },
       { key: "invert", labelKey: "common.action.invertSelection" },
       { key: "exit", labelKey: "common.action.exitSelect" },
+      { key: "divider3", divider: true },
       { key: "exportFile", labelKey: "common.action.exportFile" },
     ];
   }
   return [
     { key: "viewAll", labelKey: "app.notes.viewAll", selected: !onlyPinned.value },
     { key: "viewPinned", labelKey: "app.notes.viewPinned", selected: onlyPinned.value },
-    { key: "divider", divider: true },
-    { key: "setFolder", labelKey: "app.notes.setFolder" },
     { key: "manageFolders", labelKey: "app.notes.manageFolders" },
-    { key: "divider2", divider: true },
+    { key: "divider1", divider: true },
     { key: "sync", labelKey: "common.action.sync" },
-    { key: "importFile", labelKey: "common.action.importFile" },
     { key: "select", labelKey: "common.action.select" },
+    { key: "divider2", divider: true },
+    { key: "importFile", labelKey: "common.action.importFile" },
   ];
 });
 
@@ -193,11 +219,10 @@ function normalizeNoteType(value) {
   return type === NOTE_TYPE.HTML || type === NOTE_TYPE.MARKDOWN ? type : NOTE_TYPE.TEXT;
 }
 
-function blankForm() {
-  // 随手速记默认纯文本，需要时再切换富文本或 Markdown
-  form.value = { id: "", types: NOTE_TYPE.TEXT, catId: "0", title: "", content: "", folder: "", source: "", color: 0, sourceId: "", reminderTime: 0, priority: 0, pinned: false, archived: false };
+function blankForm(type = NOTE_TYPE.TEXT) {
+  // 随手速记默认纯文本，新建时可从 FAB 弹出菜单选择富文本或 Markdown
+  form.value = { id: "", types: normalizeNoteType(type), catId: "0", title: "", content: "", folder: "", source: "", color: 0, sourceId: "", reminderTime: 0, priority: 0, pinned: false, archived: false };
   original.value = "";
-  editorType.value = NOTE_TYPE.TEXT;
 }
 
 async function loadCats() {
@@ -273,24 +298,8 @@ async function confirmCatDelete() {
   }
 }
 
-/** 切换格式时兼容内容形态，避免标签源码或标记泄漏。 */
-function onTypeChange() {
-  const next = normalizeNoteType(form.value.types);
-  const prev = normalizeNoteType(editorType.value);
-  editorType.value = next;
-  if (next === prev) return;
-  let value = form.value.content || "";
-  if (prev === NOTE_TYPE.HTML && next !== NOTE_TYPE.HTML) {
-    value = htmlToText(value);
-  } else if (prev !== NOTE_TYPE.HTML && next === NOTE_TYPE.HTML) {
-    const esc = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    value = value.split(/\r?\n/).map((line) => `<div>${esc(line) || "<br>"}</div>`).join("");
-  }
-  form.value.content = value;
-}
-
-function openCreate() {
-  blankForm();
+function openCreate(type = NOTE_TYPE.TEXT) {
+  blankForm(type);
   previewMode.value = false;
   editor.value = true;
 }
@@ -312,13 +321,12 @@ function openEdit(row) {
     archived: Boolean(row.archived),
   };
   original.value = JSON.stringify(form.value);
-  editorType.value = form.value.types;
   previewMode.value = false;
   editor.value = true;
 }
 
 async function save() {
-  // 标题由正文首行自动回填，不设独立标题输入框
+  // 优先使用手动填写的标题；留空时由正文首行自动回填
   let plain = String(form.value.content || "").replace(/\r/g, "");
   if (form.value.types === NOTE_TYPE.HTML) {
     plain = htmlToText(plain);
@@ -328,13 +336,14 @@ async function save() {
   const derived = Array.from(
     plain.split("\n").map((line) => line.trim()).find(Boolean) || "",
   ).slice(0, 256).join("");
-  form.value.title = derived || form.value.title.trim() || t("app.notes.untitled");
-  const title = form.value.title.trim();
   const content = form.value.content.trim();
-  if (!title && !content) {
+  const rawTitle = form.value.title.trim();
+  if (!rawTitle && !content) {
     error.value = t("app.notes.emptyContent");
     return;
   }
+  const title = rawTitle || derived || t("app.notes.untitled");
+  form.value.title = title;
   try {
     const saved = await noteSave({ ...form.value, title, content });
     form.value = {
@@ -569,11 +578,6 @@ function exportRows(format) {
 }
 
 const editorMenu = computed(() => [
-  {
-    key: "pinned",
-    labelKey: form.value.pinned ? "app.notes.unpinned" : "app.notes.pinned",
-  },
-  { key: "setFolder", labelKey: "app.notes.setFolder" },
   { key: "manageFolders", labelKey: "app.notes.manageFolders" },
   { key: "divider", divider: true },
   { key: "delete", labelKey: "common.action.delete", danger: true, disabled: !form.value.id },
@@ -608,7 +612,6 @@ async function setViewMode(pinnedOnly) {
 function onMenu(key) {
   if (key === "viewAll") setViewMode(false);
   else if (key === "viewPinned") setViewMode(true);
-  else if (key === "setFolder") openFolderDialog(false);
   else if (key === "manageFolders") openFolderDialog(true);
   else if (key === "sync") sync();
   else if (key === "importFile") fileInput.value?.click();
@@ -649,39 +652,54 @@ onDeactivated(() => {
     <template v-if="!editor">
       <ScPanel surface>
         <ScList variant="cards">
-          <ScCard v-for="row in visible" :key="row.id" flush>
-            <span
-              class="cell-rail"
-              :style="{ background: catColor(row.catId) || 'transparent' }"
-            ></span>
-            <div class="ap-card-btn" @click="selectMode ? toggleSelect(row) : openEdit(row)">
-              <input
-                v-if="selectMode"
-                type="checkbox"
-                class="ap-check"
-                :checked="selected.includes(row.id)"
-                @click.stop="toggleSelect(row)"
-              />
-              <div class="cell-body">
-                <div class="notes-title">
-                  <span class="cell-title">{{ row.title || $t("app.notes.untitled") }}</span>
-                  <span v-if="row.pinned" class="ap-star">★</span>
+          <ScSwipeRow
+            v-for="row in visible"
+            :key="row.id"
+            class="notes-swipe"
+            :actions="selectMode ? [] : swipeActions(row)"
+            @action="(key) => onSwipeAction(row, key)"
+            @click="selectMode ? toggleSelect(row) : openEdit(row)"
+          >
+            <ScCard flush>
+              <span
+                class="cell-rail"
+                :style="{ background: catColor(row.catId) || 'transparent' }"
+              ></span>
+              <div class="ap-card-btn">
+                <input
+                  v-if="selectMode"
+                  type="checkbox"
+                  class="ap-check"
+                  :checked="selected.includes(row.id)"
+                  @click.stop="toggleSelect(row)"
+                />
+                <div class="cell-body">
+                  <div class="notes-title">
+                    <span class="cell-title">{{ row.title || $t("app.notes.untitled") }}</span>
+                    <ScIcon v-if="row.pinned" class="ap-star" name="push_pin" :filled="true" size="14" />
+                  </div>
+                  <span class="cell-sub">{{ summaryText(row) || "—" }}</span>
+                  <span class="cell-meta">
+                    <span>{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
+                    <span class="cell-tag">{{ row.source || "nas" }}</span>
+                  </span>
                 </div>
-                <span class="cell-sub">{{ summaryText(row) || "—" }}</span>
-                <span class="cell-meta">
-                  <span>{{ formatShortTime(row.modifyTime || row.createTime) }}</span>
-                  <span v-if="catName(row.catId)" class="cell-tag" :style="{ borderColor: catColor(row.catId) }">{{ catName(row.catId) }}</span>
-                </span>
               </div>
-            </div>
-          </ScCard>
+            </ScCard>
+          </ScSwipeRow>
         </ScList>
         <!-- 标准 ScLoadMore：上滑加载 + 加载中 / 没有更多数据了三态；本地切片无请求中态，loading 恒 false -->
         <ScLoadMore :has-more="hasMore" :count="visible.length" @load="loadMore" />
-        <p v-if="!visible.length" class="ap-empty notes-empty" @click="openCreate">{{ $t("app.notes.empty") }}</p>
+        <p v-if="!visible.length" class="ap-empty notes-empty" @click="fab?.open()">{{ $t("app.notes.empty") }}</p>
       </ScPanel>
 
-      <ScFab v-if="!selectMode" :aria-label="$t('app.notes.new')" @click="openCreate">
+      <ScFab
+        v-if="!selectMode"
+        ref="fab"
+        :items="ADD_MENU_ITEMS"
+        :aria-label="$t('app.notes.new')"
+        @select="openCreate"
+      >
         <ScIcon name="add" />
       </ScFab>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importFile" />
@@ -689,22 +707,45 @@ onDeactivated(() => {
 
     <ScFullscreenDialog v-else :open="true" :title='form.id ? $t("app.notes.edit") : $t("app.notes.new")' :back="requestCloseEditor" body-class="notes-editor-body">
       <template #actions>
-        <button type="button" style="width: auto; padding: 0 12px" @click="save">{{ $t("common.action.save") }}</button>
+        <ScPopupMenu :items="editorMenu" align="end" :aria-label="$t('app.notes.more')" @select="onEditorMenu" />
+      </template>
+      <template #footer>
+        <div class="notes-footer">
+          <ScButton type="primary" block @click="save">{{ $t("common.action.save") }}</ScButton>
+        </div>
       </template>
         <div class="notes-bar">
-          <ScSelect v-model.number="form.types" class="notes-type" @change="onTypeChange">
-            <option :value="NOTE_TYPE.TEXT">{{ $t("app.notes.typeText") }}</option>
-            <option :value="NOTE_TYPE.HTML">{{ $t("app.notes.typeHtml") }}</option>
-            <option :value="NOTE_TYPE.MARKDOWN">{{ $t("app.notes.typeMarkdown") }}</option>
-          </ScSelect>
-          <span v-if="catName(form.catId)" class="notes-cat-label" :style="{ borderColor: catColor(form.catId) }">
-            {{ catName(form.catId) }}
-          </span>
-          <span class="ap-md-spacer"></span>
-          <button type="button" class="notes-star" :title="$t('app.notes.pinned')" @click="onEditorMenu('pinned')">
-            {{ form.pinned ? "★" : "☆" }}
-          </button>
-          <ScPopupMenu :items="editorMenu" align="end" @select="onEditorMenu" />
+          <ScInputGroup class="notes-title-group">
+              <ScButton
+                icon
+                :title="$t(form.pinned ? 'app.notes.unpinned' : 'app.notes.pinned')"
+                :aria-label="$t(form.pinned ? 'app.notes.unpinned' : 'app.notes.pinned')"
+                @click="onEditorMenu('pinned')"
+              >
+                <ScIcon
+                  class="notes-star"
+                  :class="{ active: form.pinned }"
+                  name="push_pin"
+                  :filled="form.pinned"
+                  size="18"
+                />
+              </ScButton>
+            <input
+              v-model="form.title"
+              class="input notes-title-input"
+              type="text"
+              :placeholder="$t('app.notes.titlePlaceholder')"
+              maxlength="256"
+            />
+            <ScButton
+              :title="$t('app.notes.setFolder')"
+              :aria-label="$t('app.notes.setFolder')"
+              @click="onEditorMenu('setFolder')"
+            >
+              <ScIcon name="folder" />
+              <span class="notes-cat-name">{{ catName(form.catId) || $t("app.notes.folderDefault") }}</span>
+            </ScButton>
+          </ScInputGroup>
         </div>
         <ScCard bare class="notes-content" style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 16px; ">
           <template v-if="form.types === NOTE_TYPE.HTML">
@@ -846,6 +887,12 @@ onDeactivated(() => {
   padding: 12px 16px;
 }
 
+/* 卡片自带圆角与背景，滑动行容器透明以免圆角处露出底色 */
+.notes-swipe,
+.notes-swipe :deep(.sc-swipe__front) {
+  background: transparent;
+}
+
 .notes-title {
   display: flex;
   align-items: center;
@@ -858,11 +905,8 @@ onDeactivated(() => {
 }
 
 .notes-title .ap-star {
-  width: 16px;
-  height: 16px;
-  font-size: 16px;
-  line-height: 16px;
-  text-align: center;
+  flex: none;
+  color: #d4a574;
 }
 
 .notes-empty {
@@ -927,30 +971,41 @@ onDeactivated(() => {
 .notes-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 16px;
-  border-bottom: 1px solid var(--sc-outline);
 }
 
-.notes-type {
-  width: 108px;
+.notes-title-group {
+  flex: 1;
+  width: 0;
 }
 
-.notes-cat-label {
-  padding: 2px 8px;
-  border-left: 3px solid var(--sc-outline);
-  border-radius: 4px;
-  background: var(--sc-primary-soft);
-  font-size: 12px;
-  color: var(--sc-on-surface-hint);
+.notes-title-group > .input {
+  flex: 1;
+  width: 0;
+}
+
+.notes-title-group > :deep(.sc-button--icon) {
+  height: 32px;
+  min-height: 32px;
+}
+
+.notes-cat-name {
+  max-width: 76px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .notes-star {
-  border: 0;
-  background: transparent;
+  color: var(--sc-on-surface-hint);
+}
+
+.notes-star.active {
   color: #d4a574;
-  font-size: 18px;
-  cursor: pointer;
+}
+
+.notes-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--sc-outline);
 }
 
 .notes-text-body,

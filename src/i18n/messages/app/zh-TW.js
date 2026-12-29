@@ -249,7 +249,7 @@ export default {
   "app.notes.untitled": "未命名筆記",
   "app.notes.yes": "是",
 
-  "app.notes.viewAll": "全部",
+  "app.notes.viewAll": "显示全部",
   "app.notes.viewPinned": "僅看置頂",
   "app.notes.more": "更多",
   "app.notes.noteList": "便籤清單",
@@ -270,6 +270,7 @@ export default {
   "app.notes.folderOnlineOnly": "目錄需連線管理，建立與修改將直接儲存到服務端",
 
   "app.notes.unpinned": "取消置頂",
+  "app.notes.exportFile": "匯出為檔案",
   "app.notes.exportJson": "匯出 JSON 備份",
   "app.notes.exportMd": "匯出 Markdown",
   "app.notes.exportTxt": "匯出純文字",

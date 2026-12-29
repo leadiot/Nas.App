@@ -1,6 +1,7 @@
 <!-- 便签列表面板：供桌面两栏与极窄抽屉共用，避免两处重复渲染。 -->
 <script setup>
 import { t } from "@/i18n";
+import ScIcon from "@/components/ScIcon.vue";
 
 const props = defineProps({
   notes: { type: Array, default: () => [] },
@@ -47,7 +48,7 @@ function displayTitle(note) {
         <span class="note-rail" :style="{ background: catColor(note.catId) || 'transparent' }"></span>
         <span class="note-item-head">
           <span class="note-item-title">
-            <span v-if="note.pinned" class="note-star">★</span>
+            <ScIcon v-if="note.pinned" class="note-star" name="push_pin" :filled="true" size="12" />
             {{ displayTitle(note) }}
           </span>
           <span class="note-item-time">{{ formatTime(note.updateTime) }}</span>
@@ -136,11 +137,7 @@ function displayTitle(note) {
 }
 
 .note-star {
-  color: #d4a574;
-  font-size: 12px;
-}
-
-.note-star.active {
+  flex: none;
   color: #d4a574;
 }
 
