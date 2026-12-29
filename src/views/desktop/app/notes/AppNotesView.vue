@@ -5,6 +5,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScDrawer from "@/components/ScDrawer.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -28,6 +29,7 @@ import { t } from "@/i18n";
 import { NOTE_TYPE } from "@/enums";
 import { errorText } from "@/utils/format";
 import MarkdownEditor from "./MarkdownEditor.vue";
+import NoteListPanel from "./NoteListPanel.vue";
 import PlainTextEditor from "./PlainTextEditor.vue";
 import RichTextEditor from "./RichTextEditor.vue";
 
@@ -39,6 +41,8 @@ const SAVE_STATE = {
 
 const PALETTE = ["#6BA8A0", "#D4A574", "#94B98A", "#7D9BB8", "#A79BC4", "#C99996"];
 const VIEW_MODE_KEY = "notes.onlyPinned";
+const LIST_EXPANDED_KEY = "notes.listExpanded";
+const NARROW_QUERY = "(max-width: 760px)";
 
 const notes = ref([]);
 const cats = ref([]);
@@ -62,10 +66,14 @@ const folderTarget = ref(null);
 const folderAssign = ref(false);
 const syncing = ref(false);
 const notice = ref("");
+const listExpanded = ref(true);
+const listDrawerOpen = ref(false);
+const isNarrow = ref(false);
 usePageToast({ error, notice });
 
 let saveTimer = null;
 let saving = false;
+let narrowQuery = null;
 
 const visibleNotes = computed(() =>
   notes.value.filter((note) => !note.archived && (!onlyPinned.value || note.pinned)),
@@ -103,16 +111,6 @@ const lineCount = computed(() => (plainContent.value ? plainContent.value.split(
 const dirty = computed(
   () => saveState.value === SAVE_STATE.unsaved || saveState.value === SAVE_STATE.saving,
 );
-
-function formatTime(value) {
-  if (!value) return "";
-  const date = new Date(Number(value));
-  const now = new Date();
-  if (date.toDateString() === now.toDateString()) {
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  }
-  return date.toLocaleDateString([], { month: "2-digit", day: "2-digit" });
-}
 
 function displayTitle(note) {
   return note.title || t("app.notes.untitled");
@@ -200,6 +198,7 @@ async function load(keepId = "") {
 }
 
 async function selectNote(note) {
+  listDrawerOpen.value = false;
   if (current.value?.id === note.id) return;
   await flushSave();
   try {
@@ -321,6 +320,14 @@ const headerMenu = computed(() => [
     labelKey: "app.notes.viewPinned",
     selected: onlyPinned.value,
   },
+  {
+    key: "toggleList",
+    labelKey: isNarrow.value
+      ? "app.notes.noteList"
+      : listExpanded.value
+        ? "app.notes.hideList"
+        : "app.notes.showList",
+  },
   { key: "divider", divider: true },
   { key: "sync", labelKey: "common.action.sync", disabled: syncing.value || loading.value },
   { key: "exportJson", labelKey: "app.notes.exportJson" },
@@ -346,9 +353,28 @@ async function setViewMode(pinnedOnly) {
   }
 }
 
+function onListToggle() {
+  if (isNarrow.value) {
+    listDrawerOpen.value = true;
+    return;
+  }
+  listExpanded.value = !listExpanded.value;
+  setSetting(LIST_EXPANDED_KEY, listExpanded.value ? "1" : "0").catch((e) => {
+    error.value = errorText(e);
+  });
+}
+
+function onNarrowChange(event) {
+  isNarrow.value = event.matches;
+  if (!event.matches) {
+    listDrawerOpen.value = false;
+  }
+}
+
 function onHeaderMenu(key) {
   if (key === "viewAll") setViewMode(false);
   else if (key === "viewPinned") setViewMode(true);
+  else if (key === "toggleList") onListToggle();
   else if (key === "sync") syncRemote();
   else if (key === "importJson") fileInput.value?.click();
   else if (key.startsWith("export")) exportNotes(key.slice(6).toLowerCase());
@@ -499,7 +525,7 @@ async function importJson(event) {
         content: String(item.content ?? ""),
         catId: category ? String(category.nasId) : "0",
         source: String(item.source ?? item.sourceApp ?? ""),
-        sourceId: item.sourceId ?? item.resId ?? "",
+        sourceId: item.sourceId ?? "",
         pinned: Boolean(item.pinned),
       });
       count += 1;
@@ -542,11 +568,19 @@ async function syncRemote() {
 }
 
 onMounted(async () => {
+  if (typeof window.matchMedia === "function") {
+    narrowQuery = window.matchMedia(NARROW_QUERY);
+    isNarrow.value = narrowQuery.matches;
+    narrowQuery.addEventListener?.("change", onNarrowChange);
+  }
   await Promise.all([
     load(),
     loadCats(),
     getSetting(VIEW_MODE_KEY)
       .then((value) => { onlyPinned.value = value === "1"; })
+      .catch(() => {}),
+    getSetting(LIST_EXPANDED_KEY)
+      .then((value) => { listExpanded.value = value !== "0"; })
       .catch(() => {}),
   ]);
   if (visibleNotes.value.length > 0) {
@@ -555,6 +589,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  narrowQuery?.removeEventListener?.("change", onNarrowChange);
   if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
@@ -583,33 +618,16 @@ onBeforeUnmount(() => {
     </template>
 
     <div class="note-layout" tabindex="-1" @keydown.ctrl.s.prevent="saveNow" @keydown.ctrl.n.prevent="createNote">
-      <aside class="note-list">
-        <div class="note-items">
-          <p v-if="loading" class="note-empty">{{ $t("common.state.loading") }}</p>
-          <p v-else-if="visibleNotes.length === 0" class="note-empty">{{ $t("app.notes.empty") }}</p>
-          <button
-            v-for="note in visibleNotes"
-            v-else
-            :key="note.id"
-            type="button"
-            class="note-item"
-            :class="{ active: current?.id === note.id }"
-            @click="selectNote(note)"
-          >
-            <span class="note-rail" :style="{ background: catColor(note.catId) || 'transparent' }"></span>
-            <span class="note-item-head">
-              <span class="note-item-title">
-                <span v-if="note.pinned" class="note-star">★</span>
-                {{ displayTitle(note) }}
-              </span>
-              <span class="note-item-time">{{ formatTime(note.updateTime) }}</span>
-            </span>
-            <span class="note-item-preview">{{ note.preview || $t("app.notes.emptySummary") }}</span>
-            <span class="note-item-delete" :title="$t('common.action.delete')" @click.stop="requestDelete(note)">×</span>
-          </button>
-        </div>
-        <p class="note-count">{{ $t("app.notes.count", { count: visibleNotes.length }) }}</p>
-      </aside>
+      <NoteListPanel
+        v-if="!isNarrow && listExpanded"
+        class="note-list-panel"
+        :notes="visibleNotes"
+        :cats="cats"
+        :current-id="current?.id ?? ''"
+        :loading="loading"
+        @select="selectNote"
+        @delete="requestDelete"
+      />
 
       <section v-if="current" class="note-editor">
         <div class="note-bar">
@@ -658,6 +676,24 @@ onBeforeUnmount(() => {
         <p>{{ $t("app.notes.placeholder") }}</p>
       </section>
     </div>
+
+    <ScDrawer
+      v-if="isNarrow"
+      v-model:open="listDrawerOpen"
+      :title="$t('app.notes.noteList')"
+      placement="left"
+      width="min(320px, 85vw)"
+    >
+      <NoteListPanel
+        class="note-list-panel--drawer"
+        :notes="visibleNotes"
+        :cats="cats"
+        :current-id="current?.id ?? ''"
+        :loading="loading"
+        @select="selectNote"
+        @delete="requestDelete"
+      />
+    </ScDrawer>
 
     <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="importJson" />
 
@@ -743,84 +779,38 @@ onBeforeUnmount(() => {
 .note-layout {
   display: flex;
   flex: 1;
-  gap: 16px;
+  gap: 12px;
   min-height: 0;
   outline: none;
 }
 
-.note-list {
-  display: flex;
-  flex-direction: column;
-  width: 340px;
+/* 列表栏弹性限宽，始终为编辑区留出主要空间；极窄屏改由 ScDrawer 承载。 */
+.note-list-panel {
+  width: clamp(240px, 26%, 320px);
   flex: none;
-  border: 1px solid var(--sc-outline);
-  border-radius: 8px;
-  background: var(--sc-surface);
+}
+
+:deep(.sc-drawer__body) {
+  padding: 0;
   overflow: hidden;
 }
 
-.note-items {
+.note-list-panel--drawer {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.note-items::-webkit-scrollbar {
-  display: none;
-}
-
-.note-empty {
-  padding: 24px 12px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--sc-on-surface-hint);
-}
-
-.note-item {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
   width: 100%;
-  padding: 12px 30px 12px 14px;
-  border: none;
-  border-bottom: 1px solid var(--sc-outline);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
+  border: 0;
+  border-radius: 0;
 }
 
-.note-item:hover {
-  background: var(--hover);
-}
+@media (max-width: 1000px) {
+  .note-layout {
+    gap: 8px;
+  }
 
-.note-item.active {
-  background: var(--sc-primary-soft);
-}
-
-.note-rail {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 3px;
-  height: 100%;
-}
-
-.note-item-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.note-item-title {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--sc-on-surface);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  .note-list-panel {
+    width: clamp(200px, 28%, 260px);
+  }
 }
 
 .note-star {
@@ -830,52 +820,6 @@ onBeforeUnmount(() => {
 
 .note-star.active {
   color: #d4a574;
-}
-
-.note-item-time {
-  flex: none;
-  font-size: 11px;
-  color: var(--sc-on-surface-hint);
-}
-
-.note-item-preview {
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--sc-on-surface-hint);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.note-item-delete {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  color: var(--sc-on-surface-hint);
-  font-size: 14px;
-  line-height: 1;
-  opacity: 0;
-}
-
-.note-item:hover .note-item-delete {
-  opacity: 1;
-}
-
-.note-item-delete:hover {
-  background: var(--sc-error-soft);
-  color: var(--sc-error);
-}
-
-.note-count {
-  padding: 8px 12px;
-  border-top: 1px solid var(--sc-outline);
-  font-size: 12px;
-  color: var(--sc-on-surface-hint);
 }
 
 .note-editor {

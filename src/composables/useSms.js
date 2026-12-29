@@ -24,7 +24,6 @@ export function smsTypeLabel(type) {
 export function smsPayload(row, includeId = true) {
   const result = { id: includeId ? text(row?.id) : "" };
   for (const key of TEXT_FIELDS) result[key] = text(row?.[key]);
-  if (!result.sourceId) result.sourceId = text(row?.resId);
   for (const key of NUMBER_FIELDS) result[key] = Number(row?.[key] || 0) || 0;
   if (!result.type) result.type = 2;
   if (!result.date) result.date = Date.now();

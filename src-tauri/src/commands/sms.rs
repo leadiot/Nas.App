@@ -99,7 +99,6 @@ pub struct SmsInput {
     pub id: Option<String>,
     pub nas_id: String,
     pub sync_time: i64,
-    #[serde(alias = "resId")]
     pub source_id: Option<String>,
     pub address: String,
     pub body: String,
@@ -313,7 +312,7 @@ fn remote_sms(dto: &api::SyncSmsDto) -> crate::db::RemoteSms {
 }
 
 /// 原生端把扩展字段写在 os_params 里，这里按同一套键名回传。
-/// `source` / `resId` 已恢复顶层，不再双写。
+/// `source` / `sourceId` 已恢复顶层，不再双写。
 fn sms_os_params(model: &crate::db::nas_app_sms::Model) -> Map<String, String> {
     Map::from([
         ("person".to_string(), model.person.clone()),

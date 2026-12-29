@@ -6,6 +6,7 @@
 -->
 <script setup>
 import { onMounted, ref, watch } from "vue";
+import ScColorPicker from "@/components/ScColorPicker.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScSelect from "@/components/ScSelect.vue";
 
@@ -61,14 +62,13 @@ function restoreRange() {
   }
 }
 
-function applyColor(kind) {
+function applyColor(kind, value) {
   if (!savedRange.value) {
     return;
   }
   focusEditor();
   restoreRange();
   const command = kind === "foreground" ? "foreColor" : "hiliteColor";
-  const value = kind === "foreground" ? textColor.value : bgColor.value;
   document.execCommand(command, false, value);
   savedRange.value = null;
   syncFromDom();
@@ -145,15 +145,31 @@ defineExpose({ focus: focusEditor });
         <ScIcon name="format_strikethrough" />
       </button>
       <span class="note-toolbar-sep"></span>
-      <label class="md-btn rt-color" :title="$t('app.notes.rtForeColor')" @mousedown="saveRange">
-        <span class="rt-color-text">A</span>
-        <span class="rt-color-bar" :style="{ background: textColor }"></span>
-        <input v-model="textColor" type="color" @change="applyColor('foreground')" />
-      </label>
-      <label class="md-btn rt-color" :title="$t('app.notes.rtBgColor')" @mousedown="saveRange">
-        <span class="rt-color-fill" :style="{ background: bgColor }"></span>
-        <input v-model="bgColor" type="color" @change="applyColor('background')" />
-      </label>
+      <div class="md-btn rt-color" :title="$t('app.notes.rtForeColor')" @mousedown="saveRange">
+        <ScColorPicker
+          v-model="textColor"
+          :show-hex="false"
+          :aria-label="$t('app.notes.rtForeColor')"
+          @change="applyColor('foreground', $event)"
+        >
+          <template #trigger="{ color }">
+            <span class="rt-color-text">A</span>
+            <span class="rt-color-bar" :style="{ background: color }"></span>
+          </template>
+        </ScColorPicker>
+      </div>
+      <div class="md-btn rt-color" :title="$t('app.notes.rtBgColor')" @mousedown="saveRange">
+        <ScColorPicker
+          v-model="bgColor"
+          :show-hex="false"
+          :aria-label="$t('app.notes.rtBgColor')"
+          @change="applyColor('background', $event)"
+        >
+          <template #trigger="{ color }">
+            <span class="rt-color-fill" :style="{ background: color }"></span>
+          </template>
+        </ScColorPicker>
+      </div>
       <span class="note-toolbar-sep"></span>
       <button
         type="button"
@@ -239,18 +255,28 @@ defineExpose({ focus: focusEditor });
 
 .rt-color {
   position: relative;
-  flex-direction: column;
-  gap: 1px;
+  padding: 0;
   cursor: pointer;
 }
 
-.rt-color input[type="color"] {
+/*
+ * ScColorPicker 以 trigger 插槽承接外观：让组件内部的透明原生取色层铺满整个
+ * 26px 工具栏按钮，点击 / 键盘行为与原原生 input[type=color] 一致。
+ */
+.rt-color :deep(.sc-color-picker) {
+  gap: 0;
+}
+
+.rt-color :deep(.sc-color-picker__swatch) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  opacity: 0;
-  cursor: pointer;
+  flex-direction: column;
+  gap: 1px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .rt-color-text {

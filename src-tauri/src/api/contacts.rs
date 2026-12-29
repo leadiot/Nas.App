@@ -80,7 +80,7 @@ pub struct SyncContactDto {
     pub create_time: i64,
     #[serde(alias = "updateTime", deserialize_with = "super::de::i64_or_string")]
     pub update_time: i64,
-    #[serde(alias = "sourceId", alias = "resId", alias = "res_id")]
+    #[serde(alias = "sourceId")]
     pub source_id: Option<String>,
     pub name: String,
     #[serde(alias = "firstName")]
@@ -185,7 +185,7 @@ mod tests {
                 "row_status":"1",
                 "create_time":"10",
                 "update_time":"20",
-                "res_id":"system-1",
+                "source_id":"system-1",
                 "name":"原生联系人",
                 "first_name":"名",
                 "photo_thumb_uri":"content://thumb/1",
@@ -220,7 +220,7 @@ mod tests {
                 "rowStatus":"1",
                 "createTime":"30",
                 "updateTime":"40",
-                "resId":"system-2",
+                "sourceId":"system-2",
                 "firstName":"名",
                 "middleName":"中",
                 "lastName":"姓",
@@ -284,7 +284,7 @@ mod tests {
         assert_eq!(value["source_id"], "res");
         assert_eq!(value["source"], "microsoft");
         assert_eq!(value["os_params"]["photoUri"], "content://photo/1");
-        assert!(value["os_params"].get("resId").is_none());
+        assert!(value["os_params"].get("sourceId").is_none());
         assert!(value["os_params"].get("source").is_none());
     }
 
@@ -306,7 +306,7 @@ mod tests {
         );
 
         let legacy: SyncContactDto = serde_json::from_str(
-            r#"{"name":"旧联系人","resId":"7","os_params":{"source":"System Contacts"}}"#,
+            r#"{"name":"旧联系人","source_id":"7","os_params":{"source":"System Contacts"}}"#,
         )
         .expect("deserialize legacy contact");
         assert_eq!(

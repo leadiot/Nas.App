@@ -122,7 +122,6 @@ pub struct ContactInput {
     pub im_addresses: Vec<Map<String, String>>,
     pub dates: Vec<Map<String, String>>,
     pub source: Option<String>,
-    #[serde(alias = "resId")]
     pub source_id: Option<String>,
 }
 

@@ -124,7 +124,7 @@ pub struct NoteInput {
     pub priority: i32,
     #[serde(default)]
     pub reminder_time: i64,
-    #[serde(default, alias = "resId")]
+    #[serde(default)]
     pub source_id: Option<String>,
 }
 

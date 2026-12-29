@@ -72,7 +72,6 @@ export function contactEntries(row, group, keepBlank = false) {
 export function contactPayload(row, includeId = true) {
   const result = { id: includeId ? text(row?.id) : "" };
   for (const key of TEXT_FIELDS) result[key] = text(row?.[key]);
-  if (!result.sourceId) result.sourceId = text(row?.resId);
   if (!includeId && !result.sourceId && row?.id) result.sourceId = text(row.id);
   if (!includeId && !result.website && Array.isArray(row?.websites)) {
     const first = row.websites[0];

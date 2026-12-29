@@ -10,13 +10,13 @@
 
 | 项 | 结论 |
 | --- | --- |
-| 一级侧栏 | 移除，不做折叠开关；桌面为「列表 + 编辑器」两栏，移动端为便签流 + 全屏编辑器 |
+| 一级侧栏 | 筛选侧栏移除，不做独立折叠开关（列表开关收进「更多」菜单）；桌面主区为「便签列表 + 编辑器」两栏（列表栏弹性限宽、可折叠，极窄窗口改抽屉），移动端为便签流 + 全屏编辑器 |
 | 全部 / 仅看置顶 | 收进「更多」菜单，列表头部与移动端小屏不再有分段筛选控件；选中项显示 ✓，筛选状态按设备记忆在 `scm_config`（键 `notes.onlyPinned`） |
 | 默认格式 | 纯文本（`types=1`），编写时按需切换富文本 HTML（`types=2`）或 Markdown（`types=3`），切换时做内容兼容转换 |
 | 归档 | 当前未使用，UI 零露出；字段保留原样透传 |
 | 可见属性 | 仅正文、置顶、目录；标题由正文首行自动回填（≤256 字符），满足服务端 `[Required]` |
 | 同步与备份 | 收进「更多」菜单：手动同步、JSON / Markdown / TXT 导入导出；列表不显示「未同步」徽标 |
-| 目录 | 建立 `nas_app_notes_cat` 目录表独立同步目录名与颜色；目录变更在线直连 `/NasSyncNotesCat/Push` 并以服务端 `nas_id` 落本地，非联网禁止创建/修改；便签 `cat_id` 存目录 `nas_id`，`folder` 仅作安卓兼容字段透传 |
+| 目录 | 服务端建立 `scm_sys_notes_cat` 目录主档独立同步目录名与颜色（客户端本地表仍名 `nas_app_notes_cat`）；目录变更在线直连 `/NasSyncNotesCat/Push` 并以服务端 `nas_id` 落本地，非联网禁止创建/修改；便签 `cat_id` 存目录 `nas_id`，`folder` 仅作安卓兼容字段透传 |
 | source / sourceId 口径 | 便签、联系人、短信的 `source`（来源**品牌代码**：`nas` / `xiaomi` / `oppo` / `huawei` 等，不同品牌对三类数据的属性定义不同，直接创建为 `nas`）与 `sourceId`（来源系统真实 ID，恢复时用于更新指定系统 ID，以区别于文件 `resId`）恢复为顶层字段，不写进 `os_params`、不双写；Pull 以顶层为准，仅历史原生数据在 `os_params` 中时兜底读取 |
 | OS 属性口径 | 其余与操作系统相关且应用本身不支持的属性，一律只放 `os_params` 字符串字典，不占 Push 顶层、不双写；Pull 保持 `os_params` 优先、顶层兜底 |
 
@@ -24,19 +24,19 @@
 
 ## 目录模型与同步
 
-### 服务端（Nas.Net）
+### 服务端（Scm.Net 框架 + Nas.Net）
 
-- `NasDbHelper.VER` 19 → 20，`DATE = 2026-12-29`。
-- 两份 `nas-init.sql` 与两份 `nas-upgrade.sql` 追加 `Ver:20`：新建 `nas_app_notes_cat` 表、`nas_app_notes_cat(sync_time)` 与 `scm_sys_notes(cat_id)` 索引。
-- 新增 `SyncAppNotesCatDto`（`name / color / od / terminal_id`，继承 `NasSyncDataDto`）与 `NasAppNotesCatDao`（`[SugarTable("nas_app_notes_cat")]`，继承 `ScmUserDataDao, ISyncDao`）。
-- 新增 `NasSyncNotesCatService`，动态 WebAPI 暴露 `/NasSyncNotesCat/Pull|Push`；按 `user_id` 共享目录，LWW + 标记删除；删除目录时级联把其下 `scm_sys_notes.cat_id` 归为 `ScmEnv.DEFAULT_ID` 并推进 `sync_time`。
+- `ScmDbHelper.VER` 13 → 14，`DATE = 2026-12-29`：两份 `scm-init.sql` 与两份 `scm-upgrade.sql` 追加 `Ver:14`，建 `scm_sys_notes_cat` 表及 `IDX_scm_sys_notes_cat_sync_time` / `IDX_scm_sys_notes_cat_id` 索引，并把 `scm_sys_notes_terminal` / `scm_sys_contacts_terminal` / `scm_sys_sms` 三张表的 `res_id` 列改名为 `source_id`。
+- 便签目录主档归属 Scm.Net 框架：`ScmSysNotesCatDao`（`[SugarTable("scm_sys_notes_cat")]`，命名空间 `Com.Scm.Sys.Notes`，继承 `ScmUserDataDao, ISyncDao`）替代原 Nas.Net 的 `NasAppNotesCatDao`。`SyncAppNotesCatDto`（`name / color / od / terminal_id`，继承 `NasSyncDataDto`）与 `NasSyncNotesCatService` 留在 Nas.Net，动态 WebAPI 暴露 `/NasSyncNotesCat/Pull|Push`；按 `user_id` 共享目录，LWW + 标记删除；删除目录时级联把其下 `scm_sys_notes.cat_id` 归为 `ScmEnv.DEFAULT_ID` 并推进 `sync_time`。
+- `NasDbHelper.VER` 20 → 21，`DATE = 2026-12-29`：两份 `nas-init.sql` 移除旧 `nas_app_notes_cat` 索引；两份 `nas-upgrade.sql` 的 `Ver:20` 收敛为说明，`Ver:21` 幂等确保 `scm_sys_notes_cat` 存在，将曾由 `Ver:20` 创建的存量 `nas_app_notes_cat` 目录迁入并删除旧表与旧索引。
 - `SyncAppNotesDto` 增加独立字段 `public long cat_id`；`NasSyncNotesService.UpdateNotes` 将非法 `cat_id` 归一为 `ScmEnv.DEFAULT_ID`（`1000000000000000001`），Create 路径由 `ScmSysNotesDao.CheckNotNull()` 归一。
+- `Scm.Net` 的 `source` 字段注释统一为品牌代码口径（默认 `nas`），`ScmSysNotesService` / `ScmSysContactsService` / `ScmSysSmsService` 的 `SOURCE_WEB` 常量值由 `"Nas.Web"` 调整为 `"nas"`。
 - `folder` 保留原字段不解释，避免影响 Android 系统便签兼容。
 
 ### 客户端本地库（Nas.App）
 
 - `DB_VER` 31 → 32 → 33，`DB_VER_DATE = 2026-12-29`。
-- `from < 32` 迁移：建 `nas_app_notes_cat` 表；`nas_app_notes` 增加 `cat_id bigint DEFAULT 0`；`from < 12` 的历史迁移 INSERT 显式补 `cat_id = 0`。
+- `from < 32` 迁移：建 `nas_app_notes_cat` 表（客户端本地表名不变，仅服务端目录主档归属 Scm.Net 的 `scm_sys_notes_cat`）；`nas_app_notes` 增加 `cat_id bigint DEFAULT 0`；`from < 12` 的历史迁移 INSERT 显式补 `cat_id = 0`。
 - `from < 33` 迁移：`nas_app_notes` / `nas_app_contacts` / `nas_app_sms` 三张表的 `res_id` 列改名为 `source_id`（与文件资源 `res_id` 区分）。
 - `INDEX_SQL` 新增 `IDX_nas_app_notes_cat_id`、`IDX_nas_app_notes_cat_sync_time`。
 - `nas_app_notes_cat` 字段：`id / name / color / od / nas_id / modify_time / row_delete / sync_time / sync_handle / sync_result / sync_message / row_status / create_time / update_time`。`color` 为预设色板 hex（`#6BA8A0` 等），空串表示无色条。
@@ -58,8 +58,8 @@
 | `source` | 内容来源**品牌代码**，开放集合（与服务端 `[StringLength(16)]` 对齐），如 `nas` / `xiaomi` / `oppo` / `vivo` / `huawei` / `honor` / `samsung` / `oneplus` / `realme` / `meizu` / `apple` / `microsoft` / `google` 等；应用内直接创建统一为 `nas`，系统导入按设备品牌记录（Android 桥接层传 `Build.MANUFACTURER`）。不同品牌对便签、联系人、短信的属性定义可能不同，品牌代码用于区分属性 schema，其余品牌属性放 `os_params`；空值、仅有操作系统名的泛化值（`android` / `System Contacts` / `System Sms`）及非法自由文本均归 `nas`，常见 ROM / 系统 / 历史名称映射到品牌代码（`MIUI Notes` → `xiaomi`、`ColorOS` → `oppo`、`iOS` → `apple`、`Windows` → `microsoft`） |
 | `sourceId` | 来源系统中的真实 ID（如 Android 便签 / 短信 `_ID`、通讯录 `contact._ID`），配合 `source` 唯一定位来源记录，用于恢复到原系统时更新指定系统记录而非新建副本；Nas.App 直接创建且尚无系统 ID 时可为空（联系人 / 短信沿用本地稳定编号）。旧名 `resId` 已全部更名，避免与文件资源 `resId` 混淆 |
 
-Pull 解析：`source` / `sourceId` 以顶层为准，仅顶层为空且历史原生数据写在 `os_params` 时回退读取 `source` / `sourceId` / `resId`；其余 OS 属性仍按 `os_params` 优先、顶层兜底。Push 组装：顶层取自本地 `source` / `source_id`，`os_params` 不再包含 `source` / `sourceId`。本地 `db` 层通过 `api::app_source::normalize` 统一把来源归一为品牌代码（空值默认 `nas`）。
-服务端 `SyncAppNotesDto` / `SyncAppContactsDto` / `SyncAppSmsDto` 以 `source_id` 为主字段，同时保留 `res_id` 兼容旧版客户端；数据库终端表列名沿用历史 `res_id`，服务层负责双向映射，Pull / Rejected 响应回填 `source_id` 与 `res_id`。客户端本地库 `DB_VER` 32 → 33 将三张表的 `res_id` 列改名为 `source_id`。
+Pull 解析：`source` / `sourceId` 以顶层为准，仅顶层为空且历史原生数据写在 `os_params` 时回退读取 `source` / `sourceId`；其余 OS 属性仍按 `os_params` 优先、顶层兜底。Push 组装：顶层取自本地 `source` / `source_id`，`os_params` 不再包含 `source` / `sourceId`。客户端 Pull DTO 与前端导入导出已移除 `resId` / `res_id` 兼容别名，仅保留 `sourceId` 的 camelCase 兼容；本地 `db` 层通过 `api::app_source::normalize` 统一把来源归一为品牌代码（空值默认 `nas`）。
+服务端 `SyncAppNotesDto` / `SyncAppContactsDto` / `SyncAppSmsDto` 的顶层来源编号统一为 `source_id`，已移除 `res_id` 兼容字段与同步服务中的双向归一 / 回填逻辑；Pull / Rejected 响应仅回填 `source_id`。Scm.Net 的 `scm_sys_notes_terminal` / `scm_sys_contacts_terminal` / `scm_sys_sms` 三张表 DAO 属性与数据库列已由 `res_id` 更名为 `source_id`（`ScmDbHelper.VER` 14），Nas.Net 同步服务直接读写 `source_id`；文件资源等其它 long 型 `res_id` 不受影响。客户端本地库 `DB_VER` 32 → 33 同样将三张表的 `res_id` 列改名为 `source_id`。
 
 其余以「本应用界面是否支持」划线，应用本身不支持的系统属性一律只放 `os_params`（`Dictionary<string,string>`），不占 Push DTO 顶层、不双写：
 
@@ -73,6 +73,7 @@ Pull 解析：`source` / `sourceId` 以顶层为准，仅顶层为空且历史�
 
 ## 双端交互
 
+- 桌面便签列表栏弹性限宽：`clamp(240px, 26%, 320px)`，与编辑器间距 12px；窗口 ≤1000px 时收窄为 `clamp(200px, 28%, 260px)`、间距 8px 并隐藏摘要行，保证编辑区始终占主要宽度。「更多」菜单提供列表展开 / 折叠项（窄屏为「便签列表」），状态按设备记忆在 `scm_config`（键 `notes.listExpanded`）；窗口 ≤760px 时列表改由左侧 `ScDrawer` 承载（默认不占用编辑区），菜单项打开抽屉，选中便签后自动关闭，由 `matchMedia("(max-width: 760px)")` 驱动切换。
 - 桌面、移动列表卡片左侧显示 3px 目录色条（仅配置过颜色的目录显示，默认目录无色条），置顶星标；移除优先级竖条、归档与未同步徽标。
 - 列表头部仅保留搜索与「更多」；更多菜单含「查看：全部 / 仅看置顶」（带 ✓ 选中标识且记忆）、手动同步、导入导出。
 - 编辑器顶部提供格式切换（纯文本 / 富文本 / Markdown）、置顶与「更多」（置顶、设置目录 / 颜色、目录管理、导入导出、删除）；**同步只在列表全局「更多」中出现，编辑器不再重复放置**；不设独立标题输入框。

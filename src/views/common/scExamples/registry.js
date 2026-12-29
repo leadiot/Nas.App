@@ -50,6 +50,12 @@ export const scExamples = [
     component: example(() => import("./SliderExample.vue")),
   },
   {
+    key: "colorPicker",
+    name: "ScColorPicker",
+    group: "base",
+    component: example(() => import("./ColorPickerExample.vue")),
+  },
+  {
     key: "input",
     name: "ScInput",
     group: "base",

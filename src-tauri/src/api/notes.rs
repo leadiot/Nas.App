@@ -79,7 +79,7 @@ pub struct SyncNoteDto {
     pub archived: bool,
     #[serde(deserialize_with = "super::de::i64_or_string")]
     pub priority: i64,
-    #[serde(alias = "sourceId", alias = "resId", alias = "res_id")]
+    #[serde(alias = "sourceId")]
     pub source_id: Option<String>,
     #[serde(alias = "osParams")]
     pub os_params: serde_json::Value,
@@ -318,7 +318,7 @@ mod tests {
         }
         assert_eq!(value["os_params"]["folder"], "工作");
         assert!(value["os_params"].get("source").is_none());
-        assert!(value["os_params"].get("resId").is_none());
+        assert!(value["os_params"].get("sourceId").is_none());
     }
 
     #[test]
@@ -339,7 +339,7 @@ mod tests {
         );
 
         let legacy: SyncNoteDto = serde_json::from_str(
-            r#"{"title":"旧便签","resId":"7","os_params":{"source":"xiaomi"}}"#,
+            r#"{"title":"旧便签","source_id":"7","os_params":{"source":"xiaomi"}}"#,
         )
         .expect("deserialize legacy note");
         assert_eq!(

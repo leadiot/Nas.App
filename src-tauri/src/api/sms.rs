@@ -58,7 +58,7 @@ pub struct SyncSmsDto {
     pub create_time: i64,
     #[serde(alias = "updateTime", deserialize_with = "super::de::i64_or_string")]
     pub update_time: i64,
-    #[serde(alias = "sourceId", alias = "resId", alias = "res_id")]
+    #[serde(alias = "sourceId")]
     pub source_id: Option<String>,
     pub address: Option<String>,
     pub body: Option<String>,
@@ -154,7 +154,7 @@ mod tests {
                 "row_status":"1",
                 "create_time":"10",
                 "update_time":"20",
-                "res_id":"42",
+                "source_id":"42",
                 "address":"10086",
                 "body":"你好",
                 "date":"1700000000000",
@@ -193,7 +193,7 @@ mod tests {
                 "modifyTime":"3000",
                 "syncTime":"4000",
                 "syncResult":"2",
-                "resId":"43",
+                "sourceId":"43",
                 "address":"95588",
                 "body":"服务端短信",
                 "deliveryDate":"5000",
@@ -259,7 +259,7 @@ mod tests {
         assert_eq!(value["source_id"], "42");
         assert_eq!(value["os_params"]["thread_id"], "9");
         assert!(value["os_params"].get("source").is_none());
-        assert!(value["os_params"].get("resId").is_none());
+        assert!(value["os_params"].get("sourceId").is_none());
     }
 
     #[test]
@@ -280,7 +280,7 @@ mod tests {
         );
 
         let legacy: SyncSmsDto = serde_json::from_str(
-            r#"{"body":"旧短信","resId":"7","os_params":{"source":"android"}}"#,
+            r#"{"body":"旧短信","source_id":"7","os_params":{"source":"android"}}"#,
         )
         .expect("deserialize legacy sms");
         assert_eq!(

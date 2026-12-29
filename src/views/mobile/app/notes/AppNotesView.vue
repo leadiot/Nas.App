@@ -491,7 +491,7 @@ function exportPlainText(row) {
 }
 
 function importSourceId(item) {
-  const explicit = String(item.sourceId ?? item.resId ?? item.id ?? "").trim();
+  const explicit = String(item.sourceId ?? item.id ?? "").trim();
   if (explicit) {
     return explicit;
   }
