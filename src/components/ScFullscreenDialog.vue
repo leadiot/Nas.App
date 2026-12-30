@@ -78,8 +78,8 @@ useBackHandler(() => open.value, onBack);
 .sc-fullscreen-dialog {
   z-index: 50;
   /* 键盘弹出时由 useKeyboardInset 写入 --keyboard-height，抬高底边避免被键盘覆盖；
-     若宿主已让布局视口随键盘收缩则变量为 0，不会产生二次压缩 */
-  /* @compat[adjustPan] 键盘弹出时抬高底边，避免覆盖编辑区（B 类） */
+     adjustResize 生效时布局视口已收缩，变量为 0，不会产生二次压缩 */
+  /* @compat[android-ime] adjustResize 未生效时的抬底兜底（B 类） */
   bottom: var(--keyboard-height, 0px);
   display: flex;
   flex-direction: column;

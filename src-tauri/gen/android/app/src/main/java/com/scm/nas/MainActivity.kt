@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
@@ -23,6 +24,11 @@ class MainActivity : TauriActivity() {
   @Volatile private var insetBottom = 0f
   @Volatile private var insetLeft = 0f
   @Volatile private var insetRight = 0f
+  // @compat[android-ime] B 类：实测 IME 高度（CSS px）与 content 收缩基线
+  @Volatile private var imeHeight = 0f
+  private var baseVisibleBottom = 0
+  private var baseContentHeight = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+  private var baseContentHeightCaptured = false
   private var appWebView: WebView? = null
   private var pendingAudioOpen = false
 
@@ -80,6 +86,7 @@ class MainActivity : TauriActivity() {
     // 绑定地址可能是 HTTP，Vf/Df 直链由 WebView 直接请求，不放行会被 mixed content 拦截。
     webView.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
     if (pendingAudioOpen) tryOpenAudioPlayer(webView, 0)
+    installKeyboardInset(webView)
     applyInsets()
   }
 
@@ -103,15 +110,75 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  /**
+   * @compat[android-ime] B 类：实测软键盘高度并收缩 content 布局高度
+   *
+   * WebView 83 的视觉视口不随 IME 变化；MIUI / edge-to-edge 下 adjustResize 也未必
+   * 真正收缩 WebView，导致全屏编辑层的底部（含保存按钮）被键盘盖住。
+   * 以无键盘时 decorView 的可见显示帧底边为基线，差值即键盘高度。
+   * 注意 WebView 的 padding 不参与内容视口计算，必须收缩 android.R.id.content 的
+   * 真实布局高度（AndroidBug5497Workaround 口径）：键盘态直接取可见显示帧的 rect.bottom
+   * （edge-to-edge 下 content 顶边为 0，rect.top 是状态栏高度，不可扣除），
+   * 与系统是否已 adjustResize 幂等，不会双重收缩；收起时恢复原始 layoutParams.height。
+   * 基线（可见帧底边与 content 原始高度）只在无键盘时捕获，避免把收缩态写进基线。
+   * 数值均来自系统显示帧与 View 尺寸，不接受前端输入，无脚本注入面。
+   */
+  private fun installKeyboardInset(webView: WebView) {
+    val decor = window.decorView
+    val content = decor.findViewById<View>(android.R.id.content) ?: return
+    decor.viewTreeObserver.addOnGlobalLayoutListener {
+      // 延迟到下一帧，避免与系统自身的窗口调整抢同一帧
+      webView.post {
+        val rect = android.graphics.Rect()
+        decor.getWindowVisibleDisplayFrame(rect)
+        val keyboardPx = (baseVisibleBottom - rect.bottom).coerceAtLeast(0)
+        val active = keyboardPx > 120
+        if (!active) {
+          // 仅无键盘时刷新基线，并只在首次捕获 content 原始高度，
+          // 避免把键盘态写进去的收缩高度误当成未收缩基线（MATCH_PARENT 也是 -1，不能用 <0 判断）
+          baseVisibleBottom = rect.bottom
+          if (!baseContentHeightCaptured) {
+            baseContentHeight = content.layoutParams.height
+            baseContentHeightCaptured = true
+          }
+        }
+        val lp = content.layoutParams
+        // 键盘态直接取 rect.bottom 让 content 底边落在键盘上沿；
+        // 底部导航栏避让由 applyInsets() 归零，避免露出空白。
+        val targetHeight = if (active) rect.bottom else baseContentHeight
+        val nextIme = if (active) keyboardPx / webView.resources.displayMetrics.density else 0f
+        if (lp.height != targetHeight || nextIme != imeHeight) {
+          lp.height = targetHeight
+          content.layoutParams = lp
+          content.requestLayout()
+          imeHeight = nextIme
+          applyInsets()
+        }
+      }
+    }
+  }
+
   /** 把系统栏与刘海安全区写成 CSS 变量，旋转或导航模式变化时同步刷新。
-   *  数值来自系统 insets / density（Float），不接受前端或网络输入，无脚本注入面。 */
+   *  数值来自系统 insets / density（Float），不接受前端或网络输入，无脚本注入面。
+   *  键盘可见时 content 已收缩到键盘上沿，底部不再需要避让导航栏：直接把
+   *  --inset-bottom 覆盖为 0（含 ScFullscreenDialog 的底部安全区占位），
+   *  收起时移除内联覆盖恢复 CSS 的 max(env(), --safe-bottom)；
+   *  --ime-height 供前端判定 keyboardOpen，仅在视口未收缩时作 --keyboard-height 兜底。 */
   private fun applyInsets() {
     val webView = appWebView ?: return
+    val keyboardVisible = imeHeight > 0f
+    val bottomOverride = if (keyboardVisible) {
+      "document.documentElement.style.setProperty('--inset-bottom','0px');"
+    } else {
+      "document.documentElement.style.removeProperty('--inset-bottom');"
+    }
     webView.evaluateJavascript(
       "document.documentElement.style.setProperty('--safe-top','${insetTop}px');" +
         "document.documentElement.style.setProperty('--safe-bottom','${insetBottom}px');" +
         "document.documentElement.style.setProperty('--safe-left','${insetLeft}px');" +
-        "document.documentElement.style.setProperty('--safe-right','${insetRight}px');",
+        "document.documentElement.style.setProperty('--safe-right','${insetRight}px');" +
+        "document.documentElement.style.setProperty('--ime-height','${imeHeight}px');" +
+        bottomOverride,
       null,
     )
   }
@@ -123,6 +190,9 @@ class MainActivity : TauriActivity() {
 
     @JavascriptInterface
     fun bottom(): Float = insetBottom
+
+    @JavascriptInterface
+    fun ime(): Float = imeHeight
   }
 
   /** 同步启停时由前端调用，保证后台分片传输不会被系统回收。 */

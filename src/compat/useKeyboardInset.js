@@ -1,23 +1,35 @@
-// @compat[adjustPan] 移动端软键盘适配（B 类：Android adjustPan 平台适配，集中归档于 src/compat/）
-// 移除条件：宿主改为 adjustResize 且各编辑器无需手动跟随光标时。
-// 移动端软键盘适配（全局单例）：
-// - Android 使用 adjustPan（避免老系统/ROM 上 adjustResize 收缩布局视口造成下半屏空白），
-//   布局视口不随键盘收缩，按 visualViewport 差值输出 --keyboard-height，
-//   供 ScFullscreenDialog 抬高底边；若宿主已启用 adjustResize 使布局视口收缩，则保持 0
-//   避免二次压缩；
-// - 键盘态变化时自动把 textarea / contenteditable 的光标滚入可见区。
+// @compat[android-ime] 移动端软键盘适配（B 类：Android 平台适配，集中归档于 src/compat/）
+// 背景：Android WebView 直到 M139 才支持「IME 调整视觉视口大小」，WebView 83 下
+// visualViewport 固定，必须靠宿主 adjustResize 收缩 WebView 才能感知键盘高度。
+// 移除条件：最低 WebView >= 139 且各编辑器无需手动跟随光标时。
+// 全局单例行为：
+// - adjustResize 生效（布局视口收缩）：--keyboard-height 保持 0，避免二次压缩，
+//   仅置 keyboardOpen=true 供便签隐藏排版工具栏；
+// - 老 ROM 上 adjustResize 未生效：按 visualViewport 差值或原生 --ime-height 兜底
+//   输出 --keyboard-height，供 ScFullscreenDialog 抬高底边；
+// - 键盘态变化与输入时自动把 textarea / contenteditable 的光标滚入可见区。
 import { ref } from "vue";
 
 const MIN_KEYBOARD = 120;
 const CARET_MARGIN = 24;
 
-export const keyboardHeight = ref(0);
+let keyboardHeight = 0;
 export const keyboardOpen = ref(false);
 
 let installed = false;
 let layoutHeight = 0;
 let lastOpen = false;
 let blurTimer = null;
+let caretRaf = 0;
+
+/** 合并同一帧内的光标跟随请求，避免连续输入频繁触发同步布局测量。 */
+function scheduleCaretCheck() {
+  if (caretRaf) return;
+  caretRaf = requestAnimationFrame(() => {
+    caretRaf = 0;
+    if (keyboardOpen.value) ensureCaretVisible();
+  });
+}
 
 function isEditing() {
   const el = document.activeElement;
@@ -139,28 +151,30 @@ function sync() {
 
   const editing = isEditing();
   // 基线只记录无键盘（或尚未检测到键盘遮挡）时的完整视口高度
-  if (!editing || keyboardHeight.value === 0) {
+  if (!editing || keyboardHeight === 0) {
     layoutHeight = Math.max(layoutHeight, window.innerHeight, vv.height);
   }
   if (layoutHeight === 0) {
     return;
   }
 
+  // 原生 applyInsets() 写入的实测 IME 高度（CSS px）：用于判定键盘态，宿主未收缩时作抬底兜底
+  const nativeIme =
+    parseFloat(document.documentElement.style.getPropertyValue("--ime-height")) || 0;
   const layoutShrunk = layoutHeight - window.innerHeight >= MIN_KEYBOARD;
   let overlap = 0;
   if (editing && !layoutShrunk) {
     const visualBottom = vv.height + Math.max(0, vv.offsetTop);
     overlap = Math.max(0, layoutHeight - visualBottom);
     if (overlap < MIN_KEYBOARD) {
-      overlap = 0;
+      overlap = nativeIme >= MIN_KEYBOARD ? nativeIme : 0;
     }
   }
 
   const nextHeight = Math.round(overlap);
-  const nextOpen =
-    editing && (nextHeight >= MIN_KEYBOARD || layoutShrunk);
-  const heightChanged = Math.abs(nextHeight - keyboardHeight.value) > 8;
-  keyboardHeight.value = nextHeight;
+  const nextOpen = editing && (nextHeight >= MIN_KEYBOARD || layoutShrunk);
+  const heightChanged = Math.abs(nextHeight - keyboardHeight) > 8;
+  keyboardHeight = nextHeight;
   keyboardOpen.value = nextOpen;
   document.documentElement.style.setProperty(
     "--keyboard-height",
@@ -169,7 +183,7 @@ function sync() {
 
   if (heightChanged || nextOpen !== lastOpen) {
     lastOpen = nextOpen;
-    requestAnimationFrame(() => ensureCaretVisible());
+    scheduleCaretCheck();
   }
 }
 
@@ -186,6 +200,8 @@ export function installKeyboardInset() {
   vv.addEventListener("scroll", sync);
   window.addEventListener("resize", sync);
   window.addEventListener("focusin", sync);
+  // 键盘打开期间连续输入也跟随光标，统一收口，避免每个编辑页重复绑定 input
+  window.addEventListener("input", scheduleCaretCheck, true);
   window.addEventListener("focusout", () => {
     clearTimeout(blurTimer);
     blurTimer = setTimeout(() => {
@@ -196,7 +212,7 @@ export function installKeyboardInset() {
   });
   window.addEventListener("orientationchange", () => {
     layoutHeight = 0;
-    keyboardHeight.value = 0;
+    keyboardHeight = 0;
     keyboardOpen.value = false;
     document.documentElement.style.setProperty("--keyboard-height", "0px");
     sync();

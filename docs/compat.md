@@ -39,7 +39,7 @@ LEGACY_COMPAT=0 npm run build  # 关闭 A 类兼容（关 polyfill、恢复 Vite
 
 | 兼容点 | 原因 | 代码位置 | 移除条件 |
 | --- | --- | --- | --- |
-| 软键盘高度与光标跟随 | 宿主用 `adjustPan`，布局视口不随键盘收缩 | `src/compat/useKeyboardInset.js`、`ScFullscreenDialog.vue`、`AppNotesView.vue` | 改为 `adjustResize` 且各编辑器无需手动跟随光标 |
+| 软键盘高度与光标跟随 | Android WebView 直到 M139 才支持「IME 调整视觉视口」，M83 下视觉视口固定；MIUI + edge-to-edge 下 `adjustResize` 也未必真正收缩 WebView，需原生实测可见显示帧直接收缩 `android.R.id.content` 布局高度 | `AndroidManifest.xml`（`adjustResize`）、`MainActivity.kt`（`installKeyboardInset` / `--ime-height` / 键盘态 `--inset-bottom` 归零）、`src/compat/insets.js`、`src/compat/useKeyboardInset.js`、`ScFullscreenDialog.vue`、`AppNotesView.vue` | 最低 WebView ≥ 139 且各编辑器无需手动跟随光标 |
 | 原生安全区注入 | edge-to-edge 下 WebView 视口覆盖系统栏，且旧 WebView 无 `env()` | `src/compat/insets.js`、`MainActivity.kt`（`InsetsBridge` / `applyInsets`，写入 `--safe-top/bottom/left/right`）；贴边浮层统一用 `--inset-*`（`ScFab` / `ScActionSheet` / `ScSwipeHint` 等） | 宿主不再使用 edge-to-edge |
 | 状态栏主色与浅色图标 | MIUI / 部分 ROM 不尊重 `statusBarColor`，需与 ScAppBar 同色透出 | `MainActivity.kt`（`applySystemBarAppearance`）、`themes.xml` | 不再需要兼容非标准 ROM |
 
@@ -53,7 +53,8 @@ LEGACY_COMPAT=0 npm run build  # 关闭 A 类兼容（关 polyfill、恢复 Vite
 ## 已知局限与注意事项
 
 - **flex gap polyfill**：`flex-wrap: wrap` 时最后一个子元素可能多出一行 `margin-bottom`；子元素已有同方向 `margin-*` 可能被生成规则覆盖；CSS `order` 重排时 `:first/:last-child` 按 DOM 顺序计算。移除插件后自然消失。
-- **`useKeyboardInset`（B 类）**：仅在宿主 `adjustPan` 下有实际抬底作用（`--keyboard-height`）；桌面端窗口缩小时 `keyboardOpen` 仍可能变为 `true`，但 `--keyboard-height` 保持 0，不会抬底。每次光标移动会用镜像元素测量 textarea 光标位置（同步布局），需避免在高频输入路径追加调用。
+- **`useKeyboardInset`（B 类）**：`adjustResize` 正常时 `--keyboard-height` 保持 0、仅 `keyboardOpen=true` 供便签隐藏排版工具栏（页面边距始终保持常态，不随键盘收紧）；老 ROM 上布局视口未收缩时才按 `visualViewport` 差值或原生 `--ime-height` 抬底。桌面端窗口缩小时 `keyboardOpen` 仍可能变为 `true`，但 `--keyboard-height` 保持 0，不会抬底。全局 `input` 监听在键盘态合并到下一帧用镜像元素测量 textarea 光标位置（同步布局），需避免在高频输入路径追加同步调用。
+- **`--ime-height` 与 `--inset-bottom`**：`--safe-bottom` 始终保存真实导航栏高度；键盘可见时 `applyInsets()` 仅把 `--inset-bottom` 内联覆盖为 0（收起时 `removeProperty` 恢复 CSS 的 `max(env(), --safe-bottom)`），隐藏 `ScFullscreenDialog` 等原本为导航栏预留的底部避让区，避免露出空白。`--ime-height` 供前端判定 `keyboardOpen`，仅在布局视口未收缩时才作为 `--keyboard-height` 兜底（收缩生效时 `--keyboard-height` 保持 0，避免重复抬底）。`installKeyboardInset` 键盘态把 `android.R.id.content` 的 `layoutParams.height` 设为可见显示帧的 `rect.bottom`（WebView 的 `padding` 不参与内容视口计算，无法让 `window.innerHeight` 减小；edge-to-edge 下 content 顶边为 0，`rect.top` 是状态栏高度、不可扣除），使 content 底边正好落在键盘上沿；收起时恢复原始高度，与系统 `adjustResize` 幂等。可见帧底边在无键盘时刷新，content 原始高度仅首次无键盘时捕获一次（`MATCH_PARENT` 同为 `-1`，不能用 `<0` 判断是否已捕获，否则键盘态的收缩高度会被当成基线导致收起后无法还原）。
 - **状态栏图标固定浅色**：依赖 `src/palettes.js` 的 5 个主色均为深色；若新增浅色主色，需同步改 `MainActivity.applySystemBarAppearance` 的 `isAppearanceLightStatusBars`。
 - **启动异常兜底**：`index.html` 的 `#boot-error` 仅用于应用未挂载时展示启动失败；`main.js` 挂载成功后会主动收起，避免非关键资源加载失败永久遮挡界面。
 - **安全边界**：`MainActivity.applyInsets()` 只拼 Float 系统 insets / density，`ThemeBridge.apply()` 的 `accent` 经 `Color.parseColor` 且捕获异常；`#boot-error` 用 `textContent` 输出错误文本，均无脚本/HTML 注入面。

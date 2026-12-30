@@ -2,7 +2,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
+import { computed, nextTick, onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScFab from "@/components/ScFab.vue";
@@ -26,7 +26,7 @@ import {
   setSetting,
 } from "@/api";
 import { usePageToast } from "@/composables/useToast";
-// @compat[adjustPan] 键盘态光标跟随（B 类）
+// @compat[android-ime] 键盘态光标跟随（B 类）
 import { ensureCaretVisible, keyboardOpen } from "@/compat/useKeyboardInset";
 import { t } from "@/i18n";
 import { NOTE_TYPE } from "@/enums";
@@ -117,6 +117,14 @@ function applyEdit(result) {
 function onCaretMove(event) {
   ensureCaretVisible(event?.target);
 }
+
+// 键盘态会隐藏排版工具栏，待布局稳定后再校准一次光标位置
+watch(keyboardOpen, (open) => {
+  if (!open) return;
+  nextTick(() => {
+    requestAnimationFrame(() => ensureCaretVisible(contentEl.value || htmlEl.value));
+  });
+});
 
 function wrapInline(before, after) {
   const el = contentEl.value;
@@ -759,12 +767,12 @@ onDeactivated(() => {
     </template>
 
     <ScFullscreenDialog v-else :open="true" :title='form.id ? $t("app.notes.edit") : $t("app.notes.new")' :back="requestCloseEditor"
-      :body-class="['notes-editor-body', { 'is-keyboard-open': keyboardOpen }]">
+      :body-class="['notes-editor-body']">
       <template #actions>
         <ScPopupMenu :items="editorMenu" align="end" :aria-label="$t('app.notes.more')" @select="onEditorMenu" />
       </template>
       <template #footer>
-        <div class="notes-footer" :class="{ 'is-keyboard-open': keyboardOpen }">
+        <div class="notes-footer">
           <ScButton type="primary" block @click="save">{{ $t("common.action.save") }}</ScButton>
         </div>
       </template>
@@ -1004,10 +1012,6 @@ onDeactivated(() => {
   min-height: 0;
 }
 
-:deep(.sc-fullscreen-dialog__body.notes-editor-body.is-keyboard-open) {
-  padding: var(--sc-space-2);
-}
-
 .notes-content {
   display: flex;
   flex: 1;
@@ -1019,13 +1023,8 @@ onDeactivated(() => {
   overflow-y: auto;
 }
 
-.notes-content.is-keyboard-open {
-  gap: 4px;
-  margin-top: 4px;
-  padding: 8px 12px;
-}
-
-/* 键盘态收起排版工具栏，把高度让给正文，避免误触导致键盘收起 */
+/* @compat[android-ime] 键盘态仅隐藏排版工具栏，把高度让给正文并避免误触收起键盘；
+   B 类：宿主键盘收缩不可靠时触发，边距保持常态不收紧（WebView 升级后可随键盘适配一并移除） */
 .notes-content.is-keyboard-open .ap-md-toolbar {
   display: none;
 }
@@ -1105,10 +1104,6 @@ onDeactivated(() => {
 .notes-footer {
   padding: 12px 16px;
   border-top: 1px solid var(--sc-outline);
-}
-
-.notes-footer.is-keyboard-open {
-  padding: 8px 12px;
 }
 
 .notes-text-body,

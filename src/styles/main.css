@@ -312,7 +312,8 @@
  * 因全版本 edge-to-edge，fixed 视口与 #app 尺寸一致，两者边界对齐。
  * 安全区：--safe-* 由 Android MainActivity 注入（src/compat/insets.js），
  * --inset-* 取 env() 与 --safe-* 较大值；
- * 键盘：--keyboard-height 由 useKeyboardInset 在 adjustPan 模式下写入，仅供 ScFullscreenDialog 抬底。
+ * 键盘：adjustResize 生效时布局视口随键盘收缩；老 ROM 未收缩时由 useKeyboardInset
+ * 依据 visualViewport / 原生 --ime-height 写入 --keyboard-height，仅供 ScFullscreenDialog 抬底。
  * 注意：使用 .sc-fill 的组件自身不可再声明 position:relative 基类（scoped 优先级高于全局类），
  * 如 VideoPlayerView / ImageViewerView 的全屏态需在 scoped 中显式写 position:absolute + 四物理属性。
  */

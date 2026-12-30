@@ -49,9 +49,11 @@
         android:allowBackup="false"
         android:networkSecurityConfig="@xml/network_security_config"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <!-- @compat[android-ime] B 类：adjustResize 让 WebView 随键盘收缩；
+             WebView 83 的视觉视口不随 IME 变化，只能靠窗口 resize 感知键盘高度 -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
-            android:windowSoftInputMode="adjustPan"
+            android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTask"
             android:label="@string/main_activity_title"
             android:name=".MainActivity"

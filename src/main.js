@@ -2,7 +2,7 @@ import { createApp, watch } from "vue";
 import App from "@/App.vue";
 import { setTrayLanguage } from "@/api";
 import { locale, t, whenLocaleReady } from "@/i18n";
-// @compat[adjustPan] 键盘与原生安全区适配（B 类，集中放在 src/compat/）
+// @compat[android-ime] 键盘与原生安全区适配（B 类，集中放在 src/compat/）
 import { installKeyboardInset } from "@/compat/useKeyboardInset";
 import { applyNativeInsets } from "@/compat/insets";
 import { preferences } from "@/preferences";
