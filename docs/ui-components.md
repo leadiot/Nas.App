@@ -326,7 +326,7 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
 `loading` / `empty` 会替换整个默认槽，左滑行随之不渲染；`maxHeight` 滚动与 touch 手势不冲突
 （纵向手势在 `onMove` 里提前返回，`preventDefault()` 仅在判定为横向后调用）；
 `useSwipe` 的 `swipeState` 单例互斥跨列表生效；列表页在导航 / 弹窗切换时调 `closeOpenSwipe()` 收起。生产用法见 `views/mobile/local/SyncView.vue`、
-`views/mobile/remote/RemoteSpaceView.vue`，示例见 `SwipeRowExample.vue`。
+`views/mobile/remote/RemoteSpaceView.vue`、`views/mobile/doc/DocLibraryView.vue`（左滑「详情」弹只读属性框），示例见 `SwipeRowExample.vue`。
 
 约定：
 - 点击只绑 `ScSwipeRow` 的 `@click`。`ScListItem` 是 `<button v-bind="$attrs">`，若同时绑 `@click`
