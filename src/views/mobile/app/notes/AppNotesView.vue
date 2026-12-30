@@ -804,7 +804,7 @@ onDeactivated(() => {
               :aria-label="$t('app.notes.setFolder')"
               @click="onEditorMenu('setFolder')"
             >
-              <ScIcon name="folder" />
+              <ScIcon name="folder" :color="catColor(form.catId)" />
               <span class="notes-cat-name">{{ catName(form.catId) || $t("app.notes.folderDefault") }}</span>
             </ScButton>
           </ScInputGroup>

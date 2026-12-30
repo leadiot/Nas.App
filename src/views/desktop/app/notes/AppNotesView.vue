@@ -780,7 +780,7 @@ onBeforeUnmount(() => {
                             :aria-label="$t('app.notes.setFolder')"
                             @click="onEditorMenu('setFolder')"
                         >
-                            <ScIcon name="folder" />
+                            <ScIcon name="folder" :color="catColor(catId)" />
                             <span class="note-cat-name">{{
                                 catName(catId) || $t("app.notes.folderDefault")
                             }}</span>

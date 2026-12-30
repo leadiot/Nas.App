@@ -266,7 +266,7 @@ export default {
   "app.notes.folderName": "目录名称",
   "app.notes.folderNameDuplicate": "目录名称已存在",
   "app.notes.folderColor": "目录颜色",
-  "app.notes.folderColorHint": "目录颜色随目录同步，仅作用于列表色条",
+  "app.notes.folderColorHint": "目录颜色随目录同步，作用于编辑页目录图标与列表色条",
   "app.notes.folderNew": "新建目录",
   "app.notes.folderRename": "重命名",
   "app.notes.folderDelete": "删除",
