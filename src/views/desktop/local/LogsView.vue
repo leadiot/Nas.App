@@ -43,7 +43,6 @@ import {
 const folders = ref([]);
 const busy = ref(false);
 const notice = ref("");
-usePageToast({ error, notice });
 const detail = ref(null);
 const dialog = ref(null);
 const clearDays = ref("30");
@@ -79,6 +78,8 @@ const {
   params: buildParams,
   pageSize: PAGE.SIZE,
 });
+
+usePageToast({ error, notice });
 
 function filterValue(value) {
   const number = Number(value || 0);

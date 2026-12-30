@@ -181,6 +181,12 @@ export const scExamples = [
     group: "platform",
     component: example(() => import("./ScannerExample.vue")),
   },
+  {
+    key: "tree",
+    name: "ScTree",
+    group: "platform",
+    component: example(() => import("./TreeExample.vue")),
+  },
 ];
 
 export const exampleGroups = [

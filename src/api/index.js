@@ -313,8 +313,8 @@ export function remoteMoveCheck(ids, dirId, secret = "") {
   });
 }
 
-export function remoteDirTree(spaces, secret = "", page = 1, limit = 50) {
-  return invoke("remote_dir_tree", { spaces, secret, page, limit });
+export function remoteDirChildren(space, dirId = ROOT_DIR_ID, page = 1, limit = 50, secret = "") {
+  return invoke("remote_dir_children", { space, dirId, page, limit, secret });
 }
 
 export function remoteRename(space, id, name) {

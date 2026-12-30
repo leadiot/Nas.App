@@ -10,9 +10,6 @@ import ColumnSettings from "@/components/ColumnSettings.vue";
 import ScTable from "@/components/ScTable.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
-import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
-import { fileMetaCaps } from "@/composables/useFileMeta";
-import { useFileMetaWindow } from "@/composables/useFileMetaWindow";
 import ScPage from "@/components/ScPage.vue";
 import { remoteList, remoteMediaUrl, remoteOpen, remoteText, trashClear, trashRestore } from "@/api";
 import { useColumnSettings } from "@/composables/useColumnSettings";
@@ -80,20 +77,7 @@ const unknown = ref(null);
 const unknownBusy = ref(false);
 
 // 行内「详情」弹层：展示回收站记录的名称、路径、类型、大小与删除时间
-// 文件级标签与备注（回收站文件同样按 res_id 访问）
-const { metaIds, metaName, tagsOpen, remarkOpen, openMetaWindow } = useFileMetaWindow();
-
-function openMeta(row, mode) {
-  openMetaWindow([row.id], row.name, mode);
-}
-
-function openBatchMeta() {
-  const ids = items.value
-    .filter((row) => selectedIds.value.includes(row.id) && row.type !== FILE_TYPE.DIR)
-    .map((row) => String(row.id));
-  openMetaWindow(ids, "", "tags");
-}
-
+// 回收站不提供打标签 / 写备注入口；清空时由服务端清理标签关联并更新引用数量
 const detail = ref(null);
 
 // 清空确认弹层：未选中时清空全部，选中后只清空选中项
@@ -319,9 +303,6 @@ onBeforeUnmount(() => {
         <ScButton type="danger" :disabled="loading" @click="clearOpen = true">
           {{ $t("files.trash.clear") }}
         </ScButton>
-        <ScButton v-if="fileMetaCaps.tags && selectedIds.length" :disabled="loading" @click="openBatchMeta">
-          {{ $t("files.meta.addTag") }}
-        </ScButton>
       </div>
     </div>
 
@@ -343,14 +324,6 @@ onBeforeUnmount(() => {
       <template #cell-deletedAt="{ row }">{{ formatTime(row) }}</template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <ScButton v-if="row.type !== FILE_TYPE.DIR && fileMetaCaps.tags" icon
-            :title="$t('files.meta.tagsTitle')" :aria-label="$t('files.meta.tagsTitle')" @click.stop="openMeta(row, 'tags')">
-            <ScIcon name="label" />
-          </ScButton>
-          <ScButton v-if="row.type !== FILE_TYPE.DIR && fileMetaCaps.remark" icon
-            :title="$t('files.meta.remarkTitle')" :aria-label="$t('files.meta.remarkTitle')" @click.stop="openMeta(row, 'remark')">
-            <ScIcon name="description" />
-          </ScButton>
           <ScButton icon :title="$t('common.action.details')" :aria-label="$t('common.action.details')"
             @click.stop="detail = row">
             <ScIcon name="info" />
@@ -450,8 +423,6 @@ onBeforeUnmount(() => {
 
     <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
       :text-content="textContent" :text-name="textName" :text-loading="textLoading" :deletable="false" @close="closeViewer" />
-    <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaIds" :file-name="metaName" @changed="load" />
-    <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaIds" :file-name="metaName" @changed="load" />
   </ScPage>
 </template>
 

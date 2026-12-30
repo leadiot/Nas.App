@@ -132,7 +132,7 @@ export function useRemoteExplorer(options = {}) {
   const canCreate = computed(() => allowRootCreate || stack.value.length > 1);
 
   // 删除 / 改名仅作用于列表中的子项：设备空间根层级（各终端一级目录）只读；
-  // 空间根节点本身不出现在列表中，服务端 NasEnv.IsRemoteSpaceRoot 亦硬校验禁止删改。
+  // 空间根节点本身不出现在列表中，服务端 NasResSpacePolicy 亦硬校验禁止删改。
   const caps = remoteCapabilities(space);
   const canModify = computed(() => caps.rename && caps.delete
     && !(space === REMOTE_SPACES.DEVICES && stack.value.length === 1));

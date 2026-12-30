@@ -149,6 +149,7 @@ pub(crate) const API_STATE_UNAUTHORIZED: &str = "api.state.unauthorized";
 pub(crate) const API_STATE_FORBIDDEN: &str = "api.state.forbidden";
 /// 私密空间解锁令牌失效：客户端据此重新锁定私密目录。
 pub(crate) const API_STATE_SECRET_LOCKED: &str = "api.state.secret.locked";
+pub(crate) const API_STATE_INVALID_PARAM: &str = "api.state.invalid_param";
 
 fn is_auth_state(state: &str) -> bool {
     matches!(state, API_STATE_UNAUTHORIZED | API_STATE_FORBIDDEN | API_STATE_SECRET_LOCKED)
@@ -326,6 +327,16 @@ mod de {
         Text(String),
     }
 
+    /// 雪花 id 等大整数统一按字符串返回，避免 JS 精度丢失。
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Value {
+        Text(String),
+        Int(i64),
+        UInt(u64),
+        Float(f64),
+    }
+
     pub fn i64_or_string<'de, D>(deserializer: D) -> Result<i64, D::Error>
     where
         D: Deserializer<'de>,
@@ -356,27 +367,53 @@ mod de {
         }
     }
 
-    /// 雪花 id 等大整数统一按字符串返回，避免 JS 精度丢失。
-    pub fn text<'de, D>(deserializer: D) -> Result<String, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum Value {
-            Text(String),
-            Int(i64),
-            UInt(u64),
-            Float(f64),
-        }
-
-        Ok(match Option::<Value>::deserialize(deserializer)? {
+    fn text_value(value: Option<Value>) -> String {
+        match value {
             Some(Value::Text(text)) => text,
             Some(Value::Int(value)) => value.to_string(),
             Some(Value::UInt(value)) => value.to_string(),
             Some(Value::Float(value)) => value.to_string(),
             None => String::new(),
-        })
+        }
+    }
+
+    /// 雪花 id 等大整数统一按字符串返回，避免 JS 精度丢失。
+    pub fn text<'de, D>(deserializer: D) -> Result<String, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Ok(text_value(Option::<Value>::deserialize(deserializer)?))
+    }
+
+    /// 兼容服务端 Dictionary&lt;string, long&gt; 的 value 以字符串或数字下发。
+    pub fn string_map<'de, D>(
+        deserializer: D,
+    ) -> Result<std::collections::HashMap<String, String>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        use serde::de::{MapAccess, Visitor};
+        use std::fmt;
+
+        struct MapVisitor;
+        impl<'de> Visitor<'de> for MapVisitor {
+            type Value = std::collections::HashMap<String, String>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("a map of string to string or integer")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                let mut result =
+                    std::collections::HashMap::with_capacity(map.size_hint().unwrap_or(0));
+                while let Some((key, value)) = map.next_entry::<String, Option<Value>>()? {
+                    result.insert(key, text_value(value));
+                }
+                Ok(result)
+            }
+        }
+
+        deserializer.deserialize_map(MapVisitor)
     }
 }
 
@@ -403,7 +440,7 @@ impl Space {
             .iter()
             .find(|(_, value)| *value == key)
             .map(|(space, _)| *space)
-            .ok_or_else(|| AppError::Api(format!("{API_STATE_PREFIX}invalid_param")))
+            .ok_or_else(|| AppError::Api(API_STATE_INVALID_PARAM.to_string()))
     }
 
     pub fn key(self) -> &'static str {
@@ -416,10 +453,6 @@ impl Space {
 
     pub fn is_secret(self) -> bool {
         self == Space::Secret
-    }
-
-    pub fn is_devices(self) -> bool {
-        self == Space::Devices
     }
 
     pub fn is_trash(self) -> bool {
@@ -886,5 +919,19 @@ mod auth_tests {
         let empty: ApiEnvelope<serde_json::Value> =
             serde_json::from_str(r#"{"code":200,"data":{}}"#).unwrap();
         assert_eq!(unwrap_envelope(empty).unwrap(), serde_json::json!({}));
+    }
+
+    #[test]
+    fn root_dir_map_accepts_string_and_numeric_ids() {
+        let value: serde_json::Value =
+            serde_json::from_str(r#"{"public":"2137100048612331520","devices":"1","secret":2}"#)
+                .unwrap();
+        let map = de::string_map(value).unwrap();
+        assert_eq!(
+            map.get("public").map(String::as_str),
+            Some("2137100048612331520")
+        );
+        assert_eq!(map.get("devices").map(String::as_str), Some("1"));
+        assert_eq!(map.get("secret").map(String::as_str), Some("2"));
     }
 }

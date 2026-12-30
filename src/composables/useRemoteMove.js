@@ -1,7 +1,8 @@
-// 远端空间移动能力：跨空间「移动到…」、可选子目录「移入私密」、同名覆盖确认与口令解锁。
+// 远端空间移动能力：非私密跨空间「移动到…」、可选子目录「移入私密」、同名覆盖确认与口令解锁。
+// 目标目录采用懒加载树（ScTree），每层按需分页拉取直接子目录，不做全树扫描。
 import { computed, reactive, ref } from "vue";
 import {
-  remoteDirTree,
+  remoteDirChildren,
   remoteMove,
   remoteMoveCheck,
   remoteMoveInSecret,
@@ -9,21 +10,18 @@ import {
 import { t } from "@/i18n";
 import { toastError } from "@/composables/useToast";
 import { errorState, errorText, isUnauthorized } from "@/utils/format";
-import { PAGE } from "@/enums";
+import { PAGE, ROOT_DIR_ID } from "@/enums";
 import {
+  isDevicesRootLayer,
+  isSpaceRootPath,
   MOVE_TARGET_SPACES,
-  REMOTE_ROOT_PATH,
   REMOTE_SPACES,
   SECRET_TARGET_SPACES,
 } from "@/composables/useRemoteCapabilities";
 import { SPACE_LABEL_KEY } from "@/composables/useRemoteExplorer";
 
-const INDENT_CHAR = "　";
 const SECRET_LOCKED_STATE = "api.state.secret.locked";
 const MOVE_MODE = Object.freeze({ MOVE: "move", MOVE_IN_SECRET: "moveInSecret" });
-const PUBLIC_TARGET_SPACES = Object.freeze(MOVE_TARGET_SPACES.filter(
-  (key) => key !== REMOTE_SPACES.SECRET,
-));
 
 /**
  * @param {string} space devices / public / secret
@@ -48,19 +46,17 @@ export function useRemoteMove(space, getSecret, options = {}) {
   const confirmOpen = ref(false);
   const leaveSecretOpen = ref(false);
   const conflictNames = ref([]);
-  const dirs = ref([]);
+  const roots = ref([]);
+  const treeKey = ref(0);
   const targetId = ref("");
   const loadingDirs = ref(false);
-  const loadingMore = ref(false);
-  const hasMoreDirs = ref(false);
-  const secretHint = ref(false);
   const mode = ref(MOVE_MODE.MOVE);
   // 非私密空间解锁后令牌仅存内存：供跨空间目标树与本次移动复用，绝不持久化。
   const unlockedToken = ref("");
+  const targetNode = ref(null);
 
   let pendingIds = [];
   let pendingTargetId = "";
-  let pendingPage = 1;
   let pendingSpaces = MOVE_TARGET_SPACES;
   let awaitingUnlock = false;
 
@@ -89,36 +85,32 @@ export function useRemoteMove(space, getSecret, options = {}) {
     return message;
   }
 
-  function isSecretDir(dir) {
-    return (dir?.path || "").startsWith(REMOTE_ROOT_PATH[REMOTE_SPACES.SECRET]);
-  }
-
-  async function loadTargets(page) {
-    const result = await remoteDirTree(pendingSpaces, currentSecret(), page, PAGE.SIZE);
-    if (page === 1) {
-      dirs.value = result.items || [];
-    } else {
-      dirs.value = [...dirs.value, ...(result.items || [])];
-    }
-    hasMoreDirs.value = Boolean(result.hasMore);
-    pendingPage = page;
+  /** 仅加载各空间的根项；子目录由 ScTree 展开时按层懒加载。 */
+  async function loadRoots() {
+    const secret = currentSecret();
+    const pages = await Promise.all(pendingSpaces.map((item) =>
+      remoteDirChildren(item, ROOT_DIR_ID, 1, 1, secret)));
+    roots.value = pages.flatMap((page, index) =>
+      (page.items || []).map((item) => ({ ...item, space: pendingSpaces[index] })));
+    treeKey.value += 1;
+    targetId.value = "";
+    targetNode.value = null;
   }
 
   function startTargets(nextMode) {
-    dirs.value = [];
+    roots.value = [];
     targetId.value = "";
-    hasMoreDirs.value = false;
+    targetNode.value = null;
     confirmOpen.value = false;
     leaveSecretOpen.value = false;
     conflictNames.value = [];
     mode.value = nextMode;
-    secretHint.value = nextMode === MOVE_MODE.MOVE && !currentSecret();
     pendingSpaces = nextMode === MOVE_MODE.MOVE_IN_SECRET
       ? SECRET_TARGET_SPACES
-      : (secretHint.value ? PUBLIC_TARGET_SPACES : MOVE_TARGET_SPACES);
+      : MOVE_TARGET_SPACES;
     moveOpen.value = true;
     loadingDirs.value = true;
-    loadTargets(1)
+    loadRoots()
       .catch((e) => {
         fail(e);
         moveOpen.value = false;
@@ -126,6 +118,42 @@ export function useRemoteMove(space, getSecret, options = {}) {
       .finally(() => {
         loadingDirs.value = false;
       });
+  }
+
+  /** ScTree 懒加载回调：按父节点分页返回直接子目录，并标记所属空间。 */
+  async function loadChildren(node, page) {
+    const result = await remoteDirChildren(
+      node.space, node.id, page, PAGE.SIZE, currentSecret(),
+    );
+    return {
+      items: (result.items || []).map((item) => ({ ...item, space: node.space })),
+      total: result.total,
+      hasMore: result.hasMore,
+    };
+  }
+
+  /** 设备根与终端一级目录不可作为移动目标，但允许展开进入其内部子目录。 */
+  function isTargetSelectable(node) {
+    if (node.space === REMOTE_SPACES.DEVICES) {
+      return !isSpaceRootPath(node.path) && !isDevicesRootLayer(node.path);
+    }
+    return true;
+  }
+
+  function nodeLabel(node) {
+    if (!node.name || isSpaceRootPath(node.path)) {
+      const spaceLabel = t(SPACE_LABEL_KEY[node.space] || "files.remote.rootDir");
+      return `${spaceLabel} / ${t("files.remote.rootDir")}`;
+    }
+    return node.label || node.name;
+  }
+
+  function onTreeSelect(node) {
+    targetNode.value = node;
+  }
+
+  function onTreeError(e) {
+    fail(e);
   }
 
   function requestMoveInSecret() {
@@ -148,33 +176,9 @@ export function useRemoteMove(space, getSecret, options = {}) {
     startTargets(MOVE_MODE.MOVE);
   }
 
-  function unlockSecretTargets() {
-    if (currentSecret()) return;
-    awaitingUnlock = true;
-    passcodeOpen.value = true;
-  }
-
-  async function loadMoreDirs() {
-    if (loadingMore.value || !hasMoreDirs.value || loadingDirs.value) return;
-    loadingMore.value = true;
-    try {
-      await loadTargets(pendingPage + 1);
-    } catch (e) {
-      fail(e);
-    } finally {
-      loadingMore.value = false;
-    }
-  }
-
   /** 执行移动：先做服务端同名冲突预检，再由用户确认是否覆盖。 */
   async function proceedMove(overwrite) {
     const secret = currentSecret();
-    if (isSecretDir(dirs.value.find((d) => d.id === pendingTargetId)) && !secret) {
-      awaitingUnlock = true;
-      passcodeOpen.value = true;
-      return;
-    }
-
     busy.value = true;
     if (onError) onError("");
     try {
@@ -199,10 +203,9 @@ export function useRemoteMove(space, getSecret, options = {}) {
     }
   }
 
-  // 从私密空间移出到公共 / 设备时，离开私密保护前要求二次确认
+  // 从私密空间经「移动到」离开私密保护前要求二次确认；「移入私密」目标是私密，无需确认
   function needLeaveSecretConfirm() {
-    return space === REMOTE_SPACES.SECRET
-      && !isSecretDir(dirs.value.find((d) => d.id === pendingTargetId));
+    return space === REMOTE_SPACES.SECRET && mode.value !== MOVE_MODE.MOVE_IN_SECRET;
   }
 
   function confirmMove() {
@@ -229,6 +232,11 @@ export function useRemoteMove(space, getSecret, options = {}) {
     proceedMove(true);
   }
 
+  function cancelOverwrite() {
+    confirmOpen.value = false;
+    conflictNames.value = [];
+  }
+
   async function onUnlocked(token) {
     if (token) unlockedToken.value = token;
     passcodeOpen.value = false;
@@ -236,19 +244,6 @@ export function useRemoteMove(space, getSecret, options = {}) {
       awaitingUnlock = false;
       if (mode.value === MOVE_MODE.MOVE_IN_SECRET) {
         startTargets(MOVE_MODE.MOVE_IN_SECRET);
-      } else {
-        secretHint.value = false;
-        pendingSpaces = MOVE_TARGET_SPACES;
-        if (moveOpen.value) {
-          loadingDirs.value = true;
-          try {
-            await loadTargets(1);
-          } catch (e) {
-            fail(e);
-          } finally {
-            loadingDirs.value = false;
-          }
-        }
       }
       return false;
     }
@@ -262,18 +257,8 @@ export function useRemoteMove(space, getSecret, options = {}) {
     confirmOpen.value = false;
     leaveSecretOpen.value = false;
     conflictNames.value = [];
+    targetNode.value = null;
     awaitingUnlock = false;
-  }
-
-  function dirLabel(dir) {
-    if (!dir.name) {
-      const space = Object.keys(REMOTE_ROOT_PATH)
-        .find((key) => (dir.path || "").startsWith(REMOTE_ROOT_PATH[key]));
-      return `${t(SPACE_LABEL_KEY[space] || "files.remote.rootDir")} / ${t("files.remote.rootDir")}`;
-    }
-    // 以路径缩进表达层级，避免额外递归组件
-    const depth = (dir.path || "").split("/").filter(Boolean).length;
-    return `${INDENT_CHAR.repeat(Math.max(0, depth - 1))}${dir.label || dir.name}`;
   }
 
   // 供 RemoteMoveDialogs 统一消费的响应式视图状态，避免四个视图各写一遍弹层绑定。
@@ -285,12 +270,15 @@ export function useRemoteMove(space, getSecret, options = {}) {
     confirmOpen,
     leaveSecretOpen,
     conflictNames,
-    dirs,
+    roots,
+    treeKey,
     targetId,
     loadingDirs,
-    loadingMore,
-    hasMoreDirs,
-    secretHint,
+    loadChildren,
+    isTargetSelectable,
+    nodeLabel,
+    onTreeSelect,
+    onTreeError,
     requestMoveInSecret,
     onUnlocked,
     requestMove,
@@ -299,38 +287,13 @@ export function useRemoteMove(space, getSecret, options = {}) {
     cancelLeaveSecret,
     confirmOverwrite,
     cancelOverwrite,
-    closeMove: () => { closeMove(); },
-    loadMoreDirs,
-    unlockSecretTargets,
-    dirLabel,
+    closeMove,
   });
 
   return {
     dialogs,
     busy,
-    passcodeOpen,
-    moveOpen,
-    moveTitle,
-    confirmOpen,
-    leaveSecretOpen,
-    conflictNames,
-    dirs,
-    targetId,
-    loadingDirs,
-    loadingMore,
-    hasMoreDirs,
-    secretHint,
     requestMoveInSecret,
-    onUnlocked,
     requestMove,
-    confirmMove,
-    confirmLeaveSecret,
-    cancelLeaveSecret,
-    confirmOverwrite,
-    closeMove: () => { closeMove(); },
-    cancelOverwrite: () => { confirmOpen.value = false; conflictNames.value = []; },
-    loadMoreDirs,
-    unlockSecretTargets,
-    dirLabel,
   };
 }

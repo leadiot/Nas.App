@@ -1,4 +1,6 @@
 // 远端空间能力表：移动端 RemoteSpaceView 作为通用列表壳，按能力装配操作而非按空间复制视图。
+// 与服务端 Nas.Server/Res/File/NasResSpacePolicy 的「空间 × 层级 × 操作」静态矩阵同源；
+// rootCreate / rootUpload 指根层级下可创建 / 上传子项，空间根节点本身不可删改（服务端硬校验）。
 export const REMOTE_SPACES = {
   DEVICES: "devices",
   PUBLIC: "public",
@@ -15,13 +17,28 @@ export const REMOTE_ROOT_PATH = Object.freeze({
   [REMOTE_SPACES.SECRET]: "/Secret",
 });
 
-// 目标目录选择器空间范围：通用移动允许跨空间，移入私密仅列私密目录。
+// 目标目录选择器空间范围：通用「移动到」仅列公共 / 设备（进入私密由独立的「移入私密」操作）；
+// 「移入私密」仅列私密目录。
 export const MOVE_TARGET_SPACES = Object.freeze([
   REMOTE_SPACES.PUBLIC,
   REMOTE_SPACES.DEVICES,
-  REMOTE_SPACES.SECRET,
 ]);
 export const SECRET_TARGET_SPACES = Object.freeze([REMOTE_SPACES.SECRET]);
+
+// 路径层级谓词，与服务端 NasEnv.IsDevicesRoot / IsRemoteSpaceRoot 及 Rust is_devices_root_layer 对齐。
+// 层级由 path 派生，不持久化第二份事实；用于目标树可选性判定。
+export function isSpaceRootPath(path) {
+  const trimmed = String(path || "").replace(/\/+$/, "");
+  return Object.values(REMOTE_ROOT_PATH).includes(trimmed);
+}
+
+export function isDevicesRootLayer(path) {
+  const trimmed = String(path || "").replace(/\/+$/, "");
+  const devicesRoot = REMOTE_ROOT_PATH[REMOTE_SPACES.DEVICES];
+  if (trimmed === devicesRoot) return true;
+  const prefix = `${devicesRoot}/`;
+  return trimmed.startsWith(prefix) && !trimmed.slice(prefix.length).includes("/");
+}
 
 export const NO_CAPABILITIES = Object.freeze({
   rootCreate: false,
@@ -51,13 +68,13 @@ export const REMOTE_CAPABILITIES = Object.freeze({
   [REMOTE_SPACES.DEVICES]: Object.freeze({
     ...NON_SECRET_CAPABILITIES,
   }),
-  // 公共根目录允许创建 / 删除 / 改名 / 上传
+  // 公共根层级允许创建 / 上传 / 删改子项（根节点本身不可删改）
   [REMOTE_SPACES.PUBLIC]: Object.freeze({
     ...NON_SECRET_CAPABILITIES,
     rootCreate: true,
     rootUpload: true,
   }),
-  // 私密根目录允许创建 / 删除 / 改名 / 上传
+  // 私密根层级允许创建 / 上传 / 删改子项（根节点本身不可删改）
   [REMOTE_SPACES.SECRET]: Object.freeze({
     ...NO_CAPABILITIES,
     rootCreate: true,

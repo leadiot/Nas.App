@@ -1,4 +1,4 @@
-<!-- 远端移动统一弹层组：目标目录选择（含分页 / 跨空间 / 私密解锁）、口令、移出私密与同名覆盖确认。 -->
+<!-- 远端移动统一弹层组：目标目录懒加载树（跨空间 / 仅移入私密含私密）、口令、移出私密与同名覆盖确认。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -13,20 +13,20 @@ defineProps({
 
 <template>
   <MoveTargetDialog
-    v-model:target-id="state.targetId"
+    v-model:selected-id="state.targetId"
     :open="state.moveOpen"
     :title="state.moveTitle"
     :busy="state.busy"
     :loading="state.loadingDirs"
-    :loading-more="state.loadingMore"
-    :has-more="state.hasMoreDirs"
-    :secret-hint="state.secretHint"
-    :dirs="state.dirs"
-    :dir-label="state.dirLabel"
+    :nodes="state.roots"
+    :tree-key="state.treeKey"
+    :load-children="state.loadChildren"
+    :is-selectable="state.isTargetSelectable"
+    :node-label="state.nodeLabel"
     @confirm="state.confirmMove"
     @close="state.closeMove"
-    @load-more="state.loadMoreDirs"
-    @unlock-secret="state.unlockSecretTargets"
+    @tree-select="state.onTreeSelect"
+    @tree-error="state.onTreeError"
   />
   <SecretPasscodeDialog v-model:open="state.passcodeOpen" @unlocked="state.onUnlocked" />
   <ScDialog :open="state.leaveSecretOpen" :title="$t('files.remote.leaveSecretTitle')"

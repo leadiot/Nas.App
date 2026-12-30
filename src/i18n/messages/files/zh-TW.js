@@ -27,7 +27,6 @@ export default {
   "files.private.lengthHint": "口令長度為 4-32 位",
   "files.private.lock": "鎖定",
   "files.private.moveToSecret": "移入私密",
-  "files.private.moveToSecretTip": "解鎖私密空間後可選擇私密目標目錄",
   "files.private.mismatch": "兩次輸入的口令不一致",
   "files.private.newPasscode": "新口令",
   "files.private.passcode": "存取口令",

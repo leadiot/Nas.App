@@ -34,9 +34,9 @@ const CHUNK_RETRY_LIMIT: u32 = 3;
 const CHUNK_RETRY_BASE_MS: u64 = 200;
 const CHUNK_NAME_WIDTH: usize = 6;
 const CHUNK_EXT: &str = ".chunk";
-const DIR_TREE_PAGE_SIZE: u32 = 200;
-const DIR_TREE_FIRST_PAGE: u32 = 1;
-const DIR_TREE_MAX_SCAN_DIRS: usize = 5000;
+const DIR_FIRST_PAGE: u32 = 1;
+const DIR_CHILDREN_SCAN_PAGE_SIZE: u32 = 200;
+const DIR_CHILDREN_DEFAULT_LIMIT: u32 = 100;
 const PROGRESS_EVENT_HASHING: &str = "Hashing";
 const PROGRESS_EVENT_PROGRESS: &str = "Progress";
 const PROGRESS_EVENT_DONE: &str = "Done";
@@ -180,19 +180,6 @@ pub async fn remote_create_folder(
     api::create_folder(&state.http, &info, space, &dir_id, &secret, &name).await
 }
 
-/// 设备根层级路径（/Devices 或 /Devices/<终端>）：只读，不作为移动目标展示。
-fn is_devices_root_layer(path: &str) -> bool {
-    let trimmed = path.trim_end_matches('/');
-    if trimmed.eq_ignore_ascii_case(api::Space::Devices.root_path()) {
-        return true;
-    }
-    let prefix = format!("{}/", api::Space::Devices.root_path());
-    if !trimmed.starts_with(&prefix) {
-        return false;
-    }
-    !trimmed[prefix.len()..].contains('/')
-}
-
 /// 移动目标目录选择器分页结果。
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -280,110 +267,89 @@ pub async fn remote_move_check(
 }
 
 /// 遍历单个空间的全部目录（每层按 200 分页，无静默截断），返回可选目标列表。
-async fn collect_space_targets(
-    http: &reqwest::Client,
-    info: &TerminalInfo,
-    space: api::Space,
-    root_id: &str,
-    secret: &str,
-) -> AppResult<Vec<api::FileEntry>> {
-    let mut result = Vec::new();
-    if !space.is_devices() {
-        result.push(api::FileEntry {
-            id: root_id.to_string(),
+fn slice_dir_page(dirs: Vec<api::FileEntry>, page: u32, limit: usize) -> MoveTargetPage {
+    let total = dirs.len();
+    let start = (page as usize - 1).saturating_mul(limit).min(total);
+    let end = start.saturating_add(limit).min(total);
+    MoveTargetPage {
+        items: dirs[start..end].to_vec(),
+        total,
+        has_more: end < total,
+    }
+}
+
+/// 懒加载目标目录树的直接子目录（只扫单个父目录，不做全树遍历）。
+/// dir_id 为 "0" 时返回该空间的真实根项，供树顶层展示；其余按 space + dir_id 分页返回子目录。
+#[tauri::command]
+pub async fn remote_dir_children(
+    state: tauri::State<'_, AppState>,
+    space: String,
+    dir_id: String,
+    page: Option<u32>,
+    limit: Option<u32>,
+    secret: Option<String>,
+) -> AppResult<MoveTargetPage> {
+    let info = require_terminal(state.inner())?;
+    let space = api::Space::from_key(&space)?;
+    if space.is_trash() {
+        return Err(AppError::Api(state::TRASH_UNSUPPORTED.to_string()));
+    }
+    let dir_id = parse_dir_id(&dir_id)?;
+    let secret = require_unlocked_secret(space, secret.as_deref())?;
+    let page = page.unwrap_or(DIR_FIRST_PAGE).max(DIR_FIRST_PAGE);
+    let limit = limit
+        .unwrap_or(DIR_CHILDREN_DEFAULT_LIMIT)
+        .clamp(1, DIR_CHILDREN_SCAN_PAGE_SIZE) as usize;
+
+    if dir_id == ROOT_DIR_ID {
+        let roots = api::root_dirs(&state.http, &info).await?;
+        let root_id = roots
+            .get(space.key())
+            .ok_or_else(|| AppError::Api(state::INVALID_PARAM.to_string()))?;
+        let root = api::FileEntry {
+            id: root_id.clone(),
             name: String::new(),
             label: String::new(),
             dir_id: ROOT_DIR_ID.to_string(),
             file_type: api::FILE_TYPE_DIR,
             path: space.root_path().to_string(),
             ..Default::default()
+        };
+        return Ok(MoveTargetPage {
+            items: vec![root],
+            total: 1,
+            has_more: false,
         });
     }
 
-    let mut queue = vec![root_id.to_string()];
-    let mut seen = std::collections::HashSet::new();
-    while let Some(dir_id) = queue.pop() {
-        if result.len() >= DIR_TREE_MAX_SCAN_DIRS || !seen.insert(dir_id.clone()) {
-            continue;
-        }
-        let mut page_no = DIR_TREE_FIRST_PAGE;
-        loop {
-            let page = api::list_files(
-                http, info, space, &dir_id,
-                page_no, DIR_TREE_PAGE_SIZE, secret, "",
-            )
-            .await?;
-            let count = page.items.len() as i64;
-            for item in page.items {
-                if item.file_type != api::FILE_TYPE_DIR {
-                    continue;
-                }
-                queue.push(item.id.clone());
-                if !(space.is_devices() && is_devices_root_layer(&item.path)) {
-                    result.push(item);
-                }
+    let mut dirs = Vec::new();
+    let mut page_no = DIR_FIRST_PAGE;
+    loop {
+        let result = api::list_files(
+            &state.http,
+            &info,
+            space,
+            &dir_id,
+            page_no,
+            DIR_CHILDREN_SCAN_PAGE_SIZE,
+            &secret,
+            "",
+        )
+        .await?;
+        let count = result.items.len() as i64;
+        for item in result.items {
+            if item.file_type == api::FILE_TYPE_DIR {
+                dirs.push(item);
             }
-            if count == 0 || page_no as i64 * DIR_TREE_PAGE_SIZE as i64 >= page.total_items {
-                break;
-            }
-            page_no += 1;
         }
+        if count == 0
+            || (page_no as i64) * (DIR_CHILDREN_SCAN_PAGE_SIZE as i64) >= result.total_items
+        {
+            break;
+        }
+        page_no += 1;
     }
-    Ok(result)
-}
-
-/// 列出目标目录树（扁平列表，支持跨空间与分页），供「移动到…」「移入私密」共用。
-#[tauri::command]
-pub async fn remote_dir_tree(
-    state: tauri::State<'_, AppState>,
-    spaces: Option<Vec<String>>,
-    secret: Option<String>,
-    page: Option<u32>,
-    limit: Option<u32>,
-) -> AppResult<MoveTargetPage> {
-    let info = require_terminal(state.inner())?;
-    let default_spaces = vec![
-        api::Space::Public.key().to_string(),
-        api::Space::Devices.key().to_string(),
-        api::Space::Secret.key().to_string(),
-    ];
-    let keys = spaces.unwrap_or(default_spaces);
-    let mut parsed = Vec::new();
-    for key in keys {
-        let space = api::Space::from_key(&key)?;
-        if space.is_trash() {
-            return Err(AppError::Api(state::TRASH_UNSUPPORTED.to_string()));
-        }
-        if !parsed.contains(&space) {
-            parsed.push(space);
-        }
-    }
-    let secret = if parsed.contains(&api::Space::Secret) {
-        require_unlocked_secret(api::Space::Secret, secret.as_deref())?
-    } else {
-        String::new()
-    };
-    let roots = api::root_dirs(&state.http, &info).await?;
-    let mut all = Vec::new();
-    for space in parsed {
-        if let Some(root_id) = roots.get(space.key()) {
-            all.extend(
-                collect_space_targets(&state.http, &info, space, &root_id.to_string(), &secret)
-                    .await?,
-            );
-        }
-    }
-
-    let total = all.len();
-    let page = page.unwrap_or(DIR_TREE_FIRST_PAGE).max(DIR_TREE_FIRST_PAGE);
-    let limit = limit.unwrap_or(DIR_TREE_PAGE_SIZE as u32).max(1) as usize;
-    let start = (page as usize - 1).saturating_mul(limit).min(total);
-    let end = start.saturating_add(limit).min(total);
-    Ok(MoveTargetPage {
-        items: all[start..end].to_vec(),
-        total,
-        has_more: end < total,
-    })
+    Ok(slice_dir_page(dirs, page, limit))
 }
 
 /// 重命名远端文件或文件夹。
@@ -1069,12 +1035,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn devices_root_layer_is_readonly_but_children_are_selectable() {
-        assert!(is_devices_root_layer("/Devices"));
-        assert!(is_devices_root_layer("/Devices/PC-01"));
-        assert!(is_devices_root_layer("/Devices/PC-01/"));
-        assert!(!is_devices_root_layer("/Devices/PC-01/Backup"));
-        assert!(!is_devices_root_layer("/Public/Documents"));
-        assert!(!is_devices_root_layer("/Secret/Notes"));
+    fn dir_children_page_slices_without_gaps() {
+        let dirs: Vec<api::FileEntry> = (1..=5)
+            .map(|n| api::FileEntry {
+                id: n.to_string(),
+                name: format!("dir-{n}"),
+                ..Default::default()
+            })
+            .collect();
+        let first = slice_dir_page(dirs.clone(), 1, 2);
+        assert_eq!(first.total, 5);
+        assert!(first.has_more);
+        assert_eq!(first.items.iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["1", "2"]);
+
+        let last = slice_dir_page(dirs.clone(), 3, 2);
+        assert_eq!(last.items.iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["5"]);
+        assert!(!last.has_more);
+
+        let beyond = slice_dir_page(dirs, 4, 2);
+        assert!(beyond.items.is_empty());
+        assert!(!beyond.has_more);
     }
 }

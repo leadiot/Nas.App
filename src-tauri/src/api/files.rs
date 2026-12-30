@@ -1,6 +1,6 @@
 use super::{
     api_url, build_authorization, file_url, get_json_value, get_query, log_request, post_json,
-    post_json_ok, put_json_ok, response_ok, PageResult, Space, TOKEN_NAME,
+    post_json_ok, put_json_ok, response_ok, PageResult, Space, API_STATE_INVALID_PARAM, TOKEN_NAME,
 };
 use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
@@ -214,11 +214,11 @@ pub async fn rename_item(
 pub async fn root_dirs(
     http: &reqwest::Client,
     info: &TerminalInfo,
-) -> AppResult<std::collections::HashMap<String, i64>> {
+) -> AppResult<std::collections::HashMap<String, String>> {
     let url = api_url(&info.host, ROOT_DIRS_URL);
     let value = get_json_value(http, &url, info).await?;
-    serde_json::from_value(value)
-        .map_err(|e| AppError::Api(format!("api.state.invalid_param: {e}")))
+    super::de::string_map(value)
+        .map_err(|_| AppError::Api(API_STATE_INVALID_PARAM.to_string()))
 }
 
 /// 设备 / 公共文件移入私密指定子目录（dir_id 为 "0" 时服务端自动定位 /Secret 根）。
@@ -248,9 +248,10 @@ pub async fn move_conflicts(
     dir_id: &str,
     secret: &str,
 ) -> AppResult<Vec<String>> {
-    let target = dir_id.trim().parse::<i64>().map_err(|_| {
-        AppError::Api("api.state.invalid_param".to_string())
-    })?;
+    let target = dir_id
+        .trim()
+        .parse::<i64>()
+        .map_err(|_| AppError::Api(API_STATE_INVALID_PARAM.to_string()))?;
     let body = serde_json::json!({
         "files": ids,
         "path": target,
@@ -269,9 +270,10 @@ pub async fn move_items(
     secret: &str,
     overwrite: bool,
 ) -> AppResult<()> {
-    let target = dir_id.trim().parse::<i64>().map_err(|_| {
-        AppError::Api("api.state.invalid_param".to_string())
-    })?;
+    let target = dir_id
+        .trim()
+        .parse::<i64>()
+        .map_err(|_| AppError::Api(API_STATE_INVALID_PARAM.to_string()))?;
     let body = serde_json::json!({
         "files": ids,
         "path": target,
