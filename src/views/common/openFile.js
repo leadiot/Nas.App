@@ -92,7 +92,7 @@ export async function openHomeFile(item, folders = []) {
         if (kind === "image") {
           path = await remoteMediaUrl(String(item.resId));
         } else {
-          // 音视频与原生一致使用 Df 下载地址，Vf 只用于图片预览。
+          // 图片与音视频统一使用 Df 下载地址，与原生播放器一致。
           path = await remoteDownloadUrl(String(item.resId));
         }
       }

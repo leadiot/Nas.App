@@ -48,7 +48,7 @@ const actions = usePhotoActions();
 const state = lib.state;
 
 // 图片预览弹层：与首页/搜索/远端等桌面界面一致，复用全局 useFilePreview + FilePreviewOverlay。
-// 查看器始终取 Vf 原图（网格才走 Vt 缩略图）；透传后台解析字段供信息侧栏展示。
+// 查看器始终取 Df 原图（网格才走 Vt 缩略图）；透传后台解析字段供信息侧栏展示。
 const {
   viewer,
   viewerImages,

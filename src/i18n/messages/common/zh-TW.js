@@ -324,13 +324,13 @@ export default {
 
   // menu.nav
   "menu.nav.home": "首頁",
-  "menu.nav.local": "同步目錄",
+  "menu.nav.local": "本機目錄",
   "menu.nav.mine": "我的",
   "menu.nav.remote": "遠端檔案",
 
   // menu.space
   "menu.space.devices": "裝置",
-  "menu.space.folders": "同步目錄",
+  "menu.space.folders": "本機目錄",
   "menu.space.local": "本機目錄",
   "menu.space.remoteFiles": "遠端檔案",
   "menu.space.syncFiles": "同步檔案",

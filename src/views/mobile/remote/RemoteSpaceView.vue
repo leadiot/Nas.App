@@ -18,7 +18,7 @@ import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import { closeOpenSwipe } from "@/composables/useSwipe";
-import { remoteDownloadUrl, remoteMediaUrl } from "@/api";
+import { remoteDownloadUrl } from "@/api";
 import { t } from "@/i18n";
 import { goTo as goPage } from "@/navigate";
 import { setMobileTitle } from "@/mobileNav";
@@ -280,20 +280,18 @@ const unknownRow = ref(null);
 // 仅系统返回键消费：在子目录时回上级目录；顶栏返回按钮跳过此项，直接退上一个页面
 useBackHandler(canGoUp, goUp, "navigation");
 
-// Vf 只用于图片预览；音视频用 Df 下载地址，与原生播放器一致。
-function mediaCacheKey(row, kind) {
-  return `${kind === "image" ? "vf" : "df"}:${row.id}`;
+// 图片与音视频统一走 Df 下载地址，与原生播放器一致。
+function mediaCacheKey(row) {
+  return `df:${row.id}`;
 }
 
-async function ensureUrl(row, kind) {
-  const key = mediaCacheKey(row, kind);
+async function ensureUrl(row) {
+  const key = mediaCacheKey(row);
   if (mediaUrls.has(key)) {
     return mediaUrls.get(key);
   }
 
-  const url = kind === "image"
-    ? await remoteMediaUrl(row.id)
-    : await remoteDownloadUrl(row.id);
+  const url = await remoteDownloadUrl(row.id);
   mediaUrls.set(key, url);
   return url;
 }
@@ -320,13 +318,13 @@ async function openPreview(row) {
         (item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind,
       );
       const rows = siblings.length ? siblings : [row];
-      await Promise.all(rows.map((item) => ensureUrl(item, kind)));
+      await Promise.all(rows.map((item) => ensureUrl(item)));
       // 同类型兄弟文件组成歌单/图集，地址直接交给移动端查看器；
       // 透传原始行字段供信息侧栏展示，path 给播放器显示原图，photoPath 保留虚拟路径。
       const entries = rows.map((item) => ({
         ...item,
         name: item.name,
-        path: mediaUrls.get(mediaCacheKey(item, kind)) || "",
+        path: mediaUrls.get(mediaCacheKey(item)) || "",
         photoPath: item.path,
         resId: String(item.id),
         local: false,

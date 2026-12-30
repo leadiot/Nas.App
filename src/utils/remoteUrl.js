@@ -22,13 +22,13 @@ export function photoThumbUrl(host, resId) {
   return remoteFileUrl(host, `/NasFile/Vt/${encodeURIComponent(id)}?v=2`);
 }
 
-/** 图片查看器原图（Vf 端点）。 */
+/** 图片查看器原图（Df 端点，支持 Range 流式输出，避免超大图片在 Vf 下查看失败）。 */
 export function photoOriginalUrl(host, resId) {
   const id = String(resId ?? "").trim();
   if (!id) {
     return "";
   }
-  return remoteFileUrl(host, `/NasFile/Vf/${encodeURIComponent(id)}`);
+  return remoteFileUrl(host, `/NasFile/Df/${encodeURIComponent(id)}`);
 }
 
 /** 人像分组默认头像（face_group.face_id 对应的人脸裁剪图，WebP 保留 Alpha）。 */

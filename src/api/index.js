@@ -299,7 +299,7 @@ export function remoteMediaUrl(id) {
   return invoke("remote_media_url", { id });
 }
 
-// 音视频播放使用 Df 下载地址；原生播放器也是这个地址，Vf 仅用于图片预览。
+// 图片预览与音视频播放统一使用 Df 下载地址（支持 Range 流式输出），与原生播放器一致。
 export function remoteDownloadUrl(id) {
   return invoke("remote_download_url", { id });
 }

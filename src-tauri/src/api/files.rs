@@ -194,14 +194,10 @@ pub async fn delete_items(
     response_ok(response).await
 }
 
-/// 文件下载地址；服务端流式返回并支持 Range 下载。
+/// 文件下载 / 图片预览地址；服务端流式返回并支持 Range。
+/// 图片查看统一走 Df 端点，避免超大图片在 Vf 下查看失败。
 pub fn download_url(info: &TerminalInfo, id: &str) -> String {
     file_url(info, &format!("/NasFile/Df/{id}"))
-}
-
-/// 文件预览地址；服务端流式返回并支持 Range，可直接用于图片/音视频播放。
-pub fn preview_url(info: &TerminalInfo, id: &str) -> String {
-    file_url(info, &format!("/NasFile/Vf/{id}"))
 }
 
 /// 查询私密空间口令状态。

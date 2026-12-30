@@ -154,7 +154,7 @@ export function usePhotoLibrary() {
     return urlCache.get(key);
   }
 
-  /** 查看器原图 / 缩略图 404 回退地址（Vf）。 */
+  /** 查看器原图 / 缩略图 404 回退地址（Df，支持 Range 流式输出）。 */
   function fallbackUrl(resId) {
     return photoOriginalUrl(session.info?.host, resId);
   }

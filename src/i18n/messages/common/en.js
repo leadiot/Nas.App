@@ -324,13 +324,13 @@ export default {
 
   // menu.nav
   "menu.nav.home": "Home",
-  "menu.nav.local": "Sync Folders",
+  "menu.nav.local": "Local Folders",
   "menu.nav.mine": "Me",
   "menu.nav.remote": "Remote Files",
 
   // menu.space
   "menu.space.devices": "Device",
-  "menu.space.folders": "Folder Settings",
+  "menu.space.folders": "Local Folders",
   "menu.space.local": "Local",
   "menu.space.remoteFiles": "Remote",
   "menu.space.syncFiles": "Sync Files",

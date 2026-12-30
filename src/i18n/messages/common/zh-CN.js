@@ -324,13 +324,13 @@ export default {
 
   // menu.nav
   "menu.nav.home": "首页",
-  "menu.nav.local": "同步目录",
+  "menu.nav.local": "本地目录",
   "menu.nav.mine": "我的",
   "menu.nav.remote": "远端文件",
 
   // menu.space
   "menu.space.devices": "设备",
-  "menu.space.folders": "同步目录",
+  "menu.space.folders": "本地目录",
   "menu.space.local": "本地目录",
   "menu.space.remoteFiles": "远端文件",
   "menu.space.syncFiles": "同步文件",

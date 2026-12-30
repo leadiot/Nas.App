@@ -14,7 +14,7 @@
 | 分组维度 | 月份、**地点（`nas_doc_image.location` 景点 / 区域）**、**标签（文件级 TAG 的图片视图）**、分类（自建相册）、人像，五项 + 「全部」 |
 | 管理动作 | 查看、加入/移出相册、**手动打/删 TAG、写备注（文件级通用能力）**、批量选删、设为壁纸、分享；删除原文件（软删进回收站） |
 | 解析能力 | 展示后台 EXIF / GPS / 主色 / 人脸解析结果，支持智能筛选、照片详情、人像分组与重命名；地点聚合已落地（`nas_doc_image_location` 表统计景点 / 区域照片数，支持改名与自定义封面），人脸框叠加按服务端接口就绪情况分阶段 |
-| 缩略图（已落地） | 服务端 `GET /Api/NasFile/Vt/{id}` 输出 360px WebP（质量 80，保留透明），存量 `.jpg/.png` 首次访问按原图重编码；客户端网格走 `Vt`，404 逐项回退 `Vf` 原图，查看器始终 `Vf` |
+| 缩略图（已落地） | 服务端 `GET /Api/NasFile/Vt/{id}` 输出 360px WebP（质量 80，保留透明），存量 `.jpg/.png` 首次访问按原图重编码；客户端网格走 `Vt`，404 逐项回退 `Df` 原图，查看器始终 `Df` |
 | 人脸裁剪图（已落地） | 后台分析输出 160×160 WebP（质量 80，保留 Alpha）到 `nas/faces/{userCodes}/{image_id}_{n}.webp`；`GET /Api/NasFile/Face/{faceId}` 优先 WebP，命中存量 JPG 或缓存缺失时按人脸框从原图重编码并原子落盘、清理旧文件 |
 | 服务端协同项 | 缩略图端点、人脸列表接口、人脸封面赋值、月份 `type` 过滤；与客户端解耦，不阻塞 T1~T6 |
 | 远期 AI 能力 | 仅规划与架构预留，**短期不实现**（见 §7） |
@@ -66,7 +66,7 @@
 ### 2.4 删除原文件、媒体直链与缩略图服务
 
 - 删除原文件统一走 `remoteDelete([resId])` → `DELETE /Api/NasResFile?ids=...`（软删进回收站，不传 space）。
-- 图片预览走 `remoteMediaUrl(resId)` → `/Api/NasFile/Vf/{id}`，服务端直链、无需 Authorization、支持 Range/206；源码 `NasNet/Controllers/NasFileController.cs::ViewFileAsync` 直接 `PhysicalFile(filePath, contentType, enableRangeProcessing: true)`，**不处理任何尺寸参数**。演示服务实测：
+- 图片预览走 `remoteMediaUrl(resId)` → `/Api/NasFile/Df/{id}`（服务端 `DownloadFileAsync`，直接 `PhysicalFile` 流式输出 `application/octet-stream` + `Content-Disposition: attachment`，支持 Range/206；无需 Authorization）。**2026-12-30 调整**：此前走 `Vf`（`inline` + 图片 MIME），超大图片在部分 WebView / 服务端下查看失败，统一改为 `Df` 以复用下载端的流式管线；`Vf` 仍保留给服务端 `Vt` 回退与文本小文件预览使用。演示服务对 `Vf` 的实测（不处理任何尺寸参数）：
 
   | 图片 resId | Vf 实际返回 | 体积 | `?w=200` / `?width=200` / `?thumb=1` / `?size=200` / `?thumb=true` / `?t=1` / `?s=200` |
   | --- | --- | --- | --- |
@@ -86,8 +86,8 @@
   - `Content-Type` 按实际文件设为 `image/webp` / `image/jpeg` / `image/png`，带 `Cache-Control: public, max-age=86400`，支持 Range。
   - **删除与孤儿回收（2026-12-28 落地）**：仅永久删除（回收站清空 `NasResTrashService`、同步端 `dss = Delete` 的 `NasFolderService`）按 `res_id` 精确清理缩略图（新桶 + 旧候选路径）与关联人脸裁剪图（`nas_doc_image` → `nas_doc_image_face.face_image`），不做目录枚举；软删进回收站时保留缓存以便恢复。另有 `NasDerivedCacheCleanupService`（启动后 5 分钟、每 24 小时一次）按分桶扫描 `nas/thumbs`、`nas/faces` 并与 `nas_res_file` / `nas_doc_image` 台账比对，删除孤儿缓存兜底历史遗留与物理删除失败场景。
   - 实测 1600×1200 RGBA PNG → 360×270 WebP（质量 80）透明像素 `Alpha=0` 保留、不透明像素 `Alpha=255`，小图不放大；透明通道支持率与静态 WebP 一致（caniuse `webp-alpha` 同为约 97.3%）。
-- **客户端策略（已落地）**：`src/utils/remoteUrl.js` 同步构造 `Vt` / `Vf` 直链（与 Rust `api::api_url` 同口径，按 `host + resId` 缓存）；双端 `PhotoGrid` 网格走 `Vt`，`@error` 时逐项切到 `Vf` 原图重试，再失败才显示破损占位；查看器始终使用 `Vf` 原图。
-- 音视频用 `Df` 不在本功能范围。分享复用 `remoteShareCreate(resId)`；设为壁纸复用 `setWallpaper(resId, name)`（按 resId 下载到临时目录后设置，属既有例外）。
+- **客户端策略（已落地）**：`src/utils/remoteUrl.js` 同步构造 `Vt` / `Df` 直链（与 Rust `api::api_url` 同口径，按 `host + resId` 缓存）；双端 `PhotoGrid` 网格走 `Vt`，`@error` 时逐项切到 `Df` 原图重试，再失败才显示破损占位；查看器始终使用 `Df` 原图。远端文件 / 文档库 / 移动端空间的图片查看通过 `remoteMediaUrl`（Rust `api::download_url`）同样走 `Df`，与音视频下载端一致。
+- 分享复用 `remoteShareCreate(resId)`；设为壁纸复用 `setWallpaper(resId, name)`（按 resId 下载到临时目录后设置，属既有例外）。
 
 ### 2.5 排除私密空间与视频
 
@@ -156,8 +156,8 @@
 
 - 网格每页限制 30~50 张、`loading="lazy"`、URL Map 缓存（`resId -> thumbUrl / fullUrl`）；不一次并发解析整页地址，进入查看器时按 `resolveMediaEntries` 只预取当前项附近少量邻居。
 - 遵守「不新增下载到本地再预览」的既有约定，不做本地缩略图落盘；缩略图必须由服务端 HTTP 端点提供。
-- 网格优先 360px WebP 缩略图（`Vt`），按 30 张/页 + lazy 控制首屏流量；端点异常或 404 时逐项回退 `Vf` 原图，两次失败才显示占位。
-- 查看器始终用 `Vf` 原图，保证放大查看清晰度。
+- 网格优先 360px WebP 缩略图（`Vt`），按 30 张/页 + lazy 控制首屏流量；端点异常或 404 时逐项回退 `Df` 原图，两次失败才显示占位。
+- 查看器始终用 `Df` 原图，保证放大查看清晰度并支持超大图片流式加载。
 
 ### 4.5 解析结果驱动的交互设计
 
@@ -204,7 +204,7 @@
 
 | 优先级 | 服务端改造 | 具体口径 | 客户端现状 / 切换方式 |
 | --- | --- | --- | --- |
-| P0 | 缩略图 HTTP 端点 + 尺寸/格式（**已落地**） | `NasFileController` 新增 `GET /Api/NasFile/Vt/{id}`（`.webp` → 按需重生成 `.webp` → 存量 `.jpg/.png` → 回退 `Vf`）；`ThumbnailConfig.ThumbSize = 360`、`ThumbQuality = 80`，`GenerateThumbnailInternal` 输出 WebP（保留 Alpha） | 双端网格 `photoThumbUrl` 走 `Vt`，加载失败逐项回退 `Vf`；查看器始终 `Vf` |
+| P0 | 缩略图 HTTP 端点 + 尺寸/格式（**已落地**） | `NasFileController` 新增 `GET /Api/NasFile/Vt/{id}`（`.webp` → 按需重生成 `.webp` → 存量 `.jpg/.png` → 回退 `Vf`）；`ThumbnailConfig.ThumbSize = 360`、`ThumbQuality = 80`，`GenerateThumbnailInternal` 输出 WebP（保留 Alpha） | 双端网格 `photoThumbUrl` 走 `Vt`，加载失败逐项回退 `Df`；查看器始终 `Df` |
 | P1 | 月份类型过滤 | `/NasDocImageDate/Pages` 增加 `type` 参数（1 拍摄月 / 2 上传月 / 3 创建月），或让客户端改用 `/NasDocImage/GetListCat` 已分类树 | 首版优先走 `GetListCat`，避免拍摄月与上传月混排 |
 | P1 | 人脸框列表接口 | 新增 `GET /NasDocImageFace/List?image_id=`，返回 `box_x/y/width/height`、`confidence`、`face_group_id`、`namec` | 首版不画框，仅在详情抽屉显示人物 chip |
 | P2 | 人脸分组封面赋值 | `NasDocImageFaceGroupDao.cover` 在当前写入路径从未赋值，补为组内代表人脸 `face_image` 或代表照片 Vf 路径 | 首版降级为组内首张照片 Vf 直链 |

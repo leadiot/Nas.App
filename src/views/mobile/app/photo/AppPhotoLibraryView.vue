@@ -198,7 +198,7 @@ function onSelectTab(key) {
 }
 
 function openViewer(item, index) {
-  // 查看器始终使用 Vf 原图，网格才走 Vt 缩略图
+  // 查看器始终使用 Df 原图，网格才走 Vt 缩略图
   const entries = state.photos.map((photo) => ({
     ...photo,
     kind: "image",
