@@ -74,8 +74,19 @@ export function useRemoteUpload(space, getSecret, options = {}) {
       return;
     }
 
-    const picked = await openFileDialog({ multiple: true, directory: false });
-    const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
+    let paths;
+    try {
+      const picked = await openFileDialog({ multiple: true, directory: false });
+      paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
+    } catch (e) {
+      const message = errorText(e);
+      if (onError) {
+        onError(message);
+      } else {
+        toastError(message);
+      }
+      return;
+    }
     if (!paths.length) {
       return;
     }

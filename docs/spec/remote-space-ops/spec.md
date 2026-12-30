@@ -277,19 +277,34 @@
 
 ## 15. DI 注册边界
 
-`Nas.Server` 中继承 `ApiService` / `AppService` 的类实现 `IApiService` / `IAppService`（带 `[DynamicWebApi]` + `IDynamicWebApi`），由 `AddDynamicWebApi()` 的 `DynamicWebApiControllerFeatureProvider` 识别为动态 WebAPI 控制器，MVC `ActivatorUtilities` 按请求实例化——只要求**构造参数**在 DI 中已注册，不要求控制器类型自身注册。因此 `NasResFileService`、`NasResSecretService` 等无需显式注册。
+`Nas.Server` 中继承 `ApiService` / `AppService` 的类实现 `IApiService` / `IAppService`（带 `[DynamicWebApi]` + `IDynamicWebApi`），由 `AddDynamicWebApi()` 的 `DynamicWebApiControllerFeatureProvider` 识别为动态 WebAPI 控制器，MVC `ActivatorUtilities` 按请求实例化——**仅作为动态路由入口**时只要求其构造参数在 DI 中已注册，不要求自身注册。
 
-纯业务服务（不继承 `ApiService` / `AppService`、不被动态 WebAPI 识别）一旦被手写 Controller 或服务构造注入，就必须在 `Nas.Net/Configure/Startup/ScmStartup.cs` 的 `// 自定义服务` 处显式注册。当前仅两行：
+但**只要某个 Nas 服务（无论是否继承 `ApiService`）被手写 Controller 或其它服务构造注入，就必须在 `Nas.Net/Configure/Startup/ScmStartup.cs` 的 `// 自定义服务` 处显式注册**，否则激活手写 Controller 时抛 `Unable to resolve service for type ...`。当前三项：
 
 ```csharp
 services.AddScoped<NasResFileWriteService>();
 services.AddScoped<NasResUploadService>();
+services.AddScoped<NasResSecretService>(); // ApiService 派生类，被 NasResSecretFileController 注入
 ```
 
-不要把内部服务加入 `appsettings.json` 的 `Project.Service`（会额外暴露为动态 WebAPI 控制器）。后续新增「被手写 Controller 注入的纯服务」按同一位置注册即可。
+其中 `NasResFileWriteService` 为纯业务服务，承载物理写与日志；`NasResUploadService` 被 `NasResUploadController` 与 `NasResSecretFileController` 注入；`NasResSecretService` 承载私密门禁与「移入私密」编排，虽是动态路由入口，仍因 `NasResSecretFileController.MoveIn` 注入而需登记。不要把内部服务加入 `appsettings.json` 的 `Project.Service`（会额外暴露为动态 WebAPI 控制器）。后续新增「被手写 Controller 注入的 Nas 服务」按同一位置注册即可。
 
-## 16. 回收站标签与备注口径
+## 16. 回收站永久清空的辅助元信息与相册分析台账口径
 
-- **回收站不提供打标签 / 写备注入口**：桌面 `TrashView.vue` 移除批量标签与行内标签 / 备注按钮及 `FileMetaDialog`；移动端 `TrashView.vue` 原本无此入口。软删除期间既有标签关联与备注保留，恢复后仍可见。
+- **回收站不提供打标签 / 写备注入口**：桌面 `TrashView.vue` 移除批量标签与行内标签 / 备注按钮及 `FileMetaDialog`；移动端 `TrashView.vue` 原本无此入口。软删除期间既有标签关联、备注与相册分析台账全部保留，恢复后仍可见。
 - **永久清空时同步清理辅助元信息**：`NasResTrashService.PostClearAsync` 的文档与目录清空路径在物理删除 `nas_res_file` 台账的同时，调用公共 `NasResFileAuxRefHelper.RemoveByResIdsAsync`，按 `res_id` 清理 `nas_res_file_tag` 关联行并按 `tag_id` 分组递减 `nas_res_tag.qty`（带 `qty >= count` 防护），同时删除 `nas_res_file_meta` 备注行；目录清空在事务内处理级联子孙文档。
-- **单一实现**：`NasResFileAuxRefHelper` 统一承载文件级辅助元信息清理：`RemoveByResIdsAsync` 供永久删除场景同时清理标签与备注，`RemoveTagsByRefIdsAsync` 供 `NasResFileTagService.DeleteAsync`（主动移除标签）复用同一份 qty 维护逻辑，避免两处口径漂移。
+- **单一实现（辅助元信息）**：`NasResFileAuxRefHelper` 统一承载文件级辅助元信息清理：`RemoveByResIdsAsync` 供永久删除场景同时清理标签与备注，`RemoveTagsByRefIdsAsync` 供 `NasResFileTagService.DeleteAsync`（主动移除标签）复用同一份 qty 维护逻辑，避免两处口径漂移。
+- **永久清空时同步清理相册分析台账**：`NasDocImageRefHelper.RemoveByResIdsAsync` 按 `res_id` 物理删除 `nas_doc_image` 及其 `nas_doc_image_color` / `nas_doc_image_face` 子行，并回退：
+  - `nas_doc_image_date.qty`：按 `create_date` / `shoot_date` 递减（仅统计启用状态图片，与 `NasDocImageLocationHelper.Rebuild()` 口径一致）；
+  - `nas_doc_image_location.qty`：按 `location_id` 递减；自定义封面 `cover_res_id` 指向被删资源时由 `NasDocImageLocationHelper.ResetInvalidCoversAsync` 失效回退（置 0 后取组内最新一张启用状态照片，与 `Rebuild()` 一致）；
+  - `nas_doc_image_face_group.qty` / `face_id`：由 `NasDocImageFaceGroupHelper.RemoveFacesAsync` 递减计数，代表人脸被删时改指向同组剩余人脸，组内无人则 `face_id=0, qty=0`；`ImageAnalysisService.ResetAsync` 复用同一份逻辑。
+  - `nas_doc_image_cat` 为静态分类字典，不受影响；`nas_doc_image_tag` 已随历史迁移 DROP。
+- **派生缓存与台账的删除顺序**：`NasDocImageRefHelper` 在删除人脸行之前取出 `face_image` 文件名并返回，调用方在事务内完成台账清理、事务外调用 `NasDerivedCache.DeleteForResFiles(thumbRoot, userCodes, faceRoot, resIds, faceImages)` 精确删除缩略图与人脸裁剪图，避免先删台账导致缓存查不到、或先删缓存导致台账残留。
+- **两条永久删除链路统一**：`NasResTrashService`（回收站清空）与 `NasFolderService`（同步下行 `dss == Delete` 物理删除）均接入同一份 `NasDocImageRefHelper`；`NasFolderService` 物理删除 `SyncResFileDao` 与 `NasResFileDao` 同属 `nas_res_file` 表、共享主键。
+
+## 17. 桌面单行工具栏与更名口径
+
+- **单行不换行**：所有共用 `.toolbar` / `.toolbar-group` 的列表页统一 `flex-wrap: nowrap`，保持 `overflow: visible` 以免裁切弹出菜单；桌面窗口最小宽度 800px 足够容纳常驻项。`.toolbar-text` 单行省略且不挤压动作组。
+- **溢出动作收进「更多」**：新增通用 `ScToolbarActions.vue`（`actions` + `primaryKeys` + `@select`），动作仅以 key 标识、文案全部走 `labelKey` 状态化渲染。动作键与远端常驻项集中在 `src/enums.js` 的 `TOOLBAR_ACTION` / `REMOTE_TOOLBAR_PRIMARY_KEYS`。
+- **远端三视图单一来源**：`useRemoteToolbarActions.js` 统一生成设备 / 公共 / 私密的动作清单与分发；常驻「上级 / 新建文件夹 / 上传」，其余「移入私密 / 移动到 / 添加标签 / 更名 / 删除」进入「更多」菜单并保留各自的禁用与危险态。同步日志页的「清空」同样收进「更多」。
+- **更名同步 `label`**：`nas_res_file.label` 为展示名称，与 `name` 同步。`NasResFileService.UpdateAsync` 在 `Adapt` 后强制 `dao.label = model.name`；Rust `rename_item` 的 PUT 载荷同步写入 `label`；同步下行 `NasFolderService` 的 `UpdateResDirDao` / `UpdateResFileDao` 与复制覆盖路径同步更新 `label`，避免界面仍显示旧名。

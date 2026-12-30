@@ -754,17 +754,26 @@ button {
 
 /* =================== 工具条 =================== */
 
+/* 工具条统一单行：主操作常驻，其余动作由 ScToolbarActions 收进「更多」菜单；
+   保持 overflow: visible 以免裁切弹出菜单，窗口最小宽度 800px 足够容纳常驻项。 */
 .toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: visible;
 }
 
 .toolbar-text {
   font-size: 13px;
   color: var(--text-soft);
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 路径导航条容器：同步文件 / 远端空间共用，层级标签由 ScBreadcrumb 渲染 */
@@ -926,7 +935,9 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex: none;
+  min-width: 0;
 }
 
 .footer-tools {

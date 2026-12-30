@@ -103,3 +103,23 @@ export const GTD_NOTICE = { NONE: 0, SMS: 1, EMAIL: 2, ALERT: 3 };
 export const NOTE_TYPE = { TEXT: 1, HTML: 2, MARKDOWN: 3 };
 
 export const PAGE = { SIZE: 50, REMOTE_LIMIT: 200, TASK_POLL_MS: 5000 };
+
+// 桌面单行工具条动作键与常驻项；非主操作收进「更多」菜单，文案走 labelKey 状态化渲染。
+export const TOOLBAR_ACTION = Object.freeze({
+  UP: "up",
+  CREATE_FOLDER: "createFolder",
+  UPLOAD: "upload",
+  MOVE_IN_SECRET: "moveInSecret",
+  MOVE: "move",
+  ADD_TAG: "addTag",
+  RENAME: "rename",
+  DELETE: "delete",
+  RETRY: "retry",
+  CLEAR: "clear",
+});
+
+export const REMOTE_TOOLBAR_PRIMARY_KEYS = Object.freeze([
+  TOOLBAR_ACTION.UP,
+  TOOLBAR_ACTION.CREATE_FOLDER,
+  TOOLBAR_ACTION.UPLOAD,
+]);

@@ -6,10 +6,11 @@
 import ScButton from "@/components/ScButton.vue";
 import ScSelect from "@/components/ScSelect.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
-import { onActivated, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, onActivated, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import ScTable from "@/components/ScTable.vue";
+import ScToolbarActions from "@/components/ScToolbarActions.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScDrawer from "@/components/ScDrawer.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -24,7 +25,7 @@ import { useColumnSettings } from "@/composables/useColumnSettings";
 import { useTable } from "@/composables/useTable";
 import { useTableExport } from "@/composables/useTableExport";
 import { t } from "@/i18n";
-import { DIRECTION, FILE_TYPE, PAGE, RESULT } from "@/enums";
+import { DIRECTION, FILE_TYPE, PAGE, RESULT, TOOLBAR_ACTION } from "@/enums";
 import { errorText, formatSize, formatTime } from "@/utils/format";
 import { fileIconName } from "@/utils/fileIcon";
 import { logFilter } from "@/views/common/logFilter";
@@ -375,6 +376,34 @@ function openClear() {
   };
 }
 
+const toolbarActions = computed(() => [
+  {
+    key: TOOLBAR_ACTION.RETRY,
+    labelKey: "sync.logs.retry",
+    disabled: busy.value || selectedIds.value.length === 0,
+  },
+  {
+    key: TOOLBAR_ACTION.DELETE,
+    labelKey: "common.action.delete",
+    type: "danger",
+    disabled: busy.value || selectedIds.value.length === 0,
+  },
+  {
+    key: TOOLBAR_ACTION.CLEAR,
+    labelKey: "sync.logs.clear",
+    type: "danger",
+    disabled: busy.value,
+  },
+]);
+const toolbarPrimaryKeys = [TOOLBAR_ACTION.RETRY, TOOLBAR_ACTION.DELETE];
+
+function onToolbarAction(key) {
+  if (key === TOOLBAR_ACTION.RETRY) return retrySelected();
+  if (key === TOOLBAR_ACTION.DELETE) return openDelete();
+  if (key === TOOLBAR_ACTION.CLEAR) return openClear();
+  return undefined;
+}
+
 function closeDialog() {
   if (!busy.value) {
     dialog.value = null;
@@ -464,21 +493,7 @@ onBeforeUnmount(() => {
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <ScButton
-          :disabled="busy || selectedIds.length === 0"
-          @click="retrySelected"
-        >
-          {{ $t("sync.logs.retry") }}
-        </ScButton>
-        <ScButton type="danger"
-          :disabled="busy || selectedIds.length === 0"
-          @click="openDelete"
-        >
-          {{ $t("common.action.delete") }}
-        </ScButton>
-        <ScButton type="danger" :disabled="busy" @click="openClear">
-          {{ $t("sync.logs.clear") }}
-        </ScButton>
+        <ScToolbarActions :actions="toolbarActions" :primary-keys="toolbarPrimaryKeys" @select="onToolbarAction" />
       </div>
       <div class="toolbar-group">
         <ScButton @click="advancedOpen = true">

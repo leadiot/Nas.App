@@ -9,6 +9,7 @@ import ScInputGroup from "@/components/ScInputGroup.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import ScTable from "@/components/ScTable.vue";
+import ScToolbarActions from "@/components/ScToolbarActions.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import FilePreviewOverlay from "@/components/FilePreviewOverlay.vue";
 import ScPage from "@/components/ScPage.vue";
@@ -20,6 +21,7 @@ import { useFileMetaWindow } from "@/composables/useFileMetaWindow";
 import { remoteMediaUrl, remoteOpen, remoteText, secretClearOpenCache, secretTicket } from "@/api";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { useRemoteDesktopActions } from "@/composables/useRemoteDesktopActions";
+import { useRemoteToolbarActions } from "@/composables/useRemoteToolbarActions";
 import RemoteMoveDialogs from "@/views/common/RemoteMoveDialogs.vue";
 import { useFilePreview } from "@/composables/useFilePreview";
 import { t } from "@/i18n";
@@ -138,6 +140,30 @@ function openBatchMeta() {
     .map((row) => String(row.id));
   openMetaWindow(ids, "", "tags");
 }
+
+const {
+  actions,
+  primaryKeys,
+  onToolbarAction,
+} = useRemoteToolbarActions(space, {
+  canGoUp,
+  loading,
+  canCreate,
+  canModify,
+  busy,
+  uploading,
+  canUploadHere,
+  moveBusy,
+  selectedIds,
+  current,
+  goUp,
+  openCreate,
+  onUpload,
+  openBatchMeta,
+  requestMove,
+  openRename,
+  openDelete,
+});
 
 // 桌面宽屏保留完整层级、不折叠（任意一级均可点击回跳）；首级显示空间名
 const crumbItems = computed(() => stack.value.map((node, index) => ({
@@ -278,28 +304,8 @@ onBeforeUnmount(() => {
     <template v-else>
       <div class="toolbar">
         <div class="toolbar-group">
-          <ScButton :disabled="!canGoUp || loading" @click="goUp">
-            {{ $t("common.action.up") }}
-          </ScButton>
-          <ScButton type="primary" :disabled="busy || !canCreate" @click="openCreate">
-            {{ $t("files.action.newFolder") }}
-          </ScButton>
-          <ScButton :disabled="busy || uploading || !canUploadHere" @click="onUpload(current.value.id)">
-            {{ $t("common.action.upload") }}
-          </ScButton>
-          <ScButton :disabled="busy || moveBusy || selectedIds.length === 0" @click="requestMove">
-            {{ $t("files.remote.move") }}
-          </ScButton>
+          <ScToolbarActions :actions="actions" :primary-keys="primaryKeys" @select="onToolbarAction" />
           <span v-if="uploadStatus" class="toolbar-text">{{ uploadStatus }}</span>
-          <ScButton v-if="fileMetaCaps.tags && selectedIds.length" :disabled="busy" @click="openBatchMeta">
-            {{ $t("files.meta.addTag") }}
-          </ScButton>
-          <ScButton :disabled="busy || !canModify || selectedIds.length !== 1" @click="openRename">
-            {{ $t("common.action.rename") }}
-          </ScButton>
-          <ScButton type="danger" :disabled="busy || !canModify || selectedIds.length === 0" @click="openDelete">
-            {{ $t("common.action.delete") }}
-          </ScButton>
         </div>
       </div>
 

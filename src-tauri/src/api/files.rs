@@ -204,6 +204,10 @@ pub async fn rename_item(
         "name".to_string(),
         serde_json::Value::String(name.to_string()),
     );
+    object.insert(
+        "label".to_string(),
+        serde_json::Value::String(name.to_string()),
+    );
 
     // Update 同样被识别为 PUT 动词，动作名为空，路由为 `PUT /Api/NasResFile`。
     let url = api_url(&info.host, FILE_PATH);
