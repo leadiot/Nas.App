@@ -53,7 +53,7 @@ LEGACY_COMPAT=0 npm run build  # 关闭 A 类兼容（关 polyfill、恢复 Vite
 
 ## 已知局限与注意事项
 
-- **flex gap polyfill**：`flex-wrap: wrap` 时最后一个子元素可能多出一行 `margin-bottom`；子元素已有同方向 `margin-*` 可能被生成规则覆盖；CSS `order` 重排时 `:first/:last-child` 按 DOM 顺序计算。移除插件后自然消失。
+- **flex gap polyfill**：`flex-wrap: wrap` 时交叉轴间距加在全部子元素上、由容器负 `margin-bottom`（纵向排布为 `margin-right`）抵消，避免 `align-items: center` 下末尾子元素错位；行末非最后一个子元素仍多出主轴 `margin-right`；子元素已有同方向 `margin-*` 可能被生成规则覆盖；CSS `order` 重排时 `:first/:last-child` 按 DOM 顺序计算。移除插件后自然消失。
 - **`useKeyboardInset`（B 类）**：`adjustResize` 正常时 `--keyboard-height` 保持 0、仅 `keyboardOpen=true` 供便签隐藏排版工具栏（页面边距始终保持常态，不随键盘收紧）；老 ROM 上布局视口未收缩时才按 `visualViewport` 差值或原生 `--ime-height` 抬底。桌面端窗口缩小时 `keyboardOpen` 仍可能变为 `true`，但 `--keyboard-height` 保持 0，不会抬底。全局 `input` 监听在键盘态合并到下一帧用镜像元素测量 textarea 光标位置（同步布局），需避免在高频输入路径追加同步调用。
 - **`--ime-height` 与 `--inset-bottom`**：`--safe-bottom` 始终保存真实导航栏高度；键盘可见时 `applyInsets()` 仅把 `--inset-bottom` 内联覆盖为 0（收起时 `removeProperty` 恢复 CSS 的 `max(env(), --safe-bottom)`），隐藏 `ScFullscreenDialog` 等原本为导航栏预留的底部避让区，避免露出空白。`--ime-height` 供前端判定 `keyboardOpen`，仅在布局视口未收缩时才作为 `--keyboard-height` 兜底（收缩生效时 `--keyboard-height` 保持 0，避免重复抬底）。`installKeyboardInset` 键盘态把 `android.R.id.content` 的 `layoutParams.height` 设为可见显示帧的 `rect.bottom`（WebView 的 `padding` 不参与内容视口计算，无法让 `window.innerHeight` 减小；edge-to-edge 下 content 顶边为 0，`rect.top` 是状态栏高度、不可扣除），使 content 底边正好落在键盘上沿；收起时恢复原始高度，与系统 `adjustResize` 幂等。可见帧底边在无键盘时刷新，content 原始高度仅首次无键盘时捕获一次（`MATCH_PARENT` 同为 `-1`，不能用 `<0` 判断是否已捕获，否则键盘态的收缩高度会被当成基线导致收起后无法还原）。
 - **状态栏图标固定浅色**：依赖 `src/palettes.js` 的 5 个主色均为深色；若新增浅色主色，需同步改 `MainActivity.applySystemBarAppearance` 的 `isAppearanceLightStatusBars`。

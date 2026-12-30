@@ -13,7 +13,9 @@
  * 不再附加父组件的 scope 属性，因此可命中子组件根元素。
  *
  * 已知局限（移除本插件后自然消失，维护时留意）：
- * - flex-wrap: wrap 时 margin-bottom 会加在最后一个子元素上，视觉上比原生 gap 多一行底部间距；
+ * - flex-wrap: wrap 时行末的非最后一个子元素仍带主轴 margin（如 margin-right），
+ *   视觉上比原生 gap 多一行尾间距；交叉轴间距统一加在全部子元素上并由容器负外边距抵消，
+ *   避免 align-items: center 下最后一个子元素与其它子元素错位；
  * - 直接子元素自身若已有同方向 margin-*，生成规则按源码顺序可能覆盖它；
  * - 用 CSS order 重排的 flex 容器按 DOM 顺序算 :first/:last-child，间距位置可能错配。
  */
@@ -107,18 +109,20 @@ export default function flexGapPolyfill() {
         const isWrap = wrap === "wrap" || wrap === "wrap-reverse";
 
         const margins = [];
-        const push = (prop, value) => {
+        const wrapMargins = [];
+        const push = (target, prop, value) => {
           if (value && value !== "0" && value !== "0px") {
-            margins.push({ prop, value });
+            target.push({ prop, value });
           }
         };
 
-        if (direction === "column" || direction === "column-reverse") {
-          push(direction === "column-reverse" ? "margin-top" : "margin-bottom", row);
-          if (isWrap) push("margin-right", column);
+        const isColumn = direction === "column" || direction === "column-reverse";
+        if (isColumn) {
+          push(isWrap ? wrapMargins : margins, direction === "column-reverse" ? "margin-top" : "margin-bottom", row);
+          if (isWrap) push(margins, "margin-right", column);
         } else {
-          push(direction === "row-reverse" ? "margin-left" : "margin-right", column);
-          if (isWrap) push("margin-bottom", row);
+          push(margins, direction === "row-reverse" ? "margin-left" : "margin-right", column);
+          if (isWrap) push(wrapMargins, "margin-bottom", row);
         }
 
         // 移除原 gap 声明，避免支持 gap 的浏览器重复叠加间距
@@ -126,12 +130,22 @@ export default function flexGapPolyfill() {
         rowGap?.remove();
         columnGap?.remove();
 
-        if (!margins.length) return;
-
         const reverse = direction === "row-reverse" || direction === "column-reverse";
         const pseudo = reverse ? ":not(:first-child)" : ":not(:last-child)";
-        const childSelector = selectors.map((selector) => `${selector} > ${pseudo}`).join(", ");
-        rule.after({ selector: childSelector, nodes: margins });
+        if (margins.length) {
+          const childSelector = selectors.map((selector) => `${selector} > ${pseudo}`).join(", ");
+          rule.after({ selector: childSelector, nodes: margins });
+        }
+        if (wrapMargins.length) {
+          // 交叉轴间距必须施加在全部子元素上，并由容器负外边距抵消：
+          // 若只给 :not(:last-child) 加 margin-bottom，align-items: center 下各子元素
+          // 的 margin box 高度不一致，最后一个子元素会相对其它按钮错位。
+          const allChildSelector = selectors.map((selector) => `${selector} > *`).join(", ");
+          rule.after({ selector: allChildSelector, nodes: wrapMargins });
+          const offsetProp = isColumn ? "margin-right" : "margin-bottom";
+          const offsetValue = `calc(-1 * ${isColumn ? column : row})`;
+          rule.after({ selector: selectors.join(", "), nodes: [{ prop: offsetProp, value: offsetValue }] });
+        }
       });
     },
   };
