@@ -1,0 +1,25 @@
+/* @compat-block[webview83] 老版本 Android WebView 全局样式补丁（Chromium 83）
+ * 仅放可整体移除的全局补丁；组件内必须保留 scoped 选择器的补丁在对应 .vue 中用
+ * @compat[...] 标记，统一在 docs/compat.md 登记。
+ * 关闭方式：LEGACY_COMPAT=0 构建时由 scripts/compat/strip-compat-css.mjs 自动剥离本块。
+ */
+
+/* Chromium 86 前不支持 :focus-visible，点击按钮/Tab 后 UA 默认焦点框（黄/橙色）残留。
+   最低权重清除默认 outline；新浏览器仍由各组件自身的 :focus-visible 规则提供键盘焦点环。 */
+button,
+a,
+[tabindex],
+input,
+select,
+textarea {
+  outline: none;
+}
+
+/* 旧版 WebView 不提供 CSS env(safe-area-inset-*)，--safe-* 由 Android MainActivity
+   的 InsetsBridge 注入真实系统栏高度；桌面与浏览器预览保持 0px。 */
+:root {
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+}
+
+/* @end-compat */

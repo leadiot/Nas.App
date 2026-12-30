@@ -2,11 +2,13 @@ import { createApp, watch } from "vue";
 import App from "@/App.vue";
 import { setTrayLanguage } from "@/api";
 import { locale, t, whenLocaleReady } from "@/i18n";
-import { installKeyboardInset } from "@/composables/useKeyboardInset";
-import { applyNativeInsets } from "@/platform";
+// @compat[adjustPan] 键盘与原生安全区适配（B 类，集中放在 src/compat/）
+import { installKeyboardInset } from "@/compat/useKeyboardInset";
+import { applyNativeInsets } from "@/compat/insets";
 import { preferences } from "@/preferences";
 import { applyPalette } from "@/palettes";
 import { applyTheme } from "@/theme";
+import "@/compat/legacy-webview.css";
 import "./styles/main.css";
 import "./styles/tokens.css";
 import "./styles/mobile.css";
@@ -42,7 +44,12 @@ window.addEventListener("contextmenu", (event) => {
 });
 
 // 非默认语言按需加载，文案就绪后再挂载，避免首屏闪回默认语言
-whenLocaleReady().finally(() => app.mount("#app"));
+// @compat[webview83] 挂载成功后收起 index.html 的启动异常兜底层（见 index.html）
+whenLocaleReady().finally(() => {
+  app.mount("#app");
+  const bootError = document.getElementById("boot-error");
+  if (bootError) bootError.style.display = "none";
+});
 // 移动端首屏读取一次系统栏高度，后续变化由原生监听实时写入
 applyNativeInsets();
 // 监听系统软键盘引起的视觉视口变化，供全屏编辑层与光标定位使用

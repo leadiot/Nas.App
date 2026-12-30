@@ -795,8 +795,11 @@ defineExpose({ step, resetTransform });
 }
 
 .image-player.fullscreen {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 60;
   height: auto;
   min-height: 0;
@@ -881,7 +884,10 @@ defineExpose({ step, resetTransform });
 
 .ip-viewport {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -937,6 +943,9 @@ defineExpose({ step, resetTransform });
 
 .ip-state-loading,
 .ip-state-error {
+  /* @compat[webview83] flex gap polyfill 需跨规则识别 flex 容器 */
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 

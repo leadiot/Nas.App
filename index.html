@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>松果（Nas.Net）</title>
     <!-- 首屏兜底：样式表与脚本加载完成前先按缓存点亮，避免深色模式下闪白 -->
@@ -36,13 +36,17 @@
       })();
     </script>
     <script>
-      // 启动异常兜底：老 WebView 不支持新语法或脚本加载失败时给出可见提示，避免静默白屏
+      // @compat[webview83] 启动异常兜底：老 WebView 不支持新语法或脚本加载失败时给出可见提示，避免静默白屏
       (function () {
         function showError(message) {
           var app = document.getElementById("app");
-          // 应用已挂载后不再全屏覆盖，避免个别资源加载失败遮挡界面
-          if (app && app.childNodes.length) return;
           var box = document.getElementById("boot-error");
+          // 应用已挂载后不再全屏覆盖，并收起此前因非关键资源失败而显示的提示，
+          // 避免挂载成功后错误层仍以最高层级挡住整个界面
+          if (app && app.childNodes.length) {
+            if (box) box.style.display = "none";
+            return;
+          }
           if (!box) return;
           box.style.display = "block";
           box.textContent =

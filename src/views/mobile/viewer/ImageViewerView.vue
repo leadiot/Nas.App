@@ -907,7 +907,10 @@ onBeforeUnmount(() => {
 
 .image {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   margin: auto;
   max-width: 100%;
   max-height: 100%;
@@ -960,6 +963,9 @@ onBeforeUnmount(() => {
 
 .state-loading,
 .state-error {
+  /* @compat[webview83] flex gap polyfill 需跨规则识别 flex 容器 */
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 

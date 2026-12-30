@@ -23,7 +23,7 @@ watch(
 </script>
 
 <template>
-  <div class="doc-window">
+  <div class="doc-window sc-fill">
     <header class="doc-bar">
       <button
         type="button"
@@ -51,8 +51,6 @@ watch(
 
 <style scoped>
 .doc-window {
-  position: fixed;
-  inset: 0;
   z-index: 70;
   display: flex;
   flex-direction: column;
@@ -121,7 +119,10 @@ watch(
 
 .doc-loading {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   align-items: center;
   justify-content: center;

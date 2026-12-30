@@ -138,7 +138,8 @@ defineExpose({
 .sc-fab {
   position: fixed;
   z-index: 60;
-  right: max(16px, env(safe-area-inset-right));
+  /* @compat[android-insets] 右安全区统一取 env() 与原生注入的 --safe-right 较大值 */
+  right: max(16px, var(--inset-right, 0px));
   bottom: calc(78px + var(--inset-bottom));
   display: inline-flex;
   align-items: center;
@@ -174,7 +175,8 @@ defineExpose({
 .sc-fab-anchor {
   position: fixed;
   z-index: 60;
-  right: max(16px, env(safe-area-inset-right));
+  /* @compat[android-insets] 右安全区统一取 env() 与原生注入的 --safe-right 较大值 */
+  right: max(16px, var(--inset-right, 0px));
   bottom: calc(78px + var(--inset-bottom));
 }
 

@@ -254,7 +254,7 @@ watch(
       </div>
     </div>
 
-    <div v-if="viewerState" class="viewer-mask" @click.self="onPlayerClose">
+    <div v-if="viewerState" class="viewer-mask sc-fill" @click.self="onPlayerClose">
       <div class="viewer-box">
         <ImageViewerView
           v-if="viewerState.kind === 'image'"
@@ -287,8 +287,6 @@ watch(
 }
 
 .viewer-mask {
-  position: fixed;
-  inset: 0;
   z-index: 1000;
   display: flex;
   align-items: center;

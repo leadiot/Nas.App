@@ -233,7 +233,7 @@ async function handleLogout() {
 
     <!-- 音频播放器形态②/③：底部迷你 + 完整浮层；形态①顶部极简在顶栏内，三者互斥 -->
     <AudioMiniPlayer v-if="audio.state.form === 'mini'" />
-    <div v-if="audio.state.overlayOpen" class="audio-overlay" @click.self="audio.closeOverlay()">
+    <div v-if="audio.state.overlayOpen" class="audio-overlay sc-fill" @click.self="audio.closeOverlay()">
       <div class="audio-overlay-box">
         <AudioPlayerView @close="audio.closeOverlay()" />
       </div>
@@ -598,8 +598,6 @@ async function handleLogout() {
 
 /* 音频完整浮层：覆盖内容区，点遮罩收起 */
 .audio-overlay {
-  position: fixed;
-  inset: 0;
   z-index: 55;
   display: flex;
   align-items: center;

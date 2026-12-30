@@ -34,7 +34,7 @@ useBackHandler(() => open.value, requestClose);
 </script>
 
 <template>
-  <div v-if="open" class="sc-sheet__mask" @click.self="requestClose">
+  <div v-if="open" class="sc-sheet__mask sc-fill" @click.self="requestClose">
     <div class="sc-sheet" role="dialog" :aria-modal="'true'" :aria-label="title || undefined">
       <header v-if="title || subtitle" class="sc-sheet__head">
         <h3 v-if="title" class="sc-sheet__title" :title="title">{{ title }}</h3>
@@ -68,8 +68,6 @@ useBackHandler(() => open.value, requestClose);
 
 <style scoped>
 .sc-sheet__mask {
-  position: fixed;
-  inset: 0;
   z-index: 100;
   display: flex;
   align-items: flex-end;
@@ -84,7 +82,8 @@ useBackHandler(() => open.value, requestClose);
   max-width: 520px;
   max-height: 80vh;
   max-height: 80dvh;
-  padding: 16px 16px calc(12px + env(safe-area-inset-bottom));
+  /* @compat[android-insets] 用 --inset-bottom 兼顾 env() 与原生注入的 --safe-bottom */
+  padding: 16px 16px calc(12px + var(--inset-bottom, 0px));
   border-radius: var(--sc-radius-lg) var(--sc-radius-lg) 0 0;
   background: var(--sc-surface);
   color: var(--sc-on-surface);

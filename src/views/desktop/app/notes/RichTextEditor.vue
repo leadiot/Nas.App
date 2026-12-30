@@ -269,9 +269,14 @@ defineExpose({ focus: focusEditor });
 
 .rt-color :deep(.sc-color-picker__swatch) {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
+  /* @compat[webview83] flex gap polyfill 需跨规则识别 flex 容器 */
+  display: flex;
   flex-direction: column;
   gap: 1px;
   border: 0;

@@ -42,7 +42,7 @@ function onBodyClick(event) {
 </script>
 
 <template>
-  <div class="privacy-mask">
+  <div class="privacy-mask sc-fill">
     <div class="privacy-dialog">
       <h3 class="privacy-title">{{ $t("privacy.consent.title") }}</h3>
 
@@ -65,8 +65,6 @@ function onBodyClick(event) {
 <style scoped>
 /* 原生 AlertDialog + dialog_privacy_consent.xml */
 .privacy-mask {
-  position: fixed;
-  inset: 0;
   z-index: 2000;
   display: flex;
   align-items: center;

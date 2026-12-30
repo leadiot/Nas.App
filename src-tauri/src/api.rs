@@ -405,7 +405,6 @@ impl Space {
             Space::Trash => "/NasResTrash/Pages",
         }
     }
-
 }
 
 /// 分页结果，兼容服务端 PascalCase 与驼峰两种命名。

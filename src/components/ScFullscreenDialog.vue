@@ -49,7 +49,7 @@ useBackHandler(() => open.value, onBack);
 </script>
 
 <template>
-  <div v-if="open" class="sc-fullscreen-dialog">
+  <div v-if="open" class="sc-fullscreen-dialog sc-fill">
     <header class="sc-fullscreen-dialog__appbar">
       <button
         v-if="showBack"
@@ -76,13 +76,11 @@ useBackHandler(() => open.value, onBack);
 /* z-index 与迁移前全屏子视图一致（50），低于 ScDialog 遮罩（100），
    使「编辑器未保存 → 弹确认框」等弹层仍能叠在全屏窗口之上。 */
 .sc-fullscreen-dialog {
-  position: fixed;
   z-index: 50;
-  top: 0;
-  right: 0;
-  /* 仅在键盘未引起布局视口收缩（pan/覆盖模式）时抬高底边，避免与 adjustResize 双重压缩 */
+  /* 键盘弹出时由 useKeyboardInset 写入 --keyboard-height，抬高底边避免被键盘覆盖；
+     若宿主已让布局视口随键盘收缩则变量为 0，不会产生二次压缩 */
+  /* @compat[adjustPan] 键盘弹出时抬高底边，避免覆盖编辑区（B 类） */
   bottom: var(--keyboard-height, 0px);
-  left: 0;
   display: flex;
   flex-direction: column;
   background: var(--sc-background);

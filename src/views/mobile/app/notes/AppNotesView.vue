@@ -26,7 +26,8 @@ import {
   setSetting,
 } from "@/api";
 import { usePageToast } from "@/composables/useToast";
-import { ensureCaretVisible, keyboardOpen } from "@/composables/useKeyboardInset";
+// @compat[adjustPan] 键盘态光标跟随（B 类）
+import { ensureCaretVisible, keyboardOpen } from "@/compat/useKeyboardInset";
 import { t } from "@/i18n";
 import { NOTE_TYPE } from "@/enums";
 import { errorText, formatShortTime } from "@/utils/format";
@@ -985,7 +986,10 @@ onDeactivated(() => {
 
 .notes-empty {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   align-items: center;
   justify-content: center;

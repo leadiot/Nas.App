@@ -1,8 +1,10 @@
+// @compat[adjustPan] 移动端软键盘适配（B 类：Android adjustPan 平台适配，集中归档于 src/compat/）
+// 移除条件：宿主改为 adjustResize 且各编辑器无需手动跟随光标时。
 // 移动端软键盘适配（全局单例）：
-// - Android 已启用 adjustResize、viewport 声明 interactive-widget=resizes-content，
-//   布局视口会随键盘收缩，此时 --keyboard-height 保持 0，避免全屏层被二次压缩；
-// - 仅当布局视口未收缩（adjustPan / 覆盖式键盘）时，按 visualViewport 差值输出
-//   --keyboard-height，供 ScFullscreenDialog 抬高底边；
+// - Android 使用 adjustPan（避免老系统/ROM 上 adjustResize 收缩布局视口造成下半屏空白），
+//   布局视口不随键盘收缩，按 visualViewport 差值输出 --keyboard-height，
+//   供 ScFullscreenDialog 抬高底边；若宿主已启用 adjustResize 使布局视口收缩，则保持 0
+//   避免二次压缩；
 // - 键盘态变化时自动把 textarea / contenteditable 的光标滚入可见区。
 import { ref } from "vue";
 
@@ -70,9 +72,12 @@ function measureTextareaCaretTop(el) {
   marker.textContent = "\u200b";
   mirror.appendChild(marker);
   document.body.appendChild(mirror);
-  const top = marker.offsetTop;
-  mirror.remove();
-  return top;
+  try {
+    return marker.offsetTop;
+  } finally {
+    // 读取 offsetTop 会触发同步布局；无论是否异常都移除镜像，避免残留 DOM 节点
+    mirror.remove();
+  }
 }
 
 /** 把当前焦点处的光标滚入编辑区可见范围；非 textarea / contenteditable 直接跳过。 */

@@ -730,6 +730,8 @@ onBeforeUnmount(() => {
 }
 
 .table-body :deep(.cell-name) {
+  /* @compat[webview83] flex gap polyfill 需跨规则识别 flex 容器 */
+  display: flex;
   flex-direction: column;
   gap: 2px;
 }

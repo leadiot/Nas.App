@@ -49,7 +49,7 @@ watch(
 </script>
 
 <template>
-  <div v-if="viewer" class="viewer-mask" @click.self="emit('close')">
+  <div v-if="viewer" class="viewer-mask sc-fill" @click.self="emit('close')">
     <div class="viewer-box">
       <ImageViewerView v-if="viewer.kind === 'image'" class="viewer-player-image" :images="viewerImages"
         :default-index="viewer.index" :deletable="deletable" @close="emit('close')"
@@ -67,8 +67,6 @@ watch(
 
 <style scoped>
 .viewer-mask {
-  position: fixed;
-  inset: 0;
   z-index: 55;
   display: flex;
   align-items: center;

@@ -25,7 +25,8 @@ import { dismissSwipeHint, swipeHintVisible } from "@/composables/useSwipeHint";
   position: fixed;
   z-index: 90;
   left: 50%;
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  /* @compat[android-insets] 贴边浮层统一用 --inset-bottom（Teleport to body 不影响 :deep()） */
+  bottom: calc(20px + var(--inset-bottom, 0px));
   display: flex;
   align-items: center;
   gap: 10px;

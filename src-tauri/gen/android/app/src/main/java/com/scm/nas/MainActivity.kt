@@ -14,15 +14,34 @@ import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
-  // 旧版 WebView 不会把系统栏高度交给 CSS env()，按 CSS 像素缓存后注入页面
+  // 全版本统一 edge-to-edge：WebView 铺满屏幕，状态栏由 ScAppBar 的 --inset-top 中国蓝区域透出，
+  // 底部由 --inset-bottom 避让导航栏。不依赖 MIUI 是否尊重 statusBarColor，
+  // 也避免非 edge-to-edge 下 WebView 高度与窗口内容区不一致露出窗口背景。
+  // @compat[android-insets] B 类：edge-to-edge 下按 CSS 像素缓存系统栏高度并注入页面
+  // （旧版 WebView 不提供 env(safe-area-inset-*)），对应前端 src/compat/insets.js
   @Volatile private var insetTop = 0f
   @Volatile private var insetBottom = 0f
+  @Volatile private var insetLeft = 0f
+  @Volatile private var insetRight = 0f
   private var appWebView: WebView? = null
   private var pendingAudioOpen = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    WindowCompat.setDecorFitsSystemWindows(window, false)
+    ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
+      val bars = insets.getInsets(
+        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+      )
+      val density = view.resources.displayMetrics.density
+      insetTop = bars.top / density
+      insetBottom = bars.bottom / density
+      insetLeft = bars.left / density
+      insetRight = bars.right / density
+      applyInsets()
+      insets
+    }
     pendingAudioOpen = intent?.getBooleanExtra(AudioPlaybackService.EXTRA_OPEN_PLAYER, false) == true
     // 冷启动先按系统夜间模式设一次图标明暗，页面脚本就绪后会经 __nasTheme 校正到应用内主题
     applySystemBarAppearance(
@@ -61,16 +80,7 @@ class MainActivity : TauriActivity() {
     // 绑定地址可能是 HTTP，Vf/Df 直链由 WebView 直接请求，不放行会被 mixed content 拦截。
     webView.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
     if (pendingAudioOpen) tryOpenAudioPlayer(webView, 0)
-    ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
-      val bars = insets.getInsets(
-        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-      )
-      val density = view.resources.displayMetrics.density
-      insetTop = bars.top / density
-      insetBottom = bars.bottom / density
-      applyInsets(webView)
-      insets
-    }
+    applyInsets()
   }
 
   override fun onNewIntent(intent: Intent) {
@@ -93,11 +103,15 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  /** 把系统栏高度写成 CSS 变量，旋转或导航模式变化时同步刷新。 */
-  private fun applyInsets(webView: WebView) {
+  /** 把系统栏与刘海安全区写成 CSS 变量，旋转或导航模式变化时同步刷新。
+   *  数值来自系统 insets / density（Float），不接受前端或网络输入，无脚本注入面。 */
+  private fun applyInsets() {
+    val webView = appWebView ?: return
     webView.evaluateJavascript(
       "document.documentElement.style.setProperty('--safe-top','${insetTop}px');" +
-        "document.documentElement.style.setProperty('--safe-bottom','${insetBottom}px');",
+        "document.documentElement.style.setProperty('--safe-bottom','${insetBottom}px');" +
+        "document.documentElement.style.setProperty('--safe-left','${insetLeft}px');" +
+        "document.documentElement.style.setProperty('--safe-right','${insetRight}px');",
       null,
     )
   }
@@ -235,10 +249,14 @@ class MainActivity : TauriActivity() {
   }
 
   /**
+   * @compat[android-rom] B 类：MIUI / 部分 ROM 与旧版 Android 的状态栏配色兜底
+   *
    * 状态栏跟随前端当前主题主色（与 ScAppBar 一致），图标固定浅色，避免非 edge-to-edge
    * 环境（MuMu / 部分 ROM）露出系统默认深/浅色，或浅色模式下蓝底配黑图标。
    * Android 15+（targetSdk 35+）强制 edge-to-edge，statusBarColor 为 no-op，
    * 此时由 WebView 顶部 ScAppBar 的 --inset-top 同色区域透出，视觉保持一致。
+   * 图标固定浅色的前提是 paletteSeeds 的主色均为深色；若以后加入浅色主色，
+   * 需改按主色亮度切换 isAppearanceLightStatusBars（与 palettes.js 的 foregroundOn 同口径）。
    */
   @Suppress("DEPRECATION")
   private fun applySystemBarAppearance(dark: Boolean, accent: String? = null) {

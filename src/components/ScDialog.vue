@@ -137,7 +137,7 @@ useBackHandler(() => open.value, requestClose);
 </script>
 
 <template>
-  <div v-if="open" class="sc-dialog__mask" :class="{ 'is-nonmodal': !modal }" @click.self="onMaskClick">
+  <div v-if="open" class="sc-dialog__mask sc-fill" :class="{ 'is-nonmodal': !modal }" @click.self="onMaskClick">
     <div
       ref="dialogRef"
       class="sc-dialog"
@@ -178,8 +178,6 @@ useBackHandler(() => open.value, requestClose);
 /* 遮罩 100，高于 ScFullscreenDialog（50），
    保证「全屏编辑器 → 未保存确认」这类弹层能叠在窗口之上。 */
 .sc-dialog__mask {
-  position: fixed;
-  inset: 0;
   z-index: 100;
   display: flex;
   align-items: center;

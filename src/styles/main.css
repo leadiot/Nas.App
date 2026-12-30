@@ -25,11 +25,11 @@
   --notice-text: #8a6a20;
   --hover: #eef1f6;
   --radius: 8px;
-  /* 移动端安全区：优先 CSS env()，旧版 WebView 由 Android 原生写入 --safe-* */
-  --safe-top: 0px;
-  --safe-bottom: 0px;
-  --inset-top: max(env(safe-area-inset-top, 0px), var(--safe-top));
-  --inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-bottom));
+  /* 移动端安全区：优先 CSS env()，宿主写入 --safe-* 时取较大值（见 src/compat/insets.js） */
+  --inset-top: max(env(safe-area-inset-top, 0px), var(--safe-top, 0px));
+  --inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-bottom, 0px));
+  --inset-left: max(env(safe-area-inset-left, 0px), var(--safe-left, 0px));
+  --inset-right: max(env(safe-area-inset-right, 0px), var(--safe-right, 0px));
   color-scheme: light;
 
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -300,11 +300,43 @@
   box-sizing: border-box;
 }
 
+/* @compat-keep[webview83] C 类：全屏定位与安全区基线（由老 WebView 兼容引出，
+ * 但现已是全站统一基线，且全屏弹层不使用 Teleport 以保证父组件 scoped :deep() 命中
+ * （贴边提示 ScSwipeHint 例外，见 src/components/ScSwipeHint.vue）；
+ * 不建议随 A 类兼容一起移除，详见 docs/compat.md）。
+ *
+ * 单一包含块：html/body/#app 均为 100%，#app 设 relative 作为所有铺满型页面与遮罩的定位根，
+ * 与 MobileLayout .shell 的 height:100% 同口径，避免老 WebView（Chromium 83）下
+ * position:fixed 视口尺寸与窗口内容区不一致而露出窗口背景。
+ * 贴边浮层（ScToast / ScFab / AudioMiniPlayer / ScSwipeHint）仍用 fixed + --inset-* 避让系统栏，
+ * 因全版本 edge-to-edge，fixed 视口与 #app 尺寸一致，两者边界对齐。
+ * 安全区：--safe-* 由 Android MainActivity 注入（src/compat/insets.js），
+ * --inset-* 取 env() 与 --safe-* 较大值；
+ * 键盘：--keyboard-height 由 useKeyboardInset 在 adjustPan 模式下写入，仅供 ScFullscreenDialog 抬底。
+ * 注意：使用 .sc-fill 的组件自身不可再声明 position:relative 基类（scoped 优先级高于全局类），
+ * 如 VideoPlayerView / ImageViewerView 的全屏态需在 scoped 中显式写 position:absolute + 四物理属性。
+ */
 html,
 body,
 #app {
+  width: 100%;
   height: 100%;
   margin: 0;
+}
+
+#app {
+  position: relative;
+  overflow: hidden;
+}
+
+/* 铺满型全屏层统一基线。四物理属性替代 inset 简写（Chromium 87 才支持），
+   使源码在 WebView 83 上直接生效，不依赖构建降级。 */
+.sc-fill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
 }
 
 body {

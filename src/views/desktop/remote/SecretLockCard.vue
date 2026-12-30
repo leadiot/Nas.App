@@ -105,6 +105,9 @@ async function unlock() {
 }
 
 .lock-card :deep(.sc-card__body) {
+  /* @compat[webview83] flex gap polyfill 需跨规则识别 flex 容器 */
+  display: flex;
+  flex-direction: column;
   gap: var(--sc-space-4);
 }
 

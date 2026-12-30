@@ -231,7 +231,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="bind-page">
+  <div class="bind-page sc-fill">
     <div class="bind-scroll">
       <div class="bind-inner">
         <img class="bind-logo" src="/logo.png" :alt="$t('app.base.name', $t('bind.base.title'))" />
@@ -288,7 +288,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 相机直扫弹窗：整屏 video 预览 + 居中扫描框 -->
-    <div v-if="scan.visible" class="scan-mask" @click.self="closeScan">
+    <div v-if="scan.visible" class="scan-mask sc-fill" @click.self="closeScan">
       <video id="bind-scan-video" class="scan-video" playsinline muted autoplay></video>
       <div class="scan-overlay">
         <div class="scan-corner">
@@ -310,8 +310,6 @@ onBeforeUnmount(() => {
 <style scoped>
 /* 对应原生 activity_bind.xml：ScrollView + 全屏无顶栏，左右 padding_xxxlarge=32dp */
 .bind-page {
-  position: absolute;
-  inset: 0;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -331,8 +329,8 @@ onBeforeUnmount(() => {
   max-width: 360px;
   /* 垂直方向弹性居中；内容超出一屏时 auto 外边距自动归零，仍可从头滚动 */
   margin: auto;
-  /* 原生：左右 32dp；上下留最小 breathing room，避免贴边 */
-  padding: 24px 32px;
+  /* 原生：左右 32dp；顶部叠加系统栏安全区，避免 edge-to-edge 下 Logo 贴状态栏 */
+  padding: calc(24px + var(--inset-top, 0px)) 32px 24px;
 }
 
 .bind-logo {
@@ -517,15 +515,16 @@ onBeforeUnmount(() => {
 
 /* ===== 相机直扫 ===== */
 .scan-mask {
-  position: fixed;
-  inset: 0;
   z-index: 1000;
   background: #000;
 }
 
 .scan-video {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -533,7 +532,10 @@ onBeforeUnmount(() => {
 
 .scan-overlay {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -551,7 +553,10 @@ onBeforeUnmount(() => {
 
 .scan-frame {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   border-radius: 12px;
   border: 2px solid rgba(255, 255, 255, 0.7);
 }

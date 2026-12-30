@@ -156,7 +156,7 @@ onBeforeUnmount(cleanup);
 </script>
 
 <template>
-  <div v-if="open" class="sc-scanner" role="dialog" aria-modal="true">
+  <div v-if="open" class="sc-scanner sc-fill" role="dialog" aria-modal="true">
     <video ref="video" class="sc-scanner__video" playsinline muted autoplay></video>
     <div class="sc-scanner__overlay">
       <div class="sc-scanner__frame"></div>
@@ -174,15 +174,16 @@ onBeforeUnmount(cleanup);
 <style scoped>
 /* 取景层 z-index 高于全屏弹层（50）与对话框（100），保证相机画面置顶。 */
 .sc-scanner {
-  position: fixed;
-  inset: 0;
   z-index: 1000;
   background: #000;
 }
 
 .sc-scanner__video {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -190,7 +191,10 @@ onBeforeUnmount(cleanup);
 
 .sc-scanner__overlay {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
   align-items: center;

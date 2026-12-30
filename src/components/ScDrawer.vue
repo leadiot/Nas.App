@@ -44,7 +44,7 @@ useBackHandler(() => open.value, requestClose);
 <template>
   <div
     v-if="open"
-    class="sc-drawer__mask"
+    class="sc-drawer__mask sc-fill"
     :class="`sc-drawer__mask--${placement}`"
     @click.self="onMaskClick"
   >
@@ -74,8 +74,6 @@ useBackHandler(() => open.value, requestClose);
 <style scoped>
 /* 沿用迁移前日志抽屉的层级：低于 ScFullscreenDialog（50）与 ScDialog（100）。 */
 .sc-drawer__mask {
-  position: fixed;
-  inset: 0;
   z-index: 40;
   display: flex;
   background: var(--sc-overlay);
