@@ -35,10 +35,48 @@
         }
       })();
     </script>
+    <script>
+      // 启动异常兜底：老 WebView 不支持新语法或脚本加载失败时给出可见提示，避免静默白屏
+      (function () {
+        function showError(message) {
+          var app = document.getElementById("app");
+          // 应用已挂载后不再全屏覆盖，避免个别资源加载失败遮挡界面
+          if (app && app.childNodes.length) return;
+          var box = document.getElementById("boot-error");
+          if (!box) return;
+          box.style.display = "block";
+          box.textContent =
+            "应用加载失败，请确认系统 WebView 为最新版本，或将以下信息反馈给开发者：\n" +
+            (message || "未知错误");
+        }
+        window.addEventListener("error", function (event) {
+          if (event && event.target && event.target !== window && event.target.tagName) {
+            showError(
+              "资源加载失败：" +
+                (event.target.src || event.target.href || event.target.tagName),
+            );
+            return;
+          }
+          showError(event && event.message ? event.message : "脚本执行错误");
+        });
+        window.addEventListener("unhandledrejection", function (event) {
+          var reason = event && event.reason;
+          showError(
+            reason && reason.message
+              ? reason.message
+              : String(reason || "未处理的异步错误"),
+          );
+        });
+      })();
+    </script>
   </head>
 
   <body>
     <div id="app"></div>
+    <div
+      id="boot-error"
+      style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 99999; overflow: auto; padding: 24px; background: #fff; color: #a12121; font: 14px/1.6 monospace; white-space: pre-wrap;"
+    ></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -15,6 +15,12 @@ export default defineConfig(() => ({
     },
   },
 
+  // Android 11（及更早 WebView）真机兼容：Vite 8 默认 baseline-widely-available
+  // 为 Chrome 111+，老系统 WebView 解析新语法会直接白屏，这里显式降级。
+  build: {
+    target: "chrome83",
+  },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors
