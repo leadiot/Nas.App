@@ -18,6 +18,10 @@ import { fileMetaCaps } from "@/composables/useFileMeta";
 import { useFileMetaWindow } from "@/composables/useFileMetaWindow";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
+import { useRemoteUpload } from "@/composables/useRemoteUpload";
+import { useRemoteMove } from "@/composables/useRemoteMove";
+import MoveTargetDialog from "@/views/common/MoveTargetDialog.vue";
+import SecretPasscodeDialog from "@/views/common/SecretPasscodeDialog.vue";
 import { useFilePreview } from "@/composables/useFilePreview";
 import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
@@ -30,6 +34,7 @@ const space = "public";
 
 const {
   stack,
+  current,
   canGoUp,
   canCreate,
   items,
@@ -75,6 +80,40 @@ const {
     { key: "actions", label: "common.field.actions", width: 96, class: "col-actions" },
   ],
 });
+
+const { uploading, uploadStatus, onUpload } = useRemoteUpload(space, () => "", {
+  canUpload: () => !busy.value,
+  onError: (message) => { error.value = message; },
+  onSuccess: load,
+});
+
+const {
+  busy: moveBusy,
+  passcodeOpen,
+  moveOpen,
+  dirs: moveDirs,
+  targetId: moveTargetId,
+  loadingDirs: moveLoadingDirs,
+  requestMoveInSecret,
+  onUnlocked,
+  requestMove,
+  confirmMove,
+  closeMove,
+  dirLabel: moveDirLabel,
+} = useRemoteMove(space, () => "", {
+  getSelectedIds: () => [...selectedIds.value],
+  onError: (message) => { error.value = message; },
+  onSuccess: async () => {
+    notice.value = t("files.remote.moveSuccess");
+    await load();
+  },
+});
+
+async function onSecretUnlocked(token) {
+  if (await onUnlocked(token)) {
+    notice.value = t("files.remote.moveToSecretSuccess");
+  }
+}
 
 usePageToast({ error, notice });
 
@@ -210,6 +249,16 @@ onMounted(async () => {
         <ScButton type="primary" :disabled="busy || !canCreate" @click="openCreate">
           {{ $t("files.action.newFolder") }}
         </ScButton>
+        <ScButton :disabled="busy || uploading" @click="onUpload(current.value.id)">
+          {{ $t("common.action.upload") }}
+        </ScButton>
+        <ScButton :disabled="busy || moveBusy || selectedIds.length === 0" @click="requestMoveInSecret">
+          {{ $t("files.private.moveToSecret") }}
+        </ScButton>
+        <ScButton :disabled="busy || moveBusy || selectedIds.length === 0" @click="requestMove">
+          {{ $t("files.remote.move") }}
+        </ScButton>
+        <span v-if="uploadStatus" class="toolbar-text">{{ uploadStatus }}</span>
         <ScButton v-if="fileMetaCaps.tags && selectedIds.length" :disabled="busy" @click="openBatchMeta">
           {{ $t("files.meta.addTag") }}
         </ScButton>
@@ -322,6 +371,10 @@ onMounted(async () => {
 
     <FileShareDialog v-model:open="shareOpen" :file="shareTarget" />
     <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaIds" :file-name="metaName" @changed="load" />
+    <MoveTargetDialog v-model:target-id="moveTargetId" :open="moveOpen" :busy="moveBusy"
+      :loading="moveLoadingDirs" :dirs="moveDirs" :dir-label="moveDirLabel"
+      @confirm="confirmMove" @close="closeMove" />
+    <SecretPasscodeDialog v-model:open="passcodeOpen" @unlocked="onSecretUnlocked" />
     <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaIds" :file-name="metaName" @changed="load" />
   </ScPage>
 </template>

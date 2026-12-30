@@ -397,6 +397,15 @@ impl Space {
         }
     }
 
+    pub fn key(self) -> &'static str {
+        match self {
+            Space::Public => "public",
+            Space::Devices => "devices",
+            Space::Secret => "secret",
+            Space::Trash => "trash",
+        }
+    }
+
     fn pages_url(self) -> &'static str {
         match self {
             Space::Public => "/NasResPublic/Pages",

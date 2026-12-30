@@ -18,14 +18,18 @@ import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import { closeOpenSwipe } from "@/composables/useSwipe";
-import { remoteDownloadUrl, secretTicket, secretUploadFiles } from "@/api";
-import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
+import { remoteDownloadUrl, secretTicket } from "@/api";
 import { t } from "@/i18n";
 import { goTo as goPage } from "@/navigate";
 import { setMobileTitle } from "@/mobileNav";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
-import { showToast, toastError, usePageToast } from "@/composables/useToast";
+import { remoteCapabilities } from "@/composables/useRemoteCapabilities";
+import { useRemoteUpload } from "@/composables/useRemoteUpload";
+import { useRemoteMove } from "@/composables/useRemoteMove";
+import MoveTargetDialog from "@/views/common/MoveTargetDialog.vue";
+import SecretPasscodeDialog from "@/views/common/SecretPasscodeDialog.vue";
+import { toastError, usePageToast } from "@/composables/useToast";
 import { FILE_TYPE } from "@/enums";
 import { errorText, formatSize } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
@@ -88,6 +92,44 @@ const {
   append: true,
 });
 
+const caps = remoteCapabilities(props.space);
+
+const { uploading, onUpload } = useRemoteUpload(props.space, () => props.secret, {
+  canUpload: () => !busy.value,
+  onError: (message) => { error.value = message; },
+  onSuccess: load,
+  toast: true,
+});
+
+const {
+  busy: moveBusy,
+  passcodeOpen,
+  moveOpen,
+  dirs: moveDirs,
+  targetId: moveTargetId,
+  loadingDirs: moveLoadingDirs,
+  requestMoveInSecret,
+  onUnlocked,
+  requestMove,
+  confirmMove,
+  closeMove,
+  dirLabel: moveDirLabel,
+} = useRemoteMove(props.space, () => props.secret, {
+  getSelectedIds: () => [...selectedIds.value],
+  onError: (message) => { error.value = message; },
+  onSuccess: async () => {
+    notice.value = t("files.remote.moveSuccess");
+    await load();
+  },
+  onUnauthorized: () => emit("unauthorized"),
+});
+
+async function onSecretUnlocked(token) {
+  if (await onUnlocked(token)) {
+    notice.value = t("files.remote.moveToSecretSuccess");
+  }
+}
+
 usePageToast({ error, notice });
 
 const active = ref(false);
@@ -122,13 +164,13 @@ onDeactivated(() => {
 
 // 左滑操作：标签与备注各占一项，公共/设备空间另含「分享」；目录不提供分享与元数据操作。
 // 四项同时出现时收窄按钮宽度，避免左滑区过宽。
+// 左滑操作：详情（含标签 / 备注入口）、分享（设备 / 公共文件）、移动、移入私密。
+// 标签 / 备注同时保留在详情弹层底部，避免左滑区按钮过多挤压列表行。
 const SWIPE_ACTIONS = computed(() => [
   { key: "detail", label: t("common.action.details"), variant: "muted" },
-  ...(fileMetaCaps.tags ? [{ key: "tags", label: t("files.meta.tagsTitle") }] : []),
-  ...(fileMetaCaps.remark ? [{ key: "remark", label: t("files.meta.remarkTitle") }] : []),
-  ...(props.space !== "secret"
-    ? [{ key: "share", label: t("share.action.create") }]
-    : []),
+  ...(caps.share ? [{ key: "share", label: t("share.action.create") }] : []),
+  ...(caps.move ? [{ key: "move", label: t("files.remote.move") }] : []),
+  ...(caps.moveInSecret ? [{ key: "moveSecret", label: t("files.private.moveToSecret") }] : []),
 ]);
 const SWIPE_WIDTH = computed(() => (SWIPE_ACTIONS.value.length >= 4 ? 60 : 68));
 
@@ -136,18 +178,21 @@ function swipeActions(row) {
   if (row.type !== FILE_TYPE.DIR) {
     return SWIPE_ACTIONS.value;
   }
-  return SWIPE_ACTIONS.value.filter(
-    (action) => action.key !== "share" && action.key !== "tags" && action.key !== "remark",
-  );
+  return SWIPE_ACTIONS.value.filter((action) => action.key !== "share");
 }
 
 function onSwipeAction(row, key) {
   if (key === "detail") {
     openDetail(row);
-  } else if (key === "tags" || key === "remark") {
-    openMeta(row, key);
   } else if (key === "share") {
     openShareFor(row);
+  } else if (key === "move" || key === "moveSecret") {
+    selectRow(row);
+    if (key === "move") {
+      requestMove();
+    } else {
+      requestMoveInSecret();
+    }
   }
 }
 
@@ -230,38 +275,6 @@ function openDeleteFor(row) {
 function onCreate() {
   closeOpenSwipe();
   openCreate();
-}
-
-const uploading = ref(false);
-
-async function onUpload() {
-  if (uploading.value || props.space !== "secret" || !canCreate.value) {
-    return;
-  }
-  const picked = await openFileDialog({ multiple: true, directory: false });
-  const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
-  if (!paths.length) {
-    return;
-  }
-
-  uploading.value = true;
-  error.value = "";
-  try {
-    await secretUploadFiles(props.secret, current.value.id, paths, (evt) => {
-      if (evt?.event === "Hashing") {
-        showToast(t("files.private.uploadHashing", {
-          file: evt.file, index: evt.index + 1, total: evt.total,
-        }));
-      } else if (evt?.event === "Done") {
-        showToast(t("files.private.uploadDone", { file: evt.file }));
-      }
-    });
-    await load();
-  } catch (e) {
-    toastError(errorText(e));
-  } finally {
-    uploading.value = false;
-  }
 }
 
 function onGoUp() {
@@ -430,9 +443,9 @@ function onRowClick(row) {
           :aria-label="$t('files.action.newFolder')" @click="onCreate">
           <ScIcon name="add" />
         </ScButton>
-        <ScButton v-if="space === 'secret' && canCreate" variant="on-primary" icon
+        <ScButton v-if="caps.upload" variant="on-primary" icon
           :disabled="busy || uploading" :title="$t('common.action.upload')"
-          :aria-label="$t('common.action.upload')" @click="onUpload">
+          :aria-label="$t('common.action.upload')" @click="onUpload(current.value.id)">
           <ScIcon name="upload" />
         </ScButton>
       </template>
@@ -555,6 +568,10 @@ function onRowClick(row) {
       @select="onShareChoice"
     />
 
+    <MoveTargetDialog v-model:target-id="moveTargetId" :open="moveOpen" :busy="moveBusy"
+      :loading="moveLoadingDirs" :dirs="moveDirs" :dir-label="moveDirLabel"
+      @confirm="confirmMove" @close="closeMove" />
+    <SecretPasscodeDialog v-model:open="passcodeOpen" @unlocked="onSecretUnlocked" />
     <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaIds" :file-name="metaName" @changed="load" />
     <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaIds" :file-name="metaName" @changed="load" />
   </ScPage>

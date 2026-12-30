@@ -181,6 +181,78 @@ pub async fn rename_item(
     put_json_ok(http, &url, &model, info).await
 }
 
+/// 私密空间新建目录（dir_id 为 "0" 时服务端自动定位 /Secret 根）。
+pub async fn secret_create_folder(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    secret: &str,
+    dir_id: &str,
+    name: &str,
+) -> AppResult<SecretUploadCommitReply> {
+    let url = api_url(&info.host, "/NasResSecretFile/Folder/Create");
+    let body = serde_json::json!({
+        "secret": secret,
+        "dir_id": dir_id,
+        "name": name,
+    });
+    post_json(http, &url, &body, Some(info)).await
+}
+
+/// 设备 / 公共文件移入私密（dir_id 为 "0" 时服务端自动定位 /Secret 根）。
+pub async fn secret_move_in(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    secret: &str,
+    ids: &[String],
+    dir_id: &str,
+) -> AppResult<()> {
+    let url = api_url(&info.host, "/NasResSecretFile/MoveIn");
+    let body = serde_json::json!({
+        "secret": secret,
+        "ids": ids,
+        "dir_id": dir_id,
+    });
+    post_json_ok(http, &url, &body, info).await
+}
+
+/// 通用目录间移动（目标或源涉及私密路径时服务端要求有效 secret）。
+pub async fn move_items(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    ids: &[String],
+    dir_id: &str,
+    secret: &str,
+    overwrite: bool,
+) -> AppResult<()> {
+    let mut numbers = Vec::with_capacity(ids.len());
+    for id in ids {
+        let id = id.trim();
+        if id.is_empty() {
+            continue;
+        }
+        numbers.push(id.parse::<i64>().map_err(|_| {
+            AppError::Api(format!("无效的文件编号: {id}"))
+        })?);
+    }
+    let target = dir_id.trim().parse::<i64>().map_err(|_| {
+        AppError::Api("无效的目标目录编号".to_string())
+    })?;
+    let body = serde_json::json!({
+        "files": numbers,
+        "path": target,
+        "overwrite": overwrite,
+        "secret": secret,
+    });
+    let url = api_url(&info.host, FILE_PATH);
+    post_json_ok(
+        http,
+        &format!("{url}/Move"),
+        &body,
+        info,
+    )
+    .await
+}
+
 /// 批量删除（软删除，移入回收站）。
 ///
 /// 服务端 `NasResFileService.DeleteAsync` 只按 user_id + ids 过滤，不按空间分路由。
@@ -246,10 +318,11 @@ pub struct SecretUploadCommitReply {
     pub path: String,
 }
 
-/// 私密上传 Prepare：校验目录、大小与磁盘空间，返回断点与服务端确认的分片大小。
-pub async fn secret_upload_prepare(
+/// 通用上传 Prepare：校验目录、大小与磁盘空间，返回断点与服务端确认的分片大小。
+pub async fn manual_upload_prepare(
     http: &reqwest::Client,
     info: &TerminalInfo,
+    space: Space,
     secret: &str,
     dir_id: &str,
     name: &str,
@@ -257,8 +330,9 @@ pub async fn secret_upload_prepare(
     hash: &str,
     chunk_size: u64,
 ) -> AppResult<SecretUploadPrepareReply> {
-    let url = api_url(&info.host, "/NasResSecretFile/Upload/Prepare");
+    let url = api_url(&info.host, "/NasResUpload/Upload/Prepare");
     let body = serde_json::json!({
+        "space": space.key(),
         "secret": secret,
         "dir_id": dir_id,
         "name": name,
@@ -269,16 +343,17 @@ pub async fn secret_upload_prepare(
     post_json(http, &url, &body, Some(info)).await
 }
 
-/// 查询已上传分片（按 userId + hash 隔离；Prepare 已返回断点，此接口备用）。
+/// 查询已上传分片（按 space + userId + hash 隔离；Prepare 已返回断点，此接口备用）。
 #[allow(dead_code)]
-pub async fn secret_upload_check(
+pub async fn manual_upload_check(
     http: &reqwest::Client,
     info: &TerminalInfo,
+    space: Space,
     secret: &str,
     hash: &str,
 ) -> AppResult<Vec<String>> {
-    let url = api_url(&info.host, "/NasResSecretFile/Upload/Check");
-    let body = serde_json::json!({ "secret": secret, "hash": hash });
+    let url = api_url(&info.host, "/NasResUpload/Upload/Check");
+    let body = serde_json::json!({ "space": space.key(), "secret": secret, "hash": hash });
     let value: serde_json::Value = post_json(http, &url, &body, Some(info)).await?;
     Ok(value
         .get("uploaded")
@@ -292,9 +367,10 @@ pub async fn secret_upload_check(
 }
 
 /// 上传单个分片；文件名补零保证字典序与数字序一致。
-pub async fn secret_upload_chunk(
+pub async fn manual_upload_chunk(
     http: &reqwest::Client,
     info: &TerminalInfo,
+    space: Space,
     secret: &str,
     hash: &str,
     index: u64,
@@ -303,12 +379,13 @@ pub async fn secret_upload_chunk(
     let name = format!("{index:06}.chunk");
     let part = reqwest::multipart::Part::bytes(bytes).file_name(name.clone());
     let form = reqwest::multipart::Form::new()
+        .text("space", space.key().to_string())
         .text("secret", secret.to_string())
         .text("hash", hash.to_string())
         .text("file_name", name)
         .part("file", part);
 
-    let url = api_url(&info.host, "/NasResSecretFile/Upload/Chunk");
+    let url = api_url(&info.host, "/NasResUpload/Upload/Chunk");
     log_request("POST", &url, Some(info), &format!("hash={hash}&index={index}"));
     let response = http
         .post(url)
@@ -321,22 +398,24 @@ pub async fn secret_upload_chunk(
 }
 
 /// 数字序合并分片并校验 SHA-256。
-pub async fn secret_upload_merge(
+pub async fn manual_upload_merge(
     http: &reqwest::Client,
     info: &TerminalInfo,
+    space: Space,
     secret: &str,
     hash: &str,
     size: u64,
 ) -> AppResult<()> {
-    let url = api_url(&info.host, &format!("/NasResSecretFile/Upload/Merge/{hash}"));
-    let body = serde_json::json!({ "secret": secret, "size": size });
+    let url = api_url(&info.host, &format!("/NasResUpload/Upload/Merge/{hash}"));
+    let body = serde_json::json!({ "space": space.key(), "secret": secret, "size": size });
     post_json_ok(http, &url, &body, info).await
 }
 
 /// 落盘并写入文件记录。
-pub async fn secret_upload_commit(
+pub async fn manual_upload_commit(
     http: &reqwest::Client,
     info: &TerminalInfo,
+    space: Space,
     secret: &str,
     dir_id: &str,
     name: &str,
@@ -344,8 +423,9 @@ pub async fn secret_upload_commit(
     size: u64,
     overwrite: bool,
 ) -> AppResult<SecretUploadCommitReply> {
-    let url = api_url(&info.host, "/NasResSecretFile/Upload/Commit");
+    let url = api_url(&info.host, "/NasResUpload/Upload/Commit");
     let body = serde_json::json!({
+        "space": space.key(),
         "secret": secret,
         "dir_id": dir_id,
         "name": name,

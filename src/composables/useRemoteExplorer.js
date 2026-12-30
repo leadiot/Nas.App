@@ -8,6 +8,7 @@ import {
   remoteRename,
 } from "@/api";
 import { useColumnSettings } from "@/composables/useColumnSettings";
+import { remoteCapabilities } from "@/composables/useRemoteCapabilities";
 import { useTable } from "@/composables/useTable";
 import { t } from "@/i18n";
 import { FILE_TYPE, PAGE } from "@/enums";
@@ -39,6 +40,7 @@ const COLUMN_DEFAULTS = [
  * @param {() => string} [options.secret] 私密空间令牌读取函数
  * @param {() => void} [options.onUnauthorized] 收到 401 时的回调（如重新锁定）
  * @param {boolean} [options.append] 追加模式：移动端触底加载，不分页
+ * @param {boolean} [options.allowRootCreate] 允许在根目录新建（仅私密空间有专用入口）
  * @param {Array} [options.extraColumns] 附加列（如桌面端行尾操作列），按空间启用，不影响私密空间
  */
 export function useRemoteExplorer(options = {}) {
@@ -47,6 +49,7 @@ export function useRemoteExplorer(options = {}) {
     secret = () => "",
     onUnauthorized,
     append = false,
+    allowRootCreate = remoteCapabilities(space).rootCreate,
     extraColumns = [],
   } = options;
 
@@ -124,8 +127,8 @@ export function useRemoteExplorer(options = {}) {
   const canGoUp = computed(() => stack.value.length > 1);
 
   // 服务端统一新建接口 /Api/NasResFile 在 dir_id=0 时回退到公共根，
-  // 设备/私密/公共首级不对应具体父目录，因此仅允许进入子目录后新建。
-  const canCreate = computed(() => stack.value.length > 1);
+  // 设备/公共首级不对应具体父目录；私密空间有专用 Folder/Create 入口，可在根目录新建。
+  const canCreate = computed(() => allowRootCreate || stack.value.length > 1);
 
   // 完整层级交给 ScBreadcrumb，中间层级的折叠由组件内聚处理，此处不再各写一份
   const crumbs = computed(() => stack.value.map((node, index) => ({
@@ -212,7 +215,7 @@ export function useRemoteExplorer(options = {}) {
 
     try {
       if (mode === "create") {
-        await remoteCreateFolder(space, current.value.id || "0", dialogValue.value);
+        await remoteCreateFolder(space, current.value.id || "0", dialogValue.value, secret());
         notice.value = t("files.remote.folderCreated");
       } else if (mode === "rename") {
         const item = selectedItems.value[0];

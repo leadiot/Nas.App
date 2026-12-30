@@ -99,13 +99,14 @@ pub async fn doc_list(
     .await
 }
 
-/// 新建远端文件夹。
+/// 新建远端文件夹；私密空间走专用入口，dir_id 为 "0" 时定位私密根。
 #[tauri::command]
 pub async fn remote_create_folder(
     state: tauri::State<'_, AppState>,
     space: String,
     dir_id: String,
     name: String,
+    secret: Option<String>,
 ) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
     let space = api::Space::from_key(&space)?;
@@ -113,10 +114,135 @@ pub async fn remote_create_folder(
         return Err(AppError::Api("回收站不支持新建文件夹".to_string()));
     }
 
-    let dir_id = parse_i64(&dir_id, "目录编号")?;
     let name = normalize_name(&name)?;
+    if matches!(space, api::Space::Secret) {
+        let secret = secret.unwrap_or_default();
+        if secret.trim().is_empty() {
+            return Err(AppError::Api("私密空间未解锁".to_string()));
+        }
+        let dir_id = dir_id.trim();
+        let dir_id = if dir_id.is_empty() {
+            parse_i64("0", "目录编号")?;
+            "0"
+        } else {
+            parse_i64(dir_id, "目录编号")?;
+            dir_id
+        };
+        api::secret_create_folder(&state.http, &info, secret.trim(), dir_id, &name).await?;
+        return Ok(());
+    }
 
+    let dir_id = parse_i64(&dir_id, "目录编号")?;
     api::create_folder(&state.http, &info, dir_id, &name).await
+}
+
+/// 设备 / 公共文件移入私密空间。
+#[tauri::command]
+pub async fn remote_move_in_secret(
+    state: tauri::State<'_, AppState>,
+    secret: String,
+    ids: Vec<String>,
+    dir_id: String,
+) -> AppResult<()> {
+    let info = require_terminal(state.inner())?;
+    let secret = secret.trim().to_string();
+    if secret.is_empty() {
+        return Err(AppError::Api("私密空间未解锁".to_string()));
+    }
+    let ids = parse_ids(&ids)?;
+    if ids.is_empty() {
+        return Err(AppError::Api("请选择要移动的内容".to_string()));
+    }
+    let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
+    let dir_id = dir_id.trim();
+    let dir_id = if dir_id.is_empty() {
+        parse_i64("0", "目录编号")?;
+        "0"
+    } else {
+        parse_i64(dir_id, "目录编号")?;
+        dir_id
+    };
+    api::secret_move_in(&state.http, &info, &secret, &ids, dir_id).await
+}
+
+/// 通用目录间移动；目标或源涉及私密路径时需传有效 secret。
+#[tauri::command]
+pub async fn remote_move(
+    state: tauri::State<'_, AppState>,
+    ids: Vec<String>,
+    dir_id: String,
+    secret: Option<String>,
+) -> AppResult<()> {
+    let info = require_terminal(state.inner())?;
+    let ids = parse_ids(&ids)?;
+    if ids.is_empty() {
+        return Err(AppError::Api("请选择要移动的内容".to_string()));
+    }
+    let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
+    parse_i64(&dir_id, "目标目录编号")?;
+    api::move_items(
+        &state.http,
+        &info,
+        &ids,
+        &dir_id,
+        secret.unwrap_or_default().trim(),
+        false,
+    )
+    .await
+}
+
+/// 列出指定空间的目录树（扁平列表，含根目录项），供「移动到…」目标选择使用。
+#[tauri::command]
+pub async fn remote_dir_tree(
+    state: tauri::State<'_, AppState>,
+    space: String,
+    secret: Option<String>,
+) -> AppResult<Vec<api::FileEntry>> {
+    let info = require_terminal(state.inner())?;
+    let space = api::Space::from_key(&space)?;
+    if matches!(space, api::Space::Trash) {
+        return Err(AppError::Api("回收站不支持移动".to_string()));
+    }
+    let secret = secret.unwrap_or_default();
+    let mut result = Vec::new();
+    let mut queue = vec!["0".to_string()];
+    let mut seen = std::collections::HashSet::new();
+
+    while let Some(dir_id) = queue.pop() {
+        if !seen.insert(dir_id.clone()) || result.len() >= 500 {
+            continue;
+        }
+        let page = api::list_files(
+            &state.http, &info, space, &dir_id, 1, 200, secret.trim(), "",
+        )
+        .await?;
+        let mut root_id = String::new();
+        let mut children = Vec::new();
+        for item in page.items {
+            if root_id.is_empty() {
+                root_id = item.dir_id.clone();
+            }
+            if item.file_type == 10 {
+                children.push(item);
+            }
+        }
+        if dir_id == "0" && !root_id.is_empty() && !children.is_empty() {
+            result.push(api::FileEntry {
+                id: root_id,
+                name: String::new(),
+                label: String::new(),
+                dir_id: "0".to_string(),
+                file_type: 10,
+                path: "/".to_string(),
+                ..Default::default()
+            });
+        }
+        for item in children {
+            queue.push(item.id.clone());
+            result.push(item);
+        }
+    }
+    Ok(result)
 }
 
 /// 重命名远端文件或文件夹。
@@ -497,12 +623,13 @@ pub async fn secret_clear_open_cache() -> AppResult<()> {
     Ok(())
 }
 
-/// 私密手动上传：单文件上限 2 GB，走 Prepare → 分片并发 → Merge → Commit，
+/// 全空间手动上传：单文件上限 2 GB，走 Prepare → 分片并发 → Merge → Commit，
 /// 客户端不落任何本地临时副本，仅把选中的原文件内容按区间读入内存后上传。
 #[tauri::command]
-pub async fn secret_upload_files(
+pub async fn remote_upload_files(
     state: tauri::State<'_, AppState>,
-    secret: String,
+    space: String,
+    secret: Option<String>,
     dir_id: String,
     paths: Vec<String>,
     overwrite: bool,
@@ -514,9 +641,17 @@ pub async fn secret_upload_files(
     const CONCURRENCY: usize = 4;
 
     let info = require_terminal(state.inner())?;
+    let space = api::Space::from_key(&space)?;
+    if matches!(space, api::Space::Trash) {
+        return Err(AppError::Api("回收站不支持上传".to_string()));
+    }
+    let secret = secret.unwrap_or_default();
+    if matches!(space, api::Space::Secret) && secret.trim().is_empty() {
+        return Err(AppError::Api("私密空间未解锁".to_string()));
+    }
     let dir_id = dir_id.trim();
     if dir_id.is_empty() || parse_i64(dir_id, "目录编号").is_err() {
-        return Err(AppError::Api("请选择私密目标目录".to_string()));
+        return Err(AppError::Api("请选择目标目录".to_string()));
     }
     if paths.is_empty() {
         return Err(AppError::Api("请选择要上传的文件".to_string()));
@@ -549,8 +684,8 @@ pub async fn secret_upload_files(
         }));
         let hash = crate::sync::transfer::sha256_file(path).await?;
         let chunk_size = (4 * 1024 * 1024u64).clamp(MIN_CHUNK, MAX_CHUNK);
-        let prepare = api::secret_upload_prepare(
-            &state.http, &info, &secret, dir_id, &name, size, &hash, chunk_size,
+        let prepare = api::manual_upload_prepare(
+            &state.http, &info, space, &secret, dir_id, &name, size, &hash, chunk_size,
         )
         .await?;
         if prepare.exists && !overwrite {
@@ -595,7 +730,7 @@ pub async fn secret_upload_files(
                     let bytes = read_segment(&path, offset, length).await?;
                     let mut last_error = None;
                     for attempt in 0..3 {
-                        match api::secret_upload_chunk(&http, &info, &secret, &hash, index, bytes.clone()).await {
+                        match api::manual_upload_chunk(&http, &info, space, &secret, &hash, index, bytes.clone()).await {
                             Ok(()) => return Ok(()),
                             Err(e) => {
                                 last_error = Some(e);
@@ -629,7 +764,7 @@ pub async fn secret_upload_files(
                 }
             }
 
-            api::secret_upload_merge(&state.http, &info, &secret, &hash, size).await?;
+            api::manual_upload_merge(&state.http, &info, space, &secret, &hash, size).await?;
         }
 
         // 复核本地文件未被编辑，避免 hash 与实际内容不符
@@ -642,8 +777,8 @@ pub async fn secret_upload_files(
             return Err(AppError::Api(format!("文件「{name}」在上传期间被修改，请重试")));
         }
 
-        let reply = api::secret_upload_commit(
-            &state.http, &info, &secret, dir_id, &name, &hash, size, overwrite,
+        let reply = api::manual_upload_commit(
+            &state.http, &info, space, &secret, dir_id, &name, &hash, size, overwrite,
         )
         .await?;
         let _ = on_progress.send(serde_json::json!({

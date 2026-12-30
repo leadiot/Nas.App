@@ -282,8 +282,28 @@ export function docList(kind, dirId = "0", page = 1, limit = 50, key = "") {
   return invoke("doc_list", { kind, dirId, page, limit, key });
 }
 
-export function remoteCreateFolder(space, dirId, name) {
-  return invoke("remote_create_folder", { space, dirId, name });
+export function remoteCreateFolder(space, dirId, name, secret = "") {
+  return invoke("remote_create_folder", { space, dirId, name, secret });
+}
+
+export function remoteMoveInSecret(secret, ids, dirId = "0") {
+  return invoke("remote_move_in_secret", {
+    secret,
+    ids: ids.map(String),
+    dirId: String(dirId),
+  });
+}
+
+export function remoteMove(ids, dirId, secret = "") {
+  return invoke("remote_move", {
+    ids: ids.map(String),
+    dirId: String(dirId),
+    secret,
+  });
+}
+
+export function remoteDirTree(space, secret = "") {
+  return invoke("remote_dir_tree", { space, secret });
 }
 
 export function remoteRename(space, id, name) {
@@ -339,19 +359,25 @@ export function secretClearOpenCache() {
   return invoke("secret_clear_open_cache");
 }
 
-// 私密空间手动上传（含大文件分片与进度回调），不落本地临时副本。
-export function secretUploadFiles(secret, dirId, paths, onProgress = null, overwrite = false) {
+// 全空间手动上传（含大文件分片与进度回调），不落本地临时副本。
+export function remoteUploadFiles(space, dirId, paths, secret = "", onProgress = null, overwrite = false) {
   const channel = createChannel();
   if (typeof onProgress === "function") {
     channel.onmessage = onProgress;
   }
-  return invoke("secret_upload_files", {
+  return invoke("remote_upload_files", {
+    space,
     secret,
     dirId: String(dirId),
     paths,
     overwrite,
     onProgress: channel,
   });
+}
+
+// 私密空间手动上传：通用上传的私密薄封装。
+export function secretUploadFiles(secret, dirId, paths, onProgress = null, overwrite = false) {
+  return remoteUploadFiles("secret", dirId, paths, secret, onProgress, overwrite);
 }
 
 export function trashRestore(ids) {

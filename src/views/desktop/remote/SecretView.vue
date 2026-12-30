@@ -17,9 +17,11 @@ import SecretLockCard from "@/views/desktop/remote/SecretLockCard.vue";
 import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
 import { fileMetaCaps } from "@/composables/useFileMeta";
 import { useFileMetaWindow } from "@/composables/useFileMetaWindow";
-import { remoteMediaUrl, remoteOpen, remoteText, secretClearOpenCache, secretTicket, secretUploadFiles } from "@/api";
-import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
+import { remoteMediaUrl, remoteOpen, remoteText, secretClearOpenCache, secretTicket } from "@/api";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
+import { useRemoteUpload } from "@/composables/useRemoteUpload";
+import { useRemoteMove } from "@/composables/useRemoteMove";
+import MoveTargetDialog from "@/views/common/MoveTargetDialog.vue";
 import { useFilePreview } from "@/composables/useFilePreview";
 import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
@@ -94,9 +96,40 @@ const {
   space,
   secret: () => token.value,
   onUnauthorized: () => lock(),
+  allowRootCreate: true,
   extraColumns: [
     { key: "actions", label: "common.field.actions", width: 96, class: "col-actions" },
   ],
+});
+
+const { uploading, uploadStatus, clearStatus, onUpload } = useRemoteUpload(
+  space,
+  () => token.value,
+  {
+    canUpload: () => !locked.value,
+    onError: (message) => { error.value = message; },
+    onSuccess: load,
+  },
+);
+
+const {
+  busy: moveBusy,
+  moveOpen,
+  dirs: moveDirs,
+  targetId: moveTargetId,
+  loadingDirs: moveLoadingDirs,
+  requestMove,
+  confirmMove,
+  closeMove,
+  dirLabel: moveDirLabel,
+} = useRemoteMove(space, () => token.value, {
+  getSelectedIds: () => [...selectedIds.value],
+  onError: (message) => { error.value = message; },
+  onSuccess: async () => {
+    notice.value = t("files.remote.moveSuccess");
+    await load();
+  },
+  onUnauthorized: () => lock(),
 });
 
 usePageToast({ error, notice });
@@ -191,45 +224,6 @@ async function openWithSystem() {
   }
 }
 
-const uploading = ref(false);
-const uploadStatus = ref("");
-
-async function onUpload() {
-  if (uploading.value || !canCreate.value) {
-    return;
-  }
-  const picked = await openFileDialog({ multiple: true, directory: false });
-  const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
-  if (!paths.length) {
-    return;
-  }
-
-  uploading.value = true;
-  error.value = "";
-  uploadStatus.value = "";
-  try {
-    await secretUploadFiles(token.value, current.value.id, paths, (evt) => {
-      if (evt?.event === "Hashing") {
-        uploadStatus.value = t("files.private.uploadHashing", {
-          file: evt.file, index: evt.index + 1, total: evt.total,
-        });
-      } else if (evt?.event === "Progress") {
-        uploadStatus.value = t("files.private.uploadProgress", {
-          file: evt.file, uploaded: evt.uploaded, total: evt.total,
-        });
-      } else if (evt?.event === "Done") {
-        uploadStatus.value = t("files.private.uploadDone", { file: evt.file });
-      }
-    });
-    await load();
-  } catch (e) {
-    error.value = errorText(e);
-  } finally {
-    uploading.value = false;
-    setTimeout(() => { uploadStatus.value = ""; }, 2500);
-  }
-}
-
 function rowClass(row) {
   return row.type === FILE_TYPE.DIR ? "is-clickable" : "";
 }
@@ -260,6 +254,7 @@ function lock() {
   tickets.value = new Map();
   selectedIds.value = [];
   unknown.value = null;
+  clearStatus();
   closeViewer();
   locked.value = true;
   secretClearOpenCache().catch(() => {});
@@ -300,8 +295,11 @@ onBeforeUnmount(() => {
           <ScButton type="primary" :disabled="busy || !canCreate" @click="openCreate">
             {{ $t("files.action.newFolder") }}
           </ScButton>
-          <ScButton v-if="canCreate" :disabled="busy || uploading" @click="onUpload">
+          <ScButton :disabled="busy || uploading" @click="onUpload(current.value.id)">
             {{ $t("common.action.upload") }}
+          </ScButton>
+          <ScButton :disabled="busy || moveBusy || selectedIds.length === 0" @click="requestMove">
+            {{ $t("files.remote.move") }}
           </ScButton>
           <span v-if="uploadStatus" class="toolbar-text">{{ uploadStatus }}</span>
           <ScButton v-if="fileMetaCaps.tags && selectedIds.length" :disabled="busy" @click="openBatchMeta">
@@ -408,6 +406,9 @@ onBeforeUnmount(() => {
 
       <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
         :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" @delete="load" />
+      <MoveTargetDialog v-model:target-id="moveTargetId" :open="moveOpen" :busy="moveBusy"
+        :loading="moveLoadingDirs" :dirs="moveDirs" :dir-label="moveDirLabel"
+        @confirm="confirmMove" @close="closeMove" />
       <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaIds" :file-name="metaName" @changed="load" />
       <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaIds" :file-name="metaName" @changed="load" />
     </template>
