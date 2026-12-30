@@ -13,6 +13,8 @@ const state = reactive({
   name: "",
   // 远端文本查看器用：经 Rust 代理按 resId 取内容（WebView 直连有鉴权问题），本地文本为空
   resId: "",
+  // 私密文件读取短票，仅内存透传
+  ticket: "",
   // 文本查看器用：本地文件可编辑保存，远端文件只读（不依赖 path 是否为空）
   local: false,
   // 图片/音频共用：当前目录下同类文件列表与点击项索引（对齐原生按 resId 反查位置）
@@ -30,6 +32,7 @@ export function openFilePreview(file, entries = []) {
   state.path = file?.path ?? "";
   state.name = file?.name ?? "";
   state.resId = file?.resId ? String(file.resId) : "";
+  state.ticket = file?.ticket ? String(file.ticket) : "";
   state.local = Boolean(file?.local);
   // 未传同目录列表但有可预览地址时（如首页/搜索单文件打开），保留目标行完整字段供信息侧栏展示。
   const list = Array.isArray(entries) ? entries.map((item) => ({ ...item })) : [];
@@ -48,6 +51,7 @@ export function previewRequest() {
     path: state.path,
     name: state.name,
     resId: state.resId,
+    ticket: state.ticket,
     local: state.local,
     entries: state.entries.map((item) => ({ ...item })),
     index: state.index,

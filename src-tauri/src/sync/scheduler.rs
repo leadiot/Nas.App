@@ -6,8 +6,8 @@ use crate::session::TerminalInfo;
 use crate::sync::filter::Filter;
 use crate::sync::local::{self, Snapshot};
 use crate::sync::model::{
-    allows_download, allows_upload, boolean, direction, feq_type, feq_unit, manual, row_status, sync_mode,
-    watch, FolderStatus, DEFAULT_BATCH, MAX_FEQ_QTY,
+    allows_download, allows_upload, boolean, direction, feq_type, feq_unit, manual, remote_node,
+    row_status, sync_mode, watch, FolderStatus, DEFAULT_BATCH, MAX_FEQ_QTY,
 };
 use crate::sync::remote;
 use crate::sync::transfer::Transfer;
@@ -364,7 +364,8 @@ impl SyncEngine {
                         db::list_sync_folders(&engine.inner.db, info.terminal_id).await
                     {
                         for folder in folders {
-                            if folder.row_status != row_status::ENABLED
+                            if folder.remote_node == remote_node::SECRET
+                                || folder.row_status != row_status::ENABLED
                                 || folder.watch == watch::PAUSED
                                 || folder.watch == watch::STOPPED
                             {
@@ -396,6 +397,11 @@ impl SyncEngine {
             .ok_or_else(|| AppError::Api("目录配置不存在".to_string()))?;
         if folder.row_status != row_status::ENABLED {
             return Err(AppError::Api("目录配置已停用".to_string()));
+        }
+        if folder.remote_node == remote_node::SECRET {
+            return Err(AppError::Api(
+                "私密空间不支持目录同步，请在私密空间内使用「上传」添加文件".to_string(),
+            ));
         }
 
         // 先占住槽位再写库、起任务，并发启动同一目录只会有一个循环跑起来。

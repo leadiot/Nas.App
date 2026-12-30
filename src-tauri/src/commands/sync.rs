@@ -160,12 +160,8 @@ pub struct SyncFolderInput {
     pub max_size: i64,
 }
 
-/// 允许同步的远端节点：设备 / 私密 / 公共。
-const SYNC_NODES: [i32; 3] = [
-    remote_node::DEVICE,
-    remote_node::SECRET,
-    remote_node::PUBLIC,
-];
+/// 允许同步的远端节点：设备 / 公共。私密空间禁止参与同步，避免本地明文副本。
+const SYNC_NODES: [i32; 2] = [remote_node::DEVICE, remote_node::PUBLIC];
 
 /// 允许包含的文件分类：图像 / 音频 / 视频 / 办公文档 / 归档文件。
 const FILE_CATS: [i32; 5] = [

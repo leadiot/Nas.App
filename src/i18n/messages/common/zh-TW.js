@@ -141,6 +141,9 @@ export default {
   "common.action.sync": "同步",
   "common.action.up": "上層",
   "common.action.upload": "上傳",
+  "files.private.uploadHashing": "校驗檔案 {file}（{index}/{total}）",
+  "files.private.uploadProgress": "上傳 {file}（{uploaded}/{total} 片）",
+  "files.private.uploadDone": "已上傳 {file}",
 
   // common.field
   "common.field.actions": "操作",

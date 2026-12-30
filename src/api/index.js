@@ -295,21 +295,21 @@ export function remoteDelete(ids) {
   return invoke("remote_delete", { ids });
 }
 
-export function remoteMediaUrl(id) {
-  return invoke("remote_media_url", { id });
+export function remoteMediaUrl(id, ticket = "") {
+  return invoke("remote_media_url", { id, ticket });
 }
 
 // 图片预览与音视频播放统一使用 Df 下载地址（支持 Range 流式输出），与原生播放器一致。
-export function remoteDownloadUrl(id) {
-  return invoke("remote_download_url", { id });
+export function remoteDownloadUrl(id, ticket = "") {
+  return invoke("remote_download_url", { id, ticket });
 }
 
-export function remoteText(id) {
-  return invoke("remote_text", { id });
+export function remoteText(id, ticket = "") {
+  return invoke("remote_text", { id, ticket });
 }
 
-export function remoteOpen(id, name) {
-  return invoke("remote_open", { id, name });
+export function remoteOpen(id, name, ticket = "") {
+  return invoke("remote_open", { id, name, ticket });
 }
 
 // 设为壁纸：远端文件按编号下载到临时目录后设置；本地文件直接使用其路径。
@@ -327,6 +327,31 @@ export function secretStatus() {
 
 export function secretUnlock(passcode, setup = false) {
   return invoke("secret_unlock", { passcode, setup });
+}
+
+// 为私密文件批量签发短票（绑定 userId + fileId，仅内存使用）。
+export function secretTicket(ids, secret) {
+  return invoke("secret_ticket", { ids: ids.map(String), secret });
+}
+
+// 锁屏时清理系统打开留下的私密临时明文副本。
+export function secretClearOpenCache() {
+  return invoke("secret_clear_open_cache");
+}
+
+// 私密空间手动上传（含大文件分片与进度回调），不落本地临时副本。
+export function secretUploadFiles(secret, dirId, paths, onProgress = null, overwrite = false) {
+  const channel = createChannel();
+  if (typeof onProgress === "function") {
+    channel.onmessage = onProgress;
+  }
+  return invoke("secret_upload_files", {
+    secret,
+    dirId: String(dirId),
+    paths,
+    overwrite,
+    onProgress: channel,
+  });
 }
 
 export function trashRestore(ids) {
@@ -779,8 +804,8 @@ export function systemShareFile(title, path) {
 }
 
 // 远端文件流式下载到应用缓存目录，供 FileProvider 暴露给系统分享面板。
-export function remoteDownloadToCache(id, name) {
-  return invoke("remote_download_to_cache", { id: String(id), name });
+export function remoteDownloadToCache(id, name, ticket = "") {
+  return invoke("remote_download_to_cache", { id: String(id), name, ticket });
 }
 
 // 桌面端 portable 免安装版自更新：安装版走 tauri-plugin-updater，

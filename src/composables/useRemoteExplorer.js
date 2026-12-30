@@ -254,6 +254,7 @@ export function useRemoteExplorer(options = {}) {
   return {
     // 目录栈
     stack,
+    current,
     crumbs,
     canGoUp,
     canCreate,

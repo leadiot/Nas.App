@@ -7,7 +7,7 @@ import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScActionSheet from "@/components/ScActionSheet.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import { computed, onActivated, onDeactivated, onMounted, reactive, ref } from "vue";
+import { computed, onActivated, onDeactivated, onMounted, reactive, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScInput from "@/components/ScInput.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
@@ -18,13 +18,14 @@ import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import { closeOpenSwipe } from "@/composables/useSwipe";
-import { remoteDownloadUrl } from "@/api";
+import { remoteDownloadUrl, secretTicket, secretUploadFiles } from "@/api";
+import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { t } from "@/i18n";
 import { goTo as goPage } from "@/navigate";
 import { setMobileTitle } from "@/mobileNav";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
-import { toastError, usePageToast } from "@/composables/useToast";
+import { showToast, toastError, usePageToast } from "@/composables/useToast";
 import { FILE_TYPE } from "@/enums";
 import { errorText, formatSize } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
@@ -50,6 +51,7 @@ const emit = defineEmits(["lock", "unauthorized"]);
 
 const {
   stack,
+  current,
   crumbs,
   canGoUp,
   canCreate,
@@ -230,6 +232,38 @@ function onCreate() {
   openCreate();
 }
 
+const uploading = ref(false);
+
+async function onUpload() {
+  if (uploading.value || props.space !== "secret" || !canCreate.value) {
+    return;
+  }
+  const picked = await openFileDialog({ multiple: true, directory: false });
+  const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
+  if (!paths.length) {
+    return;
+  }
+
+  uploading.value = true;
+  error.value = "";
+  try {
+    await secretUploadFiles(props.secret, current.value.id, paths, (evt) => {
+      if (evt?.event === "Hashing") {
+        showToast(t("files.private.uploadHashing", {
+          file: evt.file, index: evt.index + 1, total: evt.total,
+        }));
+      } else if (evt?.event === "Done") {
+        showToast(t("files.private.uploadDone", { file: evt.file }));
+      }
+    });
+    await load();
+  } catch (e) {
+    toastError(errorText(e));
+  } finally {
+    uploading.value = false;
+  }
+}
+
 function onGoUp() {
   closeOpenSwipe();
   goUp();
@@ -280,18 +314,43 @@ const unknownRow = ref(null);
 // 仅系统返回键消费：在子目录时回上级目录；顶栏返回按钮跳过此项，直接退上一个页面
 useBackHandler(canGoUp, goUp, "navigation");
 
-// 图片与音视频统一走 Df 下载地址，与原生播放器一致。
-function mediaCacheKey(row) {
-  return `df:${row.id}`;
+// 图片与音视频统一走 Df 下载地址，与原生播放器一致；私密空间按短票隔离缓存。
+const secretTickets = new Map();
+
+watch(
+  () => props.secret,
+  (value) => {
+    if (!value) {
+      mediaUrls.clear();
+      secretTickets.clear();
+    }
+  },
+);
+
+async function ensureTicket(id) {
+  const key = String(id);
+  const cached = secretTickets.get(key);
+  if (cached) return cached;
+  if (!props.secret) throw new Error("私密空间未解锁");
+  const reply = await secretTicket([key], props.secret);
+  const ticket = reply?.tickets?.[key];
+  if (!ticket) throw new Error("无法获取私密文件访问凭据");
+  secretTickets.set(key, ticket);
+  return ticket;
+}
+
+function mediaCacheKey(row, ticket = "") {
+  return `df:${ticket}:${row.id}`;
 }
 
 async function ensureUrl(row) {
-  const key = mediaCacheKey(row);
+  const ticket = props.secret ? await ensureTicket(row.id) : "";
+  const key = mediaCacheKey(row, ticket);
   if (mediaUrls.has(key)) {
     return mediaUrls.get(key);
   }
 
-  const url = await remoteDownloadUrl(row.id);
+  const url = await remoteDownloadUrl(row.id, ticket);
   mediaUrls.set(key, url);
   return url;
 }
@@ -311,8 +370,9 @@ async function openPreview(row) {
 
   try {
     if (kind === "text") {
-      // 移动端文本查看器按 resId 自行取内容，这里只传定位信息
-      openFilePreview({ kind, resId: String(row.id), name: row.name, local: false }, []);
+      // 移动端文本查看器按 resId 自行取内容，这里只传定位信息（私密文件附带短票）
+      const ticket = props.secret ? await ensureTicket(row.id) : "";
+      openFilePreview({ kind, resId: String(row.id), name: row.name, local: false, ticket }, []);
     } else {
       const siblings = items.value.filter(
         (item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind,
@@ -324,7 +384,7 @@ async function openPreview(row) {
       const entries = rows.map((item) => ({
         ...item,
         name: item.name,
-        path: mediaUrls.get(mediaCacheKey(item)) || "",
+        path: mediaUrls.get(mediaCacheKey(item, secretTickets.get(String(item.id)) || "")) || "",
         photoPath: item.path,
         resId: String(item.id),
         local: false,
@@ -369,6 +429,11 @@ function onRowClick(row) {
         <ScButton variant="on-primary" icon :disabled="busy || !canCreate" :title="$t('files.action.newFolder')"
           :aria-label="$t('files.action.newFolder')" @click="onCreate">
           <ScIcon name="add" />
+        </ScButton>
+        <ScButton v-if="space === 'secret' && canCreate" variant="on-primary" icon
+          :disabled="busy || uploading" :title="$t('common.action.upload')"
+          :aria-label="$t('common.action.upload')" @click="onUpload">
+          <ScIcon name="upload" />
         </ScButton>
       </template>
     </template>

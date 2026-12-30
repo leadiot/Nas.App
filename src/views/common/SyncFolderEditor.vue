@@ -310,13 +310,6 @@ usePageToast({ editorError, pickerError, remoteError });
 
 const form = ref(props.folder ? folderToForm(props.folder) : emptyEditor());
 
-// 编辑存量私密节点目录时补出该选项，避免分段控件无选中；新建时不会出现。
-const nodeItems = computed(() =>
-  form.value.remoteNode === REMOTE_NODE.SECRET
-    ? [...NODES, { key: REMOTE_NODE.SECRET, labelKey: "common.space.secret" }]
-    : NODES,
-);
-
 // 仅公共节点允许通过选择按钮挑选远端路径；输入框始终只读，
 // 设备 / 私密节点的远端路径由本地目录与节点自动生成，不允许手工修改。
 const remotePathSelectable = computed(
@@ -930,7 +923,7 @@ function chooseRemotePath() {
 
         <div class="form-row">
           <label>{{ $t("sync.folders.remoteNode") }}</label>
-          <ScSegmented v-model="form.remoteNode" :items="nodeItems" :aria-label="$t('sync.folders.remoteNode')"
+          <ScSegmented v-model="form.remoteNode" :items="NODES" :aria-label="$t('sync.folders.remoteNode')"
             @change="setNode" />
         </div>
 

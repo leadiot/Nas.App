@@ -57,7 +57,7 @@ async function unlock() {
     needSetup.value = false;
     passcode.value = "";
     confirmText.value = "";
-    emit("unlocked", auth.token);
+    emit("unlocked", auth.token, auth.expire_in);
   } catch (e) {
     message.value = errorText(e);
   } finally {

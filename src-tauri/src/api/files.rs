@@ -64,6 +64,14 @@ struct SecretPass {
     passcode: String,
 }
 
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SecretTicketReply {
+    pub tickets: std::collections::HashMap<String, String>,
+    #[serde(alias = "expire_in", deserialize_with = "super::de::i64_or_string")]
+    pub expire_in: i64,
+}
+
 /// 分页浏览远端目录。
 pub async fn list_files(
     http: &reqwest::Client,
@@ -198,6 +206,154 @@ pub async fn delete_items(
 /// 图片查看统一走 Df 端点，避免超大图片在 Vf 下查看失败。
 pub fn download_url(info: &TerminalInfo, id: &str) -> String {
     file_url(info, &format!("/NasFile/Df/{id}"))
+}
+
+/// 私密文件读取地址（短票绑定 userId + fileId，只用一次往返内的有效期）。
+pub fn secret_file_url(info: &TerminalInfo, id: &str, ticket: &str, view: bool) -> String {
+    let action = if view { "Vf" } else { "Df" };
+    file_url(info, &format!("/NasResSecretFile/{action}/{id}?ticket={ticket}"))
+}
+
+/// 批量签发私密文件短票。
+pub async fn secret_ticket(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    secret: &str,
+    ids: &[String],
+) -> AppResult<SecretTicketReply> {
+    let url = api_url(&info.host, "/NasResSecretFile/Ticket");
+    let body = serde_json::json!({ "secret": secret, "ids": ids });
+    post_json(http, &url, &body, Some(info)).await
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SecretUploadPrepareReply {
+    pub uploaded: Vec<String>,
+    pub merged: bool,
+    #[serde(alias = "chunkSize", deserialize_with = "super::de::i64_or_string")]
+    pub chunk_size: i64,
+    pub hash: String,
+    pub exists: bool,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SecretUploadCommitReply {
+    #[serde(deserialize_with = "super::de::text")]
+    pub id: String,
+    pub name: String,
+    pub path: String,
+}
+
+/// 私密上传 Prepare：校验目录、大小与磁盘空间，返回断点与服务端确认的分片大小。
+pub async fn secret_upload_prepare(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    secret: &str,
+    dir_id: &str,
+    name: &str,
+    size: u64,
+    hash: &str,
+    chunk_size: u64,
+) -> AppResult<SecretUploadPrepareReply> {
+    let url = api_url(&info.host, "/NasResSecretFile/Upload/Prepare");
+    let body = serde_json::json!({
+        "secret": secret,
+        "dir_id": dir_id,
+        "name": name,
+        "size": size,
+        "hash": hash,
+        "chunk_size": chunk_size,
+    });
+    post_json(http, &url, &body, Some(info)).await
+}
+
+/// 查询已上传分片（按 userId + hash 隔离；Prepare 已返回断点，此接口备用）。
+#[allow(dead_code)]
+pub async fn secret_upload_check(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    secret: &str,
+    hash: &str,
+) -> AppResult<Vec<String>> {
+    let url = api_url(&info.host, "/NasResSecretFile/Upload/Check");
+    let body = serde_json::json!({ "secret": secret, "hash": hash });
+    let value: serde_json::Value = post_json(http, &url, &body, Some(info)).await?;
+    Ok(value
+        .get("uploaded")
+        .and_then(|item| item.as_array())
+        .map(|list| {
+            list.iter()
+                .filter_map(|item| item.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
+/// 上传单个分片；文件名补零保证字典序与数字序一致。
+pub async fn secret_upload_chunk(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    secret: &str,
+    hash: &str,
+    index: u64,
+    bytes: Vec<u8>,
+) -> AppResult<()> {
+    let name = format!("{index:06}.chunk");
+    let part = reqwest::multipart::Part::bytes(bytes).file_name(name.clone());
+    let form = reqwest::multipart::Form::new()
+        .text("secret", secret.to_string())
+        .text("hash", hash.to_string())
+        .text("file_name", name)
+        .part("file", part);
+
+    let url = api_url(&info.host, "/NasResSecretFile/Upload/Chunk");
+    log_request("POST", &url, Some(info), &format!("hash={hash}&index={index}"));
+    let response = http
+        .post(url)
+        .header(TOKEN_NAME, build_authorization(info))
+        .multipart(form)
+        .send()
+        .await
+        .map_err(AppError::from_reqwest)?;
+    response_ok(response).await
+}
+
+/// 数字序合并分片并校验 SHA-256。
+pub async fn secret_upload_merge(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    secret: &str,
+    hash: &str,
+    size: u64,
+) -> AppResult<()> {
+    let url = api_url(&info.host, &format!("/NasResSecretFile/Upload/Merge/{hash}"));
+    let body = serde_json::json!({ "secret": secret, "size": size });
+    post_json_ok(http, &url, &body, info).await
+}
+
+/// 落盘并写入文件记录。
+pub async fn secret_upload_commit(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    secret: &str,
+    dir_id: &str,
+    name: &str,
+    hash: &str,
+    size: u64,
+    overwrite: bool,
+) -> AppResult<SecretUploadCommitReply> {
+    let url = api_url(&info.host, "/NasResSecretFile/Upload/Commit");
+    let body = serde_json::json!({
+        "secret": secret,
+        "dir_id": dir_id,
+        "name": name,
+        "hash": hash,
+        "size": size,
+        "overwrite": overwrite,
+    });
+    post_json(http, &url, &body, Some(info)).await
 }
 
 /// 查询私密空间口令状态。

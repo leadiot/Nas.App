@@ -141,6 +141,9 @@ export default {
   "common.action.sync": "Sync",
   "common.action.up": "Up",
   "common.action.upload": "Upload",
+  "files.private.uploadHashing": "Checking {file} ({index}/{total})",
+  "files.private.uploadProgress": "Uploading {file} ({uploaded}/{total} chunks)",
+  "files.private.uploadDone": "Uploaded {file}",
 
   // common.field
   "common.field.actions": "Actions",

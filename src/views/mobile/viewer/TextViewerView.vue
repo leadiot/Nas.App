@@ -90,7 +90,7 @@ async function load() {
       }
       value = file?.content ?? "";
     } else {
-      value = (await remoteText(resId)) || "";
+      value = (await remoteText(resId, current.ticket || "")) || "";
       if (source.value.token !== current.token) {
         return;
       }

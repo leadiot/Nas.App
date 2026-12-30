@@ -6,7 +6,7 @@ import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ColumnSettings from "@/components/ColumnSettings.vue";
 import ScTable from "@/components/ScTable.vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -17,7 +17,8 @@ import SecretLockCard from "@/views/desktop/remote/SecretLockCard.vue";
 import FileMetaDialog from "@/views/desktop/file/FileMetaDialog.vue";
 import { fileMetaCaps } from "@/composables/useFileMeta";
 import { useFileMetaWindow } from "@/composables/useFileMetaWindow";
-import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
+import { remoteMediaUrl, remoteOpen, remoteText, secretClearOpenCache, secretTicket, secretUploadFiles } from "@/api";
+import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
 import { useFilePreview } from "@/composables/useFilePreview";
 import { t } from "@/i18n";
@@ -29,10 +30,26 @@ import { usePageToast } from "@/composables/useToast";
 
 const locked = ref(true);
 const token = ref("");
+const tickets = ref(new Map());
+let expireTimer = null;
 const space = "secret";
+
+// 按需签发短票，仅保存在内存；锁屏或到期即清空。
+async function ensureTicket(id) {
+  const key = String(id);
+  const cached = tickets.value.get(key);
+  if (cached) return cached;
+  if (!token.value) throw new Error("私密空间未解锁");
+  const reply = await secretTicket([key], token.value);
+  const ticket = reply?.tickets?.[key];
+  if (!ticket) throw new Error("无法获取私密文件访问凭据");
+  tickets.value = new Map(tickets.value).set(key, ticket);
+  return ticket;
+}
 
 const {
   stack,
+  current,
   canGoUp,
   canCreate,
   items,
@@ -120,8 +137,8 @@ const {
   closeViewer,
 } = useFilePreview({
   rowKey: (row) => row.id,
-  resolveUrl: async (row) => remoteMediaUrl(row.id),
-  loadTextContent: async (row) => remoteText(row.id),
+  resolveUrl: async (row) => remoteMediaUrl(row.id, await ensureTicket(row.id)),
+  loadTextContent: async (row) => remoteText(row.id, await ensureTicket(row.id)),
   kindOf: (row) => mediaKind(row.name),
   isRemote: () => true,
   getSiblings: (row, kind) =>
@@ -164,13 +181,52 @@ async function openWithSystem() {
   error.value = "";
 
   try {
-    await remoteOpen(unknown.value.row.id, unknown.value.row.name);
+    await remoteOpen(unknown.value.row.id, unknown.value.row.name, await ensureTicket(unknown.value.row.id));
     unknown.value = null;
   } catch (e) {
     error.value = errorText(e);
     unknown.value = null;
   } finally {
     unknownBusy.value = false;
+  }
+}
+
+const uploading = ref(false);
+const uploadStatus = ref("");
+
+async function onUpload() {
+  if (uploading.value || !canCreate.value) {
+    return;
+  }
+  const picked = await openFileDialog({ multiple: true, directory: false });
+  const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
+  if (!paths.length) {
+    return;
+  }
+
+  uploading.value = true;
+  error.value = "";
+  uploadStatus.value = "";
+  try {
+    await secretUploadFiles(token.value, current.value.id, paths, (evt) => {
+      if (evt?.event === "Hashing") {
+        uploadStatus.value = t("files.private.uploadHashing", {
+          file: evt.file, index: evt.index + 1, total: evt.total,
+        });
+      } else if (evt?.event === "Progress") {
+        uploadStatus.value = t("files.private.uploadProgress", {
+          file: evt.file, uploaded: evt.uploaded, total: evt.total,
+        });
+      } else if (evt?.event === "Done") {
+        uploadStatus.value = t("files.private.uploadDone", { file: evt.file });
+      }
+    });
+    await load();
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    uploading.value = false;
+    setTimeout(() => { uploadStatus.value = ""; }, 2500);
   }
 }
 
@@ -182,9 +238,12 @@ onMounted(async () => {
   await loadColumns();
 });
 
-function onUnlocked(value) {
+function onUnlocked(value, expireIn = 600) {
   token.value = value;
+  tickets.value = new Map();
   locked.value = false;
+  if (expireTimer) clearTimeout(expireTimer);
+  expireTimer = setTimeout(() => lock(), Math.max(1, Number(expireIn) || 600) * 1000);
   reset();
 }
 
@@ -193,9 +252,23 @@ function onMore(key) {
   if (key === "lock") lock();
 }
 function lock() {
+  if (expireTimer) {
+    clearTimeout(expireTimer);
+    expireTimer = null;
+  }
   token.value = "";
+  tickets.value = new Map();
+  selectedIds.value = [];
+  unknown.value = null;
+  closeViewer();
   locked.value = true;
+  secretClearOpenCache().catch(() => {});
 }
+
+onBeforeUnmount(() => {
+  if (expireTimer) clearTimeout(expireTimer);
+  secretClearOpenCache().catch(() => {});
+});
 </script>
 
 <template>
@@ -227,6 +300,10 @@ function lock() {
           <ScButton type="primary" :disabled="busy || !canCreate" @click="openCreate">
             {{ $t("files.action.newFolder") }}
           </ScButton>
+          <ScButton v-if="canCreate" :disabled="busy || uploading" @click="onUpload">
+            {{ $t("common.action.upload") }}
+          </ScButton>
+          <span v-if="uploadStatus" class="toolbar-text">{{ uploadStatus }}</span>
           <ScButton v-if="fileMetaCaps.tags && selectedIds.length" :disabled="busy" @click="openBatchMeta">
             {{ $t("files.meta.addTag") }}
           </ScButton>

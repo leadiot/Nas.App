@@ -1,11 +1,15 @@
 use crate::api;
 use crate::error::{AppError, AppResult};
-#[cfg(desktop)]
 use crate::session::TerminalInfo;
 use crate::state::AppState;
 use serde::Serialize;
+use std::sync::Arc;
+use tauri::ipc::Channel;
 use tauri::Manager;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
+use tokio::time::Duration;
 
 use super::{normalize_name, parse_i64, parse_ids, require_terminal};
 
@@ -162,30 +166,50 @@ pub async fn remote_delete(
     api::delete_items(&state.http, &info, &ids).await
 }
 
+/// 按票据是否存在选择私密或公共读取地址。
+fn file_download_url(info: &TerminalInfo, id: &str, ticket: Option<&str>, view: bool) -> String {
+    match ticket.map(str::trim).filter(|t| !t.is_empty()) {
+        Some(ticket) => api::secret_file_url(info, id, ticket, view),
+        None => api::download_url(info, id),
+    }
+}
+
 /// 返回远端文件的图片预览地址（Df），用于图片显示，不落地缓存。
 #[tauri::command]
-pub fn remote_media_url(state: tauri::State<'_, AppState>, id: String) -> AppResult<String> {
+pub fn remote_media_url(
+    state: tauri::State<'_, AppState>,
+    id: String,
+    ticket: Option<String>,
+) -> AppResult<String> {
     let info = require_terminal(state.inner())?;
     let id = id.trim();
     parse_i64(id, "文件编号")?;
 
-    Ok(api::download_url(&info, id))
+    Ok(file_download_url(&info, id, ticket.as_deref(), true))
 }
 
 /// 返回远端文件的下载地址（Df）。图片预览、音视频播放与原生播放器统一使用该地址，
 /// 服务端流式返回并支持 Range，避免超大图片在 Vf 下查看失败。
 #[tauri::command]
-pub fn remote_download_url(state: tauri::State<'_, AppState>, id: String) -> AppResult<String> {
+pub fn remote_download_url(
+    state: tauri::State<'_, AppState>,
+    id: String,
+    ticket: Option<String>,
+) -> AppResult<String> {
     let info = require_terminal(state.inner())?;
     let id = id.trim();
     parse_i64(id, "文件编号")?;
 
-    Ok(api::download_url(&info, id))
+    Ok(file_download_url(&info, id, ticket.as_deref(), false))
 }
 
 /// 读取远端文本文件内容，超过 5 MB 或非 UTF-8 时返回错误。
 #[tauri::command]
-pub async fn remote_text(state: tauri::State<'_, AppState>, id: String) -> AppResult<String> {
+pub async fn remote_text(
+    state: tauri::State<'_, AppState>,
+    id: String,
+    ticket: Option<String>,
+) -> AppResult<String> {
     const MAX_TEXT_SIZE: u64 = 5 * 1024 * 1024;
 
     let info = require_terminal(state.inner())?;
@@ -194,7 +218,7 @@ pub async fn remote_text(state: tauri::State<'_, AppState>, id: String) -> AppRe
 
     let response = state
         .http
-        .get(api::download_url(&info, id))
+        .get(file_download_url(&info, id, ticket.as_deref(), false))
         .header(api::TOKEN_NAME, api::build_authorization(&info))
         .send()
         .await
@@ -258,10 +282,11 @@ async fn save_remote_file(
     info: &TerminalInfo,
     id: &str,
     target: &std::path::Path,
+    ticket: Option<&str>,
 ) -> AppResult<()> {
     let mut response = state
         .http
-        .get(api::download_url(info, id))
+        .get(file_download_url(info, id, ticket, false))
         .header(api::TOKEN_NAME, api::build_authorization(info))
         .send()
         .await
@@ -313,19 +338,33 @@ async fn fetch_cached_file(
     subdir: &str,
     id: &str,
     name: &str,
+    ticket: Option<&str>,
 ) -> AppResult<std::path::PathBuf> {
     let dir = std::env::temp_dir().join(subdir);
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|e| AppError::Io(format!("{}: {e}", dir.display())))?;
-    let target = dir.join(format!("{id}-{}", temp_name(name)));
+    let secret = ticket.map(str::trim).filter(|t| !t.is_empty());
+    let target = match secret {
+        // 私密文件按票据隔离缓存键，禁止复用公共/旧票据留下的明文副本
+        Some(ticket) => {
+            let prefix: String = ticket
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .take(16)
+                .collect();
+            dir.join(format!("{id}-sec-{prefix}-{}", temp_name(name)))
+        }
+        None => dir.join(format!("{id}-{}", temp_name(name))),
+    };
 
-    let cached = tokio::fs::metadata(&target)
-        .await
-        .map(|meta| meta.len() > 0)
-        .unwrap_or(false);
+    let cached = secret.is_none()
+        && tokio::fs::metadata(&target)
+            .await
+            .map(|meta| meta.len() > 0)
+            .unwrap_or(false);
     if !cached {
-        save_remote_file(state, info, id, &target).await?;
+        save_remote_file(state, info, id, &target, secret).await?;
     }
 
     Ok(target)
@@ -338,12 +377,14 @@ pub async fn remote_open(
     state: tauri::State<'_, AppState>,
     id: String,
     name: String,
+    ticket: Option<String>,
 ) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
     let id = id.trim();
     parse_i64(id, "文件编号")?;
 
-    let target = fetch_cached_file(state.inner(), &info, "nas-open", id, &name).await?;
+    let target =
+        fetch_cached_file(state.inner(), &info, "nas-open", id, &name, ticket.as_deref()).await?;
     tauri_plugin_opener::open_path(&target, None::<&str>).map_err(|e| AppError::Api(e.to_string()))
 }
 
@@ -367,7 +408,7 @@ pub async fn set_wallpaper(
         let id = id.trim();
         parse_i64(id, "文件编号")?;
 
-        fetch_cached_file(state.inner(), &info, "nas-wallpaper", id, &name).await?
+        fetch_cached_file(state.inner(), &info, "nas-wallpaper", id, &name, None).await?
     };
 
     set_system_wallpaper(&target)
@@ -417,6 +458,215 @@ pub async fn secret_unlock(
 ) -> AppResult<api::SecretAuth> {
     let info = require_terminal(state.inner())?;
     api::secret_unlock(&state.http, &info, &passcode, setup).await
+}
+
+/// 为当前页私密文件批量签发短票。
+#[tauri::command]
+pub async fn secret_ticket(
+    state: tauri::State<'_, AppState>,
+    secret: String,
+    ids: Vec<String>,
+) -> AppResult<api::SecretTicketReply> {
+    let info = require_terminal(state.inner())?;
+    let ids: Vec<String> = ids.iter().map(|id| id.trim().to_string()).collect();
+    api::secret_ticket(&state.http, &info, &secret, &ids).await
+}
+
+/// 锁屏时清理「系统打开」留下的私密临时明文文件（仅桌面端）。
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn secret_clear_open_cache() -> AppResult<()> {
+    let dir = std::env::temp_dir().join("nas-open");
+    let mut entries = match tokio::fs::read_dir(&dir).await {
+        Ok(entries) => entries,
+        Err(_) => return Ok(()),
+    };
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.contains("-sec-") {
+            let _ = tokio::fs::remove_file(entry.path()).await;
+        }
+    }
+    Ok(())
+}
+
+/// 非桌面端保留同名命令占位，避免前端调用报错。
+#[cfg(not(desktop))]
+#[tauri::command]
+pub async fn secret_clear_open_cache() -> AppResult<()> {
+    Ok(())
+}
+
+/// 私密手动上传：单文件上限 2 GB，走 Prepare → 分片并发 → Merge → Commit，
+/// 客户端不落任何本地临时副本，仅把选中的原文件内容按区间读入内存后上传。
+#[tauri::command]
+pub async fn secret_upload_files(
+    state: tauri::State<'_, AppState>,
+    secret: String,
+    dir_id: String,
+    paths: Vec<String>,
+    overwrite: bool,
+    on_progress: Channel<serde_json::Value>,
+) -> AppResult<Vec<api::SecretUploadCommitReply>> {
+    const MAX_SIZE: u64 = 2 * 1024 * 1024 * 1024;
+    const MAX_CHUNK: u64 = 5 * 1024 * 1024;
+    const MIN_CHUNK: u64 = 256 * 1024;
+    const CONCURRENCY: usize = 4;
+
+    let info = require_terminal(state.inner())?;
+    let dir_id = dir_id.trim();
+    if dir_id.is_empty() || parse_i64(dir_id, "目录编号").is_err() {
+        return Err(AppError::Api("请选择私密目标目录".to_string()));
+    }
+    if paths.is_empty() {
+        return Err(AppError::Api("请选择要上传的文件".to_string()));
+    }
+
+    let mut results = Vec::new();
+    for (file_index, raw_path) in paths.iter().enumerate() {
+        let path = std::path::Path::new(raw_path.trim());
+        let meta = tokio::fs::metadata(path)
+            .await
+            .map_err(|e| AppError::Io(format!("{}: {e}", path.display())))?;
+        let size = meta.len();
+        if size > MAX_SIZE {
+            return Err(AppError::Api(format!(
+                "文件「{}」超过 2 GB 上限",
+                path.file_name().unwrap_or_default().to_string_lossy()
+            )));
+        }
+        let name = normalize_name(
+            path.file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .as_ref(),
+        )?;
+        let mtime = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs());
+
+        let _ = on_progress.send(serde_json::json!({
+            "event": "Hashing", "file": name, "index": file_index, "total": paths.len(),
+        }));
+        let hash = crate::sync::transfer::sha256_file(path).await?;
+        let chunk_size = (4 * 1024 * 1024u64).clamp(MIN_CHUNK, MAX_CHUNK);
+        let prepare = api::secret_upload_prepare(
+            &state.http, &info, &secret, dir_id, &name, size, &hash, chunk_size,
+        )
+        .await?;
+        if prepare.exists && !overwrite {
+            return Err(AppError::Api(format!("目标文件「{name}」已存在")));
+        }
+
+        let chunk_size = (prepare.chunk_size as u64).clamp(MIN_CHUNK, MAX_CHUNK);
+        let total = if size == 0 { 1 } else { size.div_ceil(chunk_size) };
+        let mut done = 0usize;
+
+        if !prepare.merged {
+            let uploaded: std::collections::HashSet<String> =
+                prepare.uploaded.into_iter().collect();
+            let slots = Arc::new(Semaphore::new(CONCURRENCY));
+            let mut set = JoinSet::new();
+            for index in 0..total {
+                let chunk_name = format!("{index:06}.chunk");
+                if uploaded.contains(&chunk_name) {
+                    done += 1;
+                    let _ = on_progress.send(serde_json::json!({
+                        "event": "Progress", "file": name, "index": file_index,
+                        "uploaded": done, "total": total,
+                    }));
+                    continue;
+                }
+
+                let permit = slots
+                    .clone()
+                    .acquire_owned()
+                    .await
+                    .map_err(|e| AppError::Api(e.to_string()))?;
+                let http = state.http.clone();
+                let info = info.clone();
+                let secret = secret.clone();
+                let hash = hash.clone();
+                let path = path.to_path_buf();
+                let offset = index * chunk_size;
+                let length = chunk_size.min(size.saturating_sub(offset));
+
+                set.spawn(async move {
+                    let _permit = permit;
+                    let bytes = read_segment(&path, offset, length).await?;
+                    let mut last_error = None;
+                    for attempt in 0..3 {
+                        match api::secret_upload_chunk(&http, &info, &secret, &hash, index, bytes.clone()).await {
+                            Ok(()) => return Ok(()),
+                            Err(e) => {
+                                last_error = Some(e);
+                                if attempt < 2 {
+                                    tokio::time::sleep(Duration::from_millis(200 * (1 << attempt))).await;
+                                }
+                            }
+                        }
+                    }
+                    Err(last_error.unwrap_or_else(|| AppError::Api("分片上传失败".to_string())))
+                });
+            }
+
+            while let Some(joined) = set.join_next().await {
+                match joined {
+                    Ok(Ok(())) => {
+                        done += 1;
+                        let _ = on_progress.send(serde_json::json!({
+                            "event": "Progress", "file": name, "index": file_index,
+                            "uploaded": done, "total": total,
+                        }));
+                    }
+                    Ok(Err(e)) => {
+                        set.abort_all();
+                        return Err(e);
+                    }
+                    Err(e) => {
+                        set.abort_all();
+                        return Err(AppError::Api(format!("分片任务失败: {e}")));
+                    }
+                }
+            }
+
+            api::secret_upload_merge(&state.http, &info, &secret, &hash, size).await?;
+        }
+
+        // 复核本地文件未被编辑，避免 hash 与实际内容不符
+        let after = tokio::fs::metadata(path)
+            .await
+            .map_err(|e| AppError::Io(format!("{}: {e}", path.display())))?;
+        let after_mtime = after.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs());
+        if after.len() != size || after_mtime != mtime {
+            return Err(AppError::Api(format!("文件「{name}」在上传期间被修改，请重试")));
+        }
+
+        let reply = api::secret_upload_commit(
+            &state.http, &info, &secret, dir_id, &name, &hash, size, overwrite,
+        )
+        .await?;
+        let _ = on_progress.send(serde_json::json!({
+            "event": "Done", "file": name, "index": file_index, "id": reply.id,
+        }));
+        results.push(reply);
+    }
+
+    Ok(results)
+}
+
+async fn read_segment(path: &std::path::Path, offset: u64, length: u64) -> AppResult<Vec<u8>> {
+    let mut file = tokio::fs::File::open(path)
+        .await
+        .map_err(|e| AppError::Io(format!("{}: {e}", path.display())))?;
+    file.seek(std::io::SeekFrom::Start(offset))
+        .await
+        .map_err(|e| AppError::Io(e.to_string()))?;
+    let mut buffer = vec![0u8; length as usize];
+    file.read_exact(&mut buffer)
+        .await
+        .map_err(|e| AppError::Io(format!("读取分片失败 {}: {e}", path.display())))?;
+    Ok(buffer)
 }
 
 /// 从回收站恢复选中记录。
@@ -499,6 +749,7 @@ pub async fn remote_download_to_cache(
     app: tauri::AppHandle,
     id: String,
     name: String,
+    ticket: Option<String>,
 ) -> AppResult<String> {
     let info = require_terminal(state.inner())?;
     let id = parse_i64(&id, "文件编号")?.to_string();
@@ -527,7 +778,7 @@ pub async fn remote_download_to_cache(
     let partial = dir.join(format!("{id}_{safe_name}.part"));
     let _ = tokio::fs::remove_file(&target).await;
 
-    let url = api::download_url(&info, &id);
+    let url = file_download_url(&info, &id, ticket.as_deref(), false);
     let response = state
         .http
         .get(&url)

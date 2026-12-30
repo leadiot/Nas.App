@@ -937,7 +937,15 @@ button {
 
 .table-body {
   flex: 1;
-  min-height: 200px;
+  min-height: 0;
+}
+
+/* WebView 83 回退分支会给 flex-wrap 容器加交叉轴负 margin 抵消子项间距；
+   当 .toolbar（或其中嵌套的 .toolbar-group）作为 fill 内容区的子项时该负 margin 暴露，
+   导致恒多一条垂直滚动条。支持原生 gap 的浏览器不会命中回退，此规则对其无副作用。 */
+.sc-page__body--fill > .toolbar,
+.sc-page__body--fill > .toolbar > .toolbar-group {
+  margin-bottom: 0;
 }
 
 .table-footer {

@@ -4,17 +4,18 @@
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
-import { onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScInput from "@/components/ScInput.vue";
 import ScPage from "@/components/ScPage.vue";
 import RemoteSpaceView from "@/views/mobile/remote/RemoteSpaceView.vue";
-import { secretStatus, secretUnlock } from "@/api";
+import { secretClearOpenCache, secretStatus, secretUnlock } from "@/api";
 import { t } from "@/i18n";
 import { errorText } from "@/utils/format";
 
 const locked = ref(true);
 const token = ref("");
+let expireTimer = null;
 
 // 状态查询完成前不渲染表单，避免「解锁」与「设置」两种文案闪现
 const checking = ref(true);
@@ -76,6 +77,8 @@ async function unlock() {
     needSetup.value = false;
     token.value = auth.token;
     locked.value = false;
+    if (expireTimer) clearTimeout(expireTimer);
+    expireTimer = setTimeout(() => lock(), Math.max(1, Number(auth.expire_in) || 600) * 1000);
   } catch (e) {
     message.value = errorText(e);
   } finally {
@@ -85,12 +88,21 @@ async function unlock() {
 
 // 手动锁定 / 令牌失效：清空输入并重新确认口令状态（可能已在其它端修改）
 function lock() {
+  if (expireTimer) {
+    clearTimeout(expireTimer);
+    expireTimer = null;
+  }
   token.value = "";
   locked.value = true;
   passcode.value = "";
   confirmText.value = "";
+  secretClearOpenCache().catch(() => {});
   loadStatus();
 }
+
+onBeforeUnmount(() => {
+  if (expireTimer) clearTimeout(expireTimer);
+});
 </script>
 
 <template>
