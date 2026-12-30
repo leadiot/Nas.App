@@ -34,6 +34,7 @@ LEGACY_COMPAT=0 npm run build  # 关闭 A 类兼容（关 polyfill、恢复 Vite
 | 焦点框 reset | Chromium 86 才支持 `:focus-visible`，83 下点击按钮残留黄/橙焦点框 | `src/compat/legacy-webview.css` | 最低 WebView ≥ 86 |
 | 安全区变量兜底 | 旧 WebView 不提供 `env(safe-area-inset-*)` | `src/compat/legacy-webview.css` 的 `--safe-*` 默认值、`main.css` 的 `--inset-*` 中 `var(--safe-*, 0px)` 兜底；原生注入桥见 B 类 | 最低 WebView ≥ 93 且宿主不再 edge-to-edge |
 | 组件内显式 flex 容器声明 | 供 flex gap polyfill 跨规则识别（5 处 `:deep()` / 跨文件选择器） | `RichTextEditor.vue`、`LogsView.vue`、`SecretLockCard.vue`、双端 `ImageViewerView.vue` | 移除 polyfill 后可顺手清理 |
+| 扫码框尺寸与配色兜底 | `aspect-ratio`（Chrome 88+）、`color-mix()`（Chrome 111+）、`min()`（Chrome 79+）老 WebView 不支持，会导致扫描框无高度/无边框 | `ScScanner.vue` 的 `.sc-scanner__frame` / `.sc-scanner__error`（`@compat[webview83]`） | 最低 WebView ≥ 111 |
 
 ### B 类：Android 平台交互适配（升级 WebView 后仍需保留）
 

@@ -7,12 +7,14 @@
 import ScButton from "@/components/ScButton.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScInput from "@/components/ScInput.vue";
-import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
+import ScScanner from "@/components/ScScanner.vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import ServerScanDialog from "@/views/common/ServerScanDialog.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import { browserOpen, getAppInfo } from "@/api";
 import { bind, session } from "@/session";
+import { consumeBack } from "@/composables/useBackHandler";
 import { showToast } from "@/composables/useToast";
 import { t } from "@/i18n";
 import { DEMO_ANDROID, demoAccount, HELP_URL } from "@/links";
@@ -28,38 +30,33 @@ const version = ref("");
 const os = ref("");
 const doc = ref(null);
 const serverScanOpen = ref(false);
+const scanVisible = ref(false);
+
+// 绑定页直接挂在 App.vue 下（不经过 MobileLayout），补一条系统返回键桥接，
+// 让 ScScanner / ScDialog 的 useBackHandler 在这里同样生效；无弹层时交还系统默认返回。
+function onSystemBack() {
+  return consumeBack();
+}
 
 // 从主流程回到绑定页时（如离线宽限期已过需联网验证）提示原因；正常未绑定/凭证失效不提示。
 onMounted(() => {
+  window.__nasHandleBack = onSystemBack;
   if (session.error) {
     showToast(session.error);
   }
 });
 
-/** 相机直扫：用 MediaStream + requestAnimationFrame 逐帧 jsQR */
-const scan = reactive({
-  visible: false,
-  preparing: false,
-  error: "",
-  /** @type {MediaStream | null} */
-  stream: null,
-  rafId: 0,
-  /** @type {HTMLCanvasElement | null} */
-  canvas: null,
+onBeforeUnmount(() => {
+  if (window.__nasHandleBack === onSystemBack) {
+    delete window.__nasHandleBack;
+  }
 });
 
-let videoEl = null;
-let boundScanFrame = null;
-
-// 扫码库在进入扫码页时才动态加载，避免打进首屏包
-let jsQr = null;
-
-async function ensureDecoder() {
-  if (!jsQr) {
-    const { default: jsQR } = await import("jsqr");
-    jsQr = jsQR;
-  }
-}
+const scanLabels = computed(() => ({
+  hint: t("bind.scan.hint"),
+  unsupported: t("bind.scan.unsupported"),
+  busy: t("bind.scan.busy"),
+}));
 
 function validate() {
   if (!agree.value) return t("bind.error.agree");
@@ -117,99 +114,24 @@ function parseQr(text) {
   return { host, codes, pass };
 }
 
-function cleanupScan() {
-  if (scan.rafId) cancelAnimationFrame(scan.rafId);
-  scan.rafId = 0;
-  if (scan.stream) {
-    scan.stream.getTracks().forEach((track) => track.stop());
-    scan.stream = null;
-  }
-  if (videoEl) {
-    videoEl.srcObject = null;
-    videoEl = null;
-  }
+// ScScanner 的成功/失败契约：返回 null 视为识别成功（组件自动关闭取景层），
+// 返回文案则显示并延时恢复扫描。
+async function verifyScanned(text) {
+  const parsed = parseQr(text);
+  if (!parsed) return t("bind.scan.bad");
+  Object.assign(form, parsed);
+  // 原生 scanResult：解析校验通过后直接调用 bindAction
+  doBind(parsed);
+  return null;
 }
 
-function scanFrame() {
-  if (!videoEl || videoEl.videoWidth === 0 || !jsQr) {
-    scan.rafId = requestAnimationFrame(scanFrame);
-    return;
-  }
-  if (!scan.canvas) scan.canvas = document.createElement("canvas");
-  const { videoWidth: w, videoHeight: h } = videoEl;
-  // 降采样到 640px 以内加速识别
-  const maxEdge = Math.max(w, h);
-  const scale = maxEdge > 640 ? 640 / maxEdge : 1;
-  const cw = Math.round(w * scale);
-  const ch = Math.round(h * scale);
-  if (scan.canvas.width !== cw) scan.canvas.width = cw;
-  if (scan.canvas.height !== ch) scan.canvas.height = ch;
-  const ctx = scan.canvas.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(videoEl, 0, 0, cw, ch);
-  try {
-    const { data, width, height } = ctx.getImageData(0, 0, cw, ch);
-    const result = jsQr(data, width, height);
-    if (result?.data) {
-      const parsed = parseQr(result.data);
-      if (parsed) {
-        Object.assign(form, parsed);
-        closeScan();
-        // 原生 scanResult：解析校验通过后直接调用 bindAction
-        doBind(parsed);
-        return;
-      }
-    }
-  } catch {
-    // canvas 还没准备好时跳过
-  }
-  scan.rafId = requestAnimationFrame(scanFrame);
-}
-
-async function openScan() {
+function openScan() {
   // 原生 scanAction：启动相机前先校验协议勾选
   if (!agree.value) {
     showToast(t("bind.error.agree"));
     return;
   }
-  scan.visible = true;
-  common.state.scanPreparing = true;
-  scan.error = "";
-  try {
-    await ensureDecoder();
-    if (!navigator.mediaDevices?.getUserMedia) {
-      scan.error = t("bind.scan.unsupported");
-      common.state.scanPreparing = false;
-      return;
-    }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false,
-    });
-    scan.stream = stream;
-    // video 元素在模板里，等待下一帧挂载后再 attach
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    videoEl = document.getElementById("bind-scan-video");
-    if (!videoEl) {
-      cleanupScan();
-      scan.error = t("bind.scan.busy");
-      common.state.scanPreparing = false;
-      return;
-    }
-    videoEl.srcObject = stream;
-    try { await videoEl.play(); } catch {}
-    boundScanFrame = scanFrame.bind();
-    scan.rafId = requestAnimationFrame(boundScanFrame);
-  } catch (e) {
-    cleanupScan();
-    scan.error = errorText(e);
-  } finally {
-    common.state.scanPreparing = false;
-  }
-}
-
-function closeScan() {
-  cleanupScan();
-  scan.visible = false;
+  scanVisible.value = true;
 }
 
 async function loadVersion() {
@@ -224,10 +146,6 @@ async function loadVersion() {
 loadVersion();
 
 const canSubmit = () => form.host.trim() && form.codes.trim() && form.pass && !submitting.value;
-
-onBeforeUnmount(() => {
-  cleanupScan();
-});
 </script>
 
 <template>
@@ -271,7 +189,7 @@ onBeforeUnmount(() => {
 
         <div class="bind-actions">
           <button type="button" class="bind-scan" :disabled="submitting" @click="openScan">
-            <ScIcon name="scan" :size="16" />
+            <ScIcon name="line_scan" :size="16" />
             <span>{{ $t("bind.scan.scan") }}</span>
           </button>
           <button type="button" class="bind-demo" :disabled="submitting" @click="useDemo">
@@ -287,19 +205,8 @@ onBeforeUnmount(() => {
       <span v-if="version" class="bind-version">{{ version }}</span>
     </div>
 
-    <!-- 相机直扫弹窗：整屏 video 预览 + 居中扫描框 -->
-    <div v-if="scan.visible" class="scan-mask sc-fill" @click.self="closeScan">
-      <video id="bind-scan-video" class="scan-video" playsinline muted autoplay></video>
-      <div class="scan-overlay">
-        <div class="scan-corner">
-          <span class="scan-frame"></span>
-        </div>
-        <p class="scan-hint">{{ $t("bind.scan.hint") }}</p>
-        <p v-if="scan.error" class="scan-error">{{ scan.error }}</p>
-        <button type="button" class="scan-close" @click="closeScan">{{ $t("common.action.close") }}</button>
-        <p v-if="common.state.scanPreparing" class="scan-prepare">{{ $t("common.state.scanPreparing") }}</p>
-      </div>
-    </div>
+    <!-- 相机直扫：取景层由 ScScanner 内聚，解析 / 绑定走 verifyScanned -->
+    <ScScanner v-model:open="scanVisible" :verify="verifyScanned" :labels="scanLabels" />
 
     <MobileDocViewer v-if="doc" :title="doc.title" :src="doc.src" @close="doc = null" />
 
@@ -513,99 +420,4 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
-/* ===== 相机直扫 ===== */
-.scan-mask {
-  z-index: 1000;
-  background: #000;
-}
-
-.scan-video {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.scan-overlay {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-}
-
-.scan-corner {
-  position: relative;
-  width: 220px;
-  height: 220px;
-  box-shadow: 0 0 0 9999px var(--sc-overlay-medium);
-  border-radius: 12px;
-}
-
-.scan-frame {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  border-radius: 12px;
-  border: 2px solid rgba(255, 255, 255, 0.7);
-}
-
-/* 四角高亮 */
-.scan-frame::before,
-.scan-frame::after,
-.scan-frame > * { display: none; }
-.scan-corner::before,
-.scan-corner::after,
-.scan-corner > * { display: none; }
-
-.scan-hint {
-  margin-top: 24px;
-  padding: 0 24px;
-  font-size: 14px;
-  text-align: center;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-}
-
-.scan-error {
-  margin-top: 8px;
-  padding: 8px 12px;
-  background: rgba(229, 62, 62, 0.85);
-  border-radius: 6px;
-  font-size: 12px;
-}
-
-.scan-close {
-  position: absolute;
-  right: 16px;
-  top: calc(16px + var(--inset-top, 0px));
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 22px;
-  background: var(--sc-overlay-medium);
-  color: var(--sc-on-image);
-  font-size: 14px;
-}
-
-.scan-prepare {
-  position: absolute;
-  bottom: calc(48px + var(--inset-bottom, 0px));
-  left: 0;
-  right: 0;
-  margin: 0;
-  font-size: 13px;
-  text-align: center;
-  color: rgba(255, 255, 255, 0.7);
-}
 </style>

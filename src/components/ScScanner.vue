@@ -203,9 +203,14 @@ onBeforeUnmount(cleanup);
   pointer-events: none;
 }
 
+/* @compat[webview83] 老 WebView 不支持 aspect-ratio（Chrome 88+）与 color-mix（Chrome 111+），
+   先给静态宽高与 rgba 兜底，现代浏览器再以 min() / color-mix 覆盖 */
 .sc-scanner__frame {
+  width: 220px;
+  height: 220px;
   width: min(64vw, 240px);
-  aspect-ratio: 1;
+  height: min(64vw, 240px);
+  border: 2px solid rgba(255, 255, 255, 0.85);
   border: 2px solid color-mix(in srgb, var(--sc-on-image) 85%, transparent);
   border-radius: 12px;
   box-shadow: 0 0 0 9999px var(--sc-overlay-medium);
@@ -231,6 +236,8 @@ onBeforeUnmount(cleanup);
 }
 
 .sc-scanner__error {
+  /* @compat[webview83] color-mix 兜底，见 .sc-scanner__frame */
+  background: rgba(229, 62, 62, 0.9);
   background: color-mix(in srgb, var(--sc-error) 90%, transparent);
 }
 

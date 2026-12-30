@@ -41,6 +41,7 @@ export default {
   "app.base.name": "Nas.Net",
   "app.base.nativeOnly": "此功能需要系統權限，目前平台暫不可用",
   "app.base.unsavedConfirm": "有未儲存的修改，確定放棄嗎？",
+  "app.base.unsavedTitle": "未儲存的修改",
 
   // app.calllog
   "app.calllog.importError": "匯入失敗，請選擇有效的 JSON 檔案",

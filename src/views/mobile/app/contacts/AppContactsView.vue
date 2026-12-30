@@ -68,6 +68,7 @@ const menuItems = computed(() => {
 const dialogTitle = computed(() => {
   if (dialog.value === "delete") return t("common.action.delete");
   if (dialog.value === "systemImport") return t("app.contacts.importSystem");
+  if (dialog.value === "discard") return t("app.base.unsavedTitle");
   return "";
 });
 const dialogHint = computed(() => {
@@ -477,7 +478,7 @@ onDeactivated(() => {
         <template v-else-if="dialog === 'discard'">
           <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
           <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.base.discard") }}</ScButton>
-          <ScButton @click="dialog = null; save()">{{ $t("common.action.save") }}</ScButton>
+          <ScButton type="primary" @click="dialog = null; save()">{{ $t("common.action.save") }}</ScButton>
         </template>
         <template v-else>
           <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>

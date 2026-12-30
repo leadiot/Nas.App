@@ -41,6 +41,7 @@ export default {
   "app.base.name": "Nas.Net",
   "app.base.nativeOnly": "This feature needs system permissions and is unavailable on this platform",
   "app.base.unsavedConfirm": "Discard unsaved changes?",
+  "app.base.unsavedTitle": "Unsaved Changes",
 
   // app.calllog
   "app.calllog.importError": "Import failed; choose a valid JSON file",

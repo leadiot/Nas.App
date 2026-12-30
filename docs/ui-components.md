@@ -315,8 +315,9 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   `verify` 返回 `null` 视为成功（组件自动关闭取景层），返回字符串视为失败文案（组件显示并延时 1.2s
   恢复扫描），抛异常同样按错误文案处理。`v-model:open` 控制显隐（打开启动相机、关闭释放），
   `labels` 可覆盖通用文案 `scan.camera.hint / common.state.scanPreparing / scan.camera.busy / scan.camera.unsupported`（common 三语）。
-  令牌页 `AppTotpView` 已接入（`verifyScanned` 解析 `otpauth://` + 去重 + 保存），
-  移动绑定页 `BindView` 的同类相机扫码后续可直接复用，只需替换 `verify` 的解析逻辑。
+  令牌页 `AppTotpView`（`verifyScanned` 解析 `otpauth://` + 去重 + 保存）与移动绑定页 `BindView`
+  （`verifyScanned` 解析 `host;codes;pass` + 直接绑定）均已接入；
+  绑定页不经 `MobileLayout`，另在页面内挂了 `window.__nasHandleBack = consumeBack` 桥接以启用返回键关闭。
 
 ### 组合：`ScList` + `ScSwipeRow`
 移动端需要左滑操作的列表直接叠三层，无需适配代码或 `:deep()` 覆盖：

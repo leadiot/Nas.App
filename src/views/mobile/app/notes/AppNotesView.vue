@@ -876,7 +876,7 @@ onDeactivated(() => {
     </ScFullscreenDialog>
 
     <ScDialog :open="!!dialog"
-      :title="dialog === 'delete' ? $t('common.action.delete') : dialog === 'export' ? $t('app.base.exportFormat') : dialog === 'import' ? $t('common.action.importFile') : ''"
+      :title="dialog === 'delete' ? $t('common.action.delete') : dialog === 'export' ? $t('app.base.exportFormat') : dialog === 'import' ? $t('common.action.importFile') : dialog === 'discard' ? $t('app.base.unsavedTitle') : ''"
       @close="dialog = null; pendingImportFile = null">
       <p v-if="dialog === 'delete'" class="ap-hint">
         {{ $t("common.message.deleteConfirmIrreversible", { name: form.title || $t("app.notes.untitled") }) }}
@@ -897,7 +897,7 @@ onDeactivated(() => {
         <template v-else-if="dialog === 'discard'">
           <ScButton @click="dialog = null">{{ $t("common.action.cancel") }}</ScButton>
           <ScButton type="danger" @click="dialog = null; editor = false">{{ $t("app.base.discard") }}</ScButton>
-          <ScButton @click="dialog = null; save()">{{ $t("common.action.save") }}</ScButton>
+          <ScButton type="primary" @click="dialog = null; save()">{{ $t("common.action.save") }}</ScButton>
         </template>
         <template v-else>
           <ScButton @click="exportRows('json')">JSON</ScButton>
