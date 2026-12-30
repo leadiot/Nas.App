@@ -29,6 +29,7 @@
 - **保留的流程控制键**（客户端硬编码识别为鉴权失效，映射 `AppError::Unauthorized` 以触发刷新令牌/重新绑定）：
   - `api.state.unauthorized`
   - `api.state.forbidden`
+  - `api.state.secret.locked`（私密解锁令牌失效，客户端据此重新锁定私密目录）
 - 动态值（文件名、ID、数量、路径）**不得拼进状态键**，以免状态键爆炸；需要时通过响应 `data` 或前端文案插值传递。
 - 每个状态键必须在 `Nas.App/src/i18n/messages/common/{zh-CN,zh-TW,en}.js` 补齐三语文案；服务端常量与三语包需保持一一对应。
 

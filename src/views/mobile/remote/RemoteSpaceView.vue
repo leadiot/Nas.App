@@ -1,5 +1,5 @@
 <!--
- * 远端空间移动端列表：原生行样式，左滑露出「详情 / 分享」（更名 / 删除暂隐藏，方案待定），
+ * 远端空间移动端列表：原生行样式，左滑露出「详情 / 分享 / 移动 / 移入私密 / 改名 / 删除」（按空间能力与层级过滤），
  * 点目录进入、点文件预览；目录内底部固定「返回上层」。
  -->
 <script setup>
@@ -27,8 +27,7 @@ import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplo
 import { remoteCapabilities } from "@/composables/useRemoteCapabilities";
 import { useRemoteUpload } from "@/composables/useRemoteUpload";
 import { useRemoteMove } from "@/composables/useRemoteMove";
-import MoveTargetDialog from "@/views/common/MoveTargetDialog.vue";
-import SecretPasscodeDialog from "@/views/common/SecretPasscodeDialog.vue";
+import RemoteMoveDialogs from "@/views/common/RemoteMoveDialogs.vue";
 import { toastError, usePageToast } from "@/composables/useToast";
 import { FILE_TYPE } from "@/enums";
 import { errorText, formatSize } from "@/utils/format";
@@ -79,6 +78,7 @@ const {
   clearSelection,
   applySearch,
   clearSearch,
+  canModify,
   openCreate,
   openRename,
   openDelete,
@@ -94,41 +94,30 @@ const {
 
 const caps = remoteCapabilities(props.space);
 
-const { uploading, onUpload } = useRemoteUpload(props.space, () => props.secret, {
+const { uploading, canUploadHere, onUpload } = useRemoteUpload(props.space, () => props.secret, {
   canUpload: () => !busy.value,
+  isRoot: () => stack.value.length === 1,
   onError: (message) => { error.value = message; },
   onSuccess: load,
   toast: true,
 });
 
 const {
+  dialogs: moveDialogs,
   busy: moveBusy,
-  passcodeOpen,
-  moveOpen,
-  dirs: moveDirs,
-  targetId: moveTargetId,
-  loadingDirs: moveLoadingDirs,
   requestMoveInSecret,
-  onUnlocked,
   requestMove,
-  confirmMove,
-  closeMove,
-  dirLabel: moveDirLabel,
 } = useRemoteMove(props.space, () => props.secret, {
   getSelectedIds: () => [...selectedIds.value],
   onError: (message) => { error.value = message; },
-  onSuccess: async () => {
-    notice.value = t("files.remote.moveSuccess");
+  onSuccess: async (mode) => {
+    notice.value = t(mode === "moveInSecret"
+      ? "files.remote.moveToSecretSuccess"
+      : "files.remote.moveSuccess");
     await load();
   },
   onUnauthorized: () => emit("unauthorized"),
 });
-
-async function onSecretUnlocked(token) {
-  if (await onUnlocked(token)) {
-    notice.value = t("files.remote.moveToSecretSuccess");
-  }
-}
 
 usePageToast({ error, notice });
 
@@ -162,33 +151,55 @@ onDeactivated(() => {
   closeOpenSwipe();
 });
 
-// 左滑操作：标签与备注各占一项，公共/设备空间另含「分享」；目录不提供分享与元数据操作。
-// 四项同时出现时收窄按钮宽度，避免左滑区过宽。
-// 左滑操作：详情（含标签 / 备注入口）、分享（设备 / 公共文件）、移动、移入私密。
+// 左滑操作：详情（含标签 / 备注入口）、分享（设备 / 公共文件）、移动、移入私密、改名、删除。
 // 标签 / 备注同时保留在详情弹层底部，避免左滑区按钮过多挤压列表行。
+const SWIPE_ACTION = Object.freeze({
+  DETAIL: "detail",
+  SHARE: "share",
+  MOVE: "move",
+  MOVE_SECRET: "moveSecret",
+  RENAME: "rename",
+  DELETE: "delete",
+});
+const SWIPE_NARROW_WIDTH = 56;
+const SWIPE_WIDE_WIDTH = 68;
+const SWIPE_NARROW_THRESHOLD = 4;
+
 const SWIPE_ACTIONS = computed(() => [
-  { key: "detail", label: t("common.action.details"), variant: "muted" },
-  ...(caps.share ? [{ key: "share", label: t("share.action.create") }] : []),
-  ...(caps.move ? [{ key: "move", label: t("files.remote.move") }] : []),
-  ...(caps.moveInSecret ? [{ key: "moveSecret", label: t("files.private.moveToSecret") }] : []),
+  { key: SWIPE_ACTION.DETAIL, label: t("common.action.details"), variant: "muted" },
+  ...(caps.share ? [{ key: SWIPE_ACTION.SHARE, label: t("share.action.create") }] : []),
+  ...(caps.move ? [{ key: SWIPE_ACTION.MOVE, label: t("files.remote.move") }] : []),
+  ...(caps.moveInSecret ? [{ key: SWIPE_ACTION.MOVE_SECRET, label: t("files.private.moveToSecret") }] : []),
+  ...(caps.rename ? [{ key: SWIPE_ACTION.RENAME, label: t("common.action.rename") }] : []),
+  ...(caps.delete ? [{ key: SWIPE_ACTION.DELETE, label: t("common.action.delete") }] : []),
 ]);
-const SWIPE_WIDTH = computed(() => (SWIPE_ACTIONS.value.length >= 4 ? 60 : 68));
+const SWIPE_WIDTH = computed(() =>
+  SWIPE_ACTIONS.value.length >= SWIPE_NARROW_THRESHOLD ? SWIPE_NARROW_WIDTH : SWIPE_WIDE_WIDTH);
 
 function swipeActions(row) {
-  if (row.type !== FILE_TYPE.DIR) {
-    return SWIPE_ACTIONS.value;
+  let actions = SWIPE_ACTIONS.value;
+  if (row.type === FILE_TYPE.DIR) {
+    actions = actions.filter((action) => action.key !== SWIPE_ACTION.SHARE);
   }
-  return SWIPE_ACTIONS.value.filter((action) => action.key !== "share");
+  if (!canModify.value) {
+    actions = actions.filter((action) => action.key !== SWIPE_ACTION.RENAME
+      && action.key !== SWIPE_ACTION.DELETE);
+  }
+  return actions;
 }
 
 function onSwipeAction(row, key) {
-  if (key === "detail") {
+  if (key === SWIPE_ACTION.DETAIL) {
     openDetail(row);
-  } else if (key === "share") {
+  } else if (key === SWIPE_ACTION.SHARE) {
     openShareFor(row);
-  } else if (key === "move" || key === "moveSecret") {
+  } else if (key === SWIPE_ACTION.RENAME) {
+    openRenameFor(row);
+  } else if (key === SWIPE_ACTION.DELETE) {
+    openDeleteFor(row);
+  } else if (key === SWIPE_ACTION.MOVE || key === SWIPE_ACTION.MOVE_SECRET) {
     selectRow(row);
-    if (key === "move") {
+    if (key === SWIPE_ACTION.MOVE) {
       requestMove();
     } else {
       requestMoveInSecret();
@@ -259,7 +270,7 @@ async function onShareChoice(key) {
   }
 }
 
-// 暂隐藏：远端更名 / 删除方案待定，恢复时在 SWIPE_ACTIONS 与 onSwipeAction 重新挂载即可。
+// 重命名 / 删除复用 explorer 的选择集与确认框；设备一级目录由 canModify 过滤入口。
 function openRenameFor(row) {
   closeOpenSwipe();
   selectRow(row);
@@ -444,7 +455,7 @@ function onRowClick(row) {
           <ScIcon name="add" />
         </ScButton>
         <ScButton v-if="caps.upload" variant="on-primary" icon
-          :disabled="busy || uploading" :title="$t('common.action.upload')"
+          :disabled="busy || uploading || !canUploadHere" :title="$t('common.action.upload')"
           :aria-label="$t('common.action.upload')" @click="onUpload(current.value.id)">
           <ScIcon name="upload" />
         </ScButton>
@@ -568,10 +579,7 @@ function onRowClick(row) {
       @select="onShareChoice"
     />
 
-    <MoveTargetDialog v-model:target-id="moveTargetId" :open="moveOpen" :busy="moveBusy"
-      :loading="moveLoadingDirs" :dirs="moveDirs" :dir-label="moveDirLabel"
-      @confirm="confirmMove" @close="closeMove" />
-    <SecretPasscodeDialog v-model:open="passcodeOpen" @unlocked="onSecretUnlocked" />
+    <RemoteMoveDialogs :state="moveDialogs" />
     <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaIds" :file-name="metaName" @changed="load" />
     <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaIds" :file-name="metaName" @changed="load" />
   </ScPage>

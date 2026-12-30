@@ -18,10 +18,8 @@ import { fileMetaCaps } from "@/composables/useFileMeta";
 import { useFileMetaWindow } from "@/composables/useFileMetaWindow";
 import { remoteMediaUrl, remoteOpen, remoteText } from "@/api";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
-import { useRemoteUpload } from "@/composables/useRemoteUpload";
-import { useRemoteMove } from "@/composables/useRemoteMove";
-import MoveTargetDialog from "@/views/common/MoveTargetDialog.vue";
-import SecretPasscodeDialog from "@/views/common/SecretPasscodeDialog.vue";
+import { useRemoteDesktopActions } from "@/composables/useRemoteDesktopActions";
+import RemoteMoveDialogs from "@/views/common/RemoteMoveDialogs.vue";
 import { useFilePreview } from "@/composables/useFilePreview";
 import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
@@ -67,6 +65,7 @@ const {
   toggle,
   applySearch,
   clearSearch,
+  canModify,
   openCreate,
   openRename,
   openDelete,
@@ -81,39 +80,23 @@ const {
   ],
 });
 
-const { uploading, uploadStatus, onUpload } = useRemoteUpload(space, () => "", {
-  canUpload: () => !busy.value,
-  onError: (message) => { error.value = message; },
-  onSuccess: load,
-});
-
 const {
+  uploading,
+  uploadStatus,
+  canUploadHere,
+  onUpload,
   busy: moveBusy,
-  passcodeOpen,
-  moveOpen,
-  dirs: moveDirs,
-  targetId: moveTargetId,
-  loadingDirs: moveLoadingDirs,
+  moveDialogs,
   requestMoveInSecret,
-  onUnlocked,
   requestMove,
-  confirmMove,
-  closeMove,
-  dirLabel: moveDirLabel,
-} = useRemoteMove(space, () => "", {
+} = useRemoteDesktopActions(space, {
+  notice,
+  canUpload: () => !busy.value,
+  isRoot: () => stack.value.length === 1,
   getSelectedIds: () => [...selectedIds.value],
   onError: (message) => { error.value = message; },
-  onSuccess: async () => {
-    notice.value = t("files.remote.moveSuccess");
-    await load();
-  },
+  onLoad: load,
 });
-
-async function onSecretUnlocked(token) {
-  if (await onUnlocked(token)) {
-    notice.value = t("files.remote.moveToSecretSuccess");
-  }
-}
 
 usePageToast({ error, notice });
 
@@ -249,7 +232,7 @@ onMounted(async () => {
         <ScButton type="primary" :disabled="busy || !canCreate" @click="openCreate">
           {{ $t("files.action.newFolder") }}
         </ScButton>
-        <ScButton :disabled="busy || uploading" @click="onUpload(current.value.id)">
+        <ScButton :disabled="busy || uploading || !canUploadHere" @click="onUpload(current.value.id)">
           {{ $t("common.action.upload") }}
         </ScButton>
         <ScButton :disabled="busy || moveBusy || selectedIds.length === 0" @click="requestMoveInSecret">
@@ -262,11 +245,10 @@ onMounted(async () => {
         <ScButton v-if="fileMetaCaps.tags && selectedIds.length" :disabled="busy" @click="openBatchMeta">
           {{ $t("files.meta.addTag") }}
         </ScButton>
-        <!-- 重命名/删除入口临时隐藏：待产品确认后移除 v-if 即可恢复，对话框逻辑保留 -->
-        <ScButton :disabled="busy || selectedIds.length !== 1" @click="openRename" v-if="false">
+        <ScButton :disabled="busy || !canModify || selectedIds.length !== 1" @click="openRename">
           {{ $t("common.action.rename") }}
         </ScButton>
-        <ScButton type="danger" :disabled="busy || selectedIds.length === 0" @click="openDelete" v-if="false">
+        <ScButton type="danger" :disabled="busy || !canModify || selectedIds.length === 0" @click="openDelete">
           {{ $t("common.action.delete") }}
         </ScButton>
       </div>
@@ -371,10 +353,7 @@ onMounted(async () => {
 
     <FileShareDialog v-model:open="shareOpen" :file="shareTarget" />
     <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaIds" :file-name="metaName" @changed="load" />
-    <MoveTargetDialog v-model:target-id="moveTargetId" :open="moveOpen" :busy="moveBusy"
-      :loading="moveLoadingDirs" :dirs="moveDirs" :dir-label="moveDirLabel"
-      @confirm="confirmMove" @close="closeMove" />
-    <SecretPasscodeDialog v-model:open="passcodeOpen" @unlocked="onSecretUnlocked" />
+    <RemoteMoveDialogs :state="moveDialogs" />
     <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaIds" :file-name="metaName" @changed="load" />
   </ScPage>
 </template>

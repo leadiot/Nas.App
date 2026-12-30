@@ -1,5 +1,6 @@
 import { Channel, invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { t } from "@/i18n";
+import { ROOT_DIR_ID } from "@/enums";
 
 function invoke(command, args) {
   // 浏览器预览没有 Tauri 运行时，避免抛出难以理解的 TypeError
@@ -286,24 +287,34 @@ export function remoteCreateFolder(space, dirId, name, secret = "") {
   return invoke("remote_create_folder", { space, dirId, name, secret });
 }
 
-export function remoteMoveInSecret(secret, ids, dirId = "0") {
+export function remoteMoveInSecret(secret, ids, dirId = ROOT_DIR_ID, overwrite = false) {
   return invoke("remote_move_in_secret", {
     secret,
     ids: ids.map(String),
     dirId: String(dirId),
+    overwrite,
   });
 }
 
-export function remoteMove(ids, dirId, secret = "") {
+export function remoteMove(ids, dirId, secret = "", overwrite = false) {
   return invoke("remote_move", {
+    ids: ids.map(String),
+    dirId: String(dirId),
+    secret,
+    overwrite,
+  });
+}
+
+export function remoteMoveCheck(ids, dirId, secret = "") {
+  return invoke("remote_move_check", {
     ids: ids.map(String),
     dirId: String(dirId),
     secret,
   });
 }
 
-export function remoteDirTree(space, secret = "") {
-  return invoke("remote_dir_tree", { space, secret });
+export function remoteDirTree(spaces, secret = "", page = 1, limit = 50) {
+  return invoke("remote_dir_tree", { spaces, secret, page, limit });
 }
 
 export function remoteRename(space, id, name) {
@@ -373,11 +384,6 @@ export function remoteUploadFiles(space, dirId, paths, secret = "", onProgress =
     overwrite,
     onProgress: channel,
   });
-}
-
-// 私密空间手动上传：通用上传的私密薄封装。
-export function secretUploadFiles(secret, dirId, paths, onProgress = null, overwrite = false) {
-  return remoteUploadFiles("secret", dirId, paths, secret, onProgress, overwrite);
 }
 
 export function trashRestore(ids) {

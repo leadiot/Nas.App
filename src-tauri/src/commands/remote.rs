@@ -13,6 +13,65 @@ use tokio::time::Duration;
 
 use super::{normalize_name, parse_i64, parse_ids, require_terminal};
 
+/// 业务状态键（与 NasApiState.cs / 三语 i18n 一一对应），禁止直接返回中文文案。
+mod state {
+    pub const INVALID_PARAM: &str = "api.state.invalid_param";
+    pub const DUPLICATE: &str = "api.state.duplicate";
+    pub const SECRET_LOCKED: &str = "api.state.secret.locked";
+    pub const TRASH_UNSUPPORTED: &str = "api.state.trash.unsupported";
+    pub const UPLOAD_TOO_LARGE: &str = "api.state.upload.too_large";
+    pub const UPLOAD_MODIFIED: &str = "api.state.upload.modified";
+    pub const UPLOAD_FAILED: &str = "api.state.upload.failed";
+}
+
+const ROOT_DIR_ID: &str = "0";
+const MAX_UPLOAD_SIZE: u64 = 2 * 1024 * 1024 * 1024;
+const MAX_CHUNK_SIZE: u64 = 5 * 1024 * 1024;
+const MIN_CHUNK_SIZE: u64 = 256 * 1024;
+const DEFAULT_CHUNK_SIZE: u64 = 4 * 1024 * 1024;
+const CHUNK_CONCURRENCY: usize = 4;
+const CHUNK_RETRY_LIMIT: u32 = 3;
+const CHUNK_RETRY_BASE_MS: u64 = 200;
+const CHUNK_NAME_WIDTH: usize = 6;
+const CHUNK_EXT: &str = ".chunk";
+const DIR_TREE_PAGE_SIZE: u32 = 200;
+const DIR_TREE_FIRST_PAGE: u32 = 1;
+const DIR_TREE_MAX_SCAN_DIRS: usize = 5000;
+const PROGRESS_EVENT_HASHING: &str = "Hashing";
+const PROGRESS_EVENT_PROGRESS: &str = "Progress";
+const PROGRESS_EVENT_DONE: &str = "Done";
+
+/// 允许空值表示空间根目录；非空值仍严格校验为数字编号。
+fn parse_dir_id(value: &str) -> AppResult<String> {
+    let trimmed = value.trim();
+    let id = if trimmed.is_empty() { ROOT_DIR_ID } else { trimmed };
+    parse_i64(id, "目录编号")?;
+    Ok(id.to_string())
+}
+
+/// 私密空间要求有效解锁令牌；非私密空间返回空令牌。
+fn require_unlocked_secret(space: api::Space, secret: Option<&str>) -> AppResult<String> {
+    let secret = secret.unwrap_or_default().trim().to_string();
+    if space.is_secret() && secret.is_empty() {
+        return Err(AppError::Api(state::SECRET_LOCKED.to_string()));
+    }
+    Ok(secret)
+}
+
+fn send_progress(
+    channel: &Channel<serde_json::Value>,
+    event: &str,
+    name: &str,
+    index: usize,
+    extra: serde_json::Value,
+) {
+    let mut value = serde_json::json!({ "event": event, "file": name, "index": index });
+    if let (Some(target), Some(source)) = (value.as_object_mut(), extra.as_object()) {
+        target.extend(source.clone());
+    }
+    let _ = channel.send(value);
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderConfig {
@@ -99,7 +158,8 @@ pub async fn doc_list(
     .await
 }
 
-/// 新建远端文件夹；私密空间走专用入口，dir_id 为 "0" 时定位私密根。
+/// 新建远端文件夹；三空间统一走通用入口，dir_id 为空时定位对应空间根。
+/// 设备根只读由服务端硬校验；公共与私密根允许新建。
 #[tauri::command]
 pub async fn remote_create_folder(
     state: tauri::State<'_, AppState>,
@@ -110,75 +170,79 @@ pub async fn remote_create_folder(
 ) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
     let space = api::Space::from_key(&space)?;
-    if matches!(space, api::Space::Trash) {
-        return Err(AppError::Api("回收站不支持新建文件夹".to_string()));
+    if space.is_trash() {
+        return Err(AppError::Api(state::TRASH_UNSUPPORTED.to_string()));
     }
 
     let name = normalize_name(&name)?;
-    if matches!(space, api::Space::Secret) {
-        let secret = secret.unwrap_or_default();
-        if secret.trim().is_empty() {
-            return Err(AppError::Api("私密空间未解锁".to_string()));
-        }
-        let dir_id = dir_id.trim();
-        let dir_id = if dir_id.is_empty() {
-            parse_i64("0", "目录编号")?;
-            "0"
-        } else {
-            parse_i64(dir_id, "目录编号")?;
-            dir_id
-        };
-        api::secret_create_folder(&state.http, &info, secret.trim(), dir_id, &name).await?;
-        return Ok(());
-    }
-
-    let dir_id = parse_i64(&dir_id, "目录编号")?;
-    api::create_folder(&state.http, &info, dir_id, &name).await
+    let secret = require_unlocked_secret(space, secret.as_deref())?;
+    let dir_id = parse_dir_id(&dir_id)?;
+    api::create_folder(&state.http, &info, space, &dir_id, &secret, &name).await
 }
 
-/// 设备 / 公共文件移入私密空间。
+/// 设备根层级路径（/Devices 或 /Devices/<终端>）：只读，不作为移动目标展示。
+fn is_devices_root_layer(path: &str) -> bool {
+    let trimmed = path.trim_end_matches('/');
+    if trimmed.eq_ignore_ascii_case(api::Space::Devices.root_path()) {
+        return true;
+    }
+    let prefix = format!("{}/", api::Space::Devices.root_path());
+    if !trimmed.starts_with(&prefix) {
+        return false;
+    }
+    !trimmed[prefix.len()..].contains('/')
+}
+
+/// 移动目标目录选择器分页结果。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveTargetPage {
+    pub items: Vec<api::FileEntry>,
+    pub total: usize,
+    pub has_more: bool,
+}
+
+/// 设备 / 公共文件移入私密空间指定子目录（dir_id 为 "0" 表示私密根）。
 #[tauri::command]
 pub async fn remote_move_in_secret(
     state: tauri::State<'_, AppState>,
     secret: String,
     ids: Vec<String>,
     dir_id: String,
+    overwrite: Option<bool>,
 ) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
-    let secret = secret.trim().to_string();
-    if secret.is_empty() {
-        return Err(AppError::Api("私密空间未解锁".to_string()));
-    }
+    let secret = require_unlocked_secret(api::Space::Secret, Some(&secret))?;
     let ids = parse_ids(&ids)?;
     if ids.is_empty() {
-        return Err(AppError::Api("请选择要移动的内容".to_string()));
+        return Err(AppError::Api(state::INVALID_PARAM.to_string()));
     }
-    let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
-    let dir_id = dir_id.trim();
-    let dir_id = if dir_id.is_empty() {
-        parse_i64("0", "目录编号")?;
-        "0"
-    } else {
-        parse_i64(dir_id, "目录编号")?;
-        dir_id
-    };
-    api::secret_move_in(&state.http, &info, &secret, &ids, dir_id).await
+    let dir_id = parse_dir_id(&dir_id)?;
+    api::secret_move_in(
+        &state.http,
+        &info,
+        &secret,
+        &ids,
+        &dir_id,
+        overwrite.unwrap_or(false),
+    )
+    .await
 }
 
-/// 通用目录间移动；目标或源涉及私密路径时需传有效 secret。
+/// 通用跨空间移动；目标或源涉及私密路径时需传有效 secret。
 #[tauri::command]
 pub async fn remote_move(
     state: tauri::State<'_, AppState>,
     ids: Vec<String>,
     dir_id: String,
     secret: Option<String>,
+    overwrite: Option<bool>,
 ) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
     let ids = parse_ids(&ids)?;
     if ids.is_empty() {
-        return Err(AppError::Api("请选择要移动的内容".to_string()));
+        return Err(AppError::Api(state::INVALID_PARAM.to_string()));
     }
-    let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
     parse_i64(&dir_id, "目标目录编号")?;
     api::move_items(
         &state.http,
@@ -186,63 +250,140 @@ pub async fn remote_move(
         &ids,
         &dir_id,
         secret.unwrap_or_default().trim(),
-        false,
+        overwrite.unwrap_or(false),
     )
     .await
 }
 
-/// 列出指定空间的目录树（扁平列表，含根目录项），供「移动到…」目标选择使用。
+/// 移动前同名冲突预检，供前端弹出覆盖确认。
 #[tauri::command]
-pub async fn remote_dir_tree(
+pub async fn remote_move_check(
     state: tauri::State<'_, AppState>,
-    space: String,
+    ids: Vec<String>,
+    dir_id: String,
     secret: Option<String>,
-) -> AppResult<Vec<api::FileEntry>> {
+) -> AppResult<Vec<String>> {
     let info = require_terminal(state.inner())?;
-    let space = api::Space::from_key(&space)?;
-    if matches!(space, api::Space::Trash) {
-        return Err(AppError::Api("回收站不支持移动".to_string()));
+    let ids = parse_ids(&ids)?;
+    if ids.is_empty() {
+        return Err(AppError::Api(state::INVALID_PARAM.to_string()));
     }
-    let secret = secret.unwrap_or_default();
-    let mut result = Vec::new();
-    let mut queue = vec!["0".to_string()];
-    let mut seen = std::collections::HashSet::new();
+    let dir_id = parse_dir_id(&dir_id)?;
+    api::move_conflicts(
+        &state.http,
+        &info,
+        &ids,
+        &dir_id,
+        secret.unwrap_or_default().trim(),
+    )
+    .await
+}
 
+/// 遍历单个空间的全部目录（每层按 200 分页，无静默截断），返回可选目标列表。
+async fn collect_space_targets(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    space: api::Space,
+    root_id: &str,
+    secret: &str,
+) -> AppResult<Vec<api::FileEntry>> {
+    let mut result = Vec::new();
+    if !space.is_devices() {
+        result.push(api::FileEntry {
+            id: root_id.to_string(),
+            name: String::new(),
+            label: String::new(),
+            dir_id: ROOT_DIR_ID.to_string(),
+            file_type: api::FILE_TYPE_DIR,
+            path: space.root_path().to_string(),
+            ..Default::default()
+        });
+    }
+
+    let mut queue = vec![root_id.to_string()];
+    let mut seen = std::collections::HashSet::new();
     while let Some(dir_id) = queue.pop() {
-        if !seen.insert(dir_id.clone()) || result.len() >= 500 {
+        if result.len() >= DIR_TREE_MAX_SCAN_DIRS || !seen.insert(dir_id.clone()) {
             continue;
         }
-        let page = api::list_files(
-            &state.http, &info, space, &dir_id, 1, 200, secret.trim(), "",
-        )
-        .await?;
-        let mut root_id = String::new();
-        let mut children = Vec::new();
-        for item in page.items {
-            if root_id.is_empty() {
-                root_id = item.dir_id.clone();
+        let mut page_no = DIR_TREE_FIRST_PAGE;
+        loop {
+            let page = api::list_files(
+                http, info, space, &dir_id,
+                page_no, DIR_TREE_PAGE_SIZE, secret, "",
+            )
+            .await?;
+            let count = page.items.len() as i64;
+            for item in page.items {
+                if item.file_type != api::FILE_TYPE_DIR {
+                    continue;
+                }
+                queue.push(item.id.clone());
+                if !(space.is_devices() && is_devices_root_layer(&item.path)) {
+                    result.push(item);
+                }
             }
-            if item.file_type == 10 {
-                children.push(item);
+            if count == 0 || page_no as i64 * DIR_TREE_PAGE_SIZE as i64 >= page.total_items {
+                break;
             }
-        }
-        if dir_id == "0" && !root_id.is_empty() && !children.is_empty() {
-            result.push(api::FileEntry {
-                id: root_id,
-                name: String::new(),
-                label: String::new(),
-                dir_id: "0".to_string(),
-                file_type: 10,
-                path: "/".to_string(),
-                ..Default::default()
-            });
-        }
-        for item in children {
-            queue.push(item.id.clone());
-            result.push(item);
+            page_no += 1;
         }
     }
     Ok(result)
+}
+
+/// 列出目标目录树（扁平列表，支持跨空间与分页），供「移动到…」「移入私密」共用。
+#[tauri::command]
+pub async fn remote_dir_tree(
+    state: tauri::State<'_, AppState>,
+    spaces: Option<Vec<String>>,
+    secret: Option<String>,
+    page: Option<u32>,
+    limit: Option<u32>,
+) -> AppResult<MoveTargetPage> {
+    let info = require_terminal(state.inner())?;
+    let default_spaces = vec![
+        api::Space::Public.key().to_string(),
+        api::Space::Devices.key().to_string(),
+        api::Space::Secret.key().to_string(),
+    ];
+    let keys = spaces.unwrap_or(default_spaces);
+    let mut parsed = Vec::new();
+    for key in keys {
+        let space = api::Space::from_key(&key)?;
+        if space.is_trash() {
+            return Err(AppError::Api(state::TRASH_UNSUPPORTED.to_string()));
+        }
+        if !parsed.contains(&space) {
+            parsed.push(space);
+        }
+    }
+    let secret = if parsed.contains(&api::Space::Secret) {
+        require_unlocked_secret(api::Space::Secret, secret.as_deref())?
+    } else {
+        String::new()
+    };
+    let roots = api::root_dirs(&state.http, &info).await?;
+    let mut all = Vec::new();
+    for space in parsed {
+        if let Some(root_id) = roots.get(space.key()) {
+            all.extend(
+                collect_space_targets(&state.http, &info, space, &root_id.to_string(), &secret)
+                    .await?,
+            );
+        }
+    }
+
+    let total = all.len();
+    let page = page.unwrap_or(DIR_TREE_FIRST_PAGE).max(DIR_TREE_FIRST_PAGE);
+    let limit = limit.unwrap_or(DIR_TREE_PAGE_SIZE as u32).max(1) as usize;
+    let start = (page as usize - 1).saturating_mul(limit).min(total);
+    let end = start.saturating_add(limit).min(total);
+    Ok(MoveTargetPage {
+        items: all[start..end].to_vec(),
+        total,
+        has_more: end < total,
+    })
 }
 
 /// 重命名远端文件或文件夹。
@@ -255,8 +396,8 @@ pub async fn remote_rename(
 ) -> AppResult<()> {
     let info = require_terminal(state.inner())?;
     let space = api::Space::from_key(&space)?;
-    if matches!(space, api::Space::Trash) {
-        return Err(AppError::Api("回收站不支持重命名".to_string()));
+    if space.is_trash() {
+        return Err(AppError::Api(state::TRASH_UNSUPPORTED.to_string()));
     }
 
     let id = id.trim();
@@ -635,26 +776,18 @@ pub async fn remote_upload_files(
     overwrite: bool,
     on_progress: Channel<serde_json::Value>,
 ) -> AppResult<Vec<api::SecretUploadCommitReply>> {
-    const MAX_SIZE: u64 = 2 * 1024 * 1024 * 1024;
-    const MAX_CHUNK: u64 = 5 * 1024 * 1024;
-    const MIN_CHUNK: u64 = 256 * 1024;
-    const CONCURRENCY: usize = 4;
-
     let info = require_terminal(state.inner())?;
     let space = api::Space::from_key(&space)?;
-    if matches!(space, api::Space::Trash) {
-        return Err(AppError::Api("回收站不支持上传".to_string()));
+    if space.is_trash() {
+        return Err(AppError::Api(state::TRASH_UNSUPPORTED.to_string()));
     }
-    let secret = secret.unwrap_or_default();
-    if matches!(space, api::Space::Secret) && secret.trim().is_empty() {
-        return Err(AppError::Api("私密空间未解锁".to_string()));
-    }
+    let secret = require_unlocked_secret(space, secret.as_deref())?;
     let dir_id = dir_id.trim();
     if dir_id.is_empty() || parse_i64(dir_id, "目录编号").is_err() {
-        return Err(AppError::Api("请选择目标目录".to_string()));
+        return Err(AppError::Api(state::INVALID_PARAM.to_string()));
     }
     if paths.is_empty() {
-        return Err(AppError::Api("请选择要上传的文件".to_string()));
+        return Err(AppError::Api(state::INVALID_PARAM.to_string()));
     }
 
     let mut results = Vec::new();
@@ -664,11 +797,8 @@ pub async fn remote_upload_files(
             .await
             .map_err(|e| AppError::Io(format!("{}: {e}", path.display())))?;
         let size = meta.len();
-        if size > MAX_SIZE {
-            return Err(AppError::Api(format!(
-                "文件「{}」超过 2 GB 上限",
-                path.file_name().unwrap_or_default().to_string_lossy()
-            )));
+        if size > MAX_UPLOAD_SIZE {
+            return Err(AppError::Api(state::UPLOAD_TOO_LARGE.to_string()));
         }
         let name = normalize_name(
             path.file_name()
@@ -679,36 +809,33 @@ pub async fn remote_upload_files(
         let mtime = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs());
 
-        let _ = on_progress.send(serde_json::json!({
-            "event": "Hashing", "file": name, "index": file_index, "total": paths.len(),
-        }));
+        send_progress(&on_progress, PROGRESS_EVENT_HASHING, &name, file_index,
+            serde_json::json!({ "total": paths.len() }));
         let hash = crate::sync::transfer::sha256_file(path).await?;
-        let chunk_size = (4 * 1024 * 1024u64).clamp(MIN_CHUNK, MAX_CHUNK);
+        let chunk_size = DEFAULT_CHUNK_SIZE.clamp(MIN_CHUNK_SIZE, MAX_CHUNK_SIZE);
         let prepare = api::manual_upload_prepare(
             &state.http, &info, space, &secret, dir_id, &name, size, &hash, chunk_size,
         )
         .await?;
         if prepare.exists && !overwrite {
-            return Err(AppError::Api(format!("目标文件「{name}」已存在")));
+            return Err(AppError::Api(state::DUPLICATE.to_string()));
         }
 
-        let chunk_size = (prepare.chunk_size as u64).clamp(MIN_CHUNK, MAX_CHUNK);
+        let chunk_size = (prepare.chunk_size as u64).clamp(MIN_CHUNK_SIZE, MAX_CHUNK_SIZE);
         let total = if size == 0 { 1 } else { size.div_ceil(chunk_size) };
         let mut done = 0usize;
 
         if !prepare.merged {
             let uploaded: std::collections::HashSet<String> =
                 prepare.uploaded.into_iter().collect();
-            let slots = Arc::new(Semaphore::new(CONCURRENCY));
+            let slots = Arc::new(Semaphore::new(CHUNK_CONCURRENCY));
             let mut set = JoinSet::new();
             for index in 0..total {
-                let chunk_name = format!("{index:06}.chunk");
+                let chunk_name = format!("{index:0width$}{ext}", width = CHUNK_NAME_WIDTH, ext = CHUNK_EXT);
                 if uploaded.contains(&chunk_name) {
                     done += 1;
-                    let _ = on_progress.send(serde_json::json!({
-                        "event": "Progress", "file": name, "index": file_index,
-                        "uploaded": done, "total": total,
-                    }));
+                    send_progress(&on_progress, PROGRESS_EVENT_PROGRESS, &name, file_index,
+                        serde_json::json!({ "uploaded": done, "total": total }));
                     continue;
                 }
 
@@ -729,18 +856,19 @@ pub async fn remote_upload_files(
                     let _permit = permit;
                     let bytes = read_segment(&path, offset, length).await?;
                     let mut last_error = None;
-                    for attempt in 0..3 {
+                    for attempt in 0..CHUNK_RETRY_LIMIT {
                         match api::manual_upload_chunk(&http, &info, space, &secret, &hash, index, bytes.clone()).await {
                             Ok(()) => return Ok(()),
                             Err(e) => {
                                 last_error = Some(e);
-                                if attempt < 2 {
-                                    tokio::time::sleep(Duration::from_millis(200 * (1 << attempt))).await;
+                                if attempt + 1 < CHUNK_RETRY_LIMIT {
+                                    tokio::time::sleep(Duration::from_millis(
+                                        CHUNK_RETRY_BASE_MS * (1 << attempt))).await;
                                 }
                             }
                         }
                     }
-                    Err(last_error.unwrap_or_else(|| AppError::Api("分片上传失败".to_string())))
+                    Err(last_error.unwrap_or_else(|| AppError::Api(state::UPLOAD_FAILED.to_string())))
                 });
             }
 
@@ -748,10 +876,8 @@ pub async fn remote_upload_files(
                 match joined {
                     Ok(Ok(())) => {
                         done += 1;
-                        let _ = on_progress.send(serde_json::json!({
-                            "event": "Progress", "file": name, "index": file_index,
-                            "uploaded": done, "total": total,
-                        }));
+                        send_progress(&on_progress, PROGRESS_EVENT_PROGRESS, &name, file_index,
+                            serde_json::json!({ "uploaded": done, "total": total }));
                     }
                     Ok(Err(e)) => {
                         set.abort_all();
@@ -759,7 +885,7 @@ pub async fn remote_upload_files(
                     }
                     Err(e) => {
                         set.abort_all();
-                        return Err(AppError::Api(format!("分片任务失败: {e}")));
+                        return Err(AppError::Api(state::UPLOAD_FAILED.to_string()));
                     }
                 }
             }
@@ -774,16 +900,15 @@ pub async fn remote_upload_files(
         let after_mtime = after.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs());
         if after.len() != size || after_mtime != mtime {
-            return Err(AppError::Api(format!("文件「{name}」在上传期间被修改，请重试")));
+            return Err(AppError::Api(state::UPLOAD_MODIFIED.to_string()));
         }
 
         let reply = api::manual_upload_commit(
             &state.http, &info, space, &secret, dir_id, &name, &hash, size, overwrite,
         )
         .await?;
-        let _ = on_progress.send(serde_json::json!({
-            "event": "Done", "file": name, "index": file_index, "id": reply.id,
-        }));
+        send_progress(&on_progress, PROGRESS_EVENT_DONE, &name, file_index,
+            serde_json::json!({ "id": reply.id }));
         results.push(reply);
     }
 
@@ -937,4 +1062,19 @@ pub async fn remote_download_to_cache(
     drop(file);
     tokio::fs::rename(&partial, &target).await?;
     Ok(target.to_string_lossy().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn devices_root_layer_is_readonly_but_children_are_selectable() {
+        assert!(is_devices_root_layer("/Devices"));
+        assert!(is_devices_root_layer("/Devices/PC-01"));
+        assert!(is_devices_root_layer("/Devices/PC-01/"));
+        assert!(!is_devices_root_layer("/Devices/PC-01/Backup"));
+        assert!(!is_devices_root_layer("/Public/Documents"));
+        assert!(!is_devices_root_layer("/Secret/Notes"));
+    }
 }

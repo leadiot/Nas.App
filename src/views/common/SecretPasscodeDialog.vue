@@ -4,67 +4,34 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import { ref, watch } from "vue";
-import { secretStatus, secretUnlock } from "@/api";
-import { t } from "@/i18n";
-import { errorText } from "@/utils/format";
+import { watch } from "vue";
+import { useSecretPasscodeForm } from "@/composables/useSecretPasscodeForm";
 
 const open = defineModel("open", { type: Boolean, default: false });
 const emit = defineEmits(["unlocked"]);
 
-const needSetup = ref(false);
-const passcode = ref("");
-const confirmText = ref("");
-const message = ref("");
-const busy = ref(false);
+const {
+  passcode,
+  confirmText,
+  message,
+  busy,
+  needSetup,
+  clear,
+  loadStatus,
+  submit,
+} = useSecretPasscodeForm();
 
-watch(open, async (value) => {
+watch(open, (value) => {
   if (!value) return;
-  passcode.value = "";
-  confirmText.value = "";
-  message.value = "";
-  try {
-    const status = await secretStatus();
-    needSetup.value = !status.hasPasscode;
-  } catch (e) {
-    message.value = errorText(e);
-  }
+  clear();
+  loadStatus();
 });
 
-async function submit() {
-  if (busy.value) return;
-  message.value = "";
-  if (!passcode.value) {
-    message.value = t("files.private.enterPasscode");
-    return;
-  }
-  if (needSetup.value) {
-    if (passcode.value.length < 4 || passcode.value.length > 32) {
-      message.value = t("files.private.lengthHint");
-      return;
-    }
-    if (passcode.value !== confirmText.value) {
-      message.value = t("files.private.mismatch");
-      return;
-    }
-  }
-
-  busy.value = true;
-  try {
-    const auth = await secretUnlock(passcode.value, needSetup.value);
-    if (!auth.token) {
-      message.value = t("files.private.unlockFailed");
-      return;
-    }
-    passcode.value = "";
-    confirmText.value = "";
+function onSubmit() {
+  submit((auth) => {
     open.value = false;
     emit("unlocked", auth.token);
-  } catch (e) {
-    message.value = errorText(e);
-  } finally {
-    busy.value = false;
-  }
+  });
 }
 </script>
 
@@ -74,17 +41,17 @@ async function submit() {
     <div class="form-row">
       <label for="secret-move-pass">{{ $t("files.private.passcode") }}</label>
       <input id="secret-move-pass" v-model="passcode" class="input" type="password" autocomplete="off"
-        @keyup.enter="submit" />
+        @keyup.enter="onSubmit" />
     </div>
     <div v-if="needSetup" class="form-row">
       <label for="secret-move-confirm">{{ $t("files.private.confirmPasscode") }}</label>
       <input id="secret-move-confirm" v-model="confirmText" class="input" type="password" autocomplete="off"
-        @keyup.enter="submit" />
+        @keyup.enter="onSubmit" />
     </div>
     <p v-if="message" class="form-status error">{{ message }}</p>
     <template #actions>
       <ScButton :disabled="busy" @click="open = false">{{ $t("common.action.cancel") }}</ScButton>
-      <ScButton type="primary" :disabled="busy" :loading="busy" :aria-busy="busy" @click="submit">
+      <ScButton type="primary" :disabled="busy" :loading="busy" :aria-busy="busy" @click="onSubmit">
         {{ needSetup ? $t("files.private.setupUnlock") : $t("files.private.unlock") }}
       </ScButton>
     </template>

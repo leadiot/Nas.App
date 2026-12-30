@@ -9,81 +9,35 @@ import ScIcon from "@/components/ScIcon.vue";
 import ScInput from "@/components/ScInput.vue";
 import ScPage from "@/components/ScPage.vue";
 import RemoteSpaceView from "@/views/mobile/remote/RemoteSpaceView.vue";
-import { secretClearOpenCache, secretStatus, secretUnlock } from "@/api";
-import { t } from "@/i18n";
-import { errorText } from "@/utils/format";
+import { secretClearOpenCache } from "@/api";
+import { useSecretPasscodeForm } from "@/composables/useSecretPasscodeForm";
 
 const locked = ref(true);
 const token = ref("");
 let expireTimer = null;
 
-// 状态查询完成前不渲染表单，避免「解锁」与「设置」两种文案闪现
-const checking = ref(true);
-const needSetup = ref(false);
-const statusError = ref("");
-
-const passcode = ref("");
-const confirmText = ref("");
-const message = ref("");
-const submitting = ref(false);
+const {
+  passcode,
+  confirmText,
+  message,
+  statusError,
+  busy: submitting,
+  checking,
+  needSetup,
+  clear,
+  loadStatus,
+  submit,
+} = useSecretPasscodeForm();
 
 onMounted(loadStatus);
 
-async function loadStatus() {
-  checking.value = true;
-  statusError.value = "";
-  message.value = "";
-
-  try {
-    const status = await secretStatus();
-    needSetup.value = !status.hasPasscode;
-  } catch (e) {
-    statusError.value = errorText(e);
-  } finally {
-    checking.value = false;
-  }
-}
-
-async function unlock() {
-  if (submitting.value) {
-    return;
-  }
-
-  message.value = "";
-
-  if (!passcode.value) {
-    message.value = t("files.private.enterPasscode");
-    return;
-  }
-  if (needSetup.value) {
-    if (passcode.value.length < 4 || passcode.value.length > 32) {
-      message.value = t("files.private.lengthHint");
-      return;
-    }
-    if (passcode.value !== confirmText.value) {
-      message.value = t("files.private.mismatch");
-      return;
-    }
-  }
-
-  submitting.value = true;
-  try {
-    const auth = await secretUnlock(passcode.value, needSetup.value);
-    if (!auth.token) {
-      message.value = t("files.private.unlockFailed");
-      return;
-    }
-
-    needSetup.value = false;
+function unlock() {
+  submit((auth) => {
     token.value = auth.token;
     locked.value = false;
     if (expireTimer) clearTimeout(expireTimer);
     expireTimer = setTimeout(() => lock(), Math.max(1, Number(auth.expire_in) || 600) * 1000);
-  } catch (e) {
-    message.value = errorText(e);
-  } finally {
-    submitting.value = false;
-  }
+  });
 }
 
 // 手动锁定 / 令牌失效：清空输入并重新确认口令状态（可能已在其它端修改）
@@ -94,8 +48,7 @@ function lock() {
   }
   token.value = "";
   locked.value = true;
-  passcode.value = "";
-  confirmText.value = "";
+  clear();
   secretClearOpenCache().catch(() => {});
   loadStatus();
 }

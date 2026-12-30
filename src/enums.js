@@ -9,6 +9,13 @@ export const MANUAL = { NONE: 0, SCAN: 1, RUN: 2 };
 
 export const REMOTE_NODE = { DEVICE: 4, SECRET: 6, PUBLIC: 7 };
 
+// 远端空间根目录编号（dir_id = 0 时服务端自动定位对应空间根）。
+export const ROOT_DIR_ID = "0";
+
+// 私密口令长度范围（与服务端 NasResUploadConst 保持一致）。
+export const PASSCODE_MIN_LENGTH = 4;
+export const PASSCODE_MAX_LENGTH = 32;
+
 export const BOOLEAN = { NO: 1, YES: 2 };
 
 export const CONFLICT = {

@@ -8,7 +8,9 @@
 1. **私密空间允许在根目录创建目录**；
 2. **上传**：放开私密根目录上传，同时给设备 / 公共空间添加手动上传（两者都要）；
 3. **移动**：先做设备 / 公共文件「移入私密」闭环，再扩展为通用目录间移动（两者都要）；
-4. **移动端 `RemoteSpaceView`**：不按空间横向复制拆分，改为「通用列表壳 + 按能力纵向抽取 composable」；已达分叉阈值的 `SecretView`（锁屏壳）与 `TrashView`（恢复/清空）保持独立。
+4. **移动端 `RemoteSpaceView`**：不按空间横向复制拆分，改为「通用列表壳 + 按能力纵向抽取 composable」；已达分叉阈值的 `SecretView`（锁屏壳）与 `TrashView`（恢复/清空）保持独立；
+5. **空间根层级写权限**：设备一级目录（设备空间根层级）只读，禁止创建 / 删除 / 改名 / 上传；公共与私密根目录均可创建 / 删除 / 改名 / 上传。空间根节点本身固定不可删改，删除 / 改名入口本次已开放。详见 §11。
+6. **交互决议**：「移动到…」允许跨空间；「移入私密」可选私密子目录；同名冲突必须覆盖确认；目标目录树支持分页加载；打开下行 `Move=14` 分支；三处口令表单抽公共 composable；从私密移出到其它空间需二次确认。详见 §12 / §13。
 
 ## 2. 现状核对（函数级）
 
@@ -20,7 +22,7 @@
 | 设备 / 公共上传 | 无手动上传入口；服务端 `NasFileController.UploadSmall/Chunk/Merge` 仅同步协议临时通道、匿名且跨用户共用 | 需新增带 Terminal 鉴权、按 `{userId}/{hash}` 隔离的通用上传接口 |
 | 移动 | `NasResFileService.MoveAsync:435-479` 物理移动代码全注释，直接 `return true`；`NasFileTransferRequest` 已有 `files: List<long>`、`path: long`（目标目录 id）、`overwrite`；客户端无 move 命令 | 服务端要从零做实，客户端补命令与入口 |
 | 服务职责 | `NasResSecretService : ApiService` 仅注入 `IJwtTokenHolder` + `IResHolder`，管口令/令牌/私密分页与 `GetRootDirId()`；`NasResFileService : ApiService` 持有 `SugarRepository<NasResFileDao>`、`EnvConfig` 与 CRUD / `Add*Log`；`NasResSecretFileController : ApiController` 已承接私密专用端点编排 | 私密门禁归 `NasResSecretService`，物理移动归 `NasResFileService.MoveAsync`，双端不重复实现 |
-| 移动日志基建 | `NasOptEnums.Move = 14` 已定义；`NasLogFileDao.src` 存来源路径（更名日志已用）；`AddFolderLog` 按 `ListParentDao(resDao)` 把同一条 `nas_log_file` 分发到多个 `nas_log_folder`；上行 `PostFileAsync` 已实现 `DoMoveFile(src → path)` | 移动统一记一条 `Move`，源/目标目录链分别分发；下行 `GetFileAsync` 目前仅处理 `Create`/`Change`，见 §9 |
+| 移动日志基建 | `NasOptEnums.Move = 14` 已定义；`NasLogFileDao.src` 存来源路径（更名日志已用）；`AddFolderLog` 按 `ListParentDao(resDao)` 把同一条 `nas_log_file` 分发到多个 `nas_log_folder`；上行 `PostFileAsync` 已实现 `DoMoveFile(src → path)` | 移动统一记一条 `Move`，源/目标目录链分别分发；`PostHashAsync` 的 `Move` 分支已打开，下行 `GetLogAsync` + 客户端 `download.rs` 已支持 `opt::MOVE` |
 | 表结构 | `NasResFileDao` 与 `SyncResFileDao` 映射同一张 `nas_res_file` 表（见 `secret-file-auth/spec.md` §10.2） | 移动只需更新单表记录及物理文件，无双表同步问题 |
 | 空间根路径 | `NasEnv.PathDevices` / `PathPublic` / `PathSecret`；各空间 `GetRootDirId()` 按 `path` 查 `nas_res_file` 根行 | 通用上传 / 移动的目标 `dir_id=0` 可按空间解析到对应根 |
 | 同步根绑定 | `SyncCfgFolderDao`（`nas_cfg_folder`）以 `res_id + remote_path + local_path` 绑定同步根目录；客户端 `src-tauri/src/sync/remote.rs:33` `resolve_root()` 在 `res_id > 0` 时直接返回该编号 | 同步根被移动或改名会造成路径折算错位与批量误删；须在 `MoveAsync` / `UpdateAsync` 服务端禁止，见 §5.5 |
@@ -141,7 +143,7 @@
 - **依据**：`NasOptEnums.Move = 14` 已定义，`AddRenameLog` 已用 `NasLogFileDao.src` 表达「从哪来」，上行 `NasFolderService.DoMoveFile`（`:1304`）的语义就是 `dto.src -> dto.path`。拆成 Delete + Create 会丢掉移动原子性与来源，审计误报为两次操作；目录移动时 Delete 将源目录及子孙软删而 Create 仅记根一条，级联容易不一致；同一同步根下客户端先删后建，大文件可能重复下载。
 - **跨目录分发**：`AddFolderLog` 目前只按移动后的 `resDao.dir_id` 追溯 `ListParentDao`，源目录所在同步文件夹会漏事件。`Move` 分支需额外按 `src` 解析源父目录链，给同一条 `nas_log_file` 补写 `nas_log_folder` 分发记录（`nas_log_file` 类注释已明确「同一个操作日志可能会有多个目录侦听」）。
 - **事务与脱敏**：日志写入放在移动事务内，任一步失败整批回滚且不留日志；目标为私密时日志中的路径与文件名脱敏，避免 `/Secret/...` 明文落进日志表。
-- **下行现状**：`NasFolderService.GetFileAsync`（`:731-763`）目前仅处理 `Create` / `Change`，`Delete` / `Rename` / `Move` 分支注释掉；是否打开下行 `Move` 分支见 §9，不阻塞本批服务端日志口径。
+- **下行现状**：`NasFolderService.PostHashAsync`（`:683-764`，原文档误记为 `GetFileAsync`）此前仅处理 `Create` / `Change`；现已打开 `NasOptEnums.Move` 分支并复用 `DoMoveFile(token, dto, result)`。服务端发起的移动写入 `Move=14` + `src/path` 后，由 `GetLogAsync` 下发，客户端 `sync/download.rs` 已按 `opt::MOVE` 做本地物理移动与台账改写。
 
 ### 5.5 同步 folder 根目录保护（已确认）
 
@@ -183,9 +185,9 @@
 
 ## 8. 验收要点
 
-1. 私密根目录可新建目录，刷新后可见、可进入、可再建子目录；设备 / 公共根目录行为不变；
+1. 公共与私密根目录可新建目录，刷新后可见、可进入、可再建子目录；设备一级目录（设备空间根层级）不可创建、刷新后仍无新增条目；
 2. 私密根目录可直接上传，小文件与大文件（>40 MB 多片）内容与源文件逐字节一致，旧 `vf/df` 401、新端点 200；
-3. 设备 / 公共根目录与子目录均可上传，分片断点续传、2 GB 上限、余量校验生效；
+3. 公共根目录与子目录、设备子目录均可上传，分片断点续传、2 GB 上限、余量校验生效；设备一级目录上传按钮禁用，绕过前端直调 `Upload/Prepare|Commit` 同样返回 `api.state.devices.root_readonly`；
 4. 设备 / 公共文件「移入私密」需先验证口令，物理文件与 `nas_res_file.path` / `dir_id` 同步更新，目录移动级联正确，旧路径 401、新端点 200；
 5. 禁止把目录移入自身子孙，禁止跨用户移动，冲突按 `overwrite` 处理，任一步失败整批回滚且无孤儿记录；同步 folder 根目录及其祖先目录不可移动或改名（绕过前端直调 `MoveAsync` / `UpdateAsync` 同样拒绝），同步根内的子目录与文件移动、移入同步根不受影响；
 6. 通用移动在同空间内正常，目标为私密时要求口令；直接调 `MoveAsync` 把公共文件移入私密而无令牌时被引擎硬校验拒绝；
@@ -196,7 +198,7 @@
 ## 9. 风险与兼容
 
 - `MoveAsync` 做实后，服务端其它调用方（若有）会首次真正移动文件，需确认无依赖「空操作」的旧流程；
-- 下行 `NasFolderService.GetFileAsync` 当前只处理 `Create` / `Change`，`Move` 分支仍注释；若期望服务端发起的移动同步到其它客户端，需另开下行 `Move` 分支并评估与 `DoMoveFile`（按 `dto.src` / `dto.path` 做物理移动）的适配，本批不改动既有下行行为；
+- 下行 `Move=14` 分支已打开（`PostHashAsync` 复用 `DoMoveFile`）；`PostFileAsync` 的 `dto.src` 路径折算仍注释，若客户端经该入口提交移动日志，需先统一 `src` 折算口径；
 - 跨盘移动（`File.Move` 不支持跨卷）需回退为「复制 + 校验 + 删除源」，并纳入事务回滚；
 - 相册与缩略图索引依赖 `path`，目录移动级联后需按现有增量维护口径校准；
 - 设备 / 公共上传与移动端能力化重构涉及两端共用组件，改动后需 `cargo test --lib`、`dotnet build`、`vite build` 全通过，并在 `npm run tauri dev` 中实测桌面与移动端。
@@ -206,8 +208,49 @@
 | 层 | 文件 / 端点 | 说明 |
 |---|---|---|
 | 服务端上传 | `Nas.Server/Res/File/NasResUploadService.cs`、`Nas.Net/Controllers/NasResUploadController.cs` | 通用上传服务 + `/Api/NasResUpload/Upload/{Prepare,Check,Chunk,Merge/{hash},Commit}`；`NasFileMergeHelper` 移入 `Nas.Server/Res/File` 并改为 public，公共与私密合并共用；旧 `/Api/NasResSecretFile/Upload/*` 保留并委派到服务 |
-| 服务端建目录 / 移入私密 | `Nas.Net/Controllers/NasResSecretFileController.cs` | `POST /Api/NasResSecretFile/Folder/Create`、`POST /Api/NasResSecretFile/MoveIn` |
-| 服务端移动引擎 | `Nas.Server/Res/File/NasResFileService.cs`、`Nas.Server/Res/Secret/NasResSecretService.cs` | `MoveInAsync` 做私密门禁与编排，`MoveAsync`（`POST /Api/NasResFile/Move`）做物理移动 / 级联 / 同步根保护 / 单条 `Move` 日志双链分发 / 整批回滚；`UpdateAsync` 同样执行同步根保护 |
-| 客户端 API / 命令 | `src-tauri/src/api/files.rs`、`commands/remote.rs`、`api.rs`、`lib.rs` | `secret_create_folder`、`secret_move_in`、`move_items`、`remote_dir_tree`、`remote_upload_files(space, secret, dir_id, paths, ...)`；`remote_create_folder` 按空间分流 |
-| 前端能力 | `src/composables/useRemoteCapabilities.js`、`useRemoteUpload.js`、`useRemoteMove.js`、`useRemoteExplorer.js` | 能力表驱动三空间按钮与左滑操作；`SecretPasscodeDialog.vue` 与 `MoveTargetDialog.vue` 双端共用，口令令牌仅存内存 |
-| 验证 | `dotnet build Nas.Net`、`cargo test --lib`、`vite build` | 0 警告 0 错误、264 passed、构建通过；双端联调待执行 |
+| 服务端建目录 / 移入私密 | `Nas.Net/Controllers/NasResUploadController.cs`、`NasResSecretFileController.cs`、`Nas.Server/Res/File/NasResUploadService.cs` | `POST /Api/NasResUpload/Folder/Create` 三空间通用建目录（复用 `ValidateAuth`）；旧 `POST /Api/NasResSecretFile/Folder/Create` 薄委派；`POST /Api/NasResSecretFile/MoveIn` |
+| 服务端移动引擎 | `Nas.Server/Res/File/NasResFileService.cs`、`Nas.Server/Res/Secret/NasResSecretService.cs` | `MoveInAsync` 做私密门禁与编排，`MoveAsync`（`POST /Api/NasResFile/Move`）做物理移动 / 级联 / 同步根保护 / 单条 `Move` 日志双链分发 / 整批回滚；`UpdateAsync` 同样执行同步根保护；`AddAsync` / `UpdateAsync` / `DeleteAsync` 执行设备根层级写保护 |
+| 客户端 API / 命令 | `src-tauri/src/api/files.rs`、`commands/remote.rs`、`api.rs`、`lib.rs` | `create_folder`（三空间统一）、`secret_move_in`、`move_items`、`remote_dir_tree`、`remote_upload_files(space, secret, dir_id, paths, ...)` |
+| 前端能力 | `src/composables/useRemoteCapabilities.js`、`useRemoteUpload.js`、`useRemoteMove.js`、`useRemoteExplorer.js` | 能力表 `rootCreate` / `rootUpload` 驱动根层级按钮，`canUploadHere` 统一双端上传开关；`SecretPasscodeDialog.vue` 与 `MoveTargetDialog.vue` 双端共用，口令令牌仅存内存 |
+| 验证 | `dotnet build Nas.Net`、`cargo test --lib`、`vite build` | 0 警告 0 错误、265 passed、构建通过；双端联调待执行 |
+
+## 12. 交互决议（用户确认 2 / 3 / 4 / 5 / 8 / 9）
+
+| # | 决议 | 落地 |
+|---|---|---|
+| 2 | 「移动到…」允许跨空间 | 目标树一次列出 `public` / `devices` / `secret`（设备根层级只读，不作为目标展示）；服务端 `MoveAsync` 目标或源涉及私密路径时引擎内硬校验 `secret`；未解锁时先列非私密空间并提示解锁，解锁后追加私密目标树 |
+| 3 | 「移入私密」可选子目录 | `requestMoveInSecret` 打开仅私密空间的目录树供选择，默认给出根目录项；`NasSecretMoveInRequest.dir_id` 沿用，服务端 `ValidateAuth` 校验私密归属 |
+| 4 | 同名冲突需要覆盖确认 | 新增 `POST /Api/NasResFile/CheckMove` 与 `remote_move_check`，与 `MoveAsync` 共用 `BuildMovePlanAsync` 预检；`MoveTargetDialog` 确认目标后若有冲突，弹 `ConflictConfirmDialog` 列出同名项，确认后以 `overwrite=true` 执行（服务端仍做覆盖前源存在校验与整批回滚） |
+| 5 | 文件较多时支持分页查询 | 文件列表沿用 `useTable` 分页 / 触底加载；目标目录树由原 500 目录静默截断改为逐目录按 200 分页遍历全部子目录，再对扁平目标列表按 `PAGE.SIZE` 分页返回 `{ items, total, hasMore }`，弹层提供「加载更多」 |
+| 8 | 打开下行 `Move=14` 分支 | `PostHashAsync` 打开 `NasOptEnums.Move` 分支复用 `DoMoveFile(token, dto, result)`；`GetLogAsync` + `sync/download.rs` 已支持 `opt::MOVE` |
+| 9 | 抽离口令表单 | 新增 `useSecretPasscodeForm.js`，`SecretPasscodeDialog.vue` / `SecretLockCard.vue` / `mobile/remote/SecretView.vue` 共用状态查询、长度与一致性校验、解锁提交；新增 `RemoteMoveDialogs.vue` 收敛四个视图的移动弹层绑定 |
+
+- 服务端 `GET /Api/NasResUpload/RootDirs` 返回三空间真实根目录编号，供跨空间目标选择器定位根项；客户端 `Space::root_path()` 与服务端 `NasEnv.Path*` 对齐。
+- `MoveAsync` 新增设备根层级目标与源校验（复用 `EnsureNotDevicesRootLayer`），防止绕过前端把文件移入设备一级目录。
+
+## 11. 空间根层级写权限口径（用户确认）
+
+| 空间 | 根层级位置 | 创建 | 删除 | 修改（改名） | 上传 |
+|---|---|---|---|---|---|
+| `devices` | `/Devices`，直接子项为各终端一级目录 | ✗ | ✗ | ✗ | ✗ |
+| `public` | `/Public` | ✓ | ✓ | ✓ | ✓ |
+| `secret` | `/Secret` | ✓ | ✓ | ✓ | ✓ |
+
+- 设备空间**仅根层级只读**：进入某个终端一级目录后，其内部子目录与文件照常可创建 / 上传 / 删除 / 改名；移动与「移入私密」不受本口径限制（设备文件仍可移出）。
+- 表中根目录的「删除 / 改名 ✓」指**根层级下的子项**可删改；`/Devices`、`/Public`、`/Secret` 三个空间根节点本身为路径绑定锚点，固定不可删除 / 改名 / 移动。设备一级目录（`/Devices` 下直接子项）同样不可删改。
+- 删除 / 改名入口本次已开放：桌面工具栏与移动端左滑按 `useRemoteCapabilities` 的 `rename` / `delete` 与 `useRemoteExplorer::canModify`（设备根层级为 false）统一驱动，服务端仍有硬校验。
+- 服务端统一校验点（不依赖前端）：
+  - `NasEnv.IsDevicesRoot(path)` / `IsDevicesRootLayer(path)` / `IsDirectChildOf(path, parentPath)` / `IsRemoteSpaceRoot(path)` 统一路径判断；
+  - `NasResUploadService.ValidateAuth` 拒绝向 `/Devices` 上传（Prepare 与 Commit 共用），`CreateFolderAsync` 拒绝在 `/Devices` 下建目录；
+  - `NasResFileService.AddAsync` 拒绝 `parentDao.path == /Devices`；`UpdateAsync` / `DeleteAsync` / `BuildMovePlanAsync` 源项拒绝 `IsDevicesRootLayer(dao.path)`（整批拒绝，避免部分删除）与 `IsRemoteSpaceRoot(dao.path)`。
+- 失败分别抛 `NasApiState.DevicesRootReadonly = "api.state.devices.root_readonly"` 与 `NasApiState.SpaceRootReadonly = "api.state.space.root_readonly"`，三语包一一对应。
+
+## 13. 余下歧义决议（用户确认 6 / 7 / 10 / 11 / 12）
+
+| # | 决议 | 落地 |
+|---|---|---|
+| 6 | 未设口令时「移入私密」维持先设口令 | 不在目标选择流程顺带设置口令，`requestMoveInSecret` 先弹 `SecretPasscodeDialog` |
+| 7 | 2 GB 单文件上限维持仅手动上传生效 | 同步上传沿用旧口径，`NasResUploadConst.MAX_FILE_SIZE` 仅作用于 `/Api/NasResUpload/*` |
+| 10 | 根目录与设备一级目录不可删改；本次开放删除 / 改名入口 | `NasEnv.IsRemoteSpaceRoot` + `NasApiState.SpaceRootReadonly` 服务端硬校验；`useRemoteCapabilities` 的 `rename` / `delete` 与 `useRemoteExplorer::canModify` 驱动双端入口（桌面工具栏 + 移动端左滑） |
+| 11 | 从私密移出到公共 / 设备需二次确认 | `useRemoteMove` 的 `leaveSecretOpen` 与 `RemoteMoveDialogs` 中的 `files.remote.leaveSecretTitle` / `leaveSecretConfirm` 弹层，确认后才执行移动 |
+| 12 | 上行 `Move=14` 折算口径暂不统一 | `PostHashAsync` 下行 Move 分支保持打开；`PostFileAsync` 的 `dto.src` 折算维持注释，待客户端上行移动日志启用时再统一 |

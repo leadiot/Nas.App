@@ -5,64 +5,28 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScCard from "@/components/ScCard.vue";
-import { onMounted, ref } from "vue";
-import { secretStatus, secretUnlock } from "@/api";
+import { onMounted } from "vue";
+import { useSecretPasscodeForm } from "@/composables/useSecretPasscodeForm";
 import { t } from "@/i18n";
-import { errorText } from "@/utils/format";
 
 const emit = defineEmits(["unlocked"]);
 
-const needSetup = ref(false);
-const passcode = ref("");
-const confirmText = ref("");
-const message = ref("");
-const unlocking = ref(false);
-
-onMounted(async () => {
-  try {
-    const status = await secretStatus();
-    needSetup.value = !status.hasPasscode;
-    message.value = needSetup.value ? t("files.private.setupHint") : "";
-  } catch (e) {
-    message.value = errorText(e);
-  }
+const {
+  passcode,
+  confirmText,
+  message,
+  busy: unlocking,
+  needSetup,
+  loadStatus,
+  submit,
+} = useSecretPasscodeForm({
+  onStatus: (setup) => { message.value = setup ? t("files.private.setupHint") : ""; },
 });
 
-async function unlock() {
-  message.value = "";
+onMounted(loadStatus);
 
-  if (!passcode.value) {
-    message.value = t("files.private.enterPasscode");
-    return;
-  }
-  if (needSetup.value) {
-    if (passcode.value.length < 4 || passcode.value.length > 32) {
-      message.value = t("files.private.lengthHint");
-      return;
-    }
-    if (passcode.value !== confirmText.value) {
-      message.value = t("files.private.mismatch");
-      return;
-    }
-  }
-
-  unlocking.value = true;
-  try {
-    const auth = await secretUnlock(passcode.value, needSetup.value);
-    if (!auth.token) {
-      message.value = t("files.private.unlockFailed");
-      return;
-    }
-
-    needSetup.value = false;
-    passcode.value = "";
-    confirmText.value = "";
-    emit("unlocked", auth.token, auth.expire_in);
-  } catch (e) {
-    message.value = errorText(e);
-  } finally {
-    unlocking.value = false;
-  }
+function unlock() {
+  submit((auth) => emit("unlocked", auth.token, auth.expire_in));
 }
 </script>
 

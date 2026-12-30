@@ -11,7 +11,8 @@ import { useColumnSettings } from "@/composables/useColumnSettings";
 import { remoteCapabilities } from "@/composables/useRemoteCapabilities";
 import { useTable } from "@/composables/useTable";
 import { t } from "@/i18n";
-import { FILE_TYPE, PAGE } from "@/enums";
+import { FILE_TYPE, PAGE, ROOT_DIR_ID } from "@/enums";
+import { REMOTE_SPACES } from "@/composables/useRemoteCapabilities";
 import {
   errorCode,
   errorText,
@@ -22,9 +23,9 @@ import {
 
 // 远端空间首级路径导航的文案 key，与菜单 / 移动端标题一致（设备 / 公共 / 私密）
 export const SPACE_LABEL_KEY = {
-  devices: "menu.space.devices",
-  public: "common.space.public",
-  secret: "common.space.secret",
+  [REMOTE_SPACES.DEVICES]: "menu.space.devices",
+  [REMOTE_SPACES.PUBLIC]: "common.space.public",
+  [REMOTE_SPACES.SECRET]: "common.space.secret",
 };
 
 const COLUMN_DEFAULTS = [
@@ -40,7 +41,7 @@ const COLUMN_DEFAULTS = [
  * @param {() => string} [options.secret] 私密空间令牌读取函数
  * @param {() => void} [options.onUnauthorized] 收到 401 时的回调（如重新锁定）
  * @param {boolean} [options.append] 追加模式：移动端触底加载，不分页
- * @param {boolean} [options.allowRootCreate] 允许在根目录新建（仅私密空间有专用入口）
+ * @param {boolean} [options.allowRootCreate] 允许在根目录新建（默认取空间能力表：公共 / 私密允许，设备只读）
  * @param {Array} [options.extraColumns] 附加列（如桌面端行尾操作列），按空间启用，不影响私密空间
  */
 export function useRemoteExplorer(options = {}) {
@@ -126,9 +127,15 @@ export function useRemoteExplorer(options = {}) {
 
   const canGoUp = computed(() => stack.value.length > 1);
 
-  // 服务端统一新建接口 /Api/NasResFile 在 dir_id=0 时回退到公共根，
-  // 设备/公共首级不对应具体父目录；私密空间有专用 Folder/Create 入口，可在根目录新建。
+  // 通用建目录入口 /Api/NasResUpload/Folder/Create 在 dir_id=0 时定位对应空间根；
+  // 设备根只读，公共与私密根允许新建，子目录按空间通用能力放行。
   const canCreate = computed(() => allowRootCreate || stack.value.length > 1);
+
+  // 删除 / 改名仅作用于列表中的子项：设备空间根层级（各终端一级目录）只读；
+  // 空间根节点本身不出现在列表中，服务端 NasEnv.IsRemoteSpaceRoot 亦硬校验禁止删改。
+  const caps = remoteCapabilities(space);
+  const canModify = computed(() => caps.rename && caps.delete
+    && !(space === REMOTE_SPACES.DEVICES && stack.value.length === 1));
 
   // 完整层级交给 ScBreadcrumb，中间层级的折叠由组件内聚处理，此处不再各写一份
   const crumbs = computed(() => stack.value.map((node, index) => ({
@@ -173,7 +180,7 @@ export function useRemoteExplorer(options = {}) {
 
   function openRename() {
     const item = selectedItems.value[0];
-    if (selectedItems.value.length !== 1 || !item) {
+    if (!canModify.value || selectedItems.value.length !== 1 || !item) {
       return;
     }
 
@@ -186,7 +193,7 @@ export function useRemoteExplorer(options = {}) {
   }
 
   function openDelete() {
-    if (selectedItems.value.length === 0) {
+    if (!canModify.value || selectedItems.value.length === 0) {
       return;
     }
 
@@ -215,7 +222,7 @@ export function useRemoteExplorer(options = {}) {
 
     try {
       if (mode === "create") {
-        await remoteCreateFolder(space, current.value.id || "0", dialogValue.value, secret());
+        await remoteCreateFolder(space, current.value.id || ROOT_DIR_ID, dialogValue.value, secret());
         notice.value = t("files.remote.folderCreated");
       } else if (mode === "rename") {
         const item = selectedItems.value[0];
@@ -261,6 +268,7 @@ export function useRemoteExplorer(options = {}) {
     crumbs,
     canGoUp,
     canCreate,
+    canModify,
     // 数据与分页
     items: table.items,
     total: table.total,

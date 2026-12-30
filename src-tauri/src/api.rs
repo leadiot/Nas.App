@@ -18,6 +18,7 @@ mod session;
 mod share;
 mod sms;
 mod sync;
+pub use files::FILE_TYPE_DIR;
 mod transfer;
 
 pub use contacts::*;
@@ -146,9 +147,11 @@ pub(crate) const API_STATE_PREFIX: &str = "api.state.";
 /// 保留状态键：客户端据此映射鉴权失效并触发刷新令牌/重新绑定。
 pub(crate) const API_STATE_UNAUTHORIZED: &str = "api.state.unauthorized";
 pub(crate) const API_STATE_FORBIDDEN: &str = "api.state.forbidden";
+/// 私密空间解锁令牌失效：客户端据此重新锁定私密目录。
+pub(crate) const API_STATE_SECRET_LOCKED: &str = "api.state.secret.locked";
 
 fn is_auth_state(state: &str) -> bool {
-    matches!(state, API_STATE_UNAUTHORIZED | API_STATE_FORBIDDEN)
+    matches!(state, API_STATE_UNAUTHORIZED | API_STATE_FORBIDDEN | API_STATE_SECRET_LOCKED)
 }
 
 fn auth_error(code: i32) -> Option<AppError> {
@@ -378,7 +381,7 @@ mod de {
 }
 
 /// 远端空间。
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Space {
     Public,
     Devices,
@@ -386,24 +389,41 @@ pub enum Space {
     Trash,
 }
 
+/// 空间标识单一来源，from_key / key 共用，避免两侧字符串漂移。
+const SPACE_KEYS: [(Space, &str); 4] = [
+    (Space::Public, "public"),
+    (Space::Devices, "devices"),
+    (Space::Secret, "secret"),
+    (Space::Trash, "trash"),
+];
+
 impl Space {
     pub fn from_key(key: &str) -> AppResult<Self> {
-        match key {
-            "public" => Ok(Space::Public),
-            "devices" => Ok(Space::Devices),
-            "secret" => Ok(Space::Secret),
-            "trash" => Ok(Space::Trash),
-            _ => Err(AppError::Api(format!("未知的目录空间: {key}"))),
-        }
+        SPACE_KEYS
+            .iter()
+            .find(|(_, value)| *value == key)
+            .map(|(space, _)| *space)
+            .ok_or_else(|| AppError::Api(format!("{API_STATE_PREFIX}invalid_param")))
     }
 
     pub fn key(self) -> &'static str {
-        match self {
-            Space::Public => "public",
-            Space::Devices => "devices",
-            Space::Secret => "secret",
-            Space::Trash => "trash",
-        }
+        SPACE_KEYS
+            .iter()
+            .find(|(space, _)| *space == self)
+            .map(|(_, value)| *value)
+            .unwrap_or_default()
+    }
+
+    pub fn is_secret(self) -> bool {
+        self == Space::Secret
+    }
+
+    pub fn is_devices(self) -> bool {
+        self == Space::Devices
+    }
+
+    pub fn is_trash(self) -> bool {
+        self == Space::Trash
     }
 
     fn pages_url(self) -> &'static str {
@@ -412,6 +432,16 @@ impl Space {
             Space::Devices => "/NasResDevices/Pages",
             Space::Secret => "/NasResSecret/Pages",
             Space::Trash => "/NasResTrash/Pages",
+        }
+    }
+
+    /// 空间存储根路径，与服务端 NasEnv.PathPublic / PathDevices / PathSecret 对齐。
+    pub fn root_path(self) -> &'static str {
+        match self {
+            Space::Public => "/Public",
+            Space::Devices => "/Devices",
+            Space::Secret => "/Secret",
+            Space::Trash => "/Trash",
         }
     }
 }

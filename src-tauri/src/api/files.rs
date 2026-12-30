@@ -6,8 +6,31 @@ use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
 use serde::{Deserialize, Serialize};
 
+/// 服务端 ScmFileTypeEnum.Dir。
+pub const FILE_TYPE_DIR: i64 = 10;
+macro_rules! upload_url {
+    ($suffix:literal) => {
+        concat!("/NasResUpload/Upload/", $suffix)
+    };
+}
+macro_rules! secret_url {
+    ($suffix:literal) => {
+        concat!("/NasResSecretFile/", $suffix)
+    };
+}
+const UPLOAD_PREPARE_URL: &str = upload_url!("Prepare");
+const UPLOAD_CHECK_URL: &str = upload_url!("Check");
+const UPLOAD_CHUNK_URL: &str = upload_url!("Chunk");
+const UPLOAD_COMMIT_URL: &str = upload_url!("Commit");
+const FOLDER_CREATE_URL: &str = "/NasResUpload/Folder/Create";
+const ROOT_DIRS_URL: &str = "/NasResUpload/RootDirs";
+const MOVE_CHECK_URL: &str = "/NasResFile/CheckMove";
+const SECRET_MOVE_IN_URL: &str = secret_url!("MoveIn");
+const SECRET_TICKET_URL: &str = secret_url!("Ticket");
+const SECRET_FILE_ACTION_URL: &str = secret_url!("{action}/{id}?ticket={ticket}");
+
 /// 远端文件或目录。
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct FileEntry {
     #[serde(deserialize_with = "super::de::text")]
@@ -144,16 +167,22 @@ pub async fn list_doc_files(
 /// 新建 / 更名 / 移动 / 删除统一收口到 `/Api/NasResFile`，旧 `/Api/NasRes{Space}` 写动作已失效。
 const FILE_PATH: &str = "/NasResFile";
 
-/// 新建目录，服务端只允许创建目录；`label` 是服务端 DTO 的必填字段。
-/// 动态 WebApi 会把 `Add` 前缀当作 POST 动词，动作名为空，实际路由为 `POST /Api/NasResFile`。
+/// 全空间通用新建目录（dir_id 为 "0" 时定位对应空间根：公共 / 私密可建，设备根只读）。
 pub async fn create_folder(
     http: &reqwest::Client,
     info: &TerminalInfo,
-    dir_id: i64,
+    space: Space,
+    dir_id: &str,
+    secret: &str,
     name: &str,
 ) -> AppResult<()> {
-    let url = api_url(&info.host, FILE_PATH);
-    let body = serde_json::json!({ "dir_id": dir_id, "name": name, "label": name });
+    let url = api_url(&info.host, FOLDER_CREATE_URL);
+    let body = serde_json::json!({
+        "space": space.key(),
+        "secret": secret,
+        "dir_id": dir_id,
+        "name": name,
+    });
 
     post_json_ok(http, &url, &body, info).await
 }
@@ -181,64 +210,70 @@ pub async fn rename_item(
     put_json_ok(http, &url, &model, info).await
 }
 
-/// 私密空间新建目录（dir_id 为 "0" 时服务端自动定位 /Secret 根）。
-pub async fn secret_create_folder(
+/// 各空间根目录编号（跨空间目标目录选择器定位根项）。
+pub async fn root_dirs(
     http: &reqwest::Client,
     info: &TerminalInfo,
-    secret: &str,
-    dir_id: &str,
-    name: &str,
-) -> AppResult<SecretUploadCommitReply> {
-    let url = api_url(&info.host, "/NasResSecretFile/Folder/Create");
-    let body = serde_json::json!({
-        "secret": secret,
-        "dir_id": dir_id,
-        "name": name,
-    });
-    post_json(http, &url, &body, Some(info)).await
+) -> AppResult<std::collections::HashMap<String, i64>> {
+    let url = api_url(&info.host, ROOT_DIRS_URL);
+    let value = get_json_value(http, &url, info).await?;
+    serde_json::from_value(value)
+        .map_err(|e| AppError::Api(format!("api.state.invalid_param: {e}")))
 }
 
-/// 设备 / 公共文件移入私密（dir_id 为 "0" 时服务端自动定位 /Secret 根）。
+/// 设备 / 公共文件移入私密指定子目录（dir_id 为 "0" 时服务端自动定位 /Secret 根）。
 pub async fn secret_move_in(
     http: &reqwest::Client,
     info: &TerminalInfo,
     secret: &str,
-    ids: &[String],
+    ids: &[i64],
     dir_id: &str,
+    overwrite: bool,
 ) -> AppResult<()> {
-    let url = api_url(&info.host, "/NasResSecretFile/MoveIn");
+    let url = api_url(&info.host, SECRET_MOVE_IN_URL);
     let body = serde_json::json!({
         "secret": secret,
         "ids": ids,
         "dir_id": dir_id,
+        "overwrite": overwrite,
     });
     post_json_ok(http, &url, &body, info).await
+}
+
+/// 移动前同名冲突预检，返回目标目录中同名条目名称列表。
+pub async fn move_conflicts(
+    http: &reqwest::Client,
+    info: &TerminalInfo,
+    ids: &[i64],
+    dir_id: &str,
+    secret: &str,
+) -> AppResult<Vec<String>> {
+    let target = dir_id.trim().parse::<i64>().map_err(|_| {
+        AppError::Api("api.state.invalid_param".to_string())
+    })?;
+    let body = serde_json::json!({
+        "files": ids,
+        "path": target,
+        "secret": secret,
+    });
+    let url = api_url(&info.host, MOVE_CHECK_URL);
+    post_json(http, &url, &body, Some(info)).await
 }
 
 /// 通用目录间移动（目标或源涉及私密路径时服务端要求有效 secret）。
 pub async fn move_items(
     http: &reqwest::Client,
     info: &TerminalInfo,
-    ids: &[String],
+    ids: &[i64],
     dir_id: &str,
     secret: &str,
     overwrite: bool,
 ) -> AppResult<()> {
-    let mut numbers = Vec::with_capacity(ids.len());
-    for id in ids {
-        let id = id.trim();
-        if id.is_empty() {
-            continue;
-        }
-        numbers.push(id.parse::<i64>().map_err(|_| {
-            AppError::Api(format!("无效的文件编号: {id}"))
-        })?);
-    }
     let target = dir_id.trim().parse::<i64>().map_err(|_| {
-        AppError::Api("无效的目标目录编号".to_string())
+        AppError::Api("api.state.invalid_param".to_string())
     })?;
     let body = serde_json::json!({
-        "files": numbers,
+        "files": ids,
         "path": target,
         "overwrite": overwrite,
         "secret": secret,
@@ -283,7 +318,7 @@ pub fn download_url(info: &TerminalInfo, id: &str) -> String {
 /// 私密文件读取地址（短票绑定 userId + fileId，只用一次往返内的有效期）。
 pub fn secret_file_url(info: &TerminalInfo, id: &str, ticket: &str, view: bool) -> String {
     let action = if view { "Vf" } else { "Df" };
-    file_url(info, &format!("/NasResSecretFile/{action}/{id}?ticket={ticket}"))
+    file_url(info, SECRET_FILE_ACTION_URL)
 }
 
 /// 批量签发私密文件短票。
@@ -293,7 +328,7 @@ pub async fn secret_ticket(
     secret: &str,
     ids: &[String],
 ) -> AppResult<SecretTicketReply> {
-    let url = api_url(&info.host, "/NasResSecretFile/Ticket");
+    let url = api_url(&info.host, SECRET_TICKET_URL);
     let body = serde_json::json!({ "secret": secret, "ids": ids });
     post_json(http, &url, &body, Some(info)).await
 }
@@ -330,7 +365,7 @@ pub async fn manual_upload_prepare(
     hash: &str,
     chunk_size: u64,
 ) -> AppResult<SecretUploadPrepareReply> {
-    let url = api_url(&info.host, "/NasResUpload/Upload/Prepare");
+    let url = api_url(&info.host, UPLOAD_PREPARE_URL);
     let body = serde_json::json!({
         "space": space.key(),
         "secret": secret,
@@ -352,7 +387,7 @@ pub async fn manual_upload_check(
     secret: &str,
     hash: &str,
 ) -> AppResult<Vec<String>> {
-    let url = api_url(&info.host, "/NasResUpload/Upload/Check");
+    let url = api_url(&info.host, UPLOAD_CHECK_URL);
     let body = serde_json::json!({ "space": space.key(), "secret": secret, "hash": hash });
     let value: serde_json::Value = post_json(http, &url, &body, Some(info)).await?;
     Ok(value
@@ -385,7 +420,7 @@ pub async fn manual_upload_chunk(
         .text("file_name", name)
         .part("file", part);
 
-    let url = api_url(&info.host, "/NasResUpload/Upload/Chunk");
+    let url = api_url(&info.host, UPLOAD_CHUNK_URL);
     log_request("POST", &url, Some(info), &format!("hash={hash}&index={index}"));
     let response = http
         .post(url)
@@ -406,7 +441,7 @@ pub async fn manual_upload_merge(
     hash: &str,
     size: u64,
 ) -> AppResult<()> {
-    let url = api_url(&info.host, &format!("/NasResUpload/Upload/Merge/{hash}"));
+    let url = api_url(&info.host, &format!("{}{hash}", upload_url!("Merge/")));
     let body = serde_json::json!({ "space": space.key(), "secret": secret, "size": size });
     post_json_ok(http, &url, &body, info).await
 }
@@ -423,7 +458,7 @@ pub async fn manual_upload_commit(
     size: u64,
     overwrite: bool,
 ) -> AppResult<SecretUploadCommitReply> {
-    let url = api_url(&info.host, "/NasResUpload/Upload/Commit");
+    let url = api_url(&info.host, UPLOAD_COMMIT_URL);
     let body = serde_json::json!({
         "space": space.key(),
         "secret": secret,
@@ -491,13 +526,20 @@ pub async fn trash_clear(
 mod tests {
     use super::*;
 
-    /// 新建 / 更名 / 删除均走统一接口而非按空间路由，避免空间 Service 不再继承 NasResFileService 后 404。
+    /// 新建走全空间通用端点，更名 / 删除走统一接口而非按空间路由。
     #[test]
     fn file_write_uses_unified_path_without_space() {
         assert_eq!(FILE_PATH, "/NasResFile");
+        assert_eq!(FOLDER_CREATE_URL, "/NasResUpload/Folder/Create");
+        assert_eq!(ROOT_DIRS_URL, "/NasResUpload/RootDirs");
+        assert_eq!(MOVE_CHECK_URL, "/NasResFile/CheckMove");
         assert_eq!(
             api_url("nas.example.com", FILE_PATH),
             "http://nas.example.com/Api/NasResFile"
+        );
+        assert_eq!(
+            api_url("nas.example.com", FOLDER_CREATE_URL),
+            "http://nas.example.com/Api/NasResUpload/Folder/Create"
         );
     }
 
