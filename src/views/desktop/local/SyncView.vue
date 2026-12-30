@@ -94,7 +94,7 @@ async function load() {
     return;
   }
 
-  const dirId = stack.value.at(-1)?.dirId ?? activeFolder.dirId ?? "1";
+  const dirId = stack.value[stack.value.length - 1]?.dirId ?? activeFolder.dirId ?? "1";
   loading.value = true;
   error.value = "";
 
