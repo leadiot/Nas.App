@@ -549,7 +549,7 @@ function onRowClick(row) {
         <dd>{{ infoPath }}</dd>
       </dl>
       <template #actions>
-        <ScButton v-if="fileMetaCaps.tags && infoRow?.type !== FILE_TYPE.DIR"
+        <ScButton v-if="fileMetaCaps.tags && infoRow?.type !== FILE_TYPE.DIR && canModifyEntry(infoRow)"
           @click="openMeta(infoRow, 'tags')">
           {{ $t("files.meta.tagsTitle") }}
         </ScButton>

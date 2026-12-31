@@ -13,6 +13,8 @@ defineProps({
   title: { type: String, default: "" },
   nodes: { type: Array, default: () => [] },
   treeKey: { type: Number, default: 0 },
+  /** 透传 ScTree 的可视高度（超出部分内部滚动），默认 320px */
+  treeHeight: { type: String, default: "320px" },
   loadChildren: { type: Function, required: true },
   isSelectable: { type: Function, default: () => true },
   nodeLabel: { type: Function, default: null },
@@ -30,6 +32,7 @@ const emit = defineEmits(["confirm", "close", "tree-select", "tree-error"]);
       v-model:selected-id="targetId"
       :nodes="nodes"
       :busy="busy"
+      :height="treeHeight"
       :load-children="loadChildren"
       :is-selectable="isSelectable"
       :node-label="nodeLabel"

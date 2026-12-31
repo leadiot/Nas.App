@@ -88,6 +88,8 @@ const {
   applySearch,
   clearSearch,
   canModifySelection,
+  canTagEntry,
+  canTagSelection,
   openCreate,
   openRename,
   openDelete,
@@ -151,6 +153,7 @@ const {
   loading,
   canCreate,
   canModifySelection,
+  canTagSelection,
   busy,
   uploading,
   canUploadHere,
@@ -331,7 +334,7 @@ onBeforeUnmount(() => {
         <template #cell-modified="{ row }">{{ formatTime(row) }}</template>
         <template #cell-actions="{ row }">
           <div v-if="row.type !== FILE_TYPE.DIR" class="row-actions">
-            <ScButton v-if="fileMetaCaps.tags" icon :title="$t('files.meta.tagsTitle')"
+            <ScButton v-if="fileMetaCaps.tags && canTagEntry(row)" icon :title="$t('files.meta.tagsTitle')"
               :aria-label="$t('files.meta.tagsTitle')" @click.stop="openMeta(row, 'tags')">
               <ScIcon name="label" />
             </ScButton>

@@ -9,7 +9,7 @@
 2. **上传**：放开私密根目录上传，同时给设备 / 公共空间添加手动上传（两者都要）；
 3. **移动**：先做设备 / 公共文件「移入私密」闭环，再扩展为通用目录间移动（两者都要）；
 4. **移动端 `RemoteSpaceView`**：不按空间横向复制拆分，改为「通用列表壳 + 按能力纵向抽取 composable」；已达分叉阈值的 `SecretView`（锁屏壳）与 `TrashView`（恢复/清空）保持独立；
-5. **空间根层级写权限**：设备一级目录（设备空间根层级）只读，禁止创建 / 删除 / 改名 / 上传；公共与私密根目录均可创建 / 删除 / 改名 / 上传。空间根节点本身固定不可删改，删除 / 改名入口本次已开放。详见 §11。
+5. **空间写权限**：设备根 `/Devices` 与设备节点 `/Devices/<终端>` 不可上传 / 新建 / 删改；同步根（`/Devices/<终端>/<同步根>`、`/Public|/Secret/<同步根>`）自身不可删除 / 改名 / 移出，但其内部可正常上传 / 新建 / 移入；公共 / 私密根不可上传 / 新建 / 删改。空间根节点本身同时是路径绑定锚点，固定不可删改。详见 §11 / §14。
 6. **交互决议**：「移动到…」允许在非私密空间（公共 / 设备）间跨空间移动；进入私密仅由独立的「移入私密」操作承担，可选私密子目录；同名冲突必须覆盖确认；目标目录树支持懒加载分页；打开下行 `Move=14` 分支；三处口令表单抽公共 composable；从私密移出到其它空间需二次确认。详见 §12 / §13 / §16。
 
 ## 2. 现状核对（函数级）
@@ -186,7 +186,7 @@
 
 ## 8. 验收要点
 
-1. 公共与私密根目录可新建目录，刷新后可见、可进入、可再建子目录；设备一级目录（设备空间根层级）不可创建、刷新后仍无新增条目；
+1. 设备根 / 设备节点、公共 / 私密根均不可新建（按钮置灰、直接调接口也被拒绝）；进入同步根后可新建并正常刷新可见、可再建子目录；
 2. 私密根目录可直接上传，小文件与大文件（>40 MB 多片）内容与源文件逐字节一致，旧 `vf/df` 401、新端点 200；
 3. 公共根目录与子目录、设备子目录均可上传，分片断点续传、2 GB 上限、余量校验生效；设备一级目录上传按钮禁用，绕过前端直调 `Upload/Prepare|Commit` 同样返回 `api.state.devices.root_readonly`；
 4. 设备 / 公共文件「移入私密」需先验证口令，物理文件与 `nas_res_file.path` / `dir_id` 同步更新，目录移动级联正确，旧路径 401、新端点 200；
@@ -212,7 +212,7 @@
 | 服务端建目录 / 移入私密 | `Nas.Net/Controllers/NasResUploadController.cs`、`NasResSecretFileController.cs`、`Nas.Server/Res/File/NasResUploadService.cs` | `POST /Api/NasResUpload/Folder/Create` 三空间通用建目录（复用 `ValidateAuth`）；旧 `POST /Api/NasResSecretFile/Folder/Create` 薄委派；`POST /Api/NasResSecretFile/MoveIn` |
 | 服务端移动引擎 | `Nas.Server/Res/File/NasResFileWriteService.cs`、`Nas.Server/Res/File/NasResFileService.cs`、`Nas.Server/Res/Secret/NasResSecretService.cs` | `MoveInAsync` 做私密门禁与编排，`NasResFileWriteService.MoveAsync`（由 `NasResFileService.MoveAsync` 薄委派暴露 `POST /Api/NasResFile/Move`）做物理移动 / 级联 / 同步根保护 / 单条 `Move` 日志双链分发 / 整批回滚；`UpdateAsync` 同样执行同步根保护；`AddAsync` / `UpdateAsync` / `DeleteAsync` 执行设备根层级写保护 |
 | 客户端 API / 命令 | `src-tauri/src/api/files.rs`、`commands/remote.rs`、`api.rs`、`lib.rs` | `create_folder`（三空间统一）、`secret_move_in`、`move_items`、`remote_dir_children`（按 `space + dir_id` 懒加载直接子目录，`dir_id="0"` 返回空间根项）、`remote_upload_files(space, secret, dir_id, paths, ...)` |
-| 前端能力 | `src/composables/useRemoteCapabilities.js`、`useRemoteUpload.js`、`useRemoteMove.js`、`useRemoteExplorer.js` | 能力表 `rootCreate` / `rootUpload` 驱动根层级按钮，`canUploadHere` 统一双端上传开关；`isDevicesRootLayer` / `isSpaceRootPath` 从 `path` 派生层级，与服务端静态策略对齐；`SecretPasscodeDialog.vue` 与 `MoveTargetDialog.vue` 双端共用，口令令牌仅存内存 |
+| 前端能力 | `src/composables/useRemoteCapabilities.js`、`useRemoteUpload.js`、`useRemoteMove.js`、`useRemoteExplorer.js` | 层级谓词 `isWriteParentBlocked`（父目录写）/ `isEntryModifyBlocked`（目录删改）统一驱动按钮，`canUploadHere` 统一双端上传开关；`isDevicesRootLayer` / `isSpaceRootPath` 从 `path` 派生层级，与服务端静态策略对齐；`SecretPasscodeDialog.vue` 与 `MoveTargetDialog.vue` 双端共用，口令令牌仅存内存 |
 | 前端树组件 | `src/components/ScTree.vue`、`ScTreeNode.vue`、`src/views/common/scExamples/TreeExample.vue` | 通用懒加载单选树：容器持有展开态与子节点缓存，节点递归展示；`MoveTargetDialog` 双端共用，设备根与终端一级目录不可选但可展开 |
 | 验证 | `dotnet build Nas.Net`、`cargo test --lib`、`vite build` | 0 警告 0 错误、265 passed、构建通过；双端联调待执行 |
 
@@ -235,12 +235,15 @@
 
 | 空间 | 根层级位置 | 创建 | 删除 | 修改（改名） | 上传 |
 |---|---|---|---|---|---|
-| `devices` | `/Devices`，直接子项为各终端一级目录 | ✗ | ✗ | ✗ | ✗ |
-| `public` | `/Public` | ✓ | ✓ | ✓ | ✓ |
-| `secret` | `/Secret` | ✓ | ✓ | ✓ | ✓ |
+| `devices` | `/Devices`，直接子项为设备节点 | ✗ | ✗ | ✗ | ✗ |
+| `public` | `/Public` | ✗ | ✗ | ✗ | ✗ |
+| `secret` | `/Secret` | ✗ | ✗ | ✗ | ✗ |
 
-- 设备空间**仅根层级只读**：进入某个终端一级目录后，其内部子目录与文件照常可创建 / 上传 / 删除 / 改名；终端一级目录本身不可删改 / 移出，但作为父目录允许写入；移动与「移入私密」不受本口径限制（设备文件仍可移出）。
-- 表中根目录的「删除 / 改名 ✓」指**根层级下的子项**可删改；`/Devices`、`/Public`、`/Secret` 三个空间根节点本身为路径绑定锚点，固定不可删除 / 改名 / 移动。设备一级目录（`/Devices` 下直接子项）同样不可删改。
+- **写权限口径（用户确认）**：设备根 `/Devices` 与设备节点 `/Devices/<终端>`、公共 / 私密根 `/Public` / `/Secret` **不可上传 / 新建 / 删改**（设备节点与同步根由同步注册生成）。
+- 同步根（`/Devices/<终端>/<同步根>`、`/Public|/Secret/<同步根>`）**自身不可删除 / 改名 / 移出，但其内部可正常上传 / 新建 / 移入**；同步根内部与更深层级完全可写。
+- 同层文件（非目录条目）不受删改限制（规则表 `DirectoryOnly`）。
+- **打标签**遵循同一套条目级写权限（`canModifyEntry`），且**只有文档**（`FILE_TYPE.DOC`）可打标签；批量入口要求选择集中至少含一个文档，目录不参与标签。
+- `/Devices`、`/Public`、`/Secret` 三个根节点本身同时是路径绑定锚点，固定不可删除 / 改名 / 移动。
 - 删除 / 改名入口本次已开放：桌面工具栏与移动端左滑按 `useRemoteCapabilities` 的 `rename` / `delete` 与 `useRemoteExplorer::canModify`（设备根层级为 false）统一驱动，服务端仍有硬校验。
 - 服务端统一校验点（不依赖前端）：所有写校验只查 `Nas.Server/Res/File/NasResSpacePolicy.cs` 的静态规则表（详见 §14），层级由 `NasEnv` 纯路径谓词推导，不持久化到 `nas_res_file`：
   - `NasResUploadService.ValidateAuth`（上传默认 `Operation.Upload`、建目录传 `Operation.Create`）；
@@ -267,15 +270,15 @@
 | 空间 | 层级 | Create / Upload / MoveTarget（判父目录） | Rename / Delete / MoveSource（判条目） | 失败状态键 |
 |---|---|---|---|---|
 | devices | `/Devices` 根 | ✗ | ✗ | `api.state.devices.root_readonly` |
-| devices | `/Devices/<终端>` 一级目录 | ✓（在其内部写入子项） | ✗ | `api.state.devices.root_readonly` |
-| devices | `/Devices/<终端>/<目录>` 三级目录 | ✗ | ✗（仅该目录；同层文件 ✓） | `api.state.devices.dir_readonly` |
-| devices | 四级及更深子目录与文件 | ✓ | ✓ | — |
-| public | `/Public` 根 | ✓ | ✗ | `api.state.space.root_readonly` |
-| public | `/Public/<目录>` 二级目录 | ✗ | ✗（仅该目录；同层文件 ✓） | `api.state.space.dir_readonly` |
-| public | 三级及更深子目录与文件 | ✓ | ✓ | — |
-| secret | `/Secret` 根 | ✓ | ✗ | `api.state.space.root_readonly` |
-| secret | `/Secret/<目录>` 二级目录 | ✗ | ✗（仅该目录；同层文件 ✓） | `api.state.space.dir_readonly` |
-| secret | 三级及更深子目录与文件 | ✓ | ✓ | — |
+| devices | `/Devices/<终端>` 设备节点 | ✗ | ✗（仅该目录；同层文件 ✓） | `api.state.devices.root_readonly` |
+| devices | `/Devices/<终端>/<同步根>` | ✓ | ✗（仅该目录；同层文件 ✓） | `api.state.devices.dir_readonly` |
+| devices | 同步根内部及更深层级 | ✓ | ✓ | — |
+| public | `/Public` 根 | ✗ | ✗ | `api.state.space.root_readonly` |
+| public | `/Public/<同步根>` | ✓ | ✗（仅该目录；同层文件 ✓） | `api.state.space.dir_readonly` |
+| public | 同步根内部及更深层级 | ✓ | ✓ | — |
+| secret | `/Secret` 根 | ✗ | ✗ | `api.state.space.root_readonly` |
+| secret | `/Secret/<同步根>` | ✓ | ✗（仅该目录；同层文件 ✓） | `api.state.space.dir_readonly` |
+| secret | 同步根内部及更深层级 | ✓ | ✓ | — |
 
 服务端 6 个校验点全部只调 `NasResSpacePolicy.Require`：`NasResUploadService.ValidateAuth`、`NasResFileWriteService.AddAsync` / `BuildMovePlanAsync`（目标与源）、`NasResFileService.UpdateAsync` / `DeleteAsync`。前端 `useRemoteCapabilities` 与 Rust `Space` 的层级判定对齐同一矩阵；调整静态权限只需改策略表与对应能力表，无需数据库迁移。
 

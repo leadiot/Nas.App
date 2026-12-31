@@ -43,7 +43,8 @@ export function useRemoteToolbarActions(space, ctx) {
         disabled: busy || moveBusy || selected === 0 || !ctx.canModifySelection.value,
       });
     }
-    if (fileMetaCaps.tags && selected) {
+    // 打标签同样受层级写权限约束，且选择集中必须有文档（目录不支持标签）
+    if (fileMetaCaps.tags && ctx.canTagSelection.value) {
       list.push({
         key: TOOLBAR_ACTION.ADD_TAG,
         labelKey: "files.meta.addTag",

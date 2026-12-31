@@ -13,8 +13,8 @@ import { errorState, errorText, isUnauthorized } from "@/utils/format";
 import { API_STATE, PAGE, ROOT_DIR_ID } from "@/enums";
 import {
   isDevicesRootLayer,
-  isDirWriteBlocked,
   isSpaceRootPath,
+  isWriteParentBlocked,
   pathDepth,
   MOVE_TARGET_SPACES,
   REMOTE_SPACES,
@@ -135,7 +135,7 @@ export function useRemoteMove(space, getSecret, options = {}) {
 
   /** 层级只读目录、设备根与终端一级目录不可作为移动目标，但允许展开进入其内部子目录。 */
   function isTargetSelectable(node) {
-    if (isDirWriteBlocked(node.space, pathDepth(node.space, node.path))) {
+    if (isWriteParentBlocked(node.space, pathDepth(node.space, node.path))) {
       return false;
     }
     if (node.space === REMOTE_SPACES.DEVICES) {
@@ -144,12 +144,11 @@ export function useRemoteMove(space, getSecret, options = {}) {
     return true;
   }
 
+  // 树节点文案与服务端 Dvo 一致：优先显示名 label，缺省回退文件名 name；
+  // 顶层节点是 dir_id=0 的合成项（Rust 侧 name / label 均为空），回退为空间名称。
   function nodeLabel(node) {
-    if (!node.name || isSpaceRootPath(node.path)) {
-      const spaceLabel = t(SPACE_LABEL_KEY[node.space] || "files.remote.rootDir");
-      return `${spaceLabel} / ${t("files.remote.rootDir")}`;
-    }
-    return node.label || node.name;
+    if (node.label || node.name) return node.label || node.name;
+    return t(SPACE_LABEL_KEY[node.space] || "files.remote.rootDir");
   }
 
   function onTreeSelect(node) {

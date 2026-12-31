@@ -5,7 +5,7 @@
  * 组件不含业务请求、文案或路径规则，可直接复用于其它目录选择场景。
  -->
 <script setup>
-import { reactive } from "vue";
+import { computed, reactive } from "vue";
 import ScTreeNode from "./ScTreeNode.vue";
 
 const selectedId = defineModel("selectedId", { type: String, default: "" });
@@ -14,7 +14,10 @@ const props = defineProps({
   /** 顶层节点（可为空；由调用方按空间/分组构造） */
   nodes: { type: Array, default: () => [] },
   busy: { type: Boolean, default: false },
-  maxHeight: { type: String, default: "260px" },
+  /** 树可视宽度（留空则由容器决定） */
+  width: { type: String, default: "" },
+  /** 树可视高度，超出后内部纵向滚动 */
+  height: { type: String, default: "320px" },
   /** 每层缩进像素 */
   indent: { type: Number, default: 16 },
   /** 懒加载指定节点的第 page 页直接子节点 */
@@ -26,6 +29,12 @@ const props = defineProps({
 });
 
 const emit = defineEmits(["select", "error"]);
+
+const treeStyle = computed(() => ({
+  width: props.width || undefined,
+  height: props.height || undefined,
+  overflowY: "auto",
+}));
 
 const expandedMap = reactive({});
 const stateMap = reactive({});
@@ -88,23 +97,10 @@ defineExpose({ reset });
 </script>
 
 <template>
-  <div class="sc-tree" :style="maxHeight ? { maxHeight, overflowY: 'auto' } : undefined">
-    <ScTreeNode
-      v-for="node in nodes"
-      :key="node.id"
-      :node="node"
-      :depth="0"
-      :expanded-map="expandedMap"
-      :state-map="stateMap"
-      :selected-id="selectedId"
-      :busy="busy"
-      :indent="indent"
-      :is-selectable="isSelectable"
-      :node-label="nodeLabel"
-      @toggle="toggle"
-      @select="select"
-      @load-more="loadMore"
-    />
+  <div class="sc-tree" :style="treeStyle">
+    <ScTreeNode v-for="node in nodes" :key="node.id" :node="node" :depth="0" :expanded-map="expandedMap"
+      :state-map="stateMap" :selected-id="selectedId" :busy="busy" :indent="indent" :is-selectable="isSelectable"
+      :node-label="nodeLabel" @toggle="toggle" @select="select" @load-more="loadMore" />
     <p v-if="!nodes.length" class="sc-tree__empty">{{ $t("common.state.empty") }}</p>
   </div>
 </template>
@@ -113,7 +109,9 @@ defineExpose({ reset });
 .sc-tree {
   min-width: 0;
   padding: var(--sc-space-1) 0;
-  background: var(--sc-surface);
+  border: 1px solid var(--sc-outline);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-background);
 }
 
 .sc-tree__empty {

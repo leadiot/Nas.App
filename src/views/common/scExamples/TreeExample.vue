@@ -72,7 +72,8 @@ const propsInfo = [
   { name: "loadChildren", type: "function", default: "必填", desc: "(node, page) => Promise<{ items, total, hasMore }>，按需懒加载直接子节点" },
   { name: "isSelectable", type: "function", default: "() => true", desc: "节点是否可选；不可选节点仍可展开" },
   { name: "nodeLabel", type: "function", default: "null", desc: "覆盖节点展示文案" },
-  { name: "maxHeight", type: "string", default: "260px", desc: "树区域最大高度，超出后纵向滚动" },
+  { name: "width", type: "string", default: "—", desc: "树可视宽度，留空由容器决定" },
+  { name: "height", type: "string", default: "320px", desc: "树可视高度，超出后内部纵向滚动" },
   { name: "indent", type: "number", default: "16", desc: "每层缩进像素" },
   { name: "@select / @error", type: "event", default: "—", desc: "选中节点 / 子节点加载失败（交由调用方按状态键渲染错误）" },
 ];

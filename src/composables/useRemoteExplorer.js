@@ -12,7 +12,11 @@ import { remoteCapabilities } from "@/composables/useRemoteCapabilities";
 import { useTable } from "@/composables/useTable";
 import { t } from "@/i18n";
 import { FILE_TYPE, PAGE, ROOT_DIR_ID } from "@/enums";
-import { isDirWriteBlocked, REMOTE_SPACES } from "@/composables/useRemoteCapabilities";
+import {
+  isEntryModifyBlocked,
+  isWriteParentBlocked,
+  REMOTE_SPACES,
+} from "@/composables/useRemoteCapabilities";
 import {
   errorCode,
   errorText,
@@ -41,7 +45,6 @@ const COLUMN_DEFAULTS = [
  * @param {() => string} [options.secret] 私密空间令牌读取函数
  * @param {() => void} [options.onUnauthorized] 收到 401 时的回调（如重新锁定）
  * @param {boolean} [options.append] 追加模式：移动端触底加载，不分页
- * @param {boolean} [options.allowRootCreate] 允许在根目录新建（默认取空间能力表：公共 / 私密允许，设备只读）
  * @param {Array} [options.extraColumns] 附加列（如桌面端行尾操作列），按空间启用，不影响私密空间
  */
 export function useRemoteExplorer(options = {}) {
@@ -50,7 +53,6 @@ export function useRemoteExplorer(options = {}) {
     secret = () => "",
     onUnauthorized,
     append = false,
-    allowRootCreate = remoteCapabilities(space).rootCreate,
     extraColumns = [],
   } = options;
 
@@ -129,22 +131,21 @@ export function useRemoteExplorer(options = {}) {
 
   // 当前目录层级：空间根为 1，进入子目录逐级 +1（与路径层级同源，不额外持久化）
   const depth = computed(() => stack.value.length);
-  // 本层目录自身只读：设备三级、公共 / 私密二级，不能新建 / 上传 / 移入
-  const dirLocked = computed(() => isDirWriteBlocked(space, depth.value));
+  // 本层目录不能作为父目录写入：设备根 / 设备节点、公共 / 私密根
+  const dirLocked = computed(() => isWriteParentBlocked(space, depth.value));
 
   // 通用建目录入口 /Api/NasResUpload/Folder/Create 在 dir_id=0 时定位对应空间根；
-  // 设备根只读，公共与私密根允许新建，子目录按空间通用能力放行。
-  const canCreate = computed(() => !dirLocked.value && (allowRootCreate || depth.value > 1));
+  // 设备根 / 设备节点与公共私密根不可新建；同步根及其内部可新建（口径见 isWriteParentBlocked）。
+  const canCreate = computed(() => !dirLocked.value);
 
-  // 删除 / 改名仅作用于列表中的子项：设备空间根层级（各终端一级目录）只读；
-  // 空间根节点本身不出现在列表中，服务端 NasResSpacePolicy 亦硬校验禁止删改。
+  // 删除 / 改名仅作用于列表中的子项，具体哪些条目可删改由 isEntryLocked 按层级判定；
+  // 空间根节点本身不出现在列表中，服务端 NasResSpacePolicy 亦有硬校验。
   const caps = remoteCapabilities(space);
-  const canModify = computed(() => caps.rename && caps.delete
-    && !(space === REMOTE_SPACES.DEVICES && stack.value.length === 1));
+  const canModify = computed(() => caps.rename && caps.delete);
 
-  // 子项层级只读时仅目录受限：同层文件仍可删改 / 移出
+  // 同步根及更上层的目录自身不可删改 / 移出；同层文件不受限
   function isEntryLocked(item) {
-    return item?.type === FILE_TYPE.DIR && isDirWriteBlocked(space, depth.value + 1);
+    return item?.type === FILE_TYPE.DIR && isEntryModifyBlocked(space, depth.value + 1);
   }
 
   // 单个条目是否可改名 / 删除 / 移出
@@ -155,6 +156,17 @@ export function useRemoteExplorer(options = {}) {
   // 当前选择集是否整体可删改（工具条与移动入口共用）
   const canModifySelection = computed(() =>
     selectedItems.value.every((item) => !isEntryLocked(item)));
+
+  // 打标签：遵循条目级写权限，且只有文档（DIR 以外的文件）可打标签
+  function canTagEntry(item) {
+    return Boolean(item && item.type === FILE_TYPE.DOC && canModifyEntry(item));
+  }
+
+  // 批量打标签：选择集中至少含一个文档，且这些文档都可打标签
+  const canTagSelection = computed(() => {
+    const docs = selectedItems.value.filter((item) => item.type === FILE_TYPE.DOC);
+    return docs.length > 0 && docs.every((item) => canTagEntry(item));
+  });
 
   // 完整层级交给 ScBreadcrumb，中间层级的折叠由组件内聚处理，此处不再各写一份
   const crumbs = computed(() => stack.value.map((node, index) => ({
@@ -291,6 +303,8 @@ export function useRemoteExplorer(options = {}) {
     canModify,
     canModifyEntry,
     canModifySelection,
+    canTagEntry,
+    canTagSelection,
     // 数据与分页
     items: table.items,
     total: table.total,

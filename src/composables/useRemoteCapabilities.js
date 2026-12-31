@@ -1,6 +1,6 @@
 // 远端空间能力表：移动端 RemoteSpaceView 作为通用列表壳，按能力装配操作而非按空间复制视图。
 // 与服务端 Nas.Server/Res/File/NasResSpacePolicy 的「空间 × 层级 × 操作」静态矩阵同源；
-// rootCreate / rootUpload 指根层级下可创建 / 上传子项，空间根节点本身不可删改（服务端硬校验）。
+// 三空间写能力一致，可写到哪一层统一由层级谓词 isWriteParentBlocked / isEntryModifyBlocked 决定。
 export const REMOTE_SPACES = {
   DEVICES: "devices",
   PUBLIC: "public",
@@ -50,17 +50,25 @@ export function pathDepth(space, path) {
   return trimmed.slice(root.length).split("/").filter(Boolean).length + 1;
 }
 
-// 层级只读目录：目录自身不可删改 / 移出，也不能作为新建 / 上传 / 移入的父目录；
-// 同层文件不受限。与服务端 NasResSpacePolicy 的 devices_second / space_second 规则同源。
-export function isDirWriteBlocked(space, depth) {
-  if (space === REMOTE_SPACES.DEVICES) return depth === 3;
-  if (space === REMOTE_SPACES.PUBLIC || space === REMOTE_SPACES.SECRET) return depth === 2;
+// 层级只读（与服务端 NasResSpacePolicy 同源）：
+// 1) isWriteParentBlocked：该层目录不能作为父目录写入（上传 / 新建 / 移入）——设备根与设备节点、公共私密根；
+// 2) isEntryModifyBlocked：该层目录自身不可删除 / 改名 / 移出——同步根及更上层。
+// 同步根内部（更深层级）回归完全可写，同层文件也不受删改限制（规则表 DirectoryOnly）。
+export function isWriteParentBlocked(space, depth) {
+  if (space === REMOTE_SPACES.DEVICES) return depth >= 1 && depth <= 2;
+  if (space === REMOTE_SPACES.PUBLIC || space === REMOTE_SPACES.SECRET) return depth === 1;
+  return false;
+}
+
+export function isEntryModifyBlocked(space, depth) {
+  if (space === REMOTE_SPACES.DEVICES) return depth >= 1 && depth <= 3;
+  if (space === REMOTE_SPACES.PUBLIC || space === REMOTE_SPACES.SECRET) {
+    return depth >= 1 && depth <= 2;
+  }
   return false;
 }
 
 export const NO_CAPABILITIES = Object.freeze({
-  rootCreate: false,
-  rootUpload: false,
   upload: false,
   rename: false,
   delete: false,
@@ -82,21 +90,17 @@ const NON_SECRET_CAPABILITIES = Object.freeze({
 });
 
 export const REMOTE_CAPABILITIES = Object.freeze({
-  // 设备一级目录（设备空间根层级）只读：禁创建 / 删除 / 改名 / 上传，进入子目录后可操作
+  // 设备：根与设备节点不可写，同步根自身不可删改但可写入（层级判定见 isWriteParentBlocked / isEntryModifyBlocked）
   [REMOTE_SPACES.DEVICES]: Object.freeze({
     ...NON_SECRET_CAPABILITIES,
   }),
-  // 公共根层级允许创建 / 上传 / 删改子项（根节点本身不可删改）
+  // 公共：根与同步根两层只读，同步根内部可写
   [REMOTE_SPACES.PUBLIC]: Object.freeze({
     ...NON_SECRET_CAPABILITIES,
-    rootCreate: true,
-    rootUpload: true,
   }),
-  // 私密根层级允许创建 / 上传 / 删改子项（根节点本身不可删改）
+  // 私密：同公共，另加票据能力
   [REMOTE_SPACES.SECRET]: Object.freeze({
     ...NO_CAPABILITIES,
-    rootCreate: true,
-    rootUpload: true,
     upload: true,
     rename: true,
     delete: true,
