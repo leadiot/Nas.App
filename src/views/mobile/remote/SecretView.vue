@@ -115,6 +115,7 @@ onBeforeUnmount(() => {
       <p v-if="needSetup" class="secret-hint">{{ $t("files.private.lengthHint") }}</p>
       <p v-if="message" class="secret-error" role="alert">{{ message }}</p>
       <ScButton type="primary" block native-type="submit" class="secret-submit" :disabled="submitting" :loading="submitting" :aria-busy="submitting">
+        <ScIcon name="lockopen" />
         {{
           submitting
             ? $t("files.private.submitting")

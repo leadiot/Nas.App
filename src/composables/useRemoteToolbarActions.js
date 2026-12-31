@@ -14,21 +14,32 @@ export function useRemoteToolbarActions(space, ctx) {
       {
         key: TOOLBAR_ACTION.UP,
         labelKey: "common.action.up",
+        icon: "arrow_upward",
         disabled: !ctx.canGoUp.value || ctx.loading.value,
       },
       {
         key: TOOLBAR_ACTION.CREATE_FOLDER,
         labelKey: "files.action.newFolder",
+        icon: "create_new_folder",
         type: "primary",
         disabled: busy || !ctx.canCreate.value,
       },
       {
         key: TOOLBAR_ACTION.UPLOAD,
         labelKey: "common.action.upload",
+        icon: "cloud_upload",
         disabled: busy || ctx.uploading.value || !ctx.canUploadHere.value,
       },
     ];
 
+    // 设备 / 公共空间：「移动到」在前，「移入私密」在后
+    if (caps.move && space !== REMOTE_SPACES.SECRET) {
+      list.push({
+        key: TOOLBAR_ACTION.MOVE,
+        labelKey: "files.remote.move",
+        disabled: busy || moveBusy || selected === 0 || !ctx.canModifySelection.value,
+      });
+    }
     if (caps.moveInSecret && space !== REMOTE_SPACES.SECRET) {
       list.push({
         key: TOOLBAR_ACTION.MOVE_IN_SECRET,
@@ -36,10 +47,16 @@ export function useRemoteToolbarActions(space, ctx) {
         disabled: busy || moveBusy || selected === 0 || !ctx.canModifySelection.value,
       });
     }
-    if (caps.move) {
+    // 私密空间：「移动到」（仅私密目录）在前，「移出私密」在后
+    if (caps.move && space === REMOTE_SPACES.SECRET) {
+      list.push({
+        key: TOOLBAR_ACTION.MOVE_WITHIN_SECRET,
+        labelKey: "files.remote.move",
+        disabled: busy || moveBusy || selected === 0 || !ctx.canModifySelection.value,
+      });
       list.push({
         key: TOOLBAR_ACTION.MOVE,
-        labelKey: "files.remote.move",
+        labelKey: "files.private.moveOutSecret",
         disabled: busy || moveBusy || selected === 0 || !ctx.canModifySelection.value,
       });
     }
@@ -79,6 +96,8 @@ export function useRemoteToolbarActions(space, ctx) {
         return ctx.requestMoveInSecret();
       case TOOLBAR_ACTION.MOVE:
         return ctx.requestMove();
+      case TOOLBAR_ACTION.MOVE_WITHIN_SECRET:
+        return ctx.requestMoveWithinSecret();
       case TOOLBAR_ACTION.ADD_TAG:
         return ctx.openBatchMeta();
       case TOOLBAR_ACTION.RENAME:

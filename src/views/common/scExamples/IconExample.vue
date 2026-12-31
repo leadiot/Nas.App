@@ -8,7 +8,9 @@ const ICON_SAMPLES = [
   "calendar_month", "group", "globe", "notes", "gamepad", "scan", "github", "gitee",
   "check_box", "check_box_outline", "check_box_outline_blank",
   "check_circle", "check_circle_outline_outline", "circle", "circle_outline",
-  "radio_button_checked", "radio_button_unchecked",
+  "radio_button_checked", "radio_button_unchecked", "restore", "delete_forever",
+  "arrow_back", "arrow_upward", "cloud_upload", "create_new_folder",
+  "folderarrowdown", "foldersync", "lockopen",
 ];
 
 const code = `<script setup>

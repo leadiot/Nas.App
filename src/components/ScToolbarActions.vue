@@ -6,10 +6,11 @@
 <script setup>
 import { computed } from "vue";
 import ScButton from "@/components/ScButton.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 
 const props = defineProps({
-  /** [{ key, labelKey, type?, disabled?, danger? }] */
+  /** [{ key, labelKey, icon?, type?, disabled?, danger? }] */
   actions: { type: Array, default: () => [] },
   /** 常驻显示的动作 key 列表；其余进入「更多」 */
   primaryKeys: { type: Array, default: () => [] },
@@ -41,6 +42,7 @@ const overflowItems = computed(() =>
       :disabled="action.disabled"
       @click="emit('select', action.key)"
     >
+      <ScIcon v-if="action.icon" :name="action.icon" />
       {{ $t(action.labelKey) }}
     </ScButton>
     <ScPopupMenu

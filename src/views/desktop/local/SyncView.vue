@@ -228,7 +228,10 @@ onActivated(() => {
     </template>
     <div class="toolbar">
       <div class="toolbar-group">
-        <ScButton @click="goUp">{{ $t("common.action.up") }}</ScButton>
+        <ScButton @click="goUp">
+          <ScIcon name="arrow_upward" />
+          {{ $t("common.action.up") }}
+        </ScButton>
       </div>
     </div>
 

@@ -4,6 +4,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { watch } from "vue";
 import { useSecretPasscodeForm } from "@/composables/useSecretPasscodeForm";
 
@@ -52,6 +53,7 @@ function onSubmit() {
     <template #actions>
       <ScButton :disabled="busy" @click="open = false">{{ $t("common.action.cancel") }}</ScButton>
       <ScButton type="primary" :disabled="busy" :loading="busy" :aria-busy="busy" @click="onSubmit">
+        <ScIcon name="lockopen" />
         {{ needSetup ? $t("files.private.setupUnlock") : $t("files.private.unlock") }}
       </ScButton>
     </template>

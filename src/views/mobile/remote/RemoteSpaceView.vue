@@ -1,6 +1,6 @@
 <!--
- * 远端空间移动端列表：顶栏「更多」弹出菜单统一承载创建目录 / 上传 / 移动到 / 移入私密 / 锁定，
- * 以及选择 / 全选 / 反选 / 退出选择（刷新常驻）；长按行进入多选态，勾选后可移动；
+ * 远端空间移动端列表：顶栏「更多」弹出菜单承载创建目录 / 上传 / 移动到 / 移入私密 / 移出私密 / 更名 / 删除 / 锁定，
+ * 以及选择 / 全选 / 反选 / 退出选择（刷新常驻）；长按行进入多选态，勾选后可移动、更名（单选）或删除；
  * 左滑露出「详情 / 分享 / 改名 / 删除」（按空间能力与层级过滤）；
  * 点目录进入、点文件预览；目录内底部固定「返回上层」。
  -->
@@ -115,6 +115,7 @@ const {
   busy: moveBusy,
   requestMoveInSecret,
   requestMove,
+  requestMoveWithinSecret,
 } = useRemoteMove(props.space, () => props.secret, {
   getSelectedIds: () => [...selectedIds.value],
   onError: (message) => { error.value = message; },
@@ -212,14 +213,18 @@ function onSwipeAction(row, key) {
 
 const selectMode = ref(false);
 
-// 顶栏「更多」菜单：创建目录 / 上传 / 移动到 / 移入私密（非私密）/ 锁定（私密），
-// 分隔线后常驻选择 / 全选 / 反选 / 退出选择；刷新常驻顶栏。
+// 顶栏「更多」菜单：创建目录 / 上传 / 移动到 → 移入私密（设备、公共）或 移动到 → 移出私密（私密）/
+// 改名 / 删除 / 锁定（私密），分隔线后常驻选择 / 全选 / 反选 / 退出选择；刷新常驻顶栏。
+// 选择集驱动的改名（单选）/ 删除复用 explorer 的确认框与条目级写权限，成功后自动退出选择态。
 // 注意 ScPopupMenu 的 divider 项只渲染 <hr> 不发 select，需与菜单项分开定义。
 const MENU_ACTION = Object.freeze({
   CREATE_FOLDER: "createFolder",
   UPLOAD: "upload",
   MOVE: "move",
   MOVE_IN_SECRET: "moveInSecret",
+  MOVE_WITHIN_SECRET: "moveWithinSecret",
+  RENAME: "rename",
+  DELETE: "delete",
   LOCK: "lock",
   SELECT: "select",
   SELECT_ALL: "selectAll",
@@ -234,6 +239,8 @@ const menuItems = computed(() => {
     && selected > 0 && canModifySelection.value;
   const movableToSecret = caps.moveInSecret && props.space !== REMOTE_SPACES.SECRET
     && !busy.value && !moveBusy.value && selected > 0 && canModifySelection.value;
+  const renameable = caps.rename && !busy.value && selected === 1 && canModifySelection.value;
+  const deletable = caps.delete && !busy.value && selected > 0 && canModifySelection.value;
   return [
     {
       key: MENU_ACTION.CREATE_FOLDER,
@@ -245,15 +252,33 @@ const menuItems = computed(() => {
       labelKey: "common.action.upload",
       disabled: busy.value || uploading.value || !canUploadHere.value || selectMode.value,
     },
+    ...(caps.move && props.space === REMOTE_SPACES.SECRET ? [{
+      key: MENU_ACTION.MOVE_WITHIN_SECRET,
+      labelKey: "files.remote.move",
+      disabled: !movable,
+    }] : []),
     ...(caps.move ? [{
       key: MENU_ACTION.MOVE,
-      labelKey: "files.remote.move",
+      labelKey: props.space === REMOTE_SPACES.SECRET
+        ? "files.private.moveOutSecret"
+        : "files.remote.move",
       disabled: !movable,
     }] : []),
     ...(caps.moveInSecret && props.space !== REMOTE_SPACES.SECRET ? [{
       key: MENU_ACTION.MOVE_IN_SECRET,
       labelKey: "files.private.moveToSecret",
       disabled: !movableToSecret,
+    }] : []),
+    ...(caps.rename ? [{
+      key: MENU_ACTION.RENAME,
+      labelKey: "common.action.rename",
+      disabled: !renameable,
+    }] : []),
+    ...(caps.delete ? [{
+      key: MENU_ACTION.DELETE,
+      labelKey: "common.action.delete",
+      danger: true,
+      disabled: !deletable,
     }] : []),
     ...(props.space === REMOTE_SPACES.SECRET ? [{
       key: MENU_ACTION.LOCK,
@@ -298,6 +323,12 @@ function onMenuSelect(key) {
     requestMove();
   } else if (key === MENU_ACTION.MOVE_IN_SECRET) {
     requestMoveInSecret();
+  } else if (key === MENU_ACTION.MOVE_WITHIN_SECRET) {
+    requestMoveWithinSecret();
+  } else if (key === MENU_ACTION.RENAME) {
+    openRename();
+  } else if (key === MENU_ACTION.DELETE) {
+    openDelete();
   } else if (key === MENU_ACTION.LOCK) {
     emit("lock");
   } else if (key === MENU_ACTION.SELECT) {
@@ -453,6 +484,15 @@ function openDeleteFor(row) {
   closeOpenSwipe();
   selectRow(row);
   openDelete();
+}
+
+// 改名 / 删除确认成功后清空选择集并退出选择态；失败保留选择态便于重试
+async function onConfirmDialog() {
+  const mode = dialog.value?.mode;
+  await confirmDialog();
+  if ((mode === "rename" || mode === "delete") && !dialog.value && selectMode.value) {
+    exitSelectMode();
+  }
 }
 
 function onCreate() {
@@ -705,12 +745,12 @@ function onRowClick(row) {
       </p>
       <input v-else v-model="dialogValue" class="dialog-input" :placeholder="dialog.mode === 'create'
         ? $t('files.field.folderNamePlaceholder')
-        : $t('files.field.newNamePlaceholder')" @keyup.enter="confirmDialog" />
+        : $t('files.field.newNamePlaceholder')" @keyup.enter="onConfirmDialog" />
       <template #actions>
         <ScButton :disabled="busy" @click="closeDialog">
           {{ $t("common.action.cancel") }}
         </ScButton>
-        <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="confirmDialog">
+        <ScButton type="danger" :disabled="busy" :loading="busy" :aria-busy="busy" @click="onConfirmDialog">
           {{ dialog.confirmText }}
         </ScButton>
       </template>

@@ -305,7 +305,8 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   切为多行网格，按钮文案允许换行、不靠缩短文案硬塞；`v-model` / `@change` / ARIA 契约不变。
   已用于桌面待办的状态筛选、`SyncFolderEditor` 的远端节点切换与 `QuickRuleDialog` 的规则类型选择。
 - `ScPopupMenu`：**锚定弹出菜单**（对齐 Android `PopupMenu`），统一承载移动 appbar
-  「更多」溢出菜单与桌面工具栏下拉菜单。`items`（`{ key, labelKey | label, disabled? }`）、
+  「更多」溢出菜单与桌面工具栏下拉菜单。`items`（`{ key, labelKey | label, icon?, disabled? }`，
+  `icon` 为可选能力、当前弹出菜单统一纯文字不传）、
   `align`（`start|end`，控制弹出层左右贴边）、`ariaLabel`（默认 `$t('common.field.actions')`）、
   `disabled`、`@select`；**触发形态由页面指定**：不传 `#trigger` 时渲染内置 `more` 图标按钮，
   传 `#trigger="{ open, toggle, bind }"` 时用自定义按钮，`bind` 含 `aria-haspopup` /
@@ -390,11 +391,16 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   品牌/平台类（`atomgit`、`github`、`gitee`、`qq`、`wechat`，沿用各自 viewBox，如 `atomgit` 1024）、
   补充的 Material Design Icons 通用图标（`file_image`、`file_table`、`note`、`sticker_check`，
   取自 `@mdi/js` 7.4.47，24×24 viewBox）及原有 2048 图标（`game_2048`，1024 画布）。
-  `MATERIAL_ICONS` 中复选 / 圆形 / 单选相关的 9 个键
-  （`check_box`、`check_box_outline`、`check_box_outline_blank`、`check_circle`、
-  `check_circle_outline_outline`、`circle`、`circle_outline`、`radio_button_checked`、
-  `radio_button_unchecked`）已改用 MahApps.Metro.IconPacks / MaterialDesign 经典 24×24 路径
-  并按 `x×40、y×40-960` 映射到 960 画布，重新生成路径表时须保留这 9 项覆盖。
+  `MATERIAL_ICONS` 中箭头 / 复选 / 圆形 / 单选 / 云上传 / 新建目录 / 锁定 / 恢复 /
+  永久删除相关的 16 个键（`arrow_back`、`arrow_upward`、`check_box`、
+  `check_box_outline`、`check_box_outline_blank`、`check_circle`、
+  `check_circle_outline_outline`、`circle`、`circle_outline`、`cloud_upload`、
+  `create_new_folder`、`delete_forever`、`lock`、`radio_button_checked`、
+  `radio_button_unchecked`、`restore`）已改用
+  MahApps.Metro.IconPacks / MaterialDesign 经典 24×24 路径并按 `x×40、y×40-960`
+  映射到 960 画布，重新生成路径表时须保留这 16 项覆盖；另新增 `folderarrowdown`、
+  `foldersync`、`lockopen` 三项，取自 MDI（Material / pictogrammers 24×24）并按同口径映射，
+  重新生成时同样须保留。
 - **`filled`**（默认 `true`）对应 FILL 轴：`false` 取 FILL 0 路径（目前用于 `favorite` 空心态，
   如 `<ScIcon name="favorite" :filled="isFavorite" />`）。
 - **`size`** 设置显示尺寸：数字按 `px`，字符串按 CSS 尺寸（支持 `rem`、`em`、`var(--token)` 等）；

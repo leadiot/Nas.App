@@ -27,6 +27,7 @@ export default {
   "files.private.lengthHint": "The access code must be 4-32 characters",
   "files.private.lock": "Lock",
   "files.private.moveToSecret": "Move to Private",
+  "files.private.moveOutSecret": "Move out of Private",
   "files.private.mismatch": "The two access codes do not match",
   "files.private.newPasscode": "New code",
   "files.private.passcode": "Access code",

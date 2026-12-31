@@ -298,9 +298,11 @@ onBeforeUnmount(() => {
     <div class="toolbar">
       <div class="toolbar-group">
         <ScButton type="primary" :disabled="loading" @click="restore">
+          <ScIcon name="restore" />
           {{ $t("files.trash.restoreSelected") }}
         </ScButton>
         <ScButton type="danger" :disabled="loading" @click="clearOpen = true">
+          <ScIcon name="delete_forever" />
           {{ $t("files.trash.clear") }}
         </ScButton>
       </div>

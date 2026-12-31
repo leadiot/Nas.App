@@ -127,6 +127,7 @@ export const TOOLBAR_ACTION = Object.freeze({
   CREATE_FOLDER: "createFolder",
   UPLOAD: "upload",
   MOVE_IN_SECRET: "moveInSecret",
+  MOVE_WITHIN_SECRET: "moveWithinSecret",
   MOVE: "move",
   ADD_TAG: "addTag",
   RENAME: "rename",

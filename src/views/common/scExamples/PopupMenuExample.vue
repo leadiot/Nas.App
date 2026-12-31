@@ -40,7 +40,7 @@ const items = [
 </template>`;
 
 const propsInfo = [
-  { name: "items", type: "Array", default: "[]", desc: "[{ key, labelKey | label, disabled? }]，labelKey 走 $t" },
+  { name: "items", type: "Array", default: "[]", desc: "[{ key, labelKey | label, icon?, disabled?, divider?, danger?, selected? }]，labelKey 走 $t；icon 可选，当前弹出菜单统一纯文字" },
   { name: "align", type: "start | end", default: '"start"', desc: "弹出层左 / 右贴边；appbar 右侧菜单传 end" },
   { name: "ariaLabel", type: "string", default: '""', desc: "内置触发按钮的无障碍名称，默认 $t('common.field.actions')" },
   { name: "disabled", type: "boolean", default: "false", desc: "禁用触发按钮，同时透传给 #trigger 的 bind" },

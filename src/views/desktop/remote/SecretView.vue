@@ -113,6 +113,7 @@ const {
   busy: moveBusy,
   moveDialogs,
   requestMove,
+  requestMoveWithinSecret,
 } = useRemoteDesktopActions(space, {
   getSecret: () => token.value,
   notice,
@@ -164,6 +165,7 @@ const {
   onUpload,
   openBatchMeta,
   requestMove,
+  requestMoveWithinSecret,
   openRename,
   openDelete,
 });

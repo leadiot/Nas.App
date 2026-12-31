@@ -57,5 +57,6 @@ export function useRemoteDesktopActions(space, options = {}) {
     busy: move.busy,
     requestMoveInSecret: move.requestMoveInSecret,
     requestMove: move.requestMove,
+    requestMoveWithinSecret: move.requestMoveWithinSecret,
   };
 }

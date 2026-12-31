@@ -2,7 +2,8 @@
  * ScPopupMenu —— sc 体系锚定弹出菜单（对齐 Android PopupMenu）。
  * 统一承载两类场景：移动端 appbar「更多」溢出菜单（内置 more_vert 图标触发）、
  * 桌面工具栏导入/导出下拉菜单（#trigger 插槽自定义触发按钮）。
- * items 支持 { key, labelKey | label, disabled?, divider?, danger?, selected? }：
+ * items 支持 { key, labelKey | label, icon?, disabled?, divider?, danger?, selected? }：
+ *   icon 在文案前渲染 ScIcon（可选能力，当前弹出菜单统一纯文字、不传 icon）；
  *   divider 渲染不可点击分隔线，danger 以 --sc-error 标记危险动作，
  *   selected 以右侧 ✓ 与 aria-checked 标注当前选中项（如筛选视图）。
  * 组件只负责「开关 + 选中 + 发事件 + 关闭语义」，触发形态与业务动作交给页面：
@@ -28,7 +29,7 @@ import { useBackHandler } from "@/composables/useBackHandler";
 import { isMobile } from "@/platform";
 
 const props = defineProps({
-  /** [{ key, labelKey | label, disabled?, divider?, danger?, selected? }]；labelKey 走 $t 国际化 */
+  /** [{ key, labelKey | label, icon?, disabled?, divider?, danger?, selected? }]；labelKey 走 $t 国际化 */
   items: { type: Array, default: () => [] },
   /** 弹出层贴边方向：start 左对齐（桌面工具栏），end 右对齐（appbar 右侧） */
   align: {
@@ -152,7 +153,10 @@ onBeforeUnmount(() => {
           :disabled="item.disabled"
           @click="choose(item)"
         >
-          <span>{{ item.labelKey ? $t(item.labelKey) : item.label }}</span>
+          <span class="sc-popup-menu__label">
+            <ScIcon v-if="item.icon" :name="item.icon" :size="20" />
+            {{ item.labelKey ? $t(item.labelKey) : item.label }}
+          </span>
           <span v-if="item.selected" class="sc-popup-menu__check" aria-hidden="true">✓</span>
         </button>
       </template>
@@ -205,6 +209,12 @@ onBeforeUnmount(() => {
   font-size: var(--sc-font-md);
   text-align: left;
   cursor: pointer;
+}
+
+.sc-popup-menu__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-3);
 }
 
 .sc-popup-menu__check {

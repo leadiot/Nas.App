@@ -178,7 +178,7 @@ async function confirmClear() {
         </ScButton>
         <ScButton variant="on-primary" icon :disabled="busy || items.length === 0" :title="$t('files.trash.clear')"
           :aria-label="$t('files.trash.clear')" @click="openClear">
-          <ScIcon name="delete" />
+          <ScIcon name="delete_forever" />
         </ScButton>
       </template>
     </template>
@@ -226,6 +226,7 @@ async function confirmClear() {
       <template #footer>
         <div class="mobile-footer">
           <ScButton type="primary" block :disabled="busy || selectedIds.length === 0" @click="restore">
+            <ScIcon name="restore" />
             {{ $t("files.trash.restoreSelected") }} ({{ selectedIds.length }})
           </ScButton>
         </div>

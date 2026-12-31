@@ -5,6 +5,7 @@
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScCard from "@/components/ScCard.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import { onMounted } from "vue";
 import { useSecretPasscodeForm } from "@/composables/useSecretPasscodeForm";
 import { t } from "@/i18n";
@@ -50,6 +51,7 @@ function unlock() {
 
     <div class="form-actions">
       <ScButton type="primary" :disabled="unlocking" :loading="unlocking" :aria-busy="unlocking" @click="unlock">
+        <ScIcon name="lockopen" />
         {{ needSetup ? $t("files.private.setupUnlock") : $t("files.private.unlock") }}
       </ScButton>
       <span v-if="message" class="form-status error">{{ message }}</span>

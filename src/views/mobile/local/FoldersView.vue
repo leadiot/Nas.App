@@ -461,7 +461,7 @@ function onRowKeydown(event, row) {
         :aria-label="$t('sync.folders.create')"
         @click="onCreate"
       >
-        <ScIcon name="add" />
+        <ScIcon name="foldersync" />
       </ScButton>
       <ScPopupMenu
         :items="MENU_ITEMS"
@@ -485,6 +485,7 @@ function onRowKeydown(event, row) {
             <span class="mobile-empty-icon" aria-hidden="true"><ScIcon name="folder" /></span>
             <p class="mobile-empty-text">{{ $t("sync.folders.empty") }}</p>
             <ScButton type="primary" class="mf-create-btn" :disabled="busy" @click="onCreate">
+              <ScIcon name="foldersync" />
               {{ $t("sync.folders.create") }}
             </ScButton>
           </div>

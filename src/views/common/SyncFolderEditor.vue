@@ -6,6 +6,7 @@
 <script setup>
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
+import ScIcon from "@/components/ScIcon.vue";
 import ScSelect from "@/components/ScSelect.vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -1182,6 +1183,7 @@ function chooseRemotePath() {
     <div class="picker-pathbar">
       <p class="path" :title="pickerPath">{{ pickerPath || "—" }}</p>
       <button type="button" class="chip picker-up" :disabled="!canGoUp" @click="goUp">
+        <ScIcon name="arrow_upward" :size="16" />
         {{ $t("common.action.up") }}
       </button>
     </div>
@@ -1384,6 +1386,9 @@ function chooseRemotePath() {
 }
 
 .picker-up {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex: none;
 }
 

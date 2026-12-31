@@ -282,9 +282,11 @@ onDeactivated(stopStatusTimer);
     <div class="toolbar">
       <div class="toolbar-group">
         <ScButton type="primary" :disabled="busy" @click="openCreate">
+          <ScIcon name="foldersync" />
           {{ $t("sync.folders.create") }}
         </ScButton>
         <ScButton :disabled="busy" @click="restoreFolders">
+          <ScIcon name="folderarrowdown" />
           {{ $t("sync.folders.restoreFromServer") }}
         </ScButton>
       </div>

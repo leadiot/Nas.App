@@ -1,4 +1,5 @@
-// 远端空间移动能力：非私密跨空间「移动到…」、可选子目录「移入私密」、同名覆盖确认与口令解锁。
+// 远端空间移动能力：跨空间「移动到…」/「移出私密」、仅私密目录的「移动到」、
+// 非私密可选子目录「移入私密」、同名覆盖确认与口令解锁。
 // 目标目录采用懒加载树（ScTree），每层按需分页拉取直接子目录，不做全树扫描。
 import { computed, reactive, ref } from "vue";
 import {
@@ -22,7 +23,11 @@ import {
 } from "@/composables/useRemoteCapabilities";
 import { SPACE_LABEL_KEY } from "@/composables/useRemoteExplorer";
 
-const MOVE_MODE = Object.freeze({ MOVE: "move", MOVE_IN_SECRET: "moveInSecret" });
+const MOVE_MODE = Object.freeze({
+  MOVE: "move",
+  MOVE_IN_SECRET: "moveInSecret",
+  MOVE_WITHIN_SECRET: "moveWithinSecret",
+});
 
 /**
  * @param {string} space devices / public / secret
@@ -107,6 +112,7 @@ export function useRemoteMove(space, getSecret, options = {}) {
     conflictNames.value = [];
     mode.value = nextMode;
     pendingSpaces = nextMode === MOVE_MODE.MOVE_IN_SECRET
+      || nextMode === MOVE_MODE.MOVE_WITHIN_SECRET
       ? SECRET_TARGET_SPACES
       : MOVE_TARGET_SPACES;
     moveOpen.value = true;
@@ -180,6 +186,14 @@ export function useRemoteMove(space, getSecret, options = {}) {
     startTargets(MOVE_MODE.MOVE);
   }
 
+  /** 私密空间内重选目录：目标树仅列私密空间，不触发离开私密确认。 */
+  function requestMoveWithinSecret() {
+    const ids = getSelectedIds();
+    if (!ids.length || busy.value) return;
+    pendingIds = [...ids];
+    startTargets(MOVE_MODE.MOVE_WITHIN_SECRET);
+  }
+
   /** 执行移动：先做服务端同名冲突预检，再由用户确认是否覆盖。 */
   async function proceedMove(overwrite) {
     const secret = currentSecret();
@@ -207,9 +221,9 @@ export function useRemoteMove(space, getSecret, options = {}) {
     }
   }
 
-  // 从私密空间经「移动到」离开私密保护前要求二次确认；「移入私密」目标是私密，无需确认
+  // 仅「移出私密」离开私密保护前要求二次确认；「移入私密」与「移动到」（私密内）均无需确认
   function needLeaveSecretConfirm() {
-    return space === REMOTE_SPACES.SECRET && mode.value !== MOVE_MODE.MOVE_IN_SECRET;
+    return space === REMOTE_SPACES.SECRET && mode.value === MOVE_MODE.MOVE;
   }
 
   function confirmMove() {
@@ -286,6 +300,7 @@ export function useRemoteMove(space, getSecret, options = {}) {
     requestMoveInSecret,
     onUnlocked,
     requestMove,
+    requestMoveWithinSecret,
     confirmMove,
     confirmLeaveSecret,
     cancelLeaveSecret,
@@ -299,5 +314,6 @@ export function useRemoteMove(space, getSecret, options = {}) {
     busy,
     requestMoveInSecret,
     requestMove,
+    requestMoveWithinSecret,
   };
 }

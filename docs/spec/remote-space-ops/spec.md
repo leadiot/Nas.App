@@ -131,7 +131,8 @@
 
 - 服务端 `POST /Api/NasResFile/Move`（或复用已映射的 `MoveAsync` 动作）：入参 `{ ids, dir_id, overwrite, secret? }`；目标私密时要求 `secret` 并走 `NasResSecretService` 门禁，其余空间仅 Terminal 鉴权；`MoveAsync` 的引擎内硬校验兜底，跨空间移动按目标空间校验路径归属；
 - 客户端 `remote_move(space, ids, target_dir_id, secret?)` + 目标目录选择器（弹层列出可选目录树，含当前空间根目录；跨空间目标按产品需要决定是否开放）；
-- 双端设备 / 公共 / 私密页选中项新增「移动到…」，私密目标要求先解锁。
+- 双端设备 / 公共 / 私密页选中项新增「移动到…」，私密目标要求先解锁；
+- **私密空间移动入口拆分（用户确认）**：原「移动到…」（目标树仅公共 / 设备、离开私密前二次确认）在私密页改标「移出私密」（`files.private.moveOutSecret`）；另增「移动到…」（`MOVE_WITHIN_SECRET` / `TOOLBAR_ACTION.MOVE_WITHIN_SECRET`），目标树仅列私密空间（`SECRET_TARGET_SPACES`），不弹离开私密确认，走 `remoteMove` + 有效私密令牌完成重选目录；双端工具条与顶栏「更多」菜单口径一致。
 
 ### 5.4 移动日志规则（已确认）
 
@@ -198,7 +199,7 @@
 7. 每次移动仅写一条 `NasOptEnums.Move` 日志，`src` 为源完整路径、`path` 为目标完整路径；跨目录时源链与目标链各有一条 `nas_log_folder` 分发，失败回滚不留日志，移入私密时日志不泄露 `/Secret/...` 路径与文件名；
 8. 锁屏后私密令牌、票据、上传任务与预览缓存均清空；
 9. 移动端设备 / 公共 / 私密页操作入口与桌面端口径一致，无重复列表代码复制；
-10. 移动端顶栏「更多」菜单含创建目录 / 上传 / 移动到 / 移入私密（非私密）/ 锁定（私密）及选择 / 全选 / 反选 / 退出选择，刷新常驻；长按行或菜单「选择」可进入多选态，全选 / 反选只对当前已加载条目生效且未进入选择态时置灰，勾选后移动到 / 移入私密生效并在成功后退出选择态，未勾选时两项置灰；左滑无重复移动入口。
+10. 移动端顶栏「更多」菜单含创建目录 / 上传 / 移动到 → 移入私密（设备、公共）或 移动到 → 移出私密（私密）/ 更名 / 删除 / 锁定（私密）及选择 / 全选 / 反选 / 退出选择，刷新常驻；长按行或菜单「选择」可进入多选态，全选 / 反选只对当前已加载条目生效且未进入选择态时置灰；勾选后移动到 / 移入私密 / 移出私密 / 删除生效，恰好勾选 1 项时更名生效，操作成功后退出选择态，未勾选时这几项置灰；更名 / 删除同样遵循条目级写权限，删除项以危险色标注；左滑保留单条详情 / 分享 / 改名 / 删除，无重复移动入口。
 
 ## 9. 风险与兼容
 
@@ -248,7 +249,7 @@
 - 同层文件（非目录条目）不受删改限制（规则表 `DirectoryOnly`）。
 - **打标签**遵循同一套条目级写权限（`canModifyEntry`），且**只有文档**（`FILE_TYPE.DOC`）可打标签；批量入口要求选择集中至少含一个文档，目录不参与标签。
 - `/Devices`、`/Public`、`/Secret` 三个根节点本身同时是路径绑定锚点，固定不可删除 / 改名 / 移动。
-- 删除 / 改名入口本次已开放：桌面工具栏与移动端左滑按 `useRemoteCapabilities` 的 `rename` / `delete` 与 `useRemoteExplorer::canModify`（设备根层级为 false）统一驱动，服务端仍有硬校验。
+- 删除 / 改名入口本次已开放：桌面工具栏与移动端顶栏「更多」菜单、左滑按 `useRemoteCapabilities` 的 `rename` / `delete` 与 `useRemoteExplorer::canModify`（设备根层级为 false）统一驱动，服务端仍有硬校验。
 - 服务端统一校验点（不依赖前端）：所有写校验只查 `Nas.Server/Res/File/NasResSpacePolicy.cs` 的静态规则表（详见 §14），层级由 `NasEnv` 纯路径谓词推导，不持久化到 `nas_res_file`：
   - `NasResUploadService.ValidateAuth`（上传默认 `Operation.Upload`、建目录传 `Operation.Create`）；
   - `NasResFileWriteService.AddAsync`（`Create`）、`BuildMovePlanAsync`（目标 `MoveTarget` + 源 `MoveSource`）；`NasResFileService.UpdateAsync`（`Rename`）、`DeleteAsync`（`Delete`）。
@@ -261,8 +262,8 @@
 |---|---|---|
 | 6 | 未设口令时「移入私密」维持先设口令 | 不在目标选择流程顺带设置口令，`requestMoveInSecret` 先弹 `SecretPasscodeDialog` |
 | 7 | 2 GB 单文件上限维持仅手动上传生效 | 同步上传沿用旧口径，`NasResUploadConst.MAX_UPLOAD_SIZE` 仅作用于 `/Api/NasResUpload/*` |
-| 10 | 根目录与设备一级目录不可删改；本次开放删除 / 改名入口 | `NasResSpacePolicy` + `NasApiState.SpaceRootReadonly` 服务端硬校验；`useRemoteCapabilities` 的 `rename` / `delete` 与 `useRemoteExplorer::canModify` 驱动双端入口（桌面工具栏 + 移动端左滑） |
-| 11 | 从私密移出到公共 / 设备需二次确认 | `useRemoteMove` 的 `leaveSecretOpen` 与 `RemoteMoveDialogs` 中的 `files.remote.leaveSecretTitle` / `leaveSecretConfirm` 弹层，确认后才执行移动 |
+| 10 | 根目录与设备一级目录不可删改；本次开放删除 / 改名入口 | `NasResSpacePolicy` + `NasApiState.SpaceRootReadonly` 服务端硬校验；`useRemoteCapabilities` 的 `rename` / `delete` 与 `useRemoteExplorer::canModify` 驱动双端入口（桌面工具栏 + 移动端顶栏菜单与左滑） |
+| 11 | 从私密移出到公共 / 设备需二次确认；另提供仅私密目录的「移动到」 | `useRemoteMove` 的 `leaveSecretOpen` 与 `RemoteMoveDialogs` 中的 `files.remote.leaveSecretTitle` / `leaveSecretConfirm` 弹层仅由「移出私密」（`MOVE`）触发；私密「移动到」（`MOVE_WITHIN_SECRET`）目标树限 `SECRET_TARGET_SPACES`，不弹该确认 |
 | 12 | 上行 `Move=14` 折算口径暂不统一 | `PostHashAsync` 下行 Move 分支保持打开；`PostFileAsync` 的 `dto.src` 折算维持注释，待客户端上行移动日志启用时再统一 |
 
 ## 14. 静态写权限策略（用户确认：按空间固定的静态规则）
@@ -317,7 +318,7 @@ services.AddScoped<NasResSecretService>(); // ApiService 派生类，被 NasResS
 
 - **单行不换行**：所有共用 `.toolbar` / `.toolbar-group` 的列表页统一 `flex-wrap: nowrap`，保持 `overflow: visible` 以免裁切弹出菜单；桌面窗口最小宽度 800px 足够容纳常驻项。`.toolbar-text` 单行省略且不挤压动作组。
 - **溢出动作收进「更多」**：新增通用 `ScToolbarActions.vue`（`actions` + `primaryKeys` + `@select`），动作仅以 key 标识、文案全部走 `labelKey` 状态化渲染。动作键与远端常驻项集中在 `src/enums.js` 的 `TOOLBAR_ACTION` / `REMOTE_TOOLBAR_PRIMARY_KEYS`。
-- **远端三视图单一来源**：`useRemoteToolbarActions.js` 统一生成设备 / 公共 / 私密的动作清单与分发；常驻「上级 / 新建文件夹 / 上传」，其余「移入私密 / 移动到 / 添加标签 / 更名 / 删除」进入「更多」菜单并保留各自的禁用与危险态。同步日志页的「清空」同样收进「更多」。
+- **远端三视图单一来源**：`useRemoteToolbarActions.js` 统一生成设备 / 公共 / 私密的动作清单与分发；常驻「上级 / 新建文件夹 / 上传」，其余按顺序「移动到 → 移入私密（设备、公共）/ 移动到 → 移出私密（私密）/ 添加标签 / 更名 / 删除」进入「更多」菜单并保留各自的禁用与危险态。同步日志页的「清空」同样收进「更多」。
 - **更名同步 `label`**：`nas_res_file.label` 为展示名称，与 `name` 同步。`NasResFileService.UpdateAsync` 在 `Adapt` 后强制 `dao.label = model.name`；Rust `rename_item` 的 PUT 载荷同步写入 `label`；同步下行 `NasFolderService` 的 `UpdateResDirDao` / `UpdateResFileDao` 与复制覆盖路径同步更新 `label`，避免界面仍显示旧名。
 
 ## 18. JWT 中间件忽略规则与上传鉴权上下文

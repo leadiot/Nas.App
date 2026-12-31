@@ -1,4 +1,4 @@
-<!-- 远端移动统一弹层组：目标目录懒加载树（跨空间 / 仅移入私密含私密）、口令、移出私密与同名覆盖确认。 -->
+<!-- 远端移动统一弹层组：目标目录懒加载树（跨空间 / 仅私密）、口令、移出私密与同名覆盖确认。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";

@@ -17,8 +17,8 @@ export const REMOTE_ROOT_PATH = Object.freeze({
   [REMOTE_SPACES.SECRET]: "/Secret",
 });
 
-// 目标目录选择器空间范围：通用「移动到」仅列公共 / 设备（进入私密由独立的「移入私密」操作）；
-// 「移入私密」仅列私密目录。
+// 目标目录选择器空间范围：非私密「移动到」/ 私密「移出私密」仅列公共 / 设备；
+// 「移入私密」与私密「移动到」仅列私密目录。
 export const MOVE_TARGET_SPACES = Object.freeze([
   REMOTE_SPACES.PUBLIC,
   REMOTE_SPACES.DEVICES,
