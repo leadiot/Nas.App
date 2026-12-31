@@ -110,6 +110,30 @@ export const scExamples = [
     component: example(() => import("./ListExample.vue")),
   },
   {
+    key: "checkbox",
+    name: "ScCheckbox",
+    group: "base",
+    component: example(() => import("./CheckboxExample.vue")),
+  },
+  {
+    key: "radio",
+    name: "ScRadio",
+    group: "base",
+    component: example(() => import("./RadioExample.vue")),
+  },
+  {
+    key: "thumbnail",
+    name: "ScThumbnail",
+    group: "base",
+    component: example(() => import("./ThumbnailExample.vue")),
+  },
+  {
+    key: "avatar",
+    name: "ScAvatar",
+    group: "base",
+    component: example(() => import("./AvatarExample.vue")),
+  },
+  {
     key: "switch",
     name: "ScSwitch",
     group: "base",

@@ -7,6 +7,7 @@
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import ScSelect from "@/components/ScSelect.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from "vue";
 import ScDialog from "@/components/ScDialog.vue";
@@ -521,9 +522,8 @@ onBeforeUnmount(() => {
           class="ml-row" :class="{ selected: selectMode && isSelected(row), failed: isFailed(row), dir: row.type === FILE_TYPE.DIR }"
           :aria-label="row.name" @click="onRowClick(row)">
           <template #leading>
-            <span v-if="selectMode" class="ml-check" :class="{ on: isSelected(row) }" aria-hidden="true">
-              <ScIcon :name="isSelected(row) ? 'check' : 'circle'" />
-            </span>
+            <ScCheckbox v-if="selectMode" :checked="isSelected(row)" :aria-label="row.name"
+              @click.stop="toggle(row)" />
           </template>
           <template #icon><ScIcon :name="rowIconName(row)" /></template>
           <span class="cell-title" :title="row.name">{{ row.name }}</span>
@@ -724,27 +724,6 @@ onBeforeUnmount(() => {
 .ml-folder-filter .sc-button--link {
   color: var(--sc-primary);
   font-weight: 600;
-}
-
-.ml-check {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  color: var(--sc-on-surface-hint);
-}
-
-.ml-check svg {
-  width: 20px;
-  height: 20px;
-}
-
-.ml-check.on {
-  background: var(--sc-primary);
-  color: var(--sc-on-primary);
 }
 
 /* 右侧状态区：时间与结果右对齐，扫读时与左侧文件名形成清晰对照 */

@@ -1,6 +1,7 @@
 <!-- 通话记录：Nas.Android 依赖系统 ContentProvider，Web 端降级为 JSON 导入查看。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
@@ -155,7 +156,7 @@ onDeactivated(() => {
       <ScListItem v-for="row in visible" :key="rowId(row)"
         :active="selected.includes(rowId(row))" :arrow="false" class="ac-row" @click="toggleSelect(row)">
         <template #leading>
-          <input type="checkbox" class="ap-check" :checked="selected.includes(rowId(row))"
+          <ScCheckbox :checked="selected.includes(rowId(row))"
             @click.stop="toggleSelect(row)" />
         </template>
         <span class="cell-body">
@@ -199,7 +200,7 @@ onDeactivated(() => {
   background: var(--sc-row);
 }
 
-:deep(.ac-row .ap-check) {
+:deep(.ac-row .sc-checkbox) {
   margin-top: 3px;
 }
 

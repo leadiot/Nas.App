@@ -1,6 +1,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import ScButton from "@/components/ScButton.vue";
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import ScIcon from "@/components/ScIcon.vue";
 
 const props = defineProps({
@@ -70,15 +71,14 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
         :key="column.key"
         class="column-row"
       >
-        <label class="column-label">
-          <input
-            type="checkbox"
+        <span class="column-label">
+          <ScCheckbox
             :checked="column.visible"
             :disabled="column.visible && visibleCount <= 1"
             @change="$emit('toggle', column)"
           />
           <span>{{ $t(column.label) }}</span>
-        </label>
+        </span>
         <div class="column-actions">
           <button
             type="button"

@@ -64,27 +64,6 @@
   text-align: left;
 }
 
-.ap-check {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--sc-primary);
-}
-
-.ap-avatar {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--sc-primary);
-  color: var(--sc-on-primary);
-  font-size: 17px;
-  font-weight: 700;
-}
-
 .ap-star {
   flex: none;
   color: var(--sc-primary);
@@ -224,12 +203,6 @@
   gap: 8px;
   padding: 24px 16px 16px;
   text-align: center;
-}
-
-.ap-detail-hero .ap-avatar {
-  width: 72px;
-  height: 72px;
-  font-size: 30px;
 }
 
 .ap-detail-hero .ap-hero-name {

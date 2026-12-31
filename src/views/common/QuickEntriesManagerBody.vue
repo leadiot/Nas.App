@@ -52,7 +52,7 @@ defineExpose({ init, collect });
         :aria-pressed="item.visible !== false"
         @click="item.visible = item.visible === false"
       >
-        <ScIcon :name="item.visible !== false ? 'check_box_outline' : 'check_box_outline_blank'" :size="20" />
+        <ScIcon :name="item.visible !== false ? 'check_box' : 'check_box_outline_blank'" :size="20" />
       </button>
       <span class="qm-icon"><ScIcon :name="item.icon" :size="20" /></span>
       <span class="qm-copy">

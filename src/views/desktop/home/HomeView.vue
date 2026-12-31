@@ -15,6 +15,7 @@ import ScCard from "@/components/ScCard.vue";
 import ScSegmented from "@/components/ScSegmented.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
+import ScThumbnail from "@/components/ScThumbnail.vue";
 import { accessHistoryList, homeTicker, syncLogList } from "@/api";
 import { useQuickEntries } from "@/composables/useQuickEntries";
 import { usePageToast } from "@/composables/useToast";
@@ -119,16 +120,6 @@ function tickerImage(path) {
   }
 }
 
-function onTickerImageError(index) {
-  const item = ticker.value[index];
-  if (!item) {
-    return;
-  }
-  ticker.value[index] = item.label || item.value
-    ? { ...item, image: "" }
-    : { ...DEFAULT_TICKER[index % DEFAULT_TICKER.length] };
-}
-
 async function loadTicker() {
   try {
     const items = await homeTicker();
@@ -218,7 +209,7 @@ onActivated(() => {
     <ScCard flush :aria-label="$t('home.section.ticker')">
       <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
         <div v-for="(card, index) in cards" :key="index" class="ticker-card">
-          <img v-if="card.image" :src="card.image" class="ticker-image" alt="" @error="onTickerImageError(index)" />
+          <ScThumbnail v-if="card.image" class="ticker-image" :src="card.image" :placeholder-size="40" />
           <div v-if="card.image" class="ticker-shade" />
           <div v-if="!card.fullImage" class="ticker-content" :class="{ 'on-image': card.image }">
             <span class="ticker-icon-wrap">
@@ -346,7 +337,6 @@ onActivated(() => {
   left: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 
 .ticker-shade {

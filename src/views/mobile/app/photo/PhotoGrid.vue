@@ -1,7 +1,8 @@
 <!-- 移动端照片网格：3 列缩略图、lazy、选择态、解析角标与长按动作。 -->
 <script setup>
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import ScIcon from "@/components/ScIcon.vue";
-import { reactive } from "vue";
+import ScThumbnail from "@/components/ScThumbnail.vue";
 
 const props = defineProps({
   photos: { type: Array, default: () => [] },
@@ -14,32 +15,20 @@ const props = defineProps({
 });
 
 const emit = defineEmits(["open", "select", "longpress"]);
-const broken = reactive(new Set());
-const useFallback = reactive(new Set());
 let pressTimer = null;
 let pressPoint = null;
 let suppressClick = false;
 
-function srcOf(item) {
+function thumbSrc(item) {
   const id = String(item.resId ?? "");
-  if (broken.has(id)) {
-    return "";
-  }
-  if (useFallback.has(id)) {
-    return props.fallbackUrl(id) || "";
-  }
-  return props.thumbUrl(id) || props.fallbackUrl(id);
+  return props.thumbUrl(id) || props.fallbackUrl(id) || "";
 }
 
-function onImageError(item) {
+function thumbFallback(item) {
   const id = String(item.resId ?? "");
-  const first = props.thumbUrl(id);
-  const fallback = props.fallbackUrl(id);
-  if (first && fallback && first !== fallback && !useFallback.has(id)) {
-    useFallback.add(id);
-    return;
-  }
-  broken.add(id);
+  const first = props.thumbUrl(id) || "";
+  const second = props.fallbackUrl(id) || "";
+  return first && second && first !== second ? second : "";
 }
 
 function cancelPress() {
@@ -97,26 +86,20 @@ function isSelected(item) {
       @pointerleave="cancelPress"
       @pointercancel="cancelPress"
     >
-      <img
-        v-if="srcOf(item)"
+      <ScThumbnail
         class="mp-card__img"
-        :src="srcOf(item)"
+        :src="thumbSrc(item)"
+        :fallback="thumbFallback(item)"
         :alt="item.name || ''"
-        loading="lazy"
-        @error="onImageError(item)"
       />
-      <span v-else class="mp-card__broken"><ScIcon name="image" /></span>
 
-      <span
+      <ScCheckbox
         v-if="selectMode"
         class="mp-card__check"
-        :class="{ 'mp-card__check--on': isSelected(item) }"
-        role="checkbox"
-        :aria-checked="isSelected(item)"
+        :checked="isSelected(item)"
         :aria-label="$t('photo.action.select')"
-      >
-        <ScIcon v-if="isSelected(item)" name="check" :size="16" />
-      </span>
+        @click.stop="onClick(item, index)"
+      />
 
       <span class="mp-card__badges">
         <span v-if="parseStatus(item) === 'processing'" class="mp-card__badge">{{ $t("photo.status.processing") }}</span>
@@ -154,37 +137,19 @@ function isSelected(item) {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 
-.mp-card__broken {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  color: var(--sc-on-surface-hint);
-}
-
-.mp-card__check {
+.mp-card__check.mp-card__check {
   position: absolute;
   top: 4px;
   left: 4px;
   box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid #fff;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.36);
-  color: #fff;
+  width: 24px;
+  height: 24px;
+  padding: 2px;
+  border-radius: var(--sc-radius-sm);
+  background: rgba(0, 0, 0, 0.45);
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
-}
-
-.mp-card__check--on {
-  border-color: var(--sc-primary);
-  background: var(--sc-primary);
 }
 
 .mp-card__badges {

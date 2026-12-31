@@ -1,9 +1,10 @@
 <!-- 桌面端照片网格：自适应列数、缩略图 lazy、选择态、解析角标与行内弹出菜单。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
-import { ref } from "vue";
+import ScThumbnail from "@/components/ScThumbnail.vue";
 import { fileMetaCaps } from "@/composables/useFileMeta";
 import { t } from "@/i18n";
 
@@ -21,29 +22,17 @@ const props = defineProps({
 });
 
 const emit = defineEmits(["open", "select", "action"]);
-const broken = ref(new Set());
-const useFallback = ref(new Set());
 
-function srcOf(item) {
+function thumbSrc(item) {
   const id = String(item.resId ?? "");
-  if (broken.value.has(id)) {
-    return "";
-  }
-  if (useFallback.value.has(id)) {
-    return props.fallbackUrl(id) || "";
-  }
-  return props.thumbUrl(id) || props.fallbackUrl(id);
+  return props.thumbUrl(id) || props.fallbackUrl(id) || "";
 }
 
-function onImageError(item) {
+function thumbFallback(item) {
   const id = String(item.resId ?? "");
-  const first = props.thumbUrl(id);
-  const fallback = props.fallbackUrl(id);
-  if (first && fallback && first !== fallback && !useFallback.value.has(id)) {
-    useFallback.value.add(id);
-    return;
-  }
-  broken.value.add(id);
+  const first = props.thumbUrl(id) || "";
+  const second = props.fallbackUrl(id) || "";
+  return first && second && first !== second ? second : "";
 }
 
 function menuItems(item) {
@@ -98,26 +87,20 @@ function isSelected(item) {
       :class="{ 'photo-card--selected': isSelected(item) }"
       @click="onClick(item, index)"
     >
-      <img
-        v-if="srcOf(item)"
+      <ScThumbnail
         class="photo-card__img"
-        :src="srcOf(item)"
+        :src="thumbSrc(item)"
+        :fallback="thumbFallback(item)"
         :alt="labelOf(item, index)"
-        loading="lazy"
-        @error="onImageError(item)"
       />
-      <span v-else class="photo-card__broken"><ScIcon name="image" /></span>
 
-      <span
+      <ScCheckbox
         v-if="selectMode"
         class="photo-card__check"
-        :class="{ 'photo-card__check--on': isSelected(item) }"
-        role="checkbox"
-        :aria-checked="isSelected(item)"
+        :checked="isSelected(item)"
         :aria-label="$t('photo.action.select')"
-      >
-        <ScIcon v-if="isSelected(item)" name="check" :size="16" />
-      </span>
+        @click.stop="onClick(item, index)"
+      />
 
       <span class="photo-card__badges">
         <span v-if="parseStatus(item) === 'processing'" class="photo-card__badge">
@@ -188,40 +171,20 @@ function isSelected(item) {
 .photo-card__img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  display: block;
   border-radius: 6px;
 }
 
-.photo-card__broken {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  color: var(--sc-on-surface-hint);
-}
-
-.photo-card__check {
+.photo-card__check.photo-card__check {
   position: absolute;
   top: 6px;
   left: 6px;
   box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid #fff;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.36);
-  color: #fff;
+  width: 24px;
+  height: 24px;
+  padding: 2px;
+  border-radius: var(--sc-radius-sm);
+  background: rgba(0, 0, 0, 0.45);
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
-}
-
-.photo-card__check--on {
-  border-color: var(--sc-primary);
-  background: var(--sc-primary);
 }
 
 .photo-card__badges {

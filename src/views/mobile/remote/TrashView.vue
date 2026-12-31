@@ -3,6 +3,7 @@
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import { onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScInput from "@/components/ScInput.vue";
@@ -207,9 +208,8 @@ async function confirmClear() {
           :arrow="false" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'" :aria-label="row.name"
           @click="toggle(row)">
           <template #leading>
-            <span class="mt-check" :class="{ on: isSelected(row) }" aria-hidden="true">
-              <ScIcon :name="isSelected(row) ? 'check' : 'circle'" />
-            </span>
+            <ScCheckbox :checked="isSelected(row)" :aria-label="row.name"
+              @click.stop="toggle(row)" />
           </template>
           <template #icon>
             <ScIcon :name="fileIconName(row)" />
@@ -265,28 +265,6 @@ async function confirmClear() {
 
 .mt-search__group :deep(.sc-input) {
   flex: 1;
-}
-
-.mt-check {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--sc-outline);
-  border-radius: 50%;
-  color: var(--sc-on-primary);
-}
-
-.mt-check svg {
-  width: 14px;
-  height: 14px;
-}
-
-.mt-check.on {
-  border-color: var(--sc-primary);
-  background: var(--sc-primary);
 }
 
 .mt-name {

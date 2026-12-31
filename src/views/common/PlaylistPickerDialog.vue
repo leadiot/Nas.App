@@ -6,7 +6,7 @@
 import { computed, ref, watch } from "vue";
 import ScButton from "@/components/ScButton.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import ScIcon from "@/components/ScIcon.vue";
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import { musicAdd, musicItems, musicList } from "@/api";
@@ -97,8 +97,8 @@ watch(
       <ScListItem v-for="row in rows" :key="row.id" :arrow="false" :title="row.name"
         :subtitle="`${row.qty ?? 0} ${$t('app.music.songs')}`" @click="toggle(row.id)">
         <template #leading>
-          <ScIcon :name="selected.includes(row.id) ? 'check' : 'circle'" :size="18"
-            :color="selected.includes(row.id) ? 'var(--sc-primary)' : 'var(--sc-on-surface-hint)'" />
+          <ScCheckbox :checked="selected.includes(row.id)" :aria-label="row.name"
+            @click.stop="toggle(row.id)" />
         </template>
       </ScListItem>
       <template #empty><p class="picker-empty">{{ $t("app.music.pickerEmpty") }}</p></template>

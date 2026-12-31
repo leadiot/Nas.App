@@ -15,6 +15,7 @@ import ScListItem from "@/components/ScListItem.vue";
 import ScProgress from "@/components/ScProgress.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScScanner from "@/components/ScScanner.vue";
+import ScAvatar from "@/components/ScAvatar.vue";
 import { getSetting, otpDelete, otpGet, otpImport, otpList, otpSave, otpSync, setSetting } from "@/api";
 import { usePageToast } from "@/composables/useToast";
 import { t } from "@/i18n";
@@ -537,7 +538,7 @@ onBeforeUnmount(() => {
         </button>
       </template>
       <ScCard bare class="totp-info-card">
-        <span class="ap-avatar totp-hero-avatar">{{ initial(current) }}</span>
+        <ScAvatar :size="80" :name="initial(current)" />
         <span class="totp-hero-issuer">{{ current?.issuer || $t("app.totp.untitled") }}</span>
         <span class="totp-hero-account">{{ current?.account }}</span>
         <span class="totp-code">{{ displayCode }}</span>
@@ -673,12 +674,6 @@ onBeforeUnmount(() => {
   border-width: 0.5px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   text-align: center;
-}
-
-.totp-hero-avatar {
-  width: 80px;
-  height: 80px;
-  font-size: 36px;
 }
 
 .totp-hero-issuer {

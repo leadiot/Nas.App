@@ -15,6 +15,7 @@ import ScIcon from "@/components/ScIcon.vue";
 import ScList from "@/components/ScList.vue";
 import ScListItem from "@/components/ScListItem.vue";
 import ScSegmented from "@/components/ScSegmented.vue";
+import ScThumbnail from "@/components/ScThumbnail.vue";
 import {
   accessHistoryList,
   homeTicker,
@@ -96,16 +97,6 @@ function tickerImage(path) {
   } catch {
     return value;
   }
-}
-
-function onTickerImageError(index) {
-  const item = ticker.value[index];
-  if (!item) {
-    return;
-  }
-  ticker.value[index] = item.label || item.value
-    ? { ...item, image: "" }
-    : { ...DEFAULT_TICKER[index % DEFAULT_TICKER.length] };
 }
 
 async function loadTicker() {
@@ -203,7 +194,7 @@ onActivated(() => {
     <ScCard flush class="ticker-panel">
       <div ref="tickerTrack" class="ticker-track" @scroll.passive="onTickerScroll">
         <div v-for="(card, index) in cards" :key="index" class="ticker-card">
-          <img v-if="card.image" :src="card.image" class="ticker-image" alt="" @error="onTickerImageError(index)" />
+          <ScThumbnail v-if="card.image" class="ticker-image" :src="card.image" :placeholder-size="40" />
           <div v-if="!card.fullImage" class="ticker-content">
             <span class="ticker-icon-wrap">
               <ScIcon :name="card.icon || 'draft'" />
@@ -331,7 +322,6 @@ onActivated(() => {
   left: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 
 .ticker-content {

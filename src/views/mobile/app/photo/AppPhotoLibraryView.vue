@@ -11,6 +11,7 @@ import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScTabs from "@/components/ScTabs.vue";
+import ScThumbnail from "@/components/ScThumbnail.vue";
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref, watch } from "vue";
 import { photoGroups } from "@/api";
 import {
@@ -560,11 +561,10 @@ onDeactivated(() => {
             class="mp-group-card"
             @click="lib.openGroup(row)"
           >
-            <img
+            <ScThumbnail
               v-if="row.cover"
               class="mp-group-card__cover"
               :src="row.cover"
-              loading="lazy"
               alt=""
             />
             <span v-else class="mp-group-card__icon">

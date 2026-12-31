@@ -11,6 +11,7 @@
  -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
@@ -605,13 +606,11 @@ function onRowKeydown(event, row) {
         @click="toggleCandidate(item.path)"
       >
         <template #leading>
-          <!-- prevent 阻止原生勾选切换（checked 完全由 selected 控制），
-               stop 避免冒泡到行按钮造成一次点击切换两次。 -->
-          <input
-            type="checkbox"
+          <!-- checked 完全由 selected 控制；stop 避免冒泡到行按钮造成一次点击切换两次。 -->
+          <ScCheckbox
             :checked="!!selected[item.path]"
             :aria-label="item.name"
-            @click.stop.prevent="toggleCandidate(item.path)"
+            @click.stop="toggleCandidate(item.path)"
           />
         </template>
       </ScListItem>

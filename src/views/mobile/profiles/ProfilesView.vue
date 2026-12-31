@@ -15,6 +15,7 @@ import ScSwitch from "@/components/ScSwitch.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import ScChoiceDialog from "@/components/ScChoiceDialog.vue";
 import ScPage from "@/components/ScPage.vue";
+import ScAvatar from "@/components/ScAvatar.vue";
 import MobileDocViewer from "@/components/MobileDocViewer.vue";
 import { getAppInfo, getConfig } from "@/api";
 import { localeOptions, localePreference, setLocale, t } from "@/i18n";
@@ -401,9 +402,7 @@ async function handleLogout() {
     <!-- 用户信息：原生风格的圆形头像 + 两行资料 -->
     <ScCard>
       <div class="profile">
-        <span class="avatar">
-          <ScIcon name="person" />
-        </span>
+        <ScAvatar :size="56" icon="person" alt="用户头像" />
         <div class="profile-text">
           <p class="name">{{ displayName || "—" }}</p>
           <p class="code">{{ userCodes || "—" }}</p>
@@ -617,24 +616,12 @@ async function handleLogout() {
 </template>
 
 <style scoped>
-/* 用户资料：圆形头像 + 两行资料，对齐 Nas.Android 账号头图 */
+/* 用户资料：圆形头像（ScAvatar）+ 两行资料，对齐 Nas.Android 账号头图 */
 .profile {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--sc-space-3);
-}
-
-.avatar {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--sc-primary-soft);
-  color: var(--sc-primary);
 }
 
 .profile-text {

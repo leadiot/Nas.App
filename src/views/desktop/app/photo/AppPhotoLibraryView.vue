@@ -8,6 +8,7 @@ import ScInputGroup from "@/components/ScInputGroup.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScTabs from "@/components/ScTabs.vue";
+import ScThumbnail from "@/components/ScThumbnail.vue";
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref, watch } from "vue";
 import { photoGroups } from "@/api";
 import {
@@ -510,7 +511,7 @@ onDeactivated(() => {
             class="pl-group-card"
             @click="lib.openGroup(row)"
           >
-            <img v-if="row.cover" class="pl-group-card__cover" :src="row.cover" loading="lazy" alt="" />
+            <ScThumbnail v-if="row.cover" class="pl-group-card__cover" :src="row.cover" alt="" />
             <span v-else class="pl-group-card__icon"><ScIcon :name="groupIcon()" :size="28" :filled="false" /></span>
             <span class="pl-group-card__body">
               <span class="pl-group-card__name">{{ groupDisplay(row) }}</span>

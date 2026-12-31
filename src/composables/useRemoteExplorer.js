@@ -316,6 +316,8 @@ export function useRemoteExplorer(options = {}) {
     loading: table.loading,
     error: table.error,
     selectedIds: table.selectedIds,
+    allSelected: table.allSelected,
+    toggleAll: table.toggleAll,
     // 检索
     keyword,
     key,

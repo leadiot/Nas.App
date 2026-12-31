@@ -1,13 +1,16 @@
 <!--
- * 远端空间移动端列表：原生行样式，左滑露出「详情 / 分享 / 移动 / 移入私密 / 改名 / 删除」（按空间能力与层级过滤），
+ * 远端空间移动端列表：顶栏「更多」弹出菜单统一承载创建目录 / 上传 / 移动到 / 移入私密 / 锁定，
+ * 以及选择 / 全选 / 反选 / 退出选择（刷新常驻）；长按行进入多选态，勾选后可移动；
+ * 左滑露出「详情 / 分享 / 改名 / 删除」（按空间能力与层级过滤）；
  * 点目录进入、点文件预览；目录内底部固定「返回上层」。
  -->
 <script setup>
 import ScBreadcrumb from "@/components/ScBreadcrumb.vue";
 import ScActionSheet from "@/components/ScActionSheet.vue";
 import ScButton from "@/components/ScButton.vue";
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import ScDialog from "@/components/ScDialog.vue";
-import { computed, onActivated, onDeactivated, onMounted, reactive, ref, watch } from "vue";
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
 import ScInput from "@/components/ScInput.vue";
 import ScInputGroup from "@/components/ScInputGroup.vue";
@@ -16,6 +19,7 @@ import ScListItem from "@/components/ScListItem.vue";
 import ScLoadMore from "@/components/ScLoadMore.vue";
 import ScPage from "@/components/ScPage.vue";
 import ScPanel from "@/components/ScPanel.vue";
+import ScPopupMenu from "@/components/ScPopupMenu.vue";
 import ScSwipeRow from "@/components/ScSwipeRow.vue";
 import { closeOpenSwipe } from "@/composables/useSwipe";
 import { remoteDownloadUrl, secretTicket } from "@/api";
@@ -24,7 +28,7 @@ import { goTo as goPage } from "@/navigate";
 import { setMobileTitle } from "@/mobileNav";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "@/views/common/filePreview";
 import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplorer";
-import { remoteCapabilities } from "@/composables/useRemoteCapabilities";
+import { REMOTE_SPACES, remoteCapabilities } from "@/composables/useRemoteCapabilities";
 import { useRemoteUpload } from "@/composables/useRemoteUpload";
 import { useRemoteMove } from "@/composables/useRemoteMove";
 import RemoteMoveDialogs from "@/views/common/RemoteMoveDialogs.vue";
@@ -64,6 +68,8 @@ const {
   loading,
   error,
   selectedIds,
+  allSelected,
+  toggleAll,
   keyword,
   key,
   busy,
@@ -80,6 +86,7 @@ const {
   applySearch,
   clearSearch,
   canModifyEntry,
+  canModifySelection,
   openCreate,
   openRename,
   openDelete,
@@ -115,6 +122,7 @@ const {
     notice.value = t(mode === "moveInSecret"
       ? "files.remote.moveToSecretSuccess"
       : "files.remote.moveSuccess");
+    exitSelectMode();
     await load();
   },
   onUnauthorized: () => emit("unauthorized"),
@@ -149,16 +157,18 @@ onActivated(() => {
 
 onDeactivated(() => {
   active.value = false;
+  onRowTouchEnd();
   closeOpenSwipe();
+  exitSelectMode();
 });
 
-// 左滑操作：详情（含标签 / 备注入口）、分享（设备 / 公共文件）、移动、移入私密、改名、删除。
-// 标签 / 备注同时保留在详情弹层底部，避免左滑区按钮过多挤压列表行。
+onBeforeUnmount(onRowTouchEnd);
+
+// 左滑操作：详情（含标签 / 备注入口）、分享（设备 / 公共文件）、改名、删除。
+// 移动 / 移入私密统一收进顶栏「更多」菜单，由长按多选驱动，避免两套入口。
 const SWIPE_ACTION = Object.freeze({
   DETAIL: "detail",
   SHARE: "share",
-  MOVE: "move",
-  MOVE_SECRET: "moveSecret",
   RENAME: "rename",
   DELETE: "delete",
 });
@@ -169,8 +179,6 @@ const SWIPE_NARROW_THRESHOLD = 4;
 const SWIPE_ACTIONS = computed(() => [
   { key: SWIPE_ACTION.DETAIL, label: t("common.action.details"), variant: "muted" },
   ...(caps.share ? [{ key: SWIPE_ACTION.SHARE, label: t("share.action.create") }] : []),
-  ...(caps.move ? [{ key: SWIPE_ACTION.MOVE, label: t("files.remote.move") }] : []),
-  ...(caps.moveInSecret ? [{ key: SWIPE_ACTION.MOVE_SECRET, label: t("files.private.moveToSecret") }] : []),
   ...(caps.rename ? [{ key: SWIPE_ACTION.RENAME, label: t("common.action.rename") }] : []),
   ...(caps.delete ? [{ key: SWIPE_ACTION.DELETE, label: t("common.action.delete") }] : []),
 ]);
@@ -182,12 +190,10 @@ function swipeActions(row) {
   if (row.type === FILE_TYPE.DIR) {
     actions = actions.filter((action) => action.key !== SWIPE_ACTION.SHARE);
   }
-  // 条目级权限：层级只读目录自身不可改名 / 删除 / 移出，同层文件不受限
+  // 条目级权限：层级只读目录自身不可改名 / 删除，同层文件不受限
   if (!canModifyEntry(row)) {
     actions = actions.filter((action) => action.key !== SWIPE_ACTION.RENAME
-      && action.key !== SWIPE_ACTION.DELETE
-      && action.key !== SWIPE_ACTION.MOVE
-      && action.key !== SWIPE_ACTION.MOVE_SECRET);
+      && action.key !== SWIPE_ACTION.DELETE);
   }
   return actions;
 }
@@ -201,14 +207,176 @@ function onSwipeAction(row, key) {
     openRenameFor(row);
   } else if (key === SWIPE_ACTION.DELETE) {
     openDeleteFor(row);
-  } else if (key === SWIPE_ACTION.MOVE || key === SWIPE_ACTION.MOVE_SECRET) {
-    selectRow(row);
-    if (key === SWIPE_ACTION.MOVE) {
-      requestMove();
-    } else {
-      requestMoveInSecret();
+  }
+}
+
+const selectMode = ref(false);
+
+// 顶栏「更多」菜单：创建目录 / 上传 / 移动到 / 移入私密（非私密）/ 锁定（私密），
+// 分隔线后常驻选择 / 全选 / 反选 / 退出选择；刷新常驻顶栏。
+// 注意 ScPopupMenu 的 divider 项只渲染 <hr> 不发 select，需与菜单项分开定义。
+const MENU_ACTION = Object.freeze({
+  CREATE_FOLDER: "createFolder",
+  UPLOAD: "upload",
+  MOVE: "move",
+  MOVE_IN_SECRET: "moveInSecret",
+  LOCK: "lock",
+  SELECT: "select",
+  SELECT_ALL: "selectAll",
+  INVERT_SELECTION: "invertSelection",
+  EXIT_SELECT: "exitSelect",
+});
+
+const menuItems = computed(() => {
+  const selected = selectedIds.value.length;
+  const hasItems = items.value.length > 0;
+  const movable = caps.move && !busy.value && !moveBusy.value
+    && selected > 0 && canModifySelection.value;
+  const movableToSecret = caps.moveInSecret && props.space !== REMOTE_SPACES.SECRET
+    && !busy.value && !moveBusy.value && selected > 0 && canModifySelection.value;
+  return [
+    {
+      key: MENU_ACTION.CREATE_FOLDER,
+      labelKey: "files.action.newFolder",
+      disabled: busy.value || !canCreate.value || selectMode.value,
+    },
+    {
+      key: MENU_ACTION.UPLOAD,
+      labelKey: "common.action.upload",
+      disabled: busy.value || uploading.value || !canUploadHere.value || selectMode.value,
+    },
+    ...(caps.move ? [{
+      key: MENU_ACTION.MOVE,
+      labelKey: "files.remote.move",
+      disabled: !movable,
+    }] : []),
+    ...(caps.moveInSecret && props.space !== REMOTE_SPACES.SECRET ? [{
+      key: MENU_ACTION.MOVE_IN_SECRET,
+      labelKey: "files.private.moveToSecret",
+      disabled: !movableToSecret,
+    }] : []),
+    ...(props.space === REMOTE_SPACES.SECRET ? [{
+      key: MENU_ACTION.LOCK,
+      labelKey: "files.private.lock",
+      disabled: busy.value || selectMode.value,
+    }] : []),
+    { key: "divider-select", divider: true },
+    {
+      key: MENU_ACTION.SELECT,
+      labelKey: "common.action.select",
+      disabled: selectMode.value || busy.value || !hasItems,
+    },
+    {
+      key: MENU_ACTION.SELECT_ALL,
+      labelKey: "common.action.selectAll",
+      disabled: !selectMode.value || busy.value || !hasItems || allSelected.value,
+    },
+    {
+      key: MENU_ACTION.INVERT_SELECTION,
+      labelKey: "common.action.invertSelection",
+      disabled: !selectMode.value || busy.value || !hasItems,
+    },
+    {
+      key: MENU_ACTION.EXIT_SELECT,
+      labelKey: "common.action.exitSelect",
+      disabled: !selectMode.value || busy.value,
+    },
+  ];
+});
+
+function invertSelection() {
+  const chosen = new Set(selectedIds.value);
+  selectedIds.value = items.value.map((row) => row.id).filter((id) => !chosen.has(id));
+}
+
+function onMenuSelect(key) {
+  if (key === MENU_ACTION.CREATE_FOLDER) {
+    onCreate();
+  } else if (key === MENU_ACTION.UPLOAD) {
+    onUpload(current?.id);
+  } else if (key === MENU_ACTION.MOVE) {
+    requestMove();
+  } else if (key === MENU_ACTION.MOVE_IN_SECRET) {
+    requestMoveInSecret();
+  } else if (key === MENU_ACTION.LOCK) {
+    emit("lock");
+  } else if (key === MENU_ACTION.SELECT) {
+    enterSelectMode();
+  } else if (key === MENU_ACTION.SELECT_ALL) {
+    if (selectMode.value && !allSelected.value) {
+      toggleAll();
+    }
+  } else if (key === MENU_ACTION.INVERT_SELECTION) {
+    if (selectMode.value) {
+      invertSelection();
+    }
+  } else if (key === MENU_ACTION.EXIT_SELECT) {
+    if (selectMode.value) {
+      exitSelectMode();
     }
   }
+}
+
+// 长按行进入多选态：勾选多项后由顶栏「更多」菜单执行移动 / 移入私密。
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_TOLERANCE = 8;
+let longPressTimer = null;
+let longPressStart = { x: 0, y: 0 };
+let longPressedAt = 0;
+
+function isSelected(row) {
+  return selectedIds.value.includes(row.id);
+}
+
+function exitSelectMode() {
+  selectMode.value = false;
+  clearSelection();
+}
+
+function enterSelectMode(row) {
+  closeOpenSwipe();
+  selectMode.value = true;
+  clearSelection();
+  if (row) {
+    toggle(row);
+  }
+}
+
+function onRowTouchStart(row, event) {
+  if (selectMode.value || busy.value) {
+    return;
+  }
+  const touch = event.changedTouches?.[0];
+  if (!touch) {
+    return;
+  }
+  longPressStart = { x: touch.clientX, y: touch.clientY };
+  clearTimeout(longPressTimer);
+  longPressTimer = setTimeout(() => {
+    longPressTimer = null;
+    longPressedAt = Date.now();
+    enterSelectMode(row);
+  }, LONG_PRESS_MS);
+}
+
+function onRowTouchMove(event) {
+  if (!longPressTimer) {
+    return;
+  }
+  const touch = event.changedTouches?.[0];
+  if (!touch) {
+    return;
+  }
+  if (Math.abs(touch.clientX - longPressStart.x) > LONG_PRESS_TOLERANCE
+    || Math.abs(touch.clientY - longPressStart.y) > LONG_PRESS_TOLERANCE) {
+    clearTimeout(longPressTimer);
+    longPressTimer = null;
+  }
+}
+
+function onRowTouchEnd() {
+  clearTimeout(longPressTimer);
+  longPressTimer = null;
 }
 
 // 文件级标签与备注（移动全屏弹层，覆盖私密空间）
@@ -294,6 +462,7 @@ function onCreate() {
 
 function onGoUp() {
   closeOpenSwipe();
+  exitSelectMode();
   goUp();
   scrollToTop();
 }
@@ -311,6 +480,7 @@ const crumbItems = computed(() => crumbs.value.map((node) => ({
 
 function onCrumb(index) {
   closeOpenSwipe();
+  exitSelectMode();
   goTo(index);
   scrollToTop();
 }
@@ -339,6 +509,8 @@ const mediaUrls = reactive(new Map());
 const opening = ref(false);
 const unknownRow = ref(null);
 
+// 选择态优先于目录导航：系统返回键与顶栏返回按钮都先退出多选
+useBackHandler(selectMode, exitSelectMode, "overlay");
 // 仅系统返回键消费：在子目录时回上级目录；顶栏返回按钮跳过此项，直接退上一个页面
 useBackHandler(canGoUp, goUp, "navigation");
 
@@ -432,6 +604,14 @@ async function openPreview(row) {
 }
 
 function onRowClick(row) {
+  // 长按触发多选后浏览器可能补发 click，忽略一次以免立刻撤销刚勾选的行
+  if (Date.now() - longPressedAt < 400) {
+    return;
+  }
+  if (selectMode.value) {
+    toggle(row);
+    return;
+  }
   if (row.type === FILE_TYPE.DIR) {
     enter(row);
     scrollToTop();
@@ -446,23 +626,12 @@ function onRowClick(row) {
   <ScPage ref="root" layout="flush" fill>
     <template #actions>
       <template v-if="active">
-        <ScButton variant="on-primary" icon v-if="space === 'secret'" :disabled="busy"
-          :title="$t('files.private.lock')" :aria-label="$t('files.private.lock')" @click="$emit('lock')">
-          <ScIcon name="lock" />
-        </ScButton>
         <ScButton variant="on-primary" icon :disabled="loading" :title="$t('common.action.refresh')"
           :aria-label="$t('common.action.refresh')" @click="load">
           <ScIcon name="refresh" />
         </ScButton>
-        <ScButton variant="on-primary" icon :disabled="busy || !canCreate" :title="$t('files.action.newFolder')"
-          :aria-label="$t('files.action.newFolder')" @click="onCreate">
-          <ScIcon name="add" />
-        </ScButton>
-        <ScButton v-if="caps.upload" variant="on-primary" icon
-          :disabled="busy || uploading || !canUploadHere" :title="$t('common.action.upload')"
-          :aria-label="$t('common.action.upload')" @click="onUpload(current?.id)">
-          <ScIcon name="cloud_upload" />
-        </ScButton>
+        <ScPopupMenu :items="menuItems" align="end" :disabled="busy"
+          :aria-label="$t('common.action.more')" @select="onMenuSelect" />
       </template>
     </template>
 
@@ -491,10 +660,20 @@ function onRowClick(row) {
         <template #empty>
           <p>{{ key ? $t("files.table.emptyFiltered") : $t("files.list.empty") }}</p>
         </template>
-        <ScSwipeRow v-for="row in items" :key="row.id" :actions="swipeActions(row)" :width="SWIPE_WIDTH"
+        <ScSwipeRow v-for="row in items" :key="row.id" :actions="selectMode ? [] : swipeActions(row)"
+          :width="SWIPE_WIDTH"
+          @touchstart.passive="onRowTouchStart(row, $event)"
+          @touchmove="onRowTouchMove"
+          @touchend="onRowTouchEnd"
+          @touchcancel="onRowTouchEnd"
           @action="onSwipeAction(row, $event)"
           @click="onRowClick(row)">
-          <ScListItem class="mr-row" :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'">
+          <ScListItem class="mr-row" :active="selectMode && isSelected(row)"
+            :icon-tone="row.type === FILE_TYPE.DIR ? 'folder' : 'default'">
+            <template v-if="selectMode" #leading>
+              <ScCheckbox :checked="isSelected(row)" :aria-label="row.label || row.name"
+                @click.stop="toggle(row)" />
+            </template>
             <template #icon>
               <ScIcon :name="fileIconName(row)" />
             </template>
@@ -509,8 +688,10 @@ function onRowClick(row) {
       <template #footer>
         <!-- 底部左右分布：左侧条目计数，右侧「返回上层」（根目录禁用），与本地同步文件页一致 -->
         <div class="mobile-footer">
-          <span class="mr-summary">{{ countText }}</span>
-          <ScButton type="primary" :disabled="!canGoUp || loading" @click="onGoUp">
+          <span class="mr-summary">
+            {{ selectMode ? $t("common.state.selected", { count: selectedIds.length }) : countText }}
+          </span>
+          <ScButton v-if="!selectMode" type="primary" :disabled="!canGoUp || loading" @click="onGoUp">
             <ScIcon name="arrow_upward" />
             <span>{{ $t("common.action.up") }}</span>
           </ScButton>

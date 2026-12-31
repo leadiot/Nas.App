@@ -6,6 +6,9 @@ const ICON_SAMPLES = [
   "folder", "draft", "search", "refresh", "add", "close", "check", "download",
   "edit", "delete", "send", "lock", "image", "music_note", "play_arrow", "call",
   "calendar_month", "group", "globe", "notes", "gamepad", "scan", "github", "gitee",
+  "check_box", "check_box_outline", "check_box_outline_blank",
+  "check_circle", "check_circle_outline_outline", "circle", "circle_outline",
+  "radio_button_checked", "radio_button_unchecked",
 ];
 
 const code = `<script setup>

@@ -1,6 +1,7 @@
 <!-- 便签：对应 Nas.Android AppNotesActivity / AppNotesEditActivity。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref, watch } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -727,10 +728,8 @@ onDeactivated(() => {
                 :style="{ background: catColor(row.catId) || 'transparent' }"
               ></span>
               <div class="ap-card-btn">
-                <input
+                <ScCheckbox
                   v-if="selectMode"
-                  type="checkbox"
-                  class="ap-check"
                   :checked="selected.includes(row.id)"
                   @click.stop="toggleSelect(row)"
                 />

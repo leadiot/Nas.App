@@ -1,6 +1,7 @@
 <!-- 联系人：对应 Nas.Android AppContactsActivity / Info / Edit。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import ScSelect from "@/components/ScSelect.vue";
 import { computed, onDeactivated, onMounted, onActivated, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -13,6 +14,7 @@ import ScDialog from "@/components/ScDialog.vue";
 import ScFullscreenDialog from "@/components/ScFullscreenDialog.vue";
 import ScPanel from "@/components/ScPanel.vue";
 import ScPopupMenu from "@/components/ScPopupMenu.vue";
+import ScAvatar from "@/components/ScAvatar.vue";
 import { browserOpen } from "@/api";
 import {
   CONTACT_FIELD_GROUPS as FIELD_GROUPS,
@@ -279,7 +281,7 @@ onDeactivated(() => {
         <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
           @click="selectMode ? toggleSelect(row) : (detail = row)">
           <template #leading>
-            <input v-if="selectMode" type="checkbox" class="ap-check contacts-check"
+            <ScCheckbox v-if="selectMode" class="contacts-check"
               :checked="selected.includes(row.id)" @click.stop="toggleSelect(row)" />
           </template>
           <template #icon>
@@ -311,7 +313,7 @@ onDeactivated(() => {
     <ScFullscreenDialog :open="detail" :title='$t("app.contacts.detail")' :back="() => (detail = null)"
       body-class="contacts-detail-body">
       <div class="ap-detail-hero contacts-detail-hero">
-        <span class="ap-avatar">{{ Array.from(detail.name || "?")[0].toUpperCase() }}</span>
+        <ScAvatar :size="80" :name="detail.name || '?'" />
         <span class="ap-hero-name">{{ detail.name }}</span>
         <span v-if="detail.company || detail.title" class="ap-hero-sub">
           {{ [detail.title, detail.company].filter(Boolean).join(" · ") }}
@@ -374,9 +376,7 @@ onDeactivated(() => {
           <ScIcon name="check" />
         </button>
       </template>
-      <div class="contacts-edit-avatar">
-        <ScIcon name="contacts" />
-      </div>
+      <ScAvatar :size="72" icon="contacts" class="contacts-edit-avatar" />
       <ScCard bare class="contacts-name-card">
         <ScIcon name="contacts" />
         <input v-model="form.name" :placeholder="$t('app.contacts.name')" maxlength="256" />
@@ -529,13 +529,6 @@ onDeactivated(() => {
   padding: 32px 0 12px;
 }
 
-.contacts-detail-hero .ap-avatar {
-  width: 80px;
-  height: 80px;
-  font-size: 24px;
-  font-weight: 700;
-}
-
 .contacts-detail-hero .ap-hero-name {
   margin-top: 12px;
   font-size: 20px;
@@ -614,19 +607,7 @@ onDeactivated(() => {
 
 .contacts-edit-avatar {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 72px;
-  height: 72px;
   margin: 12px auto 16px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--sc-primary-soft), var(--sc-surface));
-  color: var(--sc-primary);
-}
-
-.contacts-edit-avatar svg {
-  width: 40px;
-  height: 40px;
 }
 
 .contacts-name-card {

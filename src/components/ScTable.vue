@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from "vue";
+import ScCheckbox from "./ScCheckbox.vue";
 
 /**
  * ScTable —— 桌面端数据表格（sc 体系），全项目列表页统一使用。
@@ -25,6 +26,9 @@ const allSelected = computed(
   () =>
     props.rows.length > 0 &&
     props.rows.every((row) => selectedSet.value.has(row[props.rowKey])),
+);
+const someSelected = computed(
+  () => !allSelected.value && props.rows.some((row) => selectedSet.value.has(row[props.rowKey])),
 );
 
 function isSelected(row) {
@@ -69,10 +73,11 @@ function cellClass(column, row) {
       <thead>
         <tr>
           <th v-if="selectable" class="sc-table__check">
-            <input
-              type="checkbox"
+            <ScCheckbox
               :checked="allSelected"
+              :indeterminate="someSelected"
               :disabled="loading || rows.length === 0"
+              :aria-label="$t('common.action.selectAll')"
               @change="toggleAll"
             />
           </th>
@@ -109,7 +114,7 @@ function cellClass(column, row) {
             @dblclick="emit('row-dblclick', row)"
           >
             <td v-if="selectable" class="sc-table__check" @click.stop>
-              <input type="checkbox" :checked="isSelected(row)" @change="toggleRow(row)" />
+              <ScCheckbox :checked="isSelected(row)" @change="toggleRow(row)" />
             </td>
             <td
               v-for="column in columns"

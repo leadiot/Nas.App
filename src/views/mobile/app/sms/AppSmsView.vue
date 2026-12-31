@@ -1,6 +1,7 @@
 <!-- 短信：对应 Nas.Android AppSmsActivity / Info / Edit。 -->
 <script setup>
 import ScButton from "@/components/ScButton.vue";
+import ScCheckbox from "@/components/ScCheckbox.vue";
 import ScDialog from "@/components/ScDialog.vue";
 import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import ScIcon from "@/components/ScIcon.vue";
@@ -211,7 +212,7 @@ onDeactivated(() => {
         <ScListItem v-for="row in rows" :key="row.id" :arrow="false"
           @click="selectMode ? toggleSelect(row) : (detail = row)">
           <template #leading>
-            <input v-if="selectMode" type="checkbox" class="ap-check sms-check" :checked="selected.includes(row.id)"
+            <ScCheckbox v-if="selectMode" class="sms-check" :checked="selected.includes(row.id)"
               @click.stop="toggleSelect(row)" />
           </template>
           <template #icon>

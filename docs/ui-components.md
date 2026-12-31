@@ -199,6 +199,40 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   自定义 `<option>` 二选一（槽优先）；`class` / `style` / `aria-*` / `@change` / `@mousedown` 等
   原生属性与事件经属性透传落到根 `<select>`，局部尺寸覆盖写页面 scoped `.sc-select` 规则即可。
   全项目 15 个文件中 45 处原生 `<select>` 已标准化替换，旧全局 `.select` 样式保留作兼容。
+- `ScCheckbox`：**全应用列表多选的标准复选框**，统一选择图标为 `check_box` / `check_box_outline_blank` /
+  `indeterminate_check_box_outline`。隐藏的原生 `input[type=checkbox]` 覆盖组件区域，保留键盘聚焦与
+  无障碍语义；`v-model` 或 `:checked` + `@change`，`indeterminate`（半选，aria-checked=mixed）、
+  `disabled`、`size`（默认 20px）；`$attrs`（`aria-label` / `@click.stop` 等）透传到原生 input。
+  颜色走 `--sc-primary` / `--sc-on-surface-hint`，焦点环走 `--sc-focus-ring`。
+  `ScTable`（表头全选含半选、行选）、移动端 5 个原生 checkbox 列表、双端 `PhotoGrid`、
+  `RemoteSpaceView` / `TrashView` / `LogsView` / `PlaylistPickerDialog` 与 `ColumnSettings` 均已接入；
+  表单布尔开关（`BindView` / `SyncFolderEditor` / `TextpadView` / `QuickRuleDialog`）与单选树
+  `ScTreeNode`（`radio_button_*`）保持各自语义，不纳入本组件。
+- `ScRadio`：sc 体系单选按钮，与 `ScCheckbox` 同构；统一选择图标为 `radio_button_checked` /
+  `radio_button_unchecked`。隐藏的原生 `input[type=radio]` 覆盖组件区域，保留键盘聚焦、表单与
+  无障碍语义；同 `name` 分组互斥，支持 `v-model` + `value`（分组模式发所选项 value）或
+  `:checked` + `@change`（受控模式发 Boolean），可选默认插槽渲染标签文本；`disabled`、`size`
+  （默认 20px）；`$attrs`（`name` / `aria-label` / `@click.stop` 等）透传到原生 input。
+  颜色 / 焦点环走 `--sc-primary` / `--sc-on-surface-hint` / `--sc-focus-ring`。
+  供表单式单选组使用；`ScChoiceDialog`（单选弹层，`check`）、`ScSegmented`（胶囊单选组）及
+  `ScTreeNode`（整行 `<button>` 单选树，`radio_button_*`）保持各自交互形态，不嵌入本组件。
+- `ScThumbnail`：**图片缩略图统一组件**，状态机 `main → fallback → failed`；主图失败且提供
+  `fallback` 时先切备用地址，再失败或无地址时显示 `defaultIcon`（默认 `image`）。`src` /
+  `fallback` 变化自动重置，避免列表刷新卡在旧失败态。`src` / `fallback` / `alt` / `fit`（默认
+  `cover`）/ `loading`（默认 `lazy`）/ `defaultIcon` / `placeholderSize`（默认 24）/ `showLoading`
+  （加载中旋转指示器，缩略图网格默认关闭避免批量闪烁）；发 `load` / `error` / `state-change`。
+  根容器承载尺寸、圆角与颜色（`class` / `style` 透传），内部 `<img>` 绝对填满。
+  已接入双端 `PhotoGrid`、双端 `AppPhotoLibraryView` 相册封面与双端 `HomeView` 信息条；
+  双端 `ImageViewerView` 大图查看器保持独立。
+- `ScAvatar`：**身份头像统一组件**，与 `ScThumbnail` 分工：前者表示「身份标识」，后者表示「内容预览」。
+  内部组合 `ScThumbnail` 复用 `main → fallback → failed` 图片状态机，不重复实现 `@error` / `@load`；
+  主图与备用图均失败或无地址时回退 `name` 首字符（取首个 Unicode 字符并转大写）或 `icon`（默认 `person`）。
+  `src` / `fallback` / `name` / `icon` / `size`（默认 40，可传 px 或 CSS 长度，也可由外层 class / style 覆盖
+  `--sc-avatar-size`）/ `shape`（`circle` 默认 | `rounded`）/ `alt` / `loading` / `showLoading`；
+  转发 `load` / `error` / `state-change`。字体与图标尺寸按 `--sc-avatar-size` 等比缩放
+  （0.42 / 0.5），背景与前景走 `--sc-primary-soft` / `--sc-primary`。
+  已接入 `ProfilesView`、`AppContactsView`（详情与编辑态）、`AppTotpView`；
+  相册人像分组封面属于内容预览，仍走 `ScThumbnail`。
 - `ScSwitch`：`v-model`（Boolean）、`disabled`、`@change`；`$attrs`（`aria-label` / `name` 等）
   经 `inheritAttrs: false` 透传到隐藏的原生 checkbox，保留键盘聚焦与 `role="switch"` 语义。
   颜色 / 焦点环走 sc 令牌；尺寸由 `data-platform` 差异化（桌面 40x22 白点、移动端 44x26
@@ -356,6 +390,11 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   品牌/平台类（`atomgit`、`github`、`gitee`、`qq`、`wechat`，沿用各自 viewBox，如 `atomgit` 1024）、
   补充的 Material Design Icons 通用图标（`file_image`、`file_table`、`note`、`sticker_check`，
   取自 `@mdi/js` 7.4.47，24×24 viewBox）及原有 2048 图标（`game_2048`，1024 画布）。
+  `MATERIAL_ICONS` 中复选 / 圆形 / 单选相关的 9 个键
+  （`check_box`、`check_box_outline`、`check_box_outline_blank`、`check_circle`、
+  `check_circle_outline_outline`、`circle`、`circle_outline`、`radio_button_checked`、
+  `radio_button_unchecked`）已改用 MahApps.Metro.IconPacks / MaterialDesign 经典 24×24 路径
+  并按 `x×40、y×40-960` 映射到 960 画布，重新生成路径表时须保留这 9 项覆盖。
 - **`filled`**（默认 `true`）对应 FILL 轴：`false` 取 FILL 0 路径（目前用于 `favorite` 空心态，
   如 `<ScIcon name="favorite" :filled="isFavorite" />`）。
 - **`size`** 设置显示尺寸：数字按 `px`，字符串按 CSS 尺寸（支持 `rem`、`em`、`var(--token)` 等）；
