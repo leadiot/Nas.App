@@ -57,6 +57,7 @@ if-addrs = "0.13"
 tauri-plugin-opener = "2"
 
 # 托盘、自动更新与桌面窗口能力不进入移动端构建。
+# 移动端选文件走 WebView input[type=file]，不需要 dialog 插件（Android 会返回 content:// URI）。
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-autostart = "2"

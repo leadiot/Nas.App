@@ -370,7 +370,7 @@ export function secretClearOpenCache() {
   return invoke("secret_clear_open_cache");
 }
 
-// 上传前批量校验本地文件（名称 / 大小 / 2 GB 上限），供确认弹层展示。
+// 上传前批量校验本地文件（名称 / 大小 / 20 MB 上限），供确认弹层展示。
 export function remoteUploadStat(paths) {
   return invoke("remote_upload_stat", { paths });
 }
@@ -380,7 +380,7 @@ export function remoteUploadCancel(uploadId) {
   return invoke("remote_upload_cancel", { uploadId });
 }
 
-// 全空间手动上传（含大文件分片与进度回调），不落本地临时副本。
+// 全空间手动上传（桌面路径版，含分片与进度回调），不落本地临时副本。
 export function remoteUploadFiles(space, dirId, paths, secret = "", onProgress = null, overwrite = false, uploadId = "") {
   const channel = createChannel();
   if (typeof onProgress === "function") {
@@ -391,6 +391,23 @@ export function remoteUploadFiles(space, dirId, paths, secret = "", onProgress =
     secret,
     dirId: String(dirId),
     paths,
+    overwrite,
+    uploadId,
+    onProgress: channel,
+  });
+}
+
+// 全空间手动上传（WebView File 内容版，移动端使用）：以 base64 传字节给 Rust，不落本地副本。
+export function remoteUploadBytes(space, dirId, files, secret = "", onProgress = null, overwrite = false, uploadId = "") {
+  const channel = createChannel();
+  if (typeof onProgress === "function") {
+    channel.onmessage = onProgress;
+  }
+  return invoke("remote_upload_bytes", {
+    space,
+    secret,
+    dirId: String(dirId),
+    files,
     overwrite,
     uploadId,
     onProgress: channel,

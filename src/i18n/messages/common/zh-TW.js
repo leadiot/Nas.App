@@ -622,7 +622,7 @@ export default {
   "api.state.secret.not_set": "尚未設定私密口令",
   "api.state.secret.already_secret": "所選內容已位於私密空間",
   "api.state.secret.dir_not_found": "私密目錄不存在或無權訪問",
-  "api.state.common.upload.too_large": "檔案超出 2 GB 大小限制",
+  "api.state.common.upload.too_large": "檔案超出 20 MB 大小限制，大檔案請透過同步功能上傳",
   "api.state.common.upload.no_space": "伺服器剩餘空間不足，無法上傳該檔案",
   "api.state.common.upload.invalid_hash": "檔案摘要校驗失敗",
   "api.state.common.upload.invalid_chunk": "分片資料無效或不完整",

@@ -202,9 +202,10 @@ pub fn run() {
                 .arg(startup::autostart_arg(&data_dir))
                 .build(),
         )
-        .plugin(tauri_plugin_dialog::init())
         // 自动更新与更新后重启；更新源由配置页提供，未配置时不发起检查。
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // 系统文件选择器：桌面端本地路径上传与规则导入；移动端用 WebView input[type=file]。
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init());
 
     builder
@@ -411,6 +412,7 @@ pub fn run() {
             commands::remote_upload_stat,
             commands::remote_upload_cancel,
             commands::remote_upload_files,
+            commands::remote_upload_bytes,
             commands::trash_restore,
             commands::trash_clear,
             commands::remote_share_create,

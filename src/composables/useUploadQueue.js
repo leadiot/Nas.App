@@ -1,18 +1,24 @@
 // 上传队列：待上传清单（拖入 / 选择文件追加、可移除）、每文件与整批百分比、取消。
 // Rust 侧事件：Hashing{size} / Progress{uploaded,total,size,uploadedBytes} / Done{id,size} / Skipped{state}。
-import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { reactive } from "vue";
-import { remoteUploadCancel, remoteUploadFiles, remoteUploadStat } from "@/api";
-import { API_STATE } from "@/enums";
+import { remoteUploadBytes, remoteUploadCancel, remoteUploadFiles, remoteUploadStat } from "@/api";
+import { API_STATE, UPLOAD_PHASE } from "@/enums";
 import { t } from "@/i18n";
+import { isMobile } from "@/platform";
 import { errorState, errorText, isUnauthorized } from "@/utils/format";
 import { REMOTE_SPACES } from "@/composables/useRemoteCapabilities";
 
-export const UPLOAD_PHASE = Object.freeze({
-  CONFIRM: "confirm",
-  RUNNING: "running",
-  DONE: "done",
-});
+/** 手动上传单文件上限：与 Rust MAX_UPLOAD_SIZE 一致，大文件请走同步功能。 */
+const MAX_UPLOAD_SIZE = 20 * 1024 * 1024;
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+    reader.onerror = () => reject(reader.error || new Error("读取文件失败"));
+    reader.readAsDataURL(file);
+  });
+}
 
 export const UPLOAD_ITEM_STATUS = Object.freeze({
   PENDING: "pending",
@@ -108,36 +114,53 @@ export function useUploadQueue(space, getSecret, options = {}) {
     return true;
   }
 
-  /** 追加待上传文件：批量校验（名称 / 大小 / 2GB 上限）并按路径去重。 */
-  async function add(paths) {
+  /** 追加待上传文件：批量校验（名称 / 大小 / 20 MB 上限）并去重。
+   * 桌面端传本地绝对路径数组；移动端传 FileList / File[]。 */
+  async function add(input) {
     if (state.busy || state.phase !== UPLOAD_PHASE.CONFIRM) {
       return;
     }
-    const incoming = (Array.isArray(paths) ? paths : []).filter(Boolean);
+    const incoming = input ? Array.from(input) : [];
     if (!incoming.length) {
       return;
     }
-    const known = new Set(state.items.map((item) => item.path));
-    const fresh = incoming.filter((path) => !known.has(path));
+    const known = new Set(state.items.map((item) => item.key));
+    const fresh = incoming.filter((item) => !known.has(typeof item === "string" ? item : `${item.name}:${item.size}`));
     if (!fresh.length) {
       return;
     }
 
     let rows = [];
-    try {
-      rows = await remoteUploadStat(fresh);
-    } catch (e) {
-      onError?.(errorText(e));
-      return;
+    if (isMobile()) {
+      rows = fresh.map((file) => {
+        const key = `${file.name}:${file.size || 0}`;
+        const name = String(file.name || "").trim();
+        let issue = "";
+        if (!name || name.includes("/") || name.includes("\\")) {
+          issue = API_STATE.INVALID_NAME;
+        } else if ((file.size || 0) > MAX_UPLOAD_SIZE) {
+          issue = API_STATE.UPLOAD_TOO_LARGE;
+        }
+        return { key, path: key, name, size: Number(file.size) || 0, state: issue, file };
+      });
+    } else {
+      try {
+        rows = await remoteUploadStat(fresh.filter((item) => typeof item === "string"));
+      } catch (e) {
+        onError?.(errorText(e));
+        return;
+      }
     }
     for (const row of rows) {
       state.items.push({
+        key: row.key || row.path,
         path: row.path,
         name: row.name,
         size: Number(row.size) || 0,
         issue: row.state || "",
         status: row.state ? UPLOAD_ITEM_STATUS.SKIPPED : UPLOAD_ITEM_STATUS.PENDING,
         uploadedBytes: 0,
+        file: row.file || null,
       });
     }
     state.message = "";
@@ -145,14 +168,15 @@ export function useUploadQueue(space, getSecret, options = {}) {
     syncTotal();
   }
 
-  /** 打开系统选择框并追加所选文件。 */
+  /** 打开桌面系统选择框并追加所选文件；移动端原生 input 由 ScUpload 内聚，选择后直接走 add(files)。 */
   async function pick() {
     if (state.busy) {
       return;
     }
     let picked;
     try {
-      picked = await openFileDialog({ multiple: true, directory: false });
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      picked = await open({ multiple: true, directory: false });
     } catch (e) {
       onError?.(errorText(e));
       return;
@@ -162,11 +186,11 @@ export function useUploadQueue(space, getSecret, options = {}) {
   }
 
   /** 从待上传清单中移除一项。 */
-  function remove(path) {
+  function remove(key) {
     if (state.busy) {
       return;
     }
-    const index = state.items.findIndex((item) => item.path === path);
+    const index = state.items.findIndex((item) => (item.key || item.path) === key);
     if (index < 0) {
       return;
     }
@@ -232,8 +256,17 @@ export function useUploadQueue(space, getSecret, options = {}) {
     uploadId = makeUploadId();
 
     try {
-      await remoteUploadFiles(space, dirId, pending.map((item) => item.path),
-        secret, report, state.overwrite, uploadId);
+      if (isMobile()) {
+        const files = [];
+        for (const item of pending) {
+          files.push({ name: item.name, data: await fileToBase64(item.file) });
+        }
+        await remoteUploadBytes(space, dirId, files,
+          secret, report, state.overwrite, uploadId);
+      } else {
+        await remoteUploadFiles(space, dirId, pending.map((item) => item.path),
+          secret, report, state.overwrite, uploadId);
+      }
       const skipped = pending.filter((item) => item.status === UPLOAD_ITEM_STATUS.SKIPPED).length;
       if (skipped) {
         state.notice = t("files.upload.skippedNote", { count: skipped });

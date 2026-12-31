@@ -92,6 +92,12 @@ export const scExamples = [
     component: example(() => import("./ChoiceDialogExample.vue")),
   },
   {
+    key: "upload",
+    name: "ScUpload",
+    group: "base",
+    component: example(() => import("./UploadExample.vue")),
+  },
+  {
     key: "card",
     name: "ScCard",
     group: "base",

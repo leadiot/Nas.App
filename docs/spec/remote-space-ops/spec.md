@@ -73,6 +73,8 @@
 
 统一约束：单文件上限 2 GB、`NasEnv.MAX_CHUNK_SIZE = 5 MB` 硬限、Prepare 校验余量 ≥ 2× 文件大小、Commit 事务入库与同名冲突按 `overwrite` 处理、失败回滚并保留已传分片供续传。私密路径的 `no-store` / `no-referrer` 响应头继续保留。
 
+客户端口径：手动上传定位为同步之外的临时补传，双端在客户端统一限制单文件 20 MB（桌面走 `remote_upload_files` 路径版，移动端走 `remote_upload_bytes` 的 `input[type=file]` base64 版，共用同一上传协议）；超过 20 MB 的文件提示改走同步功能，服务端 2 GB 上限保持不变。
+
 ### 客户端
 
 - `src-tauri/src/api/files.rs`：上传五段 API 泛化为 `space` + 可选 `secret`，URL 由 `space` 决定（复用既有 `api_url`）；

@@ -460,7 +460,7 @@ function onRowClick(row) {
         </ScButton>
         <ScButton v-if="caps.upload" variant="on-primary" icon
           :disabled="busy || uploading || !canUploadHere" :title="$t('common.action.upload')"
-          :aria-label="$t('common.action.upload')" @click="onUpload(current.value.id)">
+          :aria-label="$t('common.action.upload')" @click="onUpload(current?.id)">
           <ScIcon name="cloud_upload" />
         </ScButton>
       </template>

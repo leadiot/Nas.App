@@ -2,7 +2,9 @@ use crate::api;
 use crate::error::{AppError, AppResult};
 use crate::session::TerminalInfo;
 use crate::state::AppState;
-use serde::Serialize;
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use sha2::Digest;
 use std::sync::Arc;
 use tauri::ipc::Channel;
 use tauri::Manager;
@@ -28,7 +30,8 @@ mod state {
 }
 
 const ROOT_DIR_ID: &str = "0";
-const MAX_UPLOAD_SIZE: u64 = 2 * 1024 * 1024 * 1024;
+/// 手动上传定位为大文件同步之外的临时补传，双端统一限制单文件 20 MB。
+const MAX_UPLOAD_SIZE: u64 = 20 * 1024 * 1024;
 const MAX_CHUNK_SIZE: u64 = 5 * 1024 * 1024;
 const MIN_CHUNK_SIZE: u64 = 256 * 1024;
 const DEFAULT_CHUNK_SIZE: u64 = 4 * 1024 * 1024;
@@ -824,7 +827,7 @@ fn report_chunk_progress(
     );
 }
 
-/// 全空间手动上传：单文件上限 2 GB，走 Prepare → 分片并发 → Merge → Commit，
+/// 全空间手动上传（桌面路径版）：单文件上限 20 MB，走 Prepare → 分片并发 → Merge → Commit，
 /// 客户端不落任何本地临时副本，仅把选中的原文件内容按区间读入内存后上传。
 #[tauri::command]
 pub async fn remote_upload_files(
@@ -1034,6 +1037,155 @@ async fn read_segment(path: &std::path::Path, offset: u64, length: u64) -> AppRe
         .await
         .map_err(|e| AppError::Io(format!("读取分片失败 {}: {e}", path.display())))?;
     Ok(buffer)
+}
+
+/// 从 WebView 文件选择器（input[type=file]）传入的文件内容；不经系统路径、不落本地副本。
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadBytesInput {
+    pub name: String,
+    /// 标准 base64 编码的完整文件内容（Android IPC 不支持 raw bytes）。
+    pub data: String,
+}
+
+/// 全空间手动上传（WebView 文件内容版）：单文件上限 20 MB，按 Prepare → 分片 → Merge → Commit
+/// 顺序上传，复用路径版的服务端协议与进度事件，但不依赖本地路径，规避 Android content:// 限制。
+#[tauri::command]
+pub async fn remote_upload_bytes(
+    state: tauri::State<'_, AppState>,
+    space: String,
+    secret: Option<String>,
+    dir_id: String,
+    files: Vec<UploadBytesInput>,
+    overwrite: bool,
+    upload_id: String,
+    on_progress: Channel<serde_json::Value>,
+) -> AppResult<Vec<api::SecretUploadCommitReply>> {
+    let info = require_terminal(state.inner())?;
+    let space = api::Space::from_key(&space)?;
+    if space.is_trash() {
+        return Err(AppError::Api(state::TRASH_UNSUPPORTED.to_string()));
+    }
+    let secret = require_unlocked_secret(space, secret.as_deref())?;
+    let dir_id = dir_id.trim();
+    if dir_id.is_empty() || parse_i64(dir_id, "目录编号").is_err() {
+        return Err(AppError::Api(state::INVALID_PARAM.to_string()));
+    }
+    if files.is_empty() {
+        return Err(AppError::Api(state::INVALID_PARAM.to_string()));
+    }
+    let upload_id = upload_id.trim();
+    if upload_id.is_empty() {
+        return Err(AppError::Api(state::INVALID_PARAM.to_string()));
+    }
+
+    let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
+    state
+        .upload_cancels
+        .lock()
+        .map_err(|_| AppError::Api(state::UPLOAD_FAILED.to_string()))?
+        .insert(upload_id.to_string(), cancel_tx);
+    let _cancel_guard = UploadCancelGuard {
+        state: state.inner(),
+        id: upload_id.to_string(),
+    };
+
+    let mut results = Vec::new();
+    for (file_index, input) in files.iter().enumerate() {
+        if *cancel_rx.borrow() {
+            return Err(AppError::Api(state::UPLOAD_CANCELED.to_string()));
+        }
+        let name = normalize_name(&input.name)?;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(&input.data)
+            .map_err(|e| AppError::Api(format!("{}: {e}", state::INVALID_PARAM)))?;
+        let size = bytes.len() as u64;
+        if size > MAX_UPLOAD_SIZE {
+            return Err(AppError::Api(state::UPLOAD_TOO_LARGE.to_string()));
+        }
+        let hash = hex::encode(sha2::Sha256::digest(&bytes));
+        let chunk_size = DEFAULT_CHUNK_SIZE.clamp(MIN_CHUNK_SIZE, MAX_CHUNK_SIZE);
+
+        send_progress(&on_progress, PROGRESS_EVENT_HASHING, &name, file_index,
+            serde_json::json!({ "size": size }));
+        let prepare = api::manual_upload_prepare(
+            &state.http, &info, space, &secret, dir_id, &name, size, &hash, chunk_size,
+        )
+        .await?;
+        if prepare.exists && !overwrite {
+            send_progress(&on_progress, PROGRESS_EVENT_SKIPPED, &name, file_index,
+                serde_json::json!({ "size": size, "state": state::DUPLICATE }));
+            continue;
+        }
+
+        let chunk_size = (prepare.chunk_size as u64).clamp(MIN_CHUNK_SIZE, MAX_CHUNK_SIZE);
+        let total = if size == 0 { 1 } else { size.div_ceil(chunk_size) };
+        let mut done = 0usize;
+
+        if !prepare.merged {
+            let uploaded: std::collections::HashSet<String> =
+                prepare.uploaded.into_iter().collect();
+            for index in 0..total {
+                if *cancel_rx.borrow() {
+                    return Err(AppError::Api(state::UPLOAD_CANCELED.to_string()));
+                }
+                let chunk_name = format!("{index:0width$}{ext}",
+                    width = CHUNK_NAME_WIDTH, ext = CHUNK_EXT);
+                if uploaded.contains(&chunk_name) {
+                    done += 1;
+                    report_chunk_progress(&on_progress, &name, file_index, done, total, size, chunk_size);
+                    continue;
+                }
+                let offset = (index * chunk_size) as usize;
+                let length = chunk_size.min(size.saturating_sub(index * chunk_size)) as usize;
+                let bytes_chunk = bytes[offset..offset + length].to_vec();
+                let mut last_error = None;
+                let mut chunk_ok = false;
+                for attempt in 0..CHUNK_RETRY_LIMIT {
+                    tokio::select! {
+                        result = api::manual_upload_chunk(
+                            &state.http, &info, space, &secret, &hash, index, bytes_chunk.clone()) => {
+                            match result {
+                                Ok(()) => {
+                                    chunk_ok = true;
+                                    break;
+                                }
+                                Err(e) => {
+                                    last_error = Some(e);
+                                    if attempt + 1 < CHUNK_RETRY_LIMIT {
+                                        tokio::time::sleep(Duration::from_millis(
+                                            CHUNK_RETRY_BASE_MS * (1 << attempt))).await;
+                                    }
+                                }
+                            }
+                        }
+                        _ = cancel_rx.changed() => {
+                            return Err(AppError::Api(state::UPLOAD_CANCELED.to_string()));
+                        }
+                    }
+                }
+                if !chunk_ok {
+                    return Err(last_error.unwrap_or_else(|| AppError::Api(state::UPLOAD_FAILED.to_string())));
+                }
+                done += 1;
+                report_chunk_progress(&on_progress, &name, file_index, done, total, size, chunk_size);
+            }
+            api::manual_upload_merge(&state.http, &info, space, &secret, &hash, size).await?;
+        }
+
+        if *cancel_rx.borrow() {
+            return Err(AppError::Api(state::UPLOAD_CANCELED.to_string()));
+        }
+        let reply = api::manual_upload_commit(
+            &state.http, &info, space, &secret, dir_id, &name, &hash, size, overwrite,
+        )
+        .await?;
+        send_progress(&on_progress, PROGRESS_EVENT_DONE, &name, file_index,
+            serde_json::json!({ "id": reply.id, "size": size }));
+        results.push(reply);
+    }
+
+    Ok(results)
 }
 
 /// 从回收站恢复选中记录。

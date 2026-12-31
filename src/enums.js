@@ -109,7 +109,16 @@ export const PAGE = { SIZE: 50, REMOTE_LIMIT: 200, DIR_TREE: 500, TASK_POLL_MS: 
 export const API_STATE = Object.freeze({
   SECRET_LOCKED: "api.state.secret.locked",
   UPLOAD_CANCELED: "api.state.common.upload.canceled",
+  UPLOAD_TOO_LARGE: "api.state.common.upload.too_large",
+  INVALID_NAME: "api.state.common.invalid_name",
   DUPLICATE: "api.state.common.duplicate",
+});
+
+// 上传弹层阶段（ScUpload 与 useUploadQueue 共用，避免两处重复定义）
+export const UPLOAD_PHASE = Object.freeze({
+  CONFIRM: "confirm",
+  RUNNING: "running",
+  DONE: "done",
 });
 
 // 桌面单行工具条动作键与常驻项；非主操作收进「更多」菜单，文案走 labelKey 状态化渲染。

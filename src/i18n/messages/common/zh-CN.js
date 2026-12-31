@@ -622,7 +622,7 @@ export default {
   "api.state.secret.not_set": "尚未设置私密口令",
   "api.state.secret.already_secret": "所选内容已位于私密空间",
   "api.state.secret.dir_not_found": "私密目录不存在或无权访问",
-  "api.state.common.upload.too_large": "文件超出 2 GB 大小限制",
+  "api.state.common.upload.too_large": "文件超出 20 MB 大小限制，大文件请通过同步功能上传",
   "api.state.common.upload.no_space": "服务端剩余空间不足，无法上传该文件",
   "api.state.common.upload.invalid_hash": "文件摘要校验失败",
   "api.state.common.upload.invalid_chunk": "分片数据无效或不完整",

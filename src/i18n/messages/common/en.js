@@ -622,7 +622,7 @@ export default {
   "api.state.secret.not_set": "Private passcode is not set yet",
   "api.state.secret.already_secret": "The selected item is already in the private space",
   "api.state.secret.dir_not_found": "Private folder not found or access denied",
-  "api.state.common.upload.too_large": "File exceeds the 2 GB limit",
+  "api.state.common.upload.too_large": "File exceeds the 20 MB limit; use sync for larger files",
   "api.state.common.upload.no_space": "Not enough free space on the server to upload this file",
   "api.state.common.upload.invalid_hash": "File checksum verification failed",
   "api.state.common.upload.invalid_chunk": "Invalid or incomplete upload chunk",

@@ -234,6 +234,15 @@ src/views/common/scExamples/  应用内组件示例页（每个组件一个独�
   这类选择是异步写配置、失败要回滚、成功才关窗，值与显隐必须由页面掌控；点击当前项同样 emit。
   关闭语义全部交给内层 `ScDialog`（返回键 / 遮罩 / `@close`），本组件不重复注册
   `useBackHandler`。已用于移动「我的」页的外观 / 主题色 / 界面语言三处设置。
+- `ScUpload`：**上传弹层**（清单 + 逐文件/整批进度 + 同名覆盖开关 + 取消），纯展示与交互原语。
+  `v-model:open` + `v-model:overwrite` + `items`（`{ key, name, size, issueText?, statusText?, percent?, type? }`，
+  `issueText` 非空即置灰不可上传）+ `phase`（`UPLOAD_PHASE`: `confirm | running | done`）+ `total / percent` +
+  `dragging / busy / message / notice`，发 `@pick / @add / @remove / @start / @cancel / @close`。
+  隐藏 `input[type=file]` 内聚在组件内，`defineExpose({ pick })` 供移动端原生选择触发；
+  桌面系统对话框选择由页面在 `@pick` 中处理，拖拽高亮由页面注入 `dragging`。
+  组件不感知空间、私密令牌与上传协议：远端空间由 `useUploadQueue` 按平台分流
+  `remote_upload_files`（桌面路径版）与 `remote_upload_bytes`（移动字节版），
+  `views/common/RemoteUploadDialog.vue` 仅做状态机到 `ScUpload` 的适配。
 - `ScCard`：`hoverable`、`flush`（面板型，去内边距 / gap 并裁圆角）、`bare`（纯外壳：等价旧 `.mobile-card`，根不带 `sc-card` 类、无 display/padding/gap，默认槽不包 `.sc-card__body`，内容结构与直接子元素完全交给使用方；视觉由全局块的 `.sc-card--bare` 提供，页面自身的 `display` 类不会被 scoped 压制）、`#header/#footer`。
 - `ScList` + `ScListItem`：列表容器与行。容器管滚动（`maxHeight`）、分隔（`divided`）、
   形态（`variant="rows" | "cards"`）与**内建加载态 / 空态**（`loading`/`empty`，文案可用
