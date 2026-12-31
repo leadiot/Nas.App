@@ -26,28 +26,35 @@ export function useFileDrop({ onDrop } = {}) {
     if (isMobile()) {
       return;
     }
-    const { getCurrentWebview } = await import("@tauri-apps/api/webview");
-    unlisten = await getCurrentWebview().onDragDropEvent(({ payload }) => {
-      if (!active.value) {
-        return;
-      }
-      if (payload?.type === "enter" || payload?.type === "over") {
-        dragging.value = true;
-        return;
-      }
-      if (payload?.type === "leave") {
-        dragging.value = false;
-        return;
-      }
-      if (payload?.type === "drop") {
-        dragging.value = false;
-        const paths = (payload.paths || []).filter(Boolean);
-        if (paths.length) {
-          onDrop?.(paths);
-        }
-      }
-    });
+    try {
+      const { getCurrentWebview } = await import("@tauri-apps/api/webview");
+      unlisten = await getCurrentWebview().onDragDropEvent(handleEvent);
+    } catch (e) {
+      // 浏览器预览态或权限缺失时没有拖放事件，仅记录，不影响其它上传入口
+      console.warn("文件拖放监听注册失败：", e);
+    }
   });
+
+  function handleEvent({ payload }) {
+    if (!active.value) {
+      return;
+    }
+    if (payload?.type === "enter" || payload?.type === "over") {
+      dragging.value = true;
+      return;
+    }
+    if (payload?.type === "leave") {
+      dragging.value = false;
+      return;
+    }
+    if (payload?.type === "drop") {
+      dragging.value = false;
+      const paths = (payload.paths || []).filter(Boolean);
+      if (paths.length) {
+        onDrop?.(paths);
+      }
+    }
+  }
 
   onBeforeUnmount(() => {
     unlisten?.();

@@ -1,9 +1,7 @@
-// 远端空间手动上传能力：选文件 → 确认弹层（队列）→ 分片进度 → 取消 / 同名覆盖。
-import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
+// 远端空间手动上传入口：上传按钮统一打开上传弹层，拖拽 / 选择文件都在弹层内完成。
 import { computed } from "vue";
 import { useUploadQueue } from "@/composables/useUploadQueue";
 import { toastError } from "@/composables/useToast";
-import { errorText } from "@/utils/format";
 import { ROOT_DIR_ID, remoteCapabilities } from "@/composables/useRemoteCapabilities";
 
 /**
@@ -42,30 +40,12 @@ export function useRemoteUpload(space, getSecret, options = {}) {
     canUpload() && (!isRoot() || remoteCapabilities(space).rootUpload));
   const uploading = computed(() => queue.busy);
 
-  /** 打开系统选择框；选中后进入确认弹层，不直接上传。 */
-  async function onUpload(dirId) {
+  /** 上传的唯一入口：不可上传时直接返回（按钮本身也置灰），拖拽也受此约束。 */
+  function onUpload(dirId) {
     if (uploading.value || !canUploadHere.value) {
       return;
     }
-
-    let picked;
-    try {
-      picked = await openFileDialog({ multiple: true, directory: false });
-    } catch (e) {
-      const message = errorText(e);
-      if (onError) {
-        onError(message);
-      } else {
-        toastError(message);
-      }
-      return;
-    }
-
-    const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
-    if (!paths.length) {
-      return;
-    }
-    await queue.open(paths, { dirId: dirId || ROOT_DIR_ID });
+    queue.open({ dirId: dirId || ROOT_DIR_ID });
   }
 
   return { uploading, canUploadHere, onUpload, queue };

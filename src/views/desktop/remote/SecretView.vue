@@ -24,8 +24,6 @@ import { useRemoteDesktopActions } from "@/composables/useRemoteDesktopActions";
 import { useRemoteToolbarActions } from "@/composables/useRemoteToolbarActions";
 import RemoteMoveDialogs from "@/views/common/RemoteMoveDialogs.vue";
 import RemoteUploadDialog from "@/views/common/RemoteUploadDialog.vue";
-import FileDropOverlay from "@/views/common/FileDropOverlay.vue";
-import { useFileDrop } from "@/composables/useFileDrop";
 import { useFilePreview } from "@/composables/useFilePreview";
 import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
@@ -127,15 +125,6 @@ const {
 
 usePageToast({ error, notice });
 
-// 桌面端拖拽投放：拖入文件后直接进入上传确认弹层
-const { dragging } = useFileDrop({
-  onDrop: (paths) => {
-    if (busy.value || uploading.value || !canUploadHere.value || queue.visible) {
-      return;
-    }
-    queue.open(paths, { dirId: current.value?.id });
-  },
-});
 
 const columnPanelOpen = ref(false);
 
@@ -413,7 +402,6 @@ onBeforeUnmount(() => {
         :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" @delete="load" />
       <RemoteMoveDialogs :state="moveDialogs" />
       <RemoteUploadDialog :state="queue" />
-      <FileDropOverlay :visible="dragging" />
       <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaIds" :file-name="metaName" @changed="load" />
       <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaIds" :file-name="metaName" @changed="load" />
     </template>
