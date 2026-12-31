@@ -22,6 +22,9 @@ mod state {
     pub const UPLOAD_TOO_LARGE: &str = "api.state.common.upload.too_large";
     pub const UPLOAD_MODIFIED: &str = "api.state.common.upload.modified";
     pub const UPLOAD_FAILED: &str = "api.state.common.upload.failed";
+    pub const UPLOAD_CANCELED: &str = "api.state.common.upload.canceled";
+    pub const INVALID_NAME: &str = "api.state.common.invalid_name";
+    pub const FILE_MISSING: &str = "api.state.common.file_missing";
 }
 
 const ROOT_DIR_ID: &str = "0";
@@ -40,6 +43,7 @@ const DIR_CHILDREN_DEFAULT_LIMIT: u32 = 100;
 const PROGRESS_EVENT_HASHING: &str = "Hashing";
 const PROGRESS_EVENT_PROGRESS: &str = "Progress";
 const PROGRESS_EVENT_DONE: &str = "Done";
+const PROGRESS_EVENT_SKIPPED: &str = "Skipped";
 
 /// 允许空值表示空间根目录；非空值仍严格校验为数字编号。
 fn parse_dir_id(value: &str) -> AppResult<String> {
@@ -730,6 +734,114 @@ pub async fn secret_clear_open_cache() -> AppResult<()> {
     Ok(())
 }
 
+/// 上传任务取消登记：命令任意分支返回时自动从取消表中移除，避免残留句柄。
+struct UploadCancelGuard<'a> {
+    state: &'a AppState,
+    id: String,
+}
+
+impl Drop for UploadCancelGuard<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut cancels) = self.state.upload_cancels.lock() {
+            cancels.remove(&self.id);
+        }
+    }
+}
+
+/// 待上传本地文件的基本信息；state 非空表示该校验未通过（状态键）。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadFileInfo {
+    pub path: String,
+    pub name: String,
+    pub size: u64,
+    pub state: String,
+}
+
+/// 上传前批量校验本地文件：确认弹窗展示名称与大小，非法项回状态键供前端置灰。
+#[tauri::command]
+pub async fn remote_upload_stat(paths: Vec<String>) -> AppResult<Vec<UploadFileInfo>> {
+    let mut list = Vec::with_capacity(paths.len());
+    for raw in paths {
+        let raw = raw.trim().to_string();
+        if raw.is_empty() {
+            continue;
+        }
+        let path = std::path::Path::new(&raw);
+        let raw_name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        let mut item = UploadFileInfo {
+            path: raw.clone(),
+            name: raw_name.clone(),
+            size: 0,
+            state: String::new(),
+        };
+        match normalize_name(&raw_name) {
+            Ok(name) => item.name = name,
+            Err(_) => {
+                item.state = state::INVALID_NAME.to_string();
+                list.push(item);
+                continue;
+            }
+        }
+        match tokio::fs::metadata(path).await {
+            Ok(meta) if meta.is_file() => {
+                item.size = meta.len();
+                if item.size > MAX_UPLOAD_SIZE {
+                    item.state = state::UPLOAD_TOO_LARGE.to_string();
+                }
+            }
+            _ => item.state = state::FILE_MISSING.to_string(),
+        }
+        list.push(item);
+    }
+
+    Ok(list)
+}
+
+/// 请求取消指定上传任务；返回是否命中正在执行的任务。
+#[tauri::command]
+pub fn remote_upload_cancel(state: tauri::State<'_, AppState>, upload_id: String) -> bool {
+    let upload_id = upload_id.trim();
+    if upload_id.is_empty() {
+        return false;
+    }
+    let Ok(cancels) = state.upload_cancels.lock() else {
+        return false;
+    };
+    match cancels.get(upload_id) {
+        Some(tx) => tx.send(true).is_ok(),
+        None => false,
+    }
+}
+
+/// 分片进度事件：附带文件大小与已传字节数，供前端换算每个文件与整批的百分比。
+fn report_chunk_progress(
+    channel: &Channel<serde_json::Value>,
+    name: &str,
+    file_index: usize,
+    done: usize,
+    total: u64,
+    size: u64,
+    chunk_size: u64,
+) {
+    send_progress(
+        channel,
+        PROGRESS_EVENT_PROGRESS,
+        name,
+        file_index,
+        serde_json::json!({
+            "uploaded": done,
+            "total": total,
+            "size": size,
+            "uploadedBytes": (done as u64 * chunk_size).min(size),
+        }),
+    );
+}
+
 /// 全空间手动上传：单文件上限 2 GB，走 Prepare → 分片并发 → Merge → Commit，
 /// 客户端不落任何本地临时副本，仅把选中的原文件内容按区间读入内存后上传。
 #[tauri::command]
@@ -740,6 +852,7 @@ pub async fn remote_upload_files(
     dir_id: String,
     paths: Vec<String>,
     overwrite: bool,
+    upload_id: String,
     on_progress: Channel<serde_json::Value>,
 ) -> AppResult<Vec<api::SecretUploadCommitReply>> {
     let info = require_terminal(state.inner())?;
@@ -755,9 +868,28 @@ pub async fn remote_upload_files(
     if paths.is_empty() {
         return Err(AppError::Api(state::INVALID_PARAM.to_string()));
     }
+    let upload_id = upload_id.trim();
+    if upload_id.is_empty() {
+        return Err(AppError::Api(state::INVALID_PARAM.to_string()));
+    }
+
+    // 注册取消信号：命令在任意分支返回时由 guard 自动注销，避免残留句柄。
+    let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
+    state
+        .upload_cancels
+        .lock()
+        .map_err(|_| AppError::Api(state::UPLOAD_FAILED.to_string()))?
+        .insert(upload_id.to_string(), cancel_tx);
+    let _cancel_guard = UploadCancelGuard {
+        state: state.inner(),
+        id: upload_id.to_string(),
+    };
 
     let mut results = Vec::new();
     for (file_index, raw_path) in paths.iter().enumerate() {
+        if *cancel_rx.borrow() {
+            return Err(AppError::Api(state::UPLOAD_CANCELED.to_string()));
+        }
         let path = std::path::Path::new(raw_path.trim());
         let meta = tokio::fs::metadata(path)
             .await
@@ -776,7 +908,7 @@ pub async fn remote_upload_files(
             .map(|d| d.as_secs());
 
         send_progress(&on_progress, PROGRESS_EVENT_HASHING, &name, file_index,
-            serde_json::json!({ "total": paths.len() }));
+            serde_json::json!({ "total": paths.len(), "size": size }));
         let hash = crate::sync::transfer::sha256_file(path).await?;
         let chunk_size = DEFAULT_CHUNK_SIZE.clamp(MIN_CHUNK_SIZE, MAX_CHUNK_SIZE);
         let prepare = api::manual_upload_prepare(
@@ -784,7 +916,10 @@ pub async fn remote_upload_files(
         )
         .await?;
         if prepare.exists && !overwrite {
-            return Err(AppError::Api(state::DUPLICATE.to_string()));
+            // 同名且未开启覆盖：跳过该文件，不影响同批其它文件
+            send_progress(&on_progress, PROGRESS_EVENT_SKIPPED, &name, file_index,
+                serde_json::json!({ "size": size, "state": state::DUPLICATE }));
+            continue;
         }
 
         let chunk_size = (prepare.chunk_size as u64).clamp(MIN_CHUNK_SIZE, MAX_CHUNK_SIZE);
@@ -800,8 +935,7 @@ pub async fn remote_upload_files(
                 let chunk_name = format!("{index:0width$}{ext}", width = CHUNK_NAME_WIDTH, ext = CHUNK_EXT);
                 if uploaded.contains(&chunk_name) {
                     done += 1;
-                    send_progress(&on_progress, PROGRESS_EVENT_PROGRESS, &name, file_index,
-                        serde_json::json!({ "uploaded": done, "total": total }));
+                    report_chunk_progress(&on_progress, &name, file_index, done, total, size, chunk_size);
                     continue;
                 }
 
@@ -817,20 +951,31 @@ pub async fn remote_upload_files(
                 let path = path.to_path_buf();
                 let offset = index * chunk_size;
                 let length = chunk_size.min(size.saturating_sub(offset));
+                let mut chunk_cancel = cancel_rx.clone();
 
                 set.spawn(async move {
                     let _permit = permit;
+                    if *chunk_cancel.borrow() {
+                        return Err(AppError::Api(state::UPLOAD_CANCELED.to_string()));
+                    }
                     let bytes = read_segment(&path, offset, length).await?;
                     let mut last_error = None;
                     for attempt in 0..CHUNK_RETRY_LIMIT {
-                        match api::manual_upload_chunk(&http, &info, space, &secret, &hash, index, bytes.clone()).await {
-                            Ok(()) => return Ok(()),
-                            Err(e) => {
-                                last_error = Some(e);
-                                if attempt + 1 < CHUNK_RETRY_LIMIT {
-                                    tokio::time::sleep(Duration::from_millis(
-                                        CHUNK_RETRY_BASE_MS * (1 << attempt))).await;
+                        tokio::select! {
+                            result = api::manual_upload_chunk(&http, &info, space, &secret, &hash, index, bytes.clone()) => {
+                                match result {
+                                    Ok(()) => return Ok(()),
+                                    Err(e) => {
+                                        last_error = Some(e);
+                                        if attempt + 1 < CHUNK_RETRY_LIMIT {
+                                            tokio::time::sleep(Duration::from_millis(
+                                                CHUNK_RETRY_BASE_MS * (1 << attempt))).await;
+                                        }
+                                    }
                                 }
+                            }
+                            _ = chunk_cancel.changed() => {
+                                return Err(AppError::Api(state::UPLOAD_CANCELED.to_string()));
                             }
                         }
                     }
@@ -838,24 +983,35 @@ pub async fn remote_upload_files(
                 });
             }
 
-            while let Some(joined) = set.join_next().await {
-                match joined {
-                    Ok(Ok(())) => {
-                        done += 1;
-                        send_progress(&on_progress, PROGRESS_EVENT_PROGRESS, &name, file_index,
-                            serde_json::json!({ "uploaded": done, "total": total }));
+            loop {
+                tokio::select! {
+                    joined = set.join_next() => {
+                        match joined {
+                            None => break,
+                            Some(Ok(Ok(()))) => {
+                                done += 1;
+                                report_chunk_progress(&on_progress, &name, file_index, done, total, size, chunk_size);
+                            }
+                            Some(Ok(Err(e))) => {
+                                set.abort_all();
+                                return Err(e);
+                            }
+                            Some(Err(_)) => {
+                                set.abort_all();
+                                return Err(AppError::Api(state::UPLOAD_FAILED.to_string()));
+                            }
+                        }
                     }
-                    Ok(Err(e)) => {
+                    _ = cancel_rx.changed() => {
                         set.abort_all();
-                        return Err(e);
-                    }
-                    Err(_) => {
-                        set.abort_all();
-                        return Err(AppError::Api(state::UPLOAD_FAILED.to_string()));
+                        return Err(AppError::Api(state::UPLOAD_CANCELED.to_string()));
                     }
                 }
             }
 
+            if *cancel_rx.borrow() {
+                return Err(AppError::Api(state::UPLOAD_CANCELED.to_string()));
+            }
             api::manual_upload_merge(&state.http, &info, space, &secret, &hash, size).await?;
         }
 
@@ -869,12 +1025,15 @@ pub async fn remote_upload_files(
             return Err(AppError::Api(state::UPLOAD_MODIFIED.to_string()));
         }
 
+        if *cancel_rx.borrow() {
+            return Err(AppError::Api(state::UPLOAD_CANCELED.to_string()));
+        }
         let reply = api::manual_upload_commit(
             &state.http, &info, space, &secret, dir_id, &name, &hash, size, overwrite,
         )
         .await?;
         send_progress(&on_progress, PROGRESS_EVENT_DONE, &name, file_index,
-            serde_json::json!({ "id": reply.id }));
+            serde_json::json!({ "id": reply.id, "size": size }));
         results.push(reply);
     }
 

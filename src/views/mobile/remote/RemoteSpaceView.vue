@@ -28,6 +28,7 @@ import { remoteCapabilities } from "@/composables/useRemoteCapabilities";
 import { useRemoteUpload } from "@/composables/useRemoteUpload";
 import { useRemoteMove } from "@/composables/useRemoteMove";
 import RemoteMoveDialogs from "@/views/common/RemoteMoveDialogs.vue";
+import RemoteUploadDialog from "@/views/common/RemoteUploadDialog.vue";
 import { toastError, usePageToast } from "@/composables/useToast";
 import { FILE_TYPE } from "@/enums";
 import { errorText, formatSize } from "@/utils/format";
@@ -94,13 +95,12 @@ const {
 
 const caps = remoteCapabilities(props.space);
 
-const { uploading, canUploadHere, onUpload } = useRemoteUpload(props.space, () => props.secret, {
+const { uploading, canUploadHere, onUpload, queue } = useRemoteUpload(props.space, () => props.secret, {
   canUpload: () => !busy.value,
   isRoot: () => stack.value.length === 1,
   onError: (message) => { error.value = message; },
   onUnauthorized: () => emit("unauthorized"),
   onSuccess: load,
-  toast: true,
 });
 
 const {
@@ -581,6 +581,7 @@ function onRowClick(row) {
     />
 
     <RemoteMoveDialogs :state="moveDialogs" />
+    <RemoteUploadDialog :state="queue" />
     <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaIds" :file-name="metaName" @changed="load" />
     <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaIds" :file-name="metaName" @changed="load" />
   </ScPage>

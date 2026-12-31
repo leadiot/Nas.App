@@ -1,3 +1,22 @@
+################################################################################
+# 此文件由项目作者创建，您可以根据需要进行增删调整。
+################################################################################
+
+# IDE相关文件
+.atomgit/
+.DS_Store/
+.gitcode/
+.gitee/
+.idea/
+.qoder/
+.screenhots/
+.vs/
+.workbuddy/
+
+# 文档相关
+docs/blog/
+
+# 项目相关文件
 node_modules/
 dist/
 dist-ssr/
@@ -12,18 +31,6 @@ src-tauri/data_pub/
 # 本地打包输出（scripts/pack.ps1 默认目录）
 artifacts/
 
-docs/blogs/
-
 # 发布时下载的产物，只在 CI 里用
 release/artifacts/
 release/downloads/
-
-.vscode/
-.idea/
-.DS_Store/
-
-# 本地工具与截图产物
-.atomcode/
-.workbuddy/
-.trae/
-.screenshots/

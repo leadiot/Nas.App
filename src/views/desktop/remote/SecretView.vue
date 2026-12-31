@@ -23,6 +23,9 @@ import { SPACE_LABEL_KEY, useRemoteExplorer } from "@/composables/useRemoteExplo
 import { useRemoteDesktopActions } from "@/composables/useRemoteDesktopActions";
 import { useRemoteToolbarActions } from "@/composables/useRemoteToolbarActions";
 import RemoteMoveDialogs from "@/views/common/RemoteMoveDialogs.vue";
+import RemoteUploadDialog from "@/views/common/RemoteUploadDialog.vue";
+import FileDropOverlay from "@/views/common/FileDropOverlay.vue";
+import { useFileDrop } from "@/composables/useFileDrop";
 import { useFilePreview } from "@/composables/useFilePreview";
 import { t } from "@/i18n";
 import { FILE_TYPE } from "@/enums";
@@ -105,10 +108,9 @@ const {
 
 const {
   uploading,
-  uploadStatus,
   canUploadHere,
-  clearStatus,
   onUpload,
+  queue,
   busy: moveBusy,
   moveDialogs,
   requestMove,
@@ -124,6 +126,16 @@ const {
 });
 
 usePageToast({ error, notice });
+
+// 桌面端拖拽投放：拖入文件后直接进入上传确认弹层
+const { dragging } = useFileDrop({
+  onDrop: (paths) => {
+    if (busy.value || uploading.value || !canUploadHere.value || queue.visible) {
+      return;
+    }
+    queue.open(paths, { dirId: current.value?.id });
+  },
+});
 
 const columnPanelOpen = ref(false);
 
@@ -269,7 +281,7 @@ function lock() {
   tickets.value = new Map();
   selectedIds.value = [];
   unknown.value = null;
-  clearStatus();
+  queue.close();
   closeViewer();
   locked.value = true;
   secretClearOpenCache().catch(() => {});
@@ -305,7 +317,6 @@ onBeforeUnmount(() => {
       <div class="toolbar">
         <div class="toolbar-group">
           <ScToolbarActions :actions="actions" :primary-keys="primaryKeys" @select="onToolbarAction" />
-          <span v-if="uploadStatus" class="toolbar-text">{{ uploadStatus }}</span>
         </div>
       </div>
 
@@ -401,6 +412,8 @@ onBeforeUnmount(() => {
       <FilePreviewOverlay :viewer="viewer" :viewer-images="viewerImages" :viewer-audios="viewerAudios" :viewer-src="viewerSrc"
         :text-content="textContent" :text-name="textName" :text-loading="textLoading" @close="closeViewer" @delete="load" />
       <RemoteMoveDialogs :state="moveDialogs" />
+      <RemoteUploadDialog :state="queue" />
+      <FileDropOverlay :visible="dragging" />
       <FileMetaDialog v-model:open="tagsOpen" mode="tags" :res-ids="metaIds" :file-name="metaName" @changed="load" />
       <FileMetaDialog v-model:open="remarkOpen" mode="remark" :res-ids="metaIds" :file-name="metaName" @changed="load" />
     </template>

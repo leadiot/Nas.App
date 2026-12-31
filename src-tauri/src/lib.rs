@@ -260,6 +260,7 @@ pub fn run() {
                 db_path: db_path.clone(),
                 db: db.clone(),
                 http: http.clone(),
+                upload_cancels: std::sync::Mutex::new(std::collections::HashMap::new()),
                 #[cfg(desktop)]
                 close_decided: close_decided.clone(),
             });
@@ -407,6 +408,8 @@ pub fn run() {
             commands::secret_unlock,
             commands::secret_ticket,
             commands::secret_clear_open_cache,
+            commands::remote_upload_stat,
+            commands::remote_upload_cancel,
             commands::remote_upload_files,
             commands::trash_restore,
             commands::trash_clear,

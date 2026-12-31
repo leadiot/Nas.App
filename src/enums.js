@@ -107,6 +107,8 @@ export const PAGE = { SIZE: 50, REMOTE_LIMIT: 200, TASK_POLL_MS: 5000 };
 // 服务端 NasApiState / Rust state 与客户端共用的业务状态键（单一来源）
 export const API_STATE = Object.freeze({
   SECRET_LOCKED: "api.state.secret.locked",
+  UPLOAD_CANCELED: "api.state.common.upload.canceled",
+  DUPLICATE: "api.state.common.duplicate",
 });
 
 // 桌面单行工具条动作键与常驻项；非主操作收进「更多」菜单，文案走 labelKey 状态化渲染。

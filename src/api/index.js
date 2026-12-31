@@ -370,8 +370,18 @@ export function secretClearOpenCache() {
   return invoke("secret_clear_open_cache");
 }
 
+// 上传前批量校验本地文件（名称 / 大小 / 2 GB 上限），供确认弹层展示。
+export function remoteUploadStat(paths) {
+  return invoke("remote_upload_stat", { paths });
+}
+
+// 请求取消指定上传任务；uploadId 由前端生成并随上传命令下发。
+export function remoteUploadCancel(uploadId) {
+  return invoke("remote_upload_cancel", { uploadId });
+}
+
 // 全空间手动上传（含大文件分片与进度回调），不落本地临时副本。
-export function remoteUploadFiles(space, dirId, paths, secret = "", onProgress = null, overwrite = false) {
+export function remoteUploadFiles(space, dirId, paths, secret = "", onProgress = null, overwrite = false, uploadId = "") {
   const channel = createChannel();
   if (typeof onProgress === "function") {
     channel.onmessage = onProgress;
@@ -382,6 +392,7 @@ export function remoteUploadFiles(space, dirId, paths, secret = "", onProgress =
     dirId: String(dirId),
     paths,
     overwrite,
+    uploadId,
     onProgress: channel,
   });
 }
