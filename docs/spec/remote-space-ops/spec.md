@@ -223,7 +223,7 @@
 | 2 | 「移动到…」允许跨空间（不含私密） | `MOVE_TARGET_SPACES` 只列 `public` / `devices`（设备根层级只读，不作为目标展示）；进入私密不走「移动到」，一律由「移入私密」完成。服务端 `MoveAsync` 目标或源涉及私密路径时引擎内硬校验 `secret`，从私密空间移出时仍需有效令牌 |
 | 3 | 「移入私密」可选子目录 | `requestMoveInSecret` 打开仅私密空间的目录树供选择（默认根目录项），未解锁先弹口令面板；`NasSecretMoveInRequest.dir_id` 沿用，服务端 `ValidateAuth` 校验私密归属 |
 | 4 | 同名冲突需要覆盖确认 | 新增 `POST /Api/NasResFile/CheckMove` 与 `remote_move_check`，与 `MoveAsync` 共用 `BuildMovePlanAsync` 预检；`MoveTargetDialog` 确认目标后若有冲突，弹 `ConflictConfirmDialog` 列出同名项，确认后以 `overwrite=true` 执行（服务端仍做覆盖前源存在校验与整批回滚） |
-| 5 | 文件较多时支持分页查询 | 文件列表沿用 `useTable` 分页 / 触底加载；目标目录树采用懒加载（`ScTree` + `remote_dir_children`）：仅按 `space + dir_id` 分页返回直接子目录，不做全树扫描；每个父节点按 200 步长扫完直接子项后按 `PAGE.SIZE` 切片返回 `{ items, total, hasMore }`，展开节点逐层加载，每层「加载更多」 |
+| 5 | 文件较多时支持分页查询 | 文件列表沿用 `useTable` 分页 / 触底加载；目标目录树采用懒加载（`ScTree` + `remote_dir_children`）：仅按 `space + dir_id` 分页返回直接子目录，不做全树扫描；每个父节点由服务端按 `type=目录` 过滤后直接分页（每页 `DIR_CHILDREN_PAGE_SIZE`=500），`has_more` 由 `total_items` 直接推断（不再全量扫描），返回 `{ items, total, hasMore }`；展开节点逐层加载，超出部分由树内「加载更多」翻页 |
 | 8 | 打开下行 `Move=14` 分支 | `PostHashAsync` 打开 `NasOptEnums.Move` 分支复用 `DoMoveFile(token, dto, result)`；`GetLogAsync` + `sync/download.rs` 已支持 `opt::MOVE` |
 | 9 | 抽离口令表单 | 新增 `useSecretPasscodeForm.js`，`SecretPasscodeDialog.vue` / `SecretLockCard.vue` / `mobile/remote/SecretView.vue` 共用状态查询、长度与一致性校验、解锁提交；新增 `RemoteMoveDialogs.vue` 收敛四个视图的移动弹层绑定 |
 

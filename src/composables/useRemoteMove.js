@@ -121,10 +121,11 @@ export function useRemoteMove(space, getSecret, options = {}) {
       });
   }
 
-  /** ScTree 懒加载回调：按父节点分页返回直接子目录，并标记所属空间。 */
+  /** ScTree 懒加载回调：按父节点分页返回直接子目录，并标记所属空间。
+   *  服务端已按 type 过滤（total 只统计目录），此处每页 500 条，配合树的「加载更多」翻页。 */
   async function loadChildren(node, page) {
     const result = await remoteDirChildren(
-      node.space, node.id, page, PAGE.SIZE, currentSecret(),
+      node.space, node.id, page, PAGE.DIR_TREE, currentSecret(),
     );
     return {
       items: (result.items || []).map((item) => ({ ...item, space: node.space })),

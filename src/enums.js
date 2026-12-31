@@ -102,7 +102,7 @@ export const GTD_NOTICE = { NONE: 0, SMS: 1, EMAIL: 2, ALERT: 3 };
 // 便签内容类型，与 nas_app_notes.types 一致
 export const NOTE_TYPE = { TEXT: 1, HTML: 2, MARKDOWN: 3 };
 
-export const PAGE = { SIZE: 50, REMOTE_LIMIT: 200, TASK_POLL_MS: 5000 };
+export const PAGE = { SIZE: 50, REMOTE_LIMIT: 200, DIR_TREE: 500, TASK_POLL_MS: 5000 };
 
 // 服务端 NasApiState / Rust state 与客户端共用的业务状态键（单一来源）
 export const API_STATE = Object.freeze({

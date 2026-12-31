@@ -38,8 +38,10 @@ const CHUNK_RETRY_BASE_MS: u64 = 200;
 const CHUNK_NAME_WIDTH: usize = 6;
 const CHUNK_EXT: &str = ".chunk";
 const DIR_FIRST_PAGE: u32 = 1;
-const DIR_CHILDREN_SCAN_PAGE_SIZE: u32 = 200;
-const DIR_CHILDREN_DEFAULT_LIMIT: u32 = 100;
+/// 目标目录树每页目录数：一次取 500 条，配合「加载更多」可显著减少请求次数。
+const DIR_CHILDREN_PAGE_SIZE: u32 = 500;
+/// 单次请求允许请求的最大目录数。
+const DIR_CHILDREN_MAX_LIMIT: u32 = 1000;
 const PROGRESS_EVENT_HASHING: &str = "Hashing";
 const PROGRESS_EVENT_PROGRESS: &str = "Progress";
 const PROGRESS_EVENT_DONE: &str = "Done";
@@ -134,6 +136,7 @@ pub async fn remote_list(
         limit.clamp(1, 200),
         secret.as_deref().unwrap_or_default(),
         key.as_deref().unwrap_or_default(),
+        0,
     )
     .await
 }
@@ -270,18 +273,6 @@ pub async fn remote_move_check(
     .await
 }
 
-/// 遍历单个空间的全部目录（每层按 200 分页，无静默截断），返回可选目标列表。
-fn slice_dir_page(dirs: Vec<api::FileEntry>, page: u32, limit: usize) -> MoveTargetPage {
-    let total = dirs.len();
-    let start = (page as usize - 1).saturating_mul(limit).min(total);
-    let end = start.saturating_add(limit).min(total);
-    MoveTargetPage {
-        items: dirs[start..end].to_vec(),
-        total,
-        has_more: end < total,
-    }
-}
-
 /// 懒加载目标目录树的直接子目录（只扫单个父目录，不做全树遍历）。
 /// dir_id 为 "0" 时返回该空间的真实根项，供树顶层展示；其余按 space + dir_id 分页返回子目录。
 #[tauri::command]
@@ -302,8 +293,8 @@ pub async fn remote_dir_children(
     let secret = require_unlocked_secret(space, secret.as_deref())?;
     let page = page.unwrap_or(DIR_FIRST_PAGE).max(DIR_FIRST_PAGE);
     let limit = limit
-        .unwrap_or(DIR_CHILDREN_DEFAULT_LIMIT)
-        .clamp(1, DIR_CHILDREN_SCAN_PAGE_SIZE) as usize;
+        .unwrap_or(DIR_CHILDREN_PAGE_SIZE)
+        .clamp(1, DIR_CHILDREN_MAX_LIMIT) as usize;
 
     if dir_id == ROOT_DIR_ID {
         let roots = api::root_dirs(&state.http, &info).await?;
@@ -326,34 +317,25 @@ pub async fn remote_dir_children(
         });
     }
 
-    let mut dirs = Vec::new();
-    let mut page_no = DIR_FIRST_PAGE;
-    loop {
-        let result = api::list_files(
-            &state.http,
-            &info,
-            space,
-            &dir_id,
-            page_no,
-            DIR_CHILDREN_SCAN_PAGE_SIZE,
-            &secret,
-            "",
-        )
-        .await?;
-        let count = result.items.len() as i64;
-        for item in result.items {
-            if item.file_type == api::FILE_TYPE_DIR {
-                dirs.push(item);
-            }
-        }
-        if count == 0
-            || (page_no as i64) * (DIR_CHILDREN_SCAN_PAGE_SIZE as i64) >= result.total_items
-        {
-            break;
-        }
-        page_no += 1;
-    }
-    Ok(slice_dir_page(dirs, page, limit))
+    // 服务端按 type 过滤后，total_items / total_pages 只统计目录，直接透传分页即可，
+    // 无需先全量扫描父目录再切片。
+    let result = api::list_files(
+        &state.http,
+        &info,
+        space,
+        &dir_id,
+        page,
+        limit as u32,
+        &secret,
+        "",
+        api::FILE_TYPE_DIR,
+    )
+    .await?;
+    Ok(MoveTargetPage {
+        items: result.items,
+        total: result.total_items.max(0) as usize,
+        has_more: (page as i64) * (limit as i64) < result.total_items,
+    })
 }
 
 /// 重命名远端文件或文件夹。

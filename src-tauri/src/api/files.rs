@@ -105,6 +105,7 @@ pub async fn list_files(
     limit: u32,
     secret: &str,
     key: &str,
+    item_type: i64,
 ) -> AppResult<PageResult<FileEntry>> {
     let url = api_url(&info.host, space.pages_url());
 
@@ -128,6 +129,10 @@ pub async fn list_files(
     let key = key.trim();
     if !key.is_empty() {
         query.push(("key", key.to_string()));
+    }
+    // 服务端按类型过滤时 total / total_pages 只统计该类型，目录树可据此直接判定是否还有下一页
+    if item_type > 0 {
+        query.push(("type", item_type.to_string()));
     }
 
     get_query(http, &url, &query, info).await
