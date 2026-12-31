@@ -12,7 +12,7 @@ import { remoteCapabilities } from "@/composables/useRemoteCapabilities";
 import { useTable } from "@/composables/useTable";
 import { t } from "@/i18n";
 import { FILE_TYPE, PAGE, ROOT_DIR_ID } from "@/enums";
-import { REMOTE_SPACES } from "@/composables/useRemoteCapabilities";
+import { isDirWriteBlocked, REMOTE_SPACES } from "@/composables/useRemoteCapabilities";
 import {
   errorCode,
   errorText,
@@ -127,15 +127,34 @@ export function useRemoteExplorer(options = {}) {
 
   const canGoUp = computed(() => stack.value.length > 1);
 
+  // 当前目录层级：空间根为 1，进入子目录逐级 +1（与路径层级同源，不额外持久化）
+  const depth = computed(() => stack.value.length);
+  // 本层目录自身只读：设备三级、公共 / 私密二级，不能新建 / 上传 / 移入
+  const dirLocked = computed(() => isDirWriteBlocked(space, depth.value));
+
   // 通用建目录入口 /Api/NasResUpload/Folder/Create 在 dir_id=0 时定位对应空间根；
   // 设备根只读，公共与私密根允许新建，子目录按空间通用能力放行。
-  const canCreate = computed(() => allowRootCreate || stack.value.length > 1);
+  const canCreate = computed(() => !dirLocked.value && (allowRootCreate || depth.value > 1));
 
   // 删除 / 改名仅作用于列表中的子项：设备空间根层级（各终端一级目录）只读；
   // 空间根节点本身不出现在列表中，服务端 NasResSpacePolicy 亦硬校验禁止删改。
   const caps = remoteCapabilities(space);
   const canModify = computed(() => caps.rename && caps.delete
     && !(space === REMOTE_SPACES.DEVICES && stack.value.length === 1));
+
+  // 子项层级只读时仅目录受限：同层文件仍可删改 / 移出
+  function isEntryLocked(item) {
+    return item?.type === FILE_TYPE.DIR && isDirWriteBlocked(space, depth.value + 1);
+  }
+
+  // 单个条目是否可改名 / 删除 / 移出
+  function canModifyEntry(item) {
+    return Boolean(canModify.value && item && !isEntryLocked(item));
+  }
+
+  // 当前选择集是否整体可删改（工具条与移动入口共用）
+  const canModifySelection = computed(() =>
+    selectedItems.value.every((item) => !isEntryLocked(item)));
 
   // 完整层级交给 ScBreadcrumb，中间层级的折叠由组件内聚处理，此处不再各写一份
   const crumbs = computed(() => stack.value.map((node, index) => ({
@@ -180,7 +199,7 @@ export function useRemoteExplorer(options = {}) {
 
   function openRename() {
     const item = selectedItems.value[0];
-    if (!canModify.value || selectedItems.value.length !== 1 || !item) {
+    if (!canModify.value || selectedItems.value.length !== 1 || !item || !canModifyEntry(item)) {
       return;
     }
 
@@ -193,7 +212,8 @@ export function useRemoteExplorer(options = {}) {
   }
 
   function openDelete() {
-    if (!canModify.value || selectedItems.value.length === 0) {
+    if (!canModify.value || selectedItems.value.length === 0
+      || !selectedItems.value.every((item) => canModifyEntry(item))) {
       return;
     }
 
@@ -269,6 +289,8 @@ export function useRemoteExplorer(options = {}) {
     canGoUp,
     canCreate,
     canModify,
+    canModifyEntry,
+    canModifySelection,
     // 数据与分页
     items: table.items,
     total: table.total,

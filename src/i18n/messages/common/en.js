@@ -638,6 +638,8 @@ export default {
   "api.state.file.src_missing": "Source file or folder does not exist",
   "api.state.file.move_failed": "Move failed. Please retry",
   "api.state.devices.root_readonly": "The top-level Devices folder is read-only; creating, deleting, renaming, or uploading is not allowed",
+  "api.state.devices.dir_readonly": "This device folder is read-only; it cannot be renamed, deleted, or used as an upload or move target",
+  "api.state.space.dir_readonly": "This folder is read-only; it cannot be renamed, deleted, or used as an upload or move target",
   "api.state.space.root_readonly": "The space root cannot be deleted, renamed, or moved",
   "api.state.trash.unsupported": "This action is not supported in Trash",
   "api.state.photo.album.duplicate": "An album with this name already exists",

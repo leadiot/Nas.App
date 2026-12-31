@@ -2,14 +2,18 @@
 import { computed } from "vue";
 import { useUploadQueue } from "@/composables/useUploadQueue";
 import { toastError } from "@/composables/useToast";
-import { ROOT_DIR_ID, remoteCapabilities } from "@/composables/useRemoteCapabilities";
+import {
+  isDirWriteBlocked,
+  ROOT_DIR_ID,
+  remoteCapabilities,
+} from "@/composables/useRemoteCapabilities";
 
 /**
  * @param {string} space devices / public / secret
  * @param {() => string} getSecret 私密令牌读取函数
  * @param {Object} options
  * @param {() => boolean} [options.canUpload] 是否允许上传（如私密已解锁）
- * @param {() => boolean} [options.isRoot] 当前是否位于空间根目录（决定根层级上传权限）
+ * @param {() => number} [options.depth] 当前目录层级（空间根为 1），决定根层级与层级只读规则
  * @param {(msg: string) => void} [options.onError] 错误回调，缺省用 toast
  * @param {() => void} [options.onUnauthorized] 鉴权 / 私密令牌失效回调
  * @param {() => Promise<void> | void} [options.onSuccess] 上传完成后刷新
@@ -17,7 +21,7 @@ import { ROOT_DIR_ID, remoteCapabilities } from "@/composables/useRemoteCapabili
 export function useRemoteUpload(space, getSecret, options = {}) {
   const {
     canUpload = () => true,
-    isRoot = () => true,
+    depth = () => 1,
     onError,
     onUnauthorized,
     onSuccess,
@@ -35,9 +39,10 @@ export function useRemoteUpload(space, getSecret, options = {}) {
     },
   });
 
-  // 设备根层级只读；非根目录沿用空间通用上传能力。
-  const canUploadHere = computed(() =>
-    canUpload() && (!isRoot() || remoteCapabilities(space).rootUpload));
+  // 根层级只读（设备）与层级只读目录（设备三级、公共 / 私密二级）均不可上传。
+  const canUploadHere = computed(() => canUpload()
+    && !isDirWriteBlocked(space, depth())
+    && (depth() > 1 || remoteCapabilities(space).rootUpload));
   const uploading = computed(() => queue.busy);
 
   /** 上传的唯一入口：不可上传时直接返回（按钮本身也置灰），拖拽也受此约束。 */

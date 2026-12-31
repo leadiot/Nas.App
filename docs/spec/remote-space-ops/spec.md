@@ -245,7 +245,8 @@
 - 服务端统一校验点（不依赖前端）：所有写校验只查 `Nas.Server/Res/File/NasResSpacePolicy.cs` 的静态规则表（详见 §14），层级由 `NasEnv` 纯路径谓词推导，不持久化到 `nas_res_file`：
   - `NasResUploadService.ValidateAuth`（上传默认 `Operation.Upload`、建目录传 `Operation.Create`）；
   - `NasResFileWriteService.AddAsync`（`Create`）、`BuildMovePlanAsync`（目标 `MoveTarget` + 源 `MoveSource`）；`NasResFileService.UpdateAsync`（`Rename`）、`DeleteAsync`（`Delete`）。
-- 失败分别抛 `NasApiState.DevicesRootReadonly = "api.state.devices.root_readonly"` 与 `NasApiState.SpaceRootReadonly = "api.state.space.root_readonly"`，三语包一一对应。
+- **层级只读目录（用户确认）**：设备三级目录（`/Devices/Windows/Temp`）与公共 / 私密二级目录（`/Public/Test`）只限制**该目录自身**——不能作为新建 / 上传 / 移入的父目录，目录本身不可改名 / 删除 / 移出；同层文件与更深层级不受影响。规则在策略表中以 `DirectoryOnly` 标记，条目级操作（Rename / Delete / MoveSource）仅在条目确为目录时命中。
+- 失败分别抛 `NasApiState.DevicesRootReadonly = "api.state.devices.root_readonly"`、`DevicesDirReadonly = "api.state.devices.dir_readonly"`、`SpaceRootReadonly = "api.state.space.root_readonly"`、`SpaceDirReadonly = "api.state.space.dir_readonly"`，三语包一一对应。
 
 ## 13. 余下歧义决议（用户确认 6 / 7 / 10 / 11 / 12）
 
@@ -267,11 +268,14 @@
 |---|---|---|---|---|
 | devices | `/Devices` 根 | ✗ | ✗ | `api.state.devices.root_readonly` |
 | devices | `/Devices/<终端>` 一级目录 | ✓（在其内部写入子项） | ✗ | `api.state.devices.root_readonly` |
-| devices | 终端子目录及文件 | ✓ | ✓ | — |
+| devices | `/Devices/<终端>/<目录>` 三级目录 | ✗ | ✗（仅该目录；同层文件 ✓） | `api.state.devices.dir_readonly` |
+| devices | 四级及更深子目录与文件 | ✓ | ✓ | — |
 | public | `/Public` 根 | ✓ | ✗ | `api.state.space.root_readonly` |
-| public | 子目录及文件 | ✓ | ✓ | — |
+| public | `/Public/<目录>` 二级目录 | ✗ | ✗（仅该目录；同层文件 ✓） | `api.state.space.dir_readonly` |
+| public | 三级及更深子目录与文件 | ✓ | ✓ | — |
 | secret | `/Secret` 根 | ✓ | ✗ | `api.state.space.root_readonly` |
-| secret | 子目录及文件 | ✓ | ✓ | — |
+| secret | `/Secret/<目录>` 二级目录 | ✗ | ✗（仅该目录；同层文件 ✓） | `api.state.space.dir_readonly` |
+| secret | 三级及更深子目录与文件 | ✓ | ✓ | — |
 
 服务端 6 个校验点全部只调 `NasResSpacePolicy.Require`：`NasResUploadService.ValidateAuth`、`NasResFileWriteService.AddAsync` / `BuildMovePlanAsync`（目标与源）、`NasResFileService.UpdateAsync` / `DeleteAsync`。前端 `useRemoteCapabilities` 与 Rust `Space` 的层级判定对齐同一矩阵；调整静态权限只需改策略表与对应能力表，无需数据库迁移。
 

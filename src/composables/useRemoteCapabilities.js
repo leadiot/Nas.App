@@ -40,6 +40,24 @@ export function isDevicesRootLayer(path) {
   return trimmed.startsWith(prefix) && !trimmed.slice(prefix.length).includes("/");
 }
 
+/** 路径相对空间根的层级：根为 1、直接子级为 2，依此类推；非本空间路径返回 0。 */
+export function pathDepth(space, path) {
+  const root = REMOTE_ROOT_PATH[space];
+  if (!root) return 0;
+  const trimmed = String(path || "").replace(/\/+$/, "");
+  if (trimmed === root) return 1;
+  if (!trimmed.startsWith(`${root}/`)) return 0;
+  return trimmed.slice(root.length).split("/").filter(Boolean).length + 1;
+}
+
+// 层级只读目录：目录自身不可删改 / 移出，也不能作为新建 / 上传 / 移入的父目录；
+// 同层文件不受限。与服务端 NasResSpacePolicy 的 devices_second / space_second 规则同源。
+export function isDirWriteBlocked(space, depth) {
+  if (space === REMOTE_SPACES.DEVICES) return depth === 3;
+  if (space === REMOTE_SPACES.PUBLIC || space === REMOTE_SPACES.SECRET) return depth === 2;
+  return false;
+}
+
 export const NO_CAPABILITIES = Object.freeze({
   rootCreate: false,
   rootUpload: false,

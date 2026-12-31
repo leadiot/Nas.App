@@ -33,14 +33,14 @@ export function useRemoteToolbarActions(space, ctx) {
       list.push({
         key: TOOLBAR_ACTION.MOVE_IN_SECRET,
         labelKey: "files.private.moveToSecret",
-        disabled: busy || moveBusy || selected === 0,
+        disabled: busy || moveBusy || selected === 0 || !ctx.canModifySelection.value,
       });
     }
     if (caps.move) {
       list.push({
         key: TOOLBAR_ACTION.MOVE,
         labelKey: "files.remote.move",
-        disabled: busy || moveBusy || selected === 0,
+        disabled: busy || moveBusy || selected === 0 || !ctx.canModifySelection.value,
       });
     }
     if (fileMetaCaps.tags && selected) {
@@ -54,13 +54,13 @@ export function useRemoteToolbarActions(space, ctx) {
       {
         key: TOOLBAR_ACTION.RENAME,
         labelKey: "common.action.rename",
-        disabled: busy || !ctx.canModify.value || selected !== 1,
+        disabled: busy || !ctx.canModifySelection.value || selected !== 1,
       },
       {
         key: TOOLBAR_ACTION.DELETE,
         labelKey: "common.action.delete",
         type: "danger",
-        disabled: busy || !ctx.canModify.value || selected === 0,
+        disabled: busy || !ctx.canModifySelection.value || selected === 0,
       }
     );
     return list;

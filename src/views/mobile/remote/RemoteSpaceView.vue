@@ -79,7 +79,7 @@ const {
   clearSelection,
   applySearch,
   clearSearch,
-  canModify,
+  canModifyEntry,
   openCreate,
   openRename,
   openDelete,
@@ -97,7 +97,7 @@ const caps = remoteCapabilities(props.space);
 
 const { uploading, canUploadHere, onUpload, queue } = useRemoteUpload(props.space, () => props.secret, {
   canUpload: () => !busy.value,
-  isRoot: () => stack.value.length === 1,
+  depth: () => stack.value.length,
   onError: (message) => { error.value = message; },
   onUnauthorized: () => emit("unauthorized"),
   onSuccess: load,
@@ -182,9 +182,12 @@ function swipeActions(row) {
   if (row.type === FILE_TYPE.DIR) {
     actions = actions.filter((action) => action.key !== SWIPE_ACTION.SHARE);
   }
-  if (!canModify.value) {
+  // 条目级权限：层级只读目录自身不可改名 / 删除 / 移出，同层文件不受限
+  if (!canModifyEntry(row)) {
     actions = actions.filter((action) => action.key !== SWIPE_ACTION.RENAME
-      && action.key !== SWIPE_ACTION.DELETE);
+      && action.key !== SWIPE_ACTION.DELETE
+      && action.key !== SWIPE_ACTION.MOVE
+      && action.key !== SWIPE_ACTION.MOVE_SECRET);
   }
   return actions;
 }
@@ -271,7 +274,7 @@ async function onShareChoice(key) {
   }
 }
 
-// 重命名 / 删除复用 explorer 的选择集与确认框；设备一级目录由 canModify 过滤入口。
+// 重命名 / 删除复用 explorer 的选择集与确认框；条目级权限由 canModifyEntry 过滤入口。
 function openRenameFor(row) {
   closeOpenSwipe();
   selectRow(row);

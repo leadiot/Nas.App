@@ -13,7 +13,9 @@ import { errorState, errorText, isUnauthorized } from "@/utils/format";
 import { API_STATE, PAGE, ROOT_DIR_ID } from "@/enums";
 import {
   isDevicesRootLayer,
+  isDirWriteBlocked,
   isSpaceRootPath,
+  pathDepth,
   MOVE_TARGET_SPACES,
   REMOTE_SPACES,
   SECRET_TARGET_SPACES,
@@ -131,8 +133,11 @@ export function useRemoteMove(space, getSecret, options = {}) {
     };
   }
 
-  /** 设备根与终端一级目录不可作为移动目标，但允许展开进入其内部子目录。 */
+  /** 层级只读目录、设备根与终端一级目录不可作为移动目标，但允许展开进入其内部子目录。 */
   function isTargetSelectable(node) {
+    if (isDirWriteBlocked(node.space, pathDepth(node.space, node.path))) {
+      return false;
+    }
     if (node.space === REMOTE_SPACES.DEVICES) {
       return !isSpaceRootPath(node.path) && !isDevicesRootLayer(node.path);
     }

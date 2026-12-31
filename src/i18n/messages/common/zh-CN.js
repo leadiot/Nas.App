@@ -638,6 +638,8 @@ export default {
   "api.state.file.src_missing": "源文档或目录不存在",
   "api.state.file.move_failed": "移动失败，请重试",
   "api.state.devices.root_readonly": "设备一级目录为只读，不能创建、删除、修改或上传",
+  "api.state.devices.dir_readonly": "该设备目录为只读，不能改名、删除，也不能作为上传或移动的目标",
+  "api.state.space.dir_readonly": "该目录为只读，不能改名、删除，也不能作为上传或移动的目标",
   "api.state.space.root_readonly": "空间根目录不可删除、改名或移动",
   "api.state.trash.unsupported": "回收站不支持此操作",
   "api.state.photo.album.duplicate": "已存在相同名称的相册",

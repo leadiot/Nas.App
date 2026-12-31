@@ -9,7 +9,7 @@ import { t } from "@/i18n";
  * @param {() => string} [options.getSecret] 私密令牌读取函数
  * @param {import("vue").Ref<string>} [options.notice] 成功提示 ref
  * @param {() => boolean} [options.canUpload] 上传启用条件
- * @param {() => boolean} [options.isRoot] 当前是否位于空间根目录
+ * @param {() => number} [options.depth] 当前目录层级（空间根为 1）
  * @param {() => string[]} options.getSelectedIds
  * @param {(msg: string) => void} options.onError
  * @param {() => Promise<void> | void} options.onLoad
@@ -20,7 +20,7 @@ export function useRemoteDesktopActions(space, options = {}) {
     getSecret = () => "",
     notice,
     canUpload = () => true,
-    isRoot,
+    depth,
     getSelectedIds,
     onError,
     onLoad,
@@ -29,7 +29,7 @@ export function useRemoteDesktopActions(space, options = {}) {
 
   const upload = useRemoteUpload(space, getSecret, {
     canUpload,
-    isRoot,
+    depth,
     onError,
     onUnauthorized,
     onSuccess: onLoad,
