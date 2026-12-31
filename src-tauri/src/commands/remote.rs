@@ -15,13 +15,13 @@ use super::{normalize_name, parse_i64, parse_ids, require_terminal};
 
 /// 业务状态键（与 NasApiState.cs / 三语 i18n 一一对应），禁止直接返回中文文案。
 mod state {
-    pub const INVALID_PARAM: &str = "api.state.invalid_param";
-    pub const DUPLICATE: &str = "api.state.duplicate";
+    pub const INVALID_PARAM: &str = "api.state.common.invalid_param";
+    pub const DUPLICATE: &str = "api.state.common.duplicate";
     pub const SECRET_LOCKED: &str = "api.state.secret.locked";
     pub const TRASH_UNSUPPORTED: &str = "api.state.trash.unsupported";
-    pub const UPLOAD_TOO_LARGE: &str = "api.state.upload.too_large";
-    pub const UPLOAD_MODIFIED: &str = "api.state.upload.modified";
-    pub const UPLOAD_FAILED: &str = "api.state.upload.failed";
+    pub const UPLOAD_TOO_LARGE: &str = "api.state.common.upload.too_large";
+    pub const UPLOAD_MODIFIED: &str = "api.state.common.upload.modified";
+    pub const UPLOAD_FAILED: &str = "api.state.common.upload.failed";
 }
 
 const ROOT_DIR_ID: &str = "0";
@@ -849,7 +849,7 @@ pub async fn remote_upload_files(
                         set.abort_all();
                         return Err(e);
                     }
-                    Err(e) => {
+                    Err(_) => {
                         set.abort_all();
                         return Err(AppError::Api(state::UPLOAD_FAILED.to_string()));
                     }

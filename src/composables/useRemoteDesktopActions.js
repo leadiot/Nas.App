@@ -13,7 +13,7 @@ import { t } from "@/i18n";
  * @param {() => string[]} options.getSelectedIds
  * @param {(msg: string) => void} options.onError
  * @param {() => Promise<void> | void} options.onLoad
- * @param {() => void} [options.onUnauthorized]
+ * @param {() => void} [options.onUnauthorized] 鉴权 / 私密令牌失效回调
  */
 export function useRemoteDesktopActions(space, options = {}) {
   const {
@@ -31,6 +31,7 @@ export function useRemoteDesktopActions(space, options = {}) {
     canUpload,
     isRoot,
     onError,
+    onUnauthorized,
     onSuccess: onLoad,
   });
 

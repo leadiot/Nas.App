@@ -156,8 +156,8 @@ fn result_id(value: serde_json::Value) -> i64 {
     }
 }
 
-/// 解析同步结果：成功标记、消息与远端编号。
-fn sync_result(value: serde_json::Value) -> (bool, String, i64) {
+/// 解析同步结果：成功标记、状态键、兜底消息与远端编号。
+fn sync_result(value: serde_json::Value) -> (bool, String, String, i64) {
     let success = match value.get("success") {
         Some(serde_json::Value::Bool(flag)) => *flag,
         Some(serde_json::Value::Number(number)) => number.as_i64().unwrap_or(1) != 0,
@@ -172,9 +172,29 @@ fn sync_result(value: serde_json::Value) -> (bool, String, i64) {
         .and_then(|item| item.as_str())
         .unwrap_or_default()
         .to_string();
+    let state = value
+        .get("state")
+        .and_then(|item| item.as_str())
+        .unwrap_or_default()
+        .trim()
+        .to_string();
     let id = result_id(value);
 
-    (success, message, id)
+    (success, state, message, id)
+}
+
+/// 同步失败统一转成结构化错误：带 state 时由前端按语种渲染，message 仅作兜底。
+fn sync_failure(state: String, message: String) -> AppError {
+    if state.is_empty() {
+        let message = if message.is_empty() {
+            "同步失败".to_string()
+        } else {
+            message
+        };
+        return AppError::Api(message);
+    }
+
+    AppError::ApiState { state, message }
 }
 
 /// 文件级同步（创建/修改/删除/重命名/移动/复制），返回远端编号。
@@ -185,14 +205,9 @@ pub async fn sync_by_file(
 ) -> AppResult<i64> {
     let url = api_url(&info.host, "/NasFolder/File");
     let value: serde_json::Value = post_json(http, &url, body, Some(info)).await?;
-    let (success, message, id) = sync_result(value);
+    let (success, state, message, id) = sync_result(value);
     if !success {
-        let message = if message.is_empty() {
-            "同步失败".to_string()
-        } else {
-            message
-        };
-        return Err(AppError::Api(message));
+        return Err(sync_failure(state, message));
     }
 
     // 新建/修改必须拿到资源编号，否则本地 nas_id 会一直是 0，下一轮又被当新文件上传。
@@ -217,14 +232,15 @@ pub async fn sync_by_hash(
 ) -> AppResult<i64> {
     let url = api_url(&info.host, "/NasFolder/Hash");
     let value: serde_json::Value = post_json(http, &url, body, Some(info)).await?;
-    let (success, _, id) = sync_result(value);
+    let (success, _, _, id) = sync_result(value);
 
     Ok(if success { id } else { 0 })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{result_id, scalar_id, sync_result};
+    use super::{result_id, scalar_id, sync_failure, sync_result};
+    use crate::error::AppError;
 
     #[test]
     fn result_id_accepts_server_variants() {
@@ -238,12 +254,46 @@ mod tests {
 
     #[test]
     fn sync_result_defaults_to_success_and_reads_message() {
-        let (success, message, id) = sync_result(serde_json::json!({"resId": 77}));
+        let (success, state, message, id) = sync_result(serde_json::json!({"resId": 77}));
         assert!(success);
+        assert_eq!(state, "");
         assert_eq!(message, "");
         assert_eq!(id, 77);
 
-        let (success, _, _) = sync_result(serde_json::json!({"success": false, "message": "拒绝"}));
+        let (success, _, _, _) =
+            sync_result(serde_json::json!({"success": false, "message": "拒绝"}));
         assert!(!success);
+    }
+
+    #[test]
+    fn sync_result_reads_state_for_localization() {
+        let (success, state, message, _) = sync_result(serde_json::json!({
+            "success": false,
+            "state": "api.state.sync.upload_doc_missing",
+            "message": "上传文档不存在！"
+        }));
+        assert!(!success);
+        assert_eq!(state, "api.state.sync.upload_doc_missing");
+        assert_eq!(message, "上传文档不存在！");
+    }
+
+    #[test]
+    fn sync_failure_prefers_state_and_falls_back_to_message() {
+        let error = sync_failure(
+            "api.state.sync.unknown_file_type".to_string(),
+            "未知的文件类型：3".to_string(),
+        );
+        assert_eq!(error.code(), "api");
+        assert_eq!(error.state(), Some("api.state.sync.unknown_file_type"));
+        assert_eq!(error.to_string(), "接口错误: 未知的文件类型：3");
+
+        let error = sync_failure("api.state.sync.unsupported_opt".to_string(), String::new());
+        assert_eq!(error.state(), Some("api.state.sync.unsupported_opt"));
+        assert_eq!(error.to_string(), "接口错误: api.state.sync.unsupported_opt");
+
+        let error = sync_failure(String::new(), String::new());
+        assert!(matches!(error, AppError::Api(_)));
+        assert_eq!(error.state(), None);
+        assert_eq!(error.to_string(), "接口错误: 同步失败");
     }
 }

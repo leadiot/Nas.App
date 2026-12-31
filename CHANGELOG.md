@@ -22,6 +22,9 @@
 - 文件或目录更名时同步更新 `nas_res_file.label` 展示名称，修复更名后列表仍显示旧名的问题（需同步更新 Nas.Net 服务端与客户端 Rust 命令层）。
 - 修复「移入私密」确认时手写控制器激活失败（`Unable to resolve service for type 'Com.Scm.Nas.Res.Secret.NasResSecretService'`）：在 `ScmStartup.cs` 补登记 `NasResSecretService`（需同步更新 Nas.Net 服务端）。
 - 修复打开私密页面时 `requestMoveInSecret is not defined` 及 `ScIcon` 未知图标警告：补齐 `radio_button_checked` / `radio_button_unchecked` 官方 Material Symbols 路径，并将移动端上传按钮图标改为 `cloud_upload`。
+- 私密空间解锁令牌失效（服务端重启或超过 10 分钟有效期）时，上传与移动统一按 `api.state.secret.locked` 自动重新锁定并要求重新输入口令，不再停留在已解锁界面反复报错；状态键收敛到 `API_STATE` 单一常量。
+- 修复私密口令校验漏洞：`PostVerifyAsync` / `PostSetAsync` 在口令不匹配时仅记录失败次数而未抛异常，仍会清除失败计数并签发解锁令牌；现改为抛出 `api.state.secret.passcode_invalid`。同时为 `NasResSecretService.IsTokenValid` 增加失败原因诊断日志（不记录令牌明文）并给上传控制器复杂参数显式标注 `[FromBody]`，便于定位「刚解锁却提示未解锁」的运行时原因（需同步更新 Nas.Net 服务端）。
+- 修复私密空间「刚解锁却提示未解锁、创建目录正常但上传失败」：`JwtMiddleware` 的静态资源忽略规则 `"/upload/"` 误命中 `/Api/NasResUpload/Upload/*` 与 `/Api/NasResSecretFile/Upload/*`，跳过令牌注入使上传请求用户编号回退为系统默认 `SYS_ID`；现对 `/api/` 业务路径强制注入令牌上下文，并在 `GetUserId` 拒绝空上下文（需同步更新 Scm.Net 的 `Scm.Core.dll` 与 Nas.Net 服务端）。按方案 A 保留三项改动，不改接口路径；回查基准与回退方法见 `docs/spec/remote-space-ops/spec.md` §18。
 
 ## v2.4.53
 

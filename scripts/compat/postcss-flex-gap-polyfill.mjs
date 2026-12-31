@@ -134,23 +134,26 @@ export default function flexGapPolyfill() {
 
         // 保留原 gap：支持 gap 的浏览器走原生实现，下面的 margin 回退只在不支持时生效，
         // 既避免新旧浏览器间距叠加，也避免容器负 margin 污染现代浏览器的布局。
-        const fallback = postcss.atRule({ name: "supports", params: "not (gap: 1px)", nodes: [] });
+        // 生成的节点沿用原规则的 source，避免下游（Vite url 重写）因缺少 from 而告警
+        const src = rule.source;
+        const withSource = (nodes) => nodes.map((node) => ({ ...node, source: src }));
+        const fallback = postcss.atRule({ name: "supports", params: "not (gap: 1px)", nodes: [], source: src });
 
         const reverse = direction === "row-reverse" || direction === "column-reverse";
         const pseudo = reverse ? ":not(:first-child)" : ":not(:last-child)";
         if (margins.length) {
           const childSelector = selectors.map((selector) => `${selector} > ${pseudo}`).join(", ");
-          fallback.append({ selector: childSelector, nodes: margins });
+          fallback.append({ selector: childSelector, nodes: withSource(margins), source: src });
         }
         if (wrapMargins.length) {
           // 交叉轴间距必须施加在全部子元素上，并由容器负外边距抵消：
           // 若只给 :not(:last-child) 加 margin-bottom，align-items: center 下各子元素
           // 的 margin box 高度不一致，最后一个子元素会相对其它按钮错位。
           const allChildSelector = selectors.map((selector) => `${selector} > *`).join(", ");
-          fallback.append({ selector: allChildSelector, nodes: wrapMargins });
+          fallback.append({ selector: allChildSelector, nodes: withSource(wrapMargins), source: src });
           const offsetProp = isColumn ? "margin-right" : "margin-bottom";
           const offsetValue = `calc(-1 * ${isColumn ? column : row})`;
-          fallback.append({ selector: selectors.join(", "), nodes: [{ prop: offsetProp, value: offsetValue }] });
+          fallback.append({ selector: selectors.join(", "), nodes: withSource([{ prop: offsetProp, value: offsetValue }]), source: src });
         }
         if (fallback.nodes.length) {
           rule.after(fallback);

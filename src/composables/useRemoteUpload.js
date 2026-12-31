@@ -4,7 +4,8 @@ import { computed, ref } from "vue";
 import { remoteUploadFiles } from "@/api";
 import { t } from "@/i18n";
 import { showToast, toastError } from "@/composables/useToast";
-import { errorText } from "@/utils/format";
+import { errorState, errorText, isUnauthorized } from "@/utils/format";
+import { API_STATE } from "@/enums";
 import { REMOTE_SPACES, ROOT_DIR_ID, remoteCapabilities } from "@/composables/useRemoteCapabilities";
 
 const UPLOAD_EVENT = Object.freeze({
@@ -21,6 +22,7 @@ const STATUS_CLEAR_DELAY_MS = 2500;
  * @param {() => boolean} [options.canUpload] 是否允许上传（如私密已解锁）
  * @param {() => boolean} [options.isRoot] 当前是否位于空间根目录（决定根层级上传权限）
  * @param {(msg: string) => void} [options.onError] 错误回调
+ * @param {() => void} [options.onUnauthorized] 鉴权 / 私密令牌失效回调
  * @param {() => Promise<void> | void} [options.onSuccess] 上传完成后刷新
  * @param {boolean} [options.toast] 移动端用 toast 展示进度
  */
@@ -29,6 +31,7 @@ export function useRemoteUpload(space, getSecret, options = {}) {
     canUpload = () => true,
     isRoot = () => true,
     onError,
+    onUnauthorized,
     onSuccess,
     toast = false,
   } = options;
@@ -44,6 +47,18 @@ export function useRemoteUpload(space, getSecret, options = {}) {
       showToast(message);
     } else {
       uploadStatus.value = message;
+    }
+  }
+
+  function fail(e) {
+    const message = errorText(e);
+    if (onError) {
+      onError(message);
+    } else {
+      toastError(message);
+    }
+    if (errorState(e) === API_STATE.SECRET_LOCKED || isUnauthorized(e)) {
+      onUnauthorized?.();
     }
   }
 
@@ -71,6 +86,7 @@ export function useRemoteUpload(space, getSecret, options = {}) {
     const isSecret = space === REMOTE_SPACES.SECRET;
     const secret = isSecret ? getSecret() : "";
     if (isSecret && !secret) {
+      onUnauthorized?.();
       return;
     }
 
@@ -79,12 +95,7 @@ export function useRemoteUpload(space, getSecret, options = {}) {
       const picked = await openFileDialog({ multiple: true, directory: false });
       paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
     } catch (e) {
-      const message = errorText(e);
-      if (onError) {
-        onError(message);
-      } else {
-        toastError(message);
-      }
+      fail(e);
       return;
     }
     if (!paths.length) {
@@ -101,12 +112,7 @@ export function useRemoteUpload(space, getSecret, options = {}) {
       });
       await onSuccess?.();
     } catch (e) {
-      const message = errorText(e);
-      if (onError) {
-        onError(message);
-      } else {
-        toastError(message);
-      }
+      fail(e);
     } finally {
       uploading.value = false;
       if (!toast) {

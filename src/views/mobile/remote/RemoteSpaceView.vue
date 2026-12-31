@@ -98,6 +98,7 @@ const { uploading, canUploadHere, onUpload } = useRemoteUpload(props.space, () =
   canUpload: () => !busy.value,
   isRoot: () => stack.value.length === 1,
   onError: (message) => { error.value = message; },
+  onUnauthorized: () => emit("unauthorized"),
   onSuccess: load,
   toast: true,
 });

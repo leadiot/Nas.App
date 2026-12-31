@@ -474,7 +474,7 @@ pub async fn photo_auto_tags(
 pub fn validate_name(name: &str) -> AppResult<String> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 64 {
-        return Err(AppError::Api(format!("{}invalid_name", super::API_STATE_PREFIX)));
+        return Err(AppError::Api(format!("{}common.invalid_name", super::API_STATE_PREFIX)));
     }
     Ok(name.to_string())
 }

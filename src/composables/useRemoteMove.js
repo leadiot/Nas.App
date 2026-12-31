@@ -10,7 +10,7 @@ import {
 import { t } from "@/i18n";
 import { toastError } from "@/composables/useToast";
 import { errorState, errorText, isUnauthorized } from "@/utils/format";
-import { PAGE, ROOT_DIR_ID } from "@/enums";
+import { API_STATE, PAGE, ROOT_DIR_ID } from "@/enums";
 import {
   isDevicesRootLayer,
   isSpaceRootPath,
@@ -20,7 +20,6 @@ import {
 } from "@/composables/useRemoteCapabilities";
 import { SPACE_LABEL_KEY } from "@/composables/useRemoteExplorer";
 
-const SECRET_LOCKED_STATE = "api.state.secret.locked";
 const MOVE_MODE = Object.freeze({ MOVE: "move", MOVE_IN_SECRET: "moveInSecret" });
 
 /**
@@ -78,7 +77,7 @@ export function useRemoteMove(space, getSecret, options = {}) {
     if (isUnauthorized(e)) {
       onUnauthorized?.();
     }
-    if (errorState(e) === SECRET_LOCKED_STATE) {
+    if (errorState(e) === API_STATE.SECRET_LOCKED) {
       unlockedToken.value = "";
       passcodeOpen.value = true;
     }

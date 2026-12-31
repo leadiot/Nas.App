@@ -41,8 +41,10 @@ pub use sync::*;
 pub use transfer::*;
 
 pub const TOKEN_NAME: &str = "Authorization";
-/// 服务端统一响应中的成功状态码。
-pub const CODE_OK: i32 = 200;
+/// 服务端统一响应中的成功状态码：新契约以 success 为准，code=0 表示成功、非 0 为业务错误码。
+pub const CODE_OK: i32 = 0;
+/// 旧版服务端把成功码写成 200 且不下发 success 字段，仅作兼容回退。
+pub const CODE_OK_LEGACY: i32 = 200;
 
 /// 服务端 Push 返回的同步结果，见 NasSyncResultEnum。
 pub mod sync_result {
@@ -149,7 +151,7 @@ pub(crate) const API_STATE_UNAUTHORIZED: &str = "api.state.unauthorized";
 pub(crate) const API_STATE_FORBIDDEN: &str = "api.state.forbidden";
 /// 私密空间解锁令牌失效：客户端据此重新锁定私密目录。
 pub(crate) const API_STATE_SECRET_LOCKED: &str = "api.state.secret.locked";
-pub(crate) const API_STATE_INVALID_PARAM: &str = "api.state.invalid_param";
+pub(crate) const API_STATE_INVALID_PARAM: &str = "api.state.common.invalid_param";
 
 fn is_auth_state(state: &str) -> bool {
     matches!(state, API_STATE_UNAUTHORIZED | API_STATE_FORBIDDEN | API_STATE_SECRET_LOCKED)
@@ -192,14 +194,18 @@ fn envelope_error(code: i32, state: Option<String>, message: Option<String>) -> 
         return if is_auth_state(&state) {
             AppError::Unauthorized(state)
         } else {
-            AppError::Api(state)
+            // 状态键供前端按语种渲染，message 保留为兜底文本（旧版前端仍可直接展示）。
+            AppError::ApiState {
+                state,
+                message: message.unwrap_or_default(),
+            }
         };
     }
     auth_error(code).unwrap_or_else(|| {
         AppError::Api(
             message
                 .filter(|msg| !msg.is_empty())
-                .unwrap_or_else(|| format!("{API_STATE_PREFIX}business_error")),
+                .unwrap_or_else(|| format!("{API_STATE_PREFIX}common.business_error")),
         )
     })
 }
@@ -307,6 +313,11 @@ fn log_query(query: &[(&str, String)]) -> String {
 /// 统一响应信封。state 为机器可读的业务状态键（多语言场景优先使用）。
 #[derive(Debug, Deserialize)]
 pub struct ApiEnvelope<T> {
+    /// 新契约：成功标记，true 成功 / false 失败；旧服务端不下发该字段。
+    #[serde(default)]
+    pub success: Option<bool>,
+    /// 已弃用：业务结果以 `success` + `state` 判定；`code` 仅用于兼容旧服务端
+    /// （0/200 成功、401/403 鉴权），后续随服务端一并移除。
     #[serde(default)]
     pub code: i32,
     #[serde(default)]
@@ -314,6 +325,22 @@ pub struct ApiEnvelope<T> {
     #[serde(default)]
     pub state: Option<String>,
     pub data: Option<T>,
+}
+
+impl<T> ApiEnvelope<T> {
+    /// 统一成功判定：优先看 success 字段（新契约），缺失时回落 code。
+    /// 新服务端成功时 code 保持 0、失败时为非 0 业务错误码；旧服务端用 200 表示成功。
+    fn is_ok(&self) -> bool {
+        match self.success {
+            Some(flag) => flag,
+            None => self.code == CODE_OK || self.code == CODE_OK_LEGACY,
+        }
+    }
+
+    /// 把失败的响应用转换为统一错误（鉴权类由 state 或 code 识别）。
+    fn into_error(self) -> AppError {
+        envelope_error(self.code, self.state, self.message)
+    }
 }
 
 /// 兼容服务端把 Long 型数值序列化为字符串的情况。
@@ -550,8 +577,8 @@ async fn response_ok(response: reqwest::Response) -> AppResult<()> {
     let envelope: ApiEnvelope<serde_json::Value> = serde_json::from_str(&text)
         .map_err(|e| AppError::Http(format!("响应解析失败: {e}（HTTP {status}）")))?;
 
-    if envelope.code != CODE_OK {
-        return Err(envelope_error(envelope.code, envelope.state, envelope.message));
+    if !envelope.is_ok() {
+        return Err(envelope.into_error());
     }
 
     Ok(())
@@ -668,8 +695,8 @@ pub fn build_authorization(info: &TerminalInfo) -> String {
 }
 
 fn unwrap_envelope<T>(value: ApiEnvelope<T>) -> AppResult<T> {
-    if value.code != CODE_OK {
-        return Err(envelope_error(value.code, value.state, value.message));
+    if !value.is_ok() {
+        return Err(value.into_error());
     }
 
     // 跨端非空数据契约：服务端成功响应应给出 {} / [] / 具体对象，缺失时按状态键报错
@@ -689,8 +716,8 @@ async fn read_envelope_opt(response: reqwest::Response) -> AppResult<serde_json:
     let envelope: ApiEnvelope<serde_json::Value> = serde_json::from_str(&text)
         .map_err(|e| AppError::Http(format!("响应解析失败: {e}（HTTP {status}）")))?;
 
-    if envelope.code != CODE_OK {
-        return Err(envelope_error(envelope.code, envelope.state, envelope.message));
+    if !envelope.is_ok() {
+        return Err(envelope.into_error());
     }
 
     Ok(envelope.data.unwrap_or(serde_json::Value::Null))
@@ -885,6 +912,8 @@ mod auth_tests {
             Some("已存在相同名称的相册！".into()),
         );
         assert_eq!(error.state(), Some("api.state.photo.album.duplicate"));
+        // 兜底文本保留：状态键缺失译文时前端仍可展示
+        assert_eq!(error.to_string(), "接口错误: 已存在相同名称的相册！");
         let error = envelope_error(
             500,
             None,
@@ -905,20 +934,42 @@ mod auth_tests {
         ));
         assert!(matches!(
             envelope_error(CODE_UNAUTHORIZED, Some("api.state.photo.album.duplicate".into()), None),
-            AppError::Api(_)
+            AppError::ApiState { .. }
         ));
     }
 
     #[test]
     fn missing_data_reports_state_key() {
+        // 新契约：success=true 且 code=0 视为成功，缺失 data 时按状态键报错
         let envelope: ApiEnvelope<serde_json::Value> =
-            serde_json::from_str(r#"{"code":200,"message":"","data":null}"#).unwrap();
+            serde_json::from_str(r#"{"success":true,"code":0,"message":"","data":null}"#).unwrap();
         let error = unwrap_envelope(envelope).unwrap_err();
         assert_eq!(error.state(), Some("api.state.response.data_missing"));
 
+        // 旧契约：无 success 字段时按 code=200 兼容
         let empty: ApiEnvelope<serde_json::Value> =
             serde_json::from_str(r#"{"code":200,"data":{}}"#).unwrap();
         assert_eq!(unwrap_envelope(empty).unwrap(), serde_json::json!({}));
+    }
+
+    #[test]
+    fn success_flag_decides_and_legacy_code_still_works() {
+        // 新契约成功：code=0 + success=true
+        let ok: ApiEnvelope<serde_json::Value> =
+            serde_json::from_str(r#"{"success":true,"code":0,"data":{}}"#).unwrap();
+        assert!(unwrap_envelope(ok).is_ok());
+
+        // 新契约失败：success=false + 业务错误码
+        let fail: ApiEnvelope<serde_json::Value> =
+            serde_json::from_str(r#"{"success":false,"code":1000,"message":"拒绝"}"#).unwrap();
+        let error = unwrap_envelope(fail).unwrap_err();
+        assert_eq!(error.code(), "api");
+        assert_eq!(error.state(), None);
+
+        // success 优先于 code：旧服务端的 200 也可被显式标记失败
+        let legacy_fail: ApiEnvelope<serde_json::Value> =
+            serde_json::from_str(r#"{"success":false,"code":200}"#).unwrap();
+        assert!(unwrap_envelope(legacy_fail).is_err());
     }
 
     #[test]

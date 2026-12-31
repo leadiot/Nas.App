@@ -29,7 +29,10 @@ export function errorState(error) {
   return match ? match[1] : "";
 }
 
-/** 将异常转为可展示文本：优先按业务状态键本地化，未命中时回退原始文案（兼容旧服务端）。 */
+/**
+ * 将异常转为可展示文本：优先按业务状态键本地化，未命中时回退原始文案（兼容旧服务端），
+ * 两者都没有时回退多语言通用失败文案（服务端 AppError 只下发状态键的情况）。
+ */
 export function errorText(error) {
   const state = errorState(error);
   if (state) {
@@ -38,7 +41,7 @@ export function errorText(error) {
       return localized;
     }
   }
-  return errorTextRaw(error);
+  return errorTextRaw(error).trim() || t("api.state.common.business_error");
 }
 
 /** 结构化错误中的稳定错误码；普通 Error / 字符串返回空串。 */

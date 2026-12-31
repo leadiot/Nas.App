@@ -308,3 +308,18 @@ services.AddScoped<NasResSecretService>(); // ApiService 派生类，被 NasResS
 - **溢出动作收进「更多」**：新增通用 `ScToolbarActions.vue`（`actions` + `primaryKeys` + `@select`），动作仅以 key 标识、文案全部走 `labelKey` 状态化渲染。动作键与远端常驻项集中在 `src/enums.js` 的 `TOOLBAR_ACTION` / `REMOTE_TOOLBAR_PRIMARY_KEYS`。
 - **远端三视图单一来源**：`useRemoteToolbarActions.js` 统一生成设备 / 公共 / 私密的动作清单与分发；常驻「上级 / 新建文件夹 / 上传」，其余「移入私密 / 移动到 / 添加标签 / 更名 / 删除」进入「更多」菜单并保留各自的禁用与危险态。同步日志页的「清空」同样收进「更多」。
 - **更名同步 `label`**：`nas_res_file.label` 为展示名称，与 `name` 同步。`NasResFileService.UpdateAsync` 在 `Adapt` 后强制 `dao.label = model.name`；Rust `rename_item` 的 PUT 载荷同步写入 `label`；同步下行 `NasFolderService` 的 `UpdateResDirDao` / `UpdateResFileDao` 与复制覆盖路径同步更新 `label`，避免界面仍显示旧名。
+
+## 18. JWT 中间件忽略规则与上传鉴权上下文
+
+- **现象**：私密空间已解锁、创建目录正常，但手动上传的 `Prepare` 等端点返回 `api.state.secret.locked`；Debug 日志显示 `【NasSecret.Token】:reject user mismatch (tokenUser=..., cached=1): userId=1000000000000000001`。
+- **根因**：`userId=1000000000000000001` 正是 `UserDto.SYS_ID`，即 `new ScmToken()` 的默认 `user_id`——上传请求中 `IJwtTokenHolder` 是空上下文。`Scm.Net/Scm.Core/Configure/Middleware/JwtMiddleware.cs` 的 `_ignoreUrl` 含宽泛子串 `"/upload/"`（原为静态资源 `/upload/...` 放行），`/Api/NasResUpload/Upload/*` 与 `/Api/NasResSecretFile/Upload/*` 路径经 `.ToLower()` 后同样命中，被直接 `return _next(context)` 跳过令牌注入；而 `Folder/Create` 路径不含 `"/upload/"`，故建目录正常。同时 `NasResUploadConst.GetUserId` 原先仅判断 `token.user_id <= 0`，空上下文回退为 `SYS_ID` 后被误报成 `secret.locked`。
+- **修复**：
+  - `JwtMiddleware.IsIgnoreApi` 对 `/api/` 前缀一律不忽略，业务 API 强制解析并注入令牌上下文；`JwtMiddleware.Invoke` 改为 `async Task` + `await _next(context)`，确保 `finally { holder.Clear(); }` 在整条请求管线完成后执行，不再提前清理 `AsyncLocal`。
+  - `NasResUploadConst.GetUserId` 增加空上下文判定（`id` 为空且 `terminal_id <= 0` 且 `digest` 为空），空上下文直接抛 `api.state.unauthorized`，不再回退为 `SYS_ID`。
+- **方案决议（A）**：经影响面评估，用户确认保留全部三项改动（不做接口改名绕开）。全仓核对后，原先命中 `"/upload/"` 子串的 `/api/` 路径仅 10 个：`NasResUploadController` 的 `Upload/{Prepare,Check,Chunk,Merge,Commit}` 与 `NasResSecretFileController` 的同样 5 个旧端点；均为受全局 `RequireAuthorization()` 保护的业务接口，跳过的只是已认证用户上下文注入，未登录请求认证层原本就拒绝。不改名可避免新旧客户端 / 服务端 404 不兼容，也避免宽泛忽略规则残留后被后续新增端点再次踩中。
+- **部署要求**：`Nas.Net` 通过 `Libs/net11.0/Scm.Core.dll` 引用基础库；需先编译 `Scm.Net` Release 并同步 `Scm.Core.dll` 到 `Nas.Net/Libs/net11.0/`（及服务器运行目录），再编译发布 `Nas.Net`，服务器必须同时更新 `Scm.Core.dll` 与 `Nas.Net.dll` / `Nas.Server.dll`，否则上传端点仍被旧忽略规则跳过。
+- **回查基准（改动前实现）**：
+  - `Scm.Net/Scm.Core/Configure/Middleware/JwtMiddleware.cs`（HEAD `02ad2e93`）：`IsIgnoreApi` 仅 `if (url == null) return false;` 后直接遍历 `_ignoreUrl` 做 `url.Contains(item)`；`Invoke` 为非 `async` 的 `public Task Invoke(HttpContext context)`，各分支直接 `return _next(context)` / `return Handle*Token(...)`，`finally { holder?.Clear(); }` 在管线完成前执行。
+  - `Nas.Net/Nas.Server/Res/File/NasResUploadConst.cs`（HEAD `16087fa`）：`GetUserId` 仅 `if (token == null || token.user_id <= 0) throw new BusinessException(NasApiState.Unauthorized);`。
+  - 两个仓库的改动均尚未提交，可直接用 `git diff` 逐项比对；部署产物基准为 `Nas.Net/Libs/net11.0/Scm.Core.dll`（已由 `Scm.Net.sln -c Release` 同步）。
+- **验证与回退方法**：部署并重启后重新解锁私密空间，再执行上传；`NasSecret.Token` 日志中的 `userId` 应为真实用户而非 `1000000000000000001`，`NasResUpload.SecretAuth` 不再出现拒绝。若需回退，按最小影响顺序：① 仅回退 `JwtMiddleware.Invoke` 的 `async`/`await` 为原 `return _next(context)` 写法（保留 `IsIgnoreApi` 收窄与 `GetUserId` 防护，即方案 B）；② 回退 `IsIgnoreApi` 的 `/api/` 判断则必须同时恢复 `Scm.Core.dll` 并重新编译同步；③ 回退 `GetUserId` 空上下文判定会恢复 `SYS_ID` 静默回退，需谨慎。每次回退后均需重新编译 Release、同步 `Scm.Core.dll`、重启服务端。

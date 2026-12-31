@@ -324,7 +324,11 @@ pub fn download_url(info: &TerminalInfo, id: &str) -> String {
 /// 私密文件读取地址（短票绑定 userId + fileId，只用一次往返内的有效期）。
 pub fn secret_file_url(info: &TerminalInfo, id: &str, ticket: &str, view: bool) -> String {
     let action = if view { "Vf" } else { "Df" };
-    file_url(info, SECRET_FILE_ACTION_URL)
+    let path = SECRET_FILE_ACTION_URL
+        .replace("{action}", action)
+        .replace("{id}", id)
+        .replace("{ticket}", ticket);
+    file_url(info, &path)
 }
 
 /// 批量签发私密文件短票。

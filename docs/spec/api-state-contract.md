@@ -68,14 +68,15 @@ throw new BusinessException(NasApiState.PhotoAlbumDuplicate);
 
 ### 4.2 DLL 对齐现状
 
-`Nas.Net/Libs/net11.0` 目前引用预编译 `Scm.Common.dll`，其中 `BusinessException` 尚无 `State` 属性、`ScmApiResponse` 尚无 `State` 字段。因此当前 Nas.Net 发出的是 `{ code: 1000, message: "api.state.xxx" }`；客户端从 `message` 提取状态键，功能完全等价。待框架 DLL 整批对齐后，同一套状态键自动升级为 `{ code: 1000, state: "api.state.xxx", message: "api.state.xxx" }`，客户端无需改动。
+`Nas.Net/Libs` 已同步 Scm.Net 最新程序集：`BusinessException` 带 `State` 属性、`ScmApiResponse` 带 `state` 字段，Nas.Net 直接下发 `{ code: 1000, state: "api.state.xxx", message: null }`；`SyncResult` 等自定义结构同样带 `state`，`message` 仅作兜底。客户端 `extract_state` 仍兼容从 `message` 提取状态键，用于对接更早的服务端版本。
 
 ## 5. 客户端实现
 
 - `src-tauri/src/api.rs`：`ApiEnvelope.state` 接收状态键；`extract_state` 优先取 `state`、兼容 `message` 中的 `api.state.*`；`envelope_error` 按**保留键**判定 `AppError::Unauthorized`，其余状态键归 `AppError::Api`；旧服务端 `code = 401/403` 仅在无状态键时作兼容回退。
 - `src-tauri/src/error.rs`：`AppError` 序列化 `{ code, message, state }`，`state()` 返回状态键。
 - `src/utils/format.js::errorText`：优先按 `error.state` 查三语 i18n，未命中回退原文以兼容旧服务端中文错误。
-- Rust 侧本地校验（如 `api/photo.rs::validate_name`）一律返回 `AppError::Api("api.state.invalid_name")`，不写中文文案。
+- Rust 侧本地校验（如 `api/photo.rs::validate_name`）一律返回 `AppError::Api("api.state.common.invalid_name")`，不写中文文案。
+- 无业务模块归属的错误统一收敛到 `api.state.common.*`（`invalid_param` / `duplicate` / `not_found` / `business_error` / `invalid_name` / `upload.*`），与 Scm.Net 的 `ScmApiState` 保持同一规则。
 
 ## 6. 兼容与迁移
 
