@@ -318,7 +318,8 @@ function onMenuSelect(key) {
   if (key === MENU_ACTION.CREATE_FOLDER) {
     onCreate();
   } else if (key === MENU_ACTION.UPLOAD) {
-    onUpload(current?.id);
+    // script 中 current 是 computed ref，须显式 .value；模板里才自动解包
+    onUpload(current.value?.id);
   } else if (key === MENU_ACTION.MOVE) {
     requestMove();
   } else if (key === MENU_ACTION.MOVE_IN_SECRET) {

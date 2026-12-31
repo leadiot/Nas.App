@@ -71,7 +71,7 @@
 - `POST Upload/Merge/{hash}` `{ space, secret?, total, size }`
 - `POST Upload/Commit` `{ space, secret?, dir_id, name, hash, size, overwrite }` → `{ id, name, path }`
 
-统一约束：单文件上限 2 GB、`NasEnv.MAX_CHUNK_SIZE = 5 MB` 硬限、Prepare 校验余量 ≥ 2× 文件大小、Commit 事务入库与同名冲突按 `overwrite` 处理、失败回滚并保留已传分片供续传。私密路径的 `no-store` / `no-referrer` 响应头继续保留。
+统一约束：单文件上限 2 GB、`NasEnv.MAX_CHUNK_SIZE = 5 MB` 硬限、Prepare 校验余量 ≥ 2× 文件大小、Commit 事务入库与同名冲突按 `overwrite` 处理、失败回滚并保留已传分片供续传。非私密空间 Commit 须与台账同事务写入 `NasOptEnums.Create`（新建）或 `Change`（覆盖）同步日志并分发到对应同步 folder（`_writeService.AddCreateLog` / `AddChangeLog`），客户端增量拉取后下载新文件；私密空间不写明文同步日志。私密路径的 `no-store` / `no-referrer` 响应头继续保留。
 
 客户端口径：手动上传定位为同步之外的临时补传，双端在客户端统一限制单文件 20 MB（桌面走 `remote_upload_files` 路径版，移动端走 `remote_upload_bytes` 的 `input[type=file]` base64 版，共用同一上传协议）；超过 20 MB 的文件提示改走同步功能，服务端 2 GB 上限保持不变。
 
@@ -136,17 +136,19 @@
 
 ### 5.4 移动日志规则（已确认）
 
-**统一记一条 `NasOptEnums.Move`（=14），不按同目录 / 跨目录拆成两种语义，也不记「删除 + 创建」两条。**
+**普通移动统一记一条 `NasOptEnums.Move`（=14），不按同目录 / 跨目录拆成两种语义；仅跨私密边界时拆为来源 `Delete` / 目标 `Create`。**
 
 | 场景 | `opt` | `src` | `path` | `nas_log_folder` 分发 |
 |---|---|---|---|---|
 | 同目录改名 | `Rename = 13`（或并入 `Move`） | 旧完整路径 | 新完整路径 | 按新父目录链 |
-| 同目录 / 跨目录移动 | `Move = 14` | 源完整路径 | 目标完整路径 | 源链 + 目标链各一条，指向同一条 `nas_log_file` |
-| 移入私密 | `Move = 14` | 源完整路径 | `/Secret/...` | 同上，私密路径 / 文件名脱敏 |
+| 同目录 / 跨目录移动（两端均非私密） | `Move = 14` | 源完整路径 | 目标完整路径 | 源链 + 目标链各一条，指向同一条 `nas_log_file` |
+| 移入私密（非私密 → 私密） | `Delete = 1` | 空 | 源完整路径（明文） | 仅源链，客户端删除本地原文件；私密侧不发明文日志 |
+| 移出私密（私密 → 非私密） | `Create = 11` | 空 | 目标完整路径（明文） | 仅目标链，客户端下载新文件；私密侧不发明文日志 |
+| 私密内移动 | `Move = 14` | `***` | `***` | 脱敏，无同步 folder 分发 |
 
-- **依据**：`NasOptEnums.Move = 14` 已定义，`AddRenameLog` 已用 `NasLogFileDao.src` 表达「从哪来」，上行 `NasFolderService.DoMoveFile`（`:1304`）的语义就是 `dto.src -> dto.path`。拆成 Delete + Create 会丢掉移动原子性与来源，审计误报为两次操作；目录移动时 Delete 将源目录及子孙软删而 Create 仅记根一条，级联容易不一致；同一同步根下客户端先删后建，大文件可能重复下载。
+- **依据**：`NasOptEnums.Move = 14` 已定义，`AddRenameLog` 已用 `NasLogFileDao.src` 表达「从哪来」，上行 `NasFolderService.DoMoveFile`（`:1304`）的语义就是 `dto.src -> dto.path`。普通移动不拆 Delete + Create，以保留移动原子性与来源、避免同一同步根下先删后建导致重复下载；但移入私密后文件已脱离同步范围，脱敏 `Move` 日志中的 `***` 无法让客户端定位并删除本地原文件，因此跨私密边界必须拆为单侧 Delete / Create（目录的 Delete 由客户端 `delete_dir` 级联处理子孙台账）。
 - **跨目录分发**：`AddFolderLog` 目前只按移动后的 `resDao.dir_id` 追溯 `ListParentDao`，源目录所在同步文件夹会漏事件。`Move` 分支需额外按 `src` 解析源父目录链，给同一条 `nas_log_file` 补写 `nas_log_folder` 分发记录（`nas_log_file` 类注释已明确「同一个操作日志可能会有多个目录侦听」）。
-- **事务与脱敏**：日志写入放在移动事务内，任一步失败整批回滚且不留日志；目标为私密时日志中的路径与文件名脱敏，避免 `/Secret/...` 明文落进日志表。
+- **事务与脱敏**：日志写入放在移动事务内，任一步失败整批回滚且不留日志；私密侧不写明文路径与文件名，避免 `/Secret/...` 落进日志表。
 - **下行现状**：`NasFolderService.PostHashAsync`（`:683-764`，原文档误记为 `GetFileAsync`）此前仅处理 `Create` / `Change`；现已打开 `NasOptEnums.Move` 分支并复用 `DoMoveFile(token, dto, result)`。服务端发起的移动写入 `Move=14` + `src/path` 后，由 `GetLogAsync` 下发，客户端 `sync/download.rs` 已按 `opt::MOVE` 做本地物理移动与台账改写。
 
 ### 5.5 同步 folder 根目录保护（已确认）
@@ -192,11 +194,11 @@
 
 1. 设备根 / 设备节点、公共 / 私密根均不可新建（按钮置灰、直接调接口也被拒绝）；进入同步根后可新建并正常刷新可见、可再建子目录；
 2. 私密根目录可直接上传，小文件与大文件（>40 MB 多片）内容与源文件逐字节一致，旧 `vf/df` 401、新端点 200；
-3. 公共根目录与子目录、设备子目录均可上传，分片断点续传、2 GB 上限、余量校验生效；设备一级目录上传按钮禁用，绕过前端直调 `Upload/Prepare|Commit` 同样返回 `api.state.devices.root_readonly`；
+3. 公共根目录与子目录、设备子目录均可上传，分片断点续传、2 GB 上限、余量校验生效；设备一级目录上传按钮禁用，绕过前端直调 `Upload/Prepare|Commit` 同样返回 `api.state.devices.root_readonly`；非私密空间 Commit 生成 `Create`/`Change` 同步日志并分发到对应同步 folder，客户端增量同步后本地出现新文件（或更新覆盖文件）；
 4. 设备 / 公共文件「移入私密」需先验证口令，物理文件与 `nas_res_file.path` / `dir_id` 同步更新，目录移动级联正确，旧路径 401、新端点 200；
 5. 禁止把目录移入自身子孙，禁止跨用户移动，冲突按 `overwrite` 处理，任一步失败整批回滚且无孤儿记录；同步 folder 根目录及其祖先目录不可移动或改名（绕过前端直调 `MoveAsync` / `UpdateAsync` 同样拒绝），同步根内的子目录与文件移动、移入同步根不受影响；
 6. 通用移动在同空间内正常，目标为私密时要求口令；直接调 `MoveAsync` 把公共文件移入私密而无令牌时被引擎硬校验拒绝；
-7. 每次移动仅写一条 `NasOptEnums.Move` 日志，`src` 为源完整路径、`path` 为目标完整路径；跨目录时源链与目标链各有一条 `nas_log_folder` 分发，失败回滚不留日志，移入私密时日志不泄露 `/Secret/...` 路径与文件名；
+7. 普通移动每次仅写一条 `NasOptEnums.Move` 日志，`src` 为源完整路径、`path` 为目标完整路径，跨目录时源链与目标链各有一条 `nas_log_folder` 分发；移入私密向来源链写明文 `Delete`（客户端本地移除原文件）、移出私密向目标链写明文 `Create`（客户端下载新文件），私密侧不写明文日志，失败回滚不留日志；
 8. 锁屏后私密令牌、票据、上传任务与预览缓存均清空；
 9. 移动端设备 / 公共 / 私密页操作入口与桌面端口径一致，无重复列表代码复制；
 10. 移动端顶栏「更多」菜单含创建目录 / 上传 / 移动到 → 移入私密（设备、公共）或 移动到 → 移出私密（私密）/ 更名 / 删除 / 锁定（私密）及选择 / 全选 / 反选 / 退出选择，刷新常驻；长按行或菜单「选择」可进入多选态，全选 / 反选只对当前已加载条目生效且未进入选择态时置灰；勾选后移动到 / 移入私密 / 移出私密 / 删除生效，恰好勾选 1 项时更名生效，操作成功后退出选择态，未勾选时这几项置灰；更名 / 删除同样遵循条目级写权限，删除项以危险色标注；左滑保留单条详情 / 分享 / 改名 / 删除，无重复移动入口。
