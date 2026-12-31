@@ -2,6 +2,8 @@
 
 Nas.Net 跨平台桌面客户端：Tauri 2（Rust）+ Vue 3（Vite），对接 Nas.Net 服务端，提供远端文件浏览、双向下同步、回收站、笔记 / GTD / 媒体查看等能力。
 
+> 跨仓库全局约定（方案先确认、统一信封 + snake_case、state 多语言、复用优先、禁硬编码）以 `Scm.Net/docs/Conventions.md` 为准。
+
 ## 常用命令
 
 ```powershell
