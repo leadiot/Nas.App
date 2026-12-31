@@ -160,7 +160,7 @@ function goUp() {
 
 // 预览改为压栈打开独立页面（对齐原生启动独立 Activity），列表页由 KeepAlive 保留状态
 function openPreview(entry) {
-  const kind = mediaKind(entry.name);
+  const kind = mediaKind(entry.kind, entry.name);
   if (!kind) {
     showToast(t("files.remote.unsupported"));
     return;
@@ -169,13 +169,13 @@ function openPreview(entry) {
   // 原生图片/音频播放器会重建同目录同类列表并按当前文件定位索引，这里对齐该行为
   const siblings = ["image", "audio"].includes(kind)
     ? entries.value
-      .filter((item) => !item.isDir && mediaKind(item.name) === kind)
+      .filter((item) => !item.isDir && mediaKind(item.kind, item.name) === kind)
       .map((item) => ({ ...item, path: item.realPath, photoPath: item.path }))
     : [];
   recordAccess({
     resType: 0,
     resId: "",
-    kind: 0,
+    kind: Number(entry.kind ?? 0),
     name: entry.name,
     path: entry.path,
     realPath: entry.realPath,

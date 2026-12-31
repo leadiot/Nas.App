@@ -54,12 +54,12 @@ const {
   closeViewer,
 } = useFilePreview({
   getSiblings: (row, kind) =>
-    entries.value.filter((item) => !item.isDir && mediaKind(item.name) === kind),
+    entries.value.filter((item) => !item.isDir && mediaKind(item.kind, item.name) === kind),
   onOpened: async (row) => {
     await recordAccess({
       resType: 0,
       resId: "",
-      kind: 0,
+      kind: Number(row.kind ?? 0),
       name: row.name,
       path: row.path,
       realPath: row.realPath,

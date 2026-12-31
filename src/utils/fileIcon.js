@@ -2,8 +2,8 @@
  * 文件类型 → ScIcon 名称的统一映射。
  *
  * 服务端在「同步日志行」「远端条目」上返回 kind（见 FILE_KIND），
- * 优先按 kind 取图标；kind 缺失（0/NONE）时按服务端后缀规则推断，
- * 无匹配时返回 draft（客户端不再内置后缀表）。
+ * 优先按 kind 取图标；kind 缺失（0/NONE）时按后缀推断（在线用户规则优先，
+ * 未命中回退服务端默认后缀表副本 defaultFileKinds.js），无匹配时返回 draft。
  */
 import { FILE_KIND, FILE_TYPE } from "@/enums";
 import { kindOfExt } from "./fileTypeRules";

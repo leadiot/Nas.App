@@ -10,11 +10,12 @@
  * @param {Object}   options
  * @param {(row:any, kind:string)=>any[]} [options.getSiblings]  图片翻页用的兄弟行来源；缺省仅当前行
  * @param {(row:any)=>string}              [options.rowKey]       行唯一标识；缺省按本地/远端生成
+ * @param {(row:any)=>string}              [options.cacheKey]     媒体地址缓存键；缺省同 rowKey，私密空间可含短票
  * @param {(row:any, kind:string)=>Promise<string>} [options.resolveUrl] 媒体地址解析；缺省远端图片走流式、
  *                                                                   音视频走下载、本地用文件路径
  * @param {(row:any)=>Promise<string>}     [options.loadTextContent] 文本内容加载；缺省远端 remoteText、
  *                                                                   本地 textRead
- * @param {(row:any)=>string}              [options.kindOf]       类型判定；缺省 normalizeKind（数字 kind + 扩展名）
+ * @param {(row:any)=>string}              [options.kindOf]       类型判定；缺省 normalizeKind（kind 优先，kind=0 时后缀兜底）
  * @param {(row:any)=>boolean}             [options.isRemote]     远端行判定；缺省 isRemoteRow（resType/resId 标记），
  *                                                                 远端空间的行是 FileEntry 没有这两个字段，由调用方注入
  * @param {(row:any)=>void|Promise<void>}  [options.onOpened]     成功打开后的副作用（如写入访问历史）
@@ -22,7 +23,7 @@
  * @returns {{
  *   viewer: import("vue").Ref, viewerImages: import("vue").ComputedRef, viewerSrc: import("vue").ComputedRef,
  *   textContent: import("vue").Ref, textName: import("vue").Ref, textLoading: import("vue").Ref,
- *   openMedia: (row:any)=>Promise<boolean>, closeViewer: ()=>void
+ *   openMedia: (row:any)=>Promise<boolean>, closeViewer: ()=>void, clearUrls: ()=>void
  * }}
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
@@ -66,6 +67,7 @@ export function useFilePreview(options = {}) {
   const {
     getSiblings,
     rowKey = rowEntryKey,
+    cacheKey = rowKey,
     resolveUrl = defaultResolveUrl,
     loadTextContent = defaultLoadText,
     kindOf = (row) => normalizeKind(row?.kind, row?.name),
@@ -87,8 +89,13 @@ export function useFilePreview(options = {}) {
     }
   }
 
+  /** 媒体地址缓存键：默认按行 + 类型，私密空间由 cacheKey 注入短票以隔离重解锁后的失效票。 */
+  function urlKey(row, kind) {
+    return `${cacheKey(row)}:${kind}`;
+  }
+
   async function ensureUrl(row, kind) {
-    const key = `${rowKey(row)}:${kind}`;
+    const key = urlKey(row, kind);
     if (mediaUrls.has(key)) {
       return mediaUrls.get(key);
     }
@@ -107,7 +114,7 @@ export function useFilePreview(options = {}) {
       return [];
     }
     return viewer.value.rows.map((row) => {
-      const url = mediaUrls.get(`${rowKey(row)}:image`) || "";
+      const url = mediaUrls.get(urlKey(row, "image")) || "";
       if (isRemote(row)) {
         // 透传原始行全部字段（size / exifJson / location 等），供信息侧栏展示；
         // resId 优先于 id：访问历史行的 id 是历史记录编号，不能当文件编号用。
@@ -141,7 +148,7 @@ export function useFilePreview(options = {}) {
       const remote = isRemote(row);
       return {
         name: row.name,
-        path: mediaUrls.get(`${rowKey(row)}:audio`) || "",
+        path: mediaUrls.get(urlKey(row, "audio")) || "",
         resId: remote ? String(row.resId ?? row.id ?? "") : "",
         local: !remote,
         deletePath: remote ? "" : String(row.realPath || row.path || ""),
@@ -154,7 +161,7 @@ export function useFilePreview(options = {}) {
     if (!row) {
       return "";
     }
-    return mediaUrls.get(`${rowKey(row)}:${viewer.value?.kind}`) || "";
+    return mediaUrls.get(urlKey(row, viewer.value?.kind)) || "";
   });
 
   async function loadText(row) {
@@ -219,6 +226,11 @@ export function useFilePreview(options = {}) {
     textLoading.value = false;
   }
 
+  /** 锁屏 / 重新解锁时清空含旧短票的媒体地址缓存。 */
+  function clearUrls() {
+    mediaUrls.clear();
+  }
+
   function onKeydown(event) {
     if (event.key === "Escape" && viewer.value) {
       closeViewer();
@@ -243,8 +255,9 @@ export function useFilePreview(options = {}) {
     textLoading,
     openMedia,
     closeViewer,
+    clearUrls,
   };
 }
 
-// mediaKind 作为 re-export 便于调用方在 kindOf / getSiblings 中复用，保持与公共空间一致的扩展名判定。
+// mediaKind 作为 re-export 便于调用方在 kindOf / getSiblings 中复用，kind 优先、kind=0 时后缀兜底。
 export { mediaKind };

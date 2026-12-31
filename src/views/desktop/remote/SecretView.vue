@@ -84,7 +84,6 @@ const {
   goTo,
   goUp,
   changePage,
-  toggle,
   applySearch,
   clearSearch,
   canModifySelection,
@@ -187,14 +186,17 @@ const {
   textLoading,
   openMedia,
   closeViewer,
+  clearUrls,
 } = useFilePreview({
   rowKey: (row) => row.id,
+  // 短票随解锁重签，缓存键含票避免锁屏/重解锁后命中失效地址
+  cacheKey: (row) => `${row.id}:${tickets.value.get(String(row.id)) || ""}`,
   resolveUrl: async (row) => remoteMediaUrl(row.id, await ensureTicket(row.id)),
   loadTextContent: async (row) => remoteText(row.id, await ensureTicket(row.id)),
-  kindOf: (row) => mediaKind(row.name),
+  kindOf: (row) => mediaKind(row.kind, row.name),
   isRemote: () => true,
   getSiblings: (row, kind) =>
-    items.value.filter((item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind),
+    items.value.filter((item) => item.type !== FILE_TYPE.DIR && mediaKind(item.kind, item.name) === kind),
   onError: (message) => {
     error.value = message;
   },
@@ -254,6 +256,7 @@ onMounted(async () => {
 function onUnlocked(value, expireIn = 600) {
   token.value = value;
   tickets.value = new Map();
+  clearUrls();
   locked.value = false;
   if (expireTimer) clearTimeout(expireTimer);
   expireTimer = setTimeout(() => lock(), Math.max(1, Number(expireIn) || 600) * 1000);
@@ -271,6 +274,7 @@ function lock() {
   }
   token.value = "";
   tickets.value = new Map();
+  clearUrls();
   selectedIds.value = [];
   unknown.value = null;
   queue.close();
@@ -318,7 +322,7 @@ onBeforeUnmount(() => {
 
       <ScTable v-model="selectedIds" class="table-body" :columns="visibleColumns" :rows="items" :loading="loading"
         :row-class="rowClass" :empty-text="key ? $t('files.table.emptyFiltered') : $t('files.list.empty')"
-        @row-click="toggle" @row-dblclick="onRowDblclick">
+        @row-dblclick="onRowDblclick">
         <template #cell-name="{ row }">
           <span class="file-mark" :class="row.type === FILE_TYPE.DIR ? 'dir' : 'doc'">
             <ScIcon :name="fileIconName(row)" />

@@ -21,10 +21,10 @@
 | 凭据形态 | 服务端 HMAC-SHA256 签名短票，绑定 `userId + fileId + exp + nonce`，有效期 600 秒 |
 | 旧路径 | `NasFileController` 的 `info` / `vf` / `vt` / `face` / `df` 立即拒绝私密文件（HTTP 401） |
 | 兼容策略 | 不做配置开关过渡，服务端与 Nas.App 同批发布 |
-| 登录态 | 新 Controller 不标 `[AllowAnonymous]`，继承 `RequireAuthorization()` 与 Terminal 认证 |
+| 登录态 | 签票与管理端点继承 `RequireAuthorization()` 与 Terminal 认证；`Vf/Df` 凭签名短票 `[AllowAnonymous]` 放行（WebView 图片/音视频直链不带 `Authorization` 头） |
 | 非目标 | 端到端加密、同步引擎禁私密、相册服务端过滤、令牌与失败计数持久化（见 §9） |
 
-认证层次：**Terminal 登录态（框架）→ 私密解锁令牌 `IsTokenValid` → 签发票据 → 票据验签与 `userId/fileId` 绑定 → 资源归属 `IsSecretPath` 且 `user_id` 一致**。
+认证层次：**Terminal 登录态（框架，仅签票与管理端点）→ 私密解锁令牌 `IsTokenValid` → 签发票据 → 票据验签与 `userId/fileId` 绑定（匿名读取时 `userId` 从验签通过的 payload 解析）→ 资源归属 `IsSecretPath` 且 `user_id` 一致**。
 
 ## 3. 票据设计
 
@@ -36,15 +36,16 @@
 private const string Purpose = "nas-secret-file-ticket-v1";
 private const string DefaultSecret = "nas-secret-file-ticket-secret";
 
-// key = UTF8(Purpose + ":" + (JwtConfig.Security ?? DefaultSecret))
-// payload = Base64Url($"{userId}|{fileId}|{expireMs}|{nonce}")
+// key = UTF8(Purpose + ":" + (JwtConfig.Security ?? DefaultSecret) + ":" + ProcessNonce)
+// payload = Base64Url($"{userId}|{fileId}|{expireMs}|{version}|{nonce}")
 // ticket = payload + "." + Base64Url(HmacSha256(key, payload))
 ```
 
 - `expireMs = TimeUtils.GetUnixTime() + 600_000L`（与 `NasResSecretService.TOKEN_EXPIRE_SECONDS = 600` 一致，且不超过解锁令牌剩余有效期）。
 - 验签失败、格式异常、过期、`userId` 不匹配或 `fileId` 不匹配一律返回 `false`，不区分具体原因。
 - `nonce` 用 `Guid.NewGuid().ToString("N")`，防止同毫秒内重复票。
-- 不落库、不缓存；服务端重启后票据自动失效（密钥不变时仍可验签，但解锁令牌本身在进程内存中已失效，故访问仍被拒）。
+- 不落库、不缓存；`ProcessNonce` 为进程启动随机盐，服务端重启后旧票据验签失败立即失效（与进程内解锁令牌口径一致）。
+- `Verify(ticket, fileId, out userId)` 先验签再从 payload 解析 `userId`，供匿名读取端点使用；`Verify(ticket, userId, fileId)` 保留用于显式核对用户。
 
 ### 3.2 路径判定的唯一口径
 
@@ -56,7 +57,7 @@ private const string DefaultSecret = "nas-secret-file-ticket-secret";
 
 ### 4.1 新增 Controller：`NasResSecretFileController`
 
-文件路径：`Nas.Net/Controllers/NasResSecretFileController.cs`。**不标 `[AllowAnonymous]`**，继承 `ApiController`，依赖注入 `ISqlSugarClient`、`EnvConfig`。
+文件路径：`Nas.Net/Controllers/NasResSecretFileController.cs`。继承 `ApiController`，依赖注入 `ISqlSugarClient`、`EnvConfig`；签票与管理端点继承全局 Terminal 鉴权，仅 `Vf/{id}` / `Df/{id}` 标 `[AllowAnonymous]`。
 
 路由（遵循项目动态 WebApi 规则，显式 `[HttpGet]` / `[HttpPost]` 标注，与 `NasShareController` 一致）：
 
@@ -82,18 +83,17 @@ private const string DefaultSecret = "nas-secret-file-ticket-secret";
 
 #### `GET /Api/NasResSecretFile/Vf/{id}?ticket=<ticket>` — 私密预览
 
-校验链：
+校验链（`[AllowAnonymous]`）：
 
-1. 框架 Terminal 鉴权 → `userId`；
-2. `NasSecretFileTicket.Verify(ticket, userId, id)`；
-3. 查 `SyncResFileDao`（`id == id && row_status == Enabled`），要求 `docDao.user_id == userId` 且 `NasResSecretService.IsSecretPath(docDao.path)`；
-4. 查 `UserDao` 并 `_EnvConfig.GetNasPath(docDao.path, userDao.codes)` 得到物理路径，确认存在。
+1. `NasSecretFileTicket.Verify(ticket, id, out var userId)`：HMAC 验签 + `fileId` + 有效期 + 口令版本校验，从已验签 payload 解析 `userId`（不依赖 `Authorization` 头）；
+2. 查 `SyncResFileDao`（`id == id && row_status == Enabled`），要求 `docDao.user_id == userId` 且 `NasResSecretService.IsSecretPath(docDao.path)`；
+3. 查 `UserDao` 并 `_EnvConfig.GetNasPath(docDao.path, userDao.codes)` 得到物理路径，确认存在。
 
 响应逻辑与 `NasFileController.ViewFileAsync`（`NasFileController.cs:109-157`）一致：文本/代码且 `<= MAX_CHUNK_SIZE` 时按 UTF-8 直接 `Content` 返回；其余按 MIME `PhysicalFile(..., enableRangeProcessing: true)` 并设 `Content-Disposition: inline`。
 
 #### `GET /Api/NasResSecretFile/Df/{id}?ticket=<ticket>` — 私密下载
 
-前 4 步同上；响应逻辑与 `NasFileController.DownloadFileAsync`（`NasFileController.cs:443-472`）一致：`PhysicalFile(filePath, APPLICATION_OCTET_STREAM, docDao.name, enableRangeProcessing: true)`。
+校验链同 `Vf/{id}`；响应逻辑与 `NasFileController.DownloadFileAsync`（`NasFileController.cs:443-472`）一致：`PhysicalFile(filePath, APPLICATION_OCTET_STREAM, docDao.name, enableRangeProcessing: true)`。
 
 #### 统一响应头（三个动作全部设置）
 
@@ -174,7 +174,7 @@ private static bool IsSecretFile(SyncResFileDao docDao)
 
 - 组件内维护 `const tickets = ref(new Map())`（id → ticket，仅内存）。
 - `onUnlocked` 后清空；`lock()`（`:195`）清空 `token`、`tickets`、目录栈与 `selectedIds`，并关闭 `viewer` / 清空 `textContent`。
-- `useFilePreview` 的 `resolveUrl` 改为：先 `ensureTicket([row.id])`，再 `remoteMediaUrl(row.id, ticket)`；`loadTextContent` 同理传 ticket；`openWithSystem` 调 `remoteOpen(id, name, ticket)`。
+- `useFilePreview` 的 `resolveUrl` 改为：先 `ensureTicket(row.id)`，再 `remoteMediaUrl(row.id, ticket)`；`loadTextContent` 同理传 ticket；`openWithSystem` 调 `remoteOpen(id, name, ticket)`；`cacheKey` 注入含 ticket 的键，锁屏 / 重新解锁时调 `clearUrls()` 清空含旧票的媒体地址缓存。
 - `ensureTicket(ids)`：过滤 `tickets` 缺失项，调 `secretTicket(ids, token.value)` 合并结果；无票时抛错并触发 `error.value`。
 
 **移动 `src/views/mobile/remote/RemoteSpaceView.vue`**：
@@ -193,7 +193,7 @@ private static bool IsSecretFile(SyncResFileDao docDao)
 
 ## 6. 兼容性与发布顺序
 
-1. 服务端与 Nas.App 同批发布：新端点先上线，旧路径立即拒绝私密文件。
+1. 服务端与 Nas.App 同批发布：新端点先上线（含 `Vf/Df` 凭票匿名放行），旧路径立即拒绝私密文件；若客户端先于服务端更新，WebView 图片直链仍会因缺少 `Authorization` 头收到 401。
 2. 公共文件、分享落地页（`NasShareController`）、相册（客户端路径剔除私密）、文件级标签备注的服务端契约均不变。
 3. 存量 Nas.Android 原生客户端若仍用 `/Api/Nas/Df/{id}` 读取私密文件，本次发布后会收到 401；按决策不做开关过渡，需同步升级或后续单独适配。
 
@@ -203,7 +203,7 @@ private static bool IsSecretFile(SyncResFileDao docDao)
 |---|---|---|
 | 1 | 未解锁时 `POST /Ticket` | 401，不签发任何票 |
 | 2 | 解锁后 `POST /Ticket` 传私密 id + 公共 id 混合 | 仅私密 id 返回票，公共 id 被跳过 |
-| 3 | 用票据访问 `Vf/{id}`、`Df/{id}` | 200，支持 Range，响应头含 `no-store` |
+| 3 | **不带 `Authorization` 头**、仅用票据访问 `Vf/{id}`、`Df/{id}` | 200，支持 Range，响应头含 `no-store`；桌面/移动图片查看器可正常显示 |
 | 4 | 无票 / 过期票 / 篡改签名 / 伪造 `userId` / 换 `fileId` | 401 |
 | 5 | 拿 A 用户的票访问 B 用户的私密文件 | 401 |
 | 6 | 拿私密票访问公共文件、拿公共文件 id 调 `/Ticket` | 401 / 不签票 |
@@ -344,6 +344,7 @@ private static bool IsSecretFile(SyncResFileDao docDao)
 | 21 | 上传 > 40 MB 文件（4 MB 分片、≥ 11 片） | 合并后 SHA-256 与源文件一致，新端点下载内容逐字节一致 |
 | 22 | 上传中途断网 / 取消 / 锁屏后重新解锁续传 | 已传分片可复用，不整文件重传；锁屏立即中止且内存无残留 |
 | 23 | 跨用户用同一 hash 探测私密分片接口 | 401；不同用户临时区隔离，无法枚举或污染他人分片 |
+| 24 | 锁屏后重新解锁并打开同一张图片；服务端重启后携带重启前旧票请求 `Vf/Df` | 前者用新票 200；后者 401（`ProcessNonce` 变化） |
 
 ### 10.6 任务编号追加
 

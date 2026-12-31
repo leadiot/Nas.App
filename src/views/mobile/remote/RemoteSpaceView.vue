@@ -384,7 +384,7 @@ async function ensureUrl(row) {
 }
 
 async function openPreview(row) {
-  const kind = mediaKind(row.name);
+  const kind = mediaKind(row.kind, row.name);
   if (!kind) {
     unknownRow.value = row;
     return;
@@ -403,7 +403,7 @@ async function openPreview(row) {
       openFilePreview({ kind, resId: String(row.id), name: row.name, local: false, ticket }, []);
     } else {
       const siblings = items.value.filter(
-        (item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind,
+        (item) => item.type !== FILE_TYPE.DIR && mediaKind(item.kind, item.name) === kind,
       );
       const rows = siblings.length ? siblings : [row];
       await Promise.all(rows.map((item) => ensureUrl(item)));

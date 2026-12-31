@@ -8,8 +8,6 @@ import { errorText } from "@/utils/format";
 import { mediaKind } from "@/utils/media";
 import { openFilePreview, VIEWER_PAGE_KEYS } from "./filePreview";
 
-const TEXT_KINDS = new Set([30, 31, 32]);
-
 /**
  * 把同步根与虚拟相对路径拼成本地路径。
  *
@@ -45,15 +43,9 @@ export function resolveLocalPath(relative, folderId, folders = []) {
   return joinLocalPath(folder?.localPath, text);
 }
 
+/** 按服务端 kind 归一化预览分流类型；kind=0 时委托 mediaKind 按后缀兜底。 */
 export function normalizeKind(kind, name) {
-  const value = Number(kind ?? 0);
-  if (TEXT_KINDS.has(value)) {
-    return "text";
-  }
-  if (value === 41) return "image";
-  if (value === 42) return "audio";
-  if (value === 43) return "video";
-  return mediaKind(name);
+  return mediaKind(kind, name);
 }
 
 /** 记录一次文件访问，供文档库与同步文件列表复用。 */

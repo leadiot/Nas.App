@@ -72,7 +72,6 @@ const {
   selectedIds,
   load,
   changePage,
-  toggle,
   search: reloadFirstPage,
 } = useTable({
   fetcher: (params) => syncLogList(params),
@@ -517,7 +516,6 @@ onBeforeUnmount(() => {
       :rows="items"
       :loading="loading"
       :empty-text="$t('sync.logs.empty')"
-      @row-click="toggle"
       @row-dblclick="openDetail"
     >
       <template #cell-type="{ row }">

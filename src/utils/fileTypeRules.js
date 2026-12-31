@@ -2,10 +2,12 @@
  * 用户可维护的文件类型规则（服务端 scm_res_ext）。
  * 服务端是唯一权威规则源：在线全量拉取覆盖，离线读同 host + server_id 快照，
  * 无快照时按「未知」处理（不回退客户端内置后缀表）。
- * 纯模块状态（不用 Vue ref），避免 media.js / fileIcon.js 在渲染热路径上产生响应式开销。
+ * 仅用于 kind=0 时的图标与后缀兜底；预览分流统一以 kind 优先（见 media.js），
+ * 在线规则未命中时回退服务端默认后缀表副本（见 defaultFileKinds.js）。
+ * 纯模块状态（不用 Vue ref），避免 fileIcon.js 在渲染热路径上产生响应式开销。
  */
 import { resExtRules, resExtRulesClear } from "@/api";
-import { FILE_KIND } from "@/enums";
+import { DEFAULT_EXT_KINDS, extOf } from "./defaultFileKinds";
 
 let rules = [];
 let loaded = false;
@@ -65,38 +67,11 @@ export function rulesStale() {
   return stale;
 }
 
-/** 按扩展名取用户规则里的 kind，未命中返回 0。 */
+/** 按扩展名取 kind：在线用户规则优先，未命中回退服务端默认后缀表副本。 */
 export function kindOfExt(name) {
-  const ext = String(name ?? "")
-    .split(".")
-    .pop()
-    ?.toLowerCase()
-    .replace(/^\./, "");
-  if (!ext || ext === String(name ?? "").toLowerCase()) {
+  const ext = extOf(name);
+  if (!ext) {
     return 0;
   }
-  return rules.find((item) => item.codec === ext)?.kind ?? 0;
-}
-
-/** 把服务端 kind 映射为媒体预览分流类型。 */
-export function previewKindOfKind(kind) {
-  switch (Number(kind)) {
-    case FILE_KIND.IMAGE:
-      return "image";
-    case FILE_KIND.AUDIO:
-      return "audio";
-    case FILE_KIND.VIDEO:
-      return "video";
-    case FILE_KIND.TEXT:
-    case FILE_KIND.LOGS:
-    case FILE_KIND.CODE:
-    case FILE_KIND.OFFICE:
-      return "text";
-    default:
-      return "";
-  }
-}
-
-export function serverPreviewKind(name) {
-  return previewKindOfKind(kindOfExt(name));
+  return rules.find((item) => item.codec === ext)?.kind ?? DEFAULT_EXT_KINDS.get(ext) ?? 0;
 }

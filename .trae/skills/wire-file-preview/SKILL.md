@@ -18,10 +18,10 @@ description: 为文件浏览页接入复用的预览弹层（useFilePreview + Fi
 
 | 页面类型 | 典型页面 | 行标识 | 取址 / 文本 | 类型判定 | 不支持类型兜底 |
 |---|---|---|---|---|---|
-| 远端空间（行带 `id`） | PublicView / DeviceView / SecretView | `row.id` | `remoteMediaUrl(row.id)` / `remoteText(row.id)` | `mediaKind(row.name)` | 弹「用系统打开」对话框 → `remoteOpen` |
-| 本地 / 历史 / 搜索（行可能带 `resType`/`resId` 或本地 `realPath`） | HomeView / SearchView | 默认 `rowEntryKey` | 用默认 `defaultResolveUrl` / `defaultLoadText` | 默认 `normalizeKind` | `openHomeFile(row, folders)` |
+| 远端空间（行带 `id`） | PublicView / DeviceView / SecretView | `row.id` | `remoteMediaUrl(row.id)` / `remoteText(row.id)` | `mediaKind(row.kind, row.name)` | 弹「用系统打开」对话框 → `remoteOpen` |
+| 本地 / 历史 / 搜索（行可能带 `resType`/`resId` 或本地 `realPath`） | HomeView / SearchView | 默认 `rowEntryKey` | 用默认 `defaultResolveUrl` / `defaultLoadText` | 默认 `normalizeKind`（`kind` 优先，`kind=0` 时后缀兜底） | `openHomeFile(row, folders)` |
 
-行为必须与该页面既有实现一致，做最小 diff，不要顺手改无关逻辑。
+类型判定以服务端下发的数字 `kind`（`FILE_KIND`）为第一依据；仅当 `kind=0`（缺失）时按文件名后缀兜底（在线用户规则优先，未命中用 `defaultFileKinds.js` 中的服务端默认后缀表副本）。行为必须与该页面既有实现一致，做最小 diff，不要顺手改无关逻辑。
 
 ## 2. 脚本改动
 
@@ -44,9 +44,9 @@ const {
   rowKey: (row) => row.id,
   resolveUrl: async (row) => remoteMediaUrl(row.id),
   loadTextContent: async (row) => remoteText(row.id),
-  kindOf: (row) => mediaKind(row.name),
+  kindOf: (row) => mediaKind(row.kind, row.name),
   getSiblings: (row, kind) =>
-    items.value.filter((item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind),
+    items.value.filter((item) => item.type !== FILE_TYPE.DIR && mediaKind(item.kind, item.name) === kind),
   onError: (message) => { error.value = message; },
 });
 ```
@@ -101,5 +101,3 @@ SecretView 等带锁定态的页面，把 overlay 与兜底对话框放进已解
 `{ viewer, viewerImages, viewerSrc, textContent, textName, textLoading, openMedia, closeViewer }`
 - `openMedia(row)` 返回 `Promise<boolean>`：`true` 已在弹层打开，`false` 不支持的类型（调用方决定兜底）。
 - options（均可选）：`getSiblings`、`rowKey`、`resolveUrl`、`loadTextContent`、`kindOf`、`onOpened`、`onError`。默认值见 `useFilePreview.js` 顶部导出的 `defaultResolveUrl` / `defaultLoadText` / `rowEntryKey` / `isRemoteRow`。
-
-`FilePreviewOverlay.vue` props：`viewer` / `viewerImages` / `viewerSrc` / `textContent` / `textName` / `textLoading`；emit `close`。模板与样式与原 PublicView 的 `viewer-mask` 块逐字一致。

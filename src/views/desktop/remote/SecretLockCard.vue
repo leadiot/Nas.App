@@ -61,7 +61,7 @@ function unlock() {
 /* 外壳描边 / 圆角由 ScCard 提供，这里只留本卡片特有的尺寸与留白。
    重复类名用于压过组件 scoped 的 .sc-card（同为 (0,2,0) 时顺序不稳）。 */
 .lock-card {
-  max-width: 420px;
+  width: 360px;
   /* 页面无四周边衬，卡片自行居中留白 */
   margin: 14px auto;
   padding: var(--sc-space-6);

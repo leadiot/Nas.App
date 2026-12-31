@@ -43,6 +43,7 @@ export const FREQUENCY_UNIT = {
 export const FILE_KIND = {
   NONE: 0,
   DIR: 10,
+  BYTE: 20,
   TEXT: 30,
   LOGS: 31,
   CODE: 32,

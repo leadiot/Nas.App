@@ -137,6 +137,7 @@ flowchart LR
 2. **移除客户端内置表（已落地）**：删除 `media.js` 的 `IMAGE_EXT / AUDIO_EXT / VIDEO_EXT / TEXT_EXT` 与 `fileIcon.js` 的 `OFFICE_EXT / ARCHIVE_EXT`；`mediaKind()` 直接走 `serverPreviewKind()`，`iconByName()` 仅按 `KIND_ICON[kindOfExt(name)]` 取图标，无规则时按「未知」处理（图标 `draft`、不预览分流）。
 3. **同步引擎接入（已落地）**：`lib.rs::setup` 注入快照目录；`sync/filter.rs::kind_of` 优先调用 `api::file_types::kind_of_ext()` 读同一份进程缓存/快照，内置 `extensions_for_kind` 仅作无规则时的兜底，使本地分类过滤与服务端 `kind` 同源。
 4. **发布顺序**：必须先发布 Scm.Net CRUD 校验 DLL 与 Nas.Net 默认规则预置（启动自动补齐 `scm_res_ext`、确认 `/Api/ScmResExt/List` 返回 148 条默认规则），再发客户端移除内置表的版本；否则在线规则为空会导致预览分流与图标全面退化为未知。
+5. **预览分流以 kind 优先 + 默认后缀兜底（后续调整）**：`mediaKind(kind, name)` / `normalizeKind(kind, name)` 以服务端下发的 `FILE_KIND` 为第一依据映射为 `image / audio / video / text`；仅当 `kind=0`（缺失）时按文件名后缀兜底，顺序为在线用户规则（`/Api/ScmResExt/List`）→ 客户端内嵌的 `NasHelper.Rules` 默认后缀表副本（`defaultFileKinds.js`）。`fileIcon.js` 在 `kind=0` 时也复用同一份兜底；`/Api/ScmResExt/List` 异常不再阻断预览与图标分类。
 
 ### 4.2 同步协议取舍：不做增量同步服务
 

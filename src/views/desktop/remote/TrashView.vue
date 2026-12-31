@@ -63,10 +63,10 @@ const {
   rowKey: (row) => row.id,
   resolveUrl: async (row) => remoteMediaUrl(row.id),
   loadTextContent: async (row) => remoteText(row.id),
-  kindOf: (row) => mediaKind(row.name),
+  kindOf: (row) => mediaKind(row.kind, row.name),
   isRemote: () => true,
   getSiblings: (row, kind) =>
-    items.value.filter((item) => item.type !== FILE_TYPE.DIR && mediaKind(item.name) === kind),
+    items.value.filter((item) => item.type !== FILE_TYPE.DIR && mediaKind(item.kind, item.name) === kind),
   onError: (message) => {
     error.value = message;
   },
