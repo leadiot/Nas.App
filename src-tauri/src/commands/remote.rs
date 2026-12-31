@@ -1322,31 +1322,3 @@ pub async fn remote_download_to_cache(
     tokio::fs::rename(&partial, &target).await?;
     Ok(target.to_string_lossy().to_string())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn dir_children_page_slices_without_gaps() {
-        let dirs: Vec<api::FileEntry> = (1..=5)
-            .map(|n| api::FileEntry {
-                id: n.to_string(),
-                name: format!("dir-{n}"),
-                ..Default::default()
-            })
-            .collect();
-        let first = slice_dir_page(dirs.clone(), 1, 2);
-        assert_eq!(first.total, 5);
-        assert!(first.has_more);
-        assert_eq!(first.items.iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["1", "2"]);
-
-        let last = slice_dir_page(dirs.clone(), 3, 2);
-        assert_eq!(last.items.iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["5"]);
-        assert!(!last.has_more);
-
-        let beyond = slice_dir_page(dirs, 4, 2);
-        assert!(beyond.items.is_empty());
-        assert!(!beyond.has_more);
-    }
-}

@@ -431,9 +431,11 @@ fn display_parent(root: &str) -> String {
 #[cfg(test)]
 mod command_path_tests {
     use super::{
-        checked_path, delete_file, display_parent, display_path, join_display, list_with_display,
+        checked_path, delete_file, display_parent, display_path, join_display,
         strip_verbatim_prefix,
     };
+    #[cfg(windows)]
+    use super::list_with_display;
 
     #[test]
     fn rejects_relative_and_traversal_paths() {
