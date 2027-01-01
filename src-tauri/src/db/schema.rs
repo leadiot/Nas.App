@@ -156,9 +156,9 @@ where
 /// 数据库版本标识，与旧版 NasDbHelper 一致。
 const DB_KEY: &str = "nas.net";
 /// 当前数据库版本号，升级表结构时同步递增。
-const DB_VER: i64 = 34;
+const DB_VER: i64 = 35;
 /// 当前数据库版本日期，与旧版 NasDbHelper 一致。
-const DB_VER_DATE: &str = "2026-12-29";
+const DB_VER_DATE: &str = "2027-01-01";
 
 pub(super) async fn has_table<C>(conn: &C, table: &str) -> Result<bool, DbErr>
 where
@@ -792,13 +792,18 @@ where
         }
     }
 
+    if from < 35 && has_table(conn, "nas_app_music_header").await? {
+        // 播放列表允许重名：解除歌单名称唯一索引（默认歌单唯一仍由部分索引约束）。
+        exec_sql(conn, "DROP INDEX IF EXISTS IDX_nas_app_music_header_name").await?;
+    }
+
     Ok(())
 }
 
 /// 同步查询与副本清理用到的索引：多数以 folder_id 开头走同步热路径，
 /// 末尾几条按 nas_id / 删除台账形态建立，供回收站清理使用。
 /// 全部由 ensure_indexes 幂等创建，新增索引不需要递增 DB_VER。
-const INDEX_SQL: [&str; 27] = [
+const INDEX_SQL: [&str; 26] = [
     "CREATE INDEX IF NOT EXISTS IDX_nas_cfg_sync_rule_folder_order ON nas_cfg_sync_rule (folder_id, sort_order)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_path ON nas_res_file (folder_id, path)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_res_file_folder_dir_name \
@@ -832,9 +837,7 @@ const INDEX_SQL: [&str; 27] = [
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_sms_nas_id ON nas_app_sms (nas_id)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_otp_nas_id ON nas_app_otp (nas_id)",
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_otp_secret ON nas_app_otp (secret)",
-    // 歌单名唯一（trim 后）；同一账号只允许一条默认歌单，用部分索引约束。
-    "CREATE UNIQUE INDEX IF NOT EXISTS IDX_nas_app_music_header_name \
-     ON nas_app_music_header (name)",
+    // 歌单名允许重复，不建唯一索引；同一账号只允许一条默认歌单，用部分索引约束。
     "CREATE UNIQUE INDEX IF NOT EXISTS IDX_nas_app_music_header_default \
      ON nas_app_music_header (is_default) WHERE is_default = 2",
     "CREATE INDEX IF NOT EXISTS IDX_nas_app_music_header_nas_id ON nas_app_music_header (nas_id)",

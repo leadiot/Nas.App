@@ -49,7 +49,7 @@ fn clamp_notice(value: i32) -> i32 {
     value.clamp(gtd_notice::NONE, gtd_notice::ALERT)
 }
 
-/// 查询待办头档，按状态、紧要性、截止时间排列。
+/// 查询待办头档，按状态、紧要性、最新修改时间排列。
 pub async fn list_gtd_headers(
     conn: &DatabaseConnection,
     handle: Option<i32>,
@@ -67,7 +67,7 @@ pub async fn list_gtd_headers(
     query
         .order_by_asc(nas_app_gtd_header::Column::Handle)
         .order_by_asc(nas_app_gtd_header::Column::Criticality)
-        .order_by_asc(nas_app_gtd_header::Column::NextTime)
+        .order_by_asc(nas_app_gtd_header::Column::ModifyTime)
         .order_by_desc(nas_app_gtd_header::Column::Id)
         .all(conn)
         .await

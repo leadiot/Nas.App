@@ -131,11 +131,11 @@ export function useRemoteExplorer(options = {}) {
 
   // 当前目录层级：空间根为 1，进入子目录逐级 +1（与路径层级同源，不额外持久化）
   const depth = computed(() => stack.value.length);
-  // 本层目录不能作为父目录写入：设备根 / 设备节点、公共 / 私密根
+  // 本层目录不能作为父目录写入：设备根 / 设备节点、公共根（私密根无同步根，可写）
   const dirLocked = computed(() => isWriteParentBlocked(space, depth.value));
 
   // 通用建目录入口 /Api/NasResUpload/Folder/Create 在 dir_id=0 时定位对应空间根；
-  // 设备根 / 设备节点与公共私密根不可新建；同步根及其内部可新建（口径见 isWriteParentBlocked）。
+  // 设备根 / 设备节点与公共根不可新建；私密根及同步根、双方内部可新建（口径见 isWriteParentBlocked）。
   const canCreate = computed(() => !dirLocked.value);
 
   // 删除 / 改名仅作用于列表中的子项，具体哪些条目可删改由 isEntryLocked 按层级判定；

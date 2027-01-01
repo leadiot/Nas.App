@@ -2,6 +2,7 @@
  * 通用格式化与错误展示工具。
  */
 import { t } from "@/i18n";
+import { debugMode } from "@/debug";
 
 const API_STATE_PREFIX = "api.state.";
 
@@ -29,11 +30,31 @@ export function errorState(error) {
   return match ? match[1] : "";
 }
 
+/** 网络传输层异常（连接失败 / 超时 / HTTP 请求失败）在非调试模式下隐藏原始请求详情。 */
+function isTransportError(error) {
+  const code = errorCode(error);
+  return code === "network" || code === "http";
+}
+
+/** 按传输层异常类型返回本地化的网络异常提醒。 */
+function transportErrorText(error) {
+  if (errorCode(error) === "network") {
+    const timeout = /timed?\s*out|timeout|超时/i.test(errorTextRaw(error));
+    return t(timeout ? "api.state.common.network_timeout" : "api.state.common.network_error");
+  }
+  return t("api.state.common.request_error");
+}
+
 /**
  * 将异常转为可展示文本：优先按业务状态键本地化，未命中时回退原始文案（兼容旧服务端），
  * 两者都没有时回退多语言通用失败文案（服务端 AppError 只下发状态键的情况）。
+ * 非调试模式下传输层异常不展示 URL / 请求参数等原始细节，仅提示网络异常；
+ * 调试模式下保留原始信息便于排查。
  */
 export function errorText(error) {
+  if (!debugMode.value && isTransportError(error)) {
+    return transportErrorText(error);
+  }
   const state = errorState(error);
   if (state) {
     const localized = t(state);

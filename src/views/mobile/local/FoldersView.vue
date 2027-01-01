@@ -461,7 +461,7 @@ function onRowKeydown(event, row) {
         :aria-label="$t('sync.folders.create')"
         @click="onCreate"
       >
-        <ScIcon name="foldersync" />
+        <ScIcon name="add" />
       </ScButton>
       <ScPopupMenu
         :items="MENU_ITEMS"

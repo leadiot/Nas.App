@@ -35,7 +35,7 @@ export function useRemoteUpload(space, getSecret, options = {}) {
     },
   });
 
-  // 设备根 / 设备节点与公共私密根不可上传；同步根及其内部可上传。
+  // 设备根 / 设备节点与公共根不可上传；私密根、同步根及其内部可上传。
   const canUploadHere = computed(() => canUpload() && !isWriteParentBlocked(space, depth()));
   const uploading = computed(() => queue.busy);
 

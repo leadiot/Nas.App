@@ -74,7 +74,7 @@ throw new BusinessException(NasApiState.PhotoAlbumDuplicate);
 
 - `src-tauri/src/api.rs`：`ApiEnvelope.state` 接收状态键；`extract_state` 优先取 `state`、兼容 `message` 中的 `api.state.*`；`envelope_error` 按**保留键**判定 `AppError::Unauthorized`，其余状态键归 `AppError::Api`；旧服务端 `code = 401/403` 仅在无状态键时作兼容回退。
 - `src-tauri/src/error.rs`：`AppError` 序列化 `{ code, message, state }`，`state()` 返回状态键。
-- `src/utils/format.js::errorText`：优先按 `error.state` 查三语 i18n，未命中回退原文以兼容旧服务端中文错误。
+- `src/utils/format.js::errorText`：优先按 `error.state` 查三语 i18n，未命中回退原文以兼容旧服务端中文错误；非调试模式（`debugMode` 关闭）下 `network` / `http` 传输层异常隐藏原始请求信息（URL、参数、响应原文），按超时 / 连接失败 / 请求异常返回通用网络提醒，调试模式下仍展示原始信息便于排查。
 - Rust 侧本地校验（如 `api/photo.rs::validate_name`）一律返回 `AppError::Api("api.state.common.invalid_name")`，不写中文文案。
 - 无业务模块归属的错误统一收敛到 `api.state.common.*`（`invalid_param` / `duplicate` / `not_found` / `business_error` / `invalid_name` / `upload.*`），与 Scm.Net 的 `ScmApiState` 保持同一规则。
 

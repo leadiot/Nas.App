@@ -59,7 +59,7 @@ const menuItems = computed(() => [
   { key: "clear", labelKey: "app.gtd.clearDone" },
 ]);
 
-// 与桌面端一致：后端已按 handle / criticality / nextTime / id 排好序，
+// 与桌面端一致：后端已按 handle / criticality / modifyTime / id 排好序，
 // 前端不再按 createTime 二次重排，避免两端列表顺序不一致。
 const visible = computed(() => rows.value);
 

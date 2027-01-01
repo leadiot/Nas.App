@@ -119,20 +119,8 @@ async fn find_music_header_by_nas_id(
         .await
 }
 
-async fn music_name_exists(
-    conn: &DatabaseConnection,
-    name: &str,
-    except_id: Option<i64>,
-) -> Result<bool, DbErr> {
-    let existing = nas_app_music_header::Entity::find()
-        .filter(nas_app_music_header::Column::Name.eq(name))
-        .one(conn)
-        .await?;
-
-    Ok(existing.is_some_and(|row| Some(row.id) != except_id))
-}
-
 /// 取默认歌单，没有就本地补建一条（默认歌单也参与同步）。
+/// 歌单名称不要求唯一，默认歌单直接沿用传入名称或「我喜欢」。
 pub async fn ensure_default_music_header(
     conn: &DatabaseConnection,
     name: Option<&str>,
@@ -141,23 +129,17 @@ pub async fn ensure_default_music_header(
         return Ok(row);
     }
 
-    let base = name
+    let name = name
         .map(str::trim)
         .filter(|text| !text.is_empty())
         .unwrap_or(DEFAULT_MUSIC_NAME)
         .to_string();
-    let mut candidate = base.clone();
-    let mut seq = 2;
-    while music_name_exists(conn, &candidate, None).await? {
-        candidate = format!("{base} {seq}");
-        seq += 1;
-    }
 
     let time = now_millis();
     nas_app_music_header::ActiveModel {
         id: Set(next_id()),
         nas_id: Set(0),
-        name: Set(candidate),
+        name: Set(name),
         is_default: Set(boolean::YES),
         od: Set(0),
         row_status: Set(row_status::ENABLED),
@@ -174,7 +156,7 @@ pub async fn ensure_default_music_header(
     .await
 }
 
-/// 新增或重命名歌单；改动后重新进入待同步状态。
+/// 新增或重命名歌单；改动后重新进入待同步状态。名称允许重复，可创建同名歌单。
 pub async fn save_music_header(
     conn: &DatabaseConnection,
     input: MusicHeaderInput,
@@ -186,9 +168,6 @@ pub async fn save_music_header(
             .await?
             .filter(|row| row.row_delete != row_delete::YES)
             .ok_or_else(|| DbErr::RecordNotFound(format!("歌单 {id} 不存在")))?;
-        if music_name_exists(conn, &name, Some(id)).await? {
-            return Err(DbErr::Custom("歌单名称已存在".to_string()));
-        }
 
         // 仅允许把目标歌单升为默认，不允许取消当前默认歌单（保证始终有且仅有一条默认）。
         let make_default = input.is_default.map(flag) == Some(boolean::YES);
@@ -222,10 +201,6 @@ pub async fn save_music_header(
         return get_music_header(conn, id)
             .await?
             .ok_or_else(|| DbErr::RecordNotFound(format!("歌单 {id} 不存在")));
-    }
-
-    if music_name_exists(conn, &name, None).await? {
-        return Err(DbErr::Custom("歌单名称已存在".to_string()));
     }
 
     let od = list_music_headers(conn)
@@ -844,8 +819,8 @@ mod music_tests {
         assert_eq!(created.is_default, boolean::NO);
         assert_eq!(created.od, 1);
 
-        // 同名歌单不允许创建
-        assert!(save_music_header(
+        // 允许创建同名歌单，各自独立
+        let duplicate = save_music_header(
             &conn,
             MusicHeaderInput {
                 id: None,
@@ -854,7 +829,10 @@ mod music_tests {
             },
         )
         .await
-        .is_err());
+        .expect("create duplicate name header");
+        assert_eq!(duplicate.name, "通勤");
+        assert_ne!(duplicate.id, created.id);
+        assert_eq!(duplicate.od, 2);
 
         let renamed = save_music_header(
             &conn,
@@ -867,6 +845,19 @@ mod music_tests {
         .await
         .expect("rename");
         assert_eq!(renamed.name, "夜间");
+
+        // 重命名同样允许与已有歌单同名
+        let duplicated_rename = save_music_header(
+            &conn,
+            MusicHeaderInput {
+                id: Some(duplicate.id),
+                name: "夜间".to_string(),
+                is_default: None,
+            },
+        )
+        .await
+        .expect("rename duplicate name");
+        assert_eq!(duplicated_rename.name, "夜间");
 
         let first = add_music_item(&conn, item(created.id, 1001, "第一首"))
             .await
@@ -932,7 +923,8 @@ mod music_tests {
                 .expect("delete header"),
             1
         );
-        assert!(list_music_headers(&conn).await.expect("list").len() == 1);
+        // 默认歌单仍在，删除后剩默认歌单 + 同名歌单
+        assert_eq!(list_music_headers(&conn).await.expect("list").len(), 2);
 
         conn.close().await.ok();
         remove_test_database(&path);
